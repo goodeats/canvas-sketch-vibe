@@ -1,128 +1,91 @@
-### canvas-sketch
+# Canvas Sketch Vibe
 
-`canvas-sketch` is a loose collection of tools, modules and resources for creating generative art in JavaScript and the browser.
+This repo is now a personal Three.js sketch workspace at the root, with the original `canvas-sketch` clone preserved in `reference/canvas-sketch/` for examples and documentation.
 
-- :closed_book: [Documentation](./docs/README.md)
+The current app renders scattered triangle meshes across the canvas and is set up for versioned iteration, so you can keep older sketches around as separate files.
 
-- :wrench: [Examples](./examples/)
+## Stack
 
-#
+- `vite` for local development and builds
+- `three` for rendering
+- `src/sketches/` for versioned sketch files
+- `reference/canvas-sketch/` as an upstream reference repo
 
-<p align="center">
-  <sub>example of <code>canvas-sketch</code> running in Chrome</sub>
-</p>
-
-<p align="center">
-  <sub>↓</sub> 
-</p>
-
-<p align="center">
-  <img src="docs/assets/images/chrome-example.png" width="50%" />
-</p>
-
-### Quick Start with Node.js & npm
-
-To jump directly into `canvas-sketch`, try the following terminal commands with `node@15.x` and `npm@7.x` or newer:
+## Getting Started
 
 ```sh
-# Make a new folder to hold all your generative sketches
-mkdir my-sketches
-
-# Move into that folder
-cd my-sketches
-
-# Scaffold a new 'sketch.js' file and open the browser
-npx canvas-sketch-cli sketch.js --new --open
+npm install
+npm run dev
 ```
 
-> :bulb: Notice the `x` in `npx`, and the `-cli` in `canvas-sketch-cli`
+Then open the local Vite URL in your browser.
 
-Now, while in the browser, hit `Cmd + S` or `Ctrl + S` to export a high-resolution PNG of your artwork to your `~/Downloads` folder.
+## Project Layout
 
-### More Commands
+```text
+.
+├── index.html
+├── package.json
+├── src
+│   ├── main.js
+│   ├── styles.css
+│   └── sketches
+│       ├── index.js
+│       ├── triangle-field-v1.js
+│       └── triangle-field-v2.js
+└── reference
+    └── canvas-sketch
+```
 
-Some other commands to try:
+## Sketch CRUD
+
+### Create
+
+Add a new file in `src/sketches/`, usually by copying the closest previous version.
+
+Example:
 
 ```sh
-# Start the tool on an existing file and change PNG export folder
-npx canvas-sketch-cli src/foobar.js --output=./tmp/
-
-# Start a new sketch from the Three.js template
-npx canvas-sketch-cli --new --template=three --open
-
-# Build your sketch to a sharable HTML + JS website
-npx canvas-sketch-cli src/foobar.js --build
-
-# Develop with "Hot Reloading" instead of full page reload
-npx canvas-sketch-cli src/foobar.js --hot
+cp src/sketches/triangle-field-v2.js src/sketches/triangle-field-v3.js
 ```
 
-For more features and details, see the [Documentation](./docs/README.md).
+Then import it in `src/sketches/index.js`, add it to the registry, and switch `activeSketchId` to the new version when you want it to be the one that loads.
 
-### Installation Guide
+### Read
 
-The examples above use `npx` which is a convenient way to install and run a local CLI tool, but you might want to setup `canvas-sketch` as a global command. You can see more details in the [Installation Guide](./docs/installation.md).
+Read your active sketch through:
 
-### Code Example
+- `src/sketches/index.js` to see which version is live
+- `src/sketches/*.js` to compare older iterations
+- `reference/canvas-sketch/examples/` when you want upstream ideas or patterns
 
-Once you have the CLI tool running, you can try this example of an A4 print artwork.
+### Update
 
-```js
-const canvasSketch = require('canvas-sketch');
+Edit the active sketch file directly, or branch from an older version into a new file if the changes are substantial.
 
-// Sketch parameters
-const settings = {
-  dimensions: 'a4',
-  pixelsPerInch: 300,
-  units: 'in'
-};
+Use these commands during iteration:
 
-// Artwork function
-const sketch = () => {
-  return ({ context, width, height }) => {
-    // Margin in inches
-    const margin = 1 / 4;
-
-    // Off-white background
-    context.fillStyle = 'hsl(0, 0%, 98%)';
-    context.fillRect(0, 0, width, height);
-
-    // Gradient foreground
-    const fill = context.createLinearGradient(0, 0, width, height);
-    fill.addColorStop(0, 'cyan');
-    fill.addColorStop(1, 'orange');
-
-    // Fill rectangle
-    context.fillStyle = fill;
-    context.fillRect(margin, margin, width - margin * 2, height - margin * 2);
-  };
-};
-
-// Start the sketch
-canvasSketch(sketch, settings);
+```sh
+npm run dev
+npm run build
 ```
 
-When exporting the image in browser with `Cmd + S` or `Ctrl + S` keystrokes, the saved PNG file matches 21 x 29.7 cm at 300 DPI, and can be printed with archival ink on quality paper.
+### Delete
 
-Resulting image looks something like this:
+If you truly no longer want a sketch version:
 
-<img src="docs/assets/images/gradient.png" width="50%" />
+1. Remove its import and registry entry from `src/sketches/index.js`
+2. Delete the corresponding file from `src/sketches/`
 
-###### <sup>Note: The above PNG file has been scaled/optimized for web.</sup>
+If you think you may want to revisit it later, keep the file and just stop making it active.
 
-### Roadmap
+## How To Switch Versions
 
-There are many features still outstanding, such as:
+Open `src/sketches/index.js` and change `activeSketchId` to the version you want to preview.
 
-- API & CLI Docs
-- Easy & beginner-friendly examples
-- Website/frontend
-- HUD/GUI controls
-- "Gallery Mode" for viewing many local sketches
-- External Module for utilities (randomness, geometry, etc)
-- Unit tests
-- More??
+## Notes
 
-### License
-
-MIT, see [LICENSE.md](http://github.com/mattdesl/canvas-sketch/blob/master/LICENSE.md) for details.
+- The HUD in the top-left shows the active sketch id and available versions.
+- `triangle-field-v1` is a simpler baseline.
+- `triangle-field-v2` is the current default and adds more density and depth.
+- The upstream library repo was moved instead of deleted so you still have all of its docs and examples locally.

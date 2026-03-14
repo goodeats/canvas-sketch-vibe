@@ -1,10 +1,4 @@
-bower_components
 node_modules
-*.log
+dist
 .DS_Store
-bundle.js
-dist/
-examples/build/
-tmp/
-build/
-.cache/
+*.log
