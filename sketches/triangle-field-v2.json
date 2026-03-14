@@ -1,0 +1,31 @@
+{
+  "id": "triangle-field-v2",
+  "name": "Triangle Field V2",
+  "description": "A denser composition with layered depth, brighter accents, and more dramatic tilt.",
+  "type": "layeredTriangleField",
+  "createdAt": "2026-03-14T12:01:00.000Z",
+  "updatedAt": "2026-03-14T12:01:00.000Z",
+  "params": {
+    "triangleCount": 88,
+    "sizeMin": 24,
+    "sizeMax": 120,
+    "spread": 1.05,
+    "depthMin": -260,
+    "depthMax": 180,
+    "rotationRange": 360,
+    "tiltRange": 48,
+    "opacityMin": 0.74,
+    "opacityMax": 0.98,
+    "ambientLight": 1.1,
+    "keyLightIntensity": 1.8,
+    "fillLightIntensity": 1.5,
+    "driftSpeed": 0.0008,
+    "palette": ["#f72585", "#b5179e", "#7209b7", "#4cc9f0", "#ffd166", "#fb8500"],
+    "backgroundTop": "#31235f",
+    "backgroundBottom": "#120f1c",
+    "accentColor": "#ffd166",
+    "fillColor": "#4cc9f0",
+    "fogNear": 300,
+    "fogFar": 1000
+  }
+}

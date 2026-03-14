@@ -1,15 +1,16 @@
 # Canvas Sketch Vibe
 
-This repo is now a personal Three.js sketch workspace at the root, with the original `canvas-sketch` clone preserved in `reference/canvas-sketch/` for examples and documentation.
+This repo is a local React + TypeScript sketch manager for Three.js experiments.
 
-The current app renders scattered triangle meshes across the canvas and is set up for versioned iteration, so you can keep older sketches around as separate files.
+Sketches are stored as real JSON files in `sketches/`, and the UI lets you create, browse, edit, and delete them while previewing the result live. The original upstream `canvas-sketch` clone is still available in `reference/canvas-sketch/` for examples and documentation.
 
 ## Stack
 
-- `vite` for local development and builds
+- `vite` for the frontend dev server and build
+- `react` and `typescript` for the UI
 - `three` for rendering
-- `src/sketches/` for versioned sketch files
-- `reference/canvas-sketch/` as an upstream reference repo
+- `express` for local file-backed sketch CRUD
+- `sketches/*.json` as the git-tracked source of truth
 
 ## Getting Started
 
@@ -18,7 +19,10 @@ npm install
 npm run dev
 ```
 
-Then open the local Vite URL in your browser.
+`npm run dev` starts:
+
+- the React/Vite app
+- the local sketch API that reads and writes files under `sketches/`
 
 ## Project Layout
 
@@ -26,66 +30,65 @@ Then open the local Vite URL in your browser.
 .
 ├── index.html
 ├── package.json
+├── sketches
+│   ├── triangle-field-v1.json
+│   └── triangle-field-v2.json
+├── server
+│   ├── index.ts
+│   └── sketchStore.ts
+├── shared
+│   └── sketch.ts
 ├── src
-│   ├── main.js
-│   ├── styles.css
-│   └── sketches
-│       ├── index.js
-│       ├── triangle-field-v1.js
-│       └── triangle-field-v2.js
+│   ├── App.tsx
+│   ├── api
+│   │   └── sketchApi.ts
+│   ├── components
+│   │   ├── SketchCanvas.tsx
+│   │   └── SketchEditor.tsx
+│   ├── main.tsx
+│   ├── sketches
+│   │   └── renderers.ts
+│   └── styles.css
 └── reference
     └── canvas-sketch
 ```
 
-## Sketch CRUD
+## UI CRUD
 
 ### Create
 
-Add a new file in `src/sketches/`, usually by copying the closest previous version.
+Use the `New Sketch` button in the sidebar, choose a built-in sketch type, edit the form, then click `Create Sketch`.
 
-Example:
-
-```sh
-cp src/sketches/triangle-field-v2.js src/sketches/triangle-field-v3.js
-```
-
-Then import it in `src/sketches/index.js`, add it to the registry, and switch `activeSketchId` to the new version when you want it to be the one that loads.
+That creates a new JSON file in `sketches/`.
 
 ### Read
 
-Read your active sketch through:
+Use the sidebar to navigate between sketches.
 
-- `src/sketches/index.js` to see which version is live
-- `src/sketches/*.js` to compare older iterations
-- `reference/canvas-sketch/examples/` when you want upstream ideas or patterns
+Each sketch is loaded from its file on disk and previewed in the main canvas.
 
 ### Update
 
-Edit the active sketch file directly, or branch from an older version into a new file if the changes are substantial.
+Select a sketch, edit its fields in the inspector, and click `Save Changes`.
 
-Use these commands during iteration:
+The corresponding JSON file in `sketches/` is updated in place.
+
+### Delete
+
+Select a sketch and click `Delete`.
+
+That removes the sketch's JSON file from `sketches/`.
+
+## Commands
 
 ```sh
 npm run dev
 npm run build
+npm run typecheck
 ```
-
-### Delete
-
-If you truly no longer want a sketch version:
-
-1. Remove its import and registry entry from `src/sketches/index.js`
-2. Delete the corresponding file from `src/sketches/`
-
-If you think you may want to revisit it later, keep the file and just stop making it active.
-
-## How To Switch Versions
-
-Open `src/sketches/index.js` and change `activeSketchId` to the version you want to preview.
 
 ## Notes
 
-- The HUD in the top-left shows the active sketch id and available versions.
-- `triangle-field-v1` is a simpler baseline.
-- `triangle-field-v2` is the current default and adds more density and depth.
-- The upstream library repo was moved instead of deleted so you still have all of its docs and examples locally.
+- This app is designed for local use while you iterate in the repo.
+- The UI manages file-backed sketch documents, not arbitrary source-code generation.
+- `reference/canvas-sketch/` keeps the upstream examples and docs nearby for inspiration.
