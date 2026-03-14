@@ -3,6 +3,8 @@
   "name": "Triangle Field V2",
   "description": "A denser composition with layered depth, brighter accents, and more dramatic tilt.",
   "type": "layeredTriangleField",
+  "editorMode": "form",
+  "script": "return {\n  type: 'layeredTriangleField',\n  params: {\n    ...defaults,\n    triangleCount: 88,\n    placementMode: 'scatter',\n    driftSpeed: 0.0008\n  }\n};",
   "createdAt": "2026-03-14T12:01:00.000Z",
   "updatedAt": "2026-03-14T12:01:00.000Z",
   "params": {
@@ -26,6 +28,8 @@
     "accentColor": "#ffd166",
     "fillColor": "#4cc9f0",
     "fogNear": 300,
-    "fogFar": 1000
+    "fogFar": 1000,
+    "placementMode": "scatter",
+    "bandCount": 5
   }
 }

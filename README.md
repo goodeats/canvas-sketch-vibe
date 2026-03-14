@@ -2,7 +2,7 @@
 
 This repo is a local React + TypeScript sketch manager for Three.js experiments.
 
-Sketches are stored as real JSON files in `sketches/`, and the UI lets you create, browse, edit, and delete them while previewing the result live. The original upstream `canvas-sketch` clone is still available in `reference/canvas-sketch/` for examples and documentation.
+Sketches are stored as real JSON files in `sketches/`, and the UI lets you create, browse, duplicate, rename, edit, and delete them while previewing the result live. The original upstream `canvas-sketch` clone is still available in `reference/canvas-sketch/` for examples and documentation.
 
 ## Stack
 
@@ -31,6 +31,9 @@ npm run dev
 ├── index.html
 ├── package.json
 ├── sketches
+│   ├── bands-triangle-field.json
+│   ├── burst-triangle-field.json
+│   ├── scripted-starburst.json
 │   ├── triangle-field-v1.json
 │   └── triangle-field-v2.json
 ├── server
@@ -73,6 +76,18 @@ Select a sketch, edit its fields in the inspector, and click `Save Changes`.
 
 The corresponding JSON file in `sketches/` is updated in place.
 
+### Duplicate
+
+Select a sketch and click `Duplicate`.
+
+That creates a new JSON file with a new id and copied content.
+
+### Rename
+
+Select a sketch and click `Rename`.
+
+That renames both the sketch title and the underlying JSON filename/id.
+
 ### Delete
 
 Select a sketch and click `Delete`.
@@ -90,5 +105,7 @@ npm run typecheck
 ## Notes
 
 - This app is designed for local use while you iterate in the repo.
-- The UI manages file-backed sketch documents, not arbitrary source-code generation.
+- Built-in types now include `triangleField`, `layeredTriangleField`, `burstTriangleField`, and `bandsTriangleField`.
+- The editor supports both form mode and script mode.
+- Script mode can return merged params or explicit `triangles` arrays for custom layouts.
 - `reference/canvas-sketch/` keeps the upstream examples and docs nearby for inspiration.

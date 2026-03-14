@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   buildSketchDraft,
   getDefaultSketchParams
@@ -9,7 +9,14 @@ import type {
   SketchDocument,
   SketchDraft
 } from '../shared/sketch';
-import { createSketch, deleteSketch, fetchSketches, updateSketch } from './api/sketchApi';
+import {
+  createSketch,
+  deleteSketch,
+  duplicateSketch,
+  fetchSketches,
+  renameSketch,
+  updateSketch
+} from './api/sketchApi';
 import { SketchCanvas } from './components/SketchCanvas';
 import { SketchEditor } from './components/SketchEditor';
 
@@ -18,6 +25,8 @@ function buildDraftFromSketch(sketch: SketchDocument): SketchDraft {
     name: sketch.name,
     description: sketch.description,
     type: sketch.type,
+    editorMode: sketch.editorMode,
+    script: sketch.script,
     params: {
       ...getDefaultSketchParams(sketch.type),
       ...sketch.params
@@ -26,6 +35,7 @@ function buildDraftFromSketch(sketch: SketchDocument): SketchDraft {
 }
 
 function AppContent() {
+  const location = useLocation();
   const navigate = useNavigate();
   const { sketchId } = useParams();
 
@@ -34,6 +44,8 @@ function AppContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
+  const [isDuplicating, setIsDuplicating] = useState(false);
+  const [isRenaming, setIsRenaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -64,16 +76,16 @@ function AppContent() {
       return;
     }
 
-    if (!sketchId) {
+    if (!sketchId && location.pathname === '/new') {
       setDraft(buildSketchDraft());
     }
-  }, [selectedSketch, sketchId]);
+  }, [location.pathname, selectedSketch, sketchId]);
 
   useEffect(() => {
-    if (!isLoading && !sketchId && sketches.length > 0) {
+    if (!isLoading && !sketchId && location.pathname === '/' && sketches.length > 0) {
       navigate(`/sketches/${sketches[0].id}`, { replace: true });
     }
-  }, [isLoading, navigate, sketchId, sketches]);
+  }, [isLoading, location.pathname, navigate, sketchId, sketches]);
 
   const previewSketch = useMemo<SketchDocument>(() => {
     if (selectedSketch) {
@@ -100,6 +112,8 @@ function AppContent() {
         name: draft.name,
         description: draft.description,
         type: draft.type,
+        editorMode: draft.editorMode,
+        script: draft.script,
         params: draft.params
       };
       const created = await createSketch(payload);
@@ -125,6 +139,8 @@ function AppContent() {
         name: draft.name,
         description: draft.description,
         type: draft.type,
+        editorMode: draft.editorMode,
+        script: draft.script,
         params: draft.params
       });
       const nextSketches = await fetchSketches();
@@ -168,6 +184,54 @@ function AppContent() {
     setDraft(selectedSketch ? buildDraftFromSketch(selectedSketch) : buildSketchDraft(draft.type));
   };
 
+  const handleDuplicate = async () => {
+    if (!selectedSketch) {
+      return;
+    }
+
+    const name = window.prompt('Duplicate sketch as:', `${selectedSketch.name} Copy`);
+    if (!name) {
+      return;
+    }
+
+    try {
+      setIsDuplicating(true);
+      setError(null);
+      const duplicated = await duplicateSketch(selectedSketch.id, { name });
+      const nextSketches = await fetchSketches();
+      setSketches(nextSketches);
+      navigate(`/sketches/${duplicated.id}`);
+    } catch (duplicateError) {
+      setError(duplicateError instanceof Error ? duplicateError.message : 'Failed to duplicate sketch.');
+    } finally {
+      setIsDuplicating(false);
+    }
+  };
+
+  const handleRename = async () => {
+    if (!selectedSketch) {
+      return;
+    }
+
+    const name = window.prompt('Rename sketch to:', selectedSketch.name);
+    if (!name || name === selectedSketch.name) {
+      return;
+    }
+
+    try {
+      setIsRenaming(true);
+      setError(null);
+      const renamed = await renameSketch(selectedSketch.id, { name });
+      const nextSketches = await fetchSketches();
+      setSketches(nextSketches);
+      navigate(`/sketches/${renamed.id}`, { replace: true });
+    } catch (renameError) {
+      setError(renameError instanceof Error ? renameError.message : 'Failed to rename sketch.');
+    } finally {
+      setIsRenaming(false);
+    }
+  };
+
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -181,7 +245,7 @@ function AppContent() {
             type="button"
             onClick={() => {
               setDraft(buildSketchDraft());
-              navigate('/', { replace: true });
+              navigate('/new');
             }}
           >
             New Sketch
@@ -223,10 +287,14 @@ function AppContent() {
           selectedSketch={selectedSketch}
           isSaving={isSaving}
           isCreating={isCreating}
+          isDuplicating={isDuplicating}
+          isRenaming={isRenaming}
           onDraftChange={setDraft}
           onSave={() => void handleSave()}
           onCreate={() => void handleCreate()}
           onDelete={() => void handleDelete()}
+          onDuplicate={() => void handleDuplicate()}
+          onRename={() => void handleRename()}
           onReset={handleReset}
         />
       </main>
@@ -241,6 +309,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<AppContent />} />
+      <Route path="/new" element={<AppContent />} />
       <Route path="/sketches/:sketchId" element={<AppContent />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

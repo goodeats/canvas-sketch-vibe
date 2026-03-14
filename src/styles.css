@@ -164,6 +164,7 @@ a {
   border-radius: 18px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.08);
+  position: relative;
 }
 
 .canvas-frame canvas {
@@ -252,6 +253,42 @@ a {
 .button:disabled {
   opacity: 0.6;
   cursor: wait;
+}
+
+.canvas-error {
+  position: absolute;
+  left: 1rem;
+  right: 1rem;
+  bottom: 1rem;
+  padding: 0.8rem 1rem;
+  border-radius: 12px;
+  background: rgba(10, 8, 18, 0.82);
+  border: 1px solid rgba(242, 95, 92, 0.4);
+  color: #fbd0cf;
+}
+
+.code-editor {
+  min-height: 24rem;
+  font-family: "SFMono-Regular", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.script-help {
+  padding: 0.9rem 1rem;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.script-help strong,
+.script-help p {
+  display: block;
+  margin: 0;
+}
+
+.script-help p + p {
+  margin-top: 0.35rem;
 }
 
 .status-banner {

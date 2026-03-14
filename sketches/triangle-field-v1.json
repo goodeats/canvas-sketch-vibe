@@ -3,6 +3,8 @@
   "name": "Triangle Field V1",
   "description": "A first pass with crisp, flat-shaded triangles distributed across the viewport.",
   "type": "triangleField",
+  "editorMode": "form",
+  "script": "return {\n  type: 'triangleField',\n  params: {\n    ...defaults,\n    triangleCount: 56,\n    placementMode: 'scatter',\n    driftSpeed: 0\n  }\n};",
   "createdAt": "2026-03-14T12:00:00.000Z",
   "updatedAt": "2026-03-14T12:00:00.000Z",
   "params": {
@@ -26,6 +28,8 @@
     "accentColor": "#ffd6a5",
     "fillColor": "#90caf9",
     "fogNear": 700,
-    "fogFar": 1400
+    "fogFar": 1400,
+    "placementMode": "scatter",
+    "bandCount": 5
   }
 }

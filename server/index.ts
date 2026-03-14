@@ -4,11 +4,18 @@ import { fileURLToPath } from 'node:url';
 import {
   createSketch,
   deleteSketch,
+  duplicateSketch,
   getSketch,
   listSketches,
+  renameSketch,
   updateSketch
 } from './sketchStore.js';
-import type { CreateSketchInput, UpdateSketchInput } from '../shared/sketch.js';
+import type {
+  CreateSketchInput,
+  DuplicateSketchInput,
+  RenameSketchInput,
+  UpdateSketchInput
+} from '../shared/sketch.js';
 
 const app = express();
 const port = Number(process.env.PORT ?? 3001);
@@ -53,6 +60,26 @@ app.put('/api/sketches/:id', async (request, response) => {
     response.json(sketch);
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Could not update sketch.';
+    response.status(message === 'Sketch not found.' ? 404 : 400).json({ message });
+  }
+});
+
+app.post('/api/sketches/:id/duplicate', async (request, response) => {
+  try {
+    const sketch = await duplicateSketch(request.params.id, request.body as DuplicateSketchInput);
+    response.status(201).json(sketch);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Could not duplicate sketch.';
+    response.status(message === 'Sketch not found.' ? 404 : 400).json({ message });
+  }
+});
+
+app.post('/api/sketches/:id/rename', async (request, response) => {
+  try {
+    const sketch = await renameSketch(request.params.id, request.body as RenameSketchInput);
+    response.json(sketch);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Could not rename sketch.';
     response.status(message === 'Sketch not found.' ? 404 : 400).json({ message });
   }
 });

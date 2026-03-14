@@ -1,7 +1,30 @@
 import * as THREE from 'three';
-import type { SketchDocument } from '../../shared/sketch';
+import {
+  getDefaultSketchParams,
+  mergeSketchParams,
+  sketchTypes
+} from '../../shared/sketch';
+import type {
+  ScriptTriangleSpec,
+  SketchDocument,
+  SketchParams,
+  SketchScriptResult,
+  SketchType
+} from '../../shared/sketch';
 
 type Cleanup = () => void;
+
+interface ResolvedSketch {
+  sketch: SketchDocument;
+  triangles?: ScriptTriangleSpec[];
+}
+
+interface ScriptHelpers {
+  random: (min: number, max: number) => number;
+  pick: <Value>(values: Value[]) => Value;
+  radians: (degrees: number) => number;
+  range: <Value>(count: number, mapper: (index: number) => Value) => Value[];
+}
 
 function createTriangleGeometry(width: number, height: number): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
@@ -46,14 +69,105 @@ function randomRange(min: number, max: number): number {
   return THREE.MathUtils.randFloat(min, max);
 }
 
-function mountTriangleScene(container: HTMLElement, sketch: SketchDocument, layered: boolean): Cleanup {
+function createScriptHelpers(): ScriptHelpers {
+  return {
+    random: (min, max) => randomRange(min, max),
+    pick: <Value,>(values: Value[]) => values[Math.floor(Math.random() * values.length)],
+    radians: (degrees) => THREE.MathUtils.degToRad(degrees),
+    range: <Value,>(count: number, mapper: (index: number) => Value) =>
+      Array.from({ length: count }, (_entry, index) => mapper(index))
+  };
+}
+
+function evaluateScript(sketch: SketchDocument): SketchScriptResult {
+  const script = sketch.script.trim();
+  if (!script) {
+    return {};
+  }
+
+  const evaluator = new Function(
+    'defaults',
+    'helpers',
+    `"use strict";\n${script}`
+  ) as (defaults: SketchParams, helpers: ScriptHelpers) => SketchScriptResult;
+
+  const result = evaluator(getDefaultSketchParams(sketch.type), createScriptHelpers());
+  return typeof result === 'object' && result ? result : {};
+}
+
+export function resolveSketch(sketch: SketchDocument): ResolvedSketch {
+  if (sketch.editorMode !== 'script') {
+    return { sketch };
+  }
+
+  const result = evaluateScript(sketch);
+  const nextType: SketchType = result.type ?? sketch.type;
+  const mergedParams = mergeSketchParams(nextType, {
+    ...sketch.params,
+    ...result.params
+  });
+
+  return {
+    sketch: {
+      ...sketch,
+      type: nextType,
+      params: mergedParams
+    },
+    triangles: Array.isArray(result.triangles) ? result.triangles : undefined
+  };
+}
+
+function buildGeneratedTriangle(
+  width: number,
+  height: number,
+  index: number,
+  params: SketchParams,
+  viewportWidth: number,
+  viewportHeight: number
+): ScriptTriangleSpec {
+  const depth = randomRange(params.depthMin, params.depthMax);
+  const bandCount = Math.max(1, params.bandCount);
+  let x = 0;
+  let y = 0;
+
+  if (params.placementMode === 'burst') {
+    const radius = Math.pow(Math.random(), 0.5) * Math.min(viewportWidth, viewportHeight) * 0.45 * params.spread;
+    const angle = randomRange(0, Math.PI * 2);
+    x = Math.cos(angle) * radius;
+    y = Math.sin(angle) * radius;
+  } else if (params.placementMode === 'bands') {
+    const bandIndex = Math.floor(Math.random() * bandCount);
+    const bandHeight = viewportHeight / bandCount;
+    x = THREE.MathUtils.randFloatSpread(viewportWidth * params.spread);
+    y = -viewportHeight / 2 + bandHeight * bandIndex + bandHeight * 0.5 + randomRange(-bandHeight * 0.25, bandHeight * 0.25);
+  } else {
+    x = THREE.MathUtils.randFloatSpread(viewportWidth * params.spread);
+    y = THREE.MathUtils.randFloatSpread(viewportHeight * params.spread);
+  }
+
+  return {
+    x,
+    y,
+    z: depth,
+    width,
+    height,
+    rotationX: THREE.MathUtils.degToRad(randomRange(-params.tiltRange, params.tiltRange)),
+    rotationY: THREE.MathUtils.degToRad(randomRange(-params.tiltRange, params.tiltRange)),
+    rotationZ: THREE.MathUtils.degToRad(randomRange(0, params.rotationRange)),
+    color: params.palette[index % params.palette.length],
+    opacity: randomRange(params.opacityMin, params.opacityMax)
+  };
+}
+
+function mountTriangleScene(container: HTMLElement, resolved: ResolvedSketch): Cleanup {
+  const { sketch, triangles } = resolved;
   const renderer = createRenderer();
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.fog = layered
-    ? new THREE.Fog(sketch.params.backgroundBottom, sketch.params.fogNear, sketch.params.fogFar)
-    : null;
+  if (sketchTypes[sketch.type].layered) {
+    scene.fog = new THREE.Fog(sketch.params.backgroundBottom, sketch.params.fogNear, sketch.params.fogFar);
+  }
 
   const camera = new THREE.OrthographicCamera();
   const group = new THREE.Group();
@@ -89,39 +203,38 @@ function mountTriangleScene(container: HTMLElement, sketch: SketchDocument, laye
     disposeGroupMeshes(group);
     group.clear();
 
-    for (let index = 0; index < sketch.params.triangleCount; index += 1) {
+    const triangleSpecs = triangles ?? Array.from({ length: sketch.params.triangleCount }, (_value, index) => {
       const depth = randomRange(sketch.params.depthMin, sketch.params.depthMax);
-      const depthScale = layered
+      const depthScale = sketchTypes[sketch.type].layered
         ? THREE.MathUtils.mapLinear(depth, sketch.params.depthMin, sketch.params.depthMax, 0.7, 1.25)
         : 1;
       const baseSize = randomRange(sketch.params.sizeMin, sketch.params.sizeMax) * depthScale;
-      const geometry = createTriangleGeometry(
+      return buildGeneratedTriangle(
         baseSize * randomRange(0.75, 1.35),
-        baseSize * randomRange(0.75, 1.4)
+        baseSize * randomRange(0.75, 1.4),
+        index,
+        sketch.params,
+        width,
+        height
       );
+    });
+
+    triangleSpecs.forEach((triangle, index) => {
+      const geometry = createTriangleGeometry(triangle.width, triangle.height);
       const material = new THREE.MeshStandardMaterial({
-        color: sketch.params.palette[index % sketch.params.palette.length],
+        color: triangle.color || sketch.params.palette[index % sketch.params.palette.length],
         flatShading: true,
-        roughness: layered ? 0.78 : 0.85,
-        metalness: layered ? 0.08 : 0.05,
-        transparent: sketch.params.opacityMin < 1 || sketch.params.opacityMax < 1,
-        opacity: randomRange(sketch.params.opacityMin, sketch.params.opacityMax)
+        roughness: sketchTypes[sketch.type].layered ? 0.78 : 0.85,
+        metalness: sketchTypes[sketch.type].layered ? 0.08 : 0.05,
+        transparent: triangle.opacity < 1,
+        opacity: triangle.opacity
       });
 
       const mesh = new THREE.Mesh(geometry, material);
-      mesh.position.set(
-        THREE.MathUtils.randFloatSpread(width * sketch.params.spread),
-        THREE.MathUtils.randFloatSpread(height * sketch.params.spread),
-        depth
-      );
-      mesh.rotation.set(
-        THREE.MathUtils.degToRad(randomRange(-sketch.params.tiltRange, sketch.params.tiltRange)),
-        THREE.MathUtils.degToRad(randomRange(-sketch.params.tiltRange, sketch.params.tiltRange)),
-        THREE.MathUtils.degToRad(randomRange(0, sketch.params.rotationRange))
-      );
-
+      mesh.position.set(triangle.x, triangle.y, triangle.z);
+      mesh.rotation.set(triangle.rotationX, triangle.rotationY, triangle.rotationZ);
       group.add(mesh);
-    }
+    });
   };
 
   const render = () => {
@@ -148,9 +261,5 @@ function mountTriangleScene(container: HTMLElement, sketch: SketchDocument, laye
 }
 
 export function mountSketch(container: HTMLElement, sketch: SketchDocument): Cleanup {
-  if (sketch.type === 'triangleField') {
-    return mountTriangleScene(container, sketch, false);
-  }
-
-  return mountTriangleScene(container, sketch, true);
+  return mountTriangleScene(container, resolveSketch(sketch));
 }

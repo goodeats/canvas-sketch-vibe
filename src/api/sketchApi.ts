@@ -1,5 +1,7 @@
 import type {
   CreateSketchInput,
+  DuplicateSketchInput,
+  RenameSketchInput,
   SketchDocument,
   UpdateSketchInput
 } from '../../shared/sketch';
@@ -44,5 +46,25 @@ export async function updateSketch(id: string, input: UpdateSketchInput): Promis
 export async function deleteSketch(id: string): Promise<void> {
   await parseJson<void>(await fetch(`/api/sketches/${id}`, {
     method: 'DELETE'
+  }));
+}
+
+export async function duplicateSketch(id: string, input: DuplicateSketchInput): Promise<SketchDocument> {
+  return parseJson<SketchDocument>(await fetch(`/api/sketches/${id}/duplicate`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(input)
+  }));
+}
+
+export async function renameSketch(id: string, input: RenameSketchInput): Promise<SketchDocument> {
+  return parseJson<SketchDocument>(await fetch(`/api/sketches/${id}/rename`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(input)
   }));
 }

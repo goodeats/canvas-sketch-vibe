@@ -1,6 +1,8 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import {
+  buildDefaultScript,
+  isSketchEditorMode,
   isSketchType,
   mergeSketchParams,
   normalizeSketchId,
@@ -8,6 +10,8 @@ import {
 } from '../shared/sketch.js';
 import type {
   CreateSketchInput,
+  DuplicateSketchInput,
+  RenameSketchInput,
   SketchDocument,
   SketchParams,
   SketchType,
@@ -40,6 +44,10 @@ function coerceString(value: unknown, fallback = ''): string {
   return typeof value === 'string' ? value : fallback;
 }
 
+function coerceEditorMode(value: unknown) {
+  return isSketchEditorMode(value) ? value : 'form';
+}
+
 function coerceSketchDocument(value: unknown): SketchDocument {
   if (!isRecord(value)) {
     throw new Error('Invalid sketch file.');
@@ -62,6 +70,8 @@ function coerceSketchDocument(value: unknown): SketchDocument {
     name: coerceString(value.name, id),
     description: coerceString(value.description),
     type: typeValue,
+    editorMode: coerceEditorMode(value.editorMode),
+    script: coerceString(value.script, buildDefaultScript(typeValue)),
     createdAt: coerceString(value.createdAt, new Date().toISOString()),
     updatedAt: coerceString(value.updatedAt, new Date().toISOString()),
     params: coerceParams(typeValue, value.params)
@@ -99,9 +109,13 @@ export async function getSketch(id: string): Promise<SketchDocument | null> {
   }
 }
 
-async function getUniqueSketchId(name: string): Promise<string> {
+async function getUniqueSketchId(name: string, excludeId?: string): Promise<string> {
   const baseId = normalizeSketchId(name) || 'untitled-sketch';
-  const existing = new Set((await listSketches()).map((sketch) => sketch.id));
+  const existing = new Set(
+    (await listSketches())
+      .map((sketch) => sketch.id)
+      .filter((id) => id !== excludeId)
+  );
 
   if (!existing.has(baseId)) {
     return baseId;
@@ -133,6 +147,10 @@ export async function createSketch(input: CreateSketchInput): Promise<SketchDocu
     name,
     description: input.description.trim(),
     type: input.type,
+    editorMode: isSketchEditorMode(input.editorMode) ? input.editorMode : 'form',
+    script: typeof input.script === 'string' && input.script.trim()
+      ? input.script
+      : buildDefaultScript(input.type),
     createdAt: now,
     updatedAt: now,
     params: mergeSketchParams(input.type, input.params)
@@ -164,12 +182,67 @@ export async function updateSketch(id: string, input: UpdateSketchInput): Promis
     name,
     description: input.description.trim(),
     type: input.type,
+    editorMode: input.editorMode,
+    script: input.script,
     updatedAt: new Date().toISOString(),
     params: mergeSketchParams(input.type, input.params)
   };
 
   await writeSketch(nextSketch);
   return nextSketch;
+}
+
+export async function renameSketch(id: string, input: RenameSketchInput): Promise<SketchDocument> {
+  const existing = await getSketch(id);
+
+  if (!existing) {
+    throw new Error('Sketch not found.');
+  }
+
+  const name = input.name.trim();
+
+  if (!name) {
+    throw new Error('Sketch name is required.');
+  }
+
+  const renamed: SketchDocument = {
+    ...existing,
+    id: await getUniqueSketchId(name, existing.id),
+    name,
+    updatedAt: new Date().toISOString()
+  };
+
+  await writeSketch(renamed);
+  if (renamed.id !== existing.id) {
+    await fs.unlink(getSketchPath(existing.id));
+  }
+  return renamed;
+}
+
+export async function duplicateSketch(id: string, input: DuplicateSketchInput): Promise<SketchDocument> {
+  const existing = await getSketch(id);
+
+  if (!existing) {
+    throw new Error('Sketch not found.');
+  }
+
+  const name = input.name.trim();
+
+  if (!name) {
+    throw new Error('Sketch name is required.');
+  }
+
+  const now = new Date().toISOString();
+  const duplicate: SketchDocument = {
+    ...existing,
+    id: await getUniqueSketchId(name),
+    name,
+    createdAt: now,
+    updatedAt: now
+  };
+
+  await writeSketch(duplicate);
+  return duplicate;
 }
 
 export async function deleteSketch(id: string): Promise<void> {
