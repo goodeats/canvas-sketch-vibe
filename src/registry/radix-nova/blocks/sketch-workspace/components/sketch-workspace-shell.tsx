@@ -1,4 +1,11 @@
 import type { ReactNode } from 'react';
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarInset,
+  SidebarProvider,
+  SidebarTrigger
+} from '@/components/ui/sidebar';
 
 interface SketchWorkspaceShellProps {
   sidebar: ReactNode;
@@ -12,18 +19,30 @@ export function SketchWorkspaceShell({
   inspector
 }: SketchWorkspaceShellProps) {
   return (
-    <div className="min-h-svh bg-[radial-gradient(circle_at_top,_rgba(76,201,240,0.12),_transparent_28%),linear-gradient(180deg,_#0b1020_0%,_#111827_100%)] text-foreground">
-      <div className="grid min-h-svh lg:grid-cols-[320px_minmax(0,1fr)]">
-        <aside className="border-b border-border/70 bg-background/55 backdrop-blur lg:border-r lg:border-b-0">
+    <SidebarProvider className="h-svh max-h-svh overflow-hidden text-foreground">
+      <Sidebar
+        collapsible="offcanvas"
+        className="border-border/70 bg-sidebar/95 backdrop-blur"
+      >
+        <SidebarContent className="gap-0 overflow-hidden p-0">
           {sidebar}
-        </aside>
-        <main className="min-w-0 p-4 lg:p-6">
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(360px,0.95fr)]">
-            {preview}
-            {inspector}
+        </SidebarContent>
+      </Sidebar>
+      <SidebarInset
+        className="min-h-0 flex-1 overflow-hidden bg-[radial-gradient(circle_at_top,_rgba(76,201,240,0.12),_transparent_28%),linear-gradient(180deg,_#0b1020_0%,_#111827_100%)] md:peer-data-[variant=inset]:m-0 md:peer-data-[variant=inset]:rounded-none md:peer-data-[variant=inset]:shadow-none"
+      >
+        <header className="flex shrink-0 items-center gap-3 border-b border-border/50 bg-background/40 px-4 py-3 backdrop-blur">
+          <SidebarTrigger />
+          <div className="min-w-0">
+            <p className="text-sm font-medium leading-none">Canvas Sketch Vibe</p>
+            <p className="truncate text-xs text-muted-foreground">Sketch list, live preview, and inspector</p>
           </div>
-        </main>
-      </div>
-    </div>
+        </header>
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-hidden p-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(360px,0.95fr)] lg:p-6 xl:gap-5">
+          <section className="flex min-h-0 min-w-0 flex-col overflow-hidden">{preview}</section>
+          <section className="min-h-0 min-w-0 overflow-y-auto">{inspector}</section>
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }

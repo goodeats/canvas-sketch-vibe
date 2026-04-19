@@ -15,8 +15,8 @@ export function SketchPreviewPanel({
   children
 }: SketchPreviewPanelProps) {
   return (
-    <Card className="min-h-[calc(100svh-2rem)] border-border/70 bg-card/95">
-      <CardHeader className="gap-3">
+    <Card className="flex h-full min-h-0 flex-col border-border/70 bg-card/95">
+      <CardHeader className="shrink-0 gap-3">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div className="space-y-1">
             <CardTitle>{sketch.name || 'Untitled Sketch'}</CardTitle>
@@ -30,7 +30,7 @@ export function SketchPreviewPanel({
           </div>
         </div>
       </CardHeader>
-      <CardContent className="flex h-full flex-col">
+      <CardContent className="flex min-h-0 flex-1 flex-col gap-3">
         {children}
       </CardContent>
     </Card>

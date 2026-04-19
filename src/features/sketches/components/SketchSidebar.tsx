@@ -3,7 +3,6 @@ import type { SketchDocument } from '@shared/sketch';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 
 interface SketchSidebarProps {
@@ -20,8 +19,8 @@ export function SketchSidebar({
   onCreateNew
 }: SketchSidebarProps) {
   return (
-    <div className="flex h-full flex-col gap-4">
-      <div className="space-y-3">
+    <div className="flex h-full min-h-0 flex-col gap-4">
+      <div className="shrink-0 space-y-3">
         <div className="space-y-1">
           <h1 className="text-xl font-semibold tracking-tight">Canvas Sketch Vibe</h1>
           <p className="text-sm text-muted-foreground">React, TypeScript, Three.js, and file-backed sketch CRUD.</p>
@@ -32,8 +31,8 @@ export function SketchSidebar({
         </div>
       </div>
 
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="space-y-3 pr-3">
+      <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+        <div className="space-y-3 pr-2">
           {isLoading ? (
             <Card className="border-dashed border-border/70 bg-muted/30">
               <CardContent className="pt-4 text-sm text-muted-foreground">Loading sketches...</CardContent>
@@ -77,7 +76,7 @@ export function SketchSidebar({
             );
           })}
         </div>
-      </ScrollArea>
+      </div>
     </div>
   );
 }
