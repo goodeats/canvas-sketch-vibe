@@ -1,0 +1,62 @@
+import type { SketchDraft } from '@shared/sketch';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Textarea } from '@/components/ui/textarea';
+
+interface SketchScriptFieldsProps {
+  draft: SketchDraft;
+  onDraftChange: (draft: SketchDraft) => void;
+}
+
+export function SketchScriptFields({ draft, onDraftChange }: SketchScriptFieldsProps) {
+  return (
+    <Tabs defaultValue="editor" className="space-y-4">
+      <TabsList variant="line">
+        <TabsTrigger value="editor">Editor</TabsTrigger>
+        <TabsTrigger value="api">Script API</TabsTrigger>
+      </TabsList>
+
+      <TabsContent value="editor">
+        <Card>
+          <CardHeader>
+            <CardTitle>Sketch Script</CardTitle>
+            <CardDescription>
+              Return an object with optional `type`, `params`, and `triangles` values.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Textarea
+              className="min-h-[26rem] font-mono text-sm leading-6"
+              value={draft.script}
+              onChange={(event) => onDraftChange({ ...draft, script: event.target.value })}
+            />
+          </CardContent>
+        </Card>
+      </TabsContent>
+
+      <TabsContent value="api">
+        <Card>
+          <CardHeader>
+            <CardTitle>Script Contract</CardTitle>
+            <CardDescription>Use the helpers below to generate deterministic or exploratory variants.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-wrap gap-2">
+              <Badge variant="outline">defaults</Badge>
+              <Badge variant="outline">helpers.random(min, max)</Badge>
+              <Badge variant="outline">helpers.pick(values)</Badge>
+              <Badge variant="outline">helpers.radians(deg)</Badge>
+              <Badge variant="outline">helpers.range(count, mapper)</Badge>
+            </div>
+            <div className="rounded-xl border border-border/70 bg-muted/40 p-4 text-sm leading-6 text-muted-foreground">
+              <p>Return `params` to merge with the selected sketch type defaults.</p>
+              <p>Return `type` to switch the base sketch type from within the script.</p>
+              <p>Return `triangles` when you want to take full control over geometry placement and color.</p>
+            </div>
+          </CardContent>
+        </Card>
+      </TabsContent>
+    </Tabs>
+  );
+}

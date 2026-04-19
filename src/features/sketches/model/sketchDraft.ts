@@ -1,0 +1,67 @@
+import {
+  buildSketchDraft,
+  getDefaultSketchParams
+} from '@shared/sketch';
+import type {
+  CreateSketchInput,
+  SketchDocument,
+  SketchDraft,
+  UpdateSketchInput
+} from '@shared/sketch';
+
+export function createEmptyDraft() {
+  return buildSketchDraft();
+}
+
+export function buildDraftFromSketch(sketch: SketchDocument): SketchDraft {
+  return {
+    name: sketch.name,
+    description: sketch.description,
+    type: sketch.type,
+    editorMode: sketch.editorMode,
+    script: sketch.script,
+    params: {
+      ...getDefaultSketchParams(sketch.type),
+      ...sketch.params
+    }
+  };
+}
+
+export function buildPreviewSketch(draft: SketchDraft, selectedSketch: SketchDocument | null): SketchDocument {
+  if (selectedSketch) {
+    return {
+      ...selectedSketch,
+      ...draft,
+      params: draft.params
+    };
+  }
+
+  return {
+    id: 'preview',
+    createdAt: new Date(0).toISOString(),
+    updatedAt: new Date(0).toISOString(),
+    ...draft
+  };
+}
+
+export function toCreateSketchInput(draft: SketchDraft): CreateSketchInput {
+  return {
+    name: draft.name,
+    description: draft.description,
+    type: draft.type,
+    editorMode: draft.editorMode,
+    script: draft.script,
+    params: draft.params
+  };
+}
+
+export function toUpdateSketchInput(draft: SketchDraft): UpdateSketchInput {
+  return {
+    name: draft.name,
+    description: draft.description,
+    type: draft.type,
+    editorMode: draft.editorMode,
+    script: draft.script,
+    params: draft.params
+  };
+}

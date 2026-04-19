@@ -6,7 +6,10 @@
     "module": "ESNext",
     "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@app/*": ["./src/app/*"],
+      "@features/*": ["./src/features/*"],
+      "@shared/*": ["./shared/*"]
     },
     "skipLibCheck": true,
     "moduleResolution": "Bundler",

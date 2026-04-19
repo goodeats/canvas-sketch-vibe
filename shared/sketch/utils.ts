@@ -1,6 +1,6 @@
-import { placementModes, sketchTypes } from './constants';
-import { getDefaultSketchParams } from './defaults';
-import type { PlacementMode, SketchDocument, SketchEditorMode, SketchParams, SketchType } from './types';
+import { placementModes, sketchTypes } from './constants.js';
+import { getDefaultSketchParams } from './defaults.js';
+import type { PlacementMode, SketchDocument, SketchEditorMode, SketchParams, SketchType } from './types.js';
 
 export function mergeSketchParams(type: SketchType, incoming?: Partial<SketchParams>): SketchParams {
   const defaults = getDefaultSketchParams(type);
@@ -14,7 +14,7 @@ export function mergeSketchParams(type: SketchType, incoming?: Partial<SketchPar
     ...defaults,
     ...incoming,
     palette: Array.isArray(incoming.palette) && incoming.palette.length > 0
-      ? incoming.palette.map((value) => String(value))
+      ? incoming.palette.map((value: string) => String(value))
       : defaults.palette,
     placementMode: isPlacementMode(placementMode) ? placementMode : defaults.placementMode
   };

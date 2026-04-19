@@ -1,4 +1,4 @@
-import type { SketchDraft, SketchParams, SketchType } from './types';
+import type { SketchDraft, SketchParams, SketchType } from './types.js';
 
 export function getDefaultSketchParams(type: SketchType): SketchParams {
   if (type === 'triangleField') {

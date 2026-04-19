@@ -1,4 +1,4 @@
-import type { placementModes, sketchTypes } from './constants';
+import type { placementModes, sketchTypes } from './constants.js';
 
 export type PlacementMode = keyof typeof placementModes;
 export type SketchType = keyof typeof sketchTypes;
