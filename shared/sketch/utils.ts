@@ -1,0 +1,45 @@
+import { placementModes, sketchTypes } from './constants';
+import { getDefaultSketchParams } from './defaults';
+import type { PlacementMode, SketchDocument, SketchEditorMode, SketchParams, SketchType } from './types';
+
+export function mergeSketchParams(type: SketchType, incoming?: Partial<SketchParams>): SketchParams {
+  const defaults = getDefaultSketchParams(type);
+  if (!incoming) {
+    return defaults;
+  }
+
+  const placementMode = incoming.placementMode;
+
+  return {
+    ...defaults,
+    ...incoming,
+    palette: Array.isArray(incoming.palette) && incoming.palette.length > 0
+      ? incoming.palette.map((value) => String(value))
+      : defaults.palette,
+    placementMode: isPlacementMode(placementMode) ? placementMode : defaults.placementMode
+  };
+}
+
+export function normalizeSketchId(value: string): string {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+export function isPlacementMode(value: unknown): value is PlacementMode {
+  return typeof value === 'string' && value in placementModes;
+}
+
+export function isSketchType(value: string): value is SketchType {
+  return value in sketchTypes;
+}
+
+export function isSketchEditorMode(value: unknown): value is SketchEditorMode {
+  return value === 'form' || value === 'script';
+}
+
+export function sortSketchesByUpdatedAt(sketches: SketchDocument[]): SketchDocument[] {
+  return [...sketches].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+}
