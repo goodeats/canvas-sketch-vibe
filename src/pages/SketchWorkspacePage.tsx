@@ -24,9 +24,7 @@ export function SketchWorkspacePage() {
     sketches,
     selectedSketch,
     isLoading,
-    error,
-    setError,
-    reloadSketches
+    error
   } = useSketchList(sketchId);
 
   const {
@@ -55,14 +53,12 @@ export function SketchWorkspacePage() {
     handleDuplicate,
     handleRename
   } = useSketchActions({
-    draft,
     selectedSketch,
     navigate,
-    setError,
-    setDraft,
-    reloadSketches: () => reloadSketches()
+    setDraft
   });
 
+  const [actionError, setActionError] = useState<string | null>(null);
   const [isRenameOpen, setIsRenameOpen] = useState(false);
   const [isDuplicateOpen, setIsDuplicateOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
@@ -75,16 +71,19 @@ export function SketchWorkspacePage() {
 
   const handleCreateNew = () => {
     startNewSketch();
-    setError(null);
+    setActionError(null);
     navigate('/new');
   };
 
   const runAction = async (action: () => Promise<unknown>, successMessage: string) => {
     try {
+      setActionError(null);
       await action();
       toast.success(successMessage);
     } catch (actionError) {
-      toast.error(actionError instanceof Error ? actionError.message : 'Something went wrong.');
+      const message = actionError instanceof Error ? actionError.message : 'Something went wrong.';
+      setActionError(message);
+      toast.error(message);
     }
   };
 
@@ -111,9 +110,9 @@ export function SketchWorkspacePage() {
         )}
         inspector={(
           <div className="space-y-4">
-            {error ? (
+            {error || actionError ? (
               <Card className="border-destructive/40 bg-destructive/10">
-                <CardContent className="pt-4 text-sm text-destructive">{error}</CardContent>
+                <CardContent className="pt-4 text-sm text-destructive">{actionError ?? error}</CardContent>
               </Card>
             ) : null}
             <SketchEditor
@@ -124,8 +123,8 @@ export function SketchWorkspacePage() {
               isDuplicating={isDuplicating}
               isRenaming={isRenaming}
               onDraftChange={setDraft}
-              onSave={() => void runAction(handleSave, 'Sketch saved.')}
-              onCreate={() => void runAction(handleCreate, 'Sketch created.')}
+              onSave={(nextDraft) => void runAction(() => handleSave(nextDraft), 'Sketch saved.')}
+              onCreate={(nextDraft) => void runAction(() => handleCreate(nextDraft), 'Sketch created.')}
               onRequestDelete={() => setIsDeleteOpen(true)}
               onRequestDuplicate={() => setIsDuplicateOpen(true)}
               onRequestRename={() => setIsRenameOpen(true)}

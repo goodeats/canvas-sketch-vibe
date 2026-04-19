@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
+import { Controller, useFormContext } from 'react-hook-form';
 import { placementModes } from '@shared/sketch';
 import type { PlacementMode, SketchDraft, SketchParams } from '@shared/sketch';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,17 +13,6 @@ import {
   SelectValue
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import {
-  updateNumberParam,
-  updatePalette,
-  updatePlacementMode,
-  updateStringParam
-} from '../model/draftUpdates';
-
-interface SketchFormFieldsProps {
-  draft: SketchDraft;
-  onDraftChange: (draft: SketchDraft) => void;
-}
 
 type NumericFieldConfig = {
   key: keyof Pick<SketchParams,
@@ -52,6 +42,12 @@ type ColorFieldConfig = {
   key: keyof Pick<SketchParams, 'backgroundTop' | 'backgroundBottom' | 'accentColor' | 'fillColor'>;
   label: string;
 };
+
+type SketchFieldPath =
+  | `params.${NumericFieldConfig['key']}`
+  | `params.${ColorFieldConfig['key']}`
+  | 'params.palette'
+  | 'params.placementMode';
 
 const layoutFields: NumericFieldConfig[] = [
   { key: 'bandCount', label: 'Band Count', inputProps: { type: 'number', min: 1 } },
@@ -91,55 +87,63 @@ function FieldGrid({ children }: { children: ReactNode }) {
 }
 
 function NumberField({
-  draft,
   field,
-  onDraftChange
 }: {
-  draft: SketchDraft;
   field: NumericFieldConfig;
-  onDraftChange: (draft: SketchDraft) => void;
 }) {
+  const { control } = useFormContext<SketchDraft>();
   const id = `param-${field.key}`;
 
   return (
-    <div className="grid gap-2">
-      <Label htmlFor={id}>{field.label}</Label>
-      <Input
-        id={id}
-        value={draft.params[field.key]}
-        onChange={(event) => onDraftChange(updateNumberParam(draft, field.key, event.target.value))}
-        {...field.inputProps}
-      />
-    </div>
+    <Controller
+      name={`params.${field.key}` satisfies SketchFieldPath}
+      control={control}
+      render={({ field: controllerField }) => (
+        <div className="grid gap-2">
+          <Label htmlFor={id}>{field.label}</Label>
+          <Input
+            id={id}
+            value={controllerField.value}
+            onChange={(event) => controllerField.onChange(Number(event.target.value))}
+            {...field.inputProps}
+          />
+        </div>
+      )}
+    />
   );
 }
 
 function ColorField({
-  draft,
   field,
-  onDraftChange
 }: {
-  draft: SketchDraft;
   field: ColorFieldConfig;
-  onDraftChange: (draft: SketchDraft) => void;
 }) {
+  const { control } = useFormContext<SketchDraft>();
   const id = `param-${field.key}`;
 
   return (
-    <div className="grid gap-2">
-      <Label htmlFor={id}>{field.label}</Label>
-      <Input
-        id={id}
-        type="color"
-        className="h-10"
-        value={draft.params[field.key]}
-        onChange={(event) => onDraftChange(updateStringParam(draft, field.key, event.target.value))}
-      />
-    </div>
+    <Controller
+      name={`params.${field.key}` satisfies SketchFieldPath}
+      control={control}
+      render={({ field: controllerField }) => (
+        <div className="grid gap-2">
+          <Label htmlFor={id}>{field.label}</Label>
+          <Input
+            id={id}
+            type="color"
+            className="h-10"
+            value={controllerField.value}
+            onChange={controllerField.onChange}
+          />
+        </div>
+      )}
+    />
   );
 }
 
-export function SketchFormFields({ draft, onDraftChange }: SketchFormFieldsProps) {
+export function SketchFormFields() {
+  const { control } = useFormContext<SketchDraft>();
+
   return (
     <div className="space-y-4">
       <Card>
@@ -148,27 +152,33 @@ export function SketchFormFields({ draft, onDraftChange }: SketchFormFieldsProps
           <CardDescription>Control overall placement and density before tuning finer detail.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid gap-2">
-            <Label htmlFor="placement-mode">Placement</Label>
-            <Select
-              value={draft.params.placementMode}
-              onValueChange={(value) => onDraftChange(updatePlacementMode(draft, value as PlacementMode))}
-            >
-              <SelectTrigger id="placement-mode" className="w-full">
-                <SelectValue placeholder="Select placement mode" />
-              </SelectTrigger>
-              <SelectContent>
-                {Object.entries(placementModes).map(([mode, label]) => (
-                  <SelectItem key={mode} value={mode}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <Controller
+            name={'params.placementMode' satisfies SketchFieldPath}
+            control={control}
+            render={({ field }) => (
+              <div className="grid gap-2">
+                <Label htmlFor="placement-mode">Placement</Label>
+                <Select
+                  value={field.value}
+                  onValueChange={(value) => field.onChange(value as PlacementMode)}
+                >
+                  <SelectTrigger id="placement-mode" className="w-full">
+                    <SelectValue placeholder="Select placement mode" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(placementModes).map(([mode, label]) => (
+                      <SelectItem key={mode} value={mode}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+          />
           <FieldGrid>
             {layoutFields.map((field) => (
-              <NumberField key={field.key} draft={draft} field={field} onDraftChange={onDraftChange} />
+              <NumberField key={field.key} field={field} />
             ))}
           </FieldGrid>
         </CardContent>
@@ -182,7 +192,7 @@ export function SketchFormFields({ draft, onDraftChange }: SketchFormFieldsProps
         <CardContent>
           <FieldGrid>
             {geometryFields.map((field) => (
-              <NumberField key={field.key} draft={draft} field={field} onDraftChange={onDraftChange} />
+              <NumberField key={field.key} field={field} />
             ))}
           </FieldGrid>
         </CardContent>
@@ -196,7 +206,7 @@ export function SketchFormFields({ draft, onDraftChange }: SketchFormFieldsProps
         <CardContent>
           <FieldGrid>
             {motionAndLightingFields.map((field) => (
-              <NumberField key={field.key} draft={draft} field={field} onDraftChange={onDraftChange} />
+              <NumberField key={field.key} field={field} />
             ))}
           </FieldGrid>
         </CardContent>
@@ -208,19 +218,30 @@ export function SketchFormFields({ draft, onDraftChange }: SketchFormFieldsProps
           <CardDescription>Palette and background colors update the live preview immediately.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid gap-2">
-            <Label htmlFor="palette">Palette</Label>
-            <Textarea
-              id="palette"
-              rows={3}
-              value={draft.params.palette.join(', ')}
-              onChange={(event) => onDraftChange(updatePalette(draft, event.target.value))}
-            />
-            <p className="text-sm text-muted-foreground">Separate colors with commas, for example `#f25f5c, #ffe066`.</p>
-          </div>
+          <Controller
+            name={'params.palette' satisfies SketchFieldPath}
+            control={control}
+            render={({ field }) => (
+              <div className="grid gap-2">
+                <Label htmlFor="palette">Palette</Label>
+                <Textarea
+                  id="palette"
+                  rows={3}
+                  value={Array.isArray(field.value) ? field.value.join(', ') : ''}
+                  onChange={(event) => field.onChange(
+                    event.target.value
+                      .split(',')
+                      .map((entry) => entry.trim())
+                      .filter(Boolean)
+                  )}
+                />
+                <p className="text-sm text-muted-foreground">Separate colors with commas, for example `#f25f5c, #ffe066`.</p>
+              </div>
+            )}
+          />
           <FieldGrid>
             {colorFields.map((field) => (
-              <ColorField key={field.key} draft={draft} field={field} onDraftChange={onDraftChange} />
+              <ColorField key={field.key} field={field} />
             ))}
           </FieldGrid>
         </CardContent>

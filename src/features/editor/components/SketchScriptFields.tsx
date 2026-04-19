@@ -1,15 +1,13 @@
+import { Controller, useFormContext } from 'react-hook-form';
 import type { SketchDraft } from '@shared/sketch';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 
-interface SketchScriptFieldsProps {
-  draft: SketchDraft;
-  onDraftChange: (draft: SketchDraft) => void;
-}
+export function SketchScriptFields() {
+  const { control } = useFormContext<SketchDraft>();
 
-export function SketchScriptFields({ draft, onDraftChange }: SketchScriptFieldsProps) {
   return (
     <Tabs defaultValue="editor" className="space-y-4">
       <TabsList variant="line">
@@ -26,10 +24,16 @@ export function SketchScriptFields({ draft, onDraftChange }: SketchScriptFieldsP
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Textarea
-              className="min-h-[26rem] font-mono text-sm leading-6"
-              value={draft.script}
-              onChange={(event) => onDraftChange({ ...draft, script: event.target.value })}
+            <Controller
+              name="script"
+              control={control}
+              render={({ field }) => (
+                <Textarea
+                  className="min-h-[26rem] font-mono text-sm leading-6"
+                  value={field.value}
+                  onChange={field.onChange}
+                />
+              )}
             />
           </CardContent>
         </Card>

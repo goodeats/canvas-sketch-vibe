@@ -1,10 +1,4 @@
 import { Router } from 'express';
-import type {
-  CreateSketchInput,
-  DuplicateSketchInput,
-  RenameSketchInput,
-  UpdateSketchInput
-} from '../../shared/sketch.js';
 import { getErrorMessage, getErrorStatus } from '../errors.js';
 import { sketchService } from '../services/sketchService.js';
 
@@ -28,7 +22,7 @@ sketchRoutes.get('/sketches/:id', async (request, response) => {
 
 sketchRoutes.post('/sketches', async (request, response) => {
   try {
-    const sketch = await sketchService.createSketch(request.body as CreateSketchInput);
+    const sketch = await sketchService.createSketch(request.body);
     response.status(201).json(sketch);
   } catch (error) {
     response.status(getErrorStatus(error, 400)).json({
@@ -39,7 +33,7 @@ sketchRoutes.post('/sketches', async (request, response) => {
 
 sketchRoutes.put('/sketches/:id', async (request, response) => {
   try {
-    const sketch = await sketchService.updateSketch(request.params.id, request.body as UpdateSketchInput);
+    const sketch = await sketchService.updateSketch(request.params.id, request.body);
     response.json(sketch);
   } catch (error) {
     response.status(getErrorStatus(error, 400)).json({
@@ -50,7 +44,7 @@ sketchRoutes.put('/sketches/:id', async (request, response) => {
 
 sketchRoutes.post('/sketches/:id/duplicate', async (request, response) => {
   try {
-    const sketch = await sketchService.duplicateSketch(request.params.id, request.body as DuplicateSketchInput);
+    const sketch = await sketchService.duplicateSketch(request.params.id, request.body);
     response.status(201).json(sketch);
   } catch (error) {
     response.status(getErrorStatus(error, 400)).json({
@@ -61,7 +55,7 @@ sketchRoutes.post('/sketches/:id/duplicate', async (request, response) => {
 
 sketchRoutes.post('/sketches/:id/rename', async (request, response) => {
   try {
-    const sketch = await sketchService.renameSketch(request.params.id, request.body as RenameSketchInput);
+    const sketch = await sketchService.renameSketch(request.params.id, request.body);
     response.json(sketch);
   } catch (error) {
     response.status(getErrorStatus(error, 400)).json({

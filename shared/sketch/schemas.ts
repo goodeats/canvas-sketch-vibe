@@ -1,0 +1,206 @@
+import { z } from 'zod';
+import { placementModes, sketchTypes } from './constants.js';
+import { buildDefaultScript } from './defaults.js';
+import { mergeSketchParams, normalizeSketchId } from './utils.js';
+import type {
+  CreateSketchInput,
+  DuplicateSketchInput,
+  RenameSketchInput,
+  ScriptTriangleSpec,
+  SketchDocument,
+  SketchDraft,
+  SketchEditorMode,
+  SketchParams,
+  SketchScriptResult,
+  SketchType,
+  UpdateSketchInput
+} from './types.js';
+
+const placementModeValues = Object.keys(placementModes) as [SketchParams['placementMode'], ...SketchParams['placementMode'][]];
+const sketchTypeValues = Object.keys(sketchTypes) as [SketchType, ...SketchType[]];
+const sketchEditorModeValues = ['form', 'script'] as [SketchEditorMode, ...SketchEditorMode[]];
+
+const colorSchema = z.string().regex(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, 'Use a valid hex color.');
+const finiteNumberSchema = z.coerce.number().finite();
+const positiveNumberSchema = finiteNumberSchema.positive();
+const nonNegativeNumberSchema = finiteNumberSchema.min(0);
+const opacityNumberSchema = finiteNumberSchema.min(0).max(1);
+
+export const placementModeSchema = z.enum(placementModeValues);
+export const sketchTypeSchema = z.enum(sketchTypeValues);
+export const sketchEditorModeSchema = z.enum(sketchEditorModeValues);
+
+export const sketchParamsSchema = z.object({
+  triangleCount: z.coerce.number().int().min(1),
+  sizeMin: positiveNumberSchema,
+  sizeMax: positiveNumberSchema,
+  spread: positiveNumberSchema,
+  depthMin: finiteNumberSchema,
+  depthMax: finiteNumberSchema,
+  rotationRange: nonNegativeNumberSchema,
+  tiltRange: nonNegativeNumberSchema,
+  opacityMin: opacityNumberSchema,
+  opacityMax: opacityNumberSchema,
+  ambientLight: nonNegativeNumberSchema,
+  keyLightIntensity: nonNegativeNumberSchema,
+  fillLightIntensity: nonNegativeNumberSchema,
+  driftSpeed: finiteNumberSchema,
+  palette: z.array(colorSchema).min(1, 'Palette requires at least one color.'),
+  backgroundTop: colorSchema,
+  backgroundBottom: colorSchema,
+  accentColor: colorSchema,
+  fillColor: colorSchema,
+  fogNear: nonNegativeNumberSchema,
+  fogFar: nonNegativeNumberSchema,
+  placementMode: placementModeSchema,
+  bandCount: z.coerce.number().int().min(1)
+}) satisfies z.ZodType<SketchParams>;
+
+export const partialSketchParamsSchema = sketchParamsSchema.partial();
+
+export const scriptTriangleSpecSchema = z.object({
+  x: finiteNumberSchema,
+  y: finiteNumberSchema,
+  z: finiteNumberSchema,
+  width: positiveNumberSchema,
+  height: positiveNumberSchema,
+  rotationX: finiteNumberSchema,
+  rotationY: finiteNumberSchema,
+  rotationZ: finiteNumberSchema,
+  color: colorSchema,
+  opacity: opacityNumberSchema
+}) satisfies z.ZodType<ScriptTriangleSpec>;
+
+export const sketchScriptResultSchema = z.object({
+  type: sketchTypeSchema.optional(),
+  params: partialSketchParamsSchema.optional(),
+  triangles: z.array(scriptTriangleSpecSchema).optional()
+}) satisfies z.ZodType<SketchScriptResult>;
+
+export const sketchDocumentSchema = z.object({
+  id: z.string().trim().min(1),
+  name: z.string().trim().min(1),
+  description: z.string(),
+  type: sketchTypeSchema,
+  editorMode: sketchEditorModeSchema,
+  script: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  params: sketchParamsSchema
+}) satisfies z.ZodType<SketchDocument>;
+
+export const sketchDraftSchema = z.object({
+  name: z.string().trim().min(1, 'Sketch name is required.'),
+  description: z.string(),
+  type: sketchTypeSchema,
+  editorMode: sketchEditorModeSchema,
+  script: z.string(),
+  params: sketchParamsSchema
+}) satisfies z.ZodType<SketchDraft>;
+
+export const createSketchInputSchema = z.object({
+  name: z.string().trim().min(1, 'Sketch name is required.'),
+  description: z.string().default(''),
+  type: sketchTypeSchema,
+  editorMode: sketchEditorModeSchema.optional(),
+  script: z.string().optional(),
+  params: partialSketchParamsSchema.optional()
+}) satisfies z.ZodType<CreateSketchInput>;
+
+export const updateSketchInputSchema = z.object({
+  name: z.string().trim().min(1, 'Sketch name is required.'),
+  description: z.string(),
+  type: sketchTypeSchema,
+  editorMode: sketchEditorModeSchema,
+  script: z.string(),
+  params: sketchParamsSchema
+}) satisfies z.ZodType<UpdateSketchInput>;
+
+export const renameSketchInputSchema = z.object({
+  name: z.string().trim().min(1, 'Sketch name is required.')
+}) satisfies z.ZodType<RenameSketchInput>;
+
+export const duplicateSketchInputSchema = z.object({
+  name: z.string().trim().min(1, 'Sketch name is required.')
+}) satisfies z.ZodType<DuplicateSketchInput>;
+
+const persistedSketchFileSchema = z.object({
+  id: z.string().optional(),
+  name: z.string().optional(),
+  description: z.string().optional(),
+  type: sketchTypeSchema,
+  editorMode: sketchEditorModeSchema.optional(),
+  script: z.string().optional(),
+  createdAt: z.string().optional(),
+  updatedAt: z.string().optional(),
+  params: partialSketchParamsSchema.optional()
+}).passthrough();
+
+function firstErrorMessage(error: z.ZodError, fallback: string): string {
+  return error.issues[0]?.message ?? fallback;
+}
+
+export function parseCreateSketchInput(value: unknown): CreateSketchInput {
+  const result = createSketchInputSchema.safeParse(value);
+  if (!result.success) {
+    throw new Error(firstErrorMessage(result.error, 'Invalid create sketch input.'));
+  }
+
+  return result.data;
+}
+
+export function parseUpdateSketchInput(value: unknown): UpdateSketchInput {
+  const result = updateSketchInputSchema.safeParse(value);
+  if (!result.success) {
+    throw new Error(firstErrorMessage(result.error, 'Invalid update sketch input.'));
+  }
+
+  return result.data;
+}
+
+export function parseRenameSketchInput(value: unknown): RenameSketchInput {
+  const result = renameSketchInputSchema.safeParse(value);
+  if (!result.success) {
+    throw new Error(firstErrorMessage(result.error, 'Invalid rename sketch input.'));
+  }
+
+  return result.data;
+}
+
+export function parseDuplicateSketchInput(value: unknown): DuplicateSketchInput {
+  const result = duplicateSketchInputSchema.safeParse(value);
+  if (!result.success) {
+    throw new Error(firstErrorMessage(result.error, 'Invalid duplicate sketch input.'));
+  }
+
+  return result.data;
+}
+
+export function parsePersistedSketchDocument(value: unknown): SketchDocument {
+  const result = persistedSketchFileSchema.safeParse(value);
+  if (!result.success) {
+    throw new Error(firstErrorMessage(result.error, 'Invalid sketch file.'));
+  }
+
+  const raw = result.data;
+  const normalizedId = normalizeSketchId(raw.id ?? raw.name ?? '');
+  if (!normalizedId) {
+    throw new Error('Invalid sketch id.');
+  }
+
+  const documentCandidate: SketchDocument = {
+    id: normalizedId,
+    name: (raw.name ?? normalizedId).trim() || normalizedId,
+    description: raw.description ?? '',
+    type: raw.type,
+    editorMode: raw.editorMode ?? 'form',
+    script: typeof raw.script === 'string' && raw.script.trim()
+      ? raw.script
+      : buildDefaultScript(raw.type),
+    createdAt: raw.createdAt ?? new Date().toISOString(),
+    updatedAt: raw.updatedAt ?? new Date().toISOString(),
+    params: mergeSketchParams(raw.type, raw.params)
+  };
+
+  return sketchDocumentSchema.parse(documentCandidate);
+}

@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HashRouter } from 'react-router-dom';
 import App from './App';
 import { Toaster } from '@/components/ui/sonner';
@@ -7,11 +8,15 @@ import './styles.css';
 
 document.documentElement.classList.add('dark');
 
+const queryClient = new QueryClient();
+
 ReactDOM.createRoot(document.getElementById('app')!).render(
   <React.StrictMode>
-    <HashRouter>
-      <App />
-      <Toaster richColors position="bottom-center" />
-    </HashRouter>
+    <QueryClientProvider client={queryClient}>
+      <HashRouter>
+        <App />
+        <Toaster richColors position="bottom-center" />
+      </HashRouter>
+    </QueryClientProvider>
   </React.StrictMode>
 );

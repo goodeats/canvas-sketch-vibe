@@ -1,14 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { Dispatch, SetStateAction } from 'react';
+import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import type { SketchDocument } from '@shared/sketch';
 import { fetchSketches } from '../api/sketchClient';
+import { sketchQueryKeys } from '../api/queryKeys';
 
 function getErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
-}
-
-interface ReloadOptions {
-  showLoading?: boolean;
 }
 
 interface UseSketchListResult {
@@ -16,41 +13,16 @@ interface UseSketchListResult {
   selectedSketch: SketchDocument | null;
   isLoading: boolean;
   error: string | null;
-  setError: Dispatch<SetStateAction<string | null>>;
-  setSketches: Dispatch<SetStateAction<SketchDocument[]>>;
-  reloadSketches: (options?: ReloadOptions) => Promise<SketchDocument[]>;
+  refetchSketches: () => Promise<unknown>;
 }
 
 export function useSketchList(sketchId?: string): UseSketchListResult {
-  const [sketches, setSketches] = useState<SketchDocument[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const query = useQuery({
+    queryKey: sketchQueryKeys.all,
+    queryFn: fetchSketches
+  });
 
-  const reloadSketches = useCallback(async ({ showLoading = false }: ReloadOptions = {}) => {
-    if (showLoading) {
-      setIsLoading(true);
-    }
-
-    try {
-      const nextSketches = await fetchSketches();
-      setSketches(nextSketches);
-      setError(null);
-      return nextSketches;
-    } catch (loadError) {
-      const message = getErrorMessage(loadError, 'Failed to load sketches.');
-      setError(message);
-      throw new Error(message);
-    } finally {
-      if (showLoading) {
-        setIsLoading(false);
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    setIsLoading(true);
-    void reloadSketches({ showLoading: true }).catch(() => undefined);
-  }, [reloadSketches]);
+  const sketches = query.data ?? [];
 
   const selectedSketch = useMemo(
     () => sketches.find((sketch) => sketch.id === sketchId) ?? null,
@@ -60,10 +32,8 @@ export function useSketchList(sketchId?: string): UseSketchListResult {
   return {
     sketches,
     selectedSketch,
-    isLoading,
-    error,
-    setError,
-    setSketches,
-    reloadSketches
+    isLoading: query.isLoading,
+    error: query.error ? getErrorMessage(query.error, 'Failed to load sketches.') : null,
+    refetchSketches: query.refetch
   };
 }

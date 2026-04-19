@@ -1,16 +1,14 @@
 import {
   buildDefaultScript,
-  isSketchEditorMode,
-  isSketchType,
   mergeSketchParams,
+  parseCreateSketchInput,
+  parseDuplicateSketchInput,
+  parseRenameSketchInput,
+  parseUpdateSketchInput,
   normalizeSketchId
 } from '../../shared/sketch.js';
 import type {
-  CreateSketchInput,
-  DuplicateSketchInput,
-  RenameSketchInput,
   SketchDocument,
-  UpdateSketchInput
 } from '../../shared/sketch.js';
 import { NotFoundError, ValidationError } from '../errors.js';
 import { fileSketchRepository } from '../repositories/fileSketchRepository.js';
@@ -45,16 +43,15 @@ export const sketchService = {
     return fileSketchRepository.getSketch(id);
   },
 
-  async createSketch(input: CreateSketchInput): Promise<SketchDocument> {
-    if (!isSketchType(input.type)) {
-      throw new ValidationError('Sketch type is required.');
+  async createSketch(rawInput: unknown): Promise<SketchDocument> {
+    let input;
+    try {
+      input = parseCreateSketchInput(rawInput);
+    } catch (error) {
+      throw new ValidationError(error instanceof Error ? error.message : 'Invalid create sketch input.');
     }
 
     const name = input.name.trim();
-
-    if (!name) {
-      throw new ValidationError('Sketch name is required.');
-    }
 
     const now = new Date().toISOString();
     const sketch: SketchDocument = {
@@ -62,7 +59,7 @@ export const sketchService = {
       name,
       description: input.description.trim(),
       type: input.type,
-      editorMode: isSketchEditorMode(input.editorMode) ? input.editorMode : 'form',
+      editorMode: input.editorMode ?? 'form',
       script: typeof input.script === 'string' && input.script.trim()
         ? input.script
         : buildDefaultScript(input.type),
@@ -75,22 +72,20 @@ export const sketchService = {
     return sketch;
   },
 
-  async updateSketch(id: string, input: UpdateSketchInput): Promise<SketchDocument> {
+  async updateSketch(id: string, rawInput: unknown): Promise<SketchDocument> {
+    let input;
+    try {
+      input = parseUpdateSketchInput(rawInput);
+    } catch (error) {
+      throw new ValidationError(error instanceof Error ? error.message : 'Invalid update sketch input.');
+    }
+
     const existing = await fileSketchRepository.getSketch(id);
 
     if (!existing) {
       throw new NotFoundError('Sketch not found.');
     }
-
-    if (!isSketchType(input.type)) {
-      throw new ValidationError('Sketch type is required.');
-    }
-
     const name = input.name.trim();
-
-    if (!name) {
-      throw new ValidationError('Sketch name is required.');
-    }
 
     const nextSketch: SketchDocument = {
       ...existing,
@@ -107,7 +102,14 @@ export const sketchService = {
     return nextSketch;
   },
 
-  async renameSketch(id: string, input: RenameSketchInput): Promise<SketchDocument> {
+  async renameSketch(id: string, rawInput: unknown): Promise<SketchDocument> {
+    let input;
+    try {
+      input = parseRenameSketchInput(rawInput);
+    } catch (error) {
+      throw new ValidationError(error instanceof Error ? error.message : 'Invalid rename sketch input.');
+    }
+
     const existing = await fileSketchRepository.getSketch(id);
 
     if (!existing) {
@@ -115,10 +117,6 @@ export const sketchService = {
     }
 
     const name = input.name.trim();
-
-    if (!name) {
-      throw new ValidationError('Sketch name is required.');
-    }
 
     const renamed: SketchDocument = {
       ...existing,
@@ -134,7 +132,14 @@ export const sketchService = {
     return renamed;
   },
 
-  async duplicateSketch(id: string, input: DuplicateSketchInput): Promise<SketchDocument> {
+  async duplicateSketch(id: string, rawInput: unknown): Promise<SketchDocument> {
+    let input;
+    try {
+      input = parseDuplicateSketchInput(rawInput);
+    } catch (error) {
+      throw new ValidationError(error instanceof Error ? error.message : 'Invalid duplicate sketch input.');
+    }
+
     const existing = await fileSketchRepository.getSketch(id);
 
     if (!existing) {
@@ -142,10 +147,6 @@ export const sketchService = {
     }
 
     const name = input.name.trim();
-
-    if (!name) {
-      throw new ValidationError('Sketch name is required.');
-    }
 
     const now = new Date().toISOString();
     const duplicate: SketchDocument = {
