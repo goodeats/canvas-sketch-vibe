@@ -2,26 +2,19 @@ import { useEffect, useMemo } from 'react';
 import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form';
 import type { Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { sketchTypes } from '@shared/sketch';
 import { sketchDraftSchema } from '@shared/sketch';
-import type { SketchDocument, SketchDraft, SketchEditorMode, SketchType } from '@shared/sketch';
+import type { SketchDocument, SketchDraft, SketchEditorMode } from '@shared/sketch';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
-import { updateEditorMode, updateType } from '../model/draftUpdates';
+import { updateEditorMode } from '../model/draftUpdates';
 import { SketchFormFields } from './SketchFormFields';
 import { SketchScriptFields } from './SketchScriptFields';
+import { SketchTypeSection } from './SketchTypeSection';
 
 interface SketchEditorProps {
   draft: SketchDraft;
@@ -138,57 +131,27 @@ export function SketchEditor({
         <Card className="border-border/70 bg-card/95">
           <CardHeader>
             <CardTitle>Metadata</CardTitle>
-            <CardDescription>Set the sketch identity, base type, and authoring mode.</CardDescription>
+            <CardDescription>Set the sketch identity and authoring mode.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid gap-4 xl:grid-cols-2">
-              <Controller
-                name="name"
-                control={form.control}
-                render={({ field, fieldState }) => (
-                  <div className="grid gap-2">
-                    <Label htmlFor="sketch-name">Name</Label>
-                    <Input
-                      id="sketch-name"
-                      value={field.value}
-                      onChange={field.onChange}
-                      aria-invalid={fieldState.invalid}
-                    />
-                    {fieldState.error ? (
-                      <p className="text-sm text-destructive">{fieldState.error.message}</p>
-                    ) : null}
-                  </div>
-                )}
-              />
-
-              <Controller
-                name="type"
-                control={form.control}
-                render={({ field }) => (
-                  <div className="grid gap-2">
-                    <Label htmlFor="sketch-type">Type</Label>
-                    <Select
-                      value={field.value}
-                      onValueChange={(value) => {
-                        const nextDraft = updateType(form.getValues(), value as SketchType);
-                        form.reset(nextDraft);
-                      }}
-                    >
-                      <SelectTrigger id="sketch-type" className="w-full">
-                        <SelectValue placeholder="Select a sketch type" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {Object.entries(sketchTypes).map(([type, meta]) => (
-                          <SelectItem key={type} value={type}>
-                            {meta.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                )}
-              />
-            </div>
+            <Controller
+              name="name"
+              control={form.control}
+              render={({ field, fieldState }) => (
+                <div className="grid gap-2">
+                  <Label htmlFor="sketch-name">Name</Label>
+                  <Input
+                    id="sketch-name"
+                    value={field.value}
+                    onChange={field.onChange}
+                    aria-invalid={fieldState.invalid}
+                  />
+                  {fieldState.error ? (
+                    <p className="text-sm text-destructive">{fieldState.error.message}</p>
+                  ) : null}
+                </div>
+              )}
+            />
 
             <Controller
               name="description"
@@ -229,6 +192,8 @@ export function SketchEditor({
             </div>
           </CardContent>
         </Card>
+
+        <SketchTypeSection />
 
         {editorMode === 'script' ? (
           <SketchScriptFields />
