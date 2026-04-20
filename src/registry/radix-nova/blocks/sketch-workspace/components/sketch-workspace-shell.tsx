@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import {
   Sidebar,
   SidebarContent,
@@ -6,6 +6,10 @@ import {
   SidebarProvider,
   SidebarTrigger
 } from '@/components/ui/sidebar';
+
+const workspaceSidebarStyle = {
+  '--sidebar-width': '22rem'
+} as CSSProperties;
 
 interface SketchWorkspaceShellProps {
   sidebar: ReactNode;
@@ -19,7 +23,10 @@ export function SketchWorkspaceShell({
   inspector
 }: SketchWorkspaceShellProps) {
   return (
-    <SidebarProvider className="h-svh max-h-svh overflow-hidden text-foreground">
+    <SidebarProvider
+      className="h-svh max-h-svh overflow-hidden text-foreground"
+      style={workspaceSidebarStyle}
+    >
       <Sidebar
         collapsible="offcanvas"
         className="border-border/70 bg-sidebar/95 backdrop-blur"
