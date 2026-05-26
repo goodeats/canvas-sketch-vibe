@@ -37,7 +37,7 @@ export function SketchCanvas({ sketch }: SketchCanvasProps) {
   }), [resolution.sketch]);
 
   return (
-    <div className="relative min-h-[420px] flex-1 overflow-hidden rounded-2xl border border-border/70" ref={frameRef} style={backgroundStyle}>
+    <div className="relative h-full w-full overflow-hidden" ref={frameRef} style={backgroundStyle}>
       {resolution.error ? (
         <div className="absolute inset-x-4 bottom-4 rounded-xl border border-destructive/40 bg-background/90 px-4 py-3 text-sm text-destructive shadow-lg">
           {resolution.error}

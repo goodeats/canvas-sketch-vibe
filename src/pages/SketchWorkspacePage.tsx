@@ -3,7 +3,9 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Card, CardContent } from '@/components/ui/card';
 import { SketchEditor } from '@features/editor/components/SketchEditor';
-import { SketchCanvas } from '@features/preview/components/SketchCanvas';
+import { FocusCanvasView } from '@features/preview/components/FocusCanvasView';
+import { SketchBoardView } from '@features/preview/components/SketchBoardView';
+import { usePreviewMode } from '@features/preview/hooks/usePreviewMode';
 import { SketchSidebar } from '@features/sketches/components/SketchSidebar';
 import { useSketchActions } from '@features/sketches/hooks/useSketchActions';
 import { useSketchDraft } from '@features/sketches/hooks/useSketchDraft';
@@ -62,6 +64,7 @@ export function SketchWorkspacePage() {
   const [isRenameOpen, setIsRenameOpen] = useState(false);
   const [isDuplicateOpen, setIsDuplicateOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [previewMode, setPreviewMode] = usePreviewMode();
 
   const duplicateSourceName = selectedSketch?.name ?? draft.name ?? 'Untitled Sketch';
   const duplicateName = useMemo(
@@ -104,9 +107,11 @@ export function SketchWorkspacePage() {
           <SketchPreviewPanel
             sketch={previewSketch}
             selectedSketchId={selectedSketch?.id}
-          >
-            <SketchCanvas sketch={previewSketch} />
-          </SketchPreviewPanel>
+            mode={previewMode}
+            onModeChange={setPreviewMode}
+            focusView={<FocusCanvasView sketch={previewSketch} />}
+            boardView={<SketchBoardView sketches={sketches} />}
+          />
         )}
         inspector={(
           <div className="space-y-4">

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { sketchTypes } from '@shared/sketch';
-import type { SketchDocument } from '@shared/sketch';
+import type { ScriptTriangleSpec, SketchDocument } from '@shared/sketch';
 import { resolveSketch } from '../model/resolveSketch';
 import { buildGeneratedTriangle, createTriangleGeometry, randomRange } from './triangleGeneration';
 
@@ -53,9 +53,35 @@ export function mountSketch(container: HTMLElement, inputSketch: SketchDocument)
 
   let frameId = 0;
 
+  const initialWidth =
+    container.clientWidth > 0 ? container.clientWidth : Math.max(window.innerWidth - 420, 360);
+  const initialHeight =
+    container.clientHeight > 0 ? container.clientHeight : Math.max(window.innerHeight - 160, 280);
+  const triangleSpecs: ScriptTriangleSpec[] = triangles ?? Array.from(
+    { length: sketch.params.triangleCount },
+    (_value, index) => {
+      const depth = randomRange(sketch.params.depthMin, sketch.params.depthMax);
+      const depthScale = sketchTypes[sketch.type].layered
+        ? THREE.MathUtils.mapLinear(depth, sketch.params.depthMin, sketch.params.depthMax, 0.7, 1.25)
+        : 1;
+      const baseSize = randomRange(sketch.params.sizeMin, sketch.params.sizeMax) * depthScale;
+      return buildGeneratedTriangle(
+        baseSize * randomRange(0.75, 1.35),
+        baseSize * randomRange(0.75, 1.4),
+        index,
+        sketch.params,
+        initialWidth,
+        initialHeight
+      );
+    }
+  );
+
   const rebuild = () => {
     const width = container.clientWidth;
     const height = container.clientHeight;
+    if (width <= 0 || height <= 0) {
+      return;
+    }
 
     renderer.setSize(width, height, false);
     camera.left = width / -2;
@@ -70,22 +96,6 @@ export function mountSketch(container: HTMLElement, inputSketch: SketchDocument)
 
     disposeGroupMeshes(group);
     group.clear();
-
-    const triangleSpecs = triangles ?? Array.from({ length: sketch.params.triangleCount }, (_value, index) => {
-      const depth = randomRange(sketch.params.depthMin, sketch.params.depthMax);
-      const depthScale = sketchTypes[sketch.type].layered
-        ? THREE.MathUtils.mapLinear(depth, sketch.params.depthMin, sketch.params.depthMax, 0.7, 1.25)
-        : 1;
-      const baseSize = randomRange(sketch.params.sizeMin, sketch.params.sizeMax) * depthScale;
-      return buildGeneratedTriangle(
-        baseSize * randomRange(0.75, 1.35),
-        baseSize * randomRange(0.75, 1.4),
-        index,
-        sketch.params,
-        width,
-        height
-      );
-    });
 
     triangleSpecs.forEach((triangle, index) => {
       const geometry = createTriangleGeometry(triangle.width, triangle.height);
@@ -113,15 +123,15 @@ export function mountSketch(container: HTMLElement, inputSketch: SketchDocument)
     renderer.render(scene, camera);
   };
 
-  const handleResize = () => rebuild();
+  const resizeObserver = new ResizeObserver(() => rebuild());
+  resizeObserver.observe(container);
 
   rebuild();
   render();
-  window.addEventListener('resize', handleResize);
 
   return () => {
+    resizeObserver.disconnect();
     window.cancelAnimationFrame(frameId);
-    window.removeEventListener('resize', handleResize);
     disposeGroupMeshes(group);
     renderer.dispose();
     renderer.domElement.remove();
