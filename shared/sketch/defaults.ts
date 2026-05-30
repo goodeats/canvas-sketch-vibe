@@ -1,16 +1,45 @@
 import { DEFAULT_CANVAS_DIMENSIONS } from './constants.js';
 import type { SketchDraft, SketchParams, SketchType } from './types.js';
 
+export const AUTO_SKETCH_NAME_PATTERN = /^Sketch (\d{4}-\d{2}-\d{2}) #(\d+)$/;
+
 export interface BuildDefaultSketchMetadataOptions {
   sketchCount: number;
   date?: Date;
+}
+
+export function formatSketchMetadataDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+
+  return `${year}-${month}-${day}`;
+}
+
+export function resolveNextSketchSequence(
+  sketches: ReadonlyArray<{ name: string }>,
+  date: Date = new Date()
+): number {
+  const dateLabel = formatSketchMetadataDate(date);
+  let maxSequence = 0;
+
+  for (const sketch of sketches) {
+    const match = sketch.name.match(AUTO_SKETCH_NAME_PATTERN);
+    if (!match || match[1] !== dateLabel) {
+      continue;
+    }
+
+    maxSequence = Math.max(maxSequence, Number.parseInt(match[2], 10));
+  }
+
+  return maxSequence + 1;
 }
 
 export function buildDefaultSketchMetadata({
   sketchCount,
   date = new Date()
 }: BuildDefaultSketchMetadataOptions): Pick<SketchDraft, 'name' | 'description'> {
-  const dateLabel = date.toISOString().slice(0, 10);
+  const dateLabel = formatSketchMetadataDate(date);
 
   return {
     name: `Sketch ${dateLabel} #${sketchCount}`,

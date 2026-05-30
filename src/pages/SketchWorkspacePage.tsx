@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { resolveNextSketchSequence } from '@shared/sketch';
 import { toast } from 'sonner';
 import { Card, CardContent } from '@/components/ui/card';
 import { SketchEditor } from '@features/editor/components/SketchEditor';
@@ -29,7 +30,10 @@ export function SketchWorkspacePage() {
     error
   } = useSketchList(sketchId);
 
-  const nextSketchCount = sketches.length + 1;
+  const nextSketchCount = useMemo(
+    () => resolveNextSketchSequence(sketches),
+    [sketches]
+  );
 
   const {
     draft,
