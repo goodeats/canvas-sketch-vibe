@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { NavigateFunction } from 'react-router-dom';
-import { buildSketchDraft } from '@shared/sketch';
 import type { SketchDocument, SketchDraft } from '@shared/sketch';
 import {
   buildDraftFromSketch,
@@ -15,6 +14,7 @@ interface UseSketchDraftOptions {
   pathname: string;
   isLoading: boolean;
   sketches: SketchDocument[];
+  sketchCount: number;
   navigate: NavigateFunction;
 }
 
@@ -32,9 +32,10 @@ export function useSketchDraft({
   pathname,
   isLoading,
   sketches,
+  sketchCount,
   navigate
 }: UseSketchDraftOptions): UseSketchDraftResult {
-  const [draft, setDraft] = useState<SketchDraft>(createEmptyDraft());
+  const [draft, setDraft] = useState<SketchDraft>(() => createEmptyDraft(sketchCount));
 
   useEffect(() => {
     if (selectedSketch) {
@@ -43,9 +44,9 @@ export function useSketchDraft({
     }
 
     if (!sketchId && pathname === '/new') {
-      setDraft(createEmptyDraft());
+      setDraft(createEmptyDraft(sketchCount));
     }
-  }, [pathname, selectedSketch, sketchId]);
+  }, [pathname, selectedSketch, sketchCount, sketchId]);
 
   useEffect(() => {
     if (!isLoading && !sketchId && pathname === '/' && sketches.length > 0) {
@@ -59,12 +60,16 @@ export function useSketchDraft({
   );
 
   const resetDraft = useCallback(() => {
-    setDraft(selectedSketch ? buildDraftFromSketch(selectedSketch) : buildSketchDraft(draft.type));
-  }, [draft.type, selectedSketch]);
+    setDraft(
+      selectedSketch
+        ? buildDraftFromSketch(selectedSketch)
+        : createEmptyDraft(sketchCount)
+    );
+  }, [selectedSketch, sketchCount]);
 
   const startNewSketch = useCallback(() => {
-    setDraft(createEmptyDraft());
-  }, []);
+    setDraft(createEmptyDraft(sketchCount));
+  }, [sketchCount]);
 
   return {
     draft,

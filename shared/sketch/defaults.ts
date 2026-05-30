@@ -1,12 +1,36 @@
+import { DEFAULT_CANVAS_DIMENSIONS } from './constants.js';
 import type { SketchDraft, SketchParams, SketchType } from './types.js';
+
+export interface BuildDefaultSketchMetadataOptions {
+  sketchCount: number;
+  date?: Date;
+}
+
+export function buildDefaultSketchMetadata({
+  sketchCount,
+  date = new Date()
+}: BuildDefaultSketchMetadataOptions): Pick<SketchDraft, 'name' | 'description'> {
+  const dateLabel = date.toISOString().slice(0, 10);
+
+  return {
+    name: `Sketch ${dateLabel} #${sketchCount}`,
+    description: ''
+  };
+}
+
+export interface BuildSketchDraftOptions {
+  sketchCount?: number;
+  date?: Date;
+}
 
 export function getDefaultSketchParams(type: SketchType): SketchParams {
   if (type === 'triangleField') {
     return {
-      triangleCount: 56,
-      sizeMin: 28,
-      sizeMax: 92,
-      spread: 0.95,
+      ...DEFAULT_CANVAS_DIMENSIONS,
+      triangleCount: 72,
+      sizeMin: 32,
+      sizeMax: 88,
+      spread: 1,
       depthMin: -120,
       depthMax: 120,
       rotationRange: 360,
@@ -31,6 +55,7 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
 
   if (type === 'burstTriangleField') {
     return {
+      ...DEFAULT_CANVAS_DIMENSIONS,
       triangleCount: 96,
       sizeMin: 28,
       sizeMax: 132,
@@ -59,6 +84,7 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
 
   if (type === 'bandsTriangleField') {
     return {
+      ...DEFAULT_CANVAS_DIMENSIONS,
       triangleCount: 78,
       sizeMin: 24,
       sizeMax: 104,
@@ -86,6 +112,7 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
   }
 
   return {
+    ...DEFAULT_CANVAS_DIMENSIONS,
     triangleCount: 88,
     sizeMin: 24,
     sizeMax: 120,
@@ -129,13 +156,21 @@ export function buildDefaultScript(type: SketchType): string {
   ].join('\n');
 }
 
-export function buildSketchDraft(type: SketchType = 'layeredTriangleField'): SketchDraft {
+export function buildSketchDraft(
+  type?: SketchType,
+  options?: BuildSketchDraftOptions
+): SketchDraft {
+  const sketchType = type ?? 'triangleField';
+  const metadata = buildDefaultSketchMetadata({
+    sketchCount: options?.sketchCount ?? 1,
+    date: options?.date
+  });
+
   return {
-    name: '',
-    description: '',
-    type,
+    ...metadata,
+    type: sketchType,
     editorMode: 'form',
-    script: buildDefaultScript(type),
-    params: getDefaultSketchParams(type)
+    script: buildDefaultScript(sketchType),
+    params: getDefaultSketchParams(sketchType)
   };
 }

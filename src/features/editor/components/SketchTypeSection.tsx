@@ -7,6 +7,10 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
 import { updateType } from '../model/draftUpdates';
 
+/**
+ * Legacy full-card type picker. New sketches use scatter defaults without this card;
+ * scene preset switching lives in SketchMetadataPopover (Option A from inspector roadmap).
+ */
 export function SketchTypeSection() {
   const form = useFormContext<SketchDraft>();
 

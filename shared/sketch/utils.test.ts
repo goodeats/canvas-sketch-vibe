@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH } from './constants.js';
+import { parsePersistedSketchDocument } from './schemas.js';
+import { mergeSketchParams } from './utils.js';
+
+test('mergeSketchParams fills canvas dimensions for legacy sketches', () => {
+  const merged = mergeSketchParams('triangleField', {
+    triangleCount: 10
+  });
+
+  assert.equal(merged.canvasWidth, DEFAULT_CANVAS_WIDTH);
+  assert.equal(merged.canvasHeight, DEFAULT_CANVAS_HEIGHT);
+  assert.equal(merged.triangleCount, 10);
+});
+
+test('parsePersistedSketchDocument merges canvas dimensions from sketch type defaults', () => {
+  const document = parsePersistedSketchDocument({
+    id: 'legacy-sketch',
+    name: 'Legacy Sketch',
+    type: 'triangleField',
+    params: {
+      triangleCount: 42
+    }
+  });
+
+  assert.equal(document.params.canvasWidth, DEFAULT_CANVAS_WIDTH);
+  assert.equal(document.params.canvasHeight, DEFAULT_CANVAS_HEIGHT);
+  assert.equal(document.params.triangleCount, 42);
+});

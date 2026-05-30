@@ -1,0 +1,139 @@
+import { SettingsIcon } from 'lucide-react';
+import { Controller, useFormContext } from 'react-hook-form';
+import { sketchTypes } from '@shared/sketch';
+import type { SketchDraft, SketchEditorMode, SketchType } from '@shared/sketch';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select';
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger
+} from '@/components/ui/popover';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Textarea } from '@/components/ui/textarea';
+import { updateEditorMode, updateType } from '../model/draftUpdates';
+
+export function SketchMetadataPopover() {
+  const form = useFormContext<SketchDraft>();
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label="Edit sketch metadata">
+          <SettingsIcon />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-80">
+        <PopoverHeader>
+          <PopoverTitle>Sketch metadata</PopoverTitle>
+          <PopoverDescription>
+            Name, description, scene preset, and authoring mode.
+          </PopoverDescription>
+        </PopoverHeader>
+
+        <div className="space-y-4">
+          <Controller
+            name="name"
+            control={form.control}
+            render={({ field, fieldState }) => (
+              <div className="grid gap-2">
+                <Label htmlFor="sketch-name">Name</Label>
+                <Input
+                  id="sketch-name"
+                  value={field.value}
+                  onChange={field.onChange}
+                  aria-invalid={fieldState.invalid}
+                />
+                {fieldState.error ? (
+                  <p className="text-sm text-destructive">{fieldState.error.message}</p>
+                ) : null}
+              </div>
+            )}
+          />
+
+          <Controller
+            name="description"
+            control={form.control}
+            render={({ field }) => (
+              <div className="grid gap-2">
+                <Label htmlFor="sketch-description">Description</Label>
+                <Textarea
+                  id="sketch-description"
+                  rows={3}
+                  value={field.value}
+                  onChange={field.onChange}
+                />
+              </div>
+            )}
+          />
+
+          <Controller
+            name="type"
+            control={form.control}
+            render={({ field }) => (
+              <div className="grid gap-2">
+                <Label htmlFor="sketch-scene-preset">Scene preset</Label>
+                <Select
+                  value={field.value}
+                  onValueChange={(value) => {
+                    const nextDraft = updateType(form.getValues(), value as SketchType);
+                    form.reset(nextDraft);
+                  }}
+                >
+                  <SelectTrigger id="sketch-scene-preset" className="w-full">
+                    <SelectValue placeholder="Choose a scene preset" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(Object.entries(sketchTypes) as [SketchType, (typeof sketchTypes)[SketchType]][]).map(
+                      ([type, meta]) => (
+                        <SelectItem key={type} value={type}>
+                          {meta.label}
+                        </SelectItem>
+                      )
+                    )}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  {sketchTypes[field.value as SketchType]?.description}
+                </p>
+              </div>
+            )}
+          />
+
+          <div className="grid gap-2">
+            <Label>Editor mode</Label>
+            <Controller
+              name="editorMode"
+              control={form.control}
+              render={({ field }) => (
+                <Tabs
+                  value={field.value}
+                  onValueChange={(value) => {
+                    const nextDraft = updateEditorMode(form.getValues(), value as SketchEditorMode);
+                    form.reset(nextDraft);
+                  }}
+                >
+                  <TabsList className="w-full">
+                    <TabsTrigger value="form" className="flex-1">Form</TabsTrigger>
+                    <TabsTrigger value="script" className="flex-1">Script</TabsTrigger>
+                  </TabsList>
+                </Tabs>
+              )}
+            />
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}

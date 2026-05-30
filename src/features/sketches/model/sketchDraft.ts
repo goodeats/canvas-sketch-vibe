@@ -9,8 +9,8 @@ import type {
   UpdateSketchInput
 } from '@shared/sketch';
 
-export function createEmptyDraft() {
-  return buildSketchDraft();
+export function createEmptyDraft(sketchCount = 1) {
+  return buildSketchDraft('triangleField', { sketchCount });
 }
 
 export function buildDraftFromSketch(sketch: SketchDocument): SketchDraft {

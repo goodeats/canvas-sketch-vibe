@@ -36,13 +36,25 @@ export function SketchCanvas({ sketch }: SketchCanvasProps) {
     background: `radial-gradient(circle at top, ${resolution.sketch.params.backgroundTop} 0%, transparent 42%), linear-gradient(180deg, ${resolution.sketch.params.backgroundTop} 0%, ${resolution.sketch.params.backgroundBottom} 100%)`
   }), [resolution.sketch]);
 
+  const { canvasWidth, canvasHeight } = resolution.sketch.params;
+
   return (
-    <div className="relative h-full w-full overflow-hidden" ref={frameRef} style={backgroundStyle}>
-      {resolution.error ? (
-        <div className="absolute inset-x-4 bottom-4 rounded-xl border border-destructive/40 bg-background/90 px-4 py-3 text-sm text-destructive shadow-lg">
-          {resolution.error}
-        </div>
-      ) : null}
+    <div className="relative flex h-full w-full items-center justify-center overflow-hidden">
+      <div
+        className="relative max-h-full max-w-full overflow-hidden"
+        data-sketch-frame
+        ref={frameRef}
+        style={{
+          aspectRatio: `${canvasWidth} / ${canvasHeight}`,
+          ...backgroundStyle
+        }}
+      >
+        {resolution.error ? (
+          <div className="absolute inset-x-4 bottom-4 rounded-xl border border-destructive/40 bg-background/90 px-4 py-3 text-sm text-destructive shadow-lg">
+            {resolution.error}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }

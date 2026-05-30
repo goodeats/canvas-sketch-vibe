@@ -8,6 +8,8 @@
   "createdAt": "2026-03-14T12:01:00.000Z",
   "updatedAt": "2026-03-14T12:01:00.000Z",
   "params": {
+    "canvasWidth": 1080,
+    "canvasHeight": 1080,
     "triangleCount": 88,
     "sizeMin": 24,
     "sizeMax": 120,

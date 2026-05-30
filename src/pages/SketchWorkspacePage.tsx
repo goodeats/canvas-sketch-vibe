@@ -29,6 +29,8 @@ export function SketchWorkspacePage() {
     error
   } = useSketchList(sketchId);
 
+  const nextSketchCount = sketches.length + 1;
+
   const {
     draft,
     setDraft,
@@ -41,6 +43,7 @@ export function SketchWorkspacePage() {
     pathname: location.pathname,
     isLoading,
     sketches,
+    sketchCount: nextSketchCount,
     navigate
   });
 

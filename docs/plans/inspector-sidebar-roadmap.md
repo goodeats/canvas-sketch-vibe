@@ -1,0 +1,265 @@
+# Inspector Sidebar Roadmap
+
+Checklist plan to align canvas-sketch-vibe's right sidebar with design-type control patterns from [epic-pppaaattt.xyz](../../.repos/epic-pppaaattt.xyz).
+
+## Summary
+
+| Agent | Feature | Parallel? | Blocks |
+| ----- | ------- | --------- | ------ |
+| **1** | Metadata auto-defaults + popover | ✅ Run anytime | Agent 5 (UI integration) |
+| **2** | Canvas dimensions (W × H) | ✅ Run anytime | Agent 5 (Frame panel) |
+| **3** | Default random scatter sketch | ✅ Run anytime | Agent 5 (Layout panel defaults) |
+| **4** | Equilateral triangles | ✅ Run anytime | Agent 5 (Size panel semantics) |
+| **5** | Compact design-type panels | ⛔ **Blocked by 1–4** | — |
+
+**Parallel:** Agents **1, 2, 3, and 4** are independent and can run simultaneously.
+
+**Blocking:** Agent **5** should start only after **1–4** are merged (or at least their schema/runtime changes are stable). Agent 5 wires the new params and UX together; it will conflict if started early.
+
+**Soft overlap:** Agents 2 and 4 both touch `triangleScene.ts` — coordinate or merge carefully if run in parallel.
+
+---
+
+## Agent 1 — Metadata Auto-Defaults + Popover
+
+**Parallel:** ✅ Independent  
+**Blocks:** Agent 5
+
+### Feature checklist
+
+- [ ] **Auto-generated sketch metadata on create**
+- [ ] **Metadata moved out of main sidebar into a popover**
+- [ ] **Slim action toolbar replaces large header card**
+
+### Tasks
+
+**Defaults**
+
+- [ ] Add `buildDefaultSketchMetadata({ sketchCount, date? })` in `shared/sketch/`
+- [ ] Name format: date + sequence, e.g. `Sketch 2026-05-25 #6`
+- [ ] Description: empty string or short templated default
+- [ ] Call from `createEmptyDraft()` and `useSketchDraft.startNewSketch()`
+- [ ] Pass sketch count from `useSketchList` / workspace (existing count + 1)
+
+**Inspector UI**
+
+- [ ] Remove the full **Metadata** card from default sidebar scroll area
+- [ ] Add compact row: display name (truncated) + `Unsaved` / filename badge
+- [ ] Add gear **Popover** with: Name, Description, Editor Mode (Form / Script)
+- [ ] Popover edits still flow through react-hook-form / `onDraftChange`
+
+**Actions toolbar**
+
+- [ ] Collapse **Create Sketch** header card into a slim toolbar (Reset, Create/Save, Delete/Duplicate/Rename when editing)
+- [ ] Remove or shorten instructional paragraph copy
+
+**Validation & behavior**
+
+- [ ] **Create Sketch** enabled immediately on `/new` (no empty-name blocker)
+- [ ] Existing rename/duplicate dialogs still work for saved sketches
+- [ ] Preview panel title reflects draft name (optional but nice)
+
+**Primary files:** `SketchEditor.tsx`, `useSketchDraft.ts`, `sketchDraft.ts`, `defaults.ts`
+
+---
+
+## Agent 2 — Default Canvas Dimensions (W × H)
+
+**Parallel:** ✅ Independent (soft overlap with Agent 4 on `triangleScene.ts`)  
+**Blocks:** Agent 5
+
+### Feature checklist
+
+- [ ] **Sketch has explicit width and height**
+- [ ] **New sketches get sensible defaults**
+- [ ] **Preview and placement use sketch dimensions, not just container size**
+
+### Tasks
+
+**Schema & persistence**
+
+- [ ] Add `canvasWidth` and `canvasHeight` to `SketchParams` (or draft top-level if preferred)
+- [ ] Add to `sketchParamsSchema`, `SketchDocument`, `SketchDraft`
+- [ ] Set defaults in `getDefaultSketchParams()` / `buildSketchDraft()` (e.g. 1080 × 1080 or 1080 × 1920)
+- [ ] Merge defaults for existing JSON files via `mergeSketchParams()`
+- [ ] Update starter sketch JSON files if needed
+
+**Runtime**
+
+- [ ] `triangleScene.ts`: orthographic camera and triangle placement use `canvasWidth` / `canvasHeight`
+- [ ] `buildGeneratedTriangle()`: scatter/burst/bands spread relative to sketch dimensions
+- [ ] `FocusCanvasView` / canvas frame: respect aspect ratio or letterbox to sketch dimensions
+
+**Inspector UI (minimal — full panel shell is Agent 5)**
+
+- [ ] Expose W/H as form fields bound to draft (can live in temporary card until Agent 5)
+
+**Tests**
+
+- [ ] Update or add e2e assertion that new sketch preview uses default dimensions
+- [ ] Unit test default merge for legacy sketches missing W/H
+
+**Primary files:** `shared/sketch/types.ts`, `schemas.ts`, `defaults.ts`, `triangleScene.ts`, `triangleGeneration.ts`, `FocusCanvasView.tsx`
+
+**Reference:** `.repos/epic-pppaaattt.xyz/app/routes/editor+/.../sidebars.panel.artwork-version.frame.tsx`
+
+---
+
+## Agent 3 — Default Sketch Type = Random Scatter
+
+**Parallel:** ✅ Independent  
+**Blocks:** Agent 5
+
+**UI approach (documented):** Option A — hide `SketchTypeSection` from the main sidebar; scene preset `Select` in `SketchMetadataPopover` (gear). Saved sketches show a read-only type badge in the inspector header.
+
+### Feature checklist
+
+- [x] **New sketch opens ready to preview — no type picker required**
+- [x] **Default scene: triangles scattered randomly across full canvas**
+- [x] **Sketch type selection demoted from primary sidebar**
+
+### Tasks
+
+**Defaults**
+
+- [x] Change `buildSketchDraft()` default type: `layeredTriangleField` → `triangleField`
+- [x] Default `placementMode: 'scatter'`
+- [x] Tune scatter-friendly params: `triangleCount`, `spread: 1`, moderate `sizeMin` / `sizeMax`
+- [x] Remove layered-only defaults (fog, drift) from the new-sketch path
+
+**UI**
+
+- [x] Hide **SketchTypeSection** radio cards on `/new` (choose one approach and document it):
+  - [x] **Option A:** hide entirely; expose preset switch in metadata popover or script mode
+  - [ ] **Option B:** move to collapsed "Scene preset" inside popover *(not used — Option A implemented via popover Select)*
+- [x] Keep type visible (read-only badge) for saved sketches if useful
+- [x] Ensure switching type still resets params via existing `updateType()` when exposed
+
+**Behavior**
+
+- [x] `/new` loads with live preview immediately (no validation gate from type selection)
+- [x] Reset on new sketch restores scatter defaults, not layered field
+
+**Primary files:** `defaults.ts`, `SketchTypeSection.tsx`, `SketchEditor.tsx`, `constants.ts`
+
+**Reference:** pppaaattt `layout.style = random`, `template.style = triangle`
+
+---
+
+## Agent 4 — Equilateral Triangles
+
+**Parallel:** ✅ Independent (soft overlap with Agent 2 on `triangleScene.ts`)  
+**Blocks:** Agent 5
+
+### Feature checklist
+
+- [x] **All generated triangles are equilateral**
+- [x] **Single size drives geometry (not independent width/height)**
+- [x] **Matches pppaaattt circumradius model**
+
+### Tasks
+
+**Geometry**
+
+- [x] Replace `createTriangleGeometry(width, height)` with equilateral geometry from one `size`
+- [x] Use pppaaattt model: `radius = size / Math.sqrt(3)` for circumradius
+- [x] Build three vertices via rotation (π/3 steps), not asymmetric width/height ratios
+
+**Generation**
+
+- [x] In `triangleScene.ts`, stop applying independent random multipliers to width vs height
+- [x] Use one `baseSize` from `sizeMin`–`sizeMax` range per triangle
+- [x] Decide `ScriptTriangleSpec` shape:
+  - [x] Keep `width`/`height` but set equal, **or**
+  - [x] Add `size` field and deprecate unequal width/height in script API (document breaking change if any)
+
+**Visual verification**
+
+- [ ] Manual check: triangles differ in scale/rotation/position only, not shape
+- [ ] No obvious isosceles/scalene artifacts at various rotations
+
+**Out of scope for this agent**
+
+- Stroke / outline rendering (future)
+- Canvas 2D path drawing (we use Three.js meshes)
+
+**Primary files:** `triangleGeneration.ts`, `triangleScene.ts`, `shared/sketch/types.ts` (if spec changes)
+
+**Reference:** `.repos/epic-pppaaattt.xyz/app/services/canvas/layer/draw/templates/draw-layer-item-template-triangle.service.ts`
+
+---
+
+## Agent 5 — Compact Design-Type Panels
+
+**Parallel:** ⛔ **Start after Agents 1–4**  
+**Blocks:** Nothing downstream in this plan
+
+### Feature checklist
+
+- [ ] **Right sidebar is a stack of compact panels, not large cards**
+- [ ] **Each panel: title + inline primary control + gear popover for secondary fields**
+- [ ] **Existing `SketchParams` mapped to panels (no DB design CRUD yet)**
+- [ ] **Integrates outputs from Agents 1–4**
+
+### Tasks
+
+**Shell & layout**
+
+- [ ] Create panel components under `src/features/editor/components/panels/`
+- [ ] Replace `SketchFormFields` card stack with ordered panel list
+- [ ] Slim inspector: action toolbar (Agent 1) → design panels → script fields when in script mode
+- [ ] Use existing shadcn `Popover` (or adapt pppaaattt `SidebarPanelPopover` pattern)
+
+**Panel mapping (Phase A — flat params, no CRUD)**
+
+- [ ] **Frame** — inline: `canvasWidth`, `canvasHeight` (Agent 2)
+- [ ] **Layout** — inline: `triangleCount`; popover: `placementMode`, `bandCount`
+- [ ] **Size** — inline: `sizeMin`, `sizeMax` (or single size if Agent 4 simplifies); popover: `spread`
+- [ ] **Fill** — inline: palette swatch / `fillColor`; popover: `opacityMin`/`opacityMax`, palette editor
+- [ ] **Rotate** — inline: `rotationRange`; popover: `tiltRange`, `depthMin`/`depthMax`
+- [ ] **Background** — inline: `backgroundTop`, `backgroundBottom`; popover: fog/lighting if layered type
+- [ ] **Stroke** — defer or stub (no stroke in runtime yet)
+
+**Remove / relocate**
+
+- [ ] Remove old Layout / Geometry / Motion / Color card sections from `SketchFormFields.tsx`
+- [ ] Remove Metadata card (Agent 1) and SketchType radio cards (Agent 3) from main flow
+- [ ] Keep **Script Mode** fields accessible when editor mode is script
+
+**Polish (Phase B)**
+
+- [ ] Panel row layout: label area + inline control + gear trigger
+- [ ] Popover groups labeled fields (Value, Basis, Style pattern from pppaaattt where applicable)
+- [ ] Consistent spacing so above-the-fold shows Frame + Layout + Size
+
+**Deferred (Phase C — out of scope)**
+
+- [ ] Multiple designs per type with linked-list ordering
+- [ ] Fetcher-based per-field API updates
+- [ ] Reorder handles and per-design visibility/select actions
+
+**Integration checks**
+
+- [ ] New sketch (`/new`): auto metadata (1), default W/H (2), scatter preview (3), equilateral shapes (4)
+- [ ] Saved sketch: panels load persisted params; save round-trips JSON
+- [ ] Live preview updates on inline and popover edits
+
+**Primary files:** `SketchEditor.tsx`, `SketchFormFields.tsx`, new `panels/*`
+
+**Reference:** `.repos/epic-pppaaattt.xyz/app/components/templates/panel/dashboard-entity-panel.values.design.*`
+
+---
+
+## Acceptance (full plan done)
+
+- [ ] New sketch: no empty name required; metadata editable via popover
+- [ ] New sketch: default dimensions, random scatter, equilateral triangles visible immediately
+- [ ] Right sidebar top is compact; design controls are panel-based with popovers
+- [ ] Save/create persists all new fields; existing sketches remain loadable
+
+## Out of Scope (later)
+
+- [ ] Full design-type CRUD (linked lists, multiple fills/strokes per sketch)
+- [ ] Palette / Template / Line panels with pppaaattt parity
+- [ ] Left sidebar or preview header redesign
+- [ ] Script mode panel re-layout beyond current access

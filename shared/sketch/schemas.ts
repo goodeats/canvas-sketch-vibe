@@ -30,7 +30,11 @@ export const placementModeSchema = z.enum(placementModeValues);
 export const sketchTypeSchema = z.enum(sketchTypeValues);
 export const sketchEditorModeSchema = z.enum(sketchEditorModeValues);
 
+const canvasDimensionSchema = z.coerce.number().int().min(100).max(10000);
+
 export const sketchParamsSchema = z.object({
+  canvasWidth: canvasDimensionSchema,
+  canvasHeight: canvasDimensionSchema,
   triangleCount: z.coerce.number().int().min(1),
   sizeMin: positiveNumberSchema,
   sizeMax: positiveNumberSchema,
@@ -62,6 +66,7 @@ export const scriptTriangleSpecSchema = z.object({
   x: finiteNumberSchema,
   y: finiteNumberSchema,
   z: finiteNumberSchema,
+  size: positiveNumberSchema.optional(),
   width: positiveNumberSchema,
   height: positiveNumberSchema,
   rotationX: finiteNumberSchema,

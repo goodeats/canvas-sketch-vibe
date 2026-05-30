@@ -1,17 +1,31 @@
 import * as THREE from 'three';
 import type { ScriptTriangleSpec, SketchParams } from '@shared/sketch';
 
-export function createTriangleGeometry(width: number, height: number): THREE.BufferGeometry {
+/** Circumradius for an equilateral triangle with the given side length (pppaaattt model). */
+export function getEquilateralCircumradius(size: number): number {
+  return size / Math.sqrt(3);
+}
+
+export function resolveTriangleSize(triangle: ScriptTriangleSpec): number {
+  if (triangle.size != null && triangle.size > 0) {
+    return triangle.size;
+  }
+
+  return (triangle.width + triangle.height) / 2;
+}
+
+export function createTriangleGeometry(size: number): THREE.BufferGeometry {
+  const radius = getEquilateralCircumradius(size);
   const geometry = new THREE.BufferGeometry();
   const vertices = new Float32Array([
     0,
-    height * 0.58,
+    radius,
     0,
-    -width * 0.52,
-    -height * 0.42,
+    radius * (Math.sqrt(3) / 2),
+    -radius / 2,
     0,
-    width * 0.52,
-    -height * 0.42,
+    -radius * (Math.sqrt(3) / 2),
+    -radius / 2,
     0
   ]);
 
@@ -25,39 +39,38 @@ export function randomRange(min: number, max: number): number {
 }
 
 export function buildGeneratedTriangle(
-  width: number,
-  height: number,
+  size: number,
   index: number,
-  params: SketchParams,
-  viewportWidth: number,
-  viewportHeight: number
+  params: SketchParams
 ): ScriptTriangleSpec {
   const depth = randomRange(params.depthMin, params.depthMax);
   const bandCount = Math.max(1, params.bandCount);
+  const { canvasWidth, canvasHeight } = params;
   let x = 0;
   let y = 0;
 
   if (params.placementMode === 'burst') {
-    const radius = Math.pow(Math.random(), 0.5) * Math.min(viewportWidth, viewportHeight) * 0.45 * params.spread;
+    const radius = Math.pow(Math.random(), 0.5) * Math.min(canvasWidth, canvasHeight) * 0.45 * params.spread;
     const angle = randomRange(0, Math.PI * 2);
     x = Math.cos(angle) * radius;
     y = Math.sin(angle) * radius;
   } else if (params.placementMode === 'bands') {
     const bandIndex = Math.floor(Math.random() * bandCount);
-    const bandHeight = viewportHeight / bandCount;
-    x = THREE.MathUtils.randFloatSpread(viewportWidth * params.spread);
-    y = -viewportHeight / 2 + bandHeight * bandIndex + bandHeight * 0.5 + randomRange(-bandHeight * 0.25, bandHeight * 0.25);
+    const bandHeight = canvasHeight / bandCount;
+    x = THREE.MathUtils.randFloatSpread(canvasWidth * params.spread);
+    y = -canvasHeight / 2 + bandHeight * bandIndex + bandHeight * 0.5 + randomRange(-bandHeight * 0.25, bandHeight * 0.25);
   } else {
-    x = THREE.MathUtils.randFloatSpread(viewportWidth * params.spread);
-    y = THREE.MathUtils.randFloatSpread(viewportHeight * params.spread);
+    x = THREE.MathUtils.randFloatSpread(canvasWidth * params.spread);
+    y = THREE.MathUtils.randFloatSpread(canvasHeight * params.spread);
   }
 
   return {
     x,
     y,
     z: depth,
-    width,
-    height,
+    size,
+    width: size,
+    height: size,
     rotationX: THREE.MathUtils.degToRad(randomRange(-params.tiltRange, params.tiltRange)),
     rotationY: THREE.MathUtils.degToRad(randomRange(-params.tiltRange, params.tiltRange)),
     rotationZ: THREE.MathUtils.degToRad(randomRange(0, params.rotationRange)),

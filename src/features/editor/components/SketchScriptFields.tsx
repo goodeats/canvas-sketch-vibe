@@ -57,6 +57,10 @@ export function SketchScriptFields() {
               <p>Return `params` to merge with the selected sketch type defaults.</p>
               <p>Return `type` to switch the base sketch type from within the script.</p>
               <p>Return `triangles` when you want to take full control over geometry placement and color.</p>
+              <p>
+                Each triangle is equilateral. Prefer `size` (side length); `width` and `height` are legacy and
+                averaged when they differ.
+              </p>
             </div>
           </CardContent>
         </Card>

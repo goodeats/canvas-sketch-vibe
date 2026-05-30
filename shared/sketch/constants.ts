@@ -1,3 +1,11 @@
+export const DEFAULT_CANVAS_WIDTH = 1080;
+export const DEFAULT_CANVAS_HEIGHT = 1080;
+
+export const DEFAULT_CANVAS_DIMENSIONS = {
+  canvasWidth: DEFAULT_CANVAS_WIDTH,
+  canvasHeight: DEFAULT_CANVAS_HEIGHT
+} as const;
+
 export const placementModes = {
   scatter: 'Scatter',
   burst: 'Burst',
@@ -7,7 +15,7 @@ export const placementModes = {
 export const sketchTypes = {
   triangleField: {
     label: 'Triangle Field',
-    description: 'A balanced scatter of flat-shaded triangles across the viewport.',
+    description: 'Default new-sketch preset: triangles scattered randomly across the canvas.',
     layered: false
   },
   layeredTriangleField: {

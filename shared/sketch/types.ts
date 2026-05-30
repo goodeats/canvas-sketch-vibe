@@ -5,6 +5,8 @@ export type SketchType = keyof typeof sketchTypes;
 export type SketchEditorMode = 'form' | 'script';
 
 export interface SketchParams {
+  canvasWidth: number;
+  canvasHeight: number;
   triangleCount: number;
   sizeMin: number;
   sizeMax: number;
@@ -34,6 +36,9 @@ export interface ScriptTriangleSpec {
   x: number;
   y: number;
   z: number;
+  /** Side length; preferred over width/height for equilateral geometry. */
+  size?: number;
+  /** Legacy script fields; when unequal, the average is used as side length. */
   width: number;
   height: number;
   rotationX: number;

@@ -16,6 +16,8 @@ import { Textarea } from '@/components/ui/textarea';
 
 type NumericFieldConfig = {
   key: keyof Pick<SketchParams,
+    | 'canvasWidth'
+    | 'canvasHeight'
     | 'bandCount'
     | 'triangleCount'
     | 'spread'
@@ -48,6 +50,11 @@ type SketchFieldPath =
   | `params.${ColorFieldConfig['key']}`
   | 'params.palette'
   | 'params.placementMode';
+
+const frameFields: NumericFieldConfig[] = [
+  { key: 'canvasWidth', label: 'Width', inputProps: { type: 'number', min: 100, step: 1 } },
+  { key: 'canvasHeight', label: 'Height', inputProps: { type: 'number', min: 100, step: 1 } }
+];
 
 const layoutFields: NumericFieldConfig[] = [
   { key: 'bandCount', label: 'Band Count', inputProps: { type: 'number', min: 1 } },
@@ -146,6 +153,20 @@ export function SketchFormFields() {
 
   return (
     <div className="space-y-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>Frame</CardTitle>
+          <CardDescription>Sketch output dimensions in pixels. Preview letterboxes to this aspect ratio.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <FieldGrid>
+            {frameFields.map((field) => (
+              <NumberField key={field.key} field={field} />
+            ))}
+          </FieldGrid>
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle>Layout</CardTitle>

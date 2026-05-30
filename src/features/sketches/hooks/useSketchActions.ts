@@ -1,7 +1,6 @@
 import { useCallback } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { NavigateFunction } from 'react-router-dom';
-import { buildSketchDraft } from '@shared/sketch';
 import type { SketchDocument, SketchDraft } from '@shared/sketch';
 import {
   createSketch,
@@ -12,7 +11,7 @@ import {
   updateSketch
 } from '../api/sketchClient';
 import { sketchQueryKeys } from '../api/queryKeys';
-import { toCreateSketchInput, toUpdateSketchInput } from '../model/sketchDraft';
+import { createEmptyDraft, toCreateSketchInput, toUpdateSketchInput } from '../model/sketchDraft';
 
 interface UseSketchActionsOptions {
   selectedSketch: SketchDocument | null;
@@ -69,7 +68,7 @@ export function useSketchActions({
       navigate(`/sketches/${nextSketches[0].id}`, { replace: true });
     } else {
       navigate('/', { replace: true });
-      setDraft(buildSketchDraft());
+      setDraft(createEmptyDraft(1));
     }
   }, [navigate, queryClient, selectedSketch, setDraft]);
 

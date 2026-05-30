@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "registry:build": "shadcn build",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.server.json",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:unit": "tsx --test shared/sketch/**/*.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.2.8",

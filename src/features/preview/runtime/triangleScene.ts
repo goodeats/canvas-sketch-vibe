@@ -2,7 +2,12 @@ import * as THREE from 'three';
 import { sketchTypes } from '@shared/sketch';
 import type { ScriptTriangleSpec, SketchDocument } from '@shared/sketch';
 import { resolveSketch } from '../model/resolveSketch';
-import { buildGeneratedTriangle, createTriangleGeometry, randomRange } from './triangleGeneration';
+import {
+  buildGeneratedTriangle,
+  createTriangleGeometry,
+  randomRange,
+  resolveTriangleSize
+} from './triangleGeneration';
 
 type Cleanup = () => void;
 
@@ -53,10 +58,7 @@ export function mountSketch(container: HTMLElement, inputSketch: SketchDocument)
 
   let frameId = 0;
 
-  const initialWidth =
-    container.clientWidth > 0 ? container.clientWidth : Math.max(window.innerWidth - 420, 360);
-  const initialHeight =
-    container.clientHeight > 0 ? container.clientHeight : Math.max(window.innerHeight - 160, 280);
+  const { canvasWidth, canvasHeight } = sketch.params;
   const triangleSpecs: ScriptTriangleSpec[] = triangles ?? Array.from(
     { length: sketch.params.triangleCount },
     (_value, index) => {
@@ -65,14 +67,8 @@ export function mountSketch(container: HTMLElement, inputSketch: SketchDocument)
         ? THREE.MathUtils.mapLinear(depth, sketch.params.depthMin, sketch.params.depthMax, 0.7, 1.25)
         : 1;
       const baseSize = randomRange(sketch.params.sizeMin, sketch.params.sizeMax) * depthScale;
-      return buildGeneratedTriangle(
-        baseSize * randomRange(0.75, 1.35),
-        baseSize * randomRange(0.75, 1.4),
-        index,
-        sketch.params,
-        initialWidth,
-        initialHeight
-      );
+      const size = baseSize * randomRange(0.75, 1.35);
+      return buildGeneratedTriangle(size, index, sketch.params);
     }
   );
 
@@ -84,10 +80,10 @@ export function mountSketch(container: HTMLElement, inputSketch: SketchDocument)
     }
 
     renderer.setSize(width, height, false);
-    camera.left = width / -2;
-    camera.right = width / 2;
-    camera.top = height / 2;
-    camera.bottom = height / -2;
+    camera.left = canvasWidth / -2;
+    camera.right = canvasWidth / 2;
+    camera.top = canvasHeight / 2;
+    camera.bottom = canvasHeight / -2;
     camera.near = -1600;
     camera.far = 1600;
     camera.position.set(0, 0, 500);
@@ -98,7 +94,7 @@ export function mountSketch(container: HTMLElement, inputSketch: SketchDocument)
     group.clear();
 
     triangleSpecs.forEach((triangle, index) => {
-      const geometry = createTriangleGeometry(triangle.width, triangle.height);
+      const geometry = createTriangleGeometry(resolveTriangleSize(triangle));
       const material = new THREE.MeshStandardMaterial({
         color: triangle.color || sketch.params.palette[index % sketch.params.palette.length],
         flatShading: true,
