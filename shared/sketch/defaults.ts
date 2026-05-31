@@ -1,12 +1,12 @@
 import { DEFAULT_CANVAS_DIMENSIONS } from './constants.js';
-import type { FillBasis, LayoutStyle, SketchDraft, SketchParams, SketchType, SizeBasis, SizeFormat, RotateBasis } from './types.js';
+import type { FillBasis, LayoutStyle, RotationEntry, SketchDraft, SketchParams, SketchType, SizeBasis, SizeFormat, RotateBasis } from './types.js';
 
 export const DEFAULT_FILL_BASIS: FillBasis = 'paletteLoop';
 export const DEFAULT_SIZE_FORMAT: SizeFormat = 'percent';
 export const DEFAULT_SIZE_BASIS: SizeBasis = 'canvasHeight';
 export const DEFAULT_ROTATE_BASIS: RotateBasis = 'random';
 export const DEFAULT_LAYOUT_STYLE: LayoutStyle = 'random';
-export const DEFAULT_ROTATIONS = [0, 45, 90, 135, 180, 225, 270, 315] as const;
+export const DEFAULT_ROTATIONS: RotationEntry[] = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 
 export const AUTO_SKETCH_NAME_PATTERN = /^Sketch (\d{4}-\d{2}-\d{2}) #(\d+)$/;
 

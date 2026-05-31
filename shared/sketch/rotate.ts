@@ -1,6 +1,18 @@
-import type { RotateBasis, SketchParams } from './types.js';
+import { compassDirections } from './constants.js';
+import type { CompassDirection, RotateBasis, RotationEntry, SketchParams } from './types.js';
 
 const PI = Math.PI;
+
+const COMPASS_RADIANS: Record<CompassDirection, number> = {
+  N: 0,
+  NE: 0.25 * PI,
+  E: 0.5 * PI,
+  SE: 0.75 * PI,
+  S: PI,
+  SW: 1.25 * PI,
+  W: 1.5 * PI,
+  NW: 1.75 * PI
+};
 
 function degreesToRadians(degrees: number): number {
   return degrees * (PI / 180);
@@ -19,7 +31,46 @@ function rotationIndex(index: number, length: number, reverse: boolean): number 
   return reverse ? length - 1 - normalized : normalized;
 }
 
-function resolveRotationDegrees(index: number, params: SketchParams, reverse: boolean): number {
+export function isCompassDirection(value: unknown): value is CompassDirection {
+  return typeof value === 'string' && value in compassDirections;
+}
+
+export function normalizeRotationEntry(value: unknown): RotationEntry | null {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value;
+  }
+
+  if (typeof value === 'string') {
+    if (isCompassDirection(value)) {
+      return value;
+    }
+
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) {
+      return parsed;
+    }
+  }
+
+  return null;
+}
+
+export function formatRotationEntry(entry: RotationEntry): string {
+  return typeof entry === 'number' ? `${entry}°` : entry;
+}
+
+export function resolveCompassRadians(direction: CompassDirection): number {
+  return COMPASS_RADIANS[direction];
+}
+
+export function resolveRotationEntryRadians(entry: RotationEntry): number {
+  if (typeof entry === 'number') {
+    return degreesToRadians(entry);
+  }
+
+  return resolveCompassRadians(entry);
+}
+
+function resolveRotationEntryAtIndex(index: number, params: SketchParams, reverse: boolean): RotationEntry {
   const { rotations } = params;
   if (rotations.length === 0) {
     return 0;
@@ -41,28 +92,22 @@ export function resolveTriangleRotationZ(index: number, params: SketchParams): n
         return 0;
       }
 
-      return degreesToRadians(rotations[Math.floor(Math.random() * rotations.length)]);
+      const entry = rotations[Math.floor(Math.random() * rotations.length)];
+      return resolveRotationEntryRadians(entry);
     }
     case 'visibleLoop':
-      return degreesToRadians(resolveRotationDegrees(index, params, false));
+      return resolveRotationEntryRadians(resolveRotationEntryAtIndex(index, params, false));
     case 'visibleLoopReverse':
-      return degreesToRadians(resolveRotationDegrees(index, params, true));
+      return resolveRotationEntryRadians(resolveRotationEntryAtIndex(index, params, true));
     case 'N':
-      return 0;
     case 'NE':
-      return 0.25 * PI;
     case 'E':
-      return 0.5 * PI;
     case 'SE':
-      return 0.75 * PI;
     case 'S':
-      return PI;
     case 'SW':
-      return 1.25 * PI;
     case 'W':
-      return 1.5 * PI;
     case 'NW':
-      return 1.75 * PI;
+      return resolveCompassRadians(params.rotateBasis);
     default:
       return randomRotation(params.rotationRange);
   }
@@ -89,3 +134,5 @@ export function isRotateBasis(value: unknown): value is RotateBasis {
 export function isArrayRotateBasis(basis: RotateBasis): boolean {
   return basis === 'visibleRandom' || basis === 'visibleLoop' || basis === 'visibleLoopReverse';
 }
+
+export const COMPASS_DIRECTION_LIST = Object.keys(compassDirections) as CompassDirection[];

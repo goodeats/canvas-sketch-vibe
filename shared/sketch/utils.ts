@@ -2,9 +2,9 @@ import { placementModes, sketchTypes } from './constants.js';
 import { getDefaultSketchParams } from './defaults.js';
 import { isFillBasis } from './fillColor.js';
 import { isLayoutStyle } from './layout.js';
-import { isRotateBasis } from './rotate.js';
+import { isRotateBasis, normalizeRotationEntry } from './rotate.js';
 import { isSizeBasis, isSizeFormat } from './size.js';
-import type { PlacementMode, SketchDocument, SketchEditorMode, SketchParams, SketchType } from './types.js';
+import type { PlacementMode, SketchEditorMode, SketchParams, SketchType } from './types.js';
 
 export function mergeSketchParams(type: SketchType, incoming?: Partial<SketchParams>): SketchParams {
   const defaults = getDefaultSketchParams(type);
@@ -39,9 +39,17 @@ export function mergeSketchParams(type: SketchType, incoming?: Partial<SketchPar
       typeof incoming.rotationValue === 'number' && Number.isFinite(incoming.rotationValue)
         ? incoming.rotationValue
         : defaults.rotationValue,
-    rotations: Array.isArray(incoming.rotations) && incoming.rotations.length > 0
-      ? incoming.rotations.map((value) => Number(value))
-      : defaults.rotations,
+    rotations: (() => {
+      if (!Array.isArray(incoming.rotations) || incoming.rotations.length === 0) {
+        return defaults.rotations;
+      }
+
+      const normalized = incoming.rotations
+        .map((value) => normalizeRotationEntry(value))
+        .filter((value): value is SketchParams['rotations'][number] => value != null);
+
+      return normalized.length > 0 ? normalized : defaults.rotations;
+    })(),
     layoutStyle: isLayoutStyle(incoming.layoutStyle)
       ? incoming.layoutStyle
       : legacyLayout
@@ -79,6 +87,6 @@ export function isSketchEditorMode(value: unknown): value is SketchEditorMode {
   return value === 'form' || value === 'script';
 }
 
-export function sortSketchesByUpdatedAt(sketches: SketchDocument[]): SketchDocument[] {
+export function sortSketchesByUpdatedAt<T extends { updatedAt: string }>(sketches: T[]): T[] {
   return [...sketches].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
 }

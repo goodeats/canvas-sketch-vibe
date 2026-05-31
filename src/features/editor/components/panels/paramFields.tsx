@@ -7,7 +7,9 @@ import { Label } from '@/components/ui/label';
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select';
@@ -45,7 +47,7 @@ export function NumberParamField({
           </Label>
           <Input
             id={id}
-            className={compact ? 'h-8 w-20' : undefined}
+            className={compact ? 'h-8 w-16' : undefined}
             value={field.value}
             onChange={(event) => field.onChange(Number(event.target.value))}
             {...inputProps}
@@ -196,6 +198,12 @@ export function SizeBasisParamField({ compact = false }: { compact?: boolean }) 
   );
 }
 
+const ROTATE_BASIS_GROUPS: { label: string; values: RotateBasis[] }[] = [
+  { label: 'Angle', values: ['defined', 'random'] },
+  { label: 'Compass', values: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] },
+  { label: 'Rotation list', values: ['visibleRandom', 'visibleLoop', 'visibleLoopReverse'] }
+];
+
 export function RotateBasisParamField({ compact = false }: { compact?: boolean }) {
   const { control } = useFormContext<SketchDraft>();
 
@@ -215,14 +223,19 @@ export function RotateBasisParamField({ compact = false }: { compact?: boolean }
             value={field.value}
             onValueChange={(value) => field.onChange(value as RotateBasis)}
           >
-            <SelectTrigger id="param-rotate-basis" className={compact ? 'h-8 min-w-0 flex-1' : 'w-full'}>
+            <SelectTrigger id="param-rotate-basis" className={compact ? 'h-8 min-w-0 flex-1 text-xs' : 'w-full'}>
               <SelectValue placeholder="Rotate basis" />
             </SelectTrigger>
             <SelectContent>
-              {(Object.entries(rotateBases) as [RotateBasis, string][]).map(([value, label]) => (
-                <SelectItem key={value} value={value}>
-                  {label}
-                </SelectItem>
+              {ROTATE_BASIS_GROUPS.map((group) => (
+                <SelectGroup key={group.label}>
+                  <SelectLabel>{group.label}</SelectLabel>
+                  {group.values.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {rotateBases[value]}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
               ))}
             </SelectContent>
           </Select>

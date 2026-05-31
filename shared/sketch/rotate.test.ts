@@ -21,7 +21,7 @@ const baseParams = {
   tiltRange: 0,
   rotateBasis: 'random',
   rotationValue: 0,
-  rotations: [0, 90, 180, 270],
+  rotations: ['NE', 'SW'],
   opacityMin: 1,
   opacityMax: 1,
   ambientLight: 1,
@@ -59,7 +59,30 @@ test('resolveTriangleRotationZ random stays within rotation range', () => {
   assert.ok(rotation <= Math.PI);
 });
 
-test('resolveTriangleRotationZ loops rotations array by index', () => {
+test('resolveTriangleRotationZ loops compass entries by index', () => {
+  const params = {
+    ...baseParams,
+    rotateBasis: 'visibleLoop',
+    rotations: ['NE', 'SW']
+  } satisfies SketchParams;
+
+  assert.equal(resolveTriangleRotationZ(0, params), 0.25 * Math.PI);
+  assert.equal(resolveTriangleRotationZ(1, params), 1.25 * Math.PI);
+  assert.equal(resolveTriangleRotationZ(2, params), 0.25 * Math.PI);
+});
+
+test('resolveTriangleRotationZ reverses compass loop', () => {
+  const params = {
+    ...baseParams,
+    rotateBasis: 'visibleLoopReverse',
+    rotations: ['NE', 'SW']
+  } satisfies SketchParams;
+
+  assert.equal(resolveTriangleRotationZ(0, params), 1.25 * Math.PI);
+  assert.equal(resolveTriangleRotationZ(1, params), 0.25 * Math.PI);
+});
+
+test('resolveTriangleRotationZ loops numeric degrees by index', () => {
   const params = {
     ...baseParams,
     rotateBasis: 'visibleLoop',
@@ -72,7 +95,7 @@ test('resolveTriangleRotationZ loops rotations array by index', () => {
   assert.equal(resolveTriangleRotationZ(3, params), 0);
 });
 
-test('resolveTriangleRotationZ reverses rotations loop', () => {
+test('resolveTriangleRotationZ reverses numeric loop', () => {
   const params = {
     ...baseParams,
     rotateBasis: 'visibleLoopReverse',
@@ -92,4 +115,20 @@ test('resolveTriangleRotationZ visible random picks from rotations', () => {
   } satisfies SketchParams;
 
   assert.equal(resolveTriangleRotationZ(0, params), Math.PI / 2);
+});
+
+test('resolveTriangleRotationZ visible random picks compass entries', () => {
+  const ne = resolveTriangleRotationZ(0, {
+    ...baseParams,
+    rotateBasis: 'visibleRandom',
+    rotations: ['NE']
+  });
+  const sw = resolveTriangleRotationZ(0, {
+    ...baseParams,
+    rotateBasis: 'visibleRandom',
+    rotations: ['SW']
+  });
+
+  assert.equal(ne, 0.25 * Math.PI);
+  assert.equal(sw, 1.25 * Math.PI);
 });

@@ -18,11 +18,11 @@ interface InspectorPanelProps {
 export function InspectorPanel({ title, children, popover }: InspectorPanelProps) {
   return (
     <div className="border-b border-border/50 last:border-b-0">
-      <div className="flex h-9 items-center gap-2 px-3">
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{title}</span>
+      <div className="flex h-8 items-center gap-1.5 px-2.5">
+        <span className="min-w-0 flex-1 truncate text-xs font-medium">{title}</span>
         {popover}
       </div>
-      <div className="flex flex-wrap items-center gap-2 px-3 pb-2.5">{children}</div>
+      <div className="flex flex-wrap items-center gap-1.5 px-2.5 pb-2">{children}</div>
     </div>
   );
 }
@@ -40,7 +40,7 @@ export function InspectorPanelPopover({ title, children }: InspectorPanelPopover
           <SettingsIcon />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-72">
+      <PopoverContent align="end" className="w-60">
         <PopoverHeader>
           <PopoverTitle>{title}</PopoverTitle>
         </PopoverHeader>

@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/select';
 import { DesignPanelStack, InspectorPanel, InspectorPanelPopover } from './InspectorPanel';
 import { PalettePanel } from './PalettePanel';
-import { RotationsPanel } from './RotationsPanel';
+import { RotateEntriesEditor } from './RotationsPanel';
 import {
   ColorParamField,
   FillBasisParamField,
@@ -217,6 +217,7 @@ export function DesignPanels() {
                 inputProps={{ type: 'number', min: 0 }}
               />
             ) : null}
+            {showRotationsList ? <RotateEntriesEditor /> : null}
             <NumberParamField
               name="tiltRange"
               label="3D tilt max (°)"
@@ -230,19 +231,29 @@ export function DesignPanels() {
           </InspectorPanelPopover>
         )}
       >
-        {showDefinedRotation ? (
-          <NumberParamField
-            name="rotationValue"
-            label="°"
-            compact
-            inputProps={{ type: 'number', step: 1 }}
-          />
-        ) : (
-          <RotateBasisParamField compact />
-        )}
+        <div className="flex w-full min-w-0 flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <RotateBasisParamField compact />
+            {showDefinedRotation ? (
+              <NumberParamField
+                name="rotationValue"
+                label="°"
+                compact
+                inputProps={{ type: 'number', step: 1 }}
+              />
+            ) : null}
+            {showRandomRotationRange ? (
+              <NumberParamField
+                name="rotationRange"
+                label="Max°"
+                compact
+                inputProps={{ type: 'number', min: 0, step: 1 }}
+              />
+            ) : null}
+          </div>
+          {showRotationsList ? <RotateEntriesEditor compact /> : null}
+        </div>
       </InspectorPanel>
-
-      {showRotationsList ? <RotationsPanel /> : null}
 
       <InspectorPanel
         title="Background"

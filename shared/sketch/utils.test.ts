@@ -57,7 +57,7 @@ test('mergeSketchParams fills default rotations for legacy sketches', () => {
   });
 
   assert.equal(merged.rotations.length, 8);
-  assert.equal(merged.rotations[0], 0);
+  assert.equal(merged.rotations[0], 'N');
 });
 
 test('parsePersistedSketchDocument merges canvas dimensions from sketch type defaults', () => {

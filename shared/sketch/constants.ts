@@ -42,6 +42,18 @@ export const sizeBases = {
   height: 'Layer height'
 } as const;
 
+/** Compass snap directions (also valid single-triangle rotate bases). */
+export const compassDirections = {
+  N: 'North',
+  NE: 'Northeast',
+  E: 'East',
+  SE: 'Southeast',
+  S: 'South',
+  SW: 'Southwest',
+  W: 'West',
+  NW: 'Northwest'
+} as const;
+
 /** How each triangle resolves its Z rotation (ported from pppaaattt rotate basis). */
 export const rotateBases = {
   defined: 'Defined angle',
@@ -54,9 +66,9 @@ export const rotateBases = {
   SW: 'Southwest (225°)',
   W: 'West (270°)',
   NW: 'Northwest (315°)',
-  visibleRandom: 'Rotations random',
-  visibleLoop: 'Rotations loop',
-  visibleLoopReverse: 'Rotations loop reverse'
+  visibleRandom: 'List random',
+  visibleLoop: 'List loop',
+  visibleLoopReverse: 'List loop reverse'
 } as const;
 
 export const sketchTypes = {

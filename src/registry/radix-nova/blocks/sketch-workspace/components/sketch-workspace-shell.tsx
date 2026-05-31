@@ -8,7 +8,7 @@ import {
 } from '@/components/ui/sidebar';
 
 const workspaceSidebarStyle = {
-  '--sidebar-width': '22rem'
+  '--sidebar-width': '17.5rem'
 } as CSSProperties;
 
 interface SketchWorkspaceShellProps {
@@ -45,7 +45,7 @@ export function SketchWorkspaceShell({
             <p className="truncate text-xs text-muted-foreground">Sketch list, live preview, and inspector</p>
           </div>
         </header>
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-hidden p-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(360px,0.95fr)] lg:p-6 xl:gap-5">
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-hidden p-3 lg:grid-cols-[minmax(0,1fr)_minmax(240px,280px)] lg:p-4 xl:gap-4">
           <section className="flex min-h-0 min-w-0 flex-col overflow-hidden">{preview}</section>
           <section className="min-h-0 min-w-0 overflow-y-auto">{inspector}</section>
         </div>

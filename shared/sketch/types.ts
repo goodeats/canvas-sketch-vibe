@@ -1,11 +1,13 @@
-import type { fillBases, layoutStyles, placementModes, rotateBases, sizeBases, sizeFormats, sketchTypes } from './constants.js';
+import type { compassDirections, fillBases, layoutStyles, placementModes, rotateBases, sizeBases, sizeFormats, sketchTypes } from './constants.js';
 
 export type PlacementMode = keyof typeof placementModes;
 export type LayoutStyle = keyof typeof layoutStyles;
 export type FillBasis = keyof typeof fillBases;
 export type SizeFormat = keyof typeof sizeFormats;
 export type SizeBasis = keyof typeof sizeBases;
+export type CompassDirection = keyof typeof compassDirections;
 export type RotateBasis = keyof typeof rotateBases;
+export type RotationEntry = number | CompassDirection;
 export type SketchType = keyof typeof sketchTypes;
 export type SketchEditorMode = 'form' | 'script';
 export type SketchCategory = 'example' | 'user';
@@ -28,7 +30,7 @@ export interface SketchParams {
   tiltRange: number;
   rotateBasis: RotateBasis;
   rotationValue: number;
-  rotations: number[];
+  rotations: RotationEntry[];
   opacityMin: number;
   opacityMax: number;
   ambientLight: number;

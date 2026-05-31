@@ -3,6 +3,7 @@ import { fillBases, layoutStyles, placementModes, rotateBases, sizeBases, sizeFo
 import { buildDefaultScript } from './defaults.js';
 import { mergeSketchParams, normalizeSketchId } from './utils.js';
 import type {
+  CompassDirection,
   CreateSketchInput,
   DuplicateSketchInput,
   RenameSketchInput,
@@ -22,6 +23,10 @@ const fillBasisValues = Object.keys(fillBases) as [SketchParams['fillBasis'], ..
 const sizeFormatValues = Object.keys(sizeFormats) as [SketchParams['sizeFormat'], ...SketchParams['sizeFormat'][]];
 const sizeBasisValues = Object.keys(sizeBases) as [SketchParams['sizeBasis'], ...SketchParams['sizeBasis'][]];
 const rotateBasisValues = Object.keys(rotateBases) as [SketchParams['rotateBasis'], ...SketchParams['rotateBasis'][]];
+const compassDirectionValues = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as [
+  CompassDirection,
+  ...CompassDirection[]
+];
 const sketchTypeValues = Object.keys(sketchTypes) as [SketchType, ...SketchType[]];
 const sketchEditorModeValues = ['form', 'script'] as [SketchEditorMode, ...SketchEditorMode[]];
 
@@ -37,6 +42,8 @@ export const fillBasisSchema = z.enum(fillBasisValues);
 export const sizeFormatSchema = z.enum(sizeFormatValues);
 export const sizeBasisSchema = z.enum(sizeBasisValues);
 export const rotateBasisSchema = z.enum(rotateBasisValues);
+export const compassDirectionSchema = z.enum(compassDirectionValues);
+export const rotationEntrySchema = z.union([finiteNumberSchema, compassDirectionSchema]);
 export const sketchTypeSchema = z.enum(sketchTypeValues);
 export const sketchEditorModeSchema = z.enum(sketchEditorModeValues);
 
@@ -60,7 +67,7 @@ export const sketchParamsSchema = z.object({
   tiltRange: nonNegativeNumberSchema,
   rotateBasis: rotateBasisSchema,
   rotationValue: finiteNumberSchema,
-  rotations: z.array(finiteNumberSchema).min(1, 'Rotations requires at least one angle.'),
+  rotations: z.array(rotationEntrySchema).min(1, 'Rotations requires at least one entry.'),
   opacityMin: opacityNumberSchema,
   opacityMax: opacityNumberSchema,
   ambientLight: nonNegativeNumberSchema,
