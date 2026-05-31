@@ -21,6 +21,7 @@ import {
   LineBasisParamField,
   LineFormatParamField,
   NumberParamField,
+  PercentParamField,
   RotateBasisParamField,
   SizeBasisParamField,
   SizeFormatParamField,
@@ -176,28 +177,45 @@ export function DesignPanels() {
           </InspectorPanelPopover>
         )}
       >
-        <NumberParamField
-          name="sizeMin"
-          label={`Min (${sizeUnit})`}
-          compact
-          paramsPrefix={layerParamsPath}
-          inputProps={{
-            type: 'number',
-            min: isPercentSize ? 0.01 : 1,
-            step: isPercentSize ? 0.01 : 1
-          }}
-        />
-        <NumberParamField
-          name="sizeMax"
-          label={`Max (${sizeUnit})`}
-          compact
-          paramsPrefix={layerParamsPath}
-          inputProps={{
-            type: 'number',
-            min: isPercentSize ? 0.01 : 1,
-            step: isPercentSize ? 0.01 : 1
-          }}
-        />
+        {isPercentSize ? (
+          <div className="flex w-full min-w-0 flex-col gap-2">
+            <PercentParamField
+              name="sizeMin"
+              label={`Min (${sizeUnit})`}
+              compact
+              paramsPrefix={layerParamsPath}
+              min={0.01}
+              max={100}
+              step={0.1}
+            />
+            <PercentParamField
+              name="sizeMax"
+              label={`Max (${sizeUnit})`}
+              compact
+              paramsPrefix={layerParamsPath}
+              min={0.01}
+              max={100}
+              step={0.1}
+            />
+          </div>
+        ) : (
+          <>
+            <NumberParamField
+              name="sizeMin"
+              label={`Min (${sizeUnit})`}
+              compact
+              paramsPrefix={layerParamsPath}
+              inputProps={{ type: 'number', min: 1, step: 1 }}
+            />
+            <NumberParamField
+              name="sizeMax"
+              label={`Max (${sizeUnit})`}
+              compact
+              paramsPrefix={layerParamsPath}
+              inputProps={{ type: 'number', min: 1, step: 1 }}
+            />
+          </>
+        )}
       </InspectorPanel>
 
       <PalettePanel paramsPrefix={layerParamsPath} />
@@ -247,22 +265,32 @@ export function DesignPanels() {
             <LineFormatParamField paramsPrefix={layerParamsPath} />
             <LineBasisParamField paramsPrefix={layerParamsPath} />
             <p className="text-xs text-muted-foreground">
-              Set width to 0 to hide outlines. WebGL previews render ~1px edge lines.
+              Set width to 0 to hide outlines. Width is a percent of the chosen basis length.
             </p>
           </InspectorPanelPopover>
         )}
       >
-        <NumberParamField
-          name="lineWidth"
-          label={`Width (${lineUnit})`}
-          compact
-          paramsPrefix={layerParamsPath}
-          inputProps={{
-            type: 'number',
-            min: 0,
-            step: isPercentLine ? 0.01 : 1
-          }}
-        />
+        {isPercentLine ? (
+          <div className="flex w-full min-w-0 flex-col gap-2">
+            <PercentParamField
+              name="lineWidth"
+              label={`Width (${lineUnit})`}
+              compact
+              paramsPrefix={layerParamsPath}
+              min={0}
+              max={100}
+              step={0.1}
+            />
+          </div>
+        ) : (
+          <NumberParamField
+            name="lineWidth"
+            label={`Width (${lineUnit})`}
+            compact
+            paramsPrefix={layerParamsPath}
+            inputProps={{ type: 'number', min: 0, step: 1 }}
+          />
+        )}
       </InspectorPanel>
 
       <InspectorPanel

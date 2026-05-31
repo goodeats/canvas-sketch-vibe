@@ -62,6 +62,75 @@ export function NumberParamField({
   );
 }
 
+interface PercentParamFieldProps {
+  name: NumericParamKey;
+  label: string;
+  compact?: boolean;
+  paramsPrefix?: ParamsPath;
+  min?: number;
+  max?: number;
+  step?: number;
+}
+
+function clampPercent(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) {
+    return min;
+  }
+
+  return Math.min(max, Math.max(min, value));
+}
+
+export function PercentParamField({
+  name,
+  label,
+  compact = false,
+  paramsPrefix = 'params',
+  min = 0,
+  max = 100,
+  step = 0.1
+}: PercentParamFieldProps) {
+  const { control } = useFormContext<SketchDraft>();
+  const id = `param-${paramsPrefix}-${name}`;
+
+  return (
+    <Controller
+      name={`${paramsPrefix}.${name}`}
+      control={control}
+      render={({ field }) => {
+        const value = clampPercent(Number(field.value), min, max);
+
+        return (
+          <div className={compact ? 'flex min-w-0 flex-1 items-center gap-1.5' : 'grid gap-2'}>
+            <Label htmlFor={id} className={compact ? 'shrink-0 text-xs text-muted-foreground' : undefined}>
+              {label}
+            </Label>
+            <Input
+              id={id}
+              type="number"
+              min={min}
+              max={max}
+              step={step}
+              className={compact ? 'h-8 w-14 shrink-0' : 'w-24'}
+              value={field.value}
+              onChange={(event) => field.onChange(clampPercent(Number(event.target.value), min, max))}
+            />
+            <input
+              aria-label={`${label} slider`}
+              type="range"
+              min={min}
+              max={max}
+              step={step}
+              value={value}
+              className="h-1.5 min-w-0 flex-1 cursor-pointer accent-primary"
+              onChange={(event) => field.onChange(clampPercent(Number(event.target.value), min, max))}
+            />
+          </div>
+        );
+      }}
+    />
+  );
+}
+
 interface ColorParamFieldProps {
   name: ColorParamKey;
   label: string;

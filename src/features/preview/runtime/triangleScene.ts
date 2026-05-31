@@ -11,6 +11,7 @@ import type { ScriptTriangleSpec, SketchDocument } from '@shared/sketch';
 import { resolveSketch } from '../model/resolveSketch';
 import {
   buildGeneratedTriangle,
+  createStrokeTriangleGeometry,
   createTriangleGeometry,
   randomRange,
   resolveTriangleSize
@@ -59,14 +60,6 @@ function disposeGroupMeshes(group: THREE.Group): void {
       }
     }
 
-    if (object instanceof THREE.LineSegments) {
-      object.geometry.dispose();
-      if (Array.isArray(object.material)) {
-        object.material.forEach((material: THREE.Material) => material.dispose());
-      } else {
-        object.material.dispose();
-      }
-    }
   });
 }
 
@@ -167,7 +160,25 @@ export function mountSketch(container: HTMLElement, inputSketch: SketchDocument)
     group.clear();
 
     triangleSpecs.forEach((triangle) => {
-      const geometry = createTriangleGeometry(resolveTriangleSize(triangle));
+      const size = resolveTriangleSize(triangle);
+      const position = new THREE.Vector3(triangle.x, triangle.y, triangle.z);
+      const rotation = new THREE.Euler(triangle.rotationX, triangle.rotationY, triangle.rotationZ);
+
+      if (triangle.lineWidth && triangle.lineWidth > 0 && triangle.strokeColor) {
+        const strokeGeometry = createStrokeTriangleGeometry(size, triangle.lineWidth);
+        const strokeMaterial = new THREE.MeshBasicMaterial({
+          color: triangle.strokeColor,
+          transparent: triangle.opacity < 1,
+          opacity: triangle.opacity,
+          side: THREE.DoubleSide
+        });
+        const strokeMesh = new THREE.Mesh(strokeGeometry, strokeMaterial);
+        strokeMesh.position.copy(position);
+        strokeMesh.rotation.copy(rotation);
+        group.add(strokeMesh);
+      }
+
+      const geometry = createTriangleGeometry(size);
       const material = new THREE.MeshStandardMaterial({
         color: triangle.color || sketch.params.palette[0],
         flatShading: true,
@@ -178,22 +189,9 @@ export function mountSketch(container: HTMLElement, inputSketch: SketchDocument)
       });
 
       const mesh = new THREE.Mesh(geometry, material);
-      mesh.position.set(triangle.x, triangle.y, triangle.z);
-      mesh.rotation.set(triangle.rotationX, triangle.rotationY, triangle.rotationZ);
+      mesh.position.copy(position);
+      mesh.rotation.copy(rotation);
       group.add(mesh);
-
-      if (triangle.lineWidth && triangle.lineWidth > 0 && triangle.strokeColor) {
-        const edges = new THREE.EdgesGeometry(geometry);
-        const strokeMaterial = new THREE.LineBasicMaterial({
-          color: triangle.strokeColor,
-          transparent: triangle.opacity < 1,
-          opacity: triangle.opacity
-        });
-        const outline = new THREE.LineSegments(edges, strokeMaterial);
-        outline.position.copy(mesh.position);
-        outline.rotation.copy(mesh.rotation);
-        group.add(outline);
-      }
     });
 
     renderer.domElement.style.width = `${width}px`;

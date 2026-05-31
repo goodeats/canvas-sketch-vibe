@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { RandomFn, ScriptTriangleSpec, SketchParams } from '@shared/sketch';
 import {
+  getEquilateralCircumradius,
   getEquilateralTriangleVertices,
   randomInRange,
   resolveGridPosition,
@@ -28,6 +29,13 @@ export function createTriangleGeometry(size: number): THREE.BufferGeometry {
   );
   geometry.computeVertexNormals();
   return geometry;
+}
+
+/** Outer triangle mesh used as a visible stroke behind the fill (WebGL ignores line width). */
+export function createStrokeTriangleGeometry(size: number, lineWidthPx: number): THREE.BufferGeometry {
+  const outerRadius = getEquilateralCircumradius(size) + lineWidthPx;
+  const outerSize = outerRadius * Math.sqrt(3);
+  return createTriangleGeometry(outerSize);
 }
 
 export function randomRange(min: number, max: number, random: RandomFn = Math.random): number {
