@@ -1,6 +1,7 @@
 import { placementModes, sketchTypes } from './constants.js';
 import { getDefaultSketchParams } from './defaults.js';
 import { isFillBasis } from './fillColor.js';
+import { isRotateBasis } from './rotate.js';
 import { isSizeBasis, isSizeFormat } from './size.js';
 import type { PlacementMode, SketchDocument, SketchEditorMode, SketchParams, SketchType } from './types.js';
 
@@ -12,6 +13,7 @@ export function mergeSketchParams(type: SketchType, incoming?: Partial<SketchPar
 
   const placementMode = incoming.placementMode;
   const legacySize = incoming.sizeFormat === undefined;
+  const legacyRotate = incoming.rotateBasis === undefined;
 
   return {
     ...defaults,
@@ -26,6 +28,15 @@ export function mergeSketchParams(type: SketchType, incoming?: Partial<SketchPar
         ? 'pixel'
         : defaults.sizeFormat,
     sizeBasis: isSizeBasis(incoming.sizeBasis) ? incoming.sizeBasis : defaults.sizeBasis,
+    rotateBasis: isRotateBasis(incoming.rotateBasis)
+      ? incoming.rotateBasis
+      : legacyRotate
+        ? 'random'
+        : defaults.rotateBasis,
+    rotationValue:
+      typeof incoming.rotationValue === 'number' && Number.isFinite(incoming.rotationValue)
+        ? incoming.rotationValue
+        : defaults.rotationValue,
     placementMode: isPlacementMode(placementMode) ? placementMode : defaults.placementMode
   };
 }

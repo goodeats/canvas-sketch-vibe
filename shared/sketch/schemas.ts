@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { fillBases, placementModes, sizeBases, sizeFormats, sketchTypes } from './constants.js';
+import { fillBases, placementModes, rotateBases, sizeBases, sizeFormats, sketchTypes } from './constants.js';
 import { buildDefaultScript } from './defaults.js';
 import { mergeSketchParams, normalizeSketchId } from './utils.js';
 import type {
@@ -20,6 +20,7 @@ const placementModeValues = Object.keys(placementModes) as [SketchParams['placem
 const fillBasisValues = Object.keys(fillBases) as [SketchParams['fillBasis'], ...SketchParams['fillBasis'][]];
 const sizeFormatValues = Object.keys(sizeFormats) as [SketchParams['sizeFormat'], ...SketchParams['sizeFormat'][]];
 const sizeBasisValues = Object.keys(sizeBases) as [SketchParams['sizeBasis'], ...SketchParams['sizeBasis'][]];
+const rotateBasisValues = Object.keys(rotateBases) as [SketchParams['rotateBasis'], ...SketchParams['rotateBasis'][]];
 const sketchTypeValues = Object.keys(sketchTypes) as [SketchType, ...SketchType[]];
 const sketchEditorModeValues = ['form', 'script'] as [SketchEditorMode, ...SketchEditorMode[]];
 
@@ -33,6 +34,7 @@ export const placementModeSchema = z.enum(placementModeValues);
 export const fillBasisSchema = z.enum(fillBasisValues);
 export const sizeFormatSchema = z.enum(sizeFormatValues);
 export const sizeBasisSchema = z.enum(sizeBasisValues);
+export const rotateBasisSchema = z.enum(rotateBasisValues);
 export const sketchTypeSchema = z.enum(sketchTypeValues);
 export const sketchEditorModeSchema = z.enum(sketchEditorModeValues);
 
@@ -51,6 +53,8 @@ export const sketchParamsSchema = z.object({
   depthMax: finiteNumberSchema,
   rotationRange: nonNegativeNumberSchema,
   tiltRange: nonNegativeNumberSchema,
+  rotateBasis: rotateBasisSchema,
+  rotationValue: finiteNumberSchema,
   opacityMin: opacityNumberSchema,
   opacityMax: opacityNumberSchema,
   ambientLight: nonNegativeNumberSchema,

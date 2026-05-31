@@ -1,9 +1,10 @@
-import type { fillBases, placementModes, sizeBases, sizeFormats, sketchTypes } from './constants.js';
+import type { fillBases, placementModes, rotateBases, sizeBases, sizeFormats, sketchTypes } from './constants.js';
 
 export type PlacementMode = keyof typeof placementModes;
 export type FillBasis = keyof typeof fillBases;
 export type SizeFormat = keyof typeof sizeFormats;
 export type SizeBasis = keyof typeof sizeBases;
+export type RotateBasis = keyof typeof rotateBases;
 export type SketchType = keyof typeof sketchTypes;
 export type SketchEditorMode = 'form' | 'script';
 
@@ -20,6 +21,8 @@ export interface SketchParams {
   depthMax: number;
   rotationRange: number;
   tiltRange: number;
+  rotateBasis: RotateBasis;
+  rotationValue: number;
   opacityMin: number;
   opacityMax: number;
   ambientLight: number;

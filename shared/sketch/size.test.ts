@@ -16,6 +16,8 @@ const baseParams = {
   depthMax: 0,
   rotationRange: 360,
   tiltRange: 0,
+  rotateBasis: 'random',
+  rotationValue: 0,
   opacityMin: 1,
   opacityMax: 1,
   ambientLight: 1,

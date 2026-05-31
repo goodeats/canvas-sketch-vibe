@@ -1,9 +1,10 @@
 import { DEFAULT_CANVAS_DIMENSIONS } from './constants.js';
-import type { FillBasis, SketchDraft, SketchParams, SketchType, SizeBasis, SizeFormat } from './types.js';
+import type { FillBasis, SketchDraft, SketchParams, SketchType, SizeBasis, SizeFormat, RotateBasis } from './types.js';
 
 export const DEFAULT_FILL_BASIS: FillBasis = 'paletteLoop';
 export const DEFAULT_SIZE_FORMAT: SizeFormat = 'percent';
 export const DEFAULT_SIZE_BASIS: SizeBasis = 'canvasHeight';
+export const DEFAULT_ROTATE_BASIS: RotateBasis = 'random';
 
 export const AUTO_SKETCH_NAME_PATTERN = /^Sketch (\d{4}-\d{2}-\d{2}) #(\d+)$/;
 
@@ -70,6 +71,8 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
       depthMax: 120,
       rotationRange: 360,
       tiltRange: 30,
+      rotateBasis: DEFAULT_ROTATE_BASIS,
+      rotationValue: 0,
       opacityMin: 0.95,
       opacityMax: 1,
       ambientLight: 1.2,
@@ -102,6 +105,8 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
       depthMax: 220,
       rotationRange: 360,
       tiltRange: 52,
+      rotateBasis: DEFAULT_ROTATE_BASIS,
+      rotationValue: 0,
       opacityMin: 0.76,
       opacityMax: 1,
       ambientLight: 1.15,
@@ -134,6 +139,8 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
       depthMax: 120,
       rotationRange: 280,
       tiltRange: 24,
+      rotateBasis: DEFAULT_ROTATE_BASIS,
+      rotationValue: 0,
       opacityMin: 0.82,
       opacityMax: 1,
       ambientLight: 1.3,
@@ -165,6 +172,8 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
     depthMax: 180,
     rotationRange: 360,
     tiltRange: 48,
+    rotateBasis: DEFAULT_ROTATE_BASIS,
+    rotationValue: 0,
     opacityMin: 0.74,
     opacityMax: 0.98,
     ambientLight: 1.1,

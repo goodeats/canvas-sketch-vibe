@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { ScriptTriangleSpec, SketchParams } from '@shared/sketch';
-import { resolveTriangleFillColor } from '@shared/sketch';
+import { resolveTriangleFillColor, resolveTriangleRotationZ } from '@shared/sketch';
 
 /** Circumradius for an equilateral triangle with the given side length (pppaaattt model). */
 export function getEquilateralCircumradius(size: number): number {
@@ -74,7 +74,7 @@ export function buildGeneratedTriangle(
     height: size,
     rotationX: THREE.MathUtils.degToRad(randomRange(-params.tiltRange, params.tiltRange)),
     rotationY: THREE.MathUtils.degToRad(randomRange(-params.tiltRange, params.tiltRange)),
-    rotationZ: THREE.MathUtils.degToRad(randomRange(0, params.rotationRange)),
+    rotationZ: resolveTriangleRotationZ(index, params),
     color: resolveTriangleFillColor(index, params),
     opacity: randomRange(params.opacityMin, params.opacityMax)
   };

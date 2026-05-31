@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 import { Controller, useFormContext } from 'react-hook-form';
-import { fillBases, sizeBases, sizeFormats } from '@shared/sketch';
-import type { FillBasis, SizeBasis, SizeFormat, SketchDraft, SketchParams } from '@shared/sketch';
+import { fillBases, rotateBases, sizeBases, sizeFormats } from '@shared/sketch';
+import type { FillBasis, RotateBasis, SizeBasis, SizeFormat, SketchDraft, SketchParams } from '@shared/sketch';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -184,6 +184,42 @@ export function SizeBasisParamField({ compact = false }: { compact?: boolean }) 
             </SelectTrigger>
             <SelectContent>
               {(Object.entries(sizeBases) as [SizeBasis, string][]).map(([value, label]) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+    />
+  );
+}
+
+export function RotateBasisParamField({ compact = false }: { compact?: boolean }) {
+  const { control } = useFormContext<SketchDraft>();
+
+  return (
+    <Controller
+      name="params.rotateBasis"
+      control={control}
+      render={({ field }) => (
+        <div className={compact ? 'flex min-w-0 flex-1 items-center gap-1.5' : 'grid gap-2'}>
+          <Label
+            htmlFor="param-rotate-basis"
+            className={compact ? 'shrink-0 text-xs text-muted-foreground' : undefined}
+          >
+            Basis
+          </Label>
+          <Select
+            value={field.value}
+            onValueChange={(value) => field.onChange(value as RotateBasis)}
+          >
+            <SelectTrigger id="param-rotate-basis" className={compact ? 'h-8 min-w-0 flex-1' : 'w-full'}>
+              <SelectValue placeholder="Rotate basis" />
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.entries(rotateBases) as [RotateBasis, string][]).map(([value, label]) => (
                 <SelectItem key={value} value={value}>
                   {label}
                 </SelectItem>

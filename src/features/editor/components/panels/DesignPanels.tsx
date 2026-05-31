@@ -15,6 +15,7 @@ import {
   ColorParamField,
   FillBasisParamField,
   NumberParamField,
+  RotateBasisParamField,
   SizeBasisParamField,
   SizeFormatParamField
 } from './paramFields';
@@ -24,10 +25,13 @@ export function DesignPanels() {
   const sketchType = watch('type');
   const fillBasis = watch('params.fillBasis');
   const sizeFormat = watch('params.sizeFormat');
+  const rotateBasis = watch('params.rotateBasis');
   const isPercentSize = sizeFormat === 'percent';
   const sizeUnit = isPercentSize ? '%' : 'px';
   const isLayered = sketchTypes[sketchType]?.layered ?? false;
   const showDefinedFillColor = fillBasis === 'defined';
+  const showDefinedRotation = rotateBasis === 'defined';
+  const showRandomRotationRange = rotateBasis === 'random';
 
   return (
     <DesignPanelStack>
@@ -155,6 +159,21 @@ export function DesignPanels() {
         title="Rotate"
         popover={(
           <InspectorPanelPopover title="Rotate">
+            <RotateBasisParamField />
+            {showDefinedRotation ? (
+              <NumberParamField
+                name="rotationValue"
+                label="Degrees"
+                inputProps={{ type: 'number', step: 1 }}
+              />
+            ) : null}
+            {showRandomRotationRange ? (
+              <NumberParamField
+                name="rotationRange"
+                label="Random range"
+                inputProps={{ type: 'number', min: 0 }}
+              />
+            ) : null}
             <NumberParamField
               name="tiltRange"
               label="Tilt range"
@@ -165,12 +184,16 @@ export function DesignPanels() {
           </InspectorPanelPopover>
         )}
       >
-        <NumberParamField
-          name="rotationRange"
-          label="Range"
-          compact
-          inputProps={{ type: 'number', min: 0 }}
-        />
+        {showDefinedRotation ? (
+          <NumberParamField
+            name="rotationValue"
+            label="°"
+            compact
+            inputProps={{ type: 'number', step: 1 }}
+          />
+        ) : (
+          <RotateBasisParamField compact />
+        )}
       </InspectorPanel>
 
       <InspectorPanel

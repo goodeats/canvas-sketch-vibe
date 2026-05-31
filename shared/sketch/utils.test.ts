@@ -33,6 +33,15 @@ test('mergeSketchParams applies percent defaults for new sketches', () => {
   assert.equal(merged.sizeBasis, 'canvasHeight');
 });
 
+test('mergeSketchParams keeps random rotate basis for legacy sketches', () => {
+  const merged = mergeSketchParams('triangleField', {
+    rotationRange: 180
+  });
+
+  assert.equal(merged.rotateBasis, 'random');
+  assert.equal(merged.rotationRange, 180);
+});
+
 test('parsePersistedSketchDocument merges canvas dimensions from sketch type defaults', () => {
   const document = parsePersistedSketchDocument({
     id: 'legacy-sketch',

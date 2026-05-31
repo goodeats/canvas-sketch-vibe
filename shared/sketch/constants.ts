@@ -36,6 +36,20 @@ export const sizeBases = {
   height: 'Layer height'
 } as const;
 
+/** How each triangle resolves its Z rotation (ported from pppaaattt rotate basis). */
+export const rotateBases = {
+  defined: 'Defined angle',
+  random: 'Random',
+  N: 'North (0°)',
+  NE: 'Northeast (45°)',
+  E: 'East (90°)',
+  SE: 'Southeast (135°)',
+  S: 'South (180°)',
+  SW: 'Southwest (225°)',
+  W: 'West (270°)',
+  NW: 'Northwest (315°)'
+} as const;
+
 export const sketchTypes = {
   triangleField: {
     label: 'Triangle Field',
