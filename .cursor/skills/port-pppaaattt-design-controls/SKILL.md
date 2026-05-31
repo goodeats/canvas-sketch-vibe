@@ -53,18 +53,19 @@ Key draw resolution: `reference/epic-pppaaattt.xyz/app/services/canvas/layer/bui
 
 | Old type | Current equivalent | Gap |
 |----------|-------------------|-----|
-| Frame W/H | `params.canvasWidth/Height`, Frame panel | ✅ Default now 1080×1920 |
-| Layout random | `placementMode: scatter`, `triangleCount` | Missing layout style enum; no grid |
-| Palette rows | `params.palette[]` textarea in Fill popover | Single array, not per-row CRUD |
-| Size basis | `sizeMin`/`sizeMax` pixels | No % of canvas / basis enum |
-| Fill basis | `fillColor` + palette index modulo | No basis enum; no per-triangle palette pick |
-| Stroke/Line | — | Not in runtime |
-| Rotate basis | `rotationRange`, `tiltRange` | Random only; no defined/compass/loop |
-| Template | Equilateral in `triangleGeneration.ts` | ✅ |
-| Layers | Single param set | No layer stack |
-| Design CRUD | Flat `SketchParams` | No linked-list designs per type |
+| Frame W/H | `params.canvasWidth/Height`, Frame panel | ✅ Default 1080×1920 |
+| Layout | `layoutStyle` random/grid, `placementMode`, count or rows×cols | ✅ |
+| Palette rows | `params.palette[]`, Palette panel (add/remove) | No drag-reorder; not linked-list design rows |
+| Size basis | `sizeMin`/`sizeMax` + format + basis, percent sliders | ✅ |
+| Fill basis | `fillBasis` + `resolveTriangleFillColor()` | `pixel` (image sampling) not ported |
+| Stroke/Line | `strokeBasis`, `lineWidth`/`lineFormat`/`lineBasis`, geometry strokes | ✅ |
+| Rotate basis | `rotateBasis`, compass, loop modes, `rotations[]` editor | ✅ |
+| Template | Equilateral in `triangleGeneration.ts` | ✅ No Template panel |
+| Layers | Multi-layer stack, per-layer full params, composited preview | No inherit/override attach model |
+| Design CRUD | Flat `SketchParams` per layer | No linked-list designs per type |
+| Board | Focus + Board modes, pan/zoom canvas | ✅ |
 
-Inspector: compact panels (Agent 5) map flat params — **UI shell only**, not full pppaaattt semantics.
+Inspector: compact panels map flat params to pppaaattt-style rows (inline + gear popover). Layers panel edits the active layer; Frame and Background stay sketch-level.
 
 ## Default canvas
 
@@ -81,27 +82,38 @@ DEFAULT_CANVAS_HEIGHT = 1920;
 Copy this checklist when scoping work:
 
 ```
-Phase A — Schema (no UI yet)
-- [ ] fillBasis, strokeBasis enums + runtime resolver (port build-layer-draw-fill pattern)
-- [ ] sizeFormat + sizeBasis (percent vs pixel, canvas-width basis)
-- [ ] rotateBasis (defined, random, N/NE/…)
-- [ ] layoutStyle: random | grid (+ rows/columns)
+Phase A — Schema ✅
+- [x] fillBasis, strokeBasis enums + runtime resolver
+- [x] sizeFormat + sizeBasis (percent vs pixel, canvas-width basis)
+- [x] rotateBasis (defined, random, N/NE/…, visible-loop modes)
+- [x] layoutStyle: random | grid (+ rows/columns)
+- [x] lineWidth, lineFormat, lineBasis
 
-Phase B — Inspector panels (extend panels/*)
-- [ ] Palette panel: list of swatches, add/remove/reorder rows (local state → params.palette[])
-- [ ] Fill panel: inline basis select + preview swatch; popover value/style
-- [ ] Rotate panel: basis select + degrees when defined
-- [ ] Size panel: format + basis icons like reference
+Phase B — Inspector panels ✅
+- [x] Palette panel: swatch list, add/remove
+- [x] Fill panel: inline basis select; popover defined color, opacity
+- [x] Stroke + Line panels: basis, width, format, percent sliders
+- [x] Rotate panel: basis select + rotation list editor
+- [x] Size panel: format + basis; percent sliders for min/max
+- [ ] Format/basis icons like reference (optional polish)
 
-Phase C — Runtime
-- [ ] resolveTriangleColor(index, params) using fillBasis
-- [ ] resolveTriangleRotation(index, params) using rotateBasis
-- [ ] Grid layout placement mode
+Phase C — Runtime ✅
+- [x] resolveTriangleFillColor(index, params) using fillBasis
+- [x] resolveTriangleStrokeColor + resolveLineWidthInPixels
+- [x] resolveTriangleRotationZ(index, params) using rotateBasis
+- [x] Grid layout placement mode
+- [x] Geometry stroke meshes in triangleScene.ts
 
-Phase D — Layers (larger)
-- [ ] Layer list in left sidebar
-- [ ] Per-layer param overrides
-- [ ] Per-layer palette attachment
+Phase D — Layers (partial)
+- [x] Layer list in inspector (Layers panel)
+- [x] Per-layer full params, rename, reorder, visibility, save/load
+- [x] Composited multi-layer preview, seeded RNG, debounced regen
+- [ ] Per-layer inherit/override (pppaaattt attach model)
+- [ ] Per-layer palette attachment without full param copy
+
+Phase E — Board ✅
+- [x] Board mode grid + Focus drill-in
+- [x] Pan/zoom canvas (TransformWrapper)
 ```
 
 ## Implementation conventions (this repo)

@@ -55,7 +55,7 @@ This is a small desktop app that runs in your web browser. You use it to browse 
 |------|----------------|
 | **Left** | List of your sketches. Click one to open it. |
 | **Middle** | Sketch viewer. Use the **Focus / Board** toggle at the top: **Focus** shows the selected sketch large with scroll-to-zoom, drag-to-pan, and double-click to fit. **Board** lays all saved sketches on a pan/zoom canvas — drag to pan, scroll to zoom, click a tile to select it, or hover and click the eye icon to jump into Focus view. |
-| **Right** | Inspector — name, description, settings, and (for advanced use) script options. |
+| **Right** | Inspector — compact design panels (layers, layout, size, fill, stroke, line, rotate, background). Name, description, and scene type live in the **gear metadata popover** at the top. |
 
 There is a small **menu button** (panel icon) at the top to show or hide the left list — useful on smaller screens. On a keyboard, **Ctrl+B** (Windows/Linux) or **⌘B** (Mac) does the same.
 
@@ -70,9 +70,9 @@ Click a sketch in the **left** list. The **middle** updates right away.
 ### Create a new sketch
 
 1. Click **New Sketch** (left side).  
-2. Fill in **Name** and **Description** on the right if you like.  
-3. Choose a **Type** from the menu (each type is a different visual style).  
-4. Click **Create Sketch** — it saves a new sketch file.
+2. A live preview appears immediately with scatter triangles on a 1080×1920 frame.  
+3. Optional: open the **gear icon** (metadata popover) to set **Name**, **Description**, **Editor mode**, or change the **scene type** preset.  
+4. Click **Create Sketch** when you are ready to save — it writes a new JSON file.
 
 ### Save your changes
 
@@ -90,7 +90,9 @@ Sketches can have multiple **layers**, each with its own layout, palette, size, 
 4. Use the eye icon to show or hide a layer in the preview.  
 5. Click **Save Changes** to persist layers to the JSON file.
 
-**Stroke and line:** In the **Stroke** panel, pick how outline colors resolve (defined color, palette loop, etc.). In the **Line** panel, set **Width** — use `0` to hide outlines. Width can be pixels or a percent of triangle size / canvas.
+**Size (percent format):** Min and Max also show a slider when size format is **percent** (see the Size panel gear popover to switch format or basis).
+
+**Stroke and line:** In the **Stroke** panel, pick how outline colors resolve (defined color, palette loop, palette random, etc.). In the **Line** panel, set **Width** — use `0` to hide outlines. Width can be pixels or a percent of triangle size / canvas (change format in the Line panel gear popover). When format is **percent**, drag the slider next to the number field for easier tuning. On dense sketches, start around **5–15%** width before going higher.
 
 ### Undo edits to what’s on disk
 
