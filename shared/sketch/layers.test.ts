@@ -94,3 +94,26 @@ test('parsePersistedSketchDocument round-trips multi-layer sketches', () => {
   assert.equal(parsed.layers?.[1]?.params.triangleCount, 24);
   assert.deepEqual(parsed.layers?.[1]?.params.palette, ['#ffffff', '#000000']);
 });
+
+test('parsePersistedSketchDocument merges stroke and line defaults into saved layers', () => {
+  const params = getDefaultSketchParams('triangleField');
+  const layer = createSketchLayer('Layer 1', 'triangleField', {
+    ...params,
+    triangleCount: 12
+  });
+  const { strokeBasis: _strokeBasis, strokeColor: _strokeColor, lineWidth: _lineWidth, lineFormat: _lineFormat, lineBasis: _lineBasis, ...legacyLayerParams } =
+    layer.params;
+
+  const parsed = parsePersistedSketchDocument({
+    id: 'legacy-layers',
+    name: 'Legacy layers',
+    type: 'triangleField',
+    params,
+    layers: [{ ...layer, params: legacyLayerParams }],
+    activeLayerId: layer.id
+  });
+
+  assert.equal(parsed.layers?.[0]?.params.strokeBasis, 'defined');
+  assert.equal(parsed.layers?.[0]?.params.lineWidth, 0);
+  assert.equal(parsed.layers?.[0]?.params.triangleCount, 12);
+});

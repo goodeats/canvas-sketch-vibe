@@ -183,6 +183,14 @@ export const duplicateSketchInputSchema = z.object({
   name: z.string().trim().min(1, 'Sketch name is required.')
 }) satisfies z.ZodType<DuplicateSketchInput>;
 
+/** On-disk layer rows may omit newer params; mergeSketchParams fills defaults on load. */
+const persistedSketchLayerSchema = z.object({
+  id: z.string().trim().min(1),
+  name: z.string().trim().min(1),
+  visible: z.boolean(),
+  params: partialSketchParamsSchema
+});
+
 const persistedSketchFileSchema = z.object({
   id: z.string().optional(),
   name: z.string().optional(),
@@ -193,7 +201,7 @@ const persistedSketchFileSchema = z.object({
   createdAt: z.string().optional(),
   updatedAt: z.string().optional(),
   params: partialSketchParamsSchema.optional(),
-  layers: z.array(sketchLayerSchema).optional(),
+  layers: z.array(persistedSketchLayerSchema).optional(),
   activeLayerId: z.string().optional()
 }).passthrough();
 
