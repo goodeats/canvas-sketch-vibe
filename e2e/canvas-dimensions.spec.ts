@@ -28,6 +28,6 @@ test.describe('Canvas dimensions', () => {
     });
 
     expect(frameAspect).not.toBeNull();
-    expect(frameAspect!).toBeCloseTo(1, 1);
+    expect(frameAspect!).toBeCloseTo(1080 / 1920, 2);
   });
 });

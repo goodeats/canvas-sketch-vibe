@@ -1,5 +1,5 @@
 import { Controller, useFormContext } from 'react-hook-form';
-import { placementModes, sketchTypes } from '@shared/sketch';
+import { isArrayRotateBasis, placementModes, sketchTypes } from '@shared/sketch';
 import type { PlacementMode, SketchDraft } from '@shared/sketch';
 import { Label } from '@/components/ui/label';
 import {
@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/select';
 import { DesignPanelStack, InspectorPanel, InspectorPanelPopover } from './InspectorPanel';
 import { PalettePanel } from './PalettePanel';
+import { RotationsPanel } from './RotationsPanel';
 import {
   ColorParamField,
   FillBasisParamField,
@@ -35,6 +36,7 @@ export function DesignPanels() {
   const showDefinedFillColor = fillBasis === 'defined';
   const showDefinedRotation = rotateBasis === 'defined';
   const showRandomRotationRange = rotateBasis === 'random';
+  const showRotationsList = isArrayRotateBasis(rotateBasis);
 
   return (
     <DesignPanelStack>
@@ -217,9 +219,12 @@ export function DesignPanels() {
             ) : null}
             <NumberParamField
               name="tiltRange"
-              label="Tilt range"
-              inputProps={{ type: 'number', min: 0 }}
+              label="3D tilt max (°)"
+              inputProps={{ type: 'number', min: 0, step: 1 }}
             />
+            <p className="text-xs text-muted-foreground">
+              Random X/Y tilt in 3D space. Use 0 for flat, equilateral triangles.
+            </p>
             <NumberParamField name="depthMin" label="Depth min" inputProps={{ type: 'number' }} />
             <NumberParamField name="depthMax" label="Depth max" inputProps={{ type: 'number' }} />
           </InspectorPanelPopover>
@@ -236,6 +241,8 @@ export function DesignPanels() {
           <RotateBasisParamField compact />
         )}
       </InspectorPanel>
+
+      {showRotationsList ? <RotationsPanel /> : null}
 
       <InspectorPanel
         title="Background"

@@ -39,6 +39,9 @@ export function mergeSketchParams(type: SketchType, incoming?: Partial<SketchPar
       typeof incoming.rotationValue === 'number' && Number.isFinite(incoming.rotationValue)
         ? incoming.rotationValue
         : defaults.rotationValue,
+    rotations: Array.isArray(incoming.rotations) && incoming.rotations.length > 0
+      ? incoming.rotations.map((value) => Number(value))
+      : defaults.rotations,
     layoutStyle: isLayoutStyle(incoming.layoutStyle)
       ? incoming.layoutStyle
       : legacyLayout

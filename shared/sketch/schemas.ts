@@ -60,6 +60,7 @@ export const sketchParamsSchema = z.object({
   tiltRange: nonNegativeNumberSchema,
   rotateBasis: rotateBasisSchema,
   rotationValue: finiteNumberSchema,
+  rotations: z.array(finiteNumberSchema).min(1, 'Rotations requires at least one angle.'),
   opacityMin: opacityNumberSchema,
   opacityMax: opacityNumberSchema,
   ambientLight: nonNegativeNumberSchema,

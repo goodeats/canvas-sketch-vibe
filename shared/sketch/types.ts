@@ -27,6 +27,7 @@ export interface SketchParams {
   tiltRange: number;
   rotateBasis: RotateBasis;
   rotationValue: number;
+  rotations: number[];
   opacityMin: number;
   opacityMax: number;
   ambientLight: number;

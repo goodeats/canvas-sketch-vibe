@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import type { ScriptTriangleSpec, SketchParams } from '@shared/sketch';
-import { resolveGridPosition, resolveTriangleFillColor, resolveTriangleRotationZ } from '@shared/sketch';
+import {
+  getEquilateralTriangleVertices,
+  resolveGridPosition,
+  resolveTriangleFillColor,
+  resolveTriangleRotationZ
+} from '@shared/sketch';
 
-/** Circumradius for an equilateral triangle with the given side length (pppaaattt model). */
-export function getEquilateralCircumradius(size: number): number {
-  return size / Math.sqrt(3);
-}
+export { getEquilateralCircumradius } from '@shared/sketch';
 
 export function resolveTriangleSize(triangle: ScriptTriangleSpec): number {
   if (triangle.size != null && triangle.size > 0) {
@@ -16,21 +18,11 @@ export function resolveTriangleSize(triangle: ScriptTriangleSpec): number {
 }
 
 export function createTriangleGeometry(size: number): THREE.BufferGeometry {
-  const radius = getEquilateralCircumradius(size);
   const geometry = new THREE.BufferGeometry();
-  const vertices = new Float32Array([
-    0,
-    radius,
-    0,
-    -radius * (Math.sqrt(3) / 2),
-    -radius / 2,
-    0,
-    radius * (Math.sqrt(3) / 2),
-    -radius / 2,
-    0
-  ]);
-
-  geometry.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+  geometry.setAttribute(
+    'position',
+    new THREE.BufferAttribute(getEquilateralTriangleVertices(size), 3)
+  );
   geometry.computeVertexNormals();
   return geometry;
 }
@@ -67,6 +59,13 @@ export function buildGeneratedTriangle(
     y = THREE.MathUtils.randFloatSpread(canvasHeight * params.spread);
   }
 
+  const tilt = params.tiltRange > 0
+    ? {
+        rotationX: THREE.MathUtils.degToRad(randomRange(-params.tiltRange, params.tiltRange)),
+        rotationY: THREE.MathUtils.degToRad(randomRange(-params.tiltRange, params.tiltRange))
+      }
+    : { rotationX: 0, rotationY: 0 };
+
   return {
     x,
     y,
@@ -74,8 +73,7 @@ export function buildGeneratedTriangle(
     size,
     width: size,
     height: size,
-    rotationX: THREE.MathUtils.degToRad(randomRange(-params.tiltRange, params.tiltRange)),
-    rotationY: THREE.MathUtils.degToRad(randomRange(-params.tiltRange, params.tiltRange)),
+    ...tilt,
     rotationZ: resolveTriangleRotationZ(index, params),
     color: resolveTriangleFillColor(index, params),
     opacity: randomRange(params.opacityMin, params.opacityMax)

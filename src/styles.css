@@ -212,6 +212,10 @@ a {
   display: block;
 }
 
+[data-sketch-frame] canvas {
+  display: block;
+}
+
 .editor-panel {
   padding: 1rem;
   overflow: auto;

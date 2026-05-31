@@ -21,6 +21,7 @@ const baseParams = {
   tiltRange: 0,
   rotateBasis: 'random',
   rotationValue: 0,
+  rotations: [0, 90, 180, 270],
   opacityMin: 1,
   opacityMax: 1,
   ambientLight: 1,

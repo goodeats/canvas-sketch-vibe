@@ -4,6 +4,7 @@ export * from './fillColor.js';
 export * from './layout.js';
 export * from './rotate.js';
 export * from './size.js';
+export * from './triangle.js';
 export * from './seedSketches.js';
 export * from './schemas.js';
 export * from './types.js';

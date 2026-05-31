@@ -53,7 +53,10 @@ export const rotateBases = {
   S: 'South (180°)',
   SW: 'Southwest (225°)',
   W: 'West (270°)',
-  NW: 'Northwest (315°)'
+  NW: 'Northwest (315°)',
+  visibleRandom: 'Rotations random',
+  visibleLoop: 'Rotations loop',
+  visibleLoopReverse: 'Rotations loop reverse'
 } as const;
 
 export const sketchTypes = {

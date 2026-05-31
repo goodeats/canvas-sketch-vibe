@@ -11,6 +11,29 @@ import {
 
 type Cleanup = () => void;
 
+/** Fit sketch aspect ratio inside the preview container without stretching. */
+function resolveAspectFitSize(
+  containerWidth: number,
+  containerHeight: number,
+  sketchWidth: number,
+  sketchHeight: number
+): { width: number; height: number } {
+  const sketchAspect = sketchWidth / sketchHeight;
+  const containerAspect = containerWidth / containerHeight;
+
+  if (containerAspect > sketchAspect) {
+    return {
+      width: Math.max(1, Math.round(containerHeight * sketchAspect)),
+      height: Math.max(1, containerHeight)
+    };
+  }
+
+  return {
+    width: Math.max(1, containerWidth),
+    height: Math.max(1, Math.round(containerWidth / sketchAspect))
+  };
+}
+
 function createRenderer(): THREE.WebGLRenderer {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -74,11 +97,18 @@ export function mountSketch(container: HTMLElement, inputSketch: SketchDocument)
   );
 
   const rebuild = () => {
-    const width = container.clientWidth;
-    const height = container.clientHeight;
-    if (width <= 0 || height <= 0) {
+    const containerWidth = container.clientWidth;
+    const containerHeight = container.clientHeight;
+    if (containerWidth <= 0 || containerHeight <= 0) {
       return;
     }
+
+    const { width, height } = resolveAspectFitSize(
+      containerWidth,
+      containerHeight,
+      canvasWidth,
+      canvasHeight
+    );
 
     renderer.setSize(width, height, false);
     camera.left = canvasWidth / -2;
@@ -111,8 +141,8 @@ export function mountSketch(container: HTMLElement, inputSketch: SketchDocument)
       group.add(mesh);
     });
 
-    renderer.domElement.style.width = '100%';
-    renderer.domElement.style.height = '100%';
+    renderer.domElement.style.width = `${width}px`;
+    renderer.domElement.style.height = `${height}px`;
     renderer.domElement.style.display = 'block';
   };
 

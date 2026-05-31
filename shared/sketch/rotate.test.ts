@@ -21,6 +21,7 @@ const baseParams = {
   tiltRange: 0,
   rotateBasis: 'random',
   rotationValue: 0,
+  rotations: [0, 90, 180, 270],
   opacityMin: 1,
   opacityMax: 1,
   ambientLight: 1,
@@ -56,4 +57,39 @@ test('resolveTriangleRotationZ random stays within rotation range', () => {
   const rotation = resolveTriangleRotationZ(0, { ...baseParams, rotateBasis: 'random', rotationRange: 180 });
   assert.ok(rotation >= 0);
   assert.ok(rotation <= Math.PI);
+});
+
+test('resolveTriangleRotationZ loops rotations array by index', () => {
+  const params = {
+    ...baseParams,
+    rotateBasis: 'visibleLoop',
+    rotations: [0, 90, 180]
+  } satisfies SketchParams;
+
+  assert.equal(resolveTriangleRotationZ(0, params), 0);
+  assert.equal(resolveTriangleRotationZ(1, params), Math.PI / 2);
+  assert.equal(resolveTriangleRotationZ(2, params), Math.PI);
+  assert.equal(resolveTriangleRotationZ(3, params), 0);
+});
+
+test('resolveTriangleRotationZ reverses rotations loop', () => {
+  const params = {
+    ...baseParams,
+    rotateBasis: 'visibleLoopReverse',
+    rotations: [0, 90, 180]
+  } satisfies SketchParams;
+
+  assert.equal(resolveTriangleRotationZ(0, params), Math.PI);
+  assert.equal(resolveTriangleRotationZ(1, params), Math.PI / 2);
+  assert.equal(resolveTriangleRotationZ(2, params), 0);
+});
+
+test('resolveTriangleRotationZ visible random picks from rotations', () => {
+  const params = {
+    ...baseParams,
+    rotateBasis: 'visibleRandom',
+    rotations: [90]
+  } satisfies SketchParams;
+
+  assert.equal(resolveTriangleRotationZ(0, params), Math.PI / 2);
 });

@@ -39,13 +39,18 @@ export function SketchCanvas({ sketch }: SketchCanvasProps) {
   const { canvasWidth, canvasHeight } = resolution.sketch.params;
 
   return (
-    <div className="relative flex h-full w-full items-center justify-center overflow-hidden">
+    <div
+      className="relative flex size-full items-center justify-center overflow-hidden"
+      style={{ containerType: 'size' }}
+    >
       <div
-        className="relative h-full max-h-full w-full max-w-full overflow-hidden"
+        className="relative flex items-center justify-center overflow-hidden"
         data-sketch-frame
         ref={frameRef}
         style={{
           aspectRatio: `${canvasWidth} / ${canvasHeight}`,
+          width: `min(100cqw, calc(100cqh * ${canvasWidth} / ${canvasHeight}))`,
+          height: `min(100cqh, calc(100cqw * ${canvasHeight} / ${canvasWidth}))`,
           ...backgroundStyle
         }}
       >
