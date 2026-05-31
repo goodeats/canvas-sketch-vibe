@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { sketchTypes } from '@shared/sketch';
+import { resolveSizeRangeInPixels, sketchTypes } from '@shared/sketch';
 import type { ScriptTriangleSpec, SketchDocument } from '@shared/sketch';
 import { resolveSketch } from '../model/resolveSketch';
 import {
@@ -66,7 +66,8 @@ export function mountSketch(container: HTMLElement, inputSketch: SketchDocument)
       const depthScale = sketchTypes[sketch.type].layered
         ? THREE.MathUtils.mapLinear(depth, sketch.params.depthMin, sketch.params.depthMax, 0.7, 1.25)
         : 1;
-      const baseSize = randomRange(sketch.params.sizeMin, sketch.params.sizeMax) * depthScale;
+      const { min: sizeMinPx, max: sizeMaxPx } = resolveSizeRangeInPixels(sketch.params);
+      const baseSize = randomRange(sizeMinPx, sizeMaxPx) * depthScale;
       const size = baseSize * randomRange(0.75, 1.35);
       return buildGeneratedTriangle(size, index, sketch.params);
     }

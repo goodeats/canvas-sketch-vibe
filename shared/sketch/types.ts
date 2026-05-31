@@ -1,7 +1,9 @@
-import type { fillBases, placementModes, sketchTypes } from './constants.js';
+import type { fillBases, placementModes, sizeBases, sizeFormats, sketchTypes } from './constants.js';
 
 export type PlacementMode = keyof typeof placementModes;
 export type FillBasis = keyof typeof fillBases;
+export type SizeFormat = keyof typeof sizeFormats;
+export type SizeBasis = keyof typeof sizeBases;
 export type SketchType = keyof typeof sketchTypes;
 export type SketchEditorMode = 'form' | 'script';
 
@@ -11,6 +13,8 @@ export interface SketchParams {
   triangleCount: number;
   sizeMin: number;
   sizeMax: number;
+  sizeFormat: SizeFormat;
+  sizeBasis: SizeBasis;
   spread: number;
   depthMin: number;
   depthMax: number;

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { fillBases, placementModes, sketchTypes } from './constants.js';
+import { fillBases, placementModes, sizeBases, sizeFormats, sketchTypes } from './constants.js';
 import { buildDefaultScript } from './defaults.js';
 import { mergeSketchParams, normalizeSketchId } from './utils.js';
 import type {
@@ -18,6 +18,8 @@ import type {
 
 const placementModeValues = Object.keys(placementModes) as [SketchParams['placementMode'], ...SketchParams['placementMode'][]];
 const fillBasisValues = Object.keys(fillBases) as [SketchParams['fillBasis'], ...SketchParams['fillBasis'][]];
+const sizeFormatValues = Object.keys(sizeFormats) as [SketchParams['sizeFormat'], ...SketchParams['sizeFormat'][]];
+const sizeBasisValues = Object.keys(sizeBases) as [SketchParams['sizeBasis'], ...SketchParams['sizeBasis'][]];
 const sketchTypeValues = Object.keys(sketchTypes) as [SketchType, ...SketchType[]];
 const sketchEditorModeValues = ['form', 'script'] as [SketchEditorMode, ...SketchEditorMode[]];
 
@@ -29,6 +31,8 @@ const opacityNumberSchema = finiteNumberSchema.min(0).max(1);
 
 export const placementModeSchema = z.enum(placementModeValues);
 export const fillBasisSchema = z.enum(fillBasisValues);
+export const sizeFormatSchema = z.enum(sizeFormatValues);
+export const sizeBasisSchema = z.enum(sizeBasisValues);
 export const sketchTypeSchema = z.enum(sketchTypeValues);
 export const sketchEditorModeSchema = z.enum(sketchEditorModeValues);
 
@@ -40,6 +44,8 @@ export const sketchParamsSchema = z.object({
   triangleCount: z.coerce.number().int().min(1),
   sizeMin: positiveNumberSchema,
   sizeMax: positiveNumberSchema,
+  sizeFormat: sizeFormatSchema,
+  sizeBasis: sizeBasisSchema,
   spread: positiveNumberSchema,
   depthMin: finiteNumberSchema,
   depthMax: finiteNumberSchema,

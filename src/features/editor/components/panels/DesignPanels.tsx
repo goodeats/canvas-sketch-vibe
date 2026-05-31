@@ -14,13 +14,18 @@ import { PalettePanel } from './PalettePanel';
 import {
   ColorParamField,
   FillBasisParamField,
-  NumberParamField
+  NumberParamField,
+  SizeBasisParamField,
+  SizeFormatParamField
 } from './paramFields';
 
 export function DesignPanels() {
   const { control, watch } = useFormContext<SketchDraft>();
   const sketchType = watch('type');
   const fillBasis = watch('params.fillBasis');
+  const sizeFormat = watch('params.sizeFormat');
+  const isPercentSize = sizeFormat === 'percent';
+  const sizeUnit = isPercentSize ? '%' : 'px';
   const isLayered = sketchTypes[sketchType]?.layered ?? false;
   const showDefinedFillColor = fillBasis === 'defined';
 
@@ -89,6 +94,8 @@ export function DesignPanels() {
         title="Size"
         popover={(
           <InspectorPanelPopover title="Size">
+            <SizeFormatParamField />
+            <SizeBasisParamField />
             <NumberParamField
               name="spread"
               label="Spread"
@@ -99,15 +106,23 @@ export function DesignPanels() {
       >
         <NumberParamField
           name="sizeMin"
-          label="Min"
+          label={`Min (${sizeUnit})`}
           compact
-          inputProps={{ type: 'number', min: 1 }}
+          inputProps={{
+            type: 'number',
+            min: isPercentSize ? 0.01 : 1,
+            step: isPercentSize ? 0.01 : 1
+          }}
         />
         <NumberParamField
           name="sizeMax"
-          label="Max"
+          label={`Max (${sizeUnit})`}
           compact
-          inputProps={{ type: 'number', min: 1 }}
+          inputProps={{
+            type: 'number',
+            min: isPercentSize ? 0.01 : 1,
+            step: isPercentSize ? 0.01 : 1
+          }}
         />
       </InspectorPanel>
 

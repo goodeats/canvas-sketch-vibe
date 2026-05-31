@@ -9,6 +9,8 @@ const baseParams = {
   triangleCount: 10,
   sizeMin: 32,
   sizeMax: 88,
+  sizeFormat: 'pixel',
+  sizeBasis: 'canvasHeight',
   spread: 1,
   depthMin: 0,
   depthMax: 0,

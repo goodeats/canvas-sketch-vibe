@@ -1,6 +1,7 @@
 import { placementModes, sketchTypes } from './constants.js';
 import { getDefaultSketchParams } from './defaults.js';
 import { isFillBasis } from './fillColor.js';
+import { isSizeBasis, isSizeFormat } from './size.js';
 import type { PlacementMode, SketchDocument, SketchEditorMode, SketchParams, SketchType } from './types.js';
 
 export function mergeSketchParams(type: SketchType, incoming?: Partial<SketchParams>): SketchParams {
@@ -10,6 +11,7 @@ export function mergeSketchParams(type: SketchType, incoming?: Partial<SketchPar
   }
 
   const placementMode = incoming.placementMode;
+  const legacySize = incoming.sizeFormat === undefined;
 
   return {
     ...defaults,
@@ -18,6 +20,12 @@ export function mergeSketchParams(type: SketchType, incoming?: Partial<SketchPar
       ? incoming.palette.map((value: string) => String(value))
       : defaults.palette,
     fillBasis: isFillBasis(incoming.fillBasis) ? incoming.fillBasis : defaults.fillBasis,
+    sizeFormat: isSizeFormat(incoming.sizeFormat)
+      ? incoming.sizeFormat
+      : legacySize
+        ? 'pixel'
+        : defaults.sizeFormat,
+    sizeBasis: isSizeBasis(incoming.sizeBasis) ? incoming.sizeBasis : defaults.sizeBasis,
     placementMode: isPlacementMode(placementMode) ? placementMode : defaults.placementMode
   };
 }

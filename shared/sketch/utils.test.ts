@@ -15,6 +15,24 @@ test('mergeSketchParams fills canvas dimensions for legacy sketches', () => {
   assert.equal(merged.fillBasis, 'paletteLoop');
 });
 
+test('mergeSketchParams keeps pixel size format for legacy sketches', () => {
+  const merged = mergeSketchParams('triangleField', {
+    sizeMin: 32,
+    sizeMax: 88
+  });
+
+  assert.equal(merged.sizeFormat, 'pixel');
+  assert.equal(merged.sizeMin, 32);
+  assert.equal(merged.sizeMax, 88);
+});
+
+test('mergeSketchParams applies percent defaults for new sketches', () => {
+  const merged = mergeSketchParams('triangleField');
+
+  assert.equal(merged.sizeFormat, 'percent');
+  assert.equal(merged.sizeBasis, 'canvasHeight');
+});
+
 test('parsePersistedSketchDocument merges canvas dimensions from sketch type defaults', () => {
   const document = parsePersistedSketchDocument({
     id: 'legacy-sketch',

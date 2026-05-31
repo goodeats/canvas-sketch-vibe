@@ -1,7 +1,9 @@
 import { DEFAULT_CANVAS_DIMENSIONS } from './constants.js';
-import type { FillBasis, SketchDraft, SketchParams, SketchType } from './types.js';
+import type { FillBasis, SketchDraft, SketchParams, SketchType, SizeBasis, SizeFormat } from './types.js';
 
 export const DEFAULT_FILL_BASIS: FillBasis = 'paletteLoop';
+export const DEFAULT_SIZE_FORMAT: SizeFormat = 'percent';
+export const DEFAULT_SIZE_BASIS: SizeBasis = 'canvasHeight';
 
 export const AUTO_SKETCH_NAME_PATTERN = /^Sketch (\d{4}-\d{2}-\d{2}) #(\d+)$/;
 
@@ -59,8 +61,10 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
     return {
       ...DEFAULT_CANVAS_DIMENSIONS,
       triangleCount: 72,
-      sizeMin: 32,
-      sizeMax: 88,
+      sizeMin: 2,
+      sizeMax: 5,
+      sizeFormat: DEFAULT_SIZE_FORMAT,
+      sizeBasis: DEFAULT_SIZE_BASIS,
       spread: 1,
       depthMin: -120,
       depthMax: 120,
@@ -89,8 +93,10 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
     return {
       ...DEFAULT_CANVAS_DIMENSIONS,
       triangleCount: 96,
-      sizeMin: 28,
-      sizeMax: 132,
+      sizeMin: 1.5,
+      sizeMax: 7,
+      sizeFormat: DEFAULT_SIZE_FORMAT,
+      sizeBasis: DEFAULT_SIZE_BASIS,
       spread: 0.9,
       depthMin: -280,
       depthMax: 220,
@@ -119,8 +125,10 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
     return {
       ...DEFAULT_CANVAS_DIMENSIONS,
       triangleCount: 78,
-      sizeMin: 24,
-      sizeMax: 104,
+      sizeMin: 1.25,
+      sizeMax: 5.5,
+      sizeFormat: DEFAULT_SIZE_FORMAT,
+      sizeBasis: DEFAULT_SIZE_BASIS,
       spread: 1,
       depthMin: -160,
       depthMax: 120,
@@ -148,8 +156,10 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
   return {
     ...DEFAULT_CANVAS_DIMENSIONS,
     triangleCount: 88,
-    sizeMin: 24,
-    sizeMax: 120,
+    sizeMin: 1.25,
+    sizeMax: 6.25,
+    sizeFormat: DEFAULT_SIZE_FORMAT,
+    sizeBasis: DEFAULT_SIZE_BASIS,
     spread: 1.05,
     depthMin: -260,
     depthMax: 180,
