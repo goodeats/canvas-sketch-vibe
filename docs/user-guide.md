@@ -54,7 +54,7 @@ This is a small desktop app that runs in your web browser. You use it to browse 
 | Area | What it’s for |
 |------|----------------|
 | **Left** | List of your sketches. Click one to open it. |
-| **Middle** | Sketch viewer. Use the **Focus / Board** toggle at the top: **Focus** shows the selected sketch large with scroll-to-zoom, drag-to-pan, and double-click to fit. **Board** shows a grid of all saved sketches — click a tile to select it, or hover and click the eye icon to jump into Focus view. |
+| **Middle** | Sketch viewer. Use the **Focus / Board** toggle at the top: **Focus** shows the selected sketch large with scroll-to-zoom, drag-to-pan, and double-click to fit. **Board** lays all saved sketches on a pan/zoom canvas — drag to pan, scroll to zoom, click a tile to select it, or hover and click the eye icon to jump into Focus view. |
 | **Right** | Inspector — name, description, settings, and (for advanced use) script options. |
 
 There is a small **menu button** (panel icon) at the top to show or hide the left list — useful on smaller screens. On a keyboard, **Ctrl+B** (Windows/Linux) or **⌘B** (Mac) does the same.

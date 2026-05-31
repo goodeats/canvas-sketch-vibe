@@ -54,7 +54,7 @@ Current vibe: `params.palette[index % length]` in `buildGeneratedTriangle` — e
 4. ~~**Layout grid**~~ — Done
 5. **Stroke/Line** — needs 2D outline pass or mesh edge material; defer until needed
 6. ~~**Layers**~~ — Phase 1 + Phase 2 done (rename, reorder, seeded preview)
-7. **Board pan/zoom** — optional upgrade from current grid tiles
+7. ~~**Board pan/zoom**~~ — Done (TransformWrapper canvas with zoom controls)
 8. **Per-layer inherit/override** — pppaaattt attach model; Phase C
 
 Each item should follow: schema → resolver in `triangleGeneration.ts` → panel UI → test → docs.

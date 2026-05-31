@@ -12,6 +12,7 @@ Checklist plan to align canvas-sketch-vibe's right sidebar with design-type cont
 | Layers Phase 1 (multi-layer params, composited preview, save/load) | **Done** |
 | Layers Phase 2 (rename, reorder, seeded preview, debounced regen) | **Done** |
 | Board mode (sketch grid + focus drill-in) | **Done** |
+| Board pan/zoom canvas | **Done** |
 | Stroke / line outline | **Deferred** (no 2D outline runtime) |
 | Full pppaaattt design CRUD (inherit/override per type) | **Deferred** |
 
@@ -271,6 +272,7 @@ Checklist plan to align canvas-sketch-vibe's right sidebar with design-type cont
 - [x] Save/create persists all new fields; existing sketches remain loadable
 - [x] Multi-layer sketches: rename, reorder, show/hide, per-layer params, JSON round-trip
 - [x] Board mode grid for comparing saved sketches; click eye to open Focus view
+- [x] Board pan/zoom canvas for navigating many sketches at once
 - [ ] Stroke / line panels (deferred until outline runtime exists)
 
 ## Out of Scope (later)
@@ -280,4 +282,4 @@ Checklist plan to align canvas-sketch-vibe's right sidebar with design-type cont
 - [ ] Per-layer inherit/override toggles (pppaaattt attach/select model)
 - [ ] Left sidebar or preview header redesign
 - [ ] Script mode panel re-layout beyond current access
-- [ ] Board mode infinite pan/zoom canvas (current grid is v1)
+- [x] Board mode pan/zoom canvas (grid tiles on infinite pan/zoom surface)

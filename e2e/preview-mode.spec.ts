@@ -13,7 +13,8 @@ test.describe('Preview Focus / Board', () => {
     const before = await canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL('image/png'));
 
     await page.getByRole('tab', { name: 'Board' }).click();
-    await expect(page.getByText(/Board mode/)).toBeVisible();
+    await expect(page.getByRole('toolbar', { name: 'Board zoom controls' })).toBeVisible();
+    await expect(page.locator('[data-board-view] article').first()).toBeVisible();
 
     await page.getByRole('tab', { name: 'Focus' }).click();
     await page.waitForTimeout(300);
