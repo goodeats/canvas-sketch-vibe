@@ -4,8 +4,10 @@ import {
   getEquilateralTriangleVertices,
   randomInRange,
   resolveGridPosition,
+  resolveLineWidthInPixels,
   resolveTriangleFillColor,
-  resolveTriangleRotationZ
+  resolveTriangleRotationZ,
+  resolveTriangleStrokeColor
 } from '@shared/sketch';
 
 export { getEquilateralCircumradius } from '@shared/sketch';
@@ -67,6 +69,8 @@ export function buildGeneratedTriangle(
         rotationY: THREE.MathUtils.degToRad(randomRange(-params.tiltRange, params.tiltRange, random))
       }
     : { rotationX: 0, rotationY: 0 };
+  const lineWidth = resolveLineWidthInPixels(params, size);
+  const strokeColor = lineWidth > 0 ? resolveTriangleStrokeColor(index, params, random) : undefined;
 
   return {
     x,
@@ -78,6 +82,8 @@ export function buildGeneratedTriangle(
     ...tilt,
     rotationZ: resolveTriangleRotationZ(index, params, random),
     color: resolveTriangleFillColor(index, params, random),
-    opacity: randomRange(params.opacityMin, params.opacityMax, random)
+    opacity: randomRange(params.opacityMin, params.opacityMax, random),
+    strokeColor,
+    lineWidth
   };
 }

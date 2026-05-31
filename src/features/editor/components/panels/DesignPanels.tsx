@@ -18,10 +18,13 @@ import {
   ColorParamField,
   FillBasisParamField,
   LayoutStyleParamField,
+  LineBasisParamField,
+  LineFormatParamField,
   NumberParamField,
   RotateBasisParamField,
   SizeBasisParamField,
-  SizeFormatParamField
+  SizeFormatParamField,
+  StrokeBasisParamField
 } from './paramFields';
 
 export function DesignPanels() {
@@ -33,14 +36,19 @@ export function DesignPanels() {
   const activeIndex = resolveActiveLayerIndex({ layers, activeLayerId });
   const layerParams = watch(`layers.${activeIndex}.params`) ?? watch('params');
   const fillBasis = layerParams.fillBasis;
+  const strokeBasis = layerParams.strokeBasis;
   const sizeFormat = layerParams.sizeFormat;
+  const lineFormat = layerParams.lineFormat;
   const rotateBasis = layerParams.rotateBasis;
   const layoutStyle = layerParams.layoutStyle;
   const isGridLayout = layoutStyle === 'grid';
   const isPercentSize = sizeFormat === 'percent';
+  const isPercentLine = lineFormat === 'percent';
   const sizeUnit = isPercentSize ? '%' : 'px';
+  const lineUnit = isPercentLine ? '%' : 'px';
   const isLayered = sketchTypes[sketchType]?.layered ?? false;
   const showDefinedFillColor = fillBasis === 'defined';
+  const showDefinedStrokeColor = strokeBasis === 'defined';
   const showDefinedRotation = rotateBasis === 'defined';
   const showRandomRotationRange = rotateBasis === 'random';
   const showRotationsList = isArrayRotateBasis(rotateBasis);
@@ -217,6 +225,44 @@ export function DesignPanels() {
         )}
       >
         <FillBasisParamField compact paramsPrefix={layerParamsPath} />
+      </InspectorPanel>
+
+      <InspectorPanel
+        title="Stroke"
+        popover={(
+          <InspectorPanelPopover title="Stroke">
+            {showDefinedStrokeColor ? (
+              <ColorParamField name="strokeColor" label="Defined color" paramsPrefix={layerParamsPath} />
+            ) : null}
+          </InspectorPanelPopover>
+        )}
+      >
+        <StrokeBasisParamField compact paramsPrefix={layerParamsPath} />
+      </InspectorPanel>
+
+      <InspectorPanel
+        title="Line"
+        popover={(
+          <InspectorPanelPopover title="Line">
+            <LineFormatParamField paramsPrefix={layerParamsPath} />
+            <LineBasisParamField paramsPrefix={layerParamsPath} />
+            <p className="text-xs text-muted-foreground">
+              Set width to 0 to hide outlines. WebGL previews render ~1px edge lines.
+            </p>
+          </InspectorPanelPopover>
+        )}
+      >
+        <NumberParamField
+          name="lineWidth"
+          label={`Width (${lineUnit})`}
+          compact
+          paramsPrefix={layerParamsPath}
+          inputProps={{
+            type: 'number',
+            min: 0,
+            step: isPercentLine ? 0.01 : 1
+          }}
+        />
       </InspectorPanel>
 
       <InspectorPanel

@@ -52,7 +52,7 @@ Current vibe: `params.palette[index % length]` in `buildGeneratedTriangle` — e
 2. ~~**Size basis**~~ — Done
 3. ~~**Rotate basis**~~ — Done
 4. ~~**Layout grid**~~ — Done
-5. **Stroke/Line** — needs 2D outline pass or mesh edge material; defer until needed
+5. ~~**Stroke/Line**~~ — Done (stroke basis, line width/format/basis, edge outlines in preview)
 6. ~~**Layers**~~ — Phase 1 + Phase 2 done (rename, reorder, seeded preview)
 7. ~~**Board pan/zoom**~~ — Done (TransformWrapper canvas with zoom controls)
 8. **Per-layer inherit/override** — pppaaattt attach model; Phase C

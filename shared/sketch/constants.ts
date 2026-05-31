@@ -29,6 +29,16 @@ export const fillBases = {
   paletteLoopReverse: 'Palette loop reverse'
 } as const;
 
+/** How each triangle resolves its stroke color (ported from pppaaattt stroke basis). */
+export const strokeBases = {
+  defined: 'Defined color',
+  random: 'Random',
+  paletteSelected: 'Palette first',
+  paletteRandom: 'Palette random',
+  paletteLoop: 'Palette loop',
+  paletteLoopReverse: 'Palette loop reverse'
+} as const;
+
 export const sizeFormats = {
   pixel: 'Pixels',
   percent: 'Percent'
@@ -36,6 +46,20 @@ export const sizeFormats = {
 
 /** Length used to convert percent sizes to pixels (pppaaattt size basis). */
 export const sizeBases = {
+  canvasWidth: 'Canvas width',
+  canvasHeight: 'Canvas height',
+  width: 'Layer width',
+  height: 'Layer height'
+} as const;
+
+export const lineFormats = {
+  pixel: 'Pixels',
+  percent: 'Percent'
+} as const;
+
+/** Length used to convert percent line widths to pixels (pppaaattt line basis). */
+export const lineBases = {
+  size: 'Triangle size',
   canvasWidth: 'Canvas width',
   canvasHeight: 'Canvas height',
   width: 'Layer width',

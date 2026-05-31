@@ -90,6 +90,8 @@ Sketches can have multiple **layers**, each with its own layout, palette, size, 
 4. Use the eye icon to show or hide a layer in the preview.  
 5. Click **Save Changes** to persist layers to the JSON file.
 
+**Stroke and line:** In the **Stroke** panel, pick how outline colors resolve (defined color, palette loop, etc.). In the **Line** panel, set **Width** — use `0` to hide outlines. Width can be pixels or a percent of triangle size / canvas.
+
 ### Undo edits to what’s on disk
 
 Use **Reset** to reload the last saved version from disk and discard unsaved edits in the form (ask the project owner if you’re unsure — “reset” only affects that sketch’s editor state).

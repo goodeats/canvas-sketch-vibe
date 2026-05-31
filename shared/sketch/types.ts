@@ -1,10 +1,13 @@
-import type { compassDirections, fillBases, layoutStyles, placementModes, rotateBases, sizeBases, sizeFormats, sketchTypes } from './constants.js';
+import type { compassDirections, fillBases, layoutStyles, lineBases, lineFormats, placementModes, rotateBases, sizeBases, sizeFormats, sketchTypes, strokeBases } from './constants.js';
 
 export type PlacementMode = keyof typeof placementModes;
 export type LayoutStyle = keyof typeof layoutStyles;
 export type FillBasis = keyof typeof fillBases;
+export type StrokeBasis = keyof typeof strokeBases;
 export type SizeFormat = keyof typeof sizeFormats;
+export type LineFormat = keyof typeof lineFormats;
 export type SizeBasis = keyof typeof sizeBases;
+export type LineBasis = keyof typeof lineBases;
 export type CompassDirection = keyof typeof compassDirections;
 export type RotateBasis = keyof typeof rotateBases;
 export type RotationEntry = number | CompassDirection;
@@ -39,6 +42,11 @@ export interface SketchParams {
   driftSpeed: number;
   palette: string[];
   fillBasis: FillBasis;
+  strokeBasis: StrokeBasis;
+  strokeColor: string;
+  lineWidth: number;
+  lineFormat: LineFormat;
+  lineBasis: LineBasis;
   backgroundTop: string;
   backgroundBottom: string;
   accentColor: string;
@@ -70,6 +78,8 @@ export interface ScriptTriangleSpec {
   rotationZ: number;
   color: string;
   opacity: number;
+  strokeColor?: string;
+  lineWidth?: number;
 }
 
 export interface SketchScriptResult {

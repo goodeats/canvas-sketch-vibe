@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 import { Controller, useFormContext } from 'react-hook-form';
-import { fillBases, layoutStyles, rotateBases, sizeBases, sizeFormats } from '@shared/sketch';
-import type { FillBasis, LayoutStyle, RotateBasis, SizeBasis, SizeFormat, SketchDraft, SketchParams } from '@shared/sketch';
+import { fillBases, layoutStyles, lineBases, lineFormats, rotateBases, sizeBases, sizeFormats, strokeBases } from '@shared/sketch';
+import type { FillBasis, LayoutStyle, LineBasis, LineFormat, RotateBasis, SizeBasis, SizeFormat, SketchDraft, SketchParams, StrokeBasis } from '@shared/sketch';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -18,7 +18,7 @@ type NumericParamKey = {
   [K in keyof SketchParams]: SketchParams[K] extends number ? K : never;
 }[keyof SketchParams];
 
-type ColorParamKey = 'backgroundTop' | 'backgroundBottom' | 'accentColor' | 'fillColor';
+type ColorParamKey = 'backgroundTop' | 'backgroundBottom' | 'accentColor' | 'fillColor' | 'strokeColor';
 
 type ParamsPath = 'params' | `layers.${number}.params`;
 
@@ -309,6 +309,132 @@ export function LayoutStyleParamField({
             </SelectTrigger>
             <SelectContent>
               {(Object.entries(layoutStyles) as [LayoutStyle, string][]).map(([value, label]) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+    />
+  );
+}
+
+export function StrokeBasisParamField({
+  compact = false,
+  paramsPrefix = 'params'
+}: {
+  compact?: boolean;
+  paramsPrefix?: ParamsPath;
+}) {
+  const { control } = useFormContext<SketchDraft>();
+
+  return (
+    <Controller
+      name={`${paramsPrefix}.strokeBasis`}
+      control={control}
+      render={({ field }) => (
+        <div className={compact ? 'flex min-w-0 flex-1 items-center gap-1.5' : 'grid gap-2'}>
+          <Label
+            htmlFor="param-stroke-basis"
+            className={compact ? 'shrink-0 text-xs text-muted-foreground' : undefined}
+          >
+            Basis
+          </Label>
+          <Select
+            value={field.value}
+            onValueChange={(value) => field.onChange(value as StrokeBasis)}
+          >
+            <SelectTrigger id="param-stroke-basis" className={compact ? 'h-8 min-w-0 flex-1' : 'w-full'}>
+              <SelectValue placeholder="Stroke basis" />
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.entries(strokeBases) as [StrokeBasis, string][]).map(([value, label]) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+    />
+  );
+}
+
+export function LineFormatParamField({
+  compact = false,
+  paramsPrefix = 'params'
+}: {
+  compact?: boolean;
+  paramsPrefix?: ParamsPath;
+}) {
+  const { control } = useFormContext<SketchDraft>();
+
+  return (
+    <Controller
+      name={`${paramsPrefix}.lineFormat`}
+      control={control}
+      render={({ field }) => (
+        <div className={compact ? 'flex min-w-0 flex-1 items-center gap-1.5' : 'grid gap-2'}>
+          <Label
+            htmlFor="param-line-format"
+            className={compact ? 'shrink-0 text-xs text-muted-foreground' : undefined}
+          >
+            Format
+          </Label>
+          <Select
+            value={field.value}
+            onValueChange={(value) => field.onChange(value as LineFormat)}
+          >
+            <SelectTrigger id="param-line-format" className={compact ? 'h-8 min-w-0 flex-1' : 'w-full'}>
+              <SelectValue placeholder="Line format" />
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.entries(lineFormats) as [LineFormat, string][]).map(([value, label]) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+    />
+  );
+}
+
+export function LineBasisParamField({
+  compact = false,
+  paramsPrefix = 'params'
+}: {
+  compact?: boolean;
+  paramsPrefix?: ParamsPath;
+}) {
+  const { control } = useFormContext<SketchDraft>();
+
+  return (
+    <Controller
+      name={`${paramsPrefix}.lineBasis`}
+      control={control}
+      render={({ field }) => (
+        <div className={compact ? 'flex min-w-0 flex-1 items-center gap-1.5' : 'grid gap-2'}>
+          <Label
+            htmlFor="param-line-basis"
+            className={compact ? 'shrink-0 text-xs text-muted-foreground' : undefined}
+          >
+            Basis
+          </Label>
+          <Select
+            value={field.value}
+            onValueChange={(value) => field.onChange(value as LineBasis)}
+          >
+            <SelectTrigger id="param-line-basis" className={compact ? 'h-8 min-w-0 flex-1' : 'w-full'}>
+              <SelectValue placeholder="Line basis" />
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.entries(lineBases) as [LineBasis, string][]).map(([value, label]) => (
                 <SelectItem key={value} value={value}>
                   {label}
                 </SelectItem>

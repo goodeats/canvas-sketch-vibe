@@ -60,6 +60,18 @@ test('mergeSketchParams fills default rotations for legacy sketches', () => {
   assert.equal(merged.rotations[0], 'N');
 });
 
+test('mergeSketchParams fills stroke and line defaults for legacy sketches', () => {
+  const merged = mergeSketchParams('triangleField', {
+    triangleCount: 10
+  });
+
+  assert.equal(merged.strokeBasis, 'defined');
+  assert.equal(merged.strokeColor, '#0f172a');
+  assert.equal(merged.lineWidth, 0);
+  assert.equal(merged.lineFormat, 'percent');
+  assert.equal(merged.lineBasis, 'size');
+});
+
 test('parsePersistedSketchDocument merges canvas dimensions from sketch type defaults', () => {
   const document = parsePersistedSketchDocument({
     id: 'legacy-sketch',

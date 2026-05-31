@@ -1,13 +1,27 @@
 import { DEFAULT_CANVAS_DIMENSIONS } from './constants.js';
 import { createSketchLayer } from './layers.js';
-import type { FillBasis, LayoutStyle, RotationEntry, SketchDraft, SketchParams, SketchType, SizeBasis, SizeFormat, RotateBasis } from './types.js';
+import type { FillBasis, LayoutStyle, LineBasis, LineFormat, RotationEntry, SketchDraft, SketchParams, SketchType, SizeBasis, SizeFormat, RotateBasis, StrokeBasis } from './types.js';
 
 export const DEFAULT_FILL_BASIS: FillBasis = 'paletteLoop';
+export const DEFAULT_STROKE_BASIS: StrokeBasis = 'defined';
 export const DEFAULT_SIZE_FORMAT: SizeFormat = 'percent';
+export const DEFAULT_LINE_FORMAT: LineFormat = 'percent';
 export const DEFAULT_SIZE_BASIS: SizeBasis = 'canvasHeight';
+export const DEFAULT_LINE_BASIS: LineBasis = 'size';
 export const DEFAULT_ROTATE_BASIS: RotateBasis = 'random';
 export const DEFAULT_LAYOUT_STYLE: LayoutStyle = 'random';
 export const DEFAULT_ROTATIONS: RotationEntry[] = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+
+export const DEFAULT_STROKE_LINE_PARAMS = {
+  strokeBasis: DEFAULT_STROKE_BASIS,
+  strokeColor: '#0f172a',
+  lineWidth: 0,
+  lineFormat: DEFAULT_LINE_FORMAT,
+  lineBasis: DEFAULT_LINE_BASIS
+} as const satisfies Pick<
+  SketchParams,
+  'strokeBasis' | 'strokeColor' | 'lineWidth' | 'lineFormat' | 'lineBasis'
+>;
 
 export const AUTO_SKETCH_NAME_PATTERN = /^Sketch (\d{4}-\d{2}-\d{2}) #(\d+)$/;
 
@@ -88,6 +102,7 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
       driftSpeed: 0,
       palette: ['#f25f5c', '#ffe066', '#70c1b3', '#247ba0', '#b5179e'],
       fillBasis: DEFAULT_FILL_BASIS,
+      ...DEFAULT_STROKE_LINE_PARAMS,
       backgroundTop: '#2c1d53',
       backgroundBottom: '#120f1c',
       accentColor: '#ffd6a5',
@@ -126,6 +141,7 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
       driftSpeed: 0.0012,
       palette: ['#ff006e', '#ffbe0b', '#3a86ff', '#8338ec', '#fb5607'],
       fillBasis: DEFAULT_FILL_BASIS,
+      ...DEFAULT_STROKE_LINE_PARAMS,
       backgroundTop: '#3d1458',
       backgroundBottom: '#15091c',
       accentColor: '#ffe066',
@@ -164,6 +180,7 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
       driftSpeed: 0,
       palette: ['#111111', '#f94144', '#f8961e', '#f9c74f', '#90be6d', '#577590'],
       fillBasis: DEFAULT_FILL_BASIS,
+      ...DEFAULT_STROKE_LINE_PARAMS,
       backgroundTop: '#f3efe2',
       backgroundBottom: '#d9d1c2',
       accentColor: '#ffffff',
@@ -201,6 +218,7 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
     driftSpeed: 0.0008,
     palette: ['#f72585', '#b5179e', '#7209b7', '#4cc9f0', '#ffd166', '#fb8500'],
     fillBasis: DEFAULT_FILL_BASIS,
+    ...DEFAULT_STROKE_LINE_PARAMS,
     backgroundTop: '#31235f',
     backgroundBottom: '#120f1c',
     accentColor: '#ffd166',

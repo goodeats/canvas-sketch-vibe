@@ -1,9 +1,11 @@
 import { placementModes, sketchTypes } from './constants.js';
 import { getDefaultSketchParams } from './defaults.js';
 import { isFillBasis } from './fillColor.js';
+import { isLineBasis, isLineFormat } from './line.js';
 import { isLayoutStyle } from './layout.js';
 import { isRotateBasis, normalizeRotationEntry } from './rotate.js';
 import { isSizeBasis, isSizeFormat } from './size.js';
+import { isStrokeBasis } from './strokeColor.js';
 import type { PlacementMode, SketchEditorMode, SketchParams, SketchType } from './types.js';
 
 export function mergeSketchParams(type: SketchType, incoming?: Partial<SketchParams>): SketchParams {
@@ -24,6 +26,17 @@ export function mergeSketchParams(type: SketchType, incoming?: Partial<SketchPar
       ? incoming.palette.map((value: string) => String(value))
       : defaults.palette,
     fillBasis: isFillBasis(incoming.fillBasis) ? incoming.fillBasis : defaults.fillBasis,
+    strokeBasis: isStrokeBasis(incoming.strokeBasis) ? incoming.strokeBasis : defaults.strokeBasis,
+    strokeColor:
+      typeof incoming.strokeColor === 'string' && /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(incoming.strokeColor)
+        ? incoming.strokeColor
+        : defaults.strokeColor,
+    lineWidth:
+      typeof incoming.lineWidth === 'number' && Number.isFinite(incoming.lineWidth) && incoming.lineWidth >= 0
+        ? incoming.lineWidth
+        : defaults.lineWidth,
+    lineFormat: isLineFormat(incoming.lineFormat) ? incoming.lineFormat : defaults.lineFormat,
+    lineBasis: isLineBasis(incoming.lineBasis) ? incoming.lineBasis : defaults.lineBasis,
     sizeFormat: isSizeFormat(incoming.sizeFormat)
       ? incoming.sizeFormat
       : legacySize

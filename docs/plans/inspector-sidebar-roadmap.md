@@ -13,7 +13,7 @@ Checklist plan to align canvas-sketch-vibe's right sidebar with design-type cont
 | Layers Phase 2 (rename, reorder, seeded preview, debounced regen) | **Done** |
 | Board mode (sketch grid + focus drill-in) | **Done** |
 | Board pan/zoom canvas | **Done** |
-| Stroke / line outline | **Deferred** (no 2D outline runtime) |
+| Stroke / line outline | **Done** (basis + width params, edge outlines in preview) |
 | Full pppaaattt design CRUD (inherit/override per type) | **Deferred** |
 
 ## Summary
@@ -273,7 +273,7 @@ Checklist plan to align canvas-sketch-vibe's right sidebar with design-type cont
 - [x] Multi-layer sketches: rename, reorder, show/hide, per-layer params, JSON round-trip
 - [x] Board mode grid for comparing saved sketches; click eye to open Focus view
 - [x] Board pan/zoom canvas for navigating many sketches at once
-- [ ] Stroke / line panels (deferred until outline runtime exists)
+- [x] Stroke / line panels (basis + width; WebGL edge outlines when width &gt; 0)
 
 ## Out of Scope (later)
 

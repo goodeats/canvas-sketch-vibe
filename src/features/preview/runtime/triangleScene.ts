@@ -58,6 +58,15 @@ function disposeGroupMeshes(group: THREE.Group): void {
         object.material.dispose();
       }
     }
+
+    if (object instanceof THREE.LineSegments) {
+      object.geometry.dispose();
+      if (Array.isArray(object.material)) {
+        object.material.forEach((material: THREE.Material) => material.dispose());
+      } else {
+        object.material.dispose();
+      }
+    }
   });
 }
 
@@ -157,10 +166,10 @@ export function mountSketch(container: HTMLElement, inputSketch: SketchDocument)
     disposeGroupMeshes(group);
     group.clear();
 
-    triangleSpecs.forEach((triangle, index) => {
+    triangleSpecs.forEach((triangle) => {
       const geometry = createTriangleGeometry(resolveTriangleSize(triangle));
       const material = new THREE.MeshStandardMaterial({
-        color: triangle.color || sketch.params.palette[index % sketch.params.palette.length],
+        color: triangle.color || sketch.params.palette[0],
         flatShading: true,
         roughness: sketchTypes[sketch.type].layered ? 0.78 : 0.85,
         metalness: sketchTypes[sketch.type].layered ? 0.08 : 0.05,
@@ -172,6 +181,19 @@ export function mountSketch(container: HTMLElement, inputSketch: SketchDocument)
       mesh.position.set(triangle.x, triangle.y, triangle.z);
       mesh.rotation.set(triangle.rotationX, triangle.rotationY, triangle.rotationZ);
       group.add(mesh);
+
+      if (triangle.lineWidth && triangle.lineWidth > 0 && triangle.strokeColor) {
+        const edges = new THREE.EdgesGeometry(geometry);
+        const strokeMaterial = new THREE.LineBasicMaterial({
+          color: triangle.strokeColor,
+          transparent: triangle.opacity < 1,
+          opacity: triangle.opacity
+        });
+        const outline = new THREE.LineSegments(edges, strokeMaterial);
+        outline.position.copy(mesh.position);
+        outline.rotation.copy(mesh.rotation);
+        group.add(outline);
+      }
     });
 
     renderer.domElement.style.width = `${width}px`;

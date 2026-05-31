@@ -1,3 +1,4 @@
+export * from './line.js';
 export * from './random.js';
 export * from './constants.js';
 export * from './defaults.js';
@@ -9,6 +10,7 @@ export * from './size.js';
 export * from './triangle.js';
 export * from './seedSketches.js';
 export * from './storage.js';
+export * from './strokeColor.js';
 export * from './schemas.js';
 export * from './types.js';
 export * from './utils.js';

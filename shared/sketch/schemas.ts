@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { fillBases, layoutStyles, placementModes, rotateBases, sizeBases, sizeFormats, sketchTypes } from './constants.js';
+import { fillBases, layoutStyles, lineBases, lineFormats, placementModes, rotateBases, sizeBases, sizeFormats, sketchTypes, strokeBases } from './constants.js';
 import { buildDefaultScript } from './defaults.js';
 import { normalizeSketchLayers } from './layers.js';
 import { mergeSketchParams, normalizeSketchId } from './utils.js';
@@ -22,8 +22,11 @@ import type {
 const placementModeValues = Object.keys(placementModes) as [SketchParams['placementMode'], ...SketchParams['placementMode'][]];
 const layoutStyleValues = Object.keys(layoutStyles) as [SketchParams['layoutStyle'], ...SketchParams['layoutStyle'][]];
 const fillBasisValues = Object.keys(fillBases) as [SketchParams['fillBasis'], ...SketchParams['fillBasis'][]];
+const strokeBasisValues = Object.keys(strokeBases) as [SketchParams['strokeBasis'], ...SketchParams['strokeBasis'][]];
 const sizeFormatValues = Object.keys(sizeFormats) as [SketchParams['sizeFormat'], ...SketchParams['sizeFormat'][]];
+const lineFormatValues = Object.keys(lineFormats) as [SketchParams['lineFormat'], ...SketchParams['lineFormat'][]];
 const sizeBasisValues = Object.keys(sizeBases) as [SketchParams['sizeBasis'], ...SketchParams['sizeBasis'][]];
+const lineBasisValues = Object.keys(lineBases) as [SketchParams['lineBasis'], ...SketchParams['lineBasis'][]];
 const rotateBasisValues = Object.keys(rotateBases) as [SketchParams['rotateBasis'], ...SketchParams['rotateBasis'][]];
 const compassDirectionValues = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as [
   CompassDirection,
@@ -41,8 +44,11 @@ const opacityNumberSchema = finiteNumberSchema.min(0).max(1);
 export const placementModeSchema = z.enum(placementModeValues);
 export const layoutStyleSchema = z.enum(layoutStyleValues);
 export const fillBasisSchema = z.enum(fillBasisValues);
+export const strokeBasisSchema = z.enum(strokeBasisValues);
 export const sizeFormatSchema = z.enum(sizeFormatValues);
+export const lineFormatSchema = z.enum(lineFormatValues);
 export const sizeBasisSchema = z.enum(sizeBasisValues);
+export const lineBasisSchema = z.enum(lineBasisValues);
 export const rotateBasisSchema = z.enum(rotateBasisValues);
 export const compassDirectionSchema = z.enum(compassDirectionValues);
 export const rotationEntrySchema = z.union([finiteNumberSchema, compassDirectionSchema]);
@@ -78,6 +84,11 @@ export const sketchParamsSchema = z.object({
   driftSpeed: finiteNumberSchema,
   palette: z.array(colorSchema).min(1, 'Palette requires at least one color.'),
   fillBasis: fillBasisSchema,
+  strokeBasis: strokeBasisSchema,
+  strokeColor: colorSchema,
+  lineWidth: nonNegativeNumberSchema,
+  lineFormat: lineFormatSchema,
+  lineBasis: lineBasisSchema,
   backgroundTop: colorSchema,
   backgroundBottom: colorSchema,
   accentColor: colorSchema,
@@ -108,7 +119,9 @@ export const scriptTriangleSpecSchema = z.object({
   rotationY: finiteNumberSchema,
   rotationZ: finiteNumberSchema,
   color: colorSchema,
-  opacity: opacityNumberSchema
+  opacity: opacityNumberSchema,
+  strokeColor: colorSchema.optional(),
+  lineWidth: nonNegativeNumberSchema.optional()
 }) satisfies z.ZodType<ScriptTriangleSpec>;
 
 export const sketchScriptResultSchema = z.object({
