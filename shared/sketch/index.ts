@@ -6,6 +6,7 @@ export * from './rotate.js';
 export * from './size.js';
 export * from './triangle.js';
 export * from './seedSketches.js';
+export * from './storage.js';
 export * from './schemas.js';
 export * from './types.js';
 export * from './utils.js';

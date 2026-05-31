@@ -3,7 +3,7 @@ import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import type { Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { sketchDraftSchema, sketchTypes } from '@shared/sketch';
-import type { SketchDocument, SketchDraft } from '@shared/sketch';
+import type { SketchDraft, SketchListItem } from '@shared/sketch';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { SketchFormFields } from './SketchFormFields';
@@ -12,7 +12,7 @@ import { SketchScriptFields } from './SketchScriptFields';
 
 interface SketchEditorProps {
   draft: SketchDraft;
-  selectedSketch: SketchDocument | null;
+  selectedSketch: SketchListItem | null;
   isSaving: boolean;
   isCreating: boolean;
   isDuplicating: boolean;

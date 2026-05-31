@@ -6,6 +6,7 @@ import type {
   CreateSketchInput,
   SketchDocument,
   SketchDraft,
+  SketchListItem,
   UpdateSketchInput
 } from '@shared/sketch';
 
@@ -27,10 +28,11 @@ export function buildDraftFromSketch(sketch: SketchDocument): SketchDraft {
   };
 }
 
-export function buildPreviewSketch(draft: SketchDraft, selectedSketch: SketchDocument | null): SketchDocument {
+export function buildPreviewSketch(draft: SketchDraft, selectedSketch: SketchListItem | null): SketchDocument {
   if (selectedSketch) {
+    const { category: _category, ...sketch } = selectedSketch;
     return {
-      ...selectedSketch,
+      ...sketch,
       ...draft,
       params: draft.params
     };

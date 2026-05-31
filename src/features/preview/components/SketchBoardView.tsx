@@ -1,8 +1,8 @@
 import { LayoutGridIcon } from 'lucide-react';
-import type { SketchDocument } from '@shared/sketch';
+import type { SketchListItem } from '@shared/sketch';
 
 interface SketchBoardViewProps {
-  sketches: SketchDocument[];
+  sketches: SketchListItem[];
 }
 
 export function SketchBoardView({ sketches }: SketchBoardViewProps) {

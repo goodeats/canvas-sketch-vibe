@@ -1,11 +1,12 @@
 import { Link } from 'react-router-dom';
 import { sketchTypes } from '@shared/sketch';
-import type { SketchDocument } from '@shared/sketch';
+import type { SketchListItem } from '@shared/sketch';
+import { getSketchStorageLabel } from '@shared/sketch';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
 interface SketchSidebarItemProps {
-  sketch: SketchDocument;
+  sketch: SketchListItem;
   isActive: boolean;
 }
 
@@ -50,7 +51,7 @@ export function SketchSidebarItem({ sketch, isActive }: SketchSidebarItemProps) 
             </div>
 
             <p className="truncate font-mono text-[11px] text-muted-foreground">
-              {sketch.id}.json
+              {getSketchStorageLabel(sketch.category)}/{sketch.id}.json
             </p>
 
             <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">

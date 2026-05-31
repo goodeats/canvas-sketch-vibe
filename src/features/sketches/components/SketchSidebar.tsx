@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
-import type { SketchDocument } from '@shared/sketch';
-import { isSeededSketchId } from '@shared/sketch';
+import type { SketchListItem } from '@shared/sketch';
+import { isExampleSketch } from '@shared/sketch';
 import { TabbedSidebar, TabbedSidebarPanel } from '@/components/layout/TabbedSidebar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -8,7 +8,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { SketchSidebarItem } from './SketchSidebarItem';
 
 interface SketchSidebarProps {
-  sketches: SketchDocument[];
+  sketches: SketchListItem[];
   selectedSketchId?: string;
   isLoading: boolean;
   onCreateNew: () => void;
@@ -23,7 +23,7 @@ function SketchList({
   emptyMessage,
   emptyAction
 }: {
-  sketches: SketchDocument[];
+  sketches: SketchListItem[];
   selectedSketchId?: string;
   emptyMessage: string;
   emptyAction?: ReactNode;
@@ -59,10 +59,10 @@ export function SketchSidebar({
   onCreateNew
 }: SketchSidebarProps) {
   const { starterSketches, userSketches } = useMemo(() => {
-    const starter: SketchDocument[] = [];
-    const user: SketchDocument[] = [];
+    const starter: SketchListItem[] = [];
+    const user: SketchListItem[] = [];
     for (const sketch of sketches) {
-      if (isSeededSketchId(sketch.id)) {
+      if (isExampleSketch(sketch)) {
         starter.push(sketch);
       } else {
         user.push(sketch);

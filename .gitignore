@@ -3,6 +3,9 @@ dist
 .DS_Store
 *.log
 
+# Local sketch files (user-created)
+sketches/my/
+
 .playwright-mcp
 playwright-report/
 test-results/

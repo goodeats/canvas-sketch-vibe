@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { NavigateFunction } from 'react-router-dom';
-import type { SketchDocument, SketchDraft } from '@shared/sketch';
+import type { SketchDocument, SketchDraft, SketchListItem } from '@shared/sketch';
 import {
   buildDraftFromSketch,
   buildPreviewSketch,
@@ -9,11 +9,11 @@ import {
 } from '../model/sketchDraft';
 
 interface UseSketchDraftOptions {
-  selectedSketch: SketchDocument | null;
+  selectedSketch: SketchListItem | null;
   sketchId?: string;
   pathname: string;
   isLoading: boolean;
-  sketches: SketchDocument[];
+  sketches: SketchListItem[];
   sketchCount: number;
   navigate: NavigateFunction;
 }

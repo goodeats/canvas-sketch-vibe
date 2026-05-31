@@ -1,6 +1,6 @@
 /**
- * Sketch files shipped with the repo. Used by the client to group the sidebar:
- * starter sketches vs sketches created (or duplicated) by the user.
+ * Bundled example sketches live under sketches/examples/.
+ * User-created sketches live under sketches/my/ (gitignored).
  * When adding a new bundled example, append its id here.
  */
 export const SEEDED_SKETCH_IDS = [

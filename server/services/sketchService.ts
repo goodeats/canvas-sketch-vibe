@@ -9,6 +9,7 @@ import {
 } from '../../shared/sketch.js';
 import type {
   SketchDocument,
+  SketchListItem
 } from '../../shared/sketch.js';
 import { NotFoundError, ValidationError } from '../errors.js';
 import { fileSketchRepository } from '../repositories/fileSketchRepository.js';
@@ -35,15 +36,15 @@ async function getUniqueSketchId(name: string, excludeId?: string): Promise<stri
 }
 
 export const sketchService = {
-  listSketches() {
+  listSketches(): Promise<SketchListItem[]> {
     return fileSketchRepository.listSketches();
   },
 
-  getSketch(id: string) {
+  getSketch(id: string): Promise<SketchListItem | null> {
     return fileSketchRepository.getSketch(id);
   },
 
-  async createSketch(rawInput: unknown): Promise<SketchDocument> {
+  async createSketch(rawInput: unknown): Promise<SketchListItem> {
     let input;
     try {
       input = parseCreateSketchInput(rawInput);
@@ -68,11 +69,10 @@ export const sketchService = {
       params: mergeSketchParams(input.type, input.params)
     };
 
-    await fileSketchRepository.writeSketch(sketch);
-    return sketch;
+    return fileSketchRepository.writeSketch(sketch, 'user');
   },
 
-  async updateSketch(id: string, rawInput: unknown): Promise<SketchDocument> {
+  async updateSketch(id: string, rawInput: unknown): Promise<SketchListItem> {
     let input;
     try {
       input = parseUpdateSketchInput(rawInput);
@@ -98,11 +98,10 @@ export const sketchService = {
       params: mergeSketchParams(input.type, input.params)
     };
 
-    await fileSketchRepository.writeSketch(nextSketch);
-    return nextSketch;
+    return fileSketchRepository.writeSketch(nextSketch, existing.category);
   },
 
-  async renameSketch(id: string, rawInput: unknown): Promise<SketchDocument> {
+  async renameSketch(id: string, rawInput: unknown): Promise<SketchListItem> {
     let input;
     try {
       input = parseRenameSketchInput(rawInput);
@@ -125,14 +124,14 @@ export const sketchService = {
       updatedAt: new Date().toISOString()
     };
 
-    await fileSketchRepository.writeSketch(renamed);
-    if (renamed.id !== existing.id) {
+    const saved = await fileSketchRepository.writeSketch(renamed, existing.category);
+    if (saved.id !== existing.id) {
       await fileSketchRepository.deleteSketchFile(existing.id);
     }
-    return renamed;
+    return saved;
   },
 
-  async duplicateSketch(id: string, rawInput: unknown): Promise<SketchDocument> {
+  async duplicateSketch(id: string, rawInput: unknown): Promise<SketchListItem> {
     let input;
     try {
       input = parseDuplicateSketchInput(rawInput);
@@ -157,8 +156,7 @@ export const sketchService = {
       updatedAt: now
     };
 
-    await fileSketchRepository.writeSketch(duplicate);
-    return duplicate;
+    return fileSketchRepository.writeSketch(duplicate, 'user');
   },
 
   async deleteSketch(id: string): Promise<void> {

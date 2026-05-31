@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { SketchDocument } from '@shared/sketch';
+import type { SketchListItem } from '@shared/sketch';
 import { fetchSketches } from '../api/sketchClient';
 import { sketchQueryKeys } from '../api/queryKeys';
 
@@ -9,8 +9,8 @@ function getErrorMessage(error: unknown, fallback: string): string {
 }
 
 interface UseSketchListResult {
-  sketches: SketchDocument[];
-  selectedSketch: SketchDocument | null;
+  sketches: SketchListItem[];
+  selectedSketch: SketchListItem | null;
   isLoading: boolean;
   error: string | null;
   refetchSketches: () => Promise<unknown>;

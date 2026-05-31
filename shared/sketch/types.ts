@@ -8,6 +8,7 @@ export type SizeBasis = keyof typeof sizeBases;
 export type RotateBasis = keyof typeof rotateBases;
 export type SketchType = keyof typeof sketchTypes;
 export type SketchEditorMode = 'form' | 'script';
+export type SketchCategory = 'example' | 'user';
 
 export interface SketchParams {
   canvasWidth: number;
