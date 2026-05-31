@@ -1,5 +1,7 @@
 import { DEFAULT_CANVAS_DIMENSIONS } from './constants.js';
-import type { SketchDraft, SketchParams, SketchType } from './types.js';
+import type { FillBasis, SketchDraft, SketchParams, SketchType } from './types.js';
+
+export const DEFAULT_FILL_BASIS: FillBasis = 'paletteLoop';
 
 export const AUTO_SKETCH_NAME_PATTERN = /^Sketch (\d{4}-\d{2}-\d{2}) #(\d+)$/;
 
@@ -71,6 +73,7 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
       fillLightIntensity: 0.9,
       driftSpeed: 0,
       palette: ['#f25f5c', '#ffe066', '#70c1b3', '#247ba0', '#b5179e'],
+      fillBasis: DEFAULT_FILL_BASIS,
       backgroundTop: '#2c1d53',
       backgroundBottom: '#120f1c',
       accentColor: '#ffd6a5',
@@ -100,6 +103,7 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
       fillLightIntensity: 1.35,
       driftSpeed: 0.0012,
       palette: ['#ff006e', '#ffbe0b', '#3a86ff', '#8338ec', '#fb5607'],
+      fillBasis: DEFAULT_FILL_BASIS,
       backgroundTop: '#3d1458',
       backgroundBottom: '#15091c',
       accentColor: '#ffe066',
@@ -129,6 +133,7 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
       fillLightIntensity: 0.7,
       driftSpeed: 0,
       palette: ['#111111', '#f94144', '#f8961e', '#f9c74f', '#90be6d', '#577590'],
+      fillBasis: DEFAULT_FILL_BASIS,
       backgroundTop: '#f3efe2',
       backgroundBottom: '#d9d1c2',
       accentColor: '#ffffff',
@@ -157,6 +162,7 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
     fillLightIntensity: 1.5,
     driftSpeed: 0.0008,
     palette: ['#f72585', '#b5179e', '#7209b7', '#4cc9f0', '#ffd166', '#fb8500'],
+    fillBasis: DEFAULT_FILL_BASIS,
     backgroundTop: '#31235f',
     backgroundBottom: '#120f1c',
     accentColor: '#ffd166',

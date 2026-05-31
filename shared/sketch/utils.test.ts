@@ -12,6 +12,7 @@ test('mergeSketchParams fills canvas dimensions for legacy sketches', () => {
   assert.equal(merged.canvasWidth, DEFAULT_CANVAS_WIDTH);
   assert.equal(merged.canvasHeight, DEFAULT_CANVAS_HEIGHT);
   assert.equal(merged.triangleCount, 10);
+  assert.equal(merged.fillBasis, 'paletteLoop');
 });
 
 test('parsePersistedSketchDocument merges canvas dimensions from sketch type defaults', () => {

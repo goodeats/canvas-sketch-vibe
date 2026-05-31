@@ -1,17 +1,22 @@
 import type { ComponentProps } from 'react';
 import { Controller, useFormContext } from 'react-hook-form';
-import type { SketchDraft, SketchParams } from '@shared/sketch';
+import { fillBases } from '@shared/sketch';
+import type { FillBasis, SketchDraft, SketchParams } from '@shared/sketch';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select';
 
 type NumericParamKey = {
   [K in keyof SketchParams]: SketchParams[K] extends number ? K : never;
 }[keyof SketchParams];
 
-type ColorParamKey = {
-  [K in keyof SketchParams]: SketchParams[K] extends string ? K : never;
-}[keyof SketchParams];
+type ColorParamKey = 'backgroundTop' | 'backgroundBottom' | 'accentColor' | 'fillColor';
 
 interface NumberParamFieldProps {
   name: NumericParamKey;
@@ -83,30 +88,36 @@ export function ColorParamField({ name, label, compact = false }: ColorParamFiel
   );
 }
 
-export function PaletteParamField() {
+export function FillBasisParamField({ compact = false }: { compact?: boolean }) {
   const { control } = useFormContext<SketchDraft>();
 
   return (
     <Controller
-      name="params.palette"
+      name="params.fillBasis"
       control={control}
       render={({ field }) => (
-        <div className="grid gap-2">
-          <Label htmlFor="param-palette">Palette</Label>
-          <Textarea
-            id="param-palette"
-            rows={3}
-            value={Array.isArray(field.value) ? field.value.join(', ') : ''}
-            onChange={(event) =>
-              field.onChange(
-                event.target.value
-                  .split(',')
-                  .map((entry) => entry.trim())
-                  .filter(Boolean)
-              )
-            }
-          />
-          <p className="text-xs text-muted-foreground">Separate colors with commas.</p>
+        <div className={compact ? 'flex min-w-0 flex-1 items-center gap-1.5' : 'grid gap-2'}>
+          <Label
+            htmlFor="param-fill-basis"
+            className={compact ? 'shrink-0 text-xs text-muted-foreground' : undefined}
+          >
+            Basis
+          </Label>
+          <Select
+            value={field.value}
+            onValueChange={(value) => field.onChange(value as FillBasis)}
+          >
+            <SelectTrigger id="param-fill-basis" className={compact ? 'h-8 min-w-0 flex-1' : 'w-full'}>
+              <SelectValue placeholder="Fill basis" />
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.entries(fillBases) as [FillBasis, string][]).map(([value, label]) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       )}
     />

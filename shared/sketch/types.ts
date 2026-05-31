@@ -1,6 +1,7 @@
-import type { placementModes, sketchTypes } from './constants.js';
+import type { fillBases, placementModes, sketchTypes } from './constants.js';
 
 export type PlacementMode = keyof typeof placementModes;
+export type FillBasis = keyof typeof fillBases;
 export type SketchType = keyof typeof sketchTypes;
 export type SketchEditorMode = 'form' | 'script';
 
@@ -22,6 +23,7 @@ export interface SketchParams {
   fillLightIntensity: number;
   driftSpeed: number;
   palette: string[];
+  fillBasis: FillBasis;
   backgroundTop: string;
   backgroundBottom: string;
   accentColor: string;

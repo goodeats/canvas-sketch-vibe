@@ -1,5 +1,6 @@
 import { placementModes, sketchTypes } from './constants.js';
 import { getDefaultSketchParams } from './defaults.js';
+import { isFillBasis } from './fillColor.js';
 import type { PlacementMode, SketchDocument, SketchEditorMode, SketchParams, SketchType } from './types.js';
 
 export function mergeSketchParams(type: SketchType, incoming?: Partial<SketchParams>): SketchParams {
@@ -16,6 +17,7 @@ export function mergeSketchParams(type: SketchType, incoming?: Partial<SketchPar
     palette: Array.isArray(incoming.palette) && incoming.palette.length > 0
       ? incoming.palette.map((value: string) => String(value))
       : defaults.palette,
+    fillBasis: isFillBasis(incoming.fillBasis) ? incoming.fillBasis : defaults.fillBasis,
     placementMode: isPlacementMode(placementMode) ? placementMode : defaults.placementMode
   };
 }

@@ -10,12 +10,19 @@ import {
   SelectValue
 } from '@/components/ui/select';
 import { DesignPanelStack, InspectorPanel, InspectorPanelPopover } from './InspectorPanel';
-import { ColorParamField, NumberParamField, PaletteParamField } from './paramFields';
+import { PalettePanel } from './PalettePanel';
+import {
+  ColorParamField,
+  FillBasisParamField,
+  NumberParamField
+} from './paramFields';
 
 export function DesignPanels() {
   const { control, watch } = useFormContext<SketchDraft>();
   const sketchType = watch('type');
+  const fillBasis = watch('params.fillBasis');
   const isLayered = sketchTypes[sketchType]?.layered ?? false;
+  const showDefinedFillColor = fillBasis === 'defined';
 
   return (
     <DesignPanelStack>
@@ -104,10 +111,15 @@ export function DesignPanels() {
         />
       </InspectorPanel>
 
+      <PalettePanel />
+
       <InspectorPanel
         title="Fill"
         popover={(
           <InspectorPanelPopover title="Fill">
+            {showDefinedFillColor ? (
+              <ColorParamField name="fillColor" label="Defined color" />
+            ) : null}
             <NumberParamField
               name="opacityMin"
               label="Opacity min"
@@ -118,11 +130,10 @@ export function DesignPanels() {
               label="Opacity max"
               inputProps={{ type: 'number', step: '0.01', min: 0, max: 1 }}
             />
-            <PaletteParamField />
           </InspectorPanelPopover>
         )}
       >
-        <ColorParamField name="fillColor" label="Fill" compact />
+        <FillBasisParamField compact />
       </InspectorPanel>
 
       <InspectorPanel

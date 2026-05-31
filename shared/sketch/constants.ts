@@ -13,6 +13,16 @@ export const placementModes = {
   bands: 'Bands'
 } as const;
 
+/** How each triangle resolves its fill color (ported from pppaaattt fill basis). */
+export const fillBases = {
+  defined: 'Defined color',
+  random: 'Random',
+  paletteSelected: 'Palette first',
+  paletteRandom: 'Palette random',
+  paletteLoop: 'Palette loop',
+  paletteLoopReverse: 'Palette loop reverse'
+} as const;
+
 export const sketchTypes = {
   triangleField: {
     label: 'Triangle Field',

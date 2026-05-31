@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { placementModes, sketchTypes } from './constants.js';
+import { fillBases, placementModes, sketchTypes } from './constants.js';
 import { buildDefaultScript } from './defaults.js';
 import { mergeSketchParams, normalizeSketchId } from './utils.js';
 import type {
@@ -17,6 +17,7 @@ import type {
 } from './types.js';
 
 const placementModeValues = Object.keys(placementModes) as [SketchParams['placementMode'], ...SketchParams['placementMode'][]];
+const fillBasisValues = Object.keys(fillBases) as [SketchParams['fillBasis'], ...SketchParams['fillBasis'][]];
 const sketchTypeValues = Object.keys(sketchTypes) as [SketchType, ...SketchType[]];
 const sketchEditorModeValues = ['form', 'script'] as [SketchEditorMode, ...SketchEditorMode[]];
 
@@ -27,6 +28,7 @@ const nonNegativeNumberSchema = finiteNumberSchema.min(0);
 const opacityNumberSchema = finiteNumberSchema.min(0).max(1);
 
 export const placementModeSchema = z.enum(placementModeValues);
+export const fillBasisSchema = z.enum(fillBasisValues);
 export const sketchTypeSchema = z.enum(sketchTypeValues);
 export const sketchEditorModeSchema = z.enum(sketchEditorModeValues);
 
@@ -50,6 +52,7 @@ export const sketchParamsSchema = z.object({
   fillLightIntensity: nonNegativeNumberSchema,
   driftSpeed: finiteNumberSchema,
   palette: z.array(colorSchema).min(1, 'Palette requires at least one color.'),
+  fillBasis: fillBasisSchema,
   backgroundTop: colorSchema,
   backgroundBottom: colorSchema,
   accentColor: colorSchema,
