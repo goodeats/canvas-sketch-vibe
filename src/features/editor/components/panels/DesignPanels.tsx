@@ -1,0 +1,197 @@
+import { Controller, useFormContext } from 'react-hook-form';
+import { placementModes, sketchTypes } from '@shared/sketch';
+import type { PlacementMode, SketchDraft } from '@shared/sketch';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select';
+import { DesignPanelStack, InspectorPanel, InspectorPanelPopover } from './InspectorPanel';
+import { ColorParamField, NumberParamField, PaletteParamField } from './paramFields';
+
+export function DesignPanels() {
+  const { control, watch } = useFormContext<SketchDraft>();
+  const sketchType = watch('type');
+  const isLayered = sketchTypes[sketchType]?.layered ?? false;
+
+  return (
+    <DesignPanelStack>
+      <InspectorPanel title="Frame">
+        <NumberParamField
+          name="canvasWidth"
+          label="W"
+          compact
+          inputProps={{ type: 'number', min: 100, step: 1 }}
+        />
+        <NumberParamField
+          name="canvasHeight"
+          label="H"
+          compact
+          inputProps={{ type: 'number', min: 100, step: 1 }}
+        />
+      </InspectorPanel>
+
+      <InspectorPanel
+        title="Layout"
+        popover={(
+          <InspectorPanelPopover title="Layout">
+            <Controller
+              name="params.placementMode"
+              control={control}
+              render={({ field }) => (
+                <div className="grid gap-2">
+                  <Label htmlFor="placement-mode">Placement</Label>
+                  <Select
+                    value={field.value}
+                    onValueChange={(value) => field.onChange(value as PlacementMode)}
+                  >
+                    <SelectTrigger id="placement-mode" className="w-full">
+                      <SelectValue placeholder="Select placement mode" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.entries(placementModes).map(([mode, label]) => (
+                        <SelectItem key={mode} value={mode}>
+                          {label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+            />
+            <NumberParamField
+              name="bandCount"
+              label="Band count"
+              inputProps={{ type: 'number', min: 1 }}
+            />
+          </InspectorPanelPopover>
+        )}
+      >
+        <NumberParamField
+          name="triangleCount"
+          label="Count"
+          compact
+          inputProps={{ type: 'number', min: 1 }}
+        />
+      </InspectorPanel>
+
+      <InspectorPanel
+        title="Size"
+        popover={(
+          <InspectorPanelPopover title="Size">
+            <NumberParamField
+              name="spread"
+              label="Spread"
+              inputProps={{ type: 'number', step: '0.01', min: 0.1 }}
+            />
+          </InspectorPanelPopover>
+        )}
+      >
+        <NumberParamField
+          name="sizeMin"
+          label="Min"
+          compact
+          inputProps={{ type: 'number', min: 1 }}
+        />
+        <NumberParamField
+          name="sizeMax"
+          label="Max"
+          compact
+          inputProps={{ type: 'number', min: 1 }}
+        />
+      </InspectorPanel>
+
+      <InspectorPanel
+        title="Fill"
+        popover={(
+          <InspectorPanelPopover title="Fill">
+            <NumberParamField
+              name="opacityMin"
+              label="Opacity min"
+              inputProps={{ type: 'number', step: '0.01', min: 0, max: 1 }}
+            />
+            <NumberParamField
+              name="opacityMax"
+              label="Opacity max"
+              inputProps={{ type: 'number', step: '0.01', min: 0, max: 1 }}
+            />
+            <PaletteParamField />
+          </InspectorPanelPopover>
+        )}
+      >
+        <ColorParamField name="fillColor" label="Fill" compact />
+      </InspectorPanel>
+
+      <InspectorPanel
+        title="Rotate"
+        popover={(
+          <InspectorPanelPopover title="Rotate">
+            <NumberParamField
+              name="tiltRange"
+              label="Tilt range"
+              inputProps={{ type: 'number', min: 0 }}
+            />
+            <NumberParamField name="depthMin" label="Depth min" inputProps={{ type: 'number' }} />
+            <NumberParamField name="depthMax" label="Depth max" inputProps={{ type: 'number' }} />
+          </InspectorPanelPopover>
+        )}
+      >
+        <NumberParamField
+          name="rotationRange"
+          label="Range"
+          compact
+          inputProps={{ type: 'number', min: 0 }}
+        />
+      </InspectorPanel>
+
+      <InspectorPanel
+        title="Background"
+        popover={(
+          <InspectorPanelPopover title="Background">
+            <ColorParamField name="accentColor" label="Accent" />
+            {isLayered ? (
+              <>
+                <NumberParamField
+                  name="driftSpeed"
+                  label="Drift speed"
+                  inputProps={{ type: 'number', step: '0.0001' }}
+                />
+                <NumberParamField
+                  name="ambientLight"
+                  label="Ambient light"
+                  inputProps={{ type: 'number', step: '0.1', min: 0 }}
+                />
+                <NumberParamField
+                  name="keyLightIntensity"
+                  label="Key light"
+                  inputProps={{ type: 'number', step: '0.1', min: 0 }}
+                />
+                <NumberParamField
+                  name="fillLightIntensity"
+                  label="Fill light"
+                  inputProps={{ type: 'number', step: '0.1', min: 0 }}
+                />
+                <NumberParamField
+                  name="fogNear"
+                  label="Fog near"
+                  inputProps={{ type: 'number', min: 0 }}
+                />
+                <NumberParamField
+                  name="fogFar"
+                  label="Fog far"
+                  inputProps={{ type: 'number', min: 0 }}
+                />
+              </>
+            ) : null}
+          </InspectorPanelPopover>
+        )}
+      >
+        <ColorParamField name="backgroundTop" label="Top" compact />
+        <ColorParamField name="backgroundBottom" label="Bottom" compact />
+      </InspectorPanel>
+    </DesignPanelStack>
+  );
+}

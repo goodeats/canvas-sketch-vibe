@@ -1,0 +1,59 @@
+import type { ReactNode } from 'react';
+import { SettingsIcon } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  Popover,
+  PopoverContent,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger
+} from '@/components/ui/popover';
+
+interface InspectorPanelProps {
+  title: string;
+  children: ReactNode;
+  popover?: ReactNode;
+}
+
+export function InspectorPanel({ title, children, popover }: InspectorPanelProps) {
+  return (
+    <div className="border-b border-border/50 last:border-b-0">
+      <div className="flex h-9 items-center gap-2 px-3">
+        <span className="min-w-0 flex-1 truncate text-sm font-medium">{title}</span>
+        {popover}
+      </div>
+      <div className="flex flex-wrap items-center gap-2 px-3 pb-2.5">{children}</div>
+    </div>
+  );
+}
+
+interface InspectorPanelPopoverProps {
+  title: string;
+  children: ReactNode;
+}
+
+export function InspectorPanelPopover({ title, children }: InspectorPanelPopoverProps) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={`${title} settings`}>
+          <SettingsIcon />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-72">
+        <PopoverHeader>
+          <PopoverTitle>{title}</PopoverTitle>
+        </PopoverHeader>
+        <div className="space-y-3">{children}</div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+export function DesignPanelStack({ children }: { children: ReactNode }) {
+  return (
+    <div className="overflow-hidden rounded-xl border border-border/70 bg-card/95">
+      {children}
+    </div>
+  );
+}
