@@ -1,5 +1,6 @@
+/** 9:16 — IG Story / vertical phone frame (sharp at 1080×1920). */
 export const DEFAULT_CANVAS_WIDTH = 1080;
-export const DEFAULT_CANVAS_HEIGHT = 1080;
+export const DEFAULT_CANVAS_HEIGHT = 1920;
 
 export const DEFAULT_CANVAS_DIMENSIONS = {
   canvasWidth: DEFAULT_CANVAS_WIDTH,

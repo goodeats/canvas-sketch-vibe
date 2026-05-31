@@ -85,6 +85,7 @@ When making non-trivial changes, ask: **what else should move with this?**
 | New sketch type | `shared/sketch/constants.ts`, schemas, defaults, renderer, sample JSON, user-guide |
 | API route/shape | `server/routes/`, Zod schemas, `sketchClient.ts`, [api.md](api.md) |
 | Preview behavior | `docs/user-guide.md`, e2e in `e2e/` if stable |
+| Inspector / design controls from pppaaattt | `.cursor/skills/port-pppaaattt-design-controls/SKILL.md` |
 | Architecture shift | [architecture.md](architecture.md), README stack section |
 | Repeated agent mistakes | Relevant `.cursor/skills/*/SKILL.md` |
 
