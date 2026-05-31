@@ -28,10 +28,10 @@ export function DesignPanels() {
   const { control, watch } = useFormContext<SketchDraft>();
   const layerParamsPath = useLayerParamsPath();
   const sketchType = watch('type');
-  const layers = watch('layers');
+  const layers = watch('layers') ?? [];
   const activeLayerId = watch('activeLayerId');
   const activeIndex = resolveActiveLayerIndex({ layers, activeLayerId });
-  const layerParams = watch(`layers.${activeIndex}.params`);
+  const layerParams = watch(`layers.${activeIndex}.params`) ?? watch('params');
   const fillBasis = layerParams.fillBasis;
   const sizeFormat = layerParams.sizeFormat;
   const rotateBasis = layerParams.rotateBasis;

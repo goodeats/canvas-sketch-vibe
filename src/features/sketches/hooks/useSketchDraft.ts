@@ -36,6 +36,9 @@ export function useSketchDraft({
   navigate
 }: UseSketchDraftOptions): UseSketchDraftResult {
   const [draft, setDraft] = useState<SketchDraft>(() => createEmptyDraft(sketchCount));
+  const selectedSketchSyncKey = selectedSketch
+    ? `${selectedSketch.id}:${selectedSketch.updatedAt}`
+    : null;
 
   useEffect(() => {
     if (selectedSketch) {
@@ -46,7 +49,7 @@ export function useSketchDraft({
     if (!sketchId && pathname === '/new') {
       setDraft(createEmptyDraft(sketchCount));
     }
-  }, [pathname, selectedSketch, sketchCount, sketchId]);
+  }, [pathname, selectedSketchSyncKey, sketchCount, sketchId]);
 
   useEffect(() => {
     if (!isLoading && !sketchId && pathname === '/' && sketches.length > 0) {
@@ -54,9 +57,11 @@ export function useSketchDraft({
     }
   }, [isLoading, navigate, pathname, sketchId, sketches]);
 
+  const serializedDraft = useMemo(() => JSON.stringify(draft), [draft]);
+
   const previewSketch = useMemo(
     () => buildPreviewSketch(draft, selectedSketch),
-    [draft, selectedSketch]
+    [serializedDraft, selectedSketchSyncKey]
   );
 
   const resetDraft = useCallback(() => {

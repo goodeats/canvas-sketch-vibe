@@ -1,5 +1,5 @@
-import { useEffect, useMemo } from 'react';
-import { FormProvider, useForm, useWatch } from 'react-hook-form';
+import { useEffect, useMemo, useRef } from 'react';
+import { FormProvider, useForm } from 'react-hook-form';
 import type { Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { sketchDraftSchema, sketchTypes } from '@shared/sketch';
@@ -47,11 +47,8 @@ export function SketchEditor({
     mode: 'onChange'
   });
 
-  const watchedDraft = useWatch({
-    control: form.control
-  });
-
   const serializedDraft = useMemo(() => JSON.stringify(draft), [draft]);
+  const syncedSerializedDraft = useRef(serializedDraft);
   const displayName = form.watch('name') || 'Untitled Sketch';
   const editorMode = form.watch('editorMode');
   const sketchType = form.watch('type');
@@ -62,17 +59,30 @@ export function SketchEditor({
     (isPersistedSketch && !form.formState.isValid);
 
   useEffect(() => {
-    const currentValues = form.getValues();
-    if (JSON.stringify(currentValues) !== serializedDraft) {
-      form.reset(draft);
+    if (serializedDraft === syncedSerializedDraft.current) {
+      return;
     }
+
+    form.reset(draft);
+    syncedSerializedDraft.current = serializedDraft;
   }, [draft, form, serializedDraft]);
 
   useEffect(() => {
-    if (watchedDraft) {
-      onDraftChange(watchedDraft as SketchDraft);
-    }
-  }, [onDraftChange, watchedDraft]);
+    const unsubscribe = form.subscribe({
+      formState: { values: true },
+      callback: ({ values }) => {
+        const nextSerialized = JSON.stringify(values);
+        if (nextSerialized === syncedSerializedDraft.current) {
+          return;
+        }
+
+        syncedSerializedDraft.current = nextSerialized;
+        onDraftChange(values as SketchDraft);
+      }
+    });
+
+    return unsubscribe;
+  }, [form, onDraftChange]);
 
   return (
     <FormProvider {...form}>

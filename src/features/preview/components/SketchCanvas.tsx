@@ -10,6 +10,7 @@ interface SketchCanvasProps {
 
 export function SketchCanvas({ sketch }: SketchCanvasProps) {
   const frameRef = useRef<HTMLDivElement | null>(null);
+  const sketchSnapshot = useMemo(() => JSON.stringify(sketch), [sketch]);
   const resolution = useMemo(() => {
     try {
       return {
@@ -22,7 +23,7 @@ export function SketchCanvas({ sketch }: SketchCanvasProps) {
         error: error instanceof Error ? error.message : 'Script preview failed.'
       };
     }
-  }, [sketch]);
+  }, [sketch, sketchSnapshot]);
 
   useEffect(() => {
     if (!frameRef.current || resolution.error) {
@@ -30,7 +31,7 @@ export function SketchCanvas({ sketch }: SketchCanvasProps) {
     }
 
     return mountSketch(frameRef.current, sketch);
-  }, [resolution.error, sketch]);
+  }, [resolution.error, sketch, sketchSnapshot]);
 
   const backgroundStyle = useMemo<CSSProperties>(() => ({
     background: `radial-gradient(circle at top, ${resolution.sketch.params.backgroundTop} 0%, transparent 42%), linear-gradient(180deg, ${resolution.sketch.params.backgroundTop} 0%, ${resolution.sketch.params.backgroundBottom} 100%)`

@@ -6,40 +6,71 @@ import { Button } from '@/components/ui/button';
 import { InspectorPanel } from './InspectorPanel';
 
 export function LayersPanel() {
-  const { control, watch, setValue, getValues } = useFormContext<SketchDraft>();
-  const layers = watch('layers');
+  const { control, watch, getValues, reset } = useFormContext<SketchDraft>();
+  const layers = watch('layers') ?? [];
   const activeLayerId = watch('activeLayerId');
   const sketchType = watch('type');
-  const activeIndex = resolveActiveLayerIndex({ layers, activeLayerId });
 
-  const selectLayer = (layerId: string) => {
-    const index = layers.findIndex((layer) => layer.id === layerId);
+  const selectLayer = (layerId: string, layerList = getValues('layers') ?? []) => {
+    const index = layerList.findIndex((layer) => layer.id === layerId);
     if (index < 0) {
       return;
     }
 
-    setValue('activeLayerId', layerId, { shouldDirty: true });
-    setValue('params', layers[index].params, { shouldDirty: true });
+    reset(
+      {
+        ...getValues(),
+        activeLayerId: layerId,
+        params: layerList[index].params
+      },
+      { keepDirty: true }
+    );
   };
 
   const addLayer = () => {
-    const activeParams = layers[activeIndex]?.params ?? getValues('params');
-    const nextLayer = createSketchLayer(`Layer ${layers.length + 1}`, sketchType, activeParams);
-    setValue('layers', [...layers, nextLayer], { shouldDirty: true });
-    selectLayer(nextLayer.id);
+    const currentValues = getValues();
+    const currentLayers = currentValues.layers ?? [];
+    const currentActiveIndex = resolveActiveLayerIndex({
+      layers: currentLayers,
+      activeLayerId: currentValues.activeLayerId
+    });
+    const activeParams = currentLayers[currentActiveIndex]?.params ?? currentValues.params;
+    const nextLayer = createSketchLayer(`Layer ${currentLayers.length + 1}`, sketchType, activeParams);
+    const nextLayers = [...currentLayers, nextLayer];
+
+    reset(
+      {
+        ...currentValues,
+        layers: nextLayers,
+        activeLayerId: nextLayer.id,
+        params: nextLayer.params
+      },
+      { keepDirty: true }
+    );
   };
 
   const removeLayer = (layerId: string) => {
-    if (layers.length <= 1) {
+    const currentValues = getValues();
+    const currentLayers = currentValues.layers ?? [];
+    if (currentLayers.length <= 1) {
       return;
     }
 
-    const nextLayers = layers.filter((layer) => layer.id !== layerId);
-    setValue('layers', nextLayers, { shouldDirty: true });
+    const nextLayers = currentLayers.filter((layer) => layer.id !== layerId);
+    const nextActiveLayerId = layerId === currentValues.activeLayerId
+      ? nextLayers[0].id
+      : currentValues.activeLayerId;
+    const nextActiveIndex = nextLayers.findIndex((layer) => layer.id === nextActiveLayerId);
 
-    if (layerId === activeLayerId) {
-      selectLayer(nextLayers[0].id);
-    }
+    reset(
+      {
+        ...currentValues,
+        layers: nextLayers,
+        activeLayerId: nextActiveLayerId,
+        params: nextLayers[nextActiveIndex]?.params ?? currentValues.params
+      },
+      { keepDirty: true }
+    );
   };
 
   return (

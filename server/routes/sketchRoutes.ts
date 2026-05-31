@@ -5,8 +5,14 @@ import { sketchService } from '../services/sketchService.js';
 export const sketchRoutes = Router();
 
 sketchRoutes.get('/sketches', async (_request, response) => {
-  const sketches = await sketchService.listSketches();
-  response.json(sketches);
+  try {
+    const sketches = await sketchService.listSketches();
+    response.json(sketches);
+  } catch (error) {
+    response.status(getErrorStatus(error, 500)).json({
+      message: getErrorMessage(error, 'Could not list sketches.')
+    });
+  }
 });
 
 sketchRoutes.get('/sketches/:id', async (request, response) => {
