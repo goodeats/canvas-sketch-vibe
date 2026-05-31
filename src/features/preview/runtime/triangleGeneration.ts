@@ -22,10 +22,10 @@ export function createTriangleGeometry(size: number): THREE.BufferGeometry {
     0,
     radius,
     0,
-    radius * (Math.sqrt(3) / 2),
+    -radius * (Math.sqrt(3) / 2),
     -radius / 2,
     0,
-    -radius * (Math.sqrt(3) / 2),
+    radius * (Math.sqrt(3) / 2),
     -radius / 2,
     0
   ]);

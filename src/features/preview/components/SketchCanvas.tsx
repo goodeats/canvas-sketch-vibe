@@ -41,7 +41,7 @@ export function SketchCanvas({ sketch }: SketchCanvasProps) {
   return (
     <div className="relative flex h-full w-full items-center justify-center overflow-hidden">
       <div
-        className="relative max-h-full max-w-full overflow-hidden"
+        className="relative h-full max-h-full w-full max-w-full overflow-hidden"
         data-sketch-frame
         ref={frameRef}
         style={{

@@ -110,6 +110,10 @@ export function mountSketch(container: HTMLElement, inputSketch: SketchDocument)
       mesh.rotation.set(triangle.rotationX, triangle.rotationY, triangle.rotationZ);
       group.add(mesh);
     });
+
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
+    renderer.domElement.style.display = 'block';
   };
 
   const render = () => {
