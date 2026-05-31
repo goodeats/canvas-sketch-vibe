@@ -1,21 +1,13 @@
 import * as THREE from 'three';
-import {
-  createSeededRandom,
-  resolveSizeRangeInPixels,
-  resolveTriangleCount,
-  resolveTriangleSeed,
-  resolveVisibleLayers,
-  sketchTypes
-} from '@shared/sketch';
-import type { ScriptTriangleSpec, SketchDocument } from '@shared/sketch';
+import { sketchTypes } from '@shared/sketch';
+import type { SketchDocument } from '@shared/sketch';
 import { resolveSketch } from '../model/resolveSketch';
 import {
-  buildGeneratedTriangle,
   createStrokeTriangleGeometry,
   createTriangleGeometry,
-  randomRange,
   resolveTriangleSize
 } from './triangleGeneration';
+import { resolveTriangleSpecs } from './resolveTriangleSpecs';
 
 type Cleanup = () => void;
 
@@ -91,45 +83,7 @@ export function mountSketch(container: HTMLElement, inputSketch: SketchDocument)
   let frameId = 0;
 
   const { canvasWidth, canvasHeight } = sketch.params;
-  const triangleSpecs: ScriptTriangleSpec[] = triangles ?? (() => {
-    const layers = resolveVisibleLayers(sketch);
-    let triangleIndex = 0;
-
-    return layers.flatMap((layer) => {
-      const layerParams = {
-        ...sketch.params,
-        ...layer.params,
-        canvasWidth,
-        canvasHeight,
-        backgroundTop: sketch.params.backgroundTop,
-        backgroundBottom: sketch.params.backgroundBottom,
-        accentColor: sketch.params.accentColor,
-        fillColor: sketch.params.fillColor,
-        ambientLight: sketch.params.ambientLight,
-        keyLightIntensity: sketch.params.keyLightIntensity,
-        fillLightIntensity: sketch.params.fillLightIntensity,
-        fogNear: sketch.params.fogNear,
-        fogFar: sketch.params.fogFar,
-        driftSpeed: sketch.params.driftSpeed
-      };
-
-      return Array.from({ length: resolveTriangleCount(layerParams) }, () => {
-        const random = createSeededRandom(
-          resolveTriangleSeed(sketch.id, layer.id, triangleIndex)
-        );
-        const depth = randomRange(layerParams.depthMin, layerParams.depthMax, random);
-        const depthScale = sketchTypes[sketch.type].layered
-          ? THREE.MathUtils.mapLinear(depth, layerParams.depthMin, layerParams.depthMax, 0.7, 1.25)
-          : 1;
-        const { min: sizeMinPx, max: sizeMaxPx } = resolveSizeRangeInPixels(layerParams);
-        const baseSize = randomRange(sizeMinPx, sizeMaxPx, random) * depthScale;
-        const size = baseSize * randomRange(0.75, 1.35, random);
-        const triangle = buildGeneratedTriangle(size, triangleIndex, layerParams, random);
-        triangleIndex += 1;
-        return triangle;
-      });
-    });
-  })();
+  const triangleSpecs = triangles ?? resolveTriangleSpecs(sketch);
 
   const rebuild = () => {
     const containerWidth = container.clientWidth;

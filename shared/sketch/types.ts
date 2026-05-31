@@ -15,6 +15,17 @@ export type SketchType = keyof typeof sketchTypes;
 export type SketchEditorMode = 'form' | 'script';
 export type SketchCategory = 'example' | 'user';
 
+export type LayerParamGroup =
+  | 'layout'
+  | 'palette'
+  | 'size'
+  | 'fill'
+  | 'stroke'
+  | 'line'
+  | 'rotate';
+
+export type LayerOverrides = Record<LayerParamGroup, boolean>;
+
 export interface SketchParams {
   canvasWidth: number;
   canvasHeight: number;
@@ -61,7 +72,9 @@ export interface SketchLayer {
   id: string;
   name: string;
   visible: boolean;
-  params: SketchParams;
+  /** When true for a group, layer.params replaces sketch.params for that group. */
+  overrides?: LayerOverrides;
+  params: Partial<SketchParams>;
 }
 
 export interface ScriptTriangleSpec {

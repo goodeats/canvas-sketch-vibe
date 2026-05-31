@@ -23,22 +23,25 @@ export function RotateEntriesEditor({
     <Controller
       name={`${paramsPrefix}.rotations`}
       control={control}
-      render={({ field }) => (
+      render={({ field }) => {
+        const rotations = field.value ?? [];
+
+        return (
         <div className={cn('flex w-full flex-col gap-2', compact ? 'pt-0.5' : undefined)}>
           <div className="flex flex-wrap gap-1">
-            {field.value.map((entry, index) => (
+            {rotations.map((entry, index) => (
               <RotationEntryChip
                 key={`${index}-${formatRotationEntry(entry)}`}
                 entry={entry}
                 onChange={(next) => {
-                  const rotations = [...field.value];
-                  rotations[index] = next;
-                  field.onChange(rotations);
+                  const nextRotations = [...rotations];
+                  nextRotations[index] = next;
+                  field.onChange(nextRotations);
                 }}
                 onRemove={() => {
-                  field.onChange(field.value.filter((_, itemIndex) => itemIndex !== itemIndex));
+                  field.onChange(rotations.filter((_, itemIndex) => itemIndex !== index));
                 }}
-                removable={field.value.length > 1}
+                removable={rotations.length > 1}
               />
             ))}
           </div>
@@ -52,7 +55,7 @@ export function RotateEntriesEditor({
                 size="sm"
                 className="h-7 min-w-7 px-1.5 font-mono text-[11px]"
                 aria-label={`Add ${direction} rotation`}
-                onClick={() => field.onChange([...field.value, direction])}
+                onClick={() => field.onChange([...rotations, direction])}
               >
                 {direction}
               </Button>
@@ -62,14 +65,15 @@ export function RotateEntriesEditor({
               variant="outline"
               size="sm"
               className="h-7 px-2 text-xs"
-              onClick={() => field.onChange([...field.value, 0])}
+              onClick={() => field.onChange([...rotations, 0])}
             >
               <PlusIcon data-icon="inline-start" />
               Add °
             </Button>
           </div>
         </div>
-      )}
+        );
+      }}
     />
   );
 }

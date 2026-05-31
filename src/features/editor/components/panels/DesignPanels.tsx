@@ -1,6 +1,6 @@
 import { Controller, useFormContext } from 'react-hook-form';
-import { isArrayRotateBasis, placementModes, resolveActiveLayerIndex, sketchTypes } from '@shared/sketch';
-import type { PlacementMode, SketchDraft } from '@shared/sketch';
+import { isArrayRotateBasis, placementModes, sketchTypes } from '@shared/sketch';
+import type { PlacementMode, SketchDraft, SketchListItem } from '@shared/sketch';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -10,10 +10,15 @@ import {
   SelectValue
 } from '@/components/ui/select';
 import { DesignPanelStack, InspectorPanel, InspectorPanelPopover } from './InspectorPanel';
+import { FrameExportPopover } from './FrameExportPopover';
+import { LayerOverrideToggle } from './LayerOverrideToggle';
 import { LayersPanel } from './LayersPanel';
 import { PalettePanel } from './PalettePanel';
 import { RotateEntriesEditor } from './RotationsPanel';
-import { useLayerParamsPath } from './useLayerParamsPath';
+import {
+  useLayerGroupParamsPrefix,
+  useResolvedActiveLayerParams
+} from './useLayerGroupParamsPrefix';
 import {
   ColorParamField,
   FillBasisParamField,
@@ -28,14 +33,21 @@ import {
   StrokeBasisParamField
 } from './paramFields';
 
-export function DesignPanels() {
+interface DesignPanelsProps {
+  selectedSketch: SketchListItem | null;
+}
+
+export function DesignPanels({ selectedSketch }: DesignPanelsProps) {
   const { control, watch } = useFormContext<SketchDraft>();
-  const layerParamsPath = useLayerParamsPath();
+  const layoutParamsPath = useLayerGroupParamsPrefix('layout');
+  const sizeParamsPath = useLayerGroupParamsPrefix('size');
+  const paletteParamsPath = useLayerGroupParamsPrefix('palette');
+  const fillParamsPath = useLayerGroupParamsPrefix('fill');
+  const strokeParamsPath = useLayerGroupParamsPrefix('stroke');
+  const lineParamsPath = useLayerGroupParamsPrefix('line');
+  const rotateParamsPath = useLayerGroupParamsPrefix('rotate');
+  const layerParams = useResolvedActiveLayerParams();
   const sketchType = watch('type');
-  const layers = watch('layers') ?? [];
-  const activeLayerId = watch('activeLayerId');
-  const activeIndex = resolveActiveLayerIndex({ layers, activeLayerId });
-  const layerParams = watch(`layers.${activeIndex}.params`) ?? watch('params');
   const fillBasis = layerParams.fillBasis;
   const strokeBasis = layerParams.strokeBasis;
   const sizeFormat = layerParams.sizeFormat;
@@ -58,38 +70,42 @@ export function DesignPanels() {
     <DesignPanelStack>
       <LayersPanel />
 
-      <InspectorPanel title="Frame">
+      <InspectorPanel
+        title="Frame"
+        popover={<FrameExportPopover selectedSketch={selectedSketch} />}
+      >
         <NumberParamField
           name="canvasWidth"
           label="W"
           compact
-          inputProps={{ type: 'number', min: 100, step: 1 }}
+          inputProps={{ type: 'number', min: 100, step: 1, 'aria-label': 'Width' }}
         />
         <NumberParamField
           name="canvasHeight"
           label="H"
           compact
-          inputProps={{ type: 'number', min: 100, step: 1 }}
+          inputProps={{ type: 'number', min: 100, step: 1, 'aria-label': 'Height' }}
         />
       </InspectorPanel>
 
       <InspectorPanel
         title="Layout"
+        inheritToggle={<LayerOverrideToggle group="layout" />}
         popover={(
           <InspectorPanelPopover title="Layout">
-            <LayoutStyleParamField paramsPrefix={layerParamsPath} />
+            <LayoutStyleParamField paramsPrefix={layoutParamsPath} />
             {isGridLayout ? (
               <>
                 <NumberParamField
                   name="layoutRows"
                   label="Rows"
-                  paramsPrefix={layerParamsPath}
+                  paramsPrefix={layoutParamsPath}
                   inputProps={{ type: 'number', min: 1 }}
                 />
                 <NumberParamField
                   name="layoutColumns"
                   label="Columns"
-                  paramsPrefix={layerParamsPath}
+                  paramsPrefix={layoutParamsPath}
                   inputProps={{ type: 'number', min: 1 }}
                 />
               </>
@@ -97,12 +113,12 @@ export function DesignPanels() {
               <NumberParamField
                 name="triangleCount"
                 label="Count"
-                paramsPrefix={layerParamsPath}
+                paramsPrefix={layoutParamsPath}
                 inputProps={{ type: 'number', min: 1 }}
               />
             )}
             <Controller
-              name={`${layerParamsPath}.placementMode`}
+              name={`${layoutParamsPath}.placementMode`}
               control={control}
               render={({ field }) => (
                 <div className="grid gap-2">
@@ -128,7 +144,7 @@ export function DesignPanels() {
             <NumberParamField
               name="bandCount"
               label="Band count"
-              paramsPrefix={layerParamsPath}
+              paramsPrefix={layoutParamsPath}
               inputProps={{ type: 'number', min: 1 }}
             />
           </InspectorPanelPopover>
@@ -140,14 +156,14 @@ export function DesignPanels() {
               name="layoutRows"
               label="Rows"
               compact
-              paramsPrefix={layerParamsPath}
+              paramsPrefix={layoutParamsPath}
               inputProps={{ type: 'number', min: 1 }}
             />
             <NumberParamField
               name="layoutColumns"
               label="Cols"
               compact
-              paramsPrefix={layerParamsPath}
+              paramsPrefix={layoutParamsPath}
               inputProps={{ type: 'number', min: 1 }}
             />
           </>
@@ -156,7 +172,7 @@ export function DesignPanels() {
             name="triangleCount"
             label="Count"
             compact
-            paramsPrefix={layerParamsPath}
+            paramsPrefix={layoutParamsPath}
             inputProps={{ type: 'number', min: 1 }}
           />
         )}
@@ -164,14 +180,15 @@ export function DesignPanels() {
 
       <InspectorPanel
         title="Size"
+        inheritToggle={<LayerOverrideToggle group="size" />}
         popover={(
           <InspectorPanelPopover title="Size">
-            <SizeFormatParamField paramsPrefix={layerParamsPath} />
-            <SizeBasisParamField paramsPrefix={layerParamsPath} />
+            <SizeFormatParamField paramsPrefix={sizeParamsPath} />
+            <SizeBasisParamField paramsPrefix={sizeParamsPath} />
             <NumberParamField
               name="spread"
               label="Spread"
-              paramsPrefix={layerParamsPath}
+              paramsPrefix={sizeParamsPath}
               inputProps={{ type: 'number', step: '0.01', min: 0.1 }}
             />
           </InspectorPanelPopover>
@@ -183,7 +200,7 @@ export function DesignPanels() {
               name="sizeMin"
               label={`Min (${sizeUnit})`}
               compact
-              paramsPrefix={layerParamsPath}
+              paramsPrefix={sizeParamsPath}
               min={0.01}
               max={100}
               step={0.1}
@@ -192,7 +209,7 @@ export function DesignPanels() {
               name="sizeMax"
               label={`Max (${sizeUnit})`}
               compact
-              paramsPrefix={layerParamsPath}
+              paramsPrefix={sizeParamsPath}
               min={0.01}
               max={100}
               step={0.1}
@@ -204,66 +221,69 @@ export function DesignPanels() {
               name="sizeMin"
               label={`Min (${sizeUnit})`}
               compact
-              paramsPrefix={layerParamsPath}
+              paramsPrefix={sizeParamsPath}
               inputProps={{ type: 'number', min: 1, step: 1 }}
             />
             <NumberParamField
               name="sizeMax"
               label={`Max (${sizeUnit})`}
               compact
-              paramsPrefix={layerParamsPath}
+              paramsPrefix={sizeParamsPath}
               inputProps={{ type: 'number', min: 1, step: 1 }}
             />
           </>
         )}
       </InspectorPanel>
 
-      <PalettePanel paramsPrefix={layerParamsPath} />
+      <PalettePanel paramsPrefix={paletteParamsPath} inheritToggle={<LayerOverrideToggle group="palette" />} />
 
       <InspectorPanel
         title="Fill"
+        inheritToggle={<LayerOverrideToggle group="fill" />}
         popover={(
           <InspectorPanelPopover title="Fill">
             {showDefinedFillColor ? (
-              <ColorParamField name="fillColor" label="Defined color" paramsPrefix={layerParamsPath} />
+              <ColorParamField name="fillColor" label="Defined color" paramsPrefix={fillParamsPath} />
             ) : null}
             <NumberParamField
               name="opacityMin"
               label="Opacity min"
-              paramsPrefix={layerParamsPath}
+              paramsPrefix={fillParamsPath}
               inputProps={{ type: 'number', step: '0.01', min: 0, max: 1 }}
             />
             <NumberParamField
               name="opacityMax"
               label="Opacity max"
-              paramsPrefix={layerParamsPath}
+              paramsPrefix={fillParamsPath}
               inputProps={{ type: 'number', step: '0.01', min: 0, max: 1 }}
             />
           </InspectorPanelPopover>
         )}
       >
-        <FillBasisParamField compact paramsPrefix={layerParamsPath} />
+        <FillBasisParamField compact paramsPrefix={fillParamsPath} />
       </InspectorPanel>
 
       <InspectorPanel
         title="Stroke"
+        inheritToggle={<LayerOverrideToggle group="stroke" />}
         popover={(
           <InspectorPanelPopover title="Stroke">
             {showDefinedStrokeColor ? (
-              <ColorParamField name="strokeColor" label="Defined color" paramsPrefix={layerParamsPath} />
+              <ColorParamField name="strokeColor" label="Defined color" paramsPrefix={strokeParamsPath} />
             ) : null}
           </InspectorPanelPopover>
         )}
       >
-        <StrokeBasisParamField compact paramsPrefix={layerParamsPath} />
+        <StrokeBasisParamField compact paramsPrefix={strokeParamsPath} />
       </InspectorPanel>
 
       <InspectorPanel
         title="Line"
+        inheritToggle={<LayerOverrideToggle group="line" />}
         popover={(
           <InspectorPanelPopover title="Line">
-            <LineFormatParamField paramsPrefix={layerParamsPath} />
-            <LineBasisParamField paramsPrefix={layerParamsPath} />
+            <LineFormatParamField paramsPrefix={lineParamsPath} />
+            <LineBasisParamField paramsPrefix={lineParamsPath} />
             <p className="text-xs text-muted-foreground">
               Set width to 0 to hide outlines. Width is a percent of the chosen basis length.
             </p>
@@ -276,7 +296,7 @@ export function DesignPanels() {
               name="lineWidth"
               label={`Width (${lineUnit})`}
               compact
-              paramsPrefix={layerParamsPath}
+              paramsPrefix={lineParamsPath}
               min={0}
               max={100}
               step={0.1}
@@ -287,7 +307,7 @@ export function DesignPanels() {
             name="lineWidth"
             label={`Width (${lineUnit})`}
             compact
-            paramsPrefix={layerParamsPath}
+            paramsPrefix={lineParamsPath}
             inputProps={{ type: 'number', min: 0, step: 1 }}
           />
         )}
@@ -295,14 +315,15 @@ export function DesignPanels() {
 
       <InspectorPanel
         title="Rotate"
+        inheritToggle={<LayerOverrideToggle group="rotate" />}
         popover={(
           <InspectorPanelPopover title="Rotate">
-            <RotateBasisParamField paramsPrefix={layerParamsPath} />
+            <RotateBasisParamField paramsPrefix={rotateParamsPath} />
             {showDefinedRotation ? (
               <NumberParamField
                 name="rotationValue"
                 label="Degrees"
-                paramsPrefix={layerParamsPath}
+                paramsPrefix={rotateParamsPath}
                 inputProps={{ type: 'number', step: 1 }}
               />
             ) : null}
@@ -310,34 +331,34 @@ export function DesignPanels() {
               <NumberParamField
                 name="rotationRange"
                 label="Random range"
-                paramsPrefix={layerParamsPath}
+                paramsPrefix={rotateParamsPath}
                 inputProps={{ type: 'number', min: 0 }}
               />
             ) : null}
-            {showRotationsList ? <RotateEntriesEditor paramsPrefix={layerParamsPath} /> : null}
+            {showRotationsList ? <RotateEntriesEditor paramsPrefix={rotateParamsPath} /> : null}
             <NumberParamField
               name="tiltRange"
               label="3D tilt max (°)"
-              paramsPrefix={layerParamsPath}
+              paramsPrefix={rotateParamsPath}
               inputProps={{ type: 'number', min: 0, step: 1 }}
             />
             <p className="text-xs text-muted-foreground">
               Random X/Y tilt in 3D space. Use 0 for flat, equilateral triangles.
             </p>
-            <NumberParamField name="depthMin" label="Depth min" paramsPrefix={layerParamsPath} inputProps={{ type: 'number' }} />
-            <NumberParamField name="depthMax" label="Depth max" paramsPrefix={layerParamsPath} inputProps={{ type: 'number' }} />
+            <NumberParamField name="depthMin" label="Depth min" paramsPrefix={rotateParamsPath} inputProps={{ type: 'number' }} />
+            <NumberParamField name="depthMax" label="Depth max" paramsPrefix={rotateParamsPath} inputProps={{ type: 'number' }} />
           </InspectorPanelPopover>
         )}
       >
         <div className="flex w-full min-w-0 flex-col gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <RotateBasisParamField compact paramsPrefix={layerParamsPath} />
+            <RotateBasisParamField compact paramsPrefix={rotateParamsPath} />
             {showDefinedRotation ? (
               <NumberParamField
                 name="rotationValue"
                 label="°"
                 compact
-                paramsPrefix={layerParamsPath}
+                paramsPrefix={rotateParamsPath}
                 inputProps={{ type: 'number', step: 1 }}
               />
             ) : null}
@@ -346,12 +367,12 @@ export function DesignPanels() {
                 name="rotationRange"
                 label="Max°"
                 compact
-                paramsPrefix={layerParamsPath}
+                paramsPrefix={rotateParamsPath}
                 inputProps={{ type: 'number', min: 0, step: 1 }}
               />
             ) : null}
           </div>
-          {showRotationsList ? <RotateEntriesEditor compact paramsPrefix={layerParamsPath} /> : null}
+          {showRotationsList ? <RotateEntriesEditor compact paramsPrefix={rotateParamsPath} /> : null}
         </div>
       </InspectorPanel>
 

@@ -5,6 +5,7 @@ export * from './defaults.js';
 export * from './fillColor.js';
 export * from './layout.js';
 export * from './layers.js';
+export * from './layerOverrides.js';
 export * from './rotate.js';
 export * from './size.js';
 export * from './triangle.js';

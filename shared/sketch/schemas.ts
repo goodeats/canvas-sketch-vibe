@@ -16,7 +16,8 @@ import type {
   SketchParams,
   SketchScriptResult,
   SketchType,
-  UpdateSketchInput
+  UpdateSketchInput,
+  LayerOverrides
 } from './types.js';
 
 const placementModeValues = Object.keys(placementModes) as [SketchParams['placementMode'], ...SketchParams['placementMode'][]];
@@ -101,11 +102,22 @@ export const sketchParamsSchema = z.object({
 
 export const partialSketchParamsSchema = sketchParamsSchema.partial();
 
+export const layerOverridesSchema = z.object({
+  layout: z.boolean(),
+  palette: z.boolean(),
+  size: z.boolean(),
+  fill: z.boolean(),
+  stroke: z.boolean(),
+  line: z.boolean(),
+  rotate: z.boolean()
+}) satisfies z.ZodType<LayerOverrides>;
+
 export const sketchLayerSchema = z.object({
   id: z.string().trim().min(1),
   name: z.string().trim().min(1),
   visible: z.boolean(),
-  params: sketchParamsSchema
+  overrides: layerOverridesSchema.optional(),
+  params: partialSketchParamsSchema
 }) satisfies z.ZodType<SketchLayer>;
 
 export const scriptTriangleSpecSchema = z.object({
@@ -188,6 +200,7 @@ const persistedSketchLayerSchema = z.object({
   id: z.string().trim().min(1),
   name: z.string().trim().min(1),
   visible: z.boolean(),
+  overrides: layerOverridesSchema.optional(),
   params: partialSketchParamsSchema
 });
 

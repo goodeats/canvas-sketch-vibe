@@ -1,8 +1,7 @@
 import {
   buildSketchDraft,
   getDefaultSketchParams,
-  normalizeSketchLayers,
-  resolveActiveLayerIndex
+  normalizeSketchLayers
 } from '@shared/sketch';
 import type {
   CreateSketchInput,
@@ -41,8 +40,6 @@ export function buildDraftFromSketch(sketch: SketchDocument): SketchDraft {
 }
 
 export function buildPreviewSketch(draft: SketchDraft, selectedSketch: SketchListItem | null): SketchDocument {
-  const activeIndex = resolveActiveLayerIndex(draft);
-  const activeParams = draft.layers[activeIndex]?.params ?? draft.params;
   const base = selectedSketch
     ? (() => {
         const { category: _category, ...sketch } = selectedSketch;
@@ -57,21 +54,7 @@ export function buildPreviewSketch(draft: SketchDraft, selectedSketch: SketchLis
   return {
     ...base,
     ...draft,
-    params: {
-      ...activeParams,
-      canvasWidth: draft.params.canvasWidth,
-      canvasHeight: draft.params.canvasHeight,
-      backgroundTop: draft.params.backgroundTop,
-      backgroundBottom: draft.params.backgroundBottom,
-      accentColor: draft.params.accentColor,
-      fillColor: draft.params.fillColor,
-      ambientLight: draft.params.ambientLight,
-      keyLightIntensity: draft.params.keyLightIntensity,
-      fillLightIntensity: draft.params.fillLightIntensity,
-      fogNear: draft.params.fogNear,
-      fogFar: draft.params.fogFar,
-      driftSpeed: draft.params.driftSpeed
-    },
+    params: draft.params,
     layers: draft.layers,
     activeLayerId: draft.activeLayerId
   };
@@ -89,30 +72,13 @@ export function toCreateSketchInput(draft: SketchDraft): CreateSketchInput {
 }
 
 export function toUpdateSketchInput(draft: SketchDraft): UpdateSketchInput {
-  const activeIndex = resolveActiveLayerIndex(draft);
-  const activeParams = draft.layers[activeIndex]?.params ?? draft.params;
-
   return {
     name: draft.name,
     description: draft.description,
     type: draft.type,
     editorMode: draft.editorMode,
     script: draft.script,
-    params: {
-      ...activeParams,
-      canvasWidth: draft.params.canvasWidth,
-      canvasHeight: draft.params.canvasHeight,
-      backgroundTop: draft.params.backgroundTop,
-      backgroundBottom: draft.params.backgroundBottom,
-      accentColor: draft.params.accentColor,
-      fillColor: draft.params.fillColor,
-      ambientLight: draft.params.ambientLight,
-      keyLightIntensity: draft.params.keyLightIntensity,
-      fillLightIntensity: draft.params.fillLightIntensity,
-      fogNear: draft.params.fogNear,
-      fogFar: draft.params.fogFar,
-      driftSpeed: draft.params.driftSpeed
-    },
+    params: draft.params,
     layers: draft.layers,
     activeLayerId: draft.activeLayerId
   };

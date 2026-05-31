@@ -1,20 +1,46 @@
+import {
+  createDefaultLayerOverrides,
+  deriveLayerOverrides,
+  stripNonOverriddenParams
+} from './layerOverrides.js';
 import { mergeSketchParams } from './utils.js';
-import type { SketchDocument, SketchDraft, SketchLayer, SketchParams, SketchType } from './types.js';
+import type { LayerOverrides, SketchDocument, SketchDraft, SketchLayer, SketchParams, SketchType } from './types.js';
+
+export { resolveLayerParams, deriveLayerOverrides } from './layerOverrides.js';
 
 export function createLayerId(): string {
   return `layer-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
+export interface CreateSketchLayerOptions {
+  params?: Partial<SketchParams>;
+  overrides?: LayerOverrides;
+}
+
 export function createSketchLayer(
   name: string,
-  type: SketchType,
-  params?: Partial<SketchParams>
+  _type: SketchType,
+  options: CreateSketchLayerOptions = {}
 ): SketchLayer {
+  const overrides = options.overrides ?? createDefaultLayerOverrides(false);
+  const params = stripNonOverriddenParams(options.params ?? {}, overrides);
+
   return {
     id: createLayerId(),
     name,
     visible: true,
-    params: mergeSketchParams(type, params)
+    overrides,
+    params
+  };
+}
+
+function normalizeSketchLayer(type: SketchType, sketchParams: SketchParams, layer: SketchLayer): SketchLayer {
+  const derived = deriveLayerOverrides(type, sketchParams, layer);
+
+  return {
+    ...layer,
+    overrides: derived.overrides,
+    params: derived.params
   };
 }
 
@@ -25,31 +51,32 @@ export function normalizeSketchLayers(
   layers?: SketchLayer[],
   activeLayerId?: string
 ): Pick<SketchDraft, 'layers' | 'activeLayerId' | 'params'> {
+  const masterParams = mergeSketchParams(type, params);
+
   if (layers && layers.length > 0) {
-    const normalizedLayers = layers.map((layer) => ({
-      ...layer,
-      params: mergeSketchParams(type, { ...params, ...layer.params })
-    }));
+    const normalizedLayers = layers.map((layer) =>
+      normalizeSketchLayer(type, masterParams, layer)
+    );
     const activeLayer =
       normalizedLayers.find((layer) => layer.id === activeLayerId) ?? normalizedLayers[0];
 
     return {
       layers: normalizedLayers,
       activeLayerId: activeLayer.id,
-      params: activeLayer.params
+      params: masterParams
     };
   }
 
-  const layer = createSketchLayer('Layer 1', type, params);
+  const layer = createSketchLayer('Layer 1', type);
   return {
     layers: [layer],
     activeLayerId: layer.id,
-    params: layer.params
+    params: masterParams
   };
 }
 
 export function resolveVisibleLayers(sketch: Pick<SketchDocument, 'layers' | 'params' | 'type'>): SketchLayer[] {
-  const { layers, params, type } = sketch;
+  const { layers } = sketch;
 
   if (layers && layers.length > 0) {
     return layers.filter((layer) => layer.visible);
@@ -60,7 +87,8 @@ export function resolveVisibleLayers(sketch: Pick<SketchDocument, 'layers' | 'pa
       id: 'legacy-layer',
       name: 'Layer 1',
       visible: true,
-      params: mergeSketchParams(type, params)
+      overrides: createDefaultLayerOverrides(false),
+      params: {}
     }
   ];
 }
@@ -91,13 +119,7 @@ export function reorderSketchLayers(
 
 export function syncSharedCanvasParams(
   layers: SketchLayer[],
-  canvasParams: Pick<SketchParams, 'canvasWidth' | 'canvasHeight'>
+  _canvasParams: Pick<SketchParams, 'canvasWidth' | 'canvasHeight'>
 ): SketchLayer[] {
-  return layers.map((layer) => ({
-    ...layer,
-    params: {
-      ...layer.params,
-      ...canvasParams
-    }
-  }));
+  return layers;
 }

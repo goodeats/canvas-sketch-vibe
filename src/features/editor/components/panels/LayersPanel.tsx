@@ -1,6 +1,6 @@
 import { ChevronDownIcon, ChevronUpIcon, EyeIcon, EyeOffIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { Controller, useFormContext } from 'react-hook-form';
-import { createSketchLayer, reorderSketchLayers, resolveActiveLayerIndex } from '@shared/sketch';
+import { createSketchLayer, reorderSketchLayers } from '@shared/sketch';
 import type { SketchDraft } from '@shared/sketch';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,17 +12,11 @@ export function LayersPanel() {
   const activeLayerId = watch('activeLayerId');
   const sketchType = watch('type');
 
-  const selectLayer = (layerId: string, layerList = getValues('layers') ?? []) => {
-    const index = layerList.findIndex((layer) => layer.id === layerId);
-    if (index < 0) {
-      return;
-    }
-
+  const selectLayer = (layerId: string) => {
     reset(
       {
         ...getValues(),
-        activeLayerId: layerId,
-        params: layerList[index].params
+        activeLayerId: layerId
       },
       { keepDirty: true }
     );
@@ -31,20 +25,14 @@ export function LayersPanel() {
   const addLayer = () => {
     const currentValues = getValues();
     const currentLayers = currentValues.layers ?? [];
-    const currentActiveIndex = resolveActiveLayerIndex({
-      layers: currentLayers,
-      activeLayerId: currentValues.activeLayerId
-    });
-    const activeParams = currentLayers[currentActiveIndex]?.params ?? currentValues.params;
-    const nextLayer = createSketchLayer(`Layer ${currentLayers.length + 1}`, sketchType, activeParams);
+    const nextLayer = createSketchLayer(`Layer ${currentLayers.length + 1}`, sketchType);
     const nextLayers = [...currentLayers, nextLayer];
 
     reset(
       {
         ...currentValues,
         layers: nextLayers,
-        activeLayerId: nextLayer.id,
-        params: nextLayer.params
+        activeLayerId: nextLayer.id
       },
       { keepDirty: true }
     );
@@ -61,14 +49,12 @@ export function LayersPanel() {
     const nextActiveLayerId = layerId === currentValues.activeLayerId
       ? nextLayers[0].id
       : currentValues.activeLayerId;
-    const nextActiveIndex = nextLayers.findIndex((layer) => layer.id === nextActiveLayerId);
 
     reset(
       {
         ...currentValues,
         layers: nextLayers,
-        activeLayerId: nextActiveLayerId,
-        params: nextLayers[nextActiveIndex]?.params ?? currentValues.params
+        activeLayerId: nextActiveLayerId
       },
       { keepDirty: true }
     );

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getDefaultSketchParams } from './defaults.js';
+import { createDefaultLayerOverrides, resolveLayerParams } from './layerOverrides.js';
 import { createSketchLayer, normalizeSketchLayers, reorderSketchLayers, resolveVisibleLayers } from './layers.js';
 import { parsePersistedSketchDocument } from './schemas.js';
 
@@ -39,10 +40,13 @@ test('resolveVisibleLayers skips hidden layers', () => {
 
 test('resolveVisibleLayers preserves layer order for compositing', () => {
   const params = getDefaultSketchParams('triangleField');
-  const layer1 = createSketchLayer('Back', 'triangleField', params);
+  const layer1 = createSketchLayer('Back', 'triangleField');
   const layer2 = createSketchLayer('Front', 'triangleField', {
-    ...params,
-    triangleCount: 12
+    overrides: {
+      ...createDefaultLayerOverrides(false),
+      layout: true
+    },
+    params: { triangleCount: 12 }
   });
 
   const visible = resolveVisibleLayers({
@@ -55,11 +59,10 @@ test('resolveVisibleLayers preserves layer order for compositing', () => {
 });
 
 test('reorderSketchLayers swaps adjacent layers', () => {
-  const params = getDefaultSketchParams('triangleField');
   const layers = [
-    createSketchLayer('Layer 1', 'triangleField', params),
-    createSketchLayer('Layer 2', 'triangleField', params),
-    createSketchLayer('Layer 3', 'triangleField', params)
+    createSketchLayer('Layer 1', 'triangleField'),
+    createSketchLayer('Layer 2', 'triangleField'),
+    createSketchLayer('Layer 3', 'triangleField')
   ];
 
   const movedDown = reorderSketchLayers(layers, 0, 'down');
@@ -71,11 +74,17 @@ test('reorderSketchLayers swaps adjacent layers', () => {
 
 test('parsePersistedSketchDocument round-trips multi-layer sketches', () => {
   const params = getDefaultSketchParams('triangleField');
-  const layer1 = createSketchLayer('Background', 'triangleField', params);
+  const layer1 = createSketchLayer('Background', 'triangleField');
   const layer2 = createSketchLayer('Foreground', 'triangleField', {
-    ...params,
-    triangleCount: 24,
-    palette: ['#ffffff', '#000000']
+    overrides: {
+      ...createDefaultLayerOverrides(false),
+      layout: true,
+      palette: true
+    },
+    params: {
+      triangleCount: 24,
+      palette: ['#ffffff', '#000000']
+    }
   });
 
   const parsed = parsePersistedSketchDocument({
@@ -98,8 +107,10 @@ test('parsePersistedSketchDocument round-trips multi-layer sketches', () => {
 test('parsePersistedSketchDocument merges stroke and line defaults into saved layers', () => {
   const params = getDefaultSketchParams('triangleField');
   const layer = createSketchLayer('Layer 1', 'triangleField', {
-    ...params,
-    triangleCount: 12
+    overrides: createDefaultLayerOverrides(true),
+    params: {
+      triangleCount: 12
+    }
   });
   const { strokeBasis: _strokeBasis, strokeColor: _strokeColor, lineWidth: _lineWidth, lineFormat: _lineFormat, lineBasis: _lineBasis, ...legacyLayerParams } =
     layer.params;
@@ -113,7 +124,16 @@ test('parsePersistedSketchDocument merges stroke and line defaults into saved la
     activeLayerId: layer.id
   });
 
-  assert.equal(parsed.layers?.[0]?.params.strokeBasis, 'defined');
-  assert.equal(parsed.layers?.[0]?.params.lineWidth, 0);
+  assert.equal(parsed.layers?.[0]?.params.strokeBasis, undefined);
+  assert.equal(parsed.layers?.[0]?.overrides?.layout, true);
+  assert.equal(parsed.layers?.[0]?.overrides?.stroke, true);
+  assert.equal(
+    resolveLayerParams('triangleField', parsed.params, parsed.layers![0]).strokeBasis,
+    'defined'
+  );
+  assert.equal(
+    resolveLayerParams('triangleField', parsed.params, parsed.layers![0]).lineWidth,
+    0
+  );
   assert.equal(parsed.layers?.[0]?.params.triangleCount, 12);
 });

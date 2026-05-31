@@ -1,5 +1,6 @@
 import {
   buildDefaultScript,
+  createSketchLayer,
   getDefaultSketchParams
 } from '@shared/sketch';
 import type {
@@ -19,11 +20,16 @@ type StringParamKey = {
 }[keyof SketchParams];
 
 export function updateType(draft: SketchDraft, type: SketchType): SketchDraft {
+  const params = getDefaultSketchParams(type);
+  const layer = createSketchLayer('Layer 1', type);
+
   return {
     ...draft,
     type,
     script: buildDefaultScript(type),
-    params: getDefaultSketchParams(type)
+    params,
+    layers: [layer],
+    activeLayerId: layer.id
   };
 }
 
