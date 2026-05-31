@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 import { Controller, useFormContext } from 'react-hook-form';
-import { fillBases, rotateBases, sizeBases, sizeFormats } from '@shared/sketch';
-import type { FillBasis, RotateBasis, SizeBasis, SizeFormat, SketchDraft, SketchParams } from '@shared/sketch';
+import { fillBases, layoutStyles, rotateBases, sizeBases, sizeFormats } from '@shared/sketch';
+import type { FillBasis, LayoutStyle, RotateBasis, SizeBasis, SizeFormat, SketchDraft, SketchParams } from '@shared/sketch';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -220,6 +220,42 @@ export function RotateBasisParamField({ compact = false }: { compact?: boolean }
             </SelectTrigger>
             <SelectContent>
               {(Object.entries(rotateBases) as [RotateBasis, string][]).map(([value, label]) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+    />
+  );
+}
+
+export function LayoutStyleParamField({ compact = false }: { compact?: boolean }) {
+  const { control } = useFormContext<SketchDraft>();
+
+  return (
+    <Controller
+      name="params.layoutStyle"
+      control={control}
+      render={({ field }) => (
+        <div className={compact ? 'flex min-w-0 flex-1 items-center gap-1.5' : 'grid gap-2'}>
+          <Label
+            htmlFor="param-layout-style"
+            className={compact ? 'shrink-0 text-xs text-muted-foreground' : undefined}
+          >
+            Style
+          </Label>
+          <Select
+            value={field.value}
+            onValueChange={(value) => field.onChange(value as LayoutStyle)}
+          >
+            <SelectTrigger id="param-layout-style" className={compact ? 'h-8 min-w-0 flex-1' : 'w-full'}>
+              <SelectValue placeholder="Layout style" />
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.entries(layoutStyles) as [LayoutStyle, string][]).map(([value, label]) => (
                 <SelectItem key={value} value={value}>
                   {label}
                 </SelectItem>

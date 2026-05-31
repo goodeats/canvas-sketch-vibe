@@ -1,10 +1,11 @@
 import { DEFAULT_CANVAS_DIMENSIONS } from './constants.js';
-import type { FillBasis, SketchDraft, SketchParams, SketchType, SizeBasis, SizeFormat, RotateBasis } from './types.js';
+import type { FillBasis, LayoutStyle, SketchDraft, SketchParams, SketchType, SizeBasis, SizeFormat, RotateBasis } from './types.js';
 
 export const DEFAULT_FILL_BASIS: FillBasis = 'paletteLoop';
 export const DEFAULT_SIZE_FORMAT: SizeFormat = 'percent';
 export const DEFAULT_SIZE_BASIS: SizeBasis = 'canvasHeight';
 export const DEFAULT_ROTATE_BASIS: RotateBasis = 'random';
+export const DEFAULT_LAYOUT_STYLE: LayoutStyle = 'random';
 
 export const AUTO_SKETCH_NAME_PATTERN = /^Sketch (\d{4}-\d{2}-\d{2}) #(\d+)$/;
 
@@ -62,6 +63,9 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
     return {
       ...DEFAULT_CANVAS_DIMENSIONS,
       triangleCount: 72,
+      layoutStyle: DEFAULT_LAYOUT_STYLE,
+      layoutRows: 8,
+      layoutColumns: 9,
       sizeMin: 2,
       sizeMax: 5,
       sizeFormat: DEFAULT_SIZE_FORMAT,
@@ -96,6 +100,9 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
     return {
       ...DEFAULT_CANVAS_DIMENSIONS,
       triangleCount: 96,
+      layoutStyle: DEFAULT_LAYOUT_STYLE,
+      layoutRows: 8,
+      layoutColumns: 12,
       sizeMin: 1.5,
       sizeMax: 7,
       sizeFormat: DEFAULT_SIZE_FORMAT,
@@ -130,6 +137,9 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
     return {
       ...DEFAULT_CANVAS_DIMENSIONS,
       triangleCount: 78,
+      layoutStyle: DEFAULT_LAYOUT_STYLE,
+      layoutRows: 6,
+      layoutColumns: 13,
       sizeMin: 1.25,
       sizeMax: 5.5,
       sizeFormat: DEFAULT_SIZE_FORMAT,
@@ -163,6 +173,9 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
   return {
     ...DEFAULT_CANVAS_DIMENSIONS,
     triangleCount: 88,
+    layoutStyle: DEFAULT_LAYOUT_STYLE,
+    layoutRows: 8,
+    layoutColumns: 11,
     sizeMin: 1.25,
     sizeMax: 6.25,
     sizeFormat: DEFAULT_SIZE_FORMAT,

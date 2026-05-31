@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { resolveSizeRangeInPixels, sketchTypes } from '@shared/sketch';
+import { resolveSizeRangeInPixels, resolveTriangleCount, sketchTypes } from '@shared/sketch';
 import type { ScriptTriangleSpec, SketchDocument } from '@shared/sketch';
 import { resolveSketch } from '../model/resolveSketch';
 import {
@@ -60,7 +60,7 @@ export function mountSketch(container: HTMLElement, inputSketch: SketchDocument)
 
   const { canvasWidth, canvasHeight } = sketch.params;
   const triangleSpecs: ScriptTriangleSpec[] = triangles ?? Array.from(
-    { length: sketch.params.triangleCount },
+    { length: resolveTriangleCount(sketch.params) },
     (_value, index) => {
       const depth = randomRange(sketch.params.depthMin, sketch.params.depthMax);
       const depthScale = sketchTypes[sketch.type].layered

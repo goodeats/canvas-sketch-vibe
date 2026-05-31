@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { ScriptTriangleSpec, SketchParams } from '@shared/sketch';
-import { resolveTriangleFillColor, resolveTriangleRotationZ } from '@shared/sketch';
+import { resolveGridPosition, resolveTriangleFillColor, resolveTriangleRotationZ } from '@shared/sketch';
 
 /** Circumradius for an equilateral triangle with the given side length (pppaaattt model). */
 export function getEquilateralCircumradius(size: number): number {
@@ -50,7 +50,9 @@ export function buildGeneratedTriangle(
   let x = 0;
   let y = 0;
 
-  if (params.placementMode === 'burst') {
+  if (params.layoutStyle === 'grid') {
+    ({ x, y } = resolveGridPosition(index, params));
+  } else if (params.placementMode === 'burst') {
     const radius = Math.pow(Math.random(), 0.5) * Math.min(canvasWidth, canvasHeight) * 0.45 * params.spread;
     const angle = randomRange(0, Math.PI * 2);
     x = Math.cos(angle) * radius;

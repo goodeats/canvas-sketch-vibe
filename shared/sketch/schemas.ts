@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { fillBases, placementModes, rotateBases, sizeBases, sizeFormats, sketchTypes } from './constants.js';
+import { fillBases, layoutStyles, placementModes, rotateBases, sizeBases, sizeFormats, sketchTypes } from './constants.js';
 import { buildDefaultScript } from './defaults.js';
 import { mergeSketchParams, normalizeSketchId } from './utils.js';
 import type {
@@ -17,6 +17,7 @@ import type {
 } from './types.js';
 
 const placementModeValues = Object.keys(placementModes) as [SketchParams['placementMode'], ...SketchParams['placementMode'][]];
+const layoutStyleValues = Object.keys(layoutStyles) as [SketchParams['layoutStyle'], ...SketchParams['layoutStyle'][]];
 const fillBasisValues = Object.keys(fillBases) as [SketchParams['fillBasis'], ...SketchParams['fillBasis'][]];
 const sizeFormatValues = Object.keys(sizeFormats) as [SketchParams['sizeFormat'], ...SketchParams['sizeFormat'][]];
 const sizeBasisValues = Object.keys(sizeBases) as [SketchParams['sizeBasis'], ...SketchParams['sizeBasis'][]];
@@ -31,6 +32,7 @@ const nonNegativeNumberSchema = finiteNumberSchema.min(0);
 const opacityNumberSchema = finiteNumberSchema.min(0).max(1);
 
 export const placementModeSchema = z.enum(placementModeValues);
+export const layoutStyleSchema = z.enum(layoutStyleValues);
 export const fillBasisSchema = z.enum(fillBasisValues);
 export const sizeFormatSchema = z.enum(sizeFormatValues);
 export const sizeBasisSchema = z.enum(sizeBasisValues);
@@ -44,6 +46,9 @@ export const sketchParamsSchema = z.object({
   canvasWidth: canvasDimensionSchema,
   canvasHeight: canvasDimensionSchema,
   triangleCount: z.coerce.number().int().min(1),
+  layoutStyle: layoutStyleSchema,
+  layoutRows: z.coerce.number().int().min(1).max(3000),
+  layoutColumns: z.coerce.number().int().min(1).max(3000),
   sizeMin: positiveNumberSchema,
   sizeMax: positiveNumberSchema,
   sizeFormat: sizeFormatSchema,

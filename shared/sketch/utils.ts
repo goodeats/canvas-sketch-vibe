@@ -1,6 +1,7 @@
 import { placementModes, sketchTypes } from './constants.js';
 import { getDefaultSketchParams } from './defaults.js';
 import { isFillBasis } from './fillColor.js';
+import { isLayoutStyle } from './layout.js';
 import { isRotateBasis } from './rotate.js';
 import { isSizeBasis, isSizeFormat } from './size.js';
 import type { PlacementMode, SketchDocument, SketchEditorMode, SketchParams, SketchType } from './types.js';
@@ -14,6 +15,7 @@ export function mergeSketchParams(type: SketchType, incoming?: Partial<SketchPar
   const placementMode = incoming.placementMode;
   const legacySize = incoming.sizeFormat === undefined;
   const legacyRotate = incoming.rotateBasis === undefined;
+  const legacyLayout = incoming.layoutStyle === undefined;
 
   return {
     ...defaults,
@@ -37,6 +39,19 @@ export function mergeSketchParams(type: SketchType, incoming?: Partial<SketchPar
       typeof incoming.rotationValue === 'number' && Number.isFinite(incoming.rotationValue)
         ? incoming.rotationValue
         : defaults.rotationValue,
+    layoutStyle: isLayoutStyle(incoming.layoutStyle)
+      ? incoming.layoutStyle
+      : legacyLayout
+        ? 'random'
+        : defaults.layoutStyle,
+    layoutRows:
+      typeof incoming.layoutRows === 'number' && Number.isFinite(incoming.layoutRows)
+        ? incoming.layoutRows
+        : defaults.layoutRows,
+    layoutColumns:
+      typeof incoming.layoutColumns === 'number' && Number.isFinite(incoming.layoutColumns)
+        ? incoming.layoutColumns
+        : defaults.layoutColumns,
     placementMode: isPlacementMode(placementMode) ? placementMode : defaults.placementMode
   };
 }

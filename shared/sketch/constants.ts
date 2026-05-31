@@ -13,6 +13,12 @@ export const placementModes = {
   bands: 'Bands'
 } as const;
 
+/** How triangles are arranged on the canvas (pppaaattt layout style). */
+export const layoutStyles = {
+  random: 'Random',
+  grid: 'Grid'
+} as const;
+
 /** How each triangle resolves its fill color (ported from pppaaattt fill basis). */
 export const fillBases = {
   defined: 'Defined color',

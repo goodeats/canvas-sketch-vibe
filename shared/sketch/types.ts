@@ -1,6 +1,7 @@
-import type { fillBases, placementModes, rotateBases, sizeBases, sizeFormats, sketchTypes } from './constants.js';
+import type { fillBases, layoutStyles, placementModes, rotateBases, sizeBases, sizeFormats, sketchTypes } from './constants.js';
 
 export type PlacementMode = keyof typeof placementModes;
+export type LayoutStyle = keyof typeof layoutStyles;
 export type FillBasis = keyof typeof fillBases;
 export type SizeFormat = keyof typeof sizeFormats;
 export type SizeBasis = keyof typeof sizeBases;
@@ -12,6 +13,9 @@ export interface SketchParams {
   canvasWidth: number;
   canvasHeight: number;
   triangleCount: number;
+  layoutStyle: LayoutStyle;
+  layoutRows: number;
+  layoutColumns: number;
   sizeMin: number;
   sizeMax: number;
   sizeFormat: SizeFormat;

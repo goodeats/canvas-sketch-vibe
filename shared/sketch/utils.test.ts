@@ -42,6 +42,15 @@ test('mergeSketchParams keeps random rotate basis for legacy sketches', () => {
   assert.equal(merged.rotationRange, 180);
 });
 
+test('mergeSketchParams keeps random layout style for legacy sketches', () => {
+  const merged = mergeSketchParams('triangleField', {
+    triangleCount: 42
+  });
+
+  assert.equal(merged.layoutStyle, 'random');
+  assert.equal(merged.triangleCount, 42);
+});
+
 test('parsePersistedSketchDocument merges canvas dimensions from sketch type defaults', () => {
   const document = parsePersistedSketchDocument({
     id: 'legacy-sketch',

@@ -14,6 +14,7 @@ import { PalettePanel } from './PalettePanel';
 import {
   ColorParamField,
   FillBasisParamField,
+  LayoutStyleParamField,
   NumberParamField,
   RotateBasisParamField,
   SizeBasisParamField,
@@ -26,6 +27,8 @@ export function DesignPanels() {
   const fillBasis = watch('params.fillBasis');
   const sizeFormat = watch('params.sizeFormat');
   const rotateBasis = watch('params.rotateBasis');
+  const layoutStyle = watch('params.layoutStyle');
+  const isGridLayout = layoutStyle === 'grid';
   const isPercentSize = sizeFormat === 'percent';
   const sizeUnit = isPercentSize ? '%' : 'px';
   const isLayered = sketchTypes[sketchType]?.layered ?? false;
@@ -54,6 +57,27 @@ export function DesignPanels() {
         title="Layout"
         popover={(
           <InspectorPanelPopover title="Layout">
+            <LayoutStyleParamField />
+            {isGridLayout ? (
+              <>
+                <NumberParamField
+                  name="layoutRows"
+                  label="Rows"
+                  inputProps={{ type: 'number', min: 1 }}
+                />
+                <NumberParamField
+                  name="layoutColumns"
+                  label="Columns"
+                  inputProps={{ type: 'number', min: 1 }}
+                />
+              </>
+            ) : (
+              <NumberParamField
+                name="triangleCount"
+                label="Count"
+                inputProps={{ type: 'number', min: 1 }}
+              />
+            )}
             <Controller
               name="params.placementMode"
               control={control}
@@ -86,12 +110,29 @@ export function DesignPanels() {
           </InspectorPanelPopover>
         )}
       >
-        <NumberParamField
-          name="triangleCount"
-          label="Count"
-          compact
-          inputProps={{ type: 'number', min: 1 }}
-        />
+        {isGridLayout ? (
+          <>
+            <NumberParamField
+              name="layoutRows"
+              label="Rows"
+              compact
+              inputProps={{ type: 'number', min: 1 }}
+            />
+            <NumberParamField
+              name="layoutColumns"
+              label="Cols"
+              compact
+              inputProps={{ type: 'number', min: 1 }}
+            />
+          </>
+        ) : (
+          <NumberParamField
+            name="triangleCount"
+            label="Count"
+            compact
+            inputProps={{ type: 'number', min: 1 }}
+          />
+        )}
       </InspectorPanel>
 
       <InspectorPanel
