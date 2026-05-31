@@ -1,0 +1,190 @@
+import {
+  convertDistance,
+  getEquilateralCircumradius,
+  getEquilateralTriangleVertices,
+  mergeExportSettings,
+  resolveExportPixelSize,
+  type ResolvedExportSize,
+  type SketchDocument,
+  type SketchExportSettings
+} from '@shared/sketch';
+import type { ScriptTriangleSpec } from '@shared/sketch';
+import { resolveTriangleSpecs } from '../runtime/resolveTriangleSpecs';
+import { resolveTriangleSize } from '../runtime/triangleGeneration';
+
+interface ExportTransform {
+  offsetX: number;
+  offsetY: number;
+  scale: number;
+}
+
+function resolveExportTransform(
+  size: ResolvedExportSize,
+  frameWidth: number,
+  frameHeight: number
+): ExportTransform {
+  if (size.units === 'px' && size.bleed === 0) {
+    const scale = size.pixelWidth / frameWidth;
+    return {
+      offsetX: size.pixelWidth / 2,
+      offsetY: size.pixelHeight / 2,
+      scale
+    };
+  }
+
+  const trimWidthPx = convertDistance(size.trimWidth, size.units, 'px', size.pixelsPerInch);
+  const trimHeightPx = convertDistance(size.trimHeight, size.units, 'px', size.pixelsPerInch);
+  const bleedPx = convertDistance(size.bleed, size.units, 'px', size.pixelsPerInch);
+  const scale = Math.min(trimWidthPx / frameWidth, trimHeightPx / frameHeight);
+  const contentWidth = frameWidth * scale;
+  const contentHeight = frameHeight * scale;
+
+  return {
+    offsetX: bleedPx + (trimWidthPx - contentWidth) / 2 + contentWidth / 2,
+    offsetY: bleedPx + (trimHeightPx - contentHeight) / 2 + contentHeight / 2,
+    scale
+  };
+}
+
+function drawEquilateralTriangle(
+  context: CanvasRenderingContext2D,
+  sideLength: number,
+  fillStyle: string,
+  opacity: number
+): void {
+  const vertices = getEquilateralTriangleVertices(sideLength);
+  context.beginPath();
+  for (let i = 0; i < 3; i++) {
+    const x = vertices[i * 3];
+    const y = vertices[i * 3 + 1];
+    if (i === 0) {
+      context.moveTo(x, y);
+    } else {
+      context.lineTo(x, y);
+    }
+  }
+  context.closePath();
+  context.globalAlpha = opacity;
+  context.fillStyle = fillStyle;
+  context.fill();
+}
+
+function drawTriangle(
+  context: CanvasRenderingContext2D,
+  triangle: ScriptTriangleSpec
+): void {
+  const size = resolveTriangleSize(triangle);
+
+  context.save();
+  context.translate(triangle.x, triangle.y);
+  context.rotate(triangle.rotationZ);
+
+  if (triangle.strokeColor && triangle.lineWidth && triangle.lineWidth > 0) {
+    const outerRadius = getEquilateralCircumradius(size) + triangle.lineWidth;
+    const outerSize = outerRadius * Math.sqrt(3);
+    drawEquilateralTriangle(context, outerSize, triangle.strokeColor, triangle.opacity);
+  }
+
+  drawEquilateralTriangle(context, size, triangle.color, triangle.opacity);
+  context.restore();
+}
+
+function paintBackground(
+  context: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  top: string,
+  bottom: string
+): void {
+  const gradient = context.createLinearGradient(0, -height / 2, 0, height / 2);
+  gradient.addColorStop(0, top);
+  gradient.addColorStop(1, bottom);
+  context.fillStyle = gradient;
+  context.fillRect(-width / 2, -height / 2, width, height);
+}
+
+export function renderSketchToCanvas(
+  sketch: SketchDocument,
+  exportSettings?: Partial<SketchExportSettings>
+): HTMLCanvasElement {
+  const settings = mergeExportSettings(sketch.export ?? exportSettings);
+  const { canvasWidth, canvasHeight, backgroundTop, backgroundBottom } = sketch.params;
+  const size = resolveExportPixelSize(settings, canvasWidth, canvasHeight);
+  const transform = resolveExportTransform(size, canvasWidth, canvasHeight);
+  const triangles = resolveTriangleSpecs(sketch);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = size.pixelWidth;
+  canvas.height = size.pixelHeight;
+
+  const context = canvas.getContext('2d');
+  if (!context) {
+    throw new Error('Could not create a 2D canvas for export.');
+  }
+
+  context.save();
+  context.translate(transform.offsetX, transform.offsetY);
+  context.scale(transform.scale, transform.scale);
+  paintBackground(context, canvasWidth, canvasHeight, backgroundTop, backgroundBottom);
+
+  for (const triangle of triangles) {
+    drawTriangle(context, triangle);
+  }
+
+  context.restore();
+  return canvas;
+}
+
+export function exportSketchBlob(
+  sketch: SketchDocument,
+  exportSettings?: Partial<SketchExportSettings>
+): Promise<Blob> {
+  const settings = mergeExportSettings(sketch.export ?? exportSettings);
+  const canvas = renderSketchToCanvas(sketch, settings);
+
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) {
+          reject(new Error('Export failed to produce an image.'));
+          return;
+        }
+        resolve(blob);
+      },
+      settings.encoding,
+      settings.encodingQuality
+    );
+  });
+}
+
+export function extensionForEncoding(encoding: SketchExportSettings['encoding']): string {
+  switch (encoding) {
+    case 'image/jpeg':
+      return '.jpg';
+    case 'image/webp':
+      return '.webp';
+    default:
+      return '.png';
+  }
+}
+
+export function buildExportFilename(
+  sketchName: string,
+  settings: SketchExportSettings
+): string {
+  const safePrefix = settings.filePrefix.trim().replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'sketch';
+  const safeName = sketchName.trim().replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'untitled';
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  return `${safePrefix}-${safeName}-${stamp}${extensionForEncoding(settings.encoding)}`;
+}
+
+export async function downloadSketchExport(sketch: SketchDocument): Promise<void> {
+  const settings = mergeExportSettings(sketch.export);
+  const blob = await exportSketchBlob(sketch, settings);
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = buildExportFilename(sketch.name, settings);
+  anchor.click();
+  URL.revokeObjectURL(url);
+}

@@ -1,4 +1,7 @@
+import type { SketchExportSettings } from './export.js';
 import type { compassDirections, fillBases, layoutStyles, lineBases, lineFormats, placementModes, rotateBases, sizeBases, sizeFormats, sketchTypes, strokeBases } from './constants.js';
+
+export type { SketchExportSettings } from './export.js';
 
 export type PlacementMode = keyof typeof placementModes;
 export type LayoutStyle = keyof typeof layoutStyles;
@@ -113,6 +116,7 @@ export interface SketchDocument {
   params: SketchParams;
   layers?: SketchLayer[];
   activeLayerId?: string;
+  export?: SketchExportSettings;
 }
 
 export interface SketchDraft {
@@ -124,6 +128,7 @@ export interface SketchDraft {
   params: SketchParams;
   layers: SketchLayer[];
   activeLayerId: string;
+  export: SketchExportSettings;
 }
 
 export interface CreateSketchInput {
@@ -133,6 +138,7 @@ export interface CreateSketchInput {
   editorMode?: SketchEditorMode;
   script?: string;
   params?: Partial<SketchParams>;
+  export?: Partial<SketchExportSettings>;
 }
 
 export interface UpdateSketchInput {
@@ -144,6 +150,7 @@ export interface UpdateSketchInput {
   params: SketchParams;
   layers?: SketchLayer[];
   activeLayerId?: string;
+  export?: SketchExportSettings;
 }
 
 export interface RenameSketchInput {

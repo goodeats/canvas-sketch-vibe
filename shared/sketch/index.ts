@@ -15,3 +15,5 @@ export * from './strokeColor.js';
 export * from './schemas.js';
 export * from './types.js';
 export * from './utils.js';
+export * from './export.js';
+export * from './paperSizes.js';

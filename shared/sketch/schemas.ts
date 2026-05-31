@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { fillBases, layoutStyles, lineBases, lineFormats, placementModes, rotateBases, sizeBases, sizeFormats, sketchTypes, strokeBases } from './constants.js';
 import { buildDefaultScript } from './defaults.js';
+import { mergeExportSettings } from './export.js';
 import { normalizeSketchLayers } from './layers.js';
 import { mergeSketchParams, normalizeSketchId } from './utils.js';
 import type {
@@ -12,6 +13,7 @@ import type {
   SketchDocument,
   SketchDraft,
   SketchEditorMode,
+  SketchExportSettings,
   SketchLayer,
   SketchParams,
   SketchScriptResult,
@@ -57,6 +59,25 @@ export const sketchTypeSchema = z.enum(sketchTypeValues);
 export const sketchEditorModeSchema = z.enum(sketchEditorModeValues);
 
 const canvasDimensionSchema = z.coerce.number().int().min(100).max(10000);
+
+const exportDimensionModeSchema = z.enum(['frame', 'preset', 'custom']);
+const exportUnitSchema = z.enum(['px', 'in', 'mm']);
+const exportOrientationSchema = z.enum(['portrait', 'landscape']);
+const exportEncodingSchema = z.enum(['image/png', 'image/jpeg', 'image/webp']);
+
+export const sketchExportSettingsSchema = z.object({
+  dimensionMode: exportDimensionModeSchema,
+  preset: z.string().trim().min(1),
+  customWidth: positiveNumberSchema,
+  customHeight: positiveNumberSchema,
+  units: exportUnitSchema,
+  pixelsPerInch: z.coerce.number().int().min(72).max(1200),
+  bleed: nonNegativeNumberSchema,
+  orientation: exportOrientationSchema,
+  encoding: exportEncodingSchema,
+  encodingQuality: z.coerce.number().min(0.1).max(1),
+  filePrefix: z.string().trim().min(1).max(64)
+}) satisfies z.ZodType<SketchExportSettings>;
 
 export const sketchParamsSchema = z.object({
   canvasWidth: canvasDimensionSchema,
@@ -153,7 +174,8 @@ export const sketchDocumentSchema = z.object({
   updatedAt: z.string(),
   params: sketchParamsSchema,
   layers: z.array(sketchLayerSchema).optional(),
-  activeLayerId: z.string().optional()
+  activeLayerId: z.string().optional(),
+  export: sketchExportSettingsSchema.optional()
 }) satisfies z.ZodType<SketchDocument>;
 
 export const sketchDraftSchema = z.object({
@@ -164,7 +186,8 @@ export const sketchDraftSchema = z.object({
   script: z.string(),
   params: sketchParamsSchema,
   layers: z.array(sketchLayerSchema).min(1),
-  activeLayerId: z.string().trim().min(1)
+  activeLayerId: z.string().trim().min(1),
+  export: sketchExportSettingsSchema
 }) satisfies z.ZodType<SketchDraft>;
 
 export const createSketchInputSchema = z.object({
@@ -173,7 +196,8 @@ export const createSketchInputSchema = z.object({
   type: sketchTypeSchema,
   editorMode: sketchEditorModeSchema.optional(),
   script: z.string().optional(),
-  params: partialSketchParamsSchema.optional()
+  params: partialSketchParamsSchema.optional(),
+  export: sketchExportSettingsSchema.partial().optional()
 }) satisfies z.ZodType<CreateSketchInput>;
 
 export const updateSketchInputSchema = z.object({
@@ -184,7 +208,8 @@ export const updateSketchInputSchema = z.object({
   script: z.string(),
   params: sketchParamsSchema,
   layers: z.array(sketchLayerSchema).min(1).optional(),
-  activeLayerId: z.string().trim().min(1).optional()
+  activeLayerId: z.string().trim().min(1).optional(),
+  export: sketchExportSettingsSchema.optional()
 }) satisfies z.ZodType<UpdateSketchInput>;
 
 export const renameSketchInputSchema = z.object({
@@ -215,7 +240,8 @@ const persistedSketchFileSchema = z.object({
   updatedAt: z.string().optional(),
   params: partialSketchParamsSchema.optional(),
   layers: z.array(persistedSketchLayerSchema).optional(),
-  activeLayerId: z.string().optional()
+  activeLayerId: z.string().optional(),
+  export: sketchExportSettingsSchema.partial().optional()
 }).passthrough();
 
 function firstErrorMessage(error: z.ZodError, fallback: string): string {
@@ -291,7 +317,8 @@ export function parsePersistedSketchDocument(value: unknown): SketchDocument {
     updatedAt: raw.updatedAt ?? new Date().toISOString(),
     params: normalized.params,
     layers: normalized.layers,
-    activeLayerId: normalized.activeLayerId
+    activeLayerId: normalized.activeLayerId,
+    export: mergeExportSettings(raw.export)
   };
 
   return sketchDocumentSchema.parse(documentCandidate);

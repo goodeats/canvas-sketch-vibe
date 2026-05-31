@@ -29,7 +29,8 @@ export function updateType(draft: SketchDraft, type: SketchType): SketchDraft {
     script: buildDefaultScript(type),
     params,
     layers: [layer],
-    activeLayerId: layer.id
+    activeLayerId: layer.id,
+    export: draft.export
   };
 }
 

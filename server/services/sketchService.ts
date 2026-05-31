@@ -1,5 +1,6 @@
 import {
   buildDefaultScript,
+  mergeExportSettings,
   mergeSketchParams,
   normalizeSketchLayers,
   parseCreateSketchInput,
@@ -72,7 +73,8 @@ export const sketchService = {
       updatedAt: now,
       params: normalized.params,
       layers: normalized.layers,
-      activeLayerId: normalized.activeLayerId
+      activeLayerId: normalized.activeLayerId,
+      export: mergeExportSettings(input.export)
     };
 
     return fileSketchRepository.writeSketch(sketch, 'user');
@@ -111,7 +113,8 @@ export const sketchService = {
       updatedAt: new Date().toISOString(),
       params: normalized.params,
       layers: normalized.layers,
-      activeLayerId: normalized.activeLayerId
+      activeLayerId: normalized.activeLayerId,
+      export: mergeExportSettings(input.export ?? existing.export)
     };
 
     return fileSketchRepository.writeSketch(nextSketch, existing.category);

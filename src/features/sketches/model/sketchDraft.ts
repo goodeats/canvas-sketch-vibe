@@ -1,6 +1,7 @@
 import {
   buildSketchDraft,
   getDefaultSketchParams,
+  mergeExportSettings,
   normalizeSketchLayers
 } from '@shared/sketch';
 import type {
@@ -35,7 +36,8 @@ export function buildDraftFromSketch(sketch: SketchDocument): SketchDraft {
     script: sketch.script,
     params: normalized.params,
     layers: normalized.layers,
-    activeLayerId: normalized.activeLayerId
+    activeLayerId: normalized.activeLayerId,
+    export: mergeExportSettings(sketch.export)
   };
 }
 
@@ -56,7 +58,8 @@ export function buildPreviewSketch(draft: SketchDraft, selectedSketch: SketchLis
     ...draft,
     params: draft.params,
     layers: draft.layers,
-    activeLayerId: draft.activeLayerId
+    activeLayerId: draft.activeLayerId,
+    export: draft.export
   };
 }
 
@@ -67,7 +70,8 @@ export function toCreateSketchInput(draft: SketchDraft): CreateSketchInput {
     type: draft.type,
     editorMode: draft.editorMode,
     script: draft.script,
-    params: draft.params
+    params: draft.params,
+    export: draft.export
   };
 }
 
@@ -80,6 +84,7 @@ export function toUpdateSketchInput(draft: SketchDraft): UpdateSketchInput {
     script: draft.script,
     params: draft.params,
     layers: draft.layers,
-    activeLayerId: draft.activeLayerId
+    activeLayerId: draft.activeLayerId,
+    export: draft.export
   };
 }

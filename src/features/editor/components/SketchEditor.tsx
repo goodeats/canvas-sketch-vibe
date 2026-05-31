@@ -158,7 +158,7 @@ export function SketchEditor({
         {editorMode === 'script' ? (
           <SketchScriptFields />
         ) : (
-          <SketchFormFields />
+          <SketchFormFields selectedSketch={selectedSketch} />
         )}
       </form>
     </FormProvider>
