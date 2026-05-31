@@ -1,7 +1,8 @@
 import type { FillBasis, SketchParams } from './types.js';
+import type { RandomFn } from './random.js';
 
-function randomHexColor(): string {
-  const value = Math.floor(Math.random() * 0xffffff);
+function randomHexColor(random: RandomFn): string {
+  const value = Math.floor(random() * 0xffffff);
   return `#${value.toString(16).padStart(6, '0')}`;
 }
 
@@ -15,7 +16,11 @@ function paletteIndex(index: number, length: number, reverse: boolean): number {
 }
 
 /** Resolve triangle fill color from sketch params and triangle index. */
-export function resolveTriangleFillColor(index: number, params: SketchParams): string {
+export function resolveTriangleFillColor(
+  index: number,
+  params: SketchParams,
+  random: RandomFn = Math.random
+): string {
   const { fillBasis, fillColor, palette } = params;
 
   if (palette.length === 0) {
@@ -26,11 +31,11 @@ export function resolveTriangleFillColor(index: number, params: SketchParams): s
     case 'defined':
       return fillColor;
     case 'random':
-      return randomHexColor();
+      return randomHexColor(random);
     case 'paletteSelected':
       return palette[0];
     case 'paletteRandom':
-      return palette[Math.floor(Math.random() * palette.length)];
+      return palette[Math.floor(random() * palette.length)];
     case 'paletteLoopReverse':
       return palette[paletteIndex(index, palette.length, true)];
     case 'paletteLoop':

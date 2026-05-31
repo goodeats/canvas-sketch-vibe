@@ -74,6 +74,21 @@ export function resolveActiveLayerIndex(draft: Pick<SketchDraft, 'layers' | 'act
   return index >= 0 ? index : 0;
 }
 
+export function reorderSketchLayers(
+  layers: SketchLayer[],
+  fromIndex: number,
+  direction: 'up' | 'down'
+): SketchLayer[] {
+  const toIndex = direction === 'up' ? fromIndex - 1 : fromIndex + 1;
+  if (fromIndex < 0 || fromIndex >= layers.length || toIndex < 0 || toIndex >= layers.length) {
+    return layers;
+  }
+
+  const next = [...layers];
+  [next[fromIndex], next[toIndex]] = [next[toIndex], next[fromIndex]];
+  return next;
+}
+
 export function syncSharedCanvasParams(
   layers: SketchLayer[],
   canvasParams: Pick<SketchParams, 'canvasWidth' | 'canvasHeight'>

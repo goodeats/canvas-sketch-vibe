@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import type { ScriptTriangleSpec, SketchParams } from '@shared/sketch';
+import type { RandomFn, ScriptTriangleSpec, SketchParams } from '@shared/sketch';
 import {
   getEquilateralTriangleVertices,
+  randomInRange,
   resolveGridPosition,
   resolveTriangleFillColor,
   resolveTriangleRotationZ
@@ -27,16 +28,17 @@ export function createTriangleGeometry(size: number): THREE.BufferGeometry {
   return geometry;
 }
 
-export function randomRange(min: number, max: number): number {
-  return THREE.MathUtils.randFloat(min, max);
+export function randomRange(min: number, max: number, random: RandomFn = Math.random): number {
+  return randomInRange(random, min, max);
 }
 
 export function buildGeneratedTriangle(
   size: number,
   index: number,
-  params: SketchParams
+  params: SketchParams,
+  random: RandomFn = Math.random
 ): ScriptTriangleSpec {
-  const depth = randomRange(params.depthMin, params.depthMax);
+  const depth = randomRange(params.depthMin, params.depthMax, random);
   const bandCount = Math.max(1, params.bandCount);
   const { canvasWidth, canvasHeight } = params;
   let x = 0;
@@ -45,24 +47,24 @@ export function buildGeneratedTriangle(
   if (params.layoutStyle === 'grid') {
     ({ x, y } = resolveGridPosition(index, params));
   } else if (params.placementMode === 'burst') {
-    const radius = Math.pow(Math.random(), 0.5) * Math.min(canvasWidth, canvasHeight) * 0.45 * params.spread;
-    const angle = randomRange(0, Math.PI * 2);
+    const radius = Math.pow(random(), 0.5) * Math.min(canvasWidth, canvasHeight) * 0.45 * params.spread;
+    const angle = randomRange(0, Math.PI * 2, random);
     x = Math.cos(angle) * radius;
     y = Math.sin(angle) * radius;
   } else if (params.placementMode === 'bands') {
-    const bandIndex = Math.floor(Math.random() * bandCount);
+    const bandIndex = Math.floor(random() * bandCount);
     const bandHeight = canvasHeight / bandCount;
-    x = THREE.MathUtils.randFloatSpread(canvasWidth * params.spread);
-    y = -canvasHeight / 2 + bandHeight * bandIndex + bandHeight * 0.5 + randomRange(-bandHeight * 0.25, bandHeight * 0.25);
+    x = randomInRange(random, -canvasWidth * params.spread * 0.5, canvasWidth * params.spread * 0.5);
+    y = -canvasHeight / 2 + bandHeight * bandIndex + bandHeight * 0.5 + randomRange(-bandHeight * 0.25, bandHeight * 0.25, random);
   } else {
-    x = THREE.MathUtils.randFloatSpread(canvasWidth * params.spread);
-    y = THREE.MathUtils.randFloatSpread(canvasHeight * params.spread);
+    x = randomInRange(random, -canvasWidth * params.spread * 0.5, canvasWidth * params.spread * 0.5);
+    y = randomInRange(random, -canvasHeight * params.spread * 0.5, canvasHeight * params.spread * 0.5);
   }
 
   const tilt = params.tiltRange > 0
     ? {
-        rotationX: THREE.MathUtils.degToRad(randomRange(-params.tiltRange, params.tiltRange)),
-        rotationY: THREE.MathUtils.degToRad(randomRange(-params.tiltRange, params.tiltRange))
+        rotationX: THREE.MathUtils.degToRad(randomRange(-params.tiltRange, params.tiltRange, random)),
+        rotationY: THREE.MathUtils.degToRad(randomRange(-params.tiltRange, params.tiltRange, random))
       }
     : { rotationX: 0, rotationY: 0 };
 
@@ -74,8 +76,8 @@ export function buildGeneratedTriangle(
     width: size,
     height: size,
     ...tilt,
-    rotationZ: resolveTriangleRotationZ(index, params),
-    color: resolveTriangleFillColor(index, params),
-    opacity: randomRange(params.opacityMin, params.opacityMax)
+    rotationZ: resolveTriangleRotationZ(index, params, random),
+    color: resolveTriangleFillColor(index, params, random),
+    opacity: randomRange(params.opacityMin, params.opacityMax, random)
   };
 }

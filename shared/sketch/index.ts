@@ -1,3 +1,4 @@
+export * from './random.js';
 export * from './constants.js';
 export * from './defaults.js';
 export * from './fillColor.js';

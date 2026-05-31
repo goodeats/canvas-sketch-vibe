@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getDefaultSketchParams } from './defaults.js';
-import { normalizeSketchLayers, resolveVisibleLayers } from './layers.js';
+import { createSketchLayer, normalizeSketchLayers, reorderSketchLayers, resolveVisibleLayers } from './layers.js';
+import { parsePersistedSketchDocument } from './schemas.js';
 
 test('normalizeSketchLayers creates a default layer from legacy params', () => {
   const params = getDefaultSketchParams('triangleField');
@@ -34,4 +35,62 @@ test('resolveVisibleLayers skips hidden layers', () => {
 
   assert.equal(visible.length, 1);
   assert.equal(visible[0]?.name, 'Layer 1');
+});
+
+test('resolveVisibleLayers preserves layer order for compositing', () => {
+  const params = getDefaultSketchParams('triangleField');
+  const layer1 = createSketchLayer('Back', 'triangleField', params);
+  const layer2 = createSketchLayer('Front', 'triangleField', {
+    ...params,
+    triangleCount: 12
+  });
+
+  const visible = resolveVisibleLayers({
+    type: 'triangleField',
+    params,
+    layers: [layer1, layer2]
+  });
+
+  assert.deepEqual(visible.map((layer) => layer.name), ['Back', 'Front']);
+});
+
+test('reorderSketchLayers swaps adjacent layers', () => {
+  const params = getDefaultSketchParams('triangleField');
+  const layers = [
+    createSketchLayer('Layer 1', 'triangleField', params),
+    createSketchLayer('Layer 2', 'triangleField', params),
+    createSketchLayer('Layer 3', 'triangleField', params)
+  ];
+
+  const movedDown = reorderSketchLayers(layers, 0, 'down');
+  assert.deepEqual(movedDown.map((layer) => layer.name), ['Layer 2', 'Layer 1', 'Layer 3']);
+
+  const movedUp = reorderSketchLayers(movedDown, 2, 'up');
+  assert.deepEqual(movedUp.map((layer) => layer.name), ['Layer 2', 'Layer 3', 'Layer 1']);
+});
+
+test('parsePersistedSketchDocument round-trips multi-layer sketches', () => {
+  const params = getDefaultSketchParams('triangleField');
+  const layer1 = createSketchLayer('Background', 'triangleField', params);
+  const layer2 = createSketchLayer('Foreground', 'triangleField', {
+    ...params,
+    triangleCount: 24,
+    palette: ['#ffffff', '#000000']
+  });
+
+  const parsed = parsePersistedSketchDocument({
+    id: 'layered-test',
+    name: 'Layered test',
+    type: 'triangleField',
+    params,
+    layers: [layer1, layer2],
+    activeLayerId: layer2.id
+  });
+
+  assert.equal(parsed.layers?.length, 2);
+  assert.equal(parsed.layers?.[0]?.name, 'Background');
+  assert.equal(parsed.layers?.[1]?.name, 'Foreground');
+  assert.equal(parsed.activeLayerId, layer2.id);
+  assert.equal(parsed.layers?.[1]?.params.triangleCount, 24);
+  assert.deepEqual(parsed.layers?.[1]?.params.palette, ['#ffffff', '#000000']);
 });

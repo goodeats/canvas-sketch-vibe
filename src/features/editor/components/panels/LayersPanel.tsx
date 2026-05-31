@@ -1,8 +1,9 @@
-import { EyeIcon, EyeOffIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { ChevronDownIcon, ChevronUpIcon, EyeIcon, EyeOffIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { Controller, useFormContext } from 'react-hook-form';
-import { createSketchLayer, resolveActiveLayerIndex } from '@shared/sketch';
+import { createSketchLayer, reorderSketchLayers, resolveActiveLayerIndex } from '@shared/sketch';
 import type { SketchDraft } from '@shared/sketch';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { InspectorPanel } from './InspectorPanel';
 
 export function LayersPanel() {
@@ -73,6 +74,24 @@ export function LayersPanel() {
     );
   };
 
+  const moveLayer = (index: number, direction: 'up' | 'down') => {
+    const currentValues = getValues();
+    const currentLayers = currentValues.layers ?? [];
+    const nextLayers = reorderSketchLayers(currentLayers, index, direction);
+
+    if (nextLayers === currentLayers) {
+      return;
+    }
+
+    reset(
+      {
+        ...currentValues,
+        layers: nextLayers
+      },
+      { keepDirty: true }
+    );
+  };
+
   return (
     <InspectorPanel title="Layers">
       <div className="flex w-full flex-col gap-1.5">
@@ -86,13 +105,48 @@ export function LayersPanel() {
                 isActive ? 'border-primary/50 bg-primary/5' : 'border-border/60'
               }`}
             >
-              <button
-                type="button"
-                className="min-w-0 flex-1 truncate text-left text-xs font-medium"
-                onClick={() => selectLayer(layer.id)}
-              >
-                {layer.name}
-              </button>
+              <div className="flex shrink-0 flex-col">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="size-5"
+                  aria-label={`Move ${layer.name} up`}
+                  disabled={index === 0}
+                  onClick={() => moveLayer(index, 'up')}
+                >
+                  <ChevronUpIcon className="size-3" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="size-5"
+                  aria-label={`Move ${layer.name} down`}
+                  disabled={index === layers.length - 1}
+                  onClick={() => moveLayer(index, 'down')}
+                >
+                  <ChevronDownIcon className="size-3" />
+                </Button>
+              </div>
+              <Controller
+                name={`layers.${index}.name`}
+                control={control}
+                render={({ field }) => (
+                  <Input
+                    {...field}
+                    className={`h-7 min-w-0 flex-1 px-1.5 text-xs ${
+                      isActive ? 'border-primary/30 bg-background' : 'border-transparent bg-transparent'
+                    }`}
+                    aria-label={`Layer name for ${layer.name}`}
+                    onFocus={() => {
+                      if (!isActive) {
+                        selectLayer(layer.id);
+                      }
+                    }}
+                  />
+                )}
+              />
               <Controller
                 name={`layers.${index}.visible`}
                 control={control}

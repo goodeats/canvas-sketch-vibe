@@ -1,5 +1,12 @@
 import * as THREE from 'three';
-import { resolveSizeRangeInPixels, resolveTriangleCount, resolveVisibleLayers, sketchTypes } from '@shared/sketch';
+import {
+  createSeededRandom,
+  resolveSizeRangeInPixels,
+  resolveTriangleCount,
+  resolveTriangleSeed,
+  resolveVisibleLayers,
+  sketchTypes
+} from '@shared/sketch';
 import type { ScriptTriangleSpec, SketchDocument } from '@shared/sketch';
 import { resolveSketch } from '../model/resolveSketch';
 import {
@@ -105,14 +112,17 @@ export function mountSketch(container: HTMLElement, inputSketch: SketchDocument)
       };
 
       return Array.from({ length: resolveTriangleCount(layerParams) }, () => {
-        const depth = randomRange(layerParams.depthMin, layerParams.depthMax);
+        const random = createSeededRandom(
+          resolveTriangleSeed(sketch.id, layer.id, triangleIndex)
+        );
+        const depth = randomRange(layerParams.depthMin, layerParams.depthMax, random);
         const depthScale = sketchTypes[sketch.type].layered
           ? THREE.MathUtils.mapLinear(depth, layerParams.depthMin, layerParams.depthMax, 0.7, 1.25)
           : 1;
         const { min: sizeMinPx, max: sizeMaxPx } = resolveSizeRangeInPixels(layerParams);
-        const baseSize = randomRange(sizeMinPx, sizeMaxPx) * depthScale;
-        const size = baseSize * randomRange(0.75, 1.35);
-        const triangle = buildGeneratedTriangle(size, triangleIndex, layerParams);
+        const baseSize = randomRange(sizeMinPx, sizeMaxPx, random) * depthScale;
+        const size = baseSize * randomRange(0.75, 1.35, random);
+        const triangle = buildGeneratedTriangle(size, triangleIndex, layerParams, random);
         triangleIndex += 1;
         return triangle;
       });

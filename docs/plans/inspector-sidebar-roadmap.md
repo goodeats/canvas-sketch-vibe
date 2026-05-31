@@ -2,6 +2,19 @@
 
 Checklist plan to align canvas-sketch-vibe's right sidebar with design-type control patterns from [epic-pppaaattt.xyz](../../.repos/epic-pppaaattt.xyz).
 
+## Current status (May 2026)
+
+| Area | Status |
+| ---- | ------ |
+| Agents 1–4 (metadata, W×H, scatter default, equilateral) | **Done** |
+| Agent 5 compact panels (Frame, Layout, Size, Fill, Rotate, Palette, Background) | **Done** |
+| pppaaattt port: fill/size/rotate basis, grid layout, rotation lists | **Done** |
+| Layers Phase 1 (multi-layer params, composited preview, save/load) | **Done** |
+| Layers Phase 2 (rename, reorder, seeded preview, debounced regen) | **Done** |
+| Board mode (sketch grid + focus drill-in) | **Done** |
+| Stroke / line outline | **Deferred** (no 2D outline runtime) |
+| Full pppaaattt design CRUD (inherit/override per type) | **Deferred** |
+
 ## Summary
 
 | Agent | Feature | Parallel? | Blocks |
@@ -10,7 +23,7 @@ Checklist plan to align canvas-sketch-vibe's right sidebar with design-type cont
 | **2** | Canvas dimensions (W × H) | ✅ Run anytime | Agent 5 (Frame panel) |
 | **3** | Default random scatter sketch | ✅ Run anytime | Agent 5 (Layout panel defaults) |
 | **4** | Equilateral triangles | ✅ Run anytime | Agent 5 (Size panel semantics) |
-| **5** | Compact design-type panels | ⛔ **Blocked by 1–4** | — |
+| **5** | Compact design-type panels | ✅ **Done** | — |
 
 **Parallel:** Agents **1, 2, 3, and 4** are independent and can run simultaneously.
 
@@ -252,14 +265,19 @@ Checklist plan to align canvas-sketch-vibe's right sidebar with design-type cont
 
 ## Acceptance (full plan done)
 
-- [ ] New sketch: no empty name required; metadata editable via popover
-- [ ] New sketch: default dimensions, random scatter, equilateral triangles visible immediately
-- [ ] Right sidebar top is compact; design controls are panel-based with popovers
-- [ ] Save/create persists all new fields; existing sketches remain loadable
+- [x] New sketch: no empty name required; metadata editable via popover
+- [x] New sketch: default dimensions, random scatter, equilateral triangles visible immediately
+- [x] Right sidebar top is compact; design controls are panel-based with popovers
+- [x] Save/create persists all new fields; existing sketches remain loadable
+- [x] Multi-layer sketches: rename, reorder, show/hide, per-layer params, JSON round-trip
+- [x] Board mode grid for comparing saved sketches; click eye to open Focus view
+- [ ] Stroke / line panels (deferred until outline runtime exists)
 
 ## Out of Scope (later)
 
 - [ ] Full design-type CRUD (linked lists, multiple fills/strokes per sketch)
 - [ ] Palette / Template / Line panels with pppaaattt parity
+- [ ] Per-layer inherit/override toggles (pppaaattt attach/select model)
 - [ ] Left sidebar or preview header redesign
 - [ ] Script mode panel re-layout beyond current access
+- [ ] Board mode infinite pan/zoom canvas (current grid is v1)

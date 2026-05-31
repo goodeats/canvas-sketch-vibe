@@ -48,11 +48,13 @@ Current vibe: `params.palette[index % length]` in `buildGeneratedTriangle` — e
 
 ## Next step recommendation (priority order)
 
-1. **Palette panel + fill basis** — biggest creative win; enables “triangles pick palette colors” like old app.
-2. **Size basis** — percent of canvas height so triangles scale with 9:16 frame.
-3. **Rotate basis** — defined + random + palette-loop symmetry with fill.
-4. **Layout grid** — optional; scatter already covers “random all over”.
-5. **Stroke/Line** — needs 2D outline pass or mesh edge material; defer until fill/palette solid.
-6. **Layers** — multi-pass generator; only after single-layer basis system works.
+1. ~~**Palette panel + fill basis**~~ — Done
+2. ~~**Size basis**~~ — Done
+3. ~~**Rotate basis**~~ — Done
+4. ~~**Layout grid**~~ — Done
+5. **Stroke/Line** — needs 2D outline pass or mesh edge material; defer until needed
+6. ~~**Layers**~~ — Phase 1 + Phase 2 done (rename, reorder, seeded preview)
+7. **Board pan/zoom** — optional upgrade from current grid tiles
+8. **Per-layer inherit/override** — pppaaattt attach model; Phase C
 
 Each item should follow: schema → resolver in `triangleGeneration.ts` → panel UI → test → docs.

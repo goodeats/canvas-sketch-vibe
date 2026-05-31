@@ -117,7 +117,17 @@ export function SketchWorkspacePage() {
             mode={previewMode}
             onModeChange={setPreviewMode}
             focusView={<FocusCanvasView sketch={previewSketch} />}
-            boardView={<SketchBoardView sketches={sketches} />}
+            boardView={(
+              <SketchBoardView
+                sketches={sketches}
+                selectedSketchId={selectedSketch?.id}
+                onSelectSketch={(id) => navigate(`/sketches/${id}`)}
+                onOpenInFocus={(id) => {
+                  navigate(`/sketches/${id}`);
+                  setPreviewMode('focus');
+                }}
+              />
+            )}
           />
         )}
         inspector={(

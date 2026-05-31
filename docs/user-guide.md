@@ -54,7 +54,7 @@ This is a small desktop app that runs in your web browser. You use it to browse 
 | Area | What it’s for |
 |------|----------------|
 | **Left** | List of your sketches. Click one to open it. |
-| **Middle** | Sketch viewer. Use the **Focus / Board** toggle at the top to switch views: **Focus** shows the selected sketch large with scroll-to-zoom, drag-to-pan, and a double-click to fit. **Board** lays every saved sketch out side-by-side for comparison (coming soon). |
+| **Middle** | Sketch viewer. Use the **Focus / Board** toggle at the top: **Focus** shows the selected sketch large with scroll-to-zoom, drag-to-pan, and double-click to fit. **Board** shows a grid of all saved sketches — click a tile to select it, or hover and click the eye icon to jump into Focus view. |
 | **Right** | Inspector — name, description, settings, and (for advanced use) script options. |
 
 There is a small **menu button** (panel icon) at the top to show or hide the left list — useful on smaller screens. On a keyboard, **Ctrl+B** (Windows/Linux) or **⌘B** (Mac) does the same.
@@ -78,7 +78,17 @@ Click a sketch in the **left** list. The **middle** updates right away.
 
 1. Change settings on the **right**.  
 2. Click **Save Changes**.  
-3. You should see a short success message. Your work is written to a JSON file inside the project’s `sketches/` folder.
+3. You should see a short success message. Your work is written to a JSON file inside the project’s `sketches/` folder (including layers when you use more than one).
+
+### Work with layers
+
+Sketches can have multiple **layers**, each with its own layout, palette, size, fill, and rotation settings. Shared **Frame** and **Background** colors apply to the whole sketch.
+
+1. Open the **Layers** panel at the top of the inspector.  
+2. Click **Add layer** to duplicate the active layer’s settings as a starting point.  
+3. Click a layer name to edit it inline, or use the up/down arrows to change draw order.  
+4. Use the eye icon to show or hide a layer in the preview.  
+5. Click **Save Changes** to persist layers to the JSON file.
 
 ### Undo edits to what’s on disk
 

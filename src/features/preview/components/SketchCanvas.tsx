@@ -4,12 +4,18 @@ import type { SketchDocument } from '@shared/sketch';
 import { resolveSketch } from '../model/resolveSketch';
 import { mountSketch } from '../runtime/triangleScene';
 
+const PREVIEW_DEBOUNCE_MS = 200;
+
 interface SketchCanvasProps {
   sketch: SketchDocument;
+  /** Debounce remounts while sliders change (0 = immediate). */
+  debounceMs?: number;
 }
 
-export function SketchCanvas({ sketch }: SketchCanvasProps) {
+export function SketchCanvas({ sketch, debounceMs = PREVIEW_DEBOUNCE_MS }: SketchCanvasProps) {
   const frameRef = useRef<HTMLDivElement | null>(null);
+  const cleanupRef = useRef<(() => void) | undefined>(undefined);
+  const sketchIdRef = useRef(sketch.id);
   const sketchSnapshot = useMemo(() => JSON.stringify(sketch), [sketch]);
   const resolution = useMemo(() => {
     try {
@@ -27,11 +33,28 @@ export function SketchCanvas({ sketch }: SketchCanvasProps) {
 
   useEffect(() => {
     if (!frameRef.current || resolution.error) {
+      cleanupRef.current?.();
+      cleanupRef.current = undefined;
       return undefined;
     }
 
-    return mountSketch(frameRef.current, sketch);
-  }, [resolution.error, sketch, sketchSnapshot]);
+    const sketchChanged = sketchIdRef.current !== sketch.id;
+    sketchIdRef.current = sketch.id;
+    const delay = sketchChanged || debounceMs <= 0 ? 0 : debounceMs;
+
+    const timeoutId = window.setTimeout(() => {
+      cleanupRef.current?.();
+      cleanupRef.current = mountSketch(frameRef.current!, sketch);
+    }, delay);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [debounceMs, resolution.error, sketch, sketchSnapshot]);
+
+  useEffect(() => () => {
+    cleanupRef.current?.();
+  }, []);
 
   const backgroundStyle = useMemo<CSSProperties>(() => ({
     background: `radial-gradient(circle at top, ${resolution.sketch.params.backgroundTop} 0%, transparent 42%), linear-gradient(180deg, ${resolution.sketch.params.backgroundTop} 0%, ${resolution.sketch.params.backgroundBottom} 100%)`

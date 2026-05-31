@@ -1,5 +1,6 @@
 import { compassDirections } from './constants.js';
 import type { CompassDirection, RotateBasis, RotationEntry, SketchParams } from './types.js';
+import type { RandomFn } from './random.js';
 
 const PI = Math.PI;
 
@@ -18,8 +19,8 @@ function degreesToRadians(degrees: number): number {
   return degrees * (PI / 180);
 }
 
-function randomRotation(maxDegrees: number): number {
-  return degreesToRadians(Math.random() * maxDegrees);
+function randomRotation(maxDegrees: number, random: RandomFn): number {
+  return degreesToRadians(random() * maxDegrees);
 }
 
 function rotationIndex(index: number, length: number, reverse: boolean): number {
@@ -80,19 +81,23 @@ function resolveRotationEntryAtIndex(index: number, params: SketchParams, revers
 }
 
 /** Resolve triangle Z rotation in radians from sketch params and triangle index. */
-export function resolveTriangleRotationZ(index: number, params: SketchParams): number {
+export function resolveTriangleRotationZ(
+  index: number,
+  params: SketchParams,
+  random: RandomFn = Math.random
+): number {
   switch (params.rotateBasis) {
     case 'defined':
       return degreesToRadians(params.rotationValue);
     case 'random':
-      return randomRotation(params.rotationRange);
+      return randomRotation(params.rotationRange, random);
     case 'visibleRandom': {
       const { rotations } = params;
       if (rotations.length === 0) {
         return 0;
       }
 
-      const entry = rotations[Math.floor(Math.random() * rotations.length)];
+      const entry = rotations[Math.floor(random() * rotations.length)];
       return resolveRotationEntryRadians(entry);
     }
     case 'visibleLoop':
@@ -109,7 +114,7 @@ export function resolveTriangleRotationZ(index: number, params: SketchParams): n
     case 'NW':
       return resolveCompassRadians(params.rotateBasis);
     default:
-      return randomRotation(params.rotationRange);
+      return randomRotation(params.rotationRange, random);
   }
 }
 
