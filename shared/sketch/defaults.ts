@@ -1,4 +1,5 @@
 import { DEFAULT_CANVAS_DIMENSIONS } from './constants.js';
+import { createSketchLayer } from './layers.js';
 import type { FillBasis, LayoutStyle, RotationEntry, SketchDraft, SketchParams, SketchType, SizeBasis, SizeFormat, RotateBasis } from './types.js';
 
 export const DEFAULT_FILL_BASIS: FillBasis = 'paletteLoop';
@@ -237,12 +238,16 @@ export function buildSketchDraft(
     sketchCount: options?.sketchCount ?? 1,
     date: options?.date
   });
+  const params = getDefaultSketchParams(sketchType);
+  const layer = createSketchLayer('Layer 1', sketchType, params);
 
   return {
     ...metadata,
     type: sketchType,
     editorMode: 'form',
     script: buildDefaultScript(sketchType),
-    params: getDefaultSketchParams(sketchType)
+    params: layer.params,
+    layers: [layer],
+    activeLayerId: layer.id
   };
 }

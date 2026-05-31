@@ -5,13 +5,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { InspectorPanel } from './InspectorPanel';
 
-export function PalettePanel() {
+export function PalettePanel({ paramsPrefix = 'params' }: { paramsPrefix?: 'params' | `layers.${number}.params` }) {
   const { control } = useFormContext<SketchDraft>();
 
   return (
     <InspectorPanel title="Palette">
       <Controller
-        name="params.palette"
+        name={`${paramsPrefix}.palette`}
         control={control}
         render={({ field }) => (
           <div className="flex w-full flex-col gap-2">

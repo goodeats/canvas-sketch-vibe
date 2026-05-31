@@ -49,6 +49,13 @@ export interface SketchParams {
   bandCount: number;
 }
 
+export interface SketchLayer {
+  id: string;
+  name: string;
+  visible: boolean;
+  params: SketchParams;
+}
+
 export interface ScriptTriangleSpec {
   x: number;
   y: number;
@@ -81,6 +88,8 @@ export interface SketchDocument {
   createdAt: string;
   updatedAt: string;
   params: SketchParams;
+  layers?: SketchLayer[];
+  activeLayerId?: string;
 }
 
 export interface SketchDraft {
@@ -90,6 +99,8 @@ export interface SketchDraft {
   editorMode: SketchEditorMode;
   script: string;
   params: SketchParams;
+  layers: SketchLayer[];
+  activeLayerId: string;
 }
 
 export interface CreateSketchInput {
@@ -108,6 +119,8 @@ export interface UpdateSketchInput {
   editorMode: SketchEditorMode;
   script: string;
   params: SketchParams;
+  layers?: SketchLayer[];
+  activeLayerId?: string;
 }
 
 export interface RenameSketchInput {

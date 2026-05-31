@@ -20,10 +20,13 @@ type NumericParamKey = {
 
 type ColorParamKey = 'backgroundTop' | 'backgroundBottom' | 'accentColor' | 'fillColor';
 
+type ParamsPath = 'params' | `layers.${number}.params`;
+
 interface NumberParamFieldProps {
   name: NumericParamKey;
   label: string;
   compact?: boolean;
+  paramsPrefix?: ParamsPath;
   inputProps?: ComponentProps<typeof Input>;
 }
 
@@ -31,14 +34,15 @@ export function NumberParamField({
   name,
   label,
   compact = false,
+  paramsPrefix = 'params',
   inputProps
 }: NumberParamFieldProps) {
   const { control } = useFormContext<SketchDraft>();
-  const id = `param-${name}`;
+  const id = `param-${paramsPrefix}-${name}`;
 
   return (
     <Controller
-      name={`params.${name}`}
+      name={`${paramsPrefix}.${name}`}
       control={control}
       render={({ field }) => (
         <div className={compact ? 'flex items-center gap-1.5' : 'grid gap-2'}>
@@ -62,15 +66,21 @@ interface ColorParamFieldProps {
   name: ColorParamKey;
   label: string;
   compact?: boolean;
+  paramsPrefix?: ParamsPath;
 }
 
-export function ColorParamField({ name, label, compact = false }: ColorParamFieldProps) {
+export function ColorParamField({
+  name,
+  label,
+  compact = false,
+  paramsPrefix = 'params'
+}: ColorParamFieldProps) {
   const { control } = useFormContext<SketchDraft>();
-  const id = `param-${name}`;
+  const id = `param-${paramsPrefix}-${name}`;
 
   return (
     <Controller
-      name={`params.${name}`}
+      name={`${paramsPrefix}.${name}`}
       control={control}
       render={({ field }) => (
         <div className={compact ? 'flex items-center gap-1.5' : 'grid gap-2'}>
@@ -90,12 +100,18 @@ export function ColorParamField({ name, label, compact = false }: ColorParamFiel
   );
 }
 
-export function FillBasisParamField({ compact = false }: { compact?: boolean }) {
+export function FillBasisParamField({
+  compact = false,
+  paramsPrefix = 'params'
+}: {
+  compact?: boolean;
+  paramsPrefix?: ParamsPath;
+}) {
   const { control } = useFormContext<SketchDraft>();
 
   return (
     <Controller
-      name="params.fillBasis"
+      name={`${paramsPrefix}.fillBasis`}
       control={control}
       render={({ field }) => (
         <div className={compact ? 'flex min-w-0 flex-1 items-center gap-1.5' : 'grid gap-2'}>
@@ -126,12 +142,18 @@ export function FillBasisParamField({ compact = false }: { compact?: boolean }) 
   );
 }
 
-export function SizeFormatParamField({ compact = false }: { compact?: boolean }) {
+export function SizeFormatParamField({
+  compact = false,
+  paramsPrefix = 'params'
+}: {
+  compact?: boolean;
+  paramsPrefix?: ParamsPath;
+}) {
   const { control } = useFormContext<SketchDraft>();
 
   return (
     <Controller
-      name="params.sizeFormat"
+      name={`${paramsPrefix}.sizeFormat`}
       control={control}
       render={({ field }) => (
         <div className={compact ? 'flex min-w-0 flex-1 items-center gap-1.5' : 'grid gap-2'}>
@@ -162,12 +184,18 @@ export function SizeFormatParamField({ compact = false }: { compact?: boolean })
   );
 }
 
-export function SizeBasisParamField({ compact = false }: { compact?: boolean }) {
+export function SizeBasisParamField({
+  compact = false,
+  paramsPrefix = 'params'
+}: {
+  compact?: boolean;
+  paramsPrefix?: ParamsPath;
+}) {
   const { control } = useFormContext<SketchDraft>();
 
   return (
     <Controller
-      name="params.sizeBasis"
+      name={`${paramsPrefix}.sizeBasis`}
       control={control}
       render={({ field }) => (
         <div className={compact ? 'flex min-w-0 flex-1 items-center gap-1.5' : 'grid gap-2'}>
@@ -204,12 +232,18 @@ const ROTATE_BASIS_GROUPS: { label: string; values: RotateBasis[] }[] = [
   { label: 'Rotation list', values: ['visibleRandom', 'visibleLoop', 'visibleLoopReverse'] }
 ];
 
-export function RotateBasisParamField({ compact = false }: { compact?: boolean }) {
+export function RotateBasisParamField({
+  compact = false,
+  paramsPrefix = 'params'
+}: {
+  compact?: boolean;
+  paramsPrefix?: ParamsPath;
+}) {
   const { control } = useFormContext<SketchDraft>();
 
   return (
     <Controller
-      name="params.rotateBasis"
+      name={`${paramsPrefix}.rotateBasis`}
       control={control}
       render={({ field }) => (
         <div className={compact ? 'flex min-w-0 flex-1 items-center gap-1.5' : 'grid gap-2'}>
@@ -245,12 +279,18 @@ export function RotateBasisParamField({ compact = false }: { compact?: boolean }
   );
 }
 
-export function LayoutStyleParamField({ compact = false }: { compact?: boolean }) {
+export function LayoutStyleParamField({
+  compact = false,
+  paramsPrefix = 'params'
+}: {
+  compact?: boolean;
+  paramsPrefix?: ParamsPath;
+}) {
   const { control } = useFormContext<SketchDraft>();
 
   return (
     <Controller
-      name="params.layoutStyle"
+      name={`${paramsPrefix}.layoutStyle`}
       control={control}
       render={({ field }) => (
         <div className={compact ? 'flex min-w-0 flex-1 items-center gap-1.5' : 'grid gap-2'}>

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { fillBases, layoutStyles, placementModes, rotateBases, sizeBases, sizeFormats, sketchTypes } from './constants.js';
 import { buildDefaultScript } from './defaults.js';
+import { normalizeSketchLayers } from './layers.js';
 import { mergeSketchParams, normalizeSketchId } from './utils.js';
 import type {
   CompassDirection,
@@ -11,6 +12,7 @@ import type {
   SketchDocument,
   SketchDraft,
   SketchEditorMode,
+  SketchLayer,
   SketchParams,
   SketchScriptResult,
   SketchType,
@@ -88,6 +90,13 @@ export const sketchParamsSchema = z.object({
 
 export const partialSketchParamsSchema = sketchParamsSchema.partial();
 
+export const sketchLayerSchema = z.object({
+  id: z.string().trim().min(1),
+  name: z.string().trim().min(1),
+  visible: z.boolean(),
+  params: sketchParamsSchema
+}) satisfies z.ZodType<SketchLayer>;
+
 export const scriptTriangleSpecSchema = z.object({
   x: finiteNumberSchema,
   y: finiteNumberSchema,
@@ -117,7 +126,9 @@ export const sketchDocumentSchema = z.object({
   script: z.string(),
   createdAt: z.string(),
   updatedAt: z.string(),
-  params: sketchParamsSchema
+  params: sketchParamsSchema,
+  layers: z.array(sketchLayerSchema).optional(),
+  activeLayerId: z.string().optional()
 }) satisfies z.ZodType<SketchDocument>;
 
 export const sketchDraftSchema = z.object({
@@ -126,7 +137,9 @@ export const sketchDraftSchema = z.object({
   type: sketchTypeSchema,
   editorMode: sketchEditorModeSchema,
   script: z.string(),
-  params: sketchParamsSchema
+  params: sketchParamsSchema,
+  layers: z.array(sketchLayerSchema).min(1),
+  activeLayerId: z.string().trim().min(1)
 }) satisfies z.ZodType<SketchDraft>;
 
 export const createSketchInputSchema = z.object({
@@ -144,7 +157,9 @@ export const updateSketchInputSchema = z.object({
   type: sketchTypeSchema,
   editorMode: sketchEditorModeSchema,
   script: z.string(),
-  params: sketchParamsSchema
+  params: sketchParamsSchema,
+  layers: z.array(sketchLayerSchema).min(1).optional(),
+  activeLayerId: z.string().trim().min(1).optional()
 }) satisfies z.ZodType<UpdateSketchInput>;
 
 export const renameSketchInputSchema = z.object({
@@ -164,7 +179,9 @@ const persistedSketchFileSchema = z.object({
   script: z.string().optional(),
   createdAt: z.string().optional(),
   updatedAt: z.string().optional(),
-  params: partialSketchParamsSchema.optional()
+  params: partialSketchParamsSchema.optional(),
+  layers: z.array(sketchLayerSchema).optional(),
+  activeLayerId: z.string().optional()
 }).passthrough();
 
 function firstErrorMessage(error: z.ZodError, fallback: string): string {
@@ -219,6 +236,14 @@ export function parsePersistedSketchDocument(value: unknown): SketchDocument {
     throw new Error('Invalid sketch id.');
   }
 
+  const params = mergeSketchParams(raw.type, raw.params);
+  const normalized = normalizeSketchLayers(
+    raw.type,
+    params,
+    raw.layers,
+    raw.activeLayerId
+  );
+
   const documentCandidate: SketchDocument = {
     id: normalizedId,
     name: (raw.name ?? normalizedId).trim() || normalizedId,
@@ -230,7 +255,9 @@ export function parsePersistedSketchDocument(value: unknown): SketchDocument {
       : buildDefaultScript(raw.type),
     createdAt: raw.createdAt ?? new Date().toISOString(),
     updatedAt: raw.updatedAt ?? new Date().toISOString(),
-    params: mergeSketchParams(raw.type, raw.params)
+    params: normalized.params,
+    layers: normalized.layers,
+    activeLayerId: normalized.activeLayerId
   };
 
   return sketchDocumentSchema.parse(documentCandidate);

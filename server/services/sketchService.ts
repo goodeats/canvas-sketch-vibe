@@ -1,6 +1,7 @@
 import {
   buildDefaultScript,
   mergeSketchParams,
+  normalizeSketchLayers,
   parseCreateSketchInput,
   parseDuplicateSketchInput,
   parseRenameSketchInput,
@@ -55,6 +56,9 @@ export const sketchService = {
     const name = input.name.trim();
 
     const now = new Date().toISOString();
+    const params = mergeSketchParams(input.type, input.params);
+    const normalized = normalizeSketchLayers(input.type, params);
+
     const sketch: SketchDocument = {
       id: await getUniqueSketchId(name),
       name,
@@ -66,7 +70,9 @@ export const sketchService = {
         : buildDefaultScript(input.type),
       createdAt: now,
       updatedAt: now,
-      params: mergeSketchParams(input.type, input.params)
+      params: normalized.params,
+      layers: normalized.layers,
+      activeLayerId: normalized.activeLayerId
     };
 
     return fileSketchRepository.writeSketch(sketch, 'user');
@@ -87,6 +93,14 @@ export const sketchService = {
     }
     const name = input.name.trim();
 
+    const params = mergeSketchParams(input.type, input.params);
+    const normalized = normalizeSketchLayers(
+      input.type,
+      params,
+      input.layers,
+      input.activeLayerId
+    );
+
     const nextSketch: SketchDocument = {
       ...existing,
       name,
@@ -95,7 +109,9 @@ export const sketchService = {
       editorMode: input.editorMode,
       script: input.script,
       updatedAt: new Date().toISOString(),
-      params: mergeSketchParams(input.type, input.params)
+      params: normalized.params,
+      layers: normalized.layers,
+      activeLayerId: normalized.activeLayerId
     };
 
     return fileSketchRepository.writeSketch(nextSketch, existing.category);

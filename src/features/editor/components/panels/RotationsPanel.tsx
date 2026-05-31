@@ -10,12 +10,18 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
-export function RotateEntriesEditor({ compact = false }: { compact?: boolean }) {
+export function RotateEntriesEditor({
+  compact = false,
+  paramsPrefix = 'params'
+}: {
+  compact?: boolean;
+  paramsPrefix?: 'params' | `layers.${number}.params`;
+}) {
   const { control } = useFormContext<SketchDraft>();
 
   return (
     <Controller
-      name="params.rotations"
+      name={`${paramsPrefix}.rotations`}
       control={control}
       render={({ field }) => (
         <div className={cn('flex w-full flex-col gap-2', compact ? 'pt-0.5' : undefined)}>
