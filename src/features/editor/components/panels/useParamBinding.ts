@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useFormContext, useWatch, type FieldPath } from 'react-hook-form';
 import type { SketchDraft, SketchParams } from '@shared/sketch';
 
@@ -6,7 +6,12 @@ export type ParamsPath = 'params' | `layers.${number}.params`;
 
 type ParamKey = keyof SketchParams;
 
-export function useParamBinding<K extends ParamKey>(paramsPrefix: ParamsPath, name: K) {
+export type ParamBinding<K extends ParamKey = ParamKey> = {
+  value: SketchParams[K];
+  onChange: (value: SketchParams[K]) => void;
+};
+
+export function useParamBinding<K extends ParamKey>(paramsPrefix: ParamsPath, name: K): ParamBinding<K> {
   const { control, setValue } = useFormContext<SketchDraft>();
   const fieldPath = `${paramsPrefix}.${name}` as FieldPath<SketchDraft>;
   const value = useWatch({ control, name: fieldPath }) as SketchParams[K];
@@ -18,4 +23,32 @@ export function useParamBinding<K extends ParamKey>(paramsPrefix: ParamsPath, na
   );
 
   return { value, onChange };
+}
+
+export function useParamBindings<const K extends ParamKey>(
+  paramsPrefix: ParamsPath,
+  ...keys: K[]
+): { [Key in K]: ParamBinding<Key> } {
+  const { control, setValue } = useFormContext<SketchDraft>();
+  const fieldPaths = useMemo(
+    () => keys.map((key) => `${paramsPrefix}.${key}` as FieldPath<SketchDraft>),
+    [keys, paramsPrefix]
+  );
+  const watchedValues = useWatch({ control, name: fieldPaths });
+
+  return useMemo(() => {
+    const bindings = {} as { [Key in K]: ParamBinding<Key> };
+
+    keys.forEach((key, index) => {
+      const fieldPath = fieldPaths[index]!;
+      const value = Array.isArray(watchedValues) ? watchedValues[index] : watchedValues;
+
+      bindings[key] = {
+        value: value as SketchParams[typeof key],
+        onChange: (next) => setValue(fieldPath, next, { shouldDirty: true })
+      };
+    });
+
+    return bindings;
+  }, [fieldPaths, keys, setValue, watchedValues]);
 }

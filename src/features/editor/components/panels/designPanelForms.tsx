@@ -11,7 +11,7 @@ import {
   StrokeDesignPanel
 } from '@/components/sidebar';
 import { FrameExportPopover } from './FrameExportPopover';
-import { useParamBinding, type ParamsPath } from './useParamBinding';
+import { useParamBindings, type ParamsPath } from './useParamBinding';
 
 interface LayerDesignPanelFormProps {
   paramsPrefix: ParamsPath;
@@ -19,187 +19,185 @@ interface LayerDesignPanelFormProps {
 }
 
 export function FillDesignPanelForm({ paramsPrefix, inheritToggle }: LayerDesignPanelFormProps) {
-  const fillBasis = useParamBinding(paramsPrefix, 'fillBasis');
-  const fillColor = useParamBinding(paramsPrefix, 'fillColor');
-  const opacityMin = useParamBinding(paramsPrefix, 'opacityMin');
-  const opacityMax = useParamBinding(paramsPrefix, 'opacityMax');
+  const p = useParamBindings(paramsPrefix, 'fillBasis', 'fillColor', 'opacityMin', 'opacityMax');
 
   return (
     <FillDesignPanel
-      fillBasis={fillBasis.value}
-      onFillBasisChange={fillBasis.onChange}
-      fillColor={fillColor.value}
-      onFillColorChange={fillColor.onChange}
-      opacityMin={opacityMin.value}
-      onOpacityMinChange={opacityMin.onChange}
-      opacityMax={opacityMax.value}
-      onOpacityMaxChange={opacityMax.onChange}
+      fillBasis={p.fillBasis.value}
+      onFillBasisChange={p.fillBasis.onChange}
+      fillColor={p.fillColor.value}
+      onFillColorChange={p.fillColor.onChange}
+      opacityMin={p.opacityMin.value}
+      onOpacityMinChange={p.opacityMin.onChange}
+      opacityMax={p.opacityMax.value}
+      onOpacityMaxChange={p.opacityMax.onChange}
       inheritToggle={inheritToggle}
     />
   );
 }
 
 export function StrokeDesignPanelForm({ paramsPrefix, inheritToggle }: LayerDesignPanelFormProps) {
-  const strokeBasis = useParamBinding(paramsPrefix, 'strokeBasis');
-  const strokeColor = useParamBinding(paramsPrefix, 'strokeColor');
+  const p = useParamBindings(paramsPrefix, 'strokeBasis', 'strokeColor');
 
   return (
     <StrokeDesignPanel
-      strokeBasis={strokeBasis.value}
-      onStrokeBasisChange={strokeBasis.onChange}
-      strokeColor={strokeColor.value}
-      onStrokeColorChange={strokeColor.onChange}
+      strokeBasis={p.strokeBasis.value}
+      onStrokeBasisChange={p.strokeBasis.onChange}
+      strokeColor={p.strokeColor.value}
+      onStrokeColorChange={p.strokeColor.onChange}
       inheritToggle={inheritToggle}
     />
   );
 }
 
 export function SizeDesignPanelForm({ paramsPrefix, inheritToggle }: LayerDesignPanelFormProps) {
-  const sizeFormat = useParamBinding(paramsPrefix, 'sizeFormat');
-  const sizeBasis = useParamBinding(paramsPrefix, 'sizeBasis');
-  const sizeMin = useParamBinding(paramsPrefix, 'sizeMin');
-  const sizeMax = useParamBinding(paramsPrefix, 'sizeMax');
-  const spread = useParamBinding(paramsPrefix, 'spread');
+  const p = useParamBindings(paramsPrefix, 'sizeFormat', 'sizeBasis', 'sizeMin', 'sizeMax', 'spread');
 
   return (
     <SizeDesignPanel
-      sizeFormat={sizeFormat.value}
-      onSizeFormatChange={sizeFormat.onChange}
-      sizeBasis={sizeBasis.value}
-      onSizeBasisChange={sizeBasis.onChange}
-      sizeMin={sizeMin.value}
-      onSizeMinChange={sizeMin.onChange}
-      sizeMax={sizeMax.value}
-      onSizeMaxChange={sizeMax.onChange}
-      spread={spread.value}
-      onSpreadChange={spread.onChange}
+      sizeFormat={p.sizeFormat.value}
+      onSizeFormatChange={p.sizeFormat.onChange}
+      sizeBasis={p.sizeBasis.value}
+      onSizeBasisChange={p.sizeBasis.onChange}
+      sizeMin={p.sizeMin.value}
+      onSizeMinChange={p.sizeMin.onChange}
+      sizeMax={p.sizeMax.value}
+      onSizeMaxChange={p.sizeMax.onChange}
+      spread={p.spread.value}
+      onSpreadChange={p.spread.onChange}
       inheritToggle={inheritToggle}
     />
   );
 }
 
 export function LineDesignPanelForm({ paramsPrefix, inheritToggle }: LayerDesignPanelFormProps) {
-  const lineFormat = useParamBinding(paramsPrefix, 'lineFormat');
-  const lineBasis = useParamBinding(paramsPrefix, 'lineBasis');
-  const lineWidth = useParamBinding(paramsPrefix, 'lineWidth');
+  const p = useParamBindings(paramsPrefix, 'lineFormat', 'lineBasis', 'lineWidth');
 
   return (
     <LineDesignPanel
-      lineFormat={lineFormat.value}
-      onLineFormatChange={lineFormat.onChange}
-      lineBasis={lineBasis.value}
-      onLineBasisChange={lineBasis.onChange}
-      lineWidth={lineWidth.value}
-      onLineWidthChange={lineWidth.onChange}
+      lineFormat={p.lineFormat.value}
+      onLineFormatChange={p.lineFormat.onChange}
+      lineBasis={p.lineBasis.value}
+      onLineBasisChange={p.lineBasis.onChange}
+      lineWidth={p.lineWidth.value}
+      onLineWidthChange={p.lineWidth.onChange}
       inheritToggle={inheritToggle}
     />
   );
 }
 
 export function RotateDesignPanelForm({ paramsPrefix, inheritToggle }: LayerDesignPanelFormProps) {
-  const rotateBasis = useParamBinding(paramsPrefix, 'rotateBasis');
-  const rotationValue = useParamBinding(paramsPrefix, 'rotationValue');
-  const rotationRange = useParamBinding(paramsPrefix, 'rotationRange');
-  const rotations = useParamBinding(paramsPrefix, 'rotations');
-  const tiltRange = useParamBinding(paramsPrefix, 'tiltRange');
-  const depthMin = useParamBinding(paramsPrefix, 'depthMin');
-  const depthMax = useParamBinding(paramsPrefix, 'depthMax');
+  const p = useParamBindings(
+    paramsPrefix,
+    'rotateBasis',
+    'rotationValue',
+    'rotationRange',
+    'rotations',
+    'tiltRange',
+    'depthMin',
+    'depthMax'
+  );
 
   return (
     <RotateDesignPanel
-      rotateBasis={rotateBasis.value}
-      onRotateBasisChange={rotateBasis.onChange}
-      rotationValue={rotationValue.value}
-      onRotationValueChange={rotationValue.onChange}
-      rotationRange={rotationRange.value}
-      onRotationRangeChange={rotationRange.onChange}
-      rotations={rotations.value ?? []}
-      onRotationsChange={rotations.onChange}
-      tiltRange={tiltRange.value}
-      onTiltRangeChange={tiltRange.onChange}
-      depthMin={depthMin.value}
-      onDepthMinChange={depthMin.onChange}
-      depthMax={depthMax.value}
-      onDepthMaxChange={depthMax.onChange}
+      rotateBasis={p.rotateBasis.value}
+      onRotateBasisChange={p.rotateBasis.onChange}
+      rotationValue={p.rotationValue.value}
+      onRotationValueChange={p.rotationValue.onChange}
+      rotationRange={p.rotationRange.value}
+      onRotationRangeChange={p.rotationRange.onChange}
+      rotations={p.rotations.value ?? []}
+      onRotationsChange={p.rotations.onChange}
+      tiltRange={p.tiltRange.value}
+      onTiltRangeChange={p.tiltRange.onChange}
+      depthMin={p.depthMin.value}
+      onDepthMinChange={p.depthMin.onChange}
+      depthMax={p.depthMax.value}
+      onDepthMaxChange={p.depthMax.onChange}
       inheritToggle={inheritToggle}
     />
   );
 }
 
 export function LayoutDesignPanelForm({ paramsPrefix, inheritToggle }: LayerDesignPanelFormProps) {
-  const layoutStyle = useParamBinding(paramsPrefix, 'layoutStyle');
-  const layoutRows = useParamBinding(paramsPrefix, 'layoutRows');
-  const layoutColumns = useParamBinding(paramsPrefix, 'layoutColumns');
-  const triangleCount = useParamBinding(paramsPrefix, 'triangleCount');
-  const placementMode = useParamBinding(paramsPrefix, 'placementMode');
-  const bandCount = useParamBinding(paramsPrefix, 'bandCount');
+  const p = useParamBindings(
+    paramsPrefix,
+    'layoutStyle',
+    'layoutRows',
+    'layoutColumns',
+    'triangleCount',
+    'placementMode',
+    'bandCount'
+  );
 
   return (
     <LayoutDesignPanel
-      layoutStyle={layoutStyle.value}
-      onLayoutStyleChange={layoutStyle.onChange}
-      layoutRows={layoutRows.value}
-      onLayoutRowsChange={layoutRows.onChange}
-      layoutColumns={layoutColumns.value}
-      onLayoutColumnsChange={layoutColumns.onChange}
-      triangleCount={triangleCount.value}
-      onTriangleCountChange={triangleCount.onChange}
-      placementMode={placementMode.value}
-      onPlacementModeChange={placementMode.onChange}
-      bandCount={bandCount.value}
-      onBandCountChange={bandCount.onChange}
+      layoutStyle={p.layoutStyle.value}
+      onLayoutStyleChange={p.layoutStyle.onChange}
+      layoutRows={p.layoutRows.value}
+      onLayoutRowsChange={p.layoutRows.onChange}
+      layoutColumns={p.layoutColumns.value}
+      onLayoutColumnsChange={p.layoutColumns.onChange}
+      triangleCount={p.triangleCount.value}
+      onTriangleCountChange={p.triangleCount.onChange}
+      placementMode={p.placementMode.value}
+      onPlacementModeChange={p.placementMode.onChange}
+      bandCount={p.bandCount.value}
+      onBandCountChange={p.bandCount.onChange}
       inheritToggle={inheritToggle}
     />
   );
 }
 
 export function FrameDesignPanelForm({ selectedSketch }: { selectedSketch: SketchListItem | null }) {
-  const canvasWidth = useParamBinding('params', 'canvasWidth');
-  const canvasHeight = useParamBinding('params', 'canvasHeight');
+  const p = useParamBindings('params', 'canvasWidth', 'canvasHeight');
 
   return (
     <FrameDesignPanel
-      canvasWidth={canvasWidth.value}
-      onCanvasWidthChange={canvasWidth.onChange}
-      canvasHeight={canvasHeight.value}
-      onCanvasHeightChange={canvasHeight.onChange}
+      canvasWidth={p.canvasWidth.value}
+      onCanvasWidthChange={p.canvasWidth.onChange}
+      canvasHeight={p.canvasHeight.value}
+      onCanvasHeightChange={p.canvasHeight.onChange}
       exportPopover={<FrameExportPopover selectedSketch={selectedSketch} />}
     />
   );
 }
 
 export function BackgroundDesignPanelForm({ isLayered }: { isLayered: boolean }) {
-  const backgroundTop = useParamBinding('params', 'backgroundTop');
-  const backgroundBottom = useParamBinding('params', 'backgroundBottom');
-  const accentColor = useParamBinding('params', 'accentColor');
-  const driftSpeed = useParamBinding('params', 'driftSpeed');
-  const ambientLight = useParamBinding('params', 'ambientLight');
-  const keyLightIntensity = useParamBinding('params', 'keyLightIntensity');
-  const fillLightIntensity = useParamBinding('params', 'fillLightIntensity');
-  const fogNear = useParamBinding('params', 'fogNear');
-  const fogFar = useParamBinding('params', 'fogFar');
+  const p = useParamBindings(
+    'params',
+    'backgroundTop',
+    'backgroundBottom',
+    'accentColor',
+    'driftSpeed',
+    'ambientLight',
+    'keyLightIntensity',
+    'fillLightIntensity',
+    'fogNear',
+    'fogFar'
+  );
 
   return (
     <BackgroundDesignPanel
-      backgroundTop={backgroundTop.value}
-      onBackgroundTopChange={backgroundTop.onChange}
-      backgroundBottom={backgroundBottom.value}
-      onBackgroundBottomChange={backgroundBottom.onChange}
-      accentColor={accentColor.value}
-      onAccentColorChange={accentColor.onChange}
+      backgroundTop={p.backgroundTop.value}
+      onBackgroundTopChange={p.backgroundTop.onChange}
+      backgroundBottom={p.backgroundBottom.value}
+      onBackgroundBottomChange={p.backgroundBottom.onChange}
+      accentColor={p.accentColor.value}
+      onAccentColorChange={p.accentColor.onChange}
       showLayeredControls={isLayered}
-      driftSpeed={driftSpeed.value}
-      onDriftSpeedChange={driftSpeed.onChange}
-      ambientLight={ambientLight.value}
-      onAmbientLightChange={ambientLight.onChange}
-      keyLightIntensity={keyLightIntensity.value}
-      onKeyLightIntensityChange={keyLightIntensity.onChange}
-      fillLightIntensity={fillLightIntensity.value}
-      onFillLightIntensityChange={fillLightIntensity.onChange}
-      fogNear={fogNear.value}
-      onFogNearChange={fogNear.onChange}
-      fogFar={fogFar.value}
-      onFogFarChange={fogFar.onChange}
+      driftSpeed={p.driftSpeed.value}
+      onDriftSpeedChange={p.driftSpeed.onChange}
+      ambientLight={p.ambientLight.value}
+      onAmbientLightChange={p.ambientLight.onChange}
+      keyLightIntensity={p.keyLightIntensity.value}
+      onKeyLightIntensityChange={p.keyLightIntensity.onChange}
+      fillLightIntensity={p.fillLightIntensity.value}
+      onFillLightIntensityChange={p.fillLightIntensity.onChange}
+      fogNear={p.fogNear.value}
+      onFogNearChange={p.fogNear.onChange}
+      fogFar={p.fogFar.value}
+      onFogFarChange={p.fogFar.onChange}
     />
   );
 }

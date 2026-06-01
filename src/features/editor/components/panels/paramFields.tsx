@@ -1,28 +1,8 @@
 import type { ComponentProps } from 'react';
 import { Controller, useFormContext } from 'react-hook-form';
-import type {
-  FillBasis,
-  LayoutStyle,
-  LineBasis,
-  LineFormat,
-  RotateBasis,
-  SizeBasis,
-  SizeFormat,
-  SketchDraft,
-  SketchParams,
-  StrokeBasis
-} from '@shared/sketch';
+import type { SketchDraft, SketchParams } from '@shared/sketch';
 import type { Input } from '@/components/ui/input';
-import {
-  FILL_BASIS_OPTIONS,
-  LAYOUT_STYLE_OPTIONS,
-  LINE_BASIS_OPTIONS,
-  LINE_FORMAT_OPTIONS,
-  ROTATE_BASIS_GROUPS,
-  SIZE_BASIS_OPTIONS,
-  SIZE_FORMAT_OPTIONS,
-  STROKE_BASIS_OPTIONS
-} from '@/components/sidebar/design-types/basisOptions';
+import type { SidebarSelectOption, SidebarSelectOptionGroup } from '@/components/sidebar';
 import {
   SidebarColorField,
   SidebarNumberField,
@@ -37,23 +17,28 @@ type NumericParamKey = {
 
 type ColorParamKey = 'backgroundTop' | 'backgroundBottom' | 'accentColor' | 'fillColor' | 'strokeColor';
 
+type SelectParamKey = {
+  [K in keyof SketchParams]: SketchParams[K] extends string ? K : never;
+}[keyof SketchParams];
+
 export type { ParamsPath };
 
-interface NumberParamFieldProps {
-  name: NumericParamKey;
+interface ParamFieldBaseProps {
   label: string;
   compact?: boolean;
   paramsPrefix?: ParamsPath;
-  inputProps?: Omit<ComponentProps<typeof Input>, 'value' | 'onChange' | 'id' | 'className'>;
 }
 
-export function NumberParamField({
+export function ParamNumberField({
   name,
   label,
   compact = false,
   paramsPrefix = 'params',
   inputProps
-}: NumberParamFieldProps) {
+}: ParamFieldBaseProps & {
+  name: NumericParamKey;
+  inputProps?: Omit<ComponentProps<typeof Input>, 'value' | 'onChange' | 'id' | 'className'>;
+}) {
   const { control } = useFormContext<SketchDraft>();
   const id = `param-${paramsPrefix}-${name}`;
 
@@ -75,17 +60,7 @@ export function NumberParamField({
   );
 }
 
-interface PercentParamFieldProps {
-  name: NumericParamKey;
-  label: string;
-  compact?: boolean;
-  paramsPrefix?: ParamsPath;
-  min?: number;
-  max?: number;
-  step?: number;
-}
-
-export function PercentParamField({
+export function ParamPercentField({
   name,
   label,
   compact = false,
@@ -93,7 +68,12 @@ export function PercentParamField({
   min = 0,
   max = 100,
   step = 0.1
-}: PercentParamFieldProps) {
+}: ParamFieldBaseProps & {
+  name: NumericParamKey;
+  min?: number;
+  max?: number;
+  step?: number;
+}) {
   const { control } = useFormContext<SketchDraft>();
   const id = `param-${paramsPrefix}-${name}`;
 
@@ -117,19 +97,14 @@ export function PercentParamField({
   );
 }
 
-interface ColorParamFieldProps {
-  name: ColorParamKey;
-  label: string;
-  compact?: boolean;
-  paramsPrefix?: ParamsPath;
-}
-
-export function ColorParamField({
+export function ParamColorField({
   name,
   label,
   compact = false,
   paramsPrefix = 'params'
-}: ColorParamFieldProps) {
+}: ParamFieldBaseProps & {
+  name: ColorParamKey;
+}) {
   const { control } = useFormContext<SketchDraft>();
   const id = `param-${paramsPrefix}-${name}`;
 
@@ -150,27 +125,33 @@ export function ColorParamField({
   );
 }
 
-export function FillBasisParamField({
+export function ParamSelectField<K extends SelectParamKey>({
+  name,
+  label,
   compact = false,
-  paramsPrefix = 'params'
-}: {
-  compact?: boolean;
-  paramsPrefix?: ParamsPath;
+  paramsPrefix = 'params',
+  options,
+  placeholder
+}: ParamFieldBaseProps & {
+  name: K;
+  options: SidebarSelectOption<SketchParams[K] & string>[] | SidebarSelectOptionGroup<SketchParams[K] & string>[];
+  placeholder?: string;
 }) {
   const { control } = useFormContext<SketchDraft>();
+  const id = `param-${paramsPrefix}-${name}`;
 
   return (
     <Controller
-      name={`${paramsPrefix}.fillBasis`}
+      name={`${paramsPrefix}.${name}`}
       control={control}
       render={({ field }) => (
         <SidebarSelectField
-          id="param-fill-basis"
-          label="Basis"
-          value={field.value ?? 'defined'}
-          onValueChange={(value) => field.onChange(value as FillBasis)}
-          options={FILL_BASIS_OPTIONS}
-          placeholder="Fill basis"
+          id={id}
+          label={label}
+          value={(field.value ?? '') as SketchParams[K] & string}
+          onValueChange={field.onChange}
+          options={options}
+          placeholder={placeholder}
           compact={compact}
         />
       )}
@@ -178,198 +159,9 @@ export function FillBasisParamField({
   );
 }
 
-export function SizeFormatParamField({
-  compact = false,
-  paramsPrefix = 'params'
-}: {
-  compact?: boolean;
-  paramsPrefix?: ParamsPath;
-}) {
-  const { control } = useFormContext<SketchDraft>();
-
-  return (
-    <Controller
-      name={`${paramsPrefix}.sizeFormat`}
-      control={control}
-      render={({ field }) => (
-        <SidebarSelectField
-          id="param-size-format"
-          label="Format"
-          value={field.value ?? 'percent'}
-          onValueChange={(value) => field.onChange(value as SizeFormat)}
-          options={SIZE_FORMAT_OPTIONS}
-          placeholder="Size format"
-          compact={compact}
-        />
-      )}
-    />
-  );
-}
-
-export function SizeBasisParamField({
-  compact = false,
-  paramsPrefix = 'params'
-}: {
-  compact?: boolean;
-  paramsPrefix?: ParamsPath;
-}) {
-  const { control } = useFormContext<SketchDraft>();
-
-  return (
-    <Controller
-      name={`${paramsPrefix}.sizeBasis`}
-      control={control}
-      render={({ field }) => (
-        <SidebarSelectField
-          id="param-size-basis"
-          label="Basis"
-          value={field.value ?? 'canvasWidth'}
-          onValueChange={(value) => field.onChange(value as SizeBasis)}
-          options={SIZE_BASIS_OPTIONS}
-          placeholder="Size basis"
-          compact={compact}
-        />
-      )}
-    />
-  );
-}
-
-export function RotateBasisParamField({
-  compact = false,
-  paramsPrefix = 'params'
-}: {
-  compact?: boolean;
-  paramsPrefix?: ParamsPath;
-}) {
-  const { control } = useFormContext<SketchDraft>();
-
-  return (
-    <Controller
-      name={`${paramsPrefix}.rotateBasis`}
-      control={control}
-      render={({ field }) => (
-        <SidebarSelectField
-          id="param-rotate-basis"
-          label="Basis"
-          value={field.value ?? 'defined'}
-          onValueChange={(value) => field.onChange(value as RotateBasis)}
-          options={ROTATE_BASIS_GROUPS}
-          placeholder="Rotate basis"
-          compact={compact}
-        />
-      )}
-    />
-  );
-}
-
-export function LayoutStyleParamField({
-  compact = false,
-  paramsPrefix = 'params'
-}: {
-  compact?: boolean;
-  paramsPrefix?: ParamsPath;
-}) {
-  const { control } = useFormContext<SketchDraft>();
-
-  return (
-    <Controller
-      name={`${paramsPrefix}.layoutStyle`}
-      control={control}
-      render={({ field }) => (
-        <SidebarSelectField
-          id="param-layout-style"
-          label="Style"
-          value={field.value ?? 'random'}
-          onValueChange={(value) => field.onChange(value as LayoutStyle)}
-          options={LAYOUT_STYLE_OPTIONS}
-          placeholder="Layout style"
-          compact={compact}
-        />
-      )}
-    />
-  );
-}
-
-export function StrokeBasisParamField({
-  compact = false,
-  paramsPrefix = 'params'
-}: {
-  compact?: boolean;
-  paramsPrefix?: ParamsPath;
-}) {
-  const { control } = useFormContext<SketchDraft>();
-
-  return (
-    <Controller
-      name={`${paramsPrefix}.strokeBasis`}
-      control={control}
-      render={({ field }) => (
-        <SidebarSelectField
-          id="param-stroke-basis"
-          label="Basis"
-          value={field.value ?? 'defined'}
-          onValueChange={(value) => field.onChange(value as StrokeBasis)}
-          options={STROKE_BASIS_OPTIONS}
-          placeholder="Stroke basis"
-          compact={compact}
-        />
-      )}
-    />
-  );
-}
-
-export function LineFormatParamField({
-  compact = false,
-  paramsPrefix = 'params'
-}: {
-  compact?: boolean;
-  paramsPrefix?: ParamsPath;
-}) {
-  const { control } = useFormContext<SketchDraft>();
-
-  return (
-    <Controller
-      name={`${paramsPrefix}.lineFormat`}
-      control={control}
-      render={({ field }) => (
-        <SidebarSelectField
-          id="param-line-format"
-          label="Format"
-          value={field.value ?? 'percent'}
-          onValueChange={(value) => field.onChange(value as LineFormat)}
-          options={LINE_FORMAT_OPTIONS}
-          placeholder="Line format"
-          compact={compact}
-        />
-      )}
-    />
-  );
-}
-
-export function LineBasisParamField({
-  compact = false,
-  paramsPrefix = 'params'
-}: {
-  compact?: boolean;
-  paramsPrefix?: ParamsPath;
-}) {
-  const { control } = useFormContext<SketchDraft>();
-
-  return (
-    <Controller
-      name={`${paramsPrefix}.lineBasis`}
-      control={control}
-      render={({ field }) => (
-        <SidebarSelectField
-          id="param-line-basis"
-          label="Basis"
-          value={field.value ?? 'canvasWidth'}
-          onValueChange={(value) => field.onChange(value as LineBasis)}
-          options={LINE_BASIS_OPTIONS}
-          placeholder="Line basis"
-          compact={compact}
-        />
-      )}
-    />
-  );
-}
+/** @deprecated Use ParamNumberField */
+export const NumberParamField = ParamNumberField;
+/** @deprecated Use ParamPercentField */
+export const PercentParamField = ParamPercentField;
+/** @deprecated Use ParamColorField */
+export const ColorParamField = ParamColorField;
