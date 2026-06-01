@@ -26,10 +26,10 @@ import { downloadSketchExport } from '@features/preview/export/canvas2dExport';
 import { InspectorPanelPopover } from './InspectorPanel';
 
 interface FrameExportPopoverProps {
-  selectedSketch: SketchListItem | null;
+  persistedSketch: SketchListItem | null;
 }
 
-export function FrameExportPopover({ selectedSketch }: FrameExportPopoverProps) {
+export function FrameExportPopover({ persistedSketch }: FrameExportPopoverProps) {
   const { control, watch, getValues } = useFormContext<SketchDraft>();
   const [isExporting, setIsExporting] = useState(false);
   const exportSettings = watch('export');
@@ -51,7 +51,7 @@ export function FrameExportPopover({ selectedSketch }: FrameExportPopoverProps) 
     setIsExporting(true);
     try {
       const draft = getValues();
-      const sketch = buildPreviewSketch(draft, selectedSketch);
+      const sketch = buildPreviewSketch(draft, persistedSketch);
       await downloadSketchExport(sketch);
       toast.success('Export downloaded');
     } catch (error) {

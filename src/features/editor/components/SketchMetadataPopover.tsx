@@ -127,6 +127,7 @@ export function SketchMetadataPopover() {
                   <TabsList className="w-full">
                     <TabsTrigger value="form" className="flex-1">Form</TabsTrigger>
                     <TabsTrigger value="script" className="flex-1">Script</TabsTrigger>
+                    <TabsTrigger value="json" className="flex-1">JSON</TabsTrigger>
                   </TabsList>
                 </Tabs>
               )}

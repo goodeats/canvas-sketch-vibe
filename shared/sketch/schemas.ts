@@ -36,7 +36,7 @@ const compassDirectionValues = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as [
   ...CompassDirection[]
 ];
 const sketchTypeValues = Object.keys(sketchTypes) as [SketchType, ...SketchType[]];
-const sketchEditorModeValues = ['form', 'script'] as [SketchEditorMode, ...SketchEditorMode[]];
+const sketchEditorModeValues = ['form', 'script', 'json'] as [SketchEditorMode, ...SketchEditorMode[]];
 
 const colorSchema = z.string().regex(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, 'Use a valid hex color.');
 const finiteNumberSchema = z.coerce.number().finite();
@@ -282,6 +282,22 @@ export function parseDuplicateSketchInput(value: unknown): DuplicateSketchInput 
   }
 
   return result.data;
+}
+
+export function formatSketchSourceJson(document: SketchDocument): string {
+  return `${JSON.stringify(document, null, 2)}\n`;
+}
+
+export function parseSketchSourceJson(text: string): SketchDocument {
+  let value: unknown;
+
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw new Error('Invalid JSON.');
+  }
+
+  return parsePersistedSketchDocument(value);
 }
 
 export function parsePersistedSketchDocument(value: unknown): SketchDocument {

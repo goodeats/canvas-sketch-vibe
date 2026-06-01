@@ -48,6 +48,11 @@ export function SketchSidebarItem({ sketch, isActive }: SketchSidebarItemProps) 
                   Script
                 </Badge>
               ) : null}
+              {sketch.editorMode === 'json' ? (
+                <Badge variant="secondary" className="shrink-0 px-1.5 py-0 text-[10px] uppercase">
+                  JSON
+                </Badge>
+              ) : null}
             </div>
 
             <p className="truncate font-mono text-[11px] text-muted-foreground">

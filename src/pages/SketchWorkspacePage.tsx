@@ -139,6 +139,7 @@ export function SketchWorkspacePage() {
             ) : null}
             <SketchEditor
               draft={draft}
+              previewSketch={previewSketch}
               selectedSketch={selectedSketch}
               isSaving={isSaving}
               isCreating={isCreating}

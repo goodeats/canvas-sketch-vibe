@@ -55,7 +55,7 @@ This is a small desktop app that runs in your web browser. You use it to browse 
 |------|----------------|
 | **Left** | List of your sketches. Click one to open it. |
 | **Middle** | Sketch viewer. Use the **Focus / Board** toggle at the top: **Focus** shows the selected sketch large with scroll-to-zoom, drag-to-pan, and double-click to fit. **Board** lays all saved sketches on a pan/zoom canvas — drag to pan, scroll to zoom, click a tile to select it, or hover and click the eye icon to jump into Focus view. |
-| **Right** | Inspector — compact design panels (layers, layout, size, fill, stroke, line, rotate, background). Name, description, and scene type live in the **gear metadata popover** at the top. |
+| **Right** | Inspector — compact design panels (layers, layout, size, fill, stroke, line, rotate, background). Name, description, scene type, and **editor mode** (Form, Script, or JSON) live in the **gear metadata popover** at the top. |
 
 There is a small **menu button** (panel icon) at the top to show or hide the left list — useful on smaller screens. On a keyboard, **Ctrl+B** (Windows/Linux) or **⌘B** (Mac) does the same.
 
@@ -71,8 +71,15 @@ Click a sketch in the **left** list. The **middle** updates right away.
 
 1. Click **New Sketch** (left side).  
 2. A live preview appears immediately with scatter triangles on a 1080×1920 frame.  
-3. Optional: open the **gear icon** (metadata popover) to set **Name**, **Description**, **Editor mode**, or change the **scene type** preset.  
+3. Optional: open the **gear icon** (metadata popover) to set **Name**, **Description**, **Editor mode** (Form, Script, or JSON), or change the **scene type** preset.  
 4. Click **Create Sketch** when you are ready to save — it writes a new JSON file.
+
+### Edit the full JSON file
+
+1. Open the **gear icon** → set **Editor mode** to **JSON**.  
+2. Edit the sketch document in the textarea — same fields as `sketches/my/your-sketch.json`.  
+3. Invalid JSON or schema errors show inline; valid edits normalize through the same pipeline as loading from disk (defaults merged, layers normalized).  
+4. Click **Save Changes** to write back to the repo.
 
 ### Save your changes
 

@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from 'react';
-import type { LayerParamGroup, SketchListItem } from '@shared/sketch';
+import type { LayerParamGroup, SketchDocument, SketchListItem } from '@shared/sketch';
 import { LayerOverrideToggle } from './LayerOverrideToggle';
 import { PalettePanel } from './PalettePanel';
 import {
@@ -15,7 +15,8 @@ import {
 import type { ParamsPath } from './useParamBinding';
 
 export interface DesignPanelRenderContext {
-  selectedSketch: SketchListItem | null;
+  previewSketch: SketchDocument;
+  persistedSketch: SketchListItem | null;
   isLayered: boolean;
   layoutParamsPath: ParamsPath;
   sizeParamsPath: ParamsPath;
@@ -32,7 +33,7 @@ interface LayerScopedPanelFormProps {
 }
 
 interface FramePanelFormProps {
-  selectedSketch: SketchListItem | null;
+  persistedSketch: SketchListItem | null;
 }
 
 interface BackgroundPanelFormProps {
@@ -123,7 +124,7 @@ export function renderDesignPanel(definition: DesignPanelDefinition, ctx: Design
 
   if (definition.id === 'frame') {
     const Component = definition.Component as ComponentType<FramePanelFormProps>;
-    return <Component key={definition.id} selectedSketch={ctx.selectedSketch} />;
+    return <Component key={definition.id} persistedSketch={ctx.persistedSketch} />;
   }
 
   if (definition.id === 'background') {

@@ -1,16 +1,17 @@
 import { useMemo } from 'react';
 import { useFormContext } from 'react-hook-form';
-import { sketchTypes, type SketchDraft, type SketchListItem } from '@shared/sketch';
+import { sketchTypes, type SketchDocument, type SketchDraft, type SketchListItem } from '@shared/sketch';
 import { DesignPanelStack } from './InspectorPanel';
 import { DESIGN_PANEL_REGISTRY, renderDesignPanel, type DesignPanelRenderContext } from './designPanelRegistry';
 import { LayersPanel } from './LayersPanel';
 import { useLayerGroupParamsPrefix } from './useLayerGroupParamsPrefix';
 
 interface DesignPanelsProps {
-  selectedSketch: SketchListItem | null;
+  previewSketch: SketchDocument;
+  persistedSketch: SketchListItem | null;
 }
 
-export function DesignPanels({ selectedSketch }: DesignPanelsProps) {
+export function DesignPanels({ previewSketch, persistedSketch }: DesignPanelsProps) {
   const { watch } = useFormContext<SketchDraft>();
   const sketchType = watch('type');
   const isLayered = sketchTypes[sketchType]?.layered ?? false;
@@ -24,7 +25,8 @@ export function DesignPanels({ selectedSketch }: DesignPanelsProps) {
 
   const ctx = useMemo<DesignPanelRenderContext>(
     () => ({
-      selectedSketch,
+      previewSketch,
+      persistedSketch,
       isLayered,
       layoutParamsPath,
       sizeParamsPath,
@@ -35,7 +37,8 @@ export function DesignPanels({ selectedSketch }: DesignPanelsProps) {
       rotateParamsPath
     }),
     [
-      selectedSketch,
+      previewSketch,
+      persistedSketch,
       isLayered,
       layoutParamsPath,
       sizeParamsPath,

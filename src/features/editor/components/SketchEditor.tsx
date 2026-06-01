@@ -3,14 +3,17 @@ import { FormProvider, useForm } from 'react-hook-form';
 import type { Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { sketchDraftSchema } from '@shared/sketch';
-import type { SketchDraft, SketchListItem } from '@shared/sketch';
+import type { SketchDocument, SketchDraft, SketchListItem } from '@shared/sketch';
 import type { EditorActionHandlers } from './editorActionRegistry';
 import { SketchEditorToolbar } from './SketchEditorToolbar';
 import { SketchFormFields } from './SketchFormFields';
+import { SketchJsonFields } from './SketchJsonFields';
 import { SketchScriptFields } from './SketchScriptFields';
 
 interface SketchEditorProps {
   draft: SketchDraft;
+  /** Draft merged with persisted id/timestamps — matches preview and on-disk shape. */
+  previewSketch: SketchDocument;
   selectedSketch: SketchListItem | null;
   isSaving: boolean;
   isCreating: boolean;
@@ -27,6 +30,7 @@ interface SketchEditorProps {
 
 export function SketchEditor({
   draft,
+  previewSketch,
   selectedSketch,
   isSaving,
   isCreating,
@@ -111,8 +115,10 @@ export function SketchEditor({
 
         {editorMode === 'script' ? (
           <SketchScriptFields />
+        ) : editorMode === 'json' ? (
+          <SketchJsonFields previewSketch={previewSketch} />
         ) : (
-          <SketchFormFields selectedSketch={selectedSketch} />
+          <SketchFormFields previewSketch={previewSketch} persistedSketch={selectedSketch} />
         )}
       </form>
     </FormProvider>

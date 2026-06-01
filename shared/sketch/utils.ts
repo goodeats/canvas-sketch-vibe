@@ -97,7 +97,7 @@ export function isSketchType(value: string): value is SketchType {
 }
 
 export function isSketchEditorMode(value: unknown): value is SketchEditorMode {
-  return value === 'form' || value === 'script';
+  return value === 'form' || value === 'script' || value === 'json';
 }
 
 export function sortSketchesByUpdatedAt<T extends { updatedAt: string }>(sketches: T[]): T[] {

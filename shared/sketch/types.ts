@@ -15,7 +15,7 @@ export type CompassDirection = keyof typeof compassDirections;
 export type RotateBasis = keyof typeof rotateBases;
 export type RotationEntry = number | CompassDirection;
 export type SketchType = keyof typeof sketchTypes;
-export type SketchEditorMode = 'form' | 'script';
+export type SketchEditorMode = 'form' | 'script' | 'json';
 export type SketchCategory = 'example' | 'user';
 
 export type LayerParamGroup =

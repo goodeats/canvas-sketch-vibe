@@ -41,7 +41,7 @@ export function useSketchDraft({
     : null;
 
   useEffect(() => {
-    if (selectedSketch) {
+    if (selectedSketch && (!sketchId || selectedSketch.id === sketchId)) {
       setDraft(buildDraftFromSketch(selectedSketch));
       return;
     }
@@ -49,7 +49,7 @@ export function useSketchDraft({
     if (!sketchId && pathname === '/new') {
       setDraft(createEmptyDraft(sketchCount));
     }
-  }, [pathname, selectedSketchSyncKey, sketchCount, sketchId]);
+  }, [pathname, selectedSketchSyncKey, sketchCount, sketchId, selectedSketch]);
 
   useEffect(() => {
     if (!isLoading && !sketchId && pathname === '/' && sketches.length > 0) {

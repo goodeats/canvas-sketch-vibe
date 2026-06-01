@@ -149,7 +149,7 @@ export function LayoutDesignPanelForm({ paramsPrefix, inheritToggle }: LayerDesi
   );
 }
 
-export function FrameDesignPanelForm({ selectedSketch }: { selectedSketch: SketchListItem | null }) {
+export function FrameDesignPanelForm({ persistedSketch }: { persistedSketch: SketchListItem | null }) {
   const p = useParamBindings('params', 'canvasWidth', 'canvasHeight');
 
   return (
@@ -158,7 +158,7 @@ export function FrameDesignPanelForm({ selectedSketch }: { selectedSketch: Sketc
       onCanvasWidthChange={p.canvasWidth.onChange}
       canvasHeight={p.canvasHeight.value}
       onCanvasHeightChange={p.canvasHeight.onChange}
-      exportPopover={<FrameExportPopover selectedSketch={selectedSketch} />}
+      exportPopover={<FrameExportPopover persistedSketch={persistedSketch} />}
     />
   );
 }
