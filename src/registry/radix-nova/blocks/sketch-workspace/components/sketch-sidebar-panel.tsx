@@ -6,7 +6,7 @@ interface SketchSidebarPanelProps {
 
 export function SketchSidebarPanel({ children }: SketchSidebarPanelProps) {
   return (
-    <div className="flex h-full min-h-0 flex-col px-5 py-5 lg:px-6 lg:py-6">
+    <div className="flex h-full min-h-0 flex-col px-3 py-5 lg:py-6">
       {children}
     </div>
   );

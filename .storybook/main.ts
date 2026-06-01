@@ -4,7 +4,8 @@ const config: StorybookConfig = {
   stories: [
     '../src/components/sidebar/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../src/components/ui/**/*.stories.@(js|jsx|mjs|ts|tsx)',
-    '../src/features/editor/**/*.stories.@(js|jsx|mjs|ts|tsx)'
+    '../src/features/editor/**/*.stories.@(js|jsx|mjs|ts|tsx)',
+    '../src/features/sketches/**/*.stories.@(js|jsx|mjs|ts|tsx)'
   ],
   "addons": [
     "@chromatic-com/storybook",

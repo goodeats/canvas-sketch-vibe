@@ -14,7 +14,8 @@
     "test:e2e": "playwright test",
     "test:unit": "tsx --test shared/sketch/**/*.test.ts src/features/**/*.test.ts",
     "storybook": "storybook dev -p 6006",
-    "build-storybook": "storybook build"
+    "build-storybook": "storybook build",
+    "postinstall": "node scripts/patch-radix-ui-exports.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.2.8",

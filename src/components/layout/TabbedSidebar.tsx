@@ -42,7 +42,7 @@ export function TabbedSidebar({
             </TabsTrigger>
           ))}
         </TabsList>
-        <div className="min-h-0 flex-1 overflow-y-auto pr-1">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
       </Tabs>
     </div>
   );
@@ -56,7 +56,7 @@ interface TabbedSidebarPanelProps {
 
 export function TabbedSidebarPanel({ value, className, children }: TabbedSidebarPanelProps) {
   return (
-    <TabsContent value={value} className={cn('mt-0 space-y-3 pr-2', className)}>
+    <TabsContent value={value} className={cn('mt-0 space-y-3', className)}>
       {children}
     </TabsContent>
   );

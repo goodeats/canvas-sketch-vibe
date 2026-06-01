@@ -1,10 +1,11 @@
 import { useMemo, type ReactNode } from 'react';
 import type { SketchListItem } from '@shared/sketch';
-import { isExampleSketch } from '@shared/sketch';
+import { isExampleSketch, sortSketchesByUpdatedAt } from '@shared/sketch';
 import { TabbedSidebar, TabbedSidebarPanel } from '@/components/layout/TabbedSidebar';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { SidebarMenu } from '@/components/ui/sidebar';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { SketchSidebarItem } from './SketchSidebarItem';
 
 interface SketchSidebarProps {
@@ -30,8 +31,8 @@ function SketchList({
 }) {
   if (sketches.length === 0) {
     return (
-      <Card className="border-dashed border-border/70 bg-muted/20">
-        <CardContent className="space-y-3 px-4 py-5">
+      <Card className="border-dashed border-border/70 bg-muted/15">
+        <CardContent className="space-y-3 px-3 py-5">
           <p className="text-sm leading-relaxed text-muted-foreground">{emptyMessage}</p>
           {emptyAction}
         </CardContent>
@@ -40,15 +41,17 @@ function SketchList({
   }
 
   return (
-    <ul className="space-y-2">
-      {sketches.map((sketch) => (
-        <SketchSidebarItem
-          key={sketch.id}
-          sketch={sketch}
-          isActive={sketch.id === selectedSketchId}
-        />
-      ))}
-    </ul>
+    <TooltipProvider delayDuration={500}>
+      <SidebarMenu>
+        {sketches.map((sketch) => (
+          <SketchSidebarItem
+            key={sketch.id}
+            sketch={sketch}
+            isActive={sketch.id === selectedSketchId}
+          />
+        ))}
+      </SidebarMenu>
+    </TooltipProvider>
   );
 }
 
@@ -61,7 +64,7 @@ export function SketchSidebar({
   const { starterSketches, userSketches } = useMemo(() => {
     const starter: SketchListItem[] = [];
     const user: SketchListItem[] = [];
-    for (const sketch of sketches) {
+    for (const sketch of sortSketchesByUpdatedAt(sketches)) {
       if (isExampleSketch(sketch)) {
         starter.push(sketch);
       } else {
@@ -73,16 +76,15 @@ export function SketchSidebar({
 
   const header = (
     <div className="shrink-0 space-y-3">
-      <div className="space-y-1">
-        <h1 className="text-xl font-semibold tracking-tight">Canvas Sketch Vibe</h1>
-        <p className="text-sm text-muted-foreground">
-          React, TypeScript, Three.js, and file-backed sketch CRUD.
-        </p>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Badge variant="outline">{sketches.length} sketches</Badge>
-        <Button size="sm" onClick={onCreateNew}>
-          New Sketch
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-0.5">
+          <h1 className="text-lg font-semibold tracking-tight">Sketches</h1>
+          <p className="text-xs text-muted-foreground tabular-nums">
+            {userSketches.length} mine · {starterSketches.length} starters
+          </p>
+        </div>
+        <Button size="sm" className="shrink-0" onClick={onCreateNew}>
+          New
         </Button>
       </div>
     </div>
@@ -92,8 +94,8 @@ export function SketchSidebar({
     return (
       <div className="flex h-full min-h-0 flex-col gap-4">
         {header}
-        <Card className="border-dashed border-border/70 bg-muted/20">
-          <CardContent className="px-4 py-5 text-sm text-muted-foreground">Loading sketches...</CardContent>
+        <Card className="border-dashed border-border/70 bg-muted/15">
+          <CardContent className="px-3 py-5 text-sm text-muted-foreground">Loading sketches…</CardContent>
         </Card>
       </div>
     );
@@ -103,9 +105,10 @@ export function SketchSidebar({
     <TabbedSidebar
       defaultValue={MY_SKETCHES_TAB}
       header={header}
+      className="gap-3"
       tabs={[
-        { value: MY_SKETCHES_TAB, label: 'My Sketches', count: userSketches.length },
-        { value: STARTER_SKETCHES_TAB, label: 'Starter Sketches', count: starterSketches.length }
+        { value: MY_SKETCHES_TAB, label: 'Mine', count: userSketches.length },
+        { value: STARTER_SKETCHES_TAB, label: 'Starters', count: starterSketches.length }
       ]}
     >
       <TabbedSidebarPanel value={MY_SKETCHES_TAB}>
@@ -113,7 +116,11 @@ export function SketchSidebar({
           sketches={userSketches}
           selectedSketchId={selectedSketchId}
           emptyMessage="No sketches yet. Create one to start iterating."
-          emptyAction={<Button onClick={onCreateNew}>Create your first sketch</Button>}
+          emptyAction={
+            <Button size="sm" variant="outline" onClick={onCreateNew}>
+              Create sketch
+            </Button>
+          }
         />
       </TabbedSidebarPanel>
 

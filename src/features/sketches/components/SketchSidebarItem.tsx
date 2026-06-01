@@ -1,86 +1,96 @@
 import { Link } from 'react-router-dom';
-import { sketchTypes } from '@shared/sketch';
 import type { SketchListItem } from '@shared/sketch';
-import { getSketchStorageLabel } from '@shared/sketch';
 import { Badge } from '@/components/ui/badge';
+import { SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger
+} from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import {
+  formatSketchListDate,
+  getSketchEditorLabel,
+  getSketchListTooltip
+} from '../utils/sketchListDisplay';
+import { SketchSidebarItemDetails } from './SketchSidebarItemDetails';
 
 interface SketchSidebarItemProps {
   sketch: SketchListItem;
   isActive: boolean;
 }
 
-export function SketchSidebarItem({ sketch, isActive }: SketchSidebarItemProps) {
-  const typeMeta = sketchTypes[sketch.type];
-  const accentColor = sketch.params.palette[0] ?? sketch.params.fillColor;
-  const hasDescription = Boolean(sketch.description.trim());
+function SketchName({ sketch }: { sketch: SketchListItem }) {
+  const tooltip = getSketchListTooltip(sketch);
+
+  if (!tooltip) {
+    return (
+      <span className="truncate font-medium leading-none">{sketch.name}</span>
+    );
+  }
 
   return (
-    <li>
-      <Link
-        to={`/sketches/${sketch.id}`}
-        aria-current={isActive ? 'page' : undefined}
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="truncate font-medium leading-none">{sketch.name}</span>
+      </TooltipTrigger>
+      <TooltipContent side="top" className="max-w-[220px] text-pretty">
+        {tooltip}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+export function SketchSidebarItem({ sketch, isActive }: SketchSidebarItemProps) {
+  const accentColor = sketch.params.palette[0] ?? sketch.params.fillColor;
+  const editorLabel = getSketchEditorLabel(sketch.editorMode);
+  const canvasLabel = `${sketch.params.canvasWidth}×${sketch.params.canvasHeight}`;
+  const metaLabel = `${canvasLabel} · ${formatSketchListDate(sketch.updatedAt)}`;
+
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        asChild
+        isActive={isActive}
+        size="lg"
         className={cn(
-          'group relative block rounded-xl border border-l-2 px-3 py-3 transition-all',
-          'border-l-transparent hover:border-border/80 hover:bg-accent/35',
-          isActive
-            ? 'border-primary/35 border-l-primary bg-primary/10'
-            : 'border-border/50 bg-card/40'
+          'h-auto rounded-none py-2',
+          isActive && 'border-l-2 border-l-primary bg-primary/10 data-active:bg-primary/10'
         )}
       >
-        <div className="flex items-start gap-3">
+        <Link
+          to={`/sketches/${sketch.id}`}
+          aria-current={isActive ? 'page' : undefined}
+          className="flex min-w-0 items-center gap-2"
+        >
           <span
             aria-hidden
-            className={cn(
-              'mt-1 size-3 shrink-0 rounded-full ring-1 ring-white/10',
-              isActive && 'ring-primary/30'
-            )}
+            className="size-2 shrink-0 rounded-full ring-1 ring-white/15"
             style={{ backgroundColor: accentColor }}
           />
 
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="flex items-start justify-between gap-2">
-              <p className="truncate text-sm font-medium leading-tight text-foreground">
-                {sketch.name}
-              </p>
-              {sketch.editorMode === 'script' ? (
-                <Badge variant="secondary" className="shrink-0 px-1.5 py-0 text-[10px] uppercase">
-                  Script
-                </Badge>
-              ) : null}
-              {sketch.editorMode === 'json' ? (
-                <Badge variant="secondary" className="shrink-0 px-1.5 py-0 text-[10px] uppercase">
-                  JSON
+          <div className="min-w-0 flex-1 overflow-hidden group-data-[collapsible=icon]:hidden">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <div className="min-w-0 flex-1">
+                <SketchName sketch={sketch} />
+              </div>
+              {editorLabel ? (
+                <Badge
+                  variant="secondary"
+                  className="h-5 shrink-0 px-1.5 text-[10px] uppercase"
+                >
+                  {editorLabel}
                 </Badge>
               ) : null}
             </div>
-
-            <p className="truncate font-mono text-[11px] text-muted-foreground">
-              {getSketchStorageLabel(sketch.category)}/{sketch.id}.json
-            </p>
-
-            <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-              <Badge variant="outline" className="h-5 px-1.5 text-[10px] font-normal">
-                {typeMeta?.label ?? sketch.type}
-              </Badge>
-              <span aria-hidden className="text-border">·</span>
-              <span className="tabular-nums">
-                {sketch.params.canvasWidth}×{sketch.params.canvasHeight}
-              </span>
-            </div>
-
-            {hasDescription ? (
-              <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground/90">
-                {sketch.description}
-              </p>
-            ) : (
-              <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground/70 italic">
-                {typeMeta?.description ?? 'No description yet.'}
-              </p>
-            )}
+            <span className="mt-0.5 block truncate text-xs font-normal text-muted-foreground">
+              {metaLabel}
+            </span>
           </div>
-        </div>
-      </Link>
-    </li>
+        </Link>
+      </SidebarMenuButton>
+
+      <SketchSidebarItemDetails sketch={sketch} />
+    </SidebarMenuItem>
   );
 }
