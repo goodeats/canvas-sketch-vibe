@@ -12,7 +12,7 @@ export interface PaletteDesignPanelProps {
 
 export function PaletteDesignPanel({ palette, onPaletteChange, inheritToggle }: PaletteDesignPanelProps) {
   return (
-    <SidebarPanel title="Palette" inheritToggle={inheritToggle}>
+    <SidebarPanel title="Palette" bodyLayout="stack" inheritToggle={inheritToggle}>
       <div className="flex w-full flex-col gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           {palette.map((color) => (

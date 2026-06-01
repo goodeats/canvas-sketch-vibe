@@ -1,5 +1,7 @@
 export { SidebarPanelStack } from './shell/SidebarPanelStack';
 export { SidebarPanel, SidebarPanelPopover } from './shell/SidebarPanel';
+export { SidebarPanelBody, SidebarPanelRow } from './shell/SidebarPanelBody';
+export type { SidebarPanelBodyLayout } from './shell/SidebarPanelBody';
 export { SidebarField } from './fields/SidebarField';
 export { SidebarSelectField } from './fields/SidebarSelectField';
 export type { SidebarSelectOption, SidebarSelectOptionGroup } from './fields/SidebarSelectField';
@@ -12,6 +14,8 @@ export { PaletteDesignPanel } from './design-types/PaletteDesignPanel';
 export { FillDesignPanel } from './design-types/FillDesignPanel';
 export { RotateDesignPanel, RotationListField } from './design-types/RotateDesignPanel';
 export { StrokeDesignPanel } from './design-types/StrokeDesignPanel';
+export { SizeDesignPanel } from './design-types/SizeDesignPanel';
+export { LineDesignPanel } from './design-types/LineDesignPanel';
 export {
   FILL_BASIS_OPTIONS,
   STROKE_BASIS_OPTIONS,

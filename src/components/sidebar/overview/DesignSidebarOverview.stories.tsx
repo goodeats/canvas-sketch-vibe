@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
-import type { FillBasis, RotateBasis, RotationEntry, StrokeBasis } from '@shared/sketch';
+import type { FillBasis, RotateBasis, RotationEntry, SizeFormat, StrokeBasis } from '@shared/sketch';
 import { SidebarInheritToggle } from '../fields/SidebarInheritToggle';
 import { SidebarNumberField } from '../fields/SidebarNumberField';
-import { SidebarPercentField } from '../fields/SidebarPercentField';
 import { SidebarColorField } from '../fields/SidebarColorField';
 import { FillDesignPanel } from '../design-types/FillDesignPanel';
+import { LineDesignPanel } from '../design-types/LineDesignPanel';
 import { PaletteDesignPanel } from '../design-types/PaletteDesignPanel';
 import { RotateDesignPanel } from '../design-types/RotateDesignPanel';
+import { SizeDesignPanel } from '../design-types/SizeDesignPanel';
 import { StrokeDesignPanel } from '../design-types/StrokeDesignPanel';
 import { SidebarPanel, SidebarPanelPopover } from '../shell/SidebarPanel';
 import { SidebarPanelStack } from '../shell/SidebarPanelStack';
@@ -35,8 +36,11 @@ export const FullStack: Story = {
     const [strokeBasis, setStrokeBasis] = useState<StrokeBasis>('defined');
     const [rotateBasis, setRotateBasis] = useState<RotateBasis>('visibleLoop');
     const [rotations, setRotations] = useState<RotationEntry[]>(['N', 30, 'E']);
+    const [sizeFormat, setSizeFormat] = useState<SizeFormat>('percent');
     const [sizeMin, setSizeMin] = useState(8);
     const [sizeMax, setSizeMax] = useState(14);
+    const [spread, setSpread] = useState(1);
+    const [lineWidth, setLineWidth] = useState(0.5);
     const [triangleCount, setTriangleCount] = useState(180);
     const [canvasWidth, setCanvasWidth] = useState(1080);
     const [canvasHeight, setCanvasHeight] = useState(1920);
@@ -85,28 +89,19 @@ export const FullStack: Story = {
           />
         </SidebarPanel>
 
-        <SidebarPanel title="Size" inheritToggle={inheritToggle}>
-          <div className="flex w-full min-w-0 flex-col gap-2">
-            <SidebarPercentField
-              id="overview-size-min"
-              label="Min (%)"
-              value={sizeMin}
-              onValueChange={setSizeMin}
-              compact
-              min={0.01}
-              max={100}
-            />
-            <SidebarPercentField
-              id="overview-size-max"
-              label="Max (%)"
-              value={sizeMax}
-              onValueChange={setSizeMax}
-              compact
-              min={0.01}
-              max={100}
-            />
-          </div>
-        </SidebarPanel>
+        <SizeDesignPanel
+          sizeFormat={sizeFormat}
+          onSizeFormatChange={setSizeFormat}
+          sizeBasis="canvasWidth"
+          onSizeBasisChange={() => undefined}
+          sizeMin={sizeMin}
+          onSizeMinChange={setSizeMin}
+          sizeMax={sizeMax}
+          onSizeMaxChange={setSizeMax}
+          spread={spread}
+          onSpreadChange={setSpread}
+          inheritToggle={inheritToggle}
+        />
 
         <PaletteDesignPanel palette={palette} onPaletteChange={setPalette} inheritToggle={inheritToggle} />
 
@@ -127,6 +122,16 @@ export const FullStack: Story = {
           onStrokeBasisChange={setStrokeBasis}
           strokeColor="#120f1c"
           onStrokeColorChange={() => undefined}
+          inheritToggle={inheritToggle}
+        />
+
+        <LineDesignPanel
+          lineFormat="percent"
+          onLineFormatChange={() => undefined}
+          lineBasis="canvasWidth"
+          onLineBasisChange={() => undefined}
+          lineWidth={lineWidth}
+          onLineWidthChange={setLineWidth}
           inheritToggle={inheritToggle}
         />
 

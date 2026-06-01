@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { SidebarSelectOption, SidebarSelectOptionGroup } from '../fields/SidebarSelectField';
 import { SidebarSelectField } from '../fields/SidebarSelectField';
+import type { SidebarPanelBodyLayout } from '../shell/SidebarPanelBody';
 import { SidebarPanel, SidebarPanelPopover } from '../shell/SidebarPanel';
 
 export interface BasisDesignPanelProps<T extends string> {
@@ -14,6 +15,7 @@ export interface BasisDesignPanelProps<T extends string> {
   popoverContent?: ReactNode;
   inheritToggle?: ReactNode;
   headerActions?: ReactNode;
+  bodyLayout?: SidebarPanelBodyLayout;
 }
 
 /**
@@ -30,7 +32,8 @@ export function BasisDesignPanel<T extends string>({
   inline,
   popoverContent,
   inheritToggle,
-  headerActions
+  headerActions,
+  bodyLayout = 'inline'
 }: BasisDesignPanelProps<T>) {
   const basisField = (
     <SidebarSelectField
@@ -47,6 +50,7 @@ export function BasisDesignPanel<T extends string>({
   return (
     <SidebarPanel
       title={title}
+      bodyLayout={bodyLayout}
       inheritToggle={inheritToggle}
       headerActions={headerActions}
       popover={popoverContent ? <SidebarPanelPopover title={title}>{popoverContent}</SidebarPanelPopover> : undefined}

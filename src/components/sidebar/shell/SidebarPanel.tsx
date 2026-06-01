@@ -8,10 +8,13 @@ import {
   PopoverTitle,
   PopoverTrigger
 } from '@/components/ui/popover';
+import type { SidebarPanelBodyLayout } from './SidebarPanelBody';
+import { SidebarPanelBody } from './SidebarPanelBody';
 
 export interface SidebarPanelProps {
   title: string;
   children: ReactNode;
+  bodyLayout?: SidebarPanelBodyLayout;
   popover?: ReactNode;
   inheritToggle?: ReactNode;
   headerActions?: ReactNode;
@@ -20,6 +23,7 @@ export interface SidebarPanelProps {
 export function SidebarPanel({
   title,
   children,
+  bodyLayout = 'inline',
   popover,
   inheritToggle,
   headerActions
@@ -32,7 +36,7 @@ export function SidebarPanel({
         {headerActions}
         {popover}
       </div>
-      <div className="flex flex-wrap items-center gap-1.5 px-2.5 pb-2">{children}</div>
+      <SidebarPanelBody layout={bodyLayout}>{children}</SidebarPanelBody>
     </div>
   );
 }

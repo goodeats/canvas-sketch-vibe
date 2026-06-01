@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { SidebarNumberField } from '../fields/SidebarNumberField';
+import { SidebarPercentField } from '../fields/SidebarPercentField';
 import { SidebarPanel, SidebarPanelPopover } from '../shell/SidebarPanel';
 import { SidebarPanelStack } from '../shell/SidebarPanelStack';
 import { panelStackDecorator } from '../stories/decorators';
@@ -59,6 +60,36 @@ export const WithSettingsPopover: Story = {
         compact
         inputProps={{ type: 'number', min: 1 }}
       />
+    )
+  }
+};
+
+export const StackBodyLayout: Story = {
+  name: 'Stack body (full-width controls)',
+  args: {
+    title: 'Size',
+    bodyLayout: 'stack',
+    children: (
+      <>
+        <SidebarPercentField
+          id="size-min"
+          label="Min (%)"
+          value={8}
+          onValueChange={() => undefined}
+          compact
+          min={0.01}
+          max={100}
+        />
+        <SidebarPercentField
+          id="size-max"
+          label="Max (%)"
+          value={14}
+          onValueChange={() => undefined}
+          compact
+          min={0.01}
+          max={100}
+        />
+      </>
     )
   }
 };

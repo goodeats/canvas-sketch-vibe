@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
-import type { FillBasis, RotateBasis, RotationEntry, StrokeBasis } from '@shared/sketch';
+import type { FillBasis, LineBasis, LineFormat, RotateBasis, RotationEntry, SizeBasis, SizeFormat, StrokeBasis } from '@shared/sketch';
 import { SidebarInheritToggle } from '../fields/SidebarInheritToggle';
 import { FillDesignPanel } from '../design-types/FillDesignPanel';
+import { LineDesignPanel } from '../design-types/LineDesignPanel';
 import { PaletteDesignPanel } from '../design-types/PaletteDesignPanel';
 import { RotateDesignPanel } from '../design-types/RotateDesignPanel';
+import { SizeDesignPanel } from '../design-types/SizeDesignPanel';
 import { StrokeDesignPanel } from '../design-types/StrokeDesignPanel';
 import { SidebarPanelStack } from '../shell/SidebarPanelStack';
 import { panelStackDecorator } from '../stories/decorators';
@@ -66,6 +68,81 @@ export const Stroke: Story = {
         onStrokeBasisChange={setStrokeBasis}
         strokeColor={strokeColor}
         onStrokeColorChange={setStrokeColor}
+        inheritToggle={<InheritToggleDemo />}
+      />
+    );
+  }
+};
+
+export const SizePercent: Story = {
+  name: 'Size (percent)',
+  render: function Render() {
+    const [sizeFormat, setSizeFormat] = useState<SizeFormat>('percent');
+    const [sizeBasis, setSizeBasis] = useState<SizeBasis>('canvasWidth');
+    const [sizeMin, setSizeMin] = useState(8);
+    const [sizeMax, setSizeMax] = useState(14);
+    const [spread, setSpread] = useState(1);
+
+    return (
+      <SizeDesignPanel
+        sizeFormat={sizeFormat}
+        onSizeFormatChange={setSizeFormat}
+        sizeBasis={sizeBasis}
+        onSizeBasisChange={setSizeBasis}
+        sizeMin={sizeMin}
+        onSizeMinChange={setSizeMin}
+        sizeMax={sizeMax}
+        onSizeMaxChange={setSizeMax}
+        spread={spread}
+        onSpreadChange={setSpread}
+        inheritToggle={<InheritToggleDemo />}
+      />
+    );
+  }
+};
+
+export const SizePixel: Story = {
+  name: 'Size (pixels)',
+  render: function Render() {
+    const [sizeFormat, setSizeFormat] = useState<SizeFormat>('pixel');
+    const [sizeBasis, setSizeBasis] = useState<SizeBasis>('canvasWidth');
+    const [sizeMin, setSizeMin] = useState(24);
+    const [sizeMax, setSizeMax] = useState(48);
+    const [spread, setSpread] = useState(1);
+
+    return (
+      <SizeDesignPanel
+        sizeFormat={sizeFormat}
+        onSizeFormatChange={setSizeFormat}
+        sizeBasis={sizeBasis}
+        onSizeBasisChange={setSizeBasis}
+        sizeMin={sizeMin}
+        onSizeMinChange={setSizeMin}
+        sizeMax={sizeMax}
+        onSizeMaxChange={setSizeMax}
+        spread={spread}
+        onSpreadChange={setSpread}
+        inheritToggle={<InheritToggleDemo />}
+      />
+    );
+  }
+};
+
+export const LinePercent: Story = {
+  name: 'Line (percent width)',
+  render: function Render() {
+    const [lineFormat, setLineFormat] = useState<LineFormat>('percent');
+    const [lineBasis, setLineBasis] = useState<LineBasis>('canvasWidth');
+    const [lineWidth, setLineWidth] = useState(0.5);
+
+    return (
+      <LineDesignPanel
+        lineFormat={lineFormat}
+        onLineFormatChange={setLineFormat}
+        lineBasis={lineBasis}
+        onLineBasisChange={setLineBasis}
+        lineWidth={lineWidth}
+        onLineWidthChange={setLineWidth}
         inheritToggle={<InheritToggleDemo />}
       />
     );

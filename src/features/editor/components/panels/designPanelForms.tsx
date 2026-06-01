@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import {
   FillDesignPanel,
+  LineDesignPanel,
   RotateDesignPanel,
+  SizeDesignPanel,
   StrokeDesignPanel
 } from '@/components/sidebar';
 import { useParamBinding, type ParamsPath } from './useParamBinding';
@@ -42,6 +44,48 @@ export function StrokeDesignPanelForm({ paramsPrefix, inheritToggle }: DesignPan
       onStrokeBasisChange={strokeBasis.onChange}
       strokeColor={strokeColor.value}
       onStrokeColorChange={strokeColor.onChange}
+      inheritToggle={inheritToggle}
+    />
+  );
+}
+
+export function SizeDesignPanelForm({ paramsPrefix, inheritToggle }: DesignPanelFormProps) {
+  const sizeFormat = useParamBinding(paramsPrefix, 'sizeFormat');
+  const sizeBasis = useParamBinding(paramsPrefix, 'sizeBasis');
+  const sizeMin = useParamBinding(paramsPrefix, 'sizeMin');
+  const sizeMax = useParamBinding(paramsPrefix, 'sizeMax');
+  const spread = useParamBinding(paramsPrefix, 'spread');
+
+  return (
+    <SizeDesignPanel
+      sizeFormat={sizeFormat.value}
+      onSizeFormatChange={sizeFormat.onChange}
+      sizeBasis={sizeBasis.value}
+      onSizeBasisChange={sizeBasis.onChange}
+      sizeMin={sizeMin.value}
+      onSizeMinChange={sizeMin.onChange}
+      sizeMax={sizeMax.value}
+      onSizeMaxChange={sizeMax.onChange}
+      spread={spread.value}
+      onSpreadChange={spread.onChange}
+      inheritToggle={inheritToggle}
+    />
+  );
+}
+
+export function LineDesignPanelForm({ paramsPrefix, inheritToggle }: DesignPanelFormProps) {
+  const lineFormat = useParamBinding(paramsPrefix, 'lineFormat');
+  const lineBasis = useParamBinding(paramsPrefix, 'lineBasis');
+  const lineWidth = useParamBinding(paramsPrefix, 'lineWidth');
+
+  return (
+    <LineDesignPanel
+      lineFormat={lineFormat.value}
+      onLineFormatChange={lineFormat.onChange}
+      lineBasis={lineBasis.value}
+      onLineBasisChange={lineBasis.onChange}
+      lineWidth={lineWidth.value}
+      onLineWidthChange={lineWidth.onChange}
       inheritToggle={inheritToggle}
     />
   );

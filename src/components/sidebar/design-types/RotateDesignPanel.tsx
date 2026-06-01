@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { SidebarNumberField } from '../fields/SidebarNumberField';
+import { SidebarPanelRow } from '../shell/SidebarPanelBody';
 import { BasisDesignPanel, BasisSelectInline } from './BasisDesignPanel';
 import { ROTATE_BASIS_GROUPS } from './basisOptions';
 
@@ -151,8 +152,8 @@ export function RotateDesignPanel({
   const showRotationsList = isArrayRotateBasis(rotateBasis);
 
   const inline = (
-    <div className="flex w-full min-w-0 flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-1.5">
+    <>
+      <SidebarPanelRow>
         <BasisSelectInline
           title="Rotate"
           basis={rotateBasis}
@@ -179,9 +180,9 @@ export function RotateDesignPanel({
             inputProps={{ type: 'number', min: 0, step: 1 }}
           />
         ) : null}
-      </div>
+      </SidebarPanelRow>
       {showRotationsList ? <RotationListField compact rotations={rotations} onRotationsChange={onRotationsChange} /> : null}
-    </div>
+    </>
   );
 
   return (
@@ -191,6 +192,7 @@ export function RotateDesignPanel({
       onBasisChange={onRotateBasisChange}
       basisOptions={ROTATE_BASIS_GROUPS}
       inheritToggle={inheritToggle}
+      bodyLayout="stack"
       inline={inline}
       popoverContent={(
         <>

@@ -12,7 +12,9 @@ import {
 import { DesignPanelStack, InspectorPanel, InspectorPanelPopover } from './InspectorPanel';
 import {
   FillDesignPanelForm,
+  LineDesignPanelForm,
   RotateDesignPanelForm,
+  SizeDesignPanelForm,
   StrokeDesignPanelForm
 } from './designPanelForms';
 import { FrameExportPopover } from './FrameExportPopover';
@@ -26,12 +28,7 @@ import {
 import {
   ColorParamField,
   LayoutStyleParamField,
-  LineBasisParamField,
-  LineFormatParamField,
-  NumberParamField,
-  PercentParamField,
-  SizeBasisParamField,
-  SizeFormatParamField
+  NumberParamField
 } from './paramFields';
 
 interface DesignPanelsProps {
@@ -49,14 +46,8 @@ export function DesignPanels({ selectedSketch }: DesignPanelsProps) {
   const rotateParamsPath = useLayerGroupParamsPrefix('rotate');
   const layerParams = useResolvedActiveLayerParams();
   const sketchType = watch('type');
-  const sizeFormat = layerParams.sizeFormat;
-  const lineFormat = layerParams.lineFormat;
   const layoutStyle = layerParams.layoutStyle;
   const isGridLayout = layoutStyle === 'grid';
-  const isPercentSize = sizeFormat === 'percent';
-  const isPercentLine = lineFormat === 'percent';
-  const sizeUnit = isPercentSize ? '%' : 'px';
-  const lineUnit = isPercentLine ? '%' : 'px';
   const isLayered = sketchTypes[sketchType]?.layered ?? false;
 
   return (
@@ -171,62 +162,10 @@ export function DesignPanels({ selectedSketch }: DesignPanelsProps) {
         )}
       </InspectorPanel>
 
-      <InspectorPanel
-        title="Size"
+      <SizeDesignPanelForm
+        paramsPrefix={sizeParamsPath}
         inheritToggle={<LayerOverrideToggle group="size" />}
-        popover={(
-          <InspectorPanelPopover title="Size">
-            <SizeFormatParamField paramsPrefix={sizeParamsPath} />
-            <SizeBasisParamField paramsPrefix={sizeParamsPath} />
-            <NumberParamField
-              name="spread"
-              label="Spread"
-              paramsPrefix={sizeParamsPath}
-              inputProps={{ type: 'number', step: '0.01', min: 0.1 }}
-            />
-          </InspectorPanelPopover>
-        )}
-      >
-        {isPercentSize ? (
-          <div className="flex w-full min-w-0 flex-col gap-2">
-            <PercentParamField
-              name="sizeMin"
-              label={`Min (${sizeUnit})`}
-              compact
-              paramsPrefix={sizeParamsPath}
-              min={0.01}
-              max={100}
-              step={0.1}
-            />
-            <PercentParamField
-              name="sizeMax"
-              label={`Max (${sizeUnit})`}
-              compact
-              paramsPrefix={sizeParamsPath}
-              min={0.01}
-              max={100}
-              step={0.1}
-            />
-          </div>
-        ) : (
-          <>
-            <NumberParamField
-              name="sizeMin"
-              label={`Min (${sizeUnit})`}
-              compact
-              paramsPrefix={sizeParamsPath}
-              inputProps={{ type: 'number', min: 1, step: 1 }}
-            />
-            <NumberParamField
-              name="sizeMax"
-              label={`Max (${sizeUnit})`}
-              compact
-              paramsPrefix={sizeParamsPath}
-              inputProps={{ type: 'number', min: 1, step: 1 }}
-            />
-          </>
-        )}
-      </InspectorPanel>
+      />
 
       <PalettePanel paramsPrefix={paletteParamsPath} inheritToggle={<LayerOverrideToggle group="palette" />} />
 
@@ -240,41 +179,10 @@ export function DesignPanels({ selectedSketch }: DesignPanelsProps) {
         inheritToggle={<LayerOverrideToggle group="stroke" />}
       />
 
-      <InspectorPanel
-        title="Line"
+      <LineDesignPanelForm
+        paramsPrefix={lineParamsPath}
         inheritToggle={<LayerOverrideToggle group="line" />}
-        popover={(
-          <InspectorPanelPopover title="Line">
-            <LineFormatParamField paramsPrefix={lineParamsPath} />
-            <LineBasisParamField paramsPrefix={lineParamsPath} />
-            <p className="text-xs text-muted-foreground">
-              Set width to 0 to hide outlines. Width is a percent of the chosen basis length.
-            </p>
-          </InspectorPanelPopover>
-        )}
-      >
-        {isPercentLine ? (
-          <div className="flex w-full min-w-0 flex-col gap-2">
-            <PercentParamField
-              name="lineWidth"
-              label={`Width (${lineUnit})`}
-              compact
-              paramsPrefix={lineParamsPath}
-              min={0}
-              max={100}
-              step={0.1}
-            />
-          </div>
-        ) : (
-          <NumberParamField
-            name="lineWidth"
-            label={`Width (${lineUnit})`}
-            compact
-            paramsPrefix={lineParamsPath}
-            inputProps={{ type: 'number', min: 0, step: 1 }}
-          />
-        )}
-      </InspectorPanel>
+      />
 
       <RotateDesignPanelForm
         paramsPrefix={rotateParamsPath}
