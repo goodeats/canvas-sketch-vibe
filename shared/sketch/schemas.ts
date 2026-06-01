@@ -123,6 +123,22 @@ export const sketchParamsSchema = z.object({
 
 export const partialSketchParamsSchema = sketchParamsSchema.partial();
 
+export const sketchDesignRowSchema = z.object({
+  id: z.string().trim().min(1),
+  visible: z.boolean(),
+  params: partialSketchParamsSchema
+});
+
+export const sketchDesignRowsByGroupSchema = z.object({
+  layout: z.array(sketchDesignRowSchema).optional(),
+  palette: z.array(sketchDesignRowSchema).optional(),
+  size: z.array(sketchDesignRowSchema).optional(),
+  fill: z.array(sketchDesignRowSchema).optional(),
+  stroke: z.array(sketchDesignRowSchema).optional(),
+  line: z.array(sketchDesignRowSchema).optional(),
+  rotate: z.array(sketchDesignRowSchema).optional()
+});
+
 export const layerOverridesSchema = z.object({
   layout: z.boolean(),
   palette: z.boolean(),
@@ -138,7 +154,8 @@ export const sketchLayerSchema = z.object({
   name: z.string().trim().min(1),
   visible: z.boolean(),
   overrides: layerOverridesSchema.optional(),
-  params: partialSketchParamsSchema
+  params: partialSketchParamsSchema,
+  designRows: sketchDesignRowsByGroupSchema.optional()
 }) satisfies z.ZodType<SketchLayer>;
 
 export const scriptTriangleSpecSchema = z.object({
@@ -173,6 +190,7 @@ export const sketchDocumentSchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
   params: sketchParamsSchema,
+  designRows: sketchDesignRowsByGroupSchema.optional(),
   layers: z.array(sketchLayerSchema).optional(),
   activeLayerId: z.string().optional(),
   export: sketchExportSettingsSchema.optional()
@@ -185,6 +203,7 @@ export const sketchDraftSchema = z.object({
   editorMode: sketchEditorModeSchema,
   script: z.string(),
   params: sketchParamsSchema,
+  designRows: sketchDesignRowsByGroupSchema.optional(),
   layers: z.array(sketchLayerSchema).min(1),
   activeLayerId: z.string().trim().min(1),
   export: sketchExportSettingsSchema
@@ -207,6 +226,7 @@ export const updateSketchInputSchema = z.object({
   editorMode: sketchEditorModeSchema,
   script: z.string(),
   params: sketchParamsSchema,
+  designRows: sketchDesignRowsByGroupSchema.optional(),
   layers: z.array(sketchLayerSchema).min(1).optional(),
   activeLayerId: z.string().trim().min(1).optional(),
   export: sketchExportSettingsSchema.optional()
@@ -226,7 +246,8 @@ const persistedSketchLayerSchema = z.object({
   name: z.string().trim().min(1),
   visible: z.boolean(),
   overrides: layerOverridesSchema.optional(),
-  params: partialSketchParamsSchema
+  params: partialSketchParamsSchema,
+  designRows: sketchDesignRowsByGroupSchema.optional()
 });
 
 const persistedSketchFileSchema = z.object({
@@ -239,6 +260,7 @@ const persistedSketchFileSchema = z.object({
   createdAt: z.string().optional(),
   updatedAt: z.string().optional(),
   params: partialSketchParamsSchema.optional(),
+  designRows: sketchDesignRowsByGroupSchema.optional(),
   layers: z.array(persistedSketchLayerSchema).optional(),
   activeLayerId: z.string().optional(),
   export: sketchExportSettingsSchema.partial().optional()
@@ -332,6 +354,7 @@ export function parsePersistedSketchDocument(value: unknown): SketchDocument {
     createdAt: raw.createdAt ?? new Date().toISOString(),
     updatedAt: raw.updatedAt ?? new Date().toISOString(),
     params: normalized.params,
+    designRows: raw.designRows,
     layers: normalized.layers,
     activeLayerId: normalized.activeLayerId,
     export: mergeExportSettings(raw.export)

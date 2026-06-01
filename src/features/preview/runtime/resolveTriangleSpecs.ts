@@ -1,5 +1,6 @@
 import {
   createSeededRandom,
+  resolveLayerParams,
   resolveSizeRangeInPixels,
   resolveTriangleCount,
   resolveTriangleSeed,
@@ -23,9 +24,15 @@ export function resolveTriangleSpecs(sketch: SketchDocument): ScriptTriangleSpec
   let triangleIndex = 0;
 
   return layers.flatMap((layer) => {
-    const layerParams = {
-      ...resolvedSketch.params,
-      ...layer.params,
+    const layerParams = resolveLayerParams(
+      resolvedSketch.type,
+      resolvedSketch.params,
+      layer,
+      resolvedSketch.designRows
+    );
+
+    const drawParams = {
+      ...layerParams,
       canvasWidth,
       canvasHeight,
       backgroundTop: resolvedSketch.params.backgroundTop,
@@ -40,18 +47,18 @@ export function resolveTriangleSpecs(sketch: SketchDocument): ScriptTriangleSpec
       driftSpeed: resolvedSketch.params.driftSpeed
     };
 
-    return Array.from({ length: resolveTriangleCount(layerParams) }, () => {
+    return Array.from({ length: resolveTriangleCount(drawParams) }, () => {
       const random = createSeededRandom(
         resolveTriangleSeed(resolvedSketch.id, layer.id, triangleIndex)
       );
-      const depth = randomRange(layerParams.depthMin, layerParams.depthMax, random);
+      const depth = randomRange(drawParams.depthMin, drawParams.depthMax, random);
       const depthScale = sketchTypes[resolvedSketch.type].layered
-        ? 0.7 + ((depth - layerParams.depthMin) / (layerParams.depthMax - layerParams.depthMin || 1)) * 0.55
+        ? 0.7 + ((depth - drawParams.depthMin) / (drawParams.depthMax - drawParams.depthMin || 1)) * 0.55
         : 1;
-      const { min: sizeMinPx, max: sizeMaxPx } = resolveSizeRangeInPixels(layerParams);
+      const { min: sizeMinPx, max: sizeMaxPx } = resolveSizeRangeInPixels(drawParams);
       const baseSize = randomRange(sizeMinPx, sizeMaxPx, random) * depthScale;
       const size = baseSize * randomRange(0.75, 1.35, random);
-      const triangle = buildGeneratedTriangle(size, triangleIndex, layerParams, random);
+      const triangle = buildGeneratedTriangle(size, triangleIndex, drawParams, random);
       triangleIndex += 1;
       return triangle;
     });

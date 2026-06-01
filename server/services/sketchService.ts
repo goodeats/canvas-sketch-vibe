@@ -112,6 +112,7 @@ export const sketchService = {
       script: input.script,
       updatedAt: new Date().toISOString(),
       params: normalized.params,
+      designRows: input.designRows,
       layers: normalized.layers,
       activeLayerId: normalized.activeLayerId,
       export: mergeExportSettings(input.export ?? existing.export)

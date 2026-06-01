@@ -4,7 +4,7 @@ import {
   stripNonOverriddenParams
 } from './layerOverrides.js';
 import { mergeSketchParams } from './utils.js';
-import type { LayerOverrides, SketchDocument, SketchDraft, SketchLayer, SketchParams, SketchType } from './types.js';
+import type { LayerOverrides, SketchDocument, SketchDraft, SketchDesignRowsByGroup, SketchLayer, SketchParams, SketchType } from './types.js';
 
 export { resolveLayerParams, deriveLayerOverrides } from './layerOverrides.js';
 
@@ -15,6 +15,7 @@ export function createLayerId(): string {
 export interface CreateSketchLayerOptions {
   params?: Partial<SketchParams>;
   overrides?: LayerOverrides;
+  designRows?: SketchDesignRowsByGroup;
 }
 
 export function createSketchLayer(
@@ -30,7 +31,8 @@ export function createSketchLayer(
     name,
     visible: true,
     overrides,
-    params
+    params,
+    designRows: options.designRows
   };
 }
 

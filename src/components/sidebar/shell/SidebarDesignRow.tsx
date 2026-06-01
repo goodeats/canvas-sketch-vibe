@@ -1,80 +1,104 @@
 import type { ReactNode } from 'react';
-import { EyeIcon, EyeOffIcon, GripVerticalIcon } from 'lucide-react';
+import { EyeIcon, EyeOffIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
+export type SidebarDesignRowLayout = 'inline' | 'stacked';
+
 export interface SidebarDesignRowProps {
-  /** Row label shown when no inline controls fill the header area. */
+  /** Slot before the eye toggle — reorder controls, drag handle, etc. */
+  leading?: ReactNode;
   label?: string;
   visible?: boolean;
   onVisibleChange?: (visible: boolean) => void;
   selected?: boolean;
-  onSelect?: () => void;
+  isActiveForRender?: boolean;
   inline: ReactNode;
   popover?: ReactNode;
   actions?: ReactNode;
-  reorderable?: boolean;
+  layout?: SidebarDesignRowLayout;
   className?: string;
 }
 
 /**
- * One linked-list design row — visibility, select, inline value, gear popover, actions.
- * Reorder handle is presentational until layer design CRUD lands.
+ * One design variant row — visibility, inline controls, gear popover, actions.
+ * Use `inline` for a single row (original panel density); `stacked` when listing variants.
  */
 export function SidebarDesignRow({
+  leading,
   label,
   visible = true,
   onVisibleChange,
   selected = false,
-  onSelect,
+  isActiveForRender = false,
   inline,
   popover,
   actions,
-  reorderable = false,
+  layout = 'stacked',
   className
 }: SidebarDesignRowProps) {
+  const isHidden = visible === false;
+  const showHeader = Boolean(leading || label || actions || popover);
+  const actionCluster = actions || popover ? (
+    <div className="flex shrink-0 items-center">
+      {actions}
+      {popover}
+    </div>
+  ) : null;
+
+  const eyeToggle = onVisibleChange ? (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      className="size-6 shrink-0 text-muted-foreground hover:text-foreground"
+      aria-label={visible ? 'Hide design variant' : 'Show design variant'}
+      onClick={() => onVisibleChange(!visible)}
+    >
+      {visible ? <EyeIcon className="size-3.5" /> : <EyeOffIcon className="size-3.5" />}
+    </Button>
+  ) : null;
+
   return (
     <div
       className={cn(
-        'flex min-w-0 items-start gap-1 rounded-md border border-border/60 bg-muted/20 p-1',
-        selected ? 'ring-1 ring-primary/40' : undefined,
+        'group/row min-w-0 overflow-hidden rounded-md border border-border/50 bg-muted/15 transition-opacity',
+        isActiveForRender && 'border-primary/35 bg-primary/5',
+        selected && !isActiveForRender && 'bg-muted/35',
+        isHidden && 'opacity-40',
         className
       )}
     >
-      {reorderable ? (
-        <div className="flex h-7 w-4 shrink-0 items-center justify-center text-muted-foreground/70">
-          <GripVerticalIcon className="size-3.5" aria-hidden />
+      {layout === 'inline' ? (
+        <div className="flex min-w-0 items-center gap-0.5 px-1 py-0.5">
+          {leading}
+          {eyeToggle}
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">{inline}</div>
+          {actionCluster}
         </div>
-      ) : null}
-
-      {onVisibleChange ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          className="size-7 shrink-0"
-          aria-label={visible ? 'Hide design row' : 'Show design row'}
-          onClick={() => onVisibleChange(!visible)}
-        >
-          {visible ? <EyeIcon className="size-3.5" /> : <EyeOffIcon className="size-3.5" />}
-        </Button>
-      ) : null}
-
-      <button
-        type="button"
-        className={cn(
-          'flex min-w-0 flex-1 items-center gap-1.5 text-left',
-          onSelect ? 'cursor-pointer' : 'cursor-default'
-        )}
-        onClick={onSelect}
-        disabled={!onSelect}
-      >
-        {label ? <span className="shrink-0 text-[11px] font-medium text-muted-foreground">{label}</span> : null}
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">{inline}</div>
-      </button>
-
-      {actions}
-      {popover}
+      ) : (
+        <>
+          {showHeader ? (
+            <div className="flex h-7 min-w-0 items-center gap-0.5 px-1">
+              {leading}
+              {eyeToggle}
+              {label ? (
+                <span className="min-w-0 truncate text-[11px] font-medium text-muted-foreground">{label}</span>
+              ) : null}
+              <div className="min-w-0 flex-1" />
+              {actionCluster}
+            </div>
+          ) : null}
+          <div
+            className={cn(
+              'min-w-0 px-2 pb-2',
+              showHeader ? 'border-t border-border/30 pt-1.5' : 'pt-1.5'
+            )}
+          >
+            {inline}
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -91,12 +115,12 @@ export interface ListDesignPanelProps {
 export function ListDesignPanel({ title, children, inheritToggle, footer, headerActions }: ListDesignPanelProps) {
   return (
     <div className="border-b border-border/50 last:border-b-0">
-      <div className="flex h-8 items-center gap-1.5 px-2.5">
+      <div className="flex h-8 items-center gap-1 px-2.5">
         <span className="min-w-0 flex-1 truncate text-xs font-medium">{title}</span>
         {inheritToggle}
         {headerActions}
       </div>
-      <div className="flex flex-col gap-2 px-2.5 pb-2">{children}</div>
+      <div className="flex flex-col gap-1 px-2 pb-2">{children}</div>
       {footer ? <div className="px-2.5 pb-2">{footer}</div> : null}
     </div>
   );

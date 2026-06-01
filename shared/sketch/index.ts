@@ -17,4 +17,5 @@ export * from './types.js';
 export * from './utils.js';
 export * from './export.js';
 export * from './paperSizes.js';
+export * from './designRows.js';
 export * from './designFieldVisibility.js';

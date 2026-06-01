@@ -66,11 +66,12 @@ export function BasisSelectInline<T extends string>({
   onBasisChange,
   basisOptions,
   basisLabel = 'Basis',
-  basisPlaceholder
+  basisPlaceholder,
+  fullWidth = false
 }: Pick<
   BasisDesignPanelProps<T>,
   'title' | 'basis' | 'onBasisChange' | 'basisOptions' | 'basisLabel' | 'basisPlaceholder'
->) {
+> & { fullWidth?: boolean }) {
   return (
     <SidebarSelectField
       id={`sidebar-${title.toLowerCase()}-basis-inline`}
@@ -80,6 +81,8 @@ export function BasisSelectInline<T extends string>({
       options={basisOptions}
       placeholder={basisPlaceholder ?? `${title} basis`}
       compact
+      className={fullWidth ? 'w-full' : 'min-w-0 flex-1'}
+      triggerClassName={fullWidth ? 'h-8 w-full text-xs' : 'h-8 min-w-0 flex-1 text-xs'}
     />
   );
 }

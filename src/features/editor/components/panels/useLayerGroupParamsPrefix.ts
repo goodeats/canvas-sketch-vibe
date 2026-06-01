@@ -42,6 +42,8 @@ export function useResolvedActiveLayerParams(): SketchParams {
   const layers = watch('layers');
   const activeLayerId = watch('activeLayerId');
 
+  const designRows = watch('designRows');
+
   return useMemo(() => {
     const index = resolveActiveLayerIndex({ layers, activeLayerId });
     const layer = layers[index];
@@ -49,8 +51,8 @@ export function useResolvedActiveLayerParams(): SketchParams {
       return sketchParams;
     }
 
-    return resolveLayerParams(type, sketchParams, layer);
-  }, [activeLayerId, layers, sketchParams, type]);
+    return resolveLayerParams(type, sketchParams, layer, designRows);
+  }, [activeLayerId, designRows, layers, sketchParams, type]);
 }
 
 export function useToggleLayerGroupOverride(group: LayerParamGroup) {

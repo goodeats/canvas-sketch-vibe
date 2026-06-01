@@ -1,7 +1,7 @@
 import type { ComponentType, ReactNode } from 'react';
 import type { LayerParamGroup, SketchDocument, SketchListItem } from '@shared/sketch';
 import { LayerOverrideToggle } from './LayerOverrideToggle';
-import { PalettePanel } from './PalettePanel';
+import { PaletteDesignPanelForm } from './designPanelForms';
 import {
   BackgroundDesignPanelForm,
   FillDesignPanelForm,
@@ -79,7 +79,7 @@ export const DESIGN_PANEL_REGISTRY: DesignPanelDefinition[] = [
     id: 'palette',
     order: 3,
     paramGroup: 'palette',
-    Component: PalettePanel
+    Component: PaletteDesignPanelForm
   },
   {
     id: 'fill',

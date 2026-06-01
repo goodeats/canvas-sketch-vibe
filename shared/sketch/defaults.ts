@@ -1,4 +1,5 @@
 import { DEFAULT_CANVAS_DIMENSIONS } from './constants.js';
+import { seedSketchDesignRows } from './designRows.js';
 import { DEFAULT_EXPORT_SETTINGS } from './export.js';
 import { createSketchLayer } from './layers.js';
 import type { FillBasis, LayoutStyle, LineBasis, LineFormat, RotationEntry, SketchDraft, SketchParams, SketchType, SizeBasis, SizeFormat, RotateBasis, StrokeBasis } from './types.js';
@@ -266,6 +267,7 @@ export function buildSketchDraft(
     editorMode: 'form',
     script: buildDefaultScript(sketchType),
     params,
+    designRows: seedSketchDesignRows(sketchType, params),
     layers: [layer],
     activeLayerId: layer.id,
     export: { ...DEFAULT_EXPORT_SETTINGS }

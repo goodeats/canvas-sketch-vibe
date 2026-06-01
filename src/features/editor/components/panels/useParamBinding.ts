@@ -1,8 +1,12 @@
 import { useCallback, useMemo } from 'react';
 import { useFormContext, useWatch, type FieldPath } from 'react-hook-form';
-import type { SketchDraft, SketchParams } from '@shared/sketch';
+import type { SketchDraft, SketchParams, LayerParamGroup } from '@shared/sketch';
 
-export type ParamsPath = 'params' | `layers.${number}.params`;
+export type ParamsPath = 'params' | `layers.${number}.params` | DesignRowParamsPath;
+
+export type DesignRowParamsPath =
+  | `designRows.${LayerParamGroup}.${number}.params`
+  | `layers.${number}.designRows.${LayerParamGroup}.${number}.params`;
 
 type ParamKey = keyof SketchParams;
 

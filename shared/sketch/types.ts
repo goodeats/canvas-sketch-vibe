@@ -29,6 +29,15 @@ export type LayerParamGroup =
 
 export type LayerOverrides = Record<LayerParamGroup, boolean>;
 
+/** One reorderable design variant within a param group (layout, fill, palette, …). */
+export interface SketchDesignRow {
+  id: string;
+  visible: boolean;
+  params: Partial<SketchParams>;
+}
+
+export type SketchDesignRowsByGroup = Partial<Record<LayerParamGroup, SketchDesignRow[]>>;
+
 export interface SketchParams {
   canvasWidth: number;
   canvasHeight: number;
@@ -78,6 +87,8 @@ export interface SketchLayer {
   /** When true for a group, layer.params replaces sketch.params for that group. */
   overrides?: LayerOverrides;
   params: Partial<SketchParams>;
+  /** Per-group design rows when this layer overrides sketch defaults. */
+  designRows?: SketchDesignRowsByGroup;
 }
 
 export interface ScriptTriangleSpec {
@@ -114,6 +125,7 @@ export interface SketchDocument {
   createdAt: string;
   updatedAt: string;
   params: SketchParams;
+  designRows?: SketchDesignRowsByGroup;
   layers?: SketchLayer[];
   activeLayerId?: string;
   export?: SketchExportSettings;
@@ -126,6 +138,7 @@ export interface SketchDraft {
   editorMode: SketchEditorMode;
   script: string;
   params: SketchParams;
+  designRows?: SketchDesignRowsByGroup;
   layers: SketchLayer[];
   activeLayerId: string;
   export: SketchExportSettings;
@@ -148,6 +161,7 @@ export interface UpdateSketchInput {
   editorMode: SketchEditorMode;
   script: string;
   params: SketchParams;
+  designRows?: SketchDesignRowsByGroup;
   layers?: SketchLayer[];
   activeLayerId?: string;
   export?: SketchExportSettings;

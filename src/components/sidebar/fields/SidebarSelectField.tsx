@@ -28,6 +28,7 @@ export interface SidebarSelectFieldProps<T extends string = string> {
   options: SidebarSelectOption<T>[] | SidebarSelectOptionGroup<T>[];
   placeholder?: string;
   compact?: boolean;
+  className?: string;
   triggerClassName?: string;
 }
 
@@ -45,6 +46,7 @@ export function SidebarSelectField<T extends string = string>({
   options,
   placeholder,
   compact = false,
+  className,
   triggerClassName
 }: SidebarSelectFieldProps<T>) {
   let selectContent: ReactNode;
@@ -69,7 +71,7 @@ export function SidebarSelectField<T extends string = string>({
   }
 
   return (
-    <SidebarField label={label} htmlFor={id} compact={compact}>
+    <SidebarField label={label} htmlFor={id} compact={compact} className={className}>
       <Select value={value} onValueChange={(next) => onValueChange(next as T)}>
         <SelectTrigger
           id={id}

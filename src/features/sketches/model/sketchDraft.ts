@@ -2,7 +2,8 @@ import {
   buildSketchDraft,
   getDefaultSketchParams,
   mergeExportSettings,
-  normalizeSketchLayers
+  normalizeSketchLayers,
+  seedSketchDesignRows
 } from '@shared/sketch';
 import type {
   CreateSketchInput,
@@ -35,6 +36,7 @@ export function buildDraftFromSketch(sketch: SketchDocument): SketchDraft {
     editorMode: sketch.editorMode,
     script: sketch.script,
     params: normalized.params,
+    designRows: sketch.designRows ?? seedSketchDesignRows(sketch.type, normalized.params),
     layers: normalized.layers,
     activeLayerId: normalized.activeLayerId,
     export: mergeExportSettings(sketch.export)
@@ -57,6 +59,7 @@ export function buildPreviewSketch(draft: SketchDraft, selectedSketch: SketchLis
     ...base,
     ...draft,
     params: draft.params,
+    designRows: draft.designRows,
     layers: draft.layers,
     activeLayerId: draft.activeLayerId,
     export: draft.export
@@ -83,6 +86,7 @@ export function toUpdateSketchInput(draft: SketchDraft): UpdateSketchInput {
     editorMode: draft.editorMode,
     script: draft.script,
     params: draft.params,
+    designRows: draft.designRows,
     layers: draft.layers,
     activeLayerId: draft.activeLayerId,
     export: draft.export

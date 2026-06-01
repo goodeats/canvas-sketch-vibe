@@ -1,5 +1,6 @@
 import { mergeSketchParams } from './utils.js';
-import type { LayerOverrides, LayerParamGroup, SketchLayer, SketchParams, SketchType } from './types.js';
+import { resolveDesignGroupParams } from './designRows.js';
+import type { LayerOverrides, LayerParamGroup, SketchDesignRowsByGroup, SketchLayer, SketchParams, SketchType } from './types.js';
 
 export const LAYER_PARAM_GROUPS = [
   'layout',
@@ -147,11 +148,12 @@ export function seedLayerGroupFromSketch(
   return pickLayerParamGroup(master, group);
 }
 
-/** Resolve effective draw params for one layer (sketch defaults + layer overrides). */
+/** Resolve effective draw params for one layer (sketch defaults + layer overrides + design rows). */
 export function resolveLayerParams(
   type: SketchType,
   sketchParams: SketchParams,
-  layer: SketchLayer
+  layer: SketchLayer,
+  sketchDesignRows?: SketchDesignRowsByGroup
 ): SketchParams {
   const master = mergeSketchParams(type, sketchParams);
   const overrides = layer.overrides ?? createDefaultLayerOverrides(false);
@@ -159,12 +161,17 @@ export function resolveLayerParams(
 
   for (const group of LAYER_PARAM_GROUPS) {
     if (!overrides[group]) {
+      const groupParams = resolveDesignGroupParams(group, sketchDesignRows, resolved);
+      Object.assign(resolved, groupParams);
       continue;
     }
 
     const sketchGroup = pickLayerParamGroup(master, group);
     const layerGroup = pickLayerParamGroup(mergeSketchParams(type, layer.params), group);
     Object.assign(resolved, sketchGroup, layerGroup);
+
+    const groupParams = resolveDesignGroupParams(group, layer.designRows, resolved);
+    Object.assign(resolved, groupParams);
   }
 
   for (const key of SKETCH_LEVEL_PARAM_KEYS) {
