@@ -3,6 +3,14 @@ export { SidebarPanel, SidebarPanelPopover } from './shell/SidebarPanel';
 export { SidebarPanelBody, SidebarPanelRow } from './shell/SidebarPanelBody';
 export type { SidebarPanelBodyLayout } from './shell/SidebarPanelBody';
 export { SidebarDesignRow, ListDesignPanel } from './shell/SidebarDesignRow';
+export { DesignVariantRow, DesignVariantFieldGroup } from './shell/DesignVariantRow';
+export type { DesignVariantRowProps, DesignVariantFieldGroupProps } from './shell/DesignVariantRow';
+export {
+  DesignRowSelect,
+  DesignRowColorValue,
+  DesignRowNumberValue,
+  DesignRowPopover
+} from './fields/DesignRowFields';
 export { SidebarField } from './fields/SidebarField';
 export { SidebarSelectField } from './fields/SidebarSelectField';
 export type { SidebarSelectOption, SidebarSelectOptionGroup } from './fields/SidebarSelectField';

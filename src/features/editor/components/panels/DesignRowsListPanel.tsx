@@ -1,11 +1,24 @@
-import type { ComponentType, ReactNode } from 'react';
-import { ChevronDownIcon, ChevronUpIcon, CopyIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import type { ComponentType, ReactNode, ReactElement } from 'react';
+import { cloneElement, isValidElement } from 'react';
+import { PlusIcon } from 'lucide-react';
 import type { LayerParamGroup } from '@shared/sketch';
-import { designGroupLabel } from '@shared/sketch';
 import { Button } from '@/components/ui/button';
-import { ListDesignPanel, SidebarDesignRow } from '@/components/sidebar';
+import { DesignRowPopover, DesignVariantFieldGroup, DesignVariantRow, ListDesignPanel } from '@/components/sidebar';
 import { cn } from '@/lib/utils';
 import { useDesignRows, type DesignRowContext } from './useDesignRows';
+
+function withPopoverPlacement(popover: ReactNode, inline: boolean): ReactNode {
+  if (!popover || !isValidElement(popover)) {
+    return popover;
+  }
+
+  const element = popover as ReactElement<{ inline?: boolean }>;
+  if (element.type === DesignRowPopover) {
+    return cloneElement(element, { inline });
+  }
+
+  return popover;
+}
 
 export interface DesignRowContentProps {
   context: DesignRowContext;
@@ -18,94 +31,47 @@ export interface DesignRowsListPanelProps {
   RowComponent: ComponentType<DesignRowContentProps>;
 }
 
-const rowActionClass =
-  'size-6 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100';
-
-/** Single variant: original flat panel row. Multiple variants: labeled cards with reorder. */
+/** Single variant: flat pill. Multiple variants: row with fixed action rail. */
 export function DesignRowChrome({
-  group,
   context,
-  inline,
+  primary,
+  secondary,
   popover
 }: {
-  group: LayerParamGroup;
   context: DesignRowContext;
-  inline: ReactNode;
+  primary: ReactNode;
+  secondary?: ReactNode;
   popover?: ReactNode;
 }) {
   const multi = context.rowCount > 1;
 
   if (!multi) {
     return (
-      <div className="flex min-w-0 items-center gap-1">
-        <div className="min-w-0 flex-1">{inline}</div>
-        {popover}
-      </div>
+      <DesignVariantFieldGroup
+        primary={primary}
+        secondary={secondary}
+        trailing={withPopoverPlacement(popover, true)}
+      />
     );
   }
 
-  const reorder = (
-    <div className="flex shrink-0 flex-col">
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        className="size-4 rounded-sm"
-        aria-label={`Move ${designGroupLabel(group, context.rowIndex)} up`}
-        disabled={!context.canMoveUp}
-        onClick={context.onMoveUp}
-      >
-        <ChevronUpIcon className="size-3" />
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        className="size-4 rounded-sm"
-        aria-label={`Move ${designGroupLabel(group, context.rowIndex)} down`}
-        disabled={!context.canMoveDown}
-        onClick={context.onMoveDown}
-      >
-        <ChevronDownIcon className="size-3" />
-      </Button>
-    </div>
-  );
-
   return (
-    <SidebarDesignRow
-      layout="stacked"
-      leading={reorder}
-      label={designGroupLabel(group, context.rowIndex)}
+    <DesignVariantRow
+      reorder={{
+        canMoveUp: context.canMoveUp,
+        canMoveDown: context.canMoveDown,
+        onMoveUp: context.onMoveUp,
+        onMoveDown: context.onMoveDown
+      }}
       visible={context.row.visible}
       onVisibleChange={context.onVisibleChange}
-      isActiveForRender={context.isActiveForRender}
-      inline={inline}
-      popover={popover}
-      actions={(
-        <>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className={rowActionClass}
-            aria-label={`Duplicate ${designGroupLabel(group, context.rowIndex)}`}
-            onClick={context.onDuplicate}
-          >
-            <CopyIcon className="size-3.5" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className={rowActionClass}
-            aria-label={`Delete ${designGroupLabel(group, context.rowIndex)}`}
-            onClick={context.onDelete}
-          >
-            <Trash2Icon className="size-3.5" />
-          </Button>
-        </>
-      )}
-    />
+      onDelete={context.onDelete}
+      canDelete={context.canDelete}
+      settings={withPopoverPlacement(popover, false)}
+      reserveSettingsSlot
+    >
+      <DesignVariantFieldGroup primary={primary} secondary={secondary} />
+    </DesignVariantRow>
   );
 }
 

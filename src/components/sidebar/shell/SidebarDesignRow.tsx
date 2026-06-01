@@ -120,7 +120,7 @@ export function ListDesignPanel({ title, children, inheritToggle, footer, header
         {inheritToggle}
         {headerActions}
       </div>
-      <div className="flex flex-col gap-1 px-2 pb-2">{children}</div>
+      <div className="flex flex-col gap-0.5 px-2 pb-1.5">{children}</div>
       {footer ? <div className="px-2.5 pb-2">{footer}</div> : null}
     </div>
   );

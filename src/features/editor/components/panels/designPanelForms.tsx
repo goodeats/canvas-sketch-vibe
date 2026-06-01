@@ -6,7 +6,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
   BackgroundDesignPanel,
-  BasisSelectInline,
+  DesignRowColorValue,
+  DesignRowNumberValue,
+  DesignRowPopover,
+  DesignRowSelect,
   FILL_BASIS_OPTIONS,
   FrameDesignPanel,
   LAYOUT_STYLE_OPTIONS,
@@ -19,10 +22,6 @@ import {
   SIZE_FORMAT_OPTIONS,
   STROKE_BASIS_OPTIONS,
   SidebarNumberField,
-  SidebarPanelPopover,
-  SidebarPanelRow,
-  SidebarColorField,
-  SidebarPercentField,
   SidebarPercentSlider,
   SidebarSelectField
 } from '@/components/sidebar';
@@ -35,35 +34,53 @@ interface LayerDesignPanelFormProps {
   inheritToggle?: ReactNode;
 }
 
-function isMultiRow(context: DesignRowContentProps['context']): boolean {
-  return context.rowCount > 1;
-}
-
 function FillDesignRow({ context }: DesignRowContentProps) {
   const p = useParamBindings(context.paramsPrefix, 'fillBasis', 'fillColor', 'opacityMin', 'opacityMax');
   const { definedColor } = visibleFillFields({ fillBasis: p.fillBasis.value });
+  const opacityPct = Math.round(p.opacityMin.value * 100);
+  const title = designGroupLabel('fill', context.rowIndex);
 
   return (
     <DesignRowChrome
-      group="fill"
       context={context}
-      inline={(
-        <BasisSelectInline
-          title="Fill"
-          basis={p.fillBasis.value}
-          onBasisChange={p.fillBasis.onChange}
-          basisOptions={FILL_BASIS_OPTIONS}
-          fullWidth={isMultiRow(context)}
-        />
-      )}
+      primary={
+        definedColor ? (
+          <DesignRowColorValue
+            id={`sidebar-fill-color-${context.row.id}`}
+            value={p.fillColor.value}
+            onValueChange={p.fillColor.onChange}
+          />
+        ) : (
+          <DesignRowSelect
+            id={`sidebar-fill-basis-${context.row.id}`}
+            value={p.fillBasis.value}
+            onValueChange={p.fillBasis.onChange}
+            options={FILL_BASIS_OPTIONS}
+            placeholder="Fill basis"
+          />
+        )
+      }
+      secondary={
+        context.rowCount <= 1 ? (
+          <DesignRowNumberValue
+            id={`sidebar-fill-opacity-${context.row.id}`}
+            value={opacityPct}
+            onValueChange={(value) => p.opacityMin.onChange(value / 100)}
+            suffix="%"
+            className="w-9"
+            inputProps={{ min: 0, max: 100, step: 1 }}
+          />
+        ) : undefined
+      }
       popover={(
-        <SidebarPanelPopover title={designGroupLabel('fill', context.rowIndex)}>
+        <DesignRowPopover title={title}>
           {definedColor ? (
-            <SidebarColorField
-              id={`sidebar-fill-color-${context.row.id}`}
-              label="Defined color"
-              value={p.fillColor.value}
-              onValueChange={p.fillColor.onChange}
+            <SidebarSelectField
+              id={`sidebar-fill-basis-pop-${context.row.id}`}
+              label="Basis"
+              value={p.fillBasis.value}
+              onValueChange={p.fillBasis.onChange}
+              options={FILL_BASIS_OPTIONS}
             />
           ) : null}
           <SidebarNumberField
@@ -80,7 +97,7 @@ function FillDesignRow({ context }: DesignRowContentProps) {
             onValueChange={p.opacityMax.onChange}
             inputProps={{ type: 'number', step: '0.01', min: 0, max: 1 }}
           />
-        </SidebarPanelPopover>
+        </DesignRowPopover>
       )}
     />
   );
@@ -89,30 +106,41 @@ function FillDesignRow({ context }: DesignRowContentProps) {
 function StrokeDesignRow({ context }: DesignRowContentProps) {
   const p = useParamBindings(context.paramsPrefix, 'strokeBasis', 'strokeColor');
   const { definedColor } = visibleStrokeFields({ strokeBasis: p.strokeBasis.value });
+  const title = designGroupLabel('stroke', context.rowIndex);
 
   return (
     <DesignRowChrome
-      group="stroke"
       context={context}
-      inline={(
-        <BasisSelectInline
-          title="Stroke"
-          basis={p.strokeBasis.value}
-          onBasisChange={p.strokeBasis.onChange}
-          basisOptions={STROKE_BASIS_OPTIONS}
-          fullWidth={isMultiRow(context)}
-        />
-      )}
-      popover={definedColor ? (
-        <SidebarPanelPopover title={designGroupLabel('stroke', context.rowIndex)}>
-          <SidebarColorField
+      primary={
+        definedColor ? (
+          <DesignRowColorValue
             id={`sidebar-stroke-color-${context.row.id}`}
-            label="Defined color"
             value={p.strokeColor.value}
             onValueChange={p.strokeColor.onChange}
           />
-        </SidebarPanelPopover>
-      ) : undefined}
+        ) : (
+          <DesignRowSelect
+            id={`sidebar-stroke-basis-${context.row.id}`}
+            value={p.strokeBasis.value}
+            onValueChange={p.strokeBasis.onChange}
+            options={STROKE_BASIS_OPTIONS}
+            placeholder="Stroke basis"
+          />
+        )
+      }
+      popover={
+        definedColor ? (
+          <DesignRowPopover title={title}>
+            <SidebarSelectField
+              id={`sidebar-stroke-basis-pop-${context.row.id}`}
+              label="Basis"
+              value={p.strokeBasis.value}
+              onValueChange={p.strokeBasis.onChange}
+              options={STROKE_BASIS_OPTIONS}
+            />
+          </DesignRowPopover>
+        ) : undefined
+      }
     />
   );
 }
@@ -120,66 +148,37 @@ function StrokeDesignRow({ context }: DesignRowContentProps) {
 function SizeDesignRow({ context }: DesignRowContentProps) {
   const p = useParamBindings(context.paramsPrefix, 'sizeFormat', 'sizeBasis', 'sizeMin', 'sizeMax', 'spread');
   const { isPercent, unit } = visibleSizeFields({ sizeFormat: p.sizeFormat.value });
+  const title = designGroupLabel('size', context.rowIndex);
+  const suffix = isPercent ? '%' : undefined;
+  const inputProps = isPercent
+    ? { min: 0.01, max: 100, step: 0.1 }
+    : { min: 1, step: 1 };
 
   return (
     <DesignRowChrome
-      group="size"
       context={context}
-      inline={
-        isPercent ? (
-          <SidebarPanelRow className="w-full gap-2">
-            <SidebarPercentField
-              id={`sidebar-size-min-${context.row.id}`}
-              label={`Min (${unit})`}
-              value={p.sizeMin.value}
-              onValueChange={p.sizeMin.onChange}
-              compact
-              className="min-w-0 flex-1"
-              inputClassName="w-full"
-              min={0.01}
-              max={100}
-              step={0.1}
-            />
-            <SidebarPercentField
-              id={`sidebar-size-max-${context.row.id}`}
-              label={`Max (${unit})`}
-              value={p.sizeMax.value}
-              onValueChange={p.sizeMax.onChange}
-              compact
-              className="min-w-0 flex-1"
-              inputClassName="w-full"
-              min={0.01}
-              max={100}
-              step={0.1}
-            />
-          </SidebarPanelRow>
-        ) : (
-          <SidebarPanelRow className="w-full gap-2">
-            <SidebarNumberField
-              id={`sidebar-size-min-${context.row.id}`}
-              label={`Min (${unit})`}
-              value={p.sizeMin.value}
-              onValueChange={p.sizeMin.onChange}
-              compact
-              className="min-w-0 flex-1"
-              inputClassName="w-full"
-              inputProps={{ type: 'number', min: 1, step: 1 }}
-            />
-            <SidebarNumberField
-              id={`sidebar-size-max-${context.row.id}`}
-              label={`Max (${unit})`}
-              value={p.sizeMax.value}
-              onValueChange={p.sizeMax.onChange}
-              compact
-              className="min-w-0 flex-1"
-              inputClassName="w-full"
-              inputProps={{ type: 'number', min: 1, step: 1 }}
-            />
-          </SidebarPanelRow>
-        )
-      }
+      primary={(
+        <DesignRowNumberValue
+          id={`sidebar-size-min-${context.row.id}`}
+          value={p.sizeMin.value}
+          onValueChange={p.sizeMin.onChange}
+          suffix={suffix}
+          className="w-12"
+          inputProps={inputProps}
+        />
+      )}
+      secondary={(
+        <DesignRowNumberValue
+          id={`sidebar-size-max-${context.row.id}`}
+          value={p.sizeMax.value}
+          onValueChange={p.sizeMax.onChange}
+          suffix={suffix}
+          className="w-12"
+          inputProps={inputProps}
+        />
+      )}
       popover={(
-        <SidebarPanelPopover title={designGroupLabel('size', context.rowIndex)}>
+        <DesignRowPopover title={title}>
           <SidebarSelectField
             id={`sidebar-size-format-${context.row.id}`}
             label="Format"
@@ -223,7 +222,7 @@ function SizeDesignRow({ context }: DesignRowContentProps) {
             onValueChange={p.spread.onChange}
             inputProps={{ type: 'number', step: '0.01', min: 0.1 }}
           />
-        </SidebarPanelPopover>
+        </DesignRowPopover>
       )}
     />
   );
@@ -231,25 +230,22 @@ function SizeDesignRow({ context }: DesignRowContentProps) {
 
 function LineDesignRow({ context }: DesignRowContentProps) {
   const p = useParamBindings(context.paramsPrefix, 'lineFormat', 'lineBasis', 'lineWidth');
+  const title = designGroupLabel('line', context.rowIndex);
 
   return (
     <DesignRowChrome
-      group="line"
       context={context}
-      inline={(
-        <SidebarNumberField
+      primary={(
+        <DesignRowNumberValue
           id={`sidebar-line-width-${context.row.id}`}
-          label="Width (%)"
           value={p.lineWidth.value}
           onValueChange={p.lineWidth.onChange}
-          compact
-          className={isMultiRow(context) ? 'w-full' : 'min-w-0 flex-1'}
-          inputClassName={isMultiRow(context) ? 'w-full' : undefined}
-          inputProps={{ type: 'number', min: 0, step: 0.1 }}
+          suffix="%"
+          inputProps={{ min: 0, step: 0.1 }}
         />
       )}
       popover={(
-        <SidebarPanelPopover title={designGroupLabel('line', context.rowIndex)}>
+        <DesignRowPopover title={title}>
           <SidebarSelectField
             id={`sidebar-line-format-${context.row.id}`}
             label="Format"
@@ -264,7 +260,7 @@ function LineDesignRow({ context }: DesignRowContentProps) {
             onValueChange={p.lineBasis.onChange}
             options={LINE_BASIS_OPTIONS}
           />
-        </SidebarPanelPopover>
+        </DesignRowPopover>
       )}
     />
   );
@@ -284,73 +280,69 @@ function RotateDesignRow({ context }: DesignRowContentProps) {
   const { definedRotation, randomRotationRange, rotationsList } = visibleRotateFields({
     rotateBasis: p.rotateBasis.value
   });
+  const title = designGroupLabel('rotate', context.rowIndex);
+  const secondary = definedRotation ? (
+    <DesignRowNumberValue
+      id={`sidebar-rotate-value-${context.row.id}`}
+      value={p.rotationValue.value}
+      onValueChange={p.rotationValue.onChange}
+      suffix="°"
+      className="w-11"
+      inputProps={{ step: 1 }}
+    />
+  ) : randomRotationRange ? (
+    <DesignRowNumberValue
+      id={`sidebar-rotate-range-${context.row.id}`}
+      value={p.rotationRange.value}
+      onValueChange={p.rotationRange.onChange}
+      suffix="°"
+      className="w-11"
+      inputProps={{ min: 0, step: 1 }}
+    />
+  ) : undefined;
 
   return (
-    <DesignRowChrome
-      group="rotate"
-      context={context}
-      inline={(
-        <>
-          <div className={isMultiRow(context) ? 'flex w-full flex-col gap-2' : 'flex w-full items-center gap-2'}>
-            <BasisSelectInline
-              title="Rotate"
-              basis={p.rotateBasis.value}
-              onBasisChange={p.rotateBasis.onChange}
-              basisOptions={ROTATE_BASIS_GROUPS}
-              fullWidth={isMultiRow(context)}
+    <>
+      <DesignRowChrome
+        context={context}
+        primary={(
+          <DesignRowSelect
+            id={`sidebar-rotate-basis-${context.row.id}`}
+            value={p.rotateBasis.value}
+            onValueChange={p.rotateBasis.onChange}
+            options={ROTATE_BASIS_GROUPS}
+            placeholder="Rotate basis"
+          />
+        )}
+        secondary={secondary}
+        popover={(
+          <DesignRowPopover title={title}>
+            <SidebarNumberField
+              id={`sidebar-rotate-tilt-${context.row.id}`}
+              label="3D tilt max (°)"
+              value={p.tiltRange.value}
+              onValueChange={p.tiltRange.onChange}
+              inputProps={{ type: 'number', min: 0, step: 1 }}
             />
-            {definedRotation ? (
-              <SidebarNumberField
-                id={`sidebar-rotate-value-${context.row.id}`}
-                label="°"
-                value={p.rotationValue.value}
-                onValueChange={p.rotationValue.onChange}
-                compact
-                className={isMultiRow(context) ? 'w-full' : undefined}
-                inputProps={{ type: 'number', step: 1 }}
-              />
-            ) : null}
-            {randomRotationRange ? (
-              <SidebarNumberField
-                id={`sidebar-rotate-range-${context.row.id}`}
-                label="Max°"
-                value={p.rotationRange.value}
-                onValueChange={p.rotationRange.onChange}
-                compact
-                className={isMultiRow(context) ? 'w-full' : undefined}
-                inputProps={{ type: 'number', min: 0, step: 1 }}
-              />
-            ) : null}
-          </div>
-          {rotationsList ? (
-            <RotationListField compact rotations={p.rotations.value ?? []} onRotationsChange={p.rotations.onChange} />
-          ) : null}
-        </>
-      )}
-      popover={(
-        <SidebarPanelPopover title={designGroupLabel('rotate', context.rowIndex)}>
-          <SidebarNumberField
-            id={`sidebar-rotate-tilt-${context.row.id}`}
-            label="3D tilt max (°)"
-            value={p.tiltRange.value}
-            onValueChange={p.tiltRange.onChange}
-            inputProps={{ type: 'number', min: 0, step: 1 }}
-          />
-          <SidebarNumberField
-            id={`sidebar-rotate-depth-min-${context.row.id}`}
-            label="Depth min"
-            value={p.depthMin.value}
-            onValueChange={p.depthMin.onChange}
-          />
-          <SidebarNumberField
-            id={`sidebar-rotate-depth-max-${context.row.id}`}
-            label="Depth max"
-            value={p.depthMax.value}
-            onValueChange={p.depthMax.onChange}
-          />
-        </SidebarPanelPopover>
-      )}
-    />
+            <SidebarNumberField
+              id={`sidebar-rotate-depth-min-${context.row.id}`}
+              label="Depth min"
+              value={p.depthMin.value}
+              onValueChange={p.depthMin.onChange}
+            />
+            <SidebarNumberField
+              id={`sidebar-rotate-depth-max-${context.row.id}`}
+              label="Depth max"
+              value={p.depthMax.value}
+              onValueChange={p.depthMax.onChange}
+            />
+          </DesignRowPopover>
+        )}
+      />
+      {rotationsList ? (
+        <RotationListField compact rotations={p.rotations.value ?? []} onRotationsChange={p.rotations.onChange} />
+      ) : null}
+    </>
   );
 }
 
@@ -365,48 +357,42 @@ function LayoutDesignRow({ context }: DesignRowContentProps) {
     'bandCount'
   );
   const { isGrid } = visibleLayoutFields({ layoutStyle: p.layoutStyle.value });
+  const title = designGroupLabel('layout', context.rowIndex);
 
   return (
     <DesignRowChrome
-      group="layout"
       context={context}
-      inline={
+      primary={
         isGrid ? (
-          <SidebarPanelRow className="w-full gap-2">
-            <SidebarNumberField
-              id={`sidebar-layout-rows-${context.row.id}`}
-              label="Rows"
-              value={p.layoutRows.value}
-              onValueChange={p.layoutRows.onChange}
-              compact
-              className="min-w-0 flex-1"
-              inputProps={{ type: 'number', min: 1 }}
-            />
-            <SidebarNumberField
-              id={`sidebar-layout-cols-${context.row.id}`}
-              label="Cols"
-              value={p.layoutColumns.value}
-              onValueChange={p.layoutColumns.onChange}
-              compact
-              className="min-w-0 flex-1"
-              inputProps={{ type: 'number', min: 1 }}
-            />
-          </SidebarPanelRow>
+          <DesignRowNumberValue
+            id={`sidebar-layout-rows-${context.row.id}`}
+            value={p.layoutRows.value}
+            onValueChange={p.layoutRows.onChange}
+            className="w-10"
+            inputProps={{ min: 1, step: 1 }}
+          />
         ) : (
-          <SidebarNumberField
+          <DesignRowNumberValue
             id={`sidebar-layout-count-${context.row.id}`}
-            label="Count"
             value={p.triangleCount.value}
             onValueChange={p.triangleCount.onChange}
-            compact
-            className={isMultiRow(context) ? 'w-full' : 'min-w-0 flex-1'}
-            inputClassName={isMultiRow(context) ? 'w-full' : undefined}
-            inputProps={{ type: 'number', min: 1 }}
+            inputProps={{ min: 1, step: 1 }}
           />
         )
       }
+      secondary={
+        isGrid ? (
+          <DesignRowNumberValue
+            id={`sidebar-layout-cols-${context.row.id}`}
+            value={p.layoutColumns.value}
+            onValueChange={p.layoutColumns.onChange}
+            className="w-10"
+            inputProps={{ min: 1, step: 1 }}
+          />
+        ) : undefined
+      }
       popover={(
-        <SidebarPanelPopover title={designGroupLabel('layout', context.rowIndex)}>
+        <DesignRowPopover title={title}>
           <SidebarSelectField
             id={`sidebar-layout-style-${context.row.id}`}
             label="Style"
@@ -428,7 +414,7 @@ function LayoutDesignRow({ context }: DesignRowContentProps) {
             onValueChange={p.bandCount.onChange}
             inputProps={{ type: 'number', min: 1 }}
           />
-        </SidebarPanelPopover>
+        </DesignRowPopover>
       )}
     />
   );
@@ -437,28 +423,28 @@ function LayoutDesignRow({ context }: DesignRowContentProps) {
 function PaletteDesignRow({ context }: DesignRowContentProps) {
   const p = useParamBindings(context.paramsPrefix, 'palette');
   const palette = p.palette.value ?? [];
+  const title = designGroupLabel('palette', context.rowIndex);
 
   return (
     <DesignRowChrome
-      group="palette"
       context={context}
-      inline={(
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+      primary={(
+        <div className="flex h-7 min-w-0 flex-1 items-center gap-1 px-2">
           {palette.slice(0, 6).map((color) => (
             <span
               key={color}
               aria-hidden
-              className="size-3.5 rounded-full ring-1 ring-white/15"
+              className="size-3.5 shrink-0 rounded-full ring-1 ring-white/15"
               style={{ backgroundColor: color }}
             />
           ))}
-          <span className="text-[11px] text-muted-foreground tabular-nums">
-            {palette.length} {palette.length === 1 ? 'color' : 'colors'}
+          <span className="truncate text-[11px] text-muted-foreground tabular-nums">
+            {palette.length}
           </span>
         </div>
       )}
       popover={(
-        <SidebarPanelPopover title={designGroupLabel('palette', context.rowIndex)} className="w-72">
+        <DesignRowPopover title={title} className="w-72">
           <div className="space-y-2">
             {palette.map((color, index) => (
               <div key={`${index}-${color}`} className="flex items-center gap-2">
@@ -497,7 +483,7 @@ function PaletteDesignRow({ context }: DesignRowContentProps) {
             <PlusIcon data-icon="inline-start" />
             Add color
           </Button>
-        </SidebarPanelPopover>
+        </DesignRowPopover>
       )}
     />
   );

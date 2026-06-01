@@ -1,9 +1,11 @@
-import { ChevronDownIcon, ChevronUpIcon, EyeIcon, EyeOffIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
 import { Controller, useFormContext } from 'react-hook-form';
 import { createSketchLayer, reorderSketchLayers } from '@shared/sketch';
 import type { SketchDraft } from '@shared/sketch';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { DesignVariantFieldGroup, DesignVariantRow } from '@/components/sidebar';
+import { INSPECTOR_ROW_H, inspectorRowInputClass } from '@/components/sidebar/inspectorRowSurface';
+import { cn } from '@/lib/utils';
 import { InspectorPanel } from './InspectorPanel';
 
 export function LayersPanel() {
@@ -80,91 +82,59 @@ export function LayersPanel() {
 
   return (
     <InspectorPanel title="Layers">
-      <div className="flex w-full flex-col gap-1.5">
+      <div className="flex w-full flex-col gap-1">
         {layers.map((layer, index) => {
           const isActive = layer.id === activeLayerId;
 
           return (
-            <div
+            <Controller
               key={layer.id}
-              className={`flex items-center gap-1 rounded-md border px-1.5 py-1 ${
-                isActive ? 'border-primary/50 bg-primary/5' : 'border-border/60'
-              }`}
-            >
-              <div className="flex shrink-0 flex-col">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="size-5"
-                  aria-label={`Move ${layer.name} up`}
-                  disabled={index === 0}
-                  onClick={() => moveLayer(index, 'up')}
+              name={`layers.${index}.visible`}
+              control={control}
+              render={({ field: visibleField }) => (
+                <DesignVariantRow
+                  className={cn(isActive && 'rounded-md bg-primary/5 px-0.5')}
+                  reorder={{
+                    canMoveUp: index > 0,
+                    canMoveDown: index < layers.length - 1,
+                    onMoveUp: () => moveLayer(index, 'up'),
+                    onMoveDown: () => moveLayer(index, 'down')
+                  }}
+                  visible={visibleField.value}
+                  onVisibleChange={visibleField.onChange}
+                  onDelete={() => removeLayer(layer.id)}
+                  canDelete={layers.length > 1}
+                  actionsRailClassName="w-[3rem]"
                 >
-                  <ChevronUpIcon className="size-3" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="size-5"
-                  aria-label={`Move ${layer.name} down`}
-                  disabled={index === layers.length - 1}
-                  onClick={() => moveLayer(index, 'down')}
-                >
-                  <ChevronDownIcon className="size-3" />
-                </Button>
-              </div>
-              <Controller
-                name={`layers.${index}.name`}
-                control={control}
-                render={({ field }) => (
-                  <Input
-                    {...field}
-                    className={`h-7 min-w-0 flex-1 px-1.5 text-xs ${
-                      isActive ? 'border-primary/30 bg-background' : 'border-transparent bg-transparent'
-                    }`}
-                    aria-label={`Layer name for ${layer.name}`}
-                    onFocus={() => {
-                      if (!isActive) {
-                        selectLayer(layer.id);
-                      }
-                    }}
+                  <DesignVariantFieldGroup
+                    className={cn(isActive && 'border-primary/40')}
+                    primary={(
+                      <Controller
+                        name={`layers.${index}.name`}
+                        control={control}
+                        render={({ field }) => (
+                          <input
+                            {...field}
+                            id={`layer-name-${layer.id}`}
+                            className={cn(INSPECTOR_ROW_H, inspectorRowInputClass, 'min-w-0 flex-1 px-2')}
+                            aria-label={`Layer name for ${layer.name}`}
+                            onFocus={() => {
+                              if (!isActive) {
+                                selectLayer(layer.id);
+                              }
+                            }}
+                          />
+                        )}
+                      />
+                    )}
                   />
-                )}
-              />
-              <Controller
-                name={`layers.${index}.visible`}
-                control={control}
-                render={({ field }) => (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="size-6 shrink-0"
-                    aria-label={field.value ? 'Hide layer' : 'Show layer'}
-                    onClick={() => field.onChange(!field.value)}
-                  >
-                    {field.value ? <EyeIcon className="size-3.5" /> : <EyeOffIcon className="size-3.5" />}
-                  </Button>
-                )}
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="size-6 shrink-0"
-                aria-label={`Remove ${layer.name}`}
-                disabled={layers.length <= 1}
-                onClick={() => removeLayer(layer.id)}
-              >
-                <Trash2Icon className="size-3.5" />
-              </Button>
-            </div>
+                </DesignVariantRow>
+              )}
+            />
           );
         })}
 
-        <Button type="button" variant="outline" size="sm" className="h-7 w-fit text-xs" onClick={addLayer}>
+        <Button type="button" variant="outline" size="sm" className="mt-0.5 h-7 w-fit text-xs" onClick={addLayer}>
           <PlusIcon data-icon="inline-start" />
           Add layer
         </Button>

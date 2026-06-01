@@ -1,0 +1,191 @@
+import type { ComponentProps, ReactNode } from 'react';
+import { SettingsIcon } from 'lucide-react';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select';
+import { Button } from '@/components/ui/button';
+import {
+  Popover,
+  PopoverContent,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger
+} from '@/components/ui/popover';
+import { cn } from '@/lib/utils';
+import {
+  INSPECTOR_ROW_H,
+  inspectorRowActionClass,
+  inspectorRowControlClass,
+  inspectorRowInputClass
+} from '../inspectorRowSurface';
+import type { SidebarSelectOption, SidebarSelectOptionGroup } from './SidebarSelectField';
+
+function isGrouped<T extends string>(
+  options: SidebarSelectOption<T>[] | SidebarSelectOptionGroup<T>[]
+): options is SidebarSelectOptionGroup<T>[] {
+  return options.length > 0 && 'options' in options[0];
+}
+
+export interface DesignRowSelectProps<T extends string = string> {
+  id: string;
+  value: T;
+  onValueChange: (value: T) => void;
+  options: SidebarSelectOption<T>[] | SidebarSelectOptionGroup<T>[];
+  placeholder?: string;
+  className?: string;
+}
+
+export function DesignRowSelect<T extends string>({
+  id,
+  value,
+  onValueChange,
+  options,
+  placeholder,
+  className
+}: DesignRowSelectProps<T>) {
+  let selectContent: ReactNode;
+
+  if (isGrouped(options)) {
+    selectContent = options.map((group) => (
+      <SelectGroup key={group.label}>
+        <SelectLabel>{group.label}</SelectLabel>
+        {group.options.map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectGroup>
+    ));
+  } else {
+    selectContent = options.map((option) => (
+      <SelectItem key={option.value} value={option.value}>
+        {option.label}
+      </SelectItem>
+    ));
+  }
+
+  return (
+    <Select value={value} onValueChange={(next) => onValueChange(next as T)}>
+      <SelectTrigger id={id} size="sm" className={cn(inspectorRowControlClass, className)}>
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>{selectContent}</SelectContent>
+    </Select>
+  );
+}
+
+export interface DesignRowColorValueProps {
+  id: string;
+  value: string;
+  onValueChange: (value: string) => void;
+  showHex?: boolean;
+}
+
+export function DesignRowColorValue({
+  id,
+  value,
+  onValueChange,
+  showHex = true
+}: DesignRowColorValueProps) {
+  const hexLabel = value.replace('#', '').toUpperCase();
+
+  return (
+    <div className={cn(INSPECTOR_ROW_H, 'flex min-w-0 flex-1 items-center gap-1.5 px-2')}>
+      <label
+        htmlFor={id}
+        className="relative size-4 shrink-0 cursor-pointer overflow-hidden rounded-sm ring-1 ring-white/15"
+      >
+        <span aria-hidden className="absolute inset-0" style={{ backgroundColor: value }} />
+        <input
+          id={id}
+          type="color"
+          value={value}
+          onChange={(event) => onValueChange(event.target.value)}
+          className="absolute inset-0 size-full cursor-pointer opacity-0"
+        />
+      </label>
+      {showHex ? (
+        <span className="min-w-0 truncate font-mono text-xs tracking-wide text-foreground/90">
+          {hexLabel}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+export interface DesignRowNumberValueProps {
+  id: string;
+  value: number;
+  onValueChange: (value: number) => void;
+  prefix?: string;
+  suffix?: string;
+  className?: string;
+  inputProps?: Omit<ComponentProps<'input'>, 'value' | 'onChange' | 'id' | 'className'>;
+}
+
+export function DesignRowNumberValue({
+  id,
+  value,
+  onValueChange,
+  prefix,
+  suffix,
+  className,
+  inputProps
+}: DesignRowNumberValueProps) {
+  return (
+    <div className={cn(INSPECTOR_ROW_H, 'flex shrink-0 items-center gap-0.5 px-2', className)}>
+      {prefix ? <span className="shrink-0 text-xs text-muted-foreground">{prefix}</span> : null}
+      <input
+        id={id}
+        type="number"
+        value={value}
+        onChange={(event) => onValueChange(Number(event.target.value))}
+        className={cn(inspectorRowInputClass, 'text-right')}
+        {...inputProps}
+      />
+      {suffix ? <span className="shrink-0 text-xs text-muted-foreground">{suffix}</span> : null}
+    </div>
+  );
+}
+
+export interface DesignRowPopoverProps {
+  title: string;
+  children: ReactNode;
+  className?: string;
+  /** When true, styles the trigger for inside the field pill. */
+  inline?: boolean;
+}
+
+export function DesignRowPopover({ title, children, className, inline = false }: DesignRowPopoverProps) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className={cn(
+            inspectorRowActionClass,
+            inline ? cn(INSPECTOR_ROW_H, 'w-7 rounded-none') : undefined
+          )}
+          aria-label={`${title} settings`}
+          title={`${title} settings`}
+        >
+          <SettingsIcon className="size-3.5" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className={className ?? 'w-60'}>
+        <PopoverHeader>
+          <PopoverTitle>{title}</PopoverTitle>
+        </PopoverHeader>
+        <div className="space-y-3">{children}</div>
+      </PopoverContent>
+    </Popover>
+  );
+}

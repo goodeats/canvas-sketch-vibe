@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
-import { SidebarNumberField } from '../fields/SidebarNumberField';
-import { SidebarPanelRow } from '../shell/SidebarPanelBody';
+import { DesignRowNumberValue, DesignVariantFieldGroup } from '@/components/sidebar';
 import { SidebarPanel } from '../shell/SidebarPanel';
 
 export interface FrameDesignPanelProps {
@@ -20,28 +19,28 @@ export function FrameDesignPanel({
 }: FrameDesignPanelProps) {
   return (
     <SidebarPanel title="Frame" popover={exportPopover}>
-      <SidebarPanelRow className="w-full gap-2">
-        <SidebarNumberField
-          id="sidebar-frame-width"
-          label="W"
-          value={canvasWidth}
-          onValueChange={onCanvasWidthChange}
-          compact
-          className="min-w-0 flex-1"
-          inputClassName="w-full"
-          inputProps={{ type: 'number', min: 100, step: 1, 'aria-label': 'Width' }}
-        />
-        <SidebarNumberField
-          id="sidebar-frame-height"
-          label="H"
-          value={canvasHeight}
-          onValueChange={onCanvasHeightChange}
-          compact
-          className="min-w-0 flex-1"
-          inputClassName="w-full"
-          inputProps={{ type: 'number', min: 100, step: 1, 'aria-label': 'Height' }}
-        />
-      </SidebarPanelRow>
+      <DesignVariantFieldGroup
+        primary={(
+          <DesignRowNumberValue
+            id="sidebar-frame-width"
+            value={canvasWidth}
+            onValueChange={onCanvasWidthChange}
+            prefix="W"
+            className="min-w-0 flex-1"
+            inputProps={{ min: 100, step: 1, 'aria-label': 'Width' }}
+          />
+        )}
+        secondary={(
+          <DesignRowNumberValue
+            id="sidebar-frame-height"
+            value={canvasHeight}
+            onValueChange={onCanvasHeightChange}
+            prefix="H"
+            className="min-w-0 flex-1"
+            inputProps={{ min: 100, step: 1, 'aria-label': 'Height' }}
+          />
+        )}
+      />
     </SidebarPanel>
   );
 }
