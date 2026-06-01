@@ -3,7 +3,7 @@ import { PlusIcon, XIcon } from 'lucide-react';
 import {
   COMPASS_DIRECTION_LIST,
   formatRotationEntry,
-  isArrayRotateBasis,
+  visibleRotateFields,
   type RotateBasis,
   type RotationEntry
 } from '@shared/sketch';
@@ -147,9 +147,7 @@ export function RotateDesignPanel({
   onDepthMaxChange,
   inheritToggle
 }: RotateDesignPanelProps) {
-  const showDefinedRotation = rotateBasis === 'defined';
-  const showRandomRotationRange = rotateBasis === 'random';
-  const showRotationsList = isArrayRotateBasis(rotateBasis);
+  const { definedRotation, randomRotationRange, rotationsList } = visibleRotateFields({ rotateBasis });
 
   const inline = (
     <>
@@ -160,7 +158,7 @@ export function RotateDesignPanel({
           onBasisChange={onRotateBasisChange}
           basisOptions={ROTATE_BASIS_GROUPS}
         />
-        {showDefinedRotation ? (
+        {definedRotation ? (
           <SidebarNumberField
             id="sidebar-rotate-value"
             label="°"
@@ -170,7 +168,7 @@ export function RotateDesignPanel({
             inputProps={{ type: 'number', step: 1 }}
           />
         ) : null}
-        {showRandomRotationRange ? (
+        {randomRotationRange ? (
           <SidebarNumberField
             id="sidebar-rotate-range"
             label="Max°"
@@ -181,7 +179,7 @@ export function RotateDesignPanel({
           />
         ) : null}
       </SidebarPanelRow>
-      {showRotationsList ? <RotationListField compact rotations={rotations} onRotationsChange={onRotationsChange} /> : null}
+      {rotationsList ? <RotationListField compact rotations={rotations} onRotationsChange={onRotationsChange} /> : null}
     </>
   );
 
@@ -203,7 +201,7 @@ export function RotateDesignPanel({
             basisOptions={ROTATE_BASIS_GROUPS}
             basisLabel="Basis"
           />
-          {showDefinedRotation ? (
+          {definedRotation ? (
             <SidebarNumberField
               id="sidebar-rotate-value-popover"
               label="Degrees"
@@ -212,7 +210,7 @@ export function RotateDesignPanel({
               inputProps={{ type: 'number', step: 1 }}
             />
           ) : null}
-          {showRandomRotationRange ? (
+          {randomRotationRange ? (
             <SidebarNumberField
               id="sidebar-rotate-range-popover"
               label="Random range"
@@ -221,7 +219,7 @@ export function RotateDesignPanel({
               inputProps={{ type: 'number', min: 0 }}
             />
           ) : null}
-          {showRotationsList ? (
+          {rotationsList ? (
             <RotationListField rotations={rotations} onRotationsChange={onRotationsChange} />
           ) : null}
           <SidebarNumberField

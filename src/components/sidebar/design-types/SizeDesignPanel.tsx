@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import type { SizeBasis, SizeFormat } from '@shared/sketch';
+import { visibleSizeFields } from '@shared/sketch';
 import { SidebarNumberField } from '../fields/SidebarNumberField';
 import { SidebarPercentField } from '../fields/SidebarPercentField';
-import { SidebarSelectField } from '../fields/SidebarSelectField';
-import { SidebarPanel, SidebarPanelPopover } from '../shell/SidebarPanel';
+import { FormatBasisDesignPanel } from './FormatBasisDesignPanel';
 import { SIZE_BASIS_OPTIONS, SIZE_FORMAT_OPTIONS } from './basisOptions';
 
 export interface SizeDesignPanelProps {
@@ -33,85 +33,72 @@ export function SizeDesignPanel({
   onSpreadChange,
   inheritToggle
 }: SizeDesignPanelProps) {
-  const isPercent = sizeFormat === 'percent';
-  const unit = isPercent ? '%' : 'px';
+  const { isPercent, unit } = visibleSizeFields({ sizeFormat });
 
   return (
-    <SidebarPanel
+    <FormatBasisDesignPanel
       title="Size"
-      bodyLayout="stack"
+      format={sizeFormat}
+      onFormatChange={onSizeFormatChange}
+      formatOptions={SIZE_FORMAT_OPTIONS}
+      basis={sizeBasis}
+      onBasisChange={onSizeBasisChange}
+      basisOptions={SIZE_BASIS_OPTIONS}
       inheritToggle={inheritToggle}
-      popover={(
-        <SidebarPanelPopover title="Size">
-          <SidebarSelectField
-            id="sidebar-size-format"
-            label="Format"
-            value={sizeFormat}
-            onValueChange={onSizeFormatChange}
-            options={SIZE_FORMAT_OPTIONS}
-            placeholder="Size format"
-          />
-          <SidebarSelectField
-            id="sidebar-size-basis"
-            label="Basis"
-            value={sizeBasis}
-            onValueChange={onSizeBasisChange}
-            options={SIZE_BASIS_OPTIONS}
-            placeholder="Size basis"
-          />
-          <SidebarNumberField
-            id="sidebar-size-spread"
-            label="Spread"
-            value={spread}
-            onValueChange={onSpreadChange}
-            inputProps={{ type: 'number', step: '0.01', min: 0.1 }}
-          />
-        </SidebarPanelPopover>
+      popoverExtra={(
+        <SidebarNumberField
+          id="sidebar-size-spread"
+          label="Spread"
+          value={spread}
+          onValueChange={onSpreadChange}
+          inputProps={{ type: 'number', step: '0.01', min: 0.1 }}
+        />
       )}
-    >
-      {isPercent ? (
-        <>
-          <SidebarPercentField
-            id="sidebar-size-min"
-            label={`Min (${unit})`}
-            value={sizeMin}
-            onValueChange={onSizeMinChange}
-            compact
-            min={0.01}
-            max={100}
-            step={0.1}
-          />
-          <SidebarPercentField
-            id="sidebar-size-max"
-            label={`Max (${unit})`}
-            value={sizeMax}
-            onValueChange={onSizeMaxChange}
-            compact
-            min={0.01}
-            max={100}
-            step={0.1}
-          />
-        </>
-      ) : (
-        <>
-          <SidebarNumberField
-            id="sidebar-size-min"
-            label={`Min (${unit})`}
-            value={sizeMin}
-            onValueChange={onSizeMinChange}
-            compact
-            inputProps={{ type: 'number', min: 1, step: 1 }}
-          />
-          <SidebarNumberField
-            id="sidebar-size-max"
-            label={`Max (${unit})`}
-            value={sizeMax}
-            onValueChange={onSizeMaxChange}
-            compact
-            inputProps={{ type: 'number', min: 1, step: 1 }}
-          />
-        </>
-      )}
-    </SidebarPanel>
+      inline={
+        isPercent ? (
+          <>
+            <SidebarPercentField
+              id="sidebar-size-min"
+              label={`Min (${unit})`}
+              value={sizeMin}
+              onValueChange={onSizeMinChange}
+              compact
+              min={0.01}
+              max={100}
+              step={0.1}
+            />
+            <SidebarPercentField
+              id="sidebar-size-max"
+              label={`Max (${unit})`}
+              value={sizeMax}
+              onValueChange={onSizeMaxChange}
+              compact
+              min={0.01}
+              max={100}
+              step={0.1}
+            />
+          </>
+        ) : (
+          <>
+            <SidebarNumberField
+              id="sidebar-size-min"
+              label={`Min (${unit})`}
+              value={sizeMin}
+              onValueChange={onSizeMinChange}
+              compact
+              inputProps={{ type: 'number', min: 1, step: 1 }}
+            />
+            <SidebarNumberField
+              id="sidebar-size-max"
+              label={`Max (${unit})`}
+              value={sizeMax}
+              onValueChange={onSizeMaxChange}
+              compact
+              inputProps={{ type: 'number', min: 1, step: 1 }}
+            />
+          </>
+        )
+      }
+    />
   );
 }

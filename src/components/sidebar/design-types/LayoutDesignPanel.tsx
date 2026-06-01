@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { LayoutStyle, PlacementMode } from '@shared/sketch';
+import { visibleLayoutFields } from '@shared/sketch';
 import { SidebarNumberField } from '../fields/SidebarNumberField';
 import { SidebarSelectField } from '../fields/SidebarSelectField';
 import { SidebarPanelRow } from '../shell/SidebarPanelBody';
@@ -37,7 +38,7 @@ export function LayoutDesignPanel({
   onBandCountChange,
   inheritToggle
 }: LayoutDesignPanelProps) {
-  const isGridLayout = layoutStyle === 'grid';
+  const { isGrid } = visibleLayoutFields({ layoutStyle });
 
   return (
     <SidebarPanel
@@ -71,7 +72,7 @@ export function LayoutDesignPanel({
         </SidebarPanelPopover>
       )}
     >
-      {isGridLayout ? (
+      {isGrid ? (
         <SidebarPanelRow>
           <SidebarNumberField
             id="sidebar-layout-rows"
