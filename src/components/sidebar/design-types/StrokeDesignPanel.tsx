@@ -1,12 +1,8 @@
 import type { ReactNode } from 'react';
-import { strokeBases, type StrokeBasis } from '@shared/sketch';
+import type { StrokeBasis } from '@shared/sketch';
 import { SidebarColorField } from '../fields/SidebarColorField';
 import { BasisDesignPanel, BasisSelectInline } from './BasisDesignPanel';
-
-const STROKE_BASIS_OPTIONS = (Object.entries(strokeBases) as [StrokeBasis, string][]).map(([value, label]) => ({
-  value,
-  label
-}));
+import { STROKE_BASIS_OPTIONS } from './basisOptions';
 
 export interface StrokeDesignPanelProps {
   strokeBasis: StrokeBasis;

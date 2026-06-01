@@ -1,5 +1,5 @@
 import { Controller, useFormContext } from 'react-hook-form';
-import { isArrayRotateBasis, placementModes, sketchTypes } from '@shared/sketch';
+import { placementModes, sketchTypes } from '@shared/sketch';
 import type { PlacementMode, SketchDraft, SketchListItem } from '@shared/sketch';
 import { Label } from '@/components/ui/label';
 import {
@@ -10,27 +10,28 @@ import {
   SelectValue
 } from '@/components/ui/select';
 import { DesignPanelStack, InspectorPanel, InspectorPanelPopover } from './InspectorPanel';
+import {
+  FillDesignPanelForm,
+  RotateDesignPanelForm,
+  StrokeDesignPanelForm
+} from './designPanelForms';
 import { FrameExportPopover } from './FrameExportPopover';
 import { LayerOverrideToggle } from './LayerOverrideToggle';
 import { LayersPanel } from './LayersPanel';
 import { PalettePanel } from './PalettePanel';
-import { RotateEntriesEditor } from './RotationsPanel';
 import {
   useLayerGroupParamsPrefix,
   useResolvedActiveLayerParams
 } from './useLayerGroupParamsPrefix';
 import {
   ColorParamField,
-  FillBasisParamField,
   LayoutStyleParamField,
   LineBasisParamField,
   LineFormatParamField,
   NumberParamField,
   PercentParamField,
-  RotateBasisParamField,
   SizeBasisParamField,
-  SizeFormatParamField,
-  StrokeBasisParamField
+  SizeFormatParamField
 } from './paramFields';
 
 interface DesignPanelsProps {
@@ -48,11 +49,8 @@ export function DesignPanels({ selectedSketch }: DesignPanelsProps) {
   const rotateParamsPath = useLayerGroupParamsPrefix('rotate');
   const layerParams = useResolvedActiveLayerParams();
   const sketchType = watch('type');
-  const fillBasis = layerParams.fillBasis;
-  const strokeBasis = layerParams.strokeBasis;
   const sizeFormat = layerParams.sizeFormat;
   const lineFormat = layerParams.lineFormat;
-  const rotateBasis = layerParams.rotateBasis;
   const layoutStyle = layerParams.layoutStyle;
   const isGridLayout = layoutStyle === 'grid';
   const isPercentSize = sizeFormat === 'percent';
@@ -60,11 +58,6 @@ export function DesignPanels({ selectedSketch }: DesignPanelsProps) {
   const sizeUnit = isPercentSize ? '%' : 'px';
   const lineUnit = isPercentLine ? '%' : 'px';
   const isLayered = sketchTypes[sketchType]?.layered ?? false;
-  const showDefinedFillColor = fillBasis === 'defined';
-  const showDefinedStrokeColor = strokeBasis === 'defined';
-  const showDefinedRotation = rotateBasis === 'defined';
-  const showRandomRotationRange = rotateBasis === 'random';
-  const showRotationsList = isArrayRotateBasis(rotateBasis);
 
   return (
     <DesignPanelStack>
@@ -237,45 +230,15 @@ export function DesignPanels({ selectedSketch }: DesignPanelsProps) {
 
       <PalettePanel paramsPrefix={paletteParamsPath} inheritToggle={<LayerOverrideToggle group="palette" />} />
 
-      <InspectorPanel
-        title="Fill"
+      <FillDesignPanelForm
+        paramsPrefix={fillParamsPath}
         inheritToggle={<LayerOverrideToggle group="fill" />}
-        popover={(
-          <InspectorPanelPopover title="Fill">
-            {showDefinedFillColor ? (
-              <ColorParamField name="fillColor" label="Defined color" paramsPrefix={fillParamsPath} />
-            ) : null}
-            <NumberParamField
-              name="opacityMin"
-              label="Opacity min"
-              paramsPrefix={fillParamsPath}
-              inputProps={{ type: 'number', step: '0.01', min: 0, max: 1 }}
-            />
-            <NumberParamField
-              name="opacityMax"
-              label="Opacity max"
-              paramsPrefix={fillParamsPath}
-              inputProps={{ type: 'number', step: '0.01', min: 0, max: 1 }}
-            />
-          </InspectorPanelPopover>
-        )}
-      >
-        <FillBasisParamField compact paramsPrefix={fillParamsPath} />
-      </InspectorPanel>
+      />
 
-      <InspectorPanel
-        title="Stroke"
+      <StrokeDesignPanelForm
+        paramsPrefix={strokeParamsPath}
         inheritToggle={<LayerOverrideToggle group="stroke" />}
-        popover={(
-          <InspectorPanelPopover title="Stroke">
-            {showDefinedStrokeColor ? (
-              <ColorParamField name="strokeColor" label="Defined color" paramsPrefix={strokeParamsPath} />
-            ) : null}
-          </InspectorPanelPopover>
-        )}
-      >
-        <StrokeBasisParamField compact paramsPrefix={strokeParamsPath} />
-      </InspectorPanel>
+      />
 
       <InspectorPanel
         title="Line"
@@ -313,68 +276,10 @@ export function DesignPanels({ selectedSketch }: DesignPanelsProps) {
         )}
       </InspectorPanel>
 
-      <InspectorPanel
-        title="Rotate"
+      <RotateDesignPanelForm
+        paramsPrefix={rotateParamsPath}
         inheritToggle={<LayerOverrideToggle group="rotate" />}
-        popover={(
-          <InspectorPanelPopover title="Rotate">
-            <RotateBasisParamField paramsPrefix={rotateParamsPath} />
-            {showDefinedRotation ? (
-              <NumberParamField
-                name="rotationValue"
-                label="Degrees"
-                paramsPrefix={rotateParamsPath}
-                inputProps={{ type: 'number', step: 1 }}
-              />
-            ) : null}
-            {showRandomRotationRange ? (
-              <NumberParamField
-                name="rotationRange"
-                label="Random range"
-                paramsPrefix={rotateParamsPath}
-                inputProps={{ type: 'number', min: 0 }}
-              />
-            ) : null}
-            {showRotationsList ? <RotateEntriesEditor paramsPrefix={rotateParamsPath} /> : null}
-            <NumberParamField
-              name="tiltRange"
-              label="3D tilt max (°)"
-              paramsPrefix={rotateParamsPath}
-              inputProps={{ type: 'number', min: 0, step: 1 }}
-            />
-            <p className="text-xs text-muted-foreground">
-              Random X/Y tilt in 3D space. Use 0 for flat, equilateral triangles.
-            </p>
-            <NumberParamField name="depthMin" label="Depth min" paramsPrefix={rotateParamsPath} inputProps={{ type: 'number' }} />
-            <NumberParamField name="depthMax" label="Depth max" paramsPrefix={rotateParamsPath} inputProps={{ type: 'number' }} />
-          </InspectorPanelPopover>
-        )}
-      >
-        <div className="flex w-full min-w-0 flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <RotateBasisParamField compact paramsPrefix={rotateParamsPath} />
-            {showDefinedRotation ? (
-              <NumberParamField
-                name="rotationValue"
-                label="°"
-                compact
-                paramsPrefix={rotateParamsPath}
-                inputProps={{ type: 'number', step: 1 }}
-              />
-            ) : null}
-            {showRandomRotationRange ? (
-              <NumberParamField
-                name="rotationRange"
-                label="Max°"
-                compact
-                paramsPrefix={rotateParamsPath}
-                inputProps={{ type: 'number', min: 0, step: 1 }}
-              />
-            ) : null}
-          </div>
-          {showRotationsList ? <RotateEntriesEditor compact paramsPrefix={rotateParamsPath} /> : null}
-        </div>
-      </InspectorPanel>
+      />
 
       <InspectorPanel
         title="Background"

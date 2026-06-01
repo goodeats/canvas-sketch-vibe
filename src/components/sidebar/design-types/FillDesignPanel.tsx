@@ -1,13 +1,9 @@
 import type { ReactNode } from 'react';
-import { fillBases, type FillBasis } from '@shared/sketch';
+import type { FillBasis } from '@shared/sketch';
 import { SidebarColorField } from '../fields/SidebarColorField';
 import { SidebarNumberField } from '../fields/SidebarNumberField';
 import { BasisDesignPanel, BasisSelectInline } from './BasisDesignPanel';
-
-const FILL_BASIS_OPTIONS = (Object.entries(fillBases) as [FillBasis, string][]).map(([value, label]) => ({
-  value,
-  label
-}));
+import { FILL_BASIS_OPTIONS } from './basisOptions';
 
 export interface FillDesignPanelProps {
   fillBasis: FillBasis;

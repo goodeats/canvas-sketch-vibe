@@ -1,18 +1,35 @@
 import type { ComponentProps } from 'react';
 import { Controller, useFormContext } from 'react-hook-form';
-import { fillBases, layoutStyles, lineBases, lineFormats, rotateBases, sizeBases, sizeFormats, strokeBases } from '@shared/sketch';
-import type { FillBasis, LayoutStyle, LineBasis, LineFormat, RotateBasis, SizeBasis, SizeFormat, SketchDraft, SketchParams, StrokeBasis } from '@shared/sketch';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import type {
+  FillBasis,
+  LayoutStyle,
+  LineBasis,
+  LineFormat,
+  RotateBasis,
+  SizeBasis,
+  SizeFormat,
+  SketchDraft,
+  SketchParams,
+  StrokeBasis
+} from '@shared/sketch';
+import type { Input } from '@/components/ui/input';
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select';
+  FILL_BASIS_OPTIONS,
+  LAYOUT_STYLE_OPTIONS,
+  LINE_BASIS_OPTIONS,
+  LINE_FORMAT_OPTIONS,
+  ROTATE_BASIS_GROUPS,
+  SIZE_BASIS_OPTIONS,
+  SIZE_FORMAT_OPTIONS,
+  STROKE_BASIS_OPTIONS
+} from '@/components/sidebar/design-types/basisOptions';
+import {
+  SidebarColorField,
+  SidebarNumberField,
+  SidebarPercentField,
+  SidebarSelectField
+} from '@/components/sidebar';
+import type { ParamsPath } from './useParamBinding';
 
 type NumericParamKey = {
   [K in keyof SketchParams]: SketchParams[K] extends number ? K : never;
@@ -20,14 +37,14 @@ type NumericParamKey = {
 
 type ColorParamKey = 'backgroundTop' | 'backgroundBottom' | 'accentColor' | 'fillColor' | 'strokeColor';
 
-type ParamsPath = 'params' | `layers.${number}.params`;
+export type { ParamsPath };
 
 interface NumberParamFieldProps {
   name: NumericParamKey;
   label: string;
   compact?: boolean;
   paramsPrefix?: ParamsPath;
-  inputProps?: ComponentProps<typeof Input>;
+  inputProps?: Omit<ComponentProps<typeof Input>, 'value' | 'onChange' | 'id' | 'className'>;
 }
 
 export function NumberParamField({
@@ -45,18 +62,14 @@ export function NumberParamField({
       name={`${paramsPrefix}.${name}`}
       control={control}
       render={({ field }) => (
-        <div className={compact ? 'flex items-center gap-1.5' : 'grid gap-2'}>
-          <Label htmlFor={id} className={compact ? 'shrink-0 text-xs text-muted-foreground' : undefined}>
-            {label}
-          </Label>
-          <Input
-            id={id}
-            className={compact ? 'h-8 w-16' : undefined}
-            value={field.value}
-            onChange={(event) => field.onChange(Number(event.target.value))}
-            {...inputProps}
-          />
-        </div>
+        <SidebarNumberField
+          id={id}
+          label={label}
+          value={field.value ?? 0}
+          onValueChange={field.onChange}
+          compact={compact}
+          inputProps={inputProps}
+        />
       )}
     />
   );
@@ -70,14 +83,6 @@ interface PercentParamFieldProps {
   min?: number;
   max?: number;
   step?: number;
-}
-
-function clampPercent(value: number, min: number, max: number): number {
-  if (!Number.isFinite(value)) {
-    return min;
-  }
-
-  return Math.min(max, Math.max(min, value));
 }
 
 export function PercentParamField({
@@ -96,37 +101,18 @@ export function PercentParamField({
     <Controller
       name={`${paramsPrefix}.${name}`}
       control={control}
-      render={({ field }) => {
-        const value = clampPercent(Number(field.value), min, max);
-
-        return (
-          <div className={compact ? 'flex min-w-0 flex-1 items-center gap-1.5' : 'grid gap-2'}>
-            <Label htmlFor={id} className={compact ? 'shrink-0 text-xs text-muted-foreground' : undefined}>
-              {label}
-            </Label>
-            <Input
-              id={id}
-              type="number"
-              min={min}
-              max={max}
-              step={step}
-              className={compact ? 'h-8 w-14 shrink-0' : 'w-24'}
-              value={field.value}
-              onChange={(event) => field.onChange(clampPercent(Number(event.target.value), min, max))}
-            />
-            <input
-              aria-label={`${label} slider`}
-              type="range"
-              min={min}
-              max={max}
-              step={step}
-              value={value}
-              className="h-1.5 min-w-0 flex-1 cursor-pointer accent-primary"
-              onChange={(event) => field.onChange(clampPercent(Number(event.target.value), min, max))}
-            />
-          </div>
-        );
-      }}
+      render={({ field }) => (
+        <SidebarPercentField
+          id={id}
+          label={label}
+          value={field.value ?? 0}
+          onValueChange={field.onChange}
+          compact={compact}
+          min={min}
+          max={max}
+          step={step}
+        />
+      )}
     />
   );
 }
@@ -152,18 +138,13 @@ export function ColorParamField({
       name={`${paramsPrefix}.${name}`}
       control={control}
       render={({ field }) => (
-        <div className={compact ? 'flex items-center gap-1.5' : 'grid gap-2'}>
-          <Label htmlFor={id} className={compact ? 'shrink-0 text-xs text-muted-foreground' : undefined}>
-            {label}
-          </Label>
-          <Input
-            id={id}
-            type="color"
-            className={compact ? 'h-8 w-10 shrink-0 px-1' : 'h-10'}
-            value={field.value}
-            onChange={field.onChange}
-          />
-        </div>
+        <SidebarColorField
+          id={id}
+          label={label}
+          value={field.value ?? '#000000'}
+          onValueChange={field.onChange}
+          compact={compact}
+        />
       )}
     />
   );
@@ -183,29 +164,15 @@ export function FillBasisParamField({
       name={`${paramsPrefix}.fillBasis`}
       control={control}
       render={({ field }) => (
-        <div className={compact ? 'flex min-w-0 flex-1 items-center gap-1.5' : 'grid gap-2'}>
-          <Label
-            htmlFor="param-fill-basis"
-            className={compact ? 'shrink-0 text-xs text-muted-foreground' : undefined}
-          >
-            Basis
-          </Label>
-          <Select
-            value={field.value}
-            onValueChange={(value) => field.onChange(value as FillBasis)}
-          >
-            <SelectTrigger id="param-fill-basis" className={compact ? 'h-8 min-w-0 flex-1' : 'w-full'}>
-              <SelectValue placeholder="Fill basis" />
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.entries(fillBases) as [FillBasis, string][]).map(([value, label]) => (
-                <SelectItem key={value} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <SidebarSelectField
+          id="param-fill-basis"
+          label="Basis"
+          value={field.value ?? 'defined'}
+          onValueChange={(value) => field.onChange(value as FillBasis)}
+          options={FILL_BASIS_OPTIONS}
+          placeholder="Fill basis"
+          compact={compact}
+        />
       )}
     />
   );
@@ -225,29 +192,15 @@ export function SizeFormatParamField({
       name={`${paramsPrefix}.sizeFormat`}
       control={control}
       render={({ field }) => (
-        <div className={compact ? 'flex min-w-0 flex-1 items-center gap-1.5' : 'grid gap-2'}>
-          <Label
-            htmlFor="param-size-format"
-            className={compact ? 'shrink-0 text-xs text-muted-foreground' : undefined}
-          >
-            Format
-          </Label>
-          <Select
-            value={field.value}
-            onValueChange={(value) => field.onChange(value as SizeFormat)}
-          >
-            <SelectTrigger id="param-size-format" className={compact ? 'h-8 min-w-0 flex-1' : 'w-full'}>
-              <SelectValue placeholder="Size format" />
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.entries(sizeFormats) as [SizeFormat, string][]).map(([value, label]) => (
-                <SelectItem key={value} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <SidebarSelectField
+          id="param-size-format"
+          label="Format"
+          value={field.value ?? 'percent'}
+          onValueChange={(value) => field.onChange(value as SizeFormat)}
+          options={SIZE_FORMAT_OPTIONS}
+          placeholder="Size format"
+          compact={compact}
+        />
       )}
     />
   );
@@ -267,39 +220,19 @@ export function SizeBasisParamField({
       name={`${paramsPrefix}.sizeBasis`}
       control={control}
       render={({ field }) => (
-        <div className={compact ? 'flex min-w-0 flex-1 items-center gap-1.5' : 'grid gap-2'}>
-          <Label
-            htmlFor="param-size-basis"
-            className={compact ? 'shrink-0 text-xs text-muted-foreground' : undefined}
-          >
-            Basis
-          </Label>
-          <Select
-            value={field.value}
-            onValueChange={(value) => field.onChange(value as SizeBasis)}
-          >
-            <SelectTrigger id="param-size-basis" className={compact ? 'h-8 min-w-0 flex-1' : 'w-full'}>
-              <SelectValue placeholder="Size basis" />
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.entries(sizeBases) as [SizeBasis, string][]).map(([value, label]) => (
-                <SelectItem key={value} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <SidebarSelectField
+          id="param-size-basis"
+          label="Basis"
+          value={field.value ?? 'canvasWidth'}
+          onValueChange={(value) => field.onChange(value as SizeBasis)}
+          options={SIZE_BASIS_OPTIONS}
+          placeholder="Size basis"
+          compact={compact}
+        />
       )}
     />
   );
 }
-
-const ROTATE_BASIS_GROUPS: { label: string; values: RotateBasis[] }[] = [
-  { label: 'Angle', values: ['defined', 'random'] },
-  { label: 'Compass', values: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] },
-  { label: 'Rotation list', values: ['visibleRandom', 'visibleLoop', 'visibleLoopReverse'] }
-];
 
 export function RotateBasisParamField({
   compact = false,
@@ -315,34 +248,15 @@ export function RotateBasisParamField({
       name={`${paramsPrefix}.rotateBasis`}
       control={control}
       render={({ field }) => (
-        <div className={compact ? 'flex min-w-0 flex-1 items-center gap-1.5' : 'grid gap-2'}>
-          <Label
-            htmlFor="param-rotate-basis"
-            className={compact ? 'shrink-0 text-xs text-muted-foreground' : undefined}
-          >
-            Basis
-          </Label>
-          <Select
-            value={field.value}
-            onValueChange={(value) => field.onChange(value as RotateBasis)}
-          >
-            <SelectTrigger id="param-rotate-basis" className={compact ? 'h-8 min-w-0 flex-1 text-xs' : 'w-full'}>
-              <SelectValue placeholder="Rotate basis" />
-            </SelectTrigger>
-            <SelectContent>
-              {ROTATE_BASIS_GROUPS.map((group) => (
-                <SelectGroup key={group.label}>
-                  <SelectLabel>{group.label}</SelectLabel>
-                  {group.values.map((value) => (
-                    <SelectItem key={value} value={value}>
-                      {rotateBases[value]}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <SidebarSelectField
+          id="param-rotate-basis"
+          label="Basis"
+          value={field.value ?? 'defined'}
+          onValueChange={(value) => field.onChange(value as RotateBasis)}
+          options={ROTATE_BASIS_GROUPS}
+          placeholder="Rotate basis"
+          compact={compact}
+        />
       )}
     />
   );
@@ -362,29 +276,15 @@ export function LayoutStyleParamField({
       name={`${paramsPrefix}.layoutStyle`}
       control={control}
       render={({ field }) => (
-        <div className={compact ? 'flex min-w-0 flex-1 items-center gap-1.5' : 'grid gap-2'}>
-          <Label
-            htmlFor="param-layout-style"
-            className={compact ? 'shrink-0 text-xs text-muted-foreground' : undefined}
-          >
-            Style
-          </Label>
-          <Select
-            value={field.value}
-            onValueChange={(value) => field.onChange(value as LayoutStyle)}
-          >
-            <SelectTrigger id="param-layout-style" className={compact ? 'h-8 min-w-0 flex-1' : 'w-full'}>
-              <SelectValue placeholder="Layout style" />
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.entries(layoutStyles) as [LayoutStyle, string][]).map(([value, label]) => (
-                <SelectItem key={value} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <SidebarSelectField
+          id="param-layout-style"
+          label="Style"
+          value={field.value ?? 'random'}
+          onValueChange={(value) => field.onChange(value as LayoutStyle)}
+          options={LAYOUT_STYLE_OPTIONS}
+          placeholder="Layout style"
+          compact={compact}
+        />
       )}
     />
   );
@@ -404,29 +304,15 @@ export function StrokeBasisParamField({
       name={`${paramsPrefix}.strokeBasis`}
       control={control}
       render={({ field }) => (
-        <div className={compact ? 'flex min-w-0 flex-1 items-center gap-1.5' : 'grid gap-2'}>
-          <Label
-            htmlFor="param-stroke-basis"
-            className={compact ? 'shrink-0 text-xs text-muted-foreground' : undefined}
-          >
-            Basis
-          </Label>
-          <Select
-            value={field.value}
-            onValueChange={(value) => field.onChange(value as StrokeBasis)}
-          >
-            <SelectTrigger id="param-stroke-basis" className={compact ? 'h-8 min-w-0 flex-1' : 'w-full'}>
-              <SelectValue placeholder="Stroke basis" />
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.entries(strokeBases) as [StrokeBasis, string][]).map(([value, label]) => (
-                <SelectItem key={value} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <SidebarSelectField
+          id="param-stroke-basis"
+          label="Basis"
+          value={field.value ?? 'defined'}
+          onValueChange={(value) => field.onChange(value as StrokeBasis)}
+          options={STROKE_BASIS_OPTIONS}
+          placeholder="Stroke basis"
+          compact={compact}
+        />
       )}
     />
   );
@@ -446,29 +332,15 @@ export function LineFormatParamField({
       name={`${paramsPrefix}.lineFormat`}
       control={control}
       render={({ field }) => (
-        <div className={compact ? 'flex min-w-0 flex-1 items-center gap-1.5' : 'grid gap-2'}>
-          <Label
-            htmlFor="param-line-format"
-            className={compact ? 'shrink-0 text-xs text-muted-foreground' : undefined}
-          >
-            Format
-          </Label>
-          <Select
-            value={field.value}
-            onValueChange={(value) => field.onChange(value as LineFormat)}
-          >
-            <SelectTrigger id="param-line-format" className={compact ? 'h-8 min-w-0 flex-1' : 'w-full'}>
-              <SelectValue placeholder="Line format" />
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.entries(lineFormats) as [LineFormat, string][]).map(([value, label]) => (
-                <SelectItem key={value} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <SidebarSelectField
+          id="param-line-format"
+          label="Format"
+          value={field.value ?? 'percent'}
+          onValueChange={(value) => field.onChange(value as LineFormat)}
+          options={LINE_FORMAT_OPTIONS}
+          placeholder="Line format"
+          compact={compact}
+        />
       )}
     />
   );
@@ -488,29 +360,15 @@ export function LineBasisParamField({
       name={`${paramsPrefix}.lineBasis`}
       control={control}
       render={({ field }) => (
-        <div className={compact ? 'flex min-w-0 flex-1 items-center gap-1.5' : 'grid gap-2'}>
-          <Label
-            htmlFor="param-line-basis"
-            className={compact ? 'shrink-0 text-xs text-muted-foreground' : undefined}
-          >
-            Basis
-          </Label>
-          <Select
-            value={field.value}
-            onValueChange={(value) => field.onChange(value as LineBasis)}
-          >
-            <SelectTrigger id="param-line-basis" className={compact ? 'h-8 min-w-0 flex-1' : 'w-full'}>
-              <SelectValue placeholder="Line basis" />
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.entries(lineBases) as [LineBasis, string][]).map(([value, label]) => (
-                <SelectItem key={value} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <SidebarSelectField
+          id="param-line-basis"
+          label="Basis"
+          value={field.value ?? 'canvasWidth'}
+          onValueChange={(value) => field.onChange(value as LineBasis)}
+          options={LINE_BASIS_OPTIONS}
+          placeholder="Line basis"
+          compact={compact}
+        />
       )}
     />
   );

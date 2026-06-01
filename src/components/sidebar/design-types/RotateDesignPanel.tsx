@@ -4,7 +4,6 @@ import {
   COMPASS_DIRECTION_LIST,
   formatRotationEntry,
   isArrayRotateBasis,
-  rotateBases,
   type RotateBasis,
   type RotationEntry
 } from '@shared/sketch';
@@ -12,33 +11,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { SidebarNumberField } from '../fields/SidebarNumberField';
-import type { SidebarSelectOptionGroup } from '../fields/SidebarSelectField';
 import { BasisDesignPanel, BasisSelectInline } from './BasisDesignPanel';
-
-const ROTATE_BASIS_GROUPS: SidebarSelectOptionGroup<RotateBasis>[] = [
-  {
-    label: 'Angle',
-    options: [
-      { value: 'defined', label: rotateBases.defined },
-      { value: 'random', label: rotateBases.random }
-    ]
-  },
-  {
-    label: 'Compass',
-    options: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'].map((value) => ({
-      value: value as RotateBasis,
-      label: rotateBases[value as RotateBasis]
-    }))
-  },
-  {
-    label: 'Rotation list',
-    options: [
-      { value: 'visibleRandom', label: rotateBases.visibleRandom },
-      { value: 'visibleLoop', label: rotateBases.visibleLoop },
-      { value: 'visibleLoopReverse', label: rotateBases.visibleLoopReverse }
-    ]
-  }
-];
+import { ROTATE_BASIS_GROUPS } from './basisOptions';
 
 export interface RotationListFieldProps {
   rotations: RotationEntry[];

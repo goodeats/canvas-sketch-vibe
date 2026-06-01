@@ -12,3 +12,13 @@ export { PaletteDesignPanel } from './design-types/PaletteDesignPanel';
 export { FillDesignPanel } from './design-types/FillDesignPanel';
 export { RotateDesignPanel, RotationListField } from './design-types/RotateDesignPanel';
 export { StrokeDesignPanel } from './design-types/StrokeDesignPanel';
+export {
+  FILL_BASIS_OPTIONS,
+  STROKE_BASIS_OPTIONS,
+  SIZE_FORMAT_OPTIONS,
+  SIZE_BASIS_OPTIONS,
+  LINE_FORMAT_OPTIONS,
+  LINE_BASIS_OPTIONS,
+  LAYOUT_STYLE_OPTIONS,
+  ROTATE_BASIS_GROUPS
+} from './design-types/basisOptions';
