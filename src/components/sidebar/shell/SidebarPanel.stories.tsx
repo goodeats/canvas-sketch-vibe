@@ -1,0 +1,82 @@
+import type { Meta, StoryObj } from '@storybook/react';
+import { SidebarNumberField } from '../fields/SidebarNumberField';
+import { SidebarPanel, SidebarPanelPopover } from '../shell/SidebarPanel';
+import { SidebarPanelStack } from '../shell/SidebarPanelStack';
+import { panelStackDecorator } from '../stories/decorators';
+
+const meta = {
+  title: 'Sidebar/Shell',
+  component: SidebarPanel,
+  decorators: [panelStackDecorator],
+  parameters: {
+    layout: 'centered'
+  }
+} satisfies Meta<typeof SidebarPanel>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const SinglePanel: Story = {
+  args: {
+    title: 'Frame',
+    children: (
+      <>
+        <SidebarNumberField
+          id="frame-w"
+          label="W"
+          value={1080}
+          onValueChange={() => undefined}
+          compact
+          inputProps={{ type: 'number', min: 100 }}
+        />
+        <SidebarNumberField
+          id="frame-h"
+          label="H"
+          value={1920}
+          onValueChange={() => undefined}
+          compact
+          inputProps={{ type: 'number', min: 100 }}
+        />
+      </>
+    )
+  }
+};
+
+export const WithSettingsPopover: Story = {
+  args: {
+    title: 'Layout',
+    popover: (
+      <SidebarPanelPopover title="Layout">
+        <p className="text-xs text-muted-foreground">Secondary layout controls live in the gear popover.</p>
+      </SidebarPanelPopover>
+    ),
+    children: (
+      <SidebarNumberField
+        id="layout-count"
+        label="Count"
+        value={240}
+        onValueChange={() => undefined}
+        compact
+        inputProps={{ type: 'number', min: 1 }}
+      />
+    )
+  }
+};
+
+export const PanelStack: Story = {
+  args: {
+    title: 'Stack',
+    children: null
+  },
+  render: () => (
+    <SidebarPanelStack>
+      <SidebarPanel title="Frame">
+        <SidebarNumberField id="w" label="W" value={1080} onValueChange={() => undefined} compact />
+        <SidebarNumberField id="h" label="H" value={1920} onValueChange={() => undefined} compact />
+      </SidebarPanel>
+      <SidebarPanel title="Layout">
+        <SidebarNumberField id="count" label="Count" value={120} onValueChange={() => undefined} compact />
+      </SidebarPanel>
+    </SidebarPanelStack>
+  )
+};

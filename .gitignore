@@ -9,3 +9,6 @@ sketches/my/
 .playwright-mcp
 playwright-report/
 test-results/
+
+*storybook.log
+storybook-static
