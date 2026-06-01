@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import type { SizeBasis, SizeFormat } from '@shared/sketch';
 import { visibleSizeFields } from '@shared/sketch';
 import { SidebarNumberField } from '../fields/SidebarNumberField';
-import { SidebarPercentField } from '../fields/SidebarPercentField';
+import { SidebarPercentField, SidebarPercentSlider } from '../fields/SidebarPercentField';
+import { SidebarPanelRow } from '../shell/SidebarPanelBody';
 import { FormatBasisDesignPanel } from './FormatBasisDesignPanel';
 import { SIZE_BASIS_OPTIONS, SIZE_FORMAT_OPTIONS } from './basisOptions';
 
@@ -46,23 +47,49 @@ export function SizeDesignPanel({
       basisOptions={SIZE_BASIS_OPTIONS}
       inheritToggle={inheritToggle}
       popoverExtra={(
-        <SidebarNumberField
-          id="sidebar-size-spread"
-          label="Spread"
-          value={spread}
-          onValueChange={onSpreadChange}
-          inputProps={{ type: 'number', step: '0.01', min: 0.1 }}
-        />
+        <>
+          {isPercent ? (
+            <>
+              <SidebarPercentSlider
+                id="sidebar-size-min"
+                label={`Min (${unit})`}
+                value={sizeMin}
+                onValueChange={onSizeMinChange}
+                min={0.01}
+                max={100}
+                step={0.1}
+              />
+              <SidebarPercentSlider
+                id="sidebar-size-max"
+                label={`Max (${unit})`}
+                value={sizeMax}
+                onValueChange={onSizeMaxChange}
+                min={0.01}
+                max={100}
+                step={0.1}
+              />
+            </>
+          ) : null}
+          <SidebarNumberField
+            id="sidebar-size-spread"
+            label="Spread"
+            value={spread}
+            onValueChange={onSpreadChange}
+            inputProps={{ type: 'number', step: '0.01', min: 0.1 }}
+          />
+        </>
       )}
       inline={
         isPercent ? (
-          <>
+          <SidebarPanelRow className="w-full gap-2">
             <SidebarPercentField
               id="sidebar-size-min"
               label={`Min (${unit})`}
               value={sizeMin}
               onValueChange={onSizeMinChange}
               compact
+              className="min-w-0 flex-1"
+              inputClassName="w-full"
               min={0.01}
               max={100}
               step={0.1}
@@ -73,19 +100,23 @@ export function SizeDesignPanel({
               value={sizeMax}
               onValueChange={onSizeMaxChange}
               compact
+              className="min-w-0 flex-1"
+              inputClassName="w-full"
               min={0.01}
               max={100}
               step={0.1}
             />
-          </>
+          </SidebarPanelRow>
         ) : (
-          <>
+          <SidebarPanelRow className="w-full gap-2">
             <SidebarNumberField
               id="sidebar-size-min"
               label={`Min (${unit})`}
               value={sizeMin}
               onValueChange={onSizeMinChange}
               compact
+              className="min-w-0 flex-1"
+              inputClassName="w-full"
               inputProps={{ type: 'number', min: 1, step: 1 }}
             />
             <SidebarNumberField
@@ -94,9 +125,11 @@ export function SizeDesignPanel({
               value={sizeMax}
               onValueChange={onSizeMaxChange}
               compact
+              className="min-w-0 flex-1"
+              inputClassName="w-full"
               inputProps={{ type: 'number', min: 1, step: 1 }}
             />
-          </>
+          </SidebarPanelRow>
         )
       }
     />

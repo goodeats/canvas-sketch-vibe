@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import type { LineBasis, LineFormat } from '@shared/sketch';
 import { visibleLineFields } from '@shared/sketch';
 import { SidebarNumberField } from '../fields/SidebarNumberField';
-import { SidebarPercentField } from '../fields/SidebarPercentField';
+import { SidebarPercentField, SidebarPercentSlider } from '../fields/SidebarPercentField';
+import { SidebarPanelRow } from '../shell/SidebarPanelBody';
 import { FormatBasisDesignPanel } from './FormatBasisDesignPanel';
 import { LINE_BASIS_OPTIONS, LINE_FORMAT_OPTIONS } from './basisOptions';
 
@@ -38,31 +39,52 @@ export function LineDesignPanel({
       basisOptions={LINE_BASIS_OPTIONS}
       inheritToggle={inheritToggle}
       popoverExtra={(
-        <p className="text-xs text-muted-foreground">
-          Set width to 0 to hide outlines. Width is a percent of the chosen basis length.
-        </p>
+        <>
+          {isPercent ? (
+            <SidebarPercentSlider
+              id="sidebar-line-width"
+              label={`Width (${unit})`}
+              value={lineWidth}
+              onValueChange={onLineWidthChange}
+              min={0}
+              max={100}
+              step={0.1}
+            />
+          ) : null}
+          <p className="text-xs text-muted-foreground">
+            Set width to 0 to hide outlines. Width is a percent of the chosen basis length.
+          </p>
+        </>
       )}
       inline={
         isPercent ? (
-          <SidebarPercentField
-            id="sidebar-line-width"
-            label={`Width (${unit})`}
-            value={lineWidth}
-            onValueChange={onLineWidthChange}
-            compact
-            min={0}
-            max={100}
-            step={0.1}
-          />
+          <SidebarPanelRow className="w-full">
+            <SidebarPercentField
+              id="sidebar-line-width"
+              label={`Width (${unit})`}
+              value={lineWidth}
+              onValueChange={onLineWidthChange}
+              compact
+              className="min-w-0 flex-1"
+              inputClassName="w-full"
+              min={0}
+              max={100}
+              step={0.1}
+            />
+          </SidebarPanelRow>
         ) : (
-          <SidebarNumberField
-            id="sidebar-line-width"
-            label={`Width (${unit})`}
-            value={lineWidth}
-            onValueChange={onLineWidthChange}
-            compact
-            inputProps={{ type: 'number', min: 0, step: 1 }}
-          />
+          <SidebarPanelRow className="w-full">
+            <SidebarNumberField
+              id="sidebar-line-width"
+              label={`Width (${unit})`}
+              value={lineWidth}
+              onValueChange={onLineWidthChange}
+              compact
+              className="min-w-0 flex-1"
+              inputClassName="w-full"
+              inputProps={{ type: 'number', min: 0, step: 1 }}
+            />
+          </SidebarPanelRow>
         )
       }
     />

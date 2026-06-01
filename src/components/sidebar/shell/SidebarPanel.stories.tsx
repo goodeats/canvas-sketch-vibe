@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { SidebarNumberField } from '../fields/SidebarNumberField';
-import { SidebarPercentField } from '../fields/SidebarPercentField';
+import { SidebarPercentField, SidebarPercentSlider } from '../fields/SidebarPercentField';
 import { SidebarSelectField } from '../fields/SidebarSelectField';
 import { ROTATE_BASIS_GROUPS } from '../design-types/basisOptions';
 import { SidebarPanel, SidebarPanelPopover } from '../shell/SidebarPanel';
@@ -68,18 +68,40 @@ export const WithSettingsPopover: Story = {
 };
 
 export const StackBodyLayout: Story = {
-  name: 'Stack body (full-width controls)',
+  name: 'Stack body (percent inputs + popover sliders)',
   args: {
     title: 'Size',
     bodyLayout: 'stack',
+    popover: (
+      <SidebarPanelPopover title="Size">
+        <SidebarPercentSlider
+          id="size-min"
+          label="Min (%)"
+          value={8}
+          onValueChange={() => undefined}
+          min={0.01}
+          max={100}
+        />
+        <SidebarPercentSlider
+          id="size-max"
+          label="Max (%)"
+          value={14}
+          onValueChange={() => undefined}
+          min={0.01}
+          max={100}
+        />
+      </SidebarPanelPopover>
+    ),
     children: (
-      <>
+      <SidebarPanelRow className="w-full gap-2">
         <SidebarPercentField
           id="size-min"
           label="Min (%)"
           value={8}
           onValueChange={() => undefined}
           compact
+          className="min-w-0 flex-1"
+          inputClassName="w-full"
           min={0.01}
           max={100}
         />
@@ -89,10 +111,12 @@ export const StackBodyLayout: Story = {
           value={14}
           onValueChange={() => undefined}
           compact
+          className="min-w-0 flex-1"
+          inputClassName="w-full"
           min={0.01}
           max={100}
         />
-      </>
+      </SidebarPanelRow>
     )
   }
 };
@@ -132,11 +156,39 @@ export const PanelStack: Story = {
   render: () => (
     <SidebarPanelStack>
       <SidebarPanel title="Frame">
-        <SidebarNumberField id="w" label="W" value={1080} onValueChange={() => undefined} compact />
-        <SidebarNumberField id="h" label="H" value={1920} onValueChange={() => undefined} compact />
+        <SidebarPanelRow className="w-full gap-2">
+          <SidebarNumberField
+            id="w"
+            label="W"
+            value={1080}
+            onValueChange={() => undefined}
+            compact
+            className="min-w-0 flex-1"
+            inputClassName="w-full"
+          />
+          <SidebarNumberField
+            id="h"
+            label="H"
+            value={1920}
+            onValueChange={() => undefined}
+            compact
+            className="min-w-0 flex-1"
+            inputClassName="w-full"
+          />
+        </SidebarPanelRow>
       </SidebarPanel>
       <SidebarPanel title="Layout">
-        <SidebarNumberField id="count" label="Count" value={120} onValueChange={() => undefined} compact />
+        <SidebarPanelRow className="w-full">
+          <SidebarNumberField
+            id="count"
+            label="Count"
+            value={120}
+            onValueChange={() => undefined}
+            compact
+            className="min-w-0 flex-1"
+            inputClassName="w-full"
+          />
+        </SidebarPanelRow>
       </SidebarPanel>
     </SidebarPanelStack>
   )

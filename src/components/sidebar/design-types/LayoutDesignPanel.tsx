@@ -73,13 +73,15 @@ export function LayoutDesignPanel({
       )}
     >
       {isGrid ? (
-        <SidebarPanelRow>
+        <SidebarPanelRow className="w-full gap-2">
           <SidebarNumberField
             id="sidebar-layout-rows"
             label="Rows"
             value={layoutRows}
             onValueChange={onLayoutRowsChange}
             compact
+            className="min-w-0 flex-1"
+            inputClassName="w-full"
             inputProps={{ type: 'number', min: 1 }}
           />
           <SidebarNumberField
@@ -88,18 +90,24 @@ export function LayoutDesignPanel({
             value={layoutColumns}
             onValueChange={onLayoutColumnsChange}
             compact
+            className="min-w-0 flex-1"
+            inputClassName="w-full"
             inputProps={{ type: 'number', min: 1 }}
           />
         </SidebarPanelRow>
       ) : (
-        <SidebarNumberField
-          id="sidebar-layout-count"
-          label="Count"
-          value={triangleCount}
-          onValueChange={onTriangleCountChange}
-          compact
-          inputProps={{ type: 'number', min: 1 }}
-        />
+        <SidebarPanelRow className="w-full">
+          <SidebarNumberField
+            id="sidebar-layout-count"
+            label="Count"
+            value={triangleCount}
+            onValueChange={onTriangleCountChange}
+            compact
+            className="min-w-0 flex-1"
+            inputClassName="w-full"
+            inputProps={{ type: 'number', min: 1 }}
+          />
+        </SidebarPanelRow>
       )}
     </SidebarPanel>
   );

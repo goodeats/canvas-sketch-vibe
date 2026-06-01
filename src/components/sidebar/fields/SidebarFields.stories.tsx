@@ -3,8 +3,10 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { SidebarColorField } from '../fields/SidebarColorField';
 import { SidebarInheritToggle } from '../fields/SidebarInheritToggle';
 import { SidebarNumberField } from '../fields/SidebarNumberField';
-import { SidebarPercentField } from '../fields/SidebarPercentField';
+import { SidebarPercentField, SidebarPercentSlider } from '../fields/SidebarPercentField';
 import { SidebarSelectField } from '../fields/SidebarSelectField';
+import { SidebarPanel, SidebarPanelPopover } from '../shell/SidebarPanel';
+import { SidebarPanelRow } from '../shell/SidebarPanelBody';
 import { sidebarDecorator } from '../stories/decorators';
 
 const meta = {
@@ -22,14 +24,18 @@ export const NumberField: Story = {
   render: function Render() {
     const [value, setValue] = useState(240);
     return (
-      <SidebarNumberField
-        id="demo-number"
-        label="Count"
-        value={value}
-        onValueChange={setValue}
-        compact
-        inputProps={{ type: 'number', min: 1 }}
-      />
+      <SidebarPanelRow className="w-full">
+        <SidebarNumberField
+          id="demo-number"
+          label="Count"
+          value={value}
+          onValueChange={setValue}
+          compact
+          className="min-w-0 flex-1"
+          inputClassName="w-full"
+          inputProps={{ type: 'number', min: 1 }}
+        />
+      </SidebarPanelRow>
     );
   }
 };
@@ -38,16 +44,84 @@ export const PercentField: Story = {
   render: function Render() {
     const [value, setValue] = useState(12.5);
     return (
-      <SidebarPercentField
-        id="demo-percent"
-        label="Min (%)"
-        value={value}
-        onValueChange={setValue}
-        compact
-        min={0.01}
-        max={100}
-        step={0.1}
-      />
+      <SidebarPanelRow className="w-full">
+        <SidebarPercentField
+          id="demo-percent"
+          label="Min (%)"
+          value={value}
+          onValueChange={setValue}
+          compact
+          className="min-w-0 flex-1"
+          inputClassName="w-full"
+          min={0.01}
+          max={100}
+          step={0.1}
+        />
+      </SidebarPanelRow>
+    );
+  }
+};
+
+export const PercentFieldWithPopoverSlider: Story = {
+  name: 'Percent field + popover slider',
+  render: function Render() {
+    const [min, setMin] = useState(3);
+    const [max, setMax] = useState(14);
+
+    return (
+      <SidebarPanel
+        title="Size"
+        bodyLayout="stack"
+        popover={(
+          <SidebarPanelPopover title="Size">
+            <SidebarPercentSlider
+              id="demo-size-min"
+              label="Min (%)"
+              value={min}
+              onValueChange={setMin}
+              min={0.01}
+              max={100}
+              step={0.1}
+            />
+            <SidebarPercentSlider
+              id="demo-size-max"
+              label="Max (%)"
+              value={max}
+              onValueChange={setMax}
+              min={0.01}
+              max={100}
+              step={0.1}
+            />
+          </SidebarPanelPopover>
+        )}
+      >
+        <SidebarPanelRow className="w-full gap-2">
+          <SidebarPercentField
+            id="demo-size-min"
+            label="Min (%)"
+            value={min}
+            onValueChange={setMin}
+            compact
+            className="min-w-0 flex-1"
+            inputClassName="w-full"
+            min={0.01}
+            max={100}
+            step={0.1}
+          />
+          <SidebarPercentField
+            id="demo-size-max"
+            label="Max (%)"
+            value={max}
+            onValueChange={setMax}
+            compact
+            className="min-w-0 flex-1"
+            inputClassName="w-full"
+            min={0.01}
+            max={100}
+            step={0.1}
+          />
+        </SidebarPanelRow>
+      </SidebarPanel>
     );
   }
 };

@@ -7,7 +7,12 @@ export { SidebarField } from './fields/SidebarField';
 export { SidebarSelectField } from './fields/SidebarSelectField';
 export type { SidebarSelectOption, SidebarSelectOptionGroup } from './fields/SidebarSelectField';
 export { SidebarNumberField } from './fields/SidebarNumberField';
-export { SidebarPercentField } from './fields/SidebarPercentField';
+export {
+  SidebarPercentField,
+  SidebarPercentSlider,
+  clampPercent
+} from './fields/SidebarPercentField';
+export type { SidebarPercentFieldProps, SidebarPercentValueProps } from './fields/SidebarPercentField';
 export { SidebarColorField } from './fields/SidebarColorField';
 export { SidebarInheritToggle } from './fields/SidebarInheritToggle';
 export { BasisDesignPanel, BasisSelectInline } from './design-types/BasisDesignPanel';

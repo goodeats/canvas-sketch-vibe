@@ -20,13 +20,15 @@ export function FrameDesignPanel({
 }: FrameDesignPanelProps) {
   return (
     <SidebarPanel title="Frame" popover={exportPopover}>
-      <SidebarPanelRow>
+      <SidebarPanelRow className="w-full gap-2">
         <SidebarNumberField
           id="sidebar-frame-width"
           label="W"
           value={canvasWidth}
           onValueChange={onCanvasWidthChange}
           compact
+          className="min-w-0 flex-1"
+          inputClassName="w-full"
           inputProps={{ type: 'number', min: 100, step: 1, 'aria-label': 'Width' }}
         />
         <SidebarNumberField
@@ -35,6 +37,8 @@ export function FrameDesignPanel({
           value={canvasHeight}
           onValueChange={onCanvasHeightChange}
           compact
+          className="min-w-0 flex-1"
+          inputClassName="w-full"
           inputProps={{ type: 'number', min: 100, step: 1, 'aria-label': 'Height' }}
         />
       </SidebarPanelRow>
