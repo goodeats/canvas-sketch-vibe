@@ -1,7 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { SidebarNumberField } from '../fields/SidebarNumberField';
 import { SidebarPercentField } from '../fields/SidebarPercentField';
+import { SidebarSelectField } from '../fields/SidebarSelectField';
+import { ROTATE_BASIS_GROUPS } from '../design-types/basisOptions';
 import { SidebarPanel, SidebarPanelPopover } from '../shell/SidebarPanel';
+import { SidebarPanelRow } from '../shell/SidebarPanelBody';
 import { SidebarPanelStack } from '../shell/SidebarPanelStack';
 import { panelStackDecorator } from '../stories/decorators';
 
@@ -90,6 +93,33 @@ export const StackBodyLayout: Story = {
           max={100}
         />
       </>
+    )
+  }
+};
+
+export const PanelRow: Story = {
+  name: 'Panel row (basis + suffix)',
+  args: {
+    title: 'Rotate',
+    children: (
+      <SidebarPanelRow>
+        <SidebarSelectField
+          id="shell-rotate-basis"
+          label="Basis"
+          value="defined"
+          onValueChange={() => undefined}
+          options={ROTATE_BASIS_GROUPS}
+          compact
+        />
+        <SidebarNumberField
+          id="shell-rotate-degrees"
+          label="°"
+          value={45}
+          onValueChange={() => undefined}
+          compact
+          inputProps={{ type: 'number', step: 1 }}
+        />
+      </SidebarPanelRow>
     )
   }
 };

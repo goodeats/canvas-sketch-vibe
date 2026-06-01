@@ -1,14 +1,17 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
-import type { FillBasis, LineBasis, LineFormat, RotateBasis, RotationEntry, SizeBasis, SizeFormat, StrokeBasis } from '@shared/sketch';
+import type { FillBasis, LayoutStyle, LineBasis, LineFormat, PlacementMode, RotateBasis, RotationEntry, SizeBasis, SizeFormat, StrokeBasis } from '@shared/sketch';
 import { SidebarInheritToggle } from '../fields/SidebarInheritToggle';
+import { BackgroundDesignPanel } from '../design-types/BackgroundDesignPanel';
 import { FillDesignPanel } from '../design-types/FillDesignPanel';
+import { FrameDesignPanel } from '../design-types/FrameDesignPanel';
+import { LayoutDesignPanel } from '../design-types/LayoutDesignPanel';
 import { LineDesignPanel } from '../design-types/LineDesignPanel';
 import { PaletteDesignPanel } from '../design-types/PaletteDesignPanel';
 import { RotateDesignPanel } from '../design-types/RotateDesignPanel';
 import { SizeDesignPanel } from '../design-types/SizeDesignPanel';
 import { StrokeDesignPanel } from '../design-types/StrokeDesignPanel';
-import { SidebarPanelStack } from '../shell/SidebarPanelStack';
+import { DesignSidebarStackDemo } from '../stories/DesignSidebarStackDemo';
 import { panelStackDecorator } from '../stories/decorators';
 
 const meta = {
@@ -74,6 +77,151 @@ export const Stroke: Story = {
   }
 };
 
+export const Frame: Story = {
+  render: function Render() {
+    const [canvasWidth, setCanvasWidth] = useState(1080);
+    const [canvasHeight, setCanvasHeight] = useState(1920);
+
+    return (
+      <FrameDesignPanel
+        canvasWidth={canvasWidth}
+        onCanvasWidthChange={setCanvasWidth}
+        canvasHeight={canvasHeight}
+        onCanvasHeightChange={setCanvasHeight}
+      />
+    );
+  }
+};
+
+export const LayoutRandom: Story = {
+  name: 'Layout (random scatter)',
+  render: function Render() {
+    const [layoutStyle, setLayoutStyle] = useState<LayoutStyle>('random');
+    const [triangleCount, setTriangleCount] = useState(180);
+    const [placementMode, setPlacementMode] = useState<PlacementMode>('scatter');
+    const [bandCount, setBandCount] = useState(4);
+
+    return (
+      <LayoutDesignPanel
+        layoutStyle={layoutStyle}
+        onLayoutStyleChange={setLayoutStyle}
+        layoutRows={4}
+        onLayoutRowsChange={() => undefined}
+        layoutColumns={6}
+        onLayoutColumnsChange={() => undefined}
+        triangleCount={triangleCount}
+        onTriangleCountChange={setTriangleCount}
+        placementMode={placementMode}
+        onPlacementModeChange={setPlacementMode}
+        bandCount={bandCount}
+        onBandCountChange={setBandCount}
+        inheritToggle={<InheritToggleDemo />}
+      />
+    );
+  }
+};
+
+export const LayoutGrid: Story = {
+  name: 'Layout (grid)',
+  render: function Render() {
+    const [layoutStyle, setLayoutStyle] = useState<LayoutStyle>('grid');
+    const [layoutRows, setLayoutRows] = useState(8);
+    const [layoutColumns, setLayoutColumns] = useState(12);
+    const [placementMode, setPlacementMode] = useState<PlacementMode>('scatter');
+    const [bandCount, setBandCount] = useState(4);
+
+    return (
+      <LayoutDesignPanel
+        layoutStyle={layoutStyle}
+        onLayoutStyleChange={setLayoutStyle}
+        layoutRows={layoutRows}
+        onLayoutRowsChange={setLayoutRows}
+        layoutColumns={layoutColumns}
+        onLayoutColumnsChange={setLayoutColumns}
+        triangleCount={96}
+        onTriangleCountChange={() => undefined}
+        placementMode={placementMode}
+        onPlacementModeChange={setPlacementMode}
+        bandCount={bandCount}
+        onBandCountChange={setBandCount}
+        inheritToggle={<InheritToggleDemo />}
+      />
+    );
+  }
+};
+
+export const BackgroundFlat: Story = {
+  name: 'Background (flat sketch)',
+  render: function Render() {
+    const [backgroundTop, setBackgroundTop] = useState('#120f1c');
+    const [backgroundBottom, setBackgroundBottom] = useState('#1a1628');
+    const [accentColor, setAccentColor] = useState('#ff6b35');
+
+    return (
+      <BackgroundDesignPanel
+        backgroundTop={backgroundTop}
+        onBackgroundTopChange={setBackgroundTop}
+        backgroundBottom={backgroundBottom}
+        onBackgroundBottomChange={setBackgroundBottom}
+        accentColor={accentColor}
+        onAccentColorChange={setAccentColor}
+        showLayeredControls={false}
+        driftSpeed={0}
+        onDriftSpeedChange={() => undefined}
+        ambientLight={0}
+        onAmbientLightChange={() => undefined}
+        keyLightIntensity={0}
+        onKeyLightIntensityChange={() => undefined}
+        fillLightIntensity={0}
+        onFillLightIntensityChange={() => undefined}
+        fogNear={0}
+        onFogNearChange={() => undefined}
+        fogFar={0}
+        onFogFarChange={() => undefined}
+      />
+    );
+  }
+};
+
+export const BackgroundLayered: Story = {
+  name: 'Background (layered sketch)',
+  render: function Render() {
+    const [backgroundTop, setBackgroundTop] = useState('#120f1c');
+    const [backgroundBottom, setBackgroundBottom] = useState('#1a1628');
+    const [accentColor, setAccentColor] = useState('#ff6b35');
+    const [driftSpeed, setDriftSpeed] = useState(0.0002);
+    const [ambientLight, setAmbientLight] = useState(0.4);
+    const [keyLightIntensity, setKeyLightIntensity] = useState(1);
+    const [fillLightIntensity, setFillLightIntensity] = useState(0.5);
+    const [fogNear, setFogNear] = useState(10);
+    const [fogFar, setFogFar] = useState(80);
+
+    return (
+      <BackgroundDesignPanel
+        backgroundTop={backgroundTop}
+        onBackgroundTopChange={setBackgroundTop}
+        backgroundBottom={backgroundBottom}
+        onBackgroundBottomChange={setBackgroundBottom}
+        accentColor={accentColor}
+        onAccentColorChange={setAccentColor}
+        showLayeredControls
+        driftSpeed={driftSpeed}
+        onDriftSpeedChange={setDriftSpeed}
+        ambientLight={ambientLight}
+        onAmbientLightChange={setAmbientLight}
+        keyLightIntensity={keyLightIntensity}
+        onKeyLightIntensityChange={setKeyLightIntensity}
+        fillLightIntensity={fillLightIntensity}
+        onFillLightIntensityChange={setFillLightIntensity}
+        fogNear={fogNear}
+        onFogNearChange={setFogNear}
+        fogFar={fogFar}
+        onFogFarChange={setFogFar}
+      />
+    );
+  }
+};
+
 export const SizePercent: Story = {
   name: 'Size (percent)',
   render: function Render() {
@@ -134,6 +282,27 @@ export const LinePercent: Story = {
     const [lineFormat, setLineFormat] = useState<LineFormat>('percent');
     const [lineBasis, setLineBasis] = useState<LineBasis>('canvasWidth');
     const [lineWidth, setLineWidth] = useState(0.5);
+
+    return (
+      <LineDesignPanel
+        lineFormat={lineFormat}
+        onLineFormatChange={setLineFormat}
+        lineBasis={lineBasis}
+        onLineBasisChange={setLineBasis}
+        lineWidth={lineWidth}
+        onLineWidthChange={setLineWidth}
+        inheritToggle={<InheritToggleDemo />}
+      />
+    );
+  }
+};
+
+export const LinePixel: Story = {
+  name: 'Line (pixel width)',
+  render: function Render() {
+    const [lineFormat, setLineFormat] = useState<LineFormat>('pixel');
+    const [lineBasis, setLineBasis] = useState<LineBasis>('canvasWidth');
+    const [lineWidth, setLineWidth] = useState(2);
 
     return (
       <LineDesignPanel
@@ -215,49 +384,7 @@ export const RotateListLoop: Story = {
   }
 };
 
-export const AllBasisPanels: Story = {
-  name: 'Fill + Stroke + Rotate stack',
-  render: function Render() {
-    const [fillBasis, setFillBasis] = useState<FillBasis>('paletteRandom');
-    const [strokeBasis, setStrokeBasis] = useState<StrokeBasis>('defined');
-    const [rotateBasis, setRotateBasis] = useState<RotateBasis>('visibleLoop');
-    const [rotations, setRotations] = useState<RotationEntry[]>(['N', 45, 'E']);
-
-    return (
-      <SidebarPanelStack>
-        <FillDesignPanel
-          fillBasis={fillBasis}
-          onFillBasisChange={setFillBasis}
-          fillColor="#ff6b35"
-          onFillColorChange={() => undefined}
-          opacityMin={0.9}
-          onOpacityMinChange={() => undefined}
-          opacityMax={1}
-          onOpacityMaxChange={() => undefined}
-        />
-        <StrokeDesignPanel
-          strokeBasis={strokeBasis}
-          onStrokeBasisChange={setStrokeBasis}
-          strokeColor="#120f1c"
-          onStrokeColorChange={() => undefined}
-        />
-        <RotateDesignPanel
-          rotateBasis={rotateBasis}
-          onRotateBasisChange={setRotateBasis}
-          rotationValue={0}
-          onRotationValueChange={() => undefined}
-          rotationRange={180}
-          onRotationRangeChange={() => undefined}
-          rotations={rotations}
-          onRotationsChange={setRotations}
-          tiltRange={0}
-          onTiltRangeChange={() => undefined}
-          depthMin={-40}
-          onDepthMinChange={() => undefined}
-          depthMax={40}
-          onDepthMaxChange={() => undefined}
-        />
-      </SidebarPanelStack>
-    );
-  }
+export const FullInspectorStack: Story = {
+  name: 'Full inspector stack (registry order)',
+  render: () => <DesignSidebarStackDemo />
 };

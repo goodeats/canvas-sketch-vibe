@@ -3,6 +3,7 @@ import {
   layoutStyles,
   lineBases,
   lineFormats,
+  placementModes,
   rotateBases,
   sizeBases,
   sizeFormats,
@@ -11,6 +12,7 @@ import {
   type LayoutStyle,
   type LineBasis,
   type LineFormat,
+  type PlacementMode,
   type RotateBasis,
   type SizeBasis,
   type SizeFormat,
@@ -44,6 +46,10 @@ export const LINE_BASIS_OPTIONS: SidebarSelectOption<LineBasis>[] = (
 
 export const LAYOUT_STYLE_OPTIONS: SidebarSelectOption<LayoutStyle>[] = (
   Object.entries(layoutStyles) as [LayoutStyle, string][]
+).map(([value, label]) => ({ value, label }));
+
+export const PLACEMENT_MODE_OPTIONS: SidebarSelectOption<PlacementMode>[] = (
+  Object.entries(placementModes) as [PlacementMode, string][]
 ).map(([value, label]) => ({ value, label }));
 
 export const ROTATE_BASIS_GROUPS: SidebarSelectOptionGroup<RotateBasis>[] = [

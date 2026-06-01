@@ -1,0 +1,135 @@
+import type { ComponentType, ReactNode } from 'react';
+import type { LayerParamGroup, SketchListItem } from '@shared/sketch';
+import { LayerOverrideToggle } from './LayerOverrideToggle';
+import { PalettePanel } from './PalettePanel';
+import {
+  BackgroundDesignPanelForm,
+  FillDesignPanelForm,
+  FrameDesignPanelForm,
+  LayoutDesignPanelForm,
+  LineDesignPanelForm,
+  RotateDesignPanelForm,
+  SizeDesignPanelForm,
+  StrokeDesignPanelForm
+} from './designPanelForms';
+import type { ParamsPath } from './useParamBinding';
+
+export interface DesignPanelRenderContext {
+  selectedSketch: SketchListItem | null;
+  isLayered: boolean;
+  layoutParamsPath: ParamsPath;
+  sizeParamsPath: ParamsPath;
+  paletteParamsPath: ParamsPath;
+  fillParamsPath: ParamsPath;
+  strokeParamsPath: ParamsPath;
+  lineParamsPath: ParamsPath;
+  rotateParamsPath: ParamsPath;
+}
+
+interface LayerScopedPanelFormProps {
+  paramsPrefix: ParamsPath;
+  inheritToggle?: ReactNode;
+}
+
+interface FramePanelFormProps {
+  selectedSketch: SketchListItem | null;
+}
+
+interface BackgroundPanelFormProps {
+  isLayered: boolean;
+}
+
+type DesignPanelComponent =
+  | ComponentType<LayerScopedPanelFormProps>
+  | ComponentType<FramePanelFormProps>
+  | ComponentType<BackgroundPanelFormProps>;
+
+export interface DesignPanelDefinition {
+  id: string;
+  order: number;
+  paramGroup?: LayerParamGroup;
+  visible?: (ctx: DesignPanelRenderContext) => boolean;
+  Component: DesignPanelComponent;
+}
+
+function layerInheritToggle(group: LayerParamGroup) {
+  return <LayerOverrideToggle group={group} />;
+}
+
+export const DESIGN_PANEL_REGISTRY: DesignPanelDefinition[] = [
+  {
+    id: 'frame',
+    order: 0,
+    Component: FrameDesignPanelForm
+  },
+  {
+    id: 'layout',
+    order: 1,
+    paramGroup: 'layout',
+    Component: LayoutDesignPanelForm
+  },
+  {
+    id: 'size',
+    order: 2,
+    paramGroup: 'size',
+    Component: SizeDesignPanelForm
+  },
+  {
+    id: 'palette',
+    order: 3,
+    paramGroup: 'palette',
+    Component: PalettePanel
+  },
+  {
+    id: 'fill',
+    order: 4,
+    paramGroup: 'fill',
+    Component: FillDesignPanelForm
+  },
+  {
+    id: 'stroke',
+    order: 5,
+    paramGroup: 'stroke',
+    Component: StrokeDesignPanelForm
+  },
+  {
+    id: 'line',
+    order: 6,
+    paramGroup: 'line',
+    Component: LineDesignPanelForm
+  },
+  {
+    id: 'rotate',
+    order: 7,
+    paramGroup: 'rotate',
+    Component: RotateDesignPanelForm
+  },
+  {
+    id: 'background',
+    order: 8,
+    Component: BackgroundDesignPanelForm
+  }
+];
+
+export function renderDesignPanel(definition: DesignPanelDefinition, ctx: DesignPanelRenderContext) {
+  const inheritToggle = definition.paramGroup ? layerInheritToggle(definition.paramGroup) : undefined;
+
+  if (definition.paramGroup) {
+    const paramsPathKey = `${definition.paramGroup}ParamsPath` as keyof DesignPanelRenderContext;
+    const paramsPrefix = ctx[paramsPathKey] as ParamsPath;
+    const Component = definition.Component as ComponentType<LayerScopedPanelFormProps>;
+    return <Component key={definition.id} paramsPrefix={paramsPrefix} inheritToggle={inheritToggle} />;
+  }
+
+  if (definition.id === 'frame') {
+    const Component = definition.Component as ComponentType<FramePanelFormProps>;
+    return <Component key={definition.id} selectedSketch={ctx.selectedSketch} />;
+  }
+
+  if (definition.id === 'background') {
+    const Component = definition.Component as ComponentType<BackgroundPanelFormProps>;
+    return <Component key={definition.id} isLayered={ctx.isLayered} />;
+  }
+
+  return null;
+}

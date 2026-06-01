@@ -1,0 +1,105 @@
+import type { ReactNode } from 'react';
+import type { LayoutStyle, PlacementMode } from '@shared/sketch';
+import { SidebarNumberField } from '../fields/SidebarNumberField';
+import { SidebarSelectField } from '../fields/SidebarSelectField';
+import { SidebarPanelRow } from '../shell/SidebarPanelBody';
+import { SidebarPanel, SidebarPanelPopover } from '../shell/SidebarPanel';
+import { LAYOUT_STYLE_OPTIONS, PLACEMENT_MODE_OPTIONS } from './basisOptions';
+
+export interface LayoutDesignPanelProps {
+  layoutStyle: LayoutStyle;
+  onLayoutStyleChange: (style: LayoutStyle) => void;
+  layoutRows: number;
+  onLayoutRowsChange: (value: number) => void;
+  layoutColumns: number;
+  onLayoutColumnsChange: (value: number) => void;
+  triangleCount: number;
+  onTriangleCountChange: (value: number) => void;
+  placementMode: PlacementMode;
+  onPlacementModeChange: (mode: PlacementMode) => void;
+  bandCount: number;
+  onBandCountChange: (value: number) => void;
+  inheritToggle?: ReactNode;
+}
+
+export function LayoutDesignPanel({
+  layoutStyle,
+  onLayoutStyleChange,
+  layoutRows,
+  onLayoutRowsChange,
+  layoutColumns,
+  onLayoutColumnsChange,
+  triangleCount,
+  onTriangleCountChange,
+  placementMode,
+  onPlacementModeChange,
+  bandCount,
+  onBandCountChange,
+  inheritToggle
+}: LayoutDesignPanelProps) {
+  const isGridLayout = layoutStyle === 'grid';
+
+  return (
+    <SidebarPanel
+      title="Layout"
+      inheritToggle={inheritToggle}
+      popover={(
+        <SidebarPanelPopover title="Layout">
+          <SidebarSelectField
+            id="sidebar-layout-style"
+            label="Style"
+            value={layoutStyle}
+            onValueChange={onLayoutStyleChange}
+            options={LAYOUT_STYLE_OPTIONS}
+            placeholder="Layout style"
+          />
+          <SidebarSelectField
+            id="sidebar-layout-placement"
+            label="Placement"
+            value={placementMode}
+            onValueChange={onPlacementModeChange}
+            options={PLACEMENT_MODE_OPTIONS}
+            placeholder="Placement mode"
+          />
+          <SidebarNumberField
+            id="sidebar-layout-band-count"
+            label="Band count"
+            value={bandCount}
+            onValueChange={onBandCountChange}
+            inputProps={{ type: 'number', min: 1 }}
+          />
+        </SidebarPanelPopover>
+      )}
+    >
+      {isGridLayout ? (
+        <SidebarPanelRow>
+          <SidebarNumberField
+            id="sidebar-layout-rows"
+            label="Rows"
+            value={layoutRows}
+            onValueChange={onLayoutRowsChange}
+            compact
+            inputProps={{ type: 'number', min: 1 }}
+          />
+          <SidebarNumberField
+            id="sidebar-layout-cols"
+            label="Cols"
+            value={layoutColumns}
+            onValueChange={onLayoutColumnsChange}
+            compact
+            inputProps={{ type: 'number', min: 1 }}
+          />
+        </SidebarPanelRow>
+      ) : (
+        <SidebarNumberField
+          id="sidebar-layout-count"
+          label="Count"
+          value={triangleCount}
+          onValueChange={onTriangleCountChange}
+          compact
+          inputProps={{ type: 'number', min: 1 }}
+        />
+      )}
+    </SidebarPanel>
+  );
+}

@@ -16,6 +16,9 @@ export { RotateDesignPanel, RotationListField } from './design-types/RotateDesig
 export { StrokeDesignPanel } from './design-types/StrokeDesignPanel';
 export { SizeDesignPanel } from './design-types/SizeDesignPanel';
 export { LineDesignPanel } from './design-types/LineDesignPanel';
+export { LayoutDesignPanel } from './design-types/LayoutDesignPanel';
+export { FrameDesignPanel } from './design-types/FrameDesignPanel';
+export { BackgroundDesignPanel } from './design-types/BackgroundDesignPanel';
 export {
   FILL_BASIS_OPTIONS,
   STROKE_BASIS_OPTIONS,
@@ -24,5 +27,6 @@ export {
   LINE_FORMAT_OPTIONS,
   LINE_BASIS_OPTIONS,
   LAYOUT_STYLE_OPTIONS,
+  PLACEMENT_MODE_OPTIONS,
   ROTATE_BASIS_GROUPS
 } from './design-types/basisOptions';

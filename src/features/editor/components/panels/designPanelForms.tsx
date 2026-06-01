@@ -1,19 +1,24 @@
 import type { ReactNode } from 'react';
+import type { SketchListItem } from '@shared/sketch';
 import {
+  BackgroundDesignPanel,
   FillDesignPanel,
+  FrameDesignPanel,
+  LayoutDesignPanel,
   LineDesignPanel,
   RotateDesignPanel,
   SizeDesignPanel,
   StrokeDesignPanel
 } from '@/components/sidebar';
+import { FrameExportPopover } from './FrameExportPopover';
 import { useParamBinding, type ParamsPath } from './useParamBinding';
 
-interface DesignPanelFormProps {
+interface LayerDesignPanelFormProps {
   paramsPrefix: ParamsPath;
   inheritToggle?: ReactNode;
 }
 
-export function FillDesignPanelForm({ paramsPrefix, inheritToggle }: DesignPanelFormProps) {
+export function FillDesignPanelForm({ paramsPrefix, inheritToggle }: LayerDesignPanelFormProps) {
   const fillBasis = useParamBinding(paramsPrefix, 'fillBasis');
   const fillColor = useParamBinding(paramsPrefix, 'fillColor');
   const opacityMin = useParamBinding(paramsPrefix, 'opacityMin');
@@ -34,7 +39,7 @@ export function FillDesignPanelForm({ paramsPrefix, inheritToggle }: DesignPanel
   );
 }
 
-export function StrokeDesignPanelForm({ paramsPrefix, inheritToggle }: DesignPanelFormProps) {
+export function StrokeDesignPanelForm({ paramsPrefix, inheritToggle }: LayerDesignPanelFormProps) {
   const strokeBasis = useParamBinding(paramsPrefix, 'strokeBasis');
   const strokeColor = useParamBinding(paramsPrefix, 'strokeColor');
 
@@ -49,7 +54,7 @@ export function StrokeDesignPanelForm({ paramsPrefix, inheritToggle }: DesignPan
   );
 }
 
-export function SizeDesignPanelForm({ paramsPrefix, inheritToggle }: DesignPanelFormProps) {
+export function SizeDesignPanelForm({ paramsPrefix, inheritToggle }: LayerDesignPanelFormProps) {
   const sizeFormat = useParamBinding(paramsPrefix, 'sizeFormat');
   const sizeBasis = useParamBinding(paramsPrefix, 'sizeBasis');
   const sizeMin = useParamBinding(paramsPrefix, 'sizeMin');
@@ -73,7 +78,7 @@ export function SizeDesignPanelForm({ paramsPrefix, inheritToggle }: DesignPanel
   );
 }
 
-export function LineDesignPanelForm({ paramsPrefix, inheritToggle }: DesignPanelFormProps) {
+export function LineDesignPanelForm({ paramsPrefix, inheritToggle }: LayerDesignPanelFormProps) {
   const lineFormat = useParamBinding(paramsPrefix, 'lineFormat');
   const lineBasis = useParamBinding(paramsPrefix, 'lineBasis');
   const lineWidth = useParamBinding(paramsPrefix, 'lineWidth');
@@ -91,7 +96,7 @@ export function LineDesignPanelForm({ paramsPrefix, inheritToggle }: DesignPanel
   );
 }
 
-export function RotateDesignPanelForm({ paramsPrefix, inheritToggle }: DesignPanelFormProps) {
+export function RotateDesignPanelForm({ paramsPrefix, inheritToggle }: LayerDesignPanelFormProps) {
   const rotateBasis = useParamBinding(paramsPrefix, 'rotateBasis');
   const rotationValue = useParamBinding(paramsPrefix, 'rotationValue');
   const rotationRange = useParamBinding(paramsPrefix, 'rotationRange');
@@ -117,6 +122,84 @@ export function RotateDesignPanelForm({ paramsPrefix, inheritToggle }: DesignPan
       depthMax={depthMax.value}
       onDepthMaxChange={depthMax.onChange}
       inheritToggle={inheritToggle}
+    />
+  );
+}
+
+export function LayoutDesignPanelForm({ paramsPrefix, inheritToggle }: LayerDesignPanelFormProps) {
+  const layoutStyle = useParamBinding(paramsPrefix, 'layoutStyle');
+  const layoutRows = useParamBinding(paramsPrefix, 'layoutRows');
+  const layoutColumns = useParamBinding(paramsPrefix, 'layoutColumns');
+  const triangleCount = useParamBinding(paramsPrefix, 'triangleCount');
+  const placementMode = useParamBinding(paramsPrefix, 'placementMode');
+  const bandCount = useParamBinding(paramsPrefix, 'bandCount');
+
+  return (
+    <LayoutDesignPanel
+      layoutStyle={layoutStyle.value}
+      onLayoutStyleChange={layoutStyle.onChange}
+      layoutRows={layoutRows.value}
+      onLayoutRowsChange={layoutRows.onChange}
+      layoutColumns={layoutColumns.value}
+      onLayoutColumnsChange={layoutColumns.onChange}
+      triangleCount={triangleCount.value}
+      onTriangleCountChange={triangleCount.onChange}
+      placementMode={placementMode.value}
+      onPlacementModeChange={placementMode.onChange}
+      bandCount={bandCount.value}
+      onBandCountChange={bandCount.onChange}
+      inheritToggle={inheritToggle}
+    />
+  );
+}
+
+export function FrameDesignPanelForm({ selectedSketch }: { selectedSketch: SketchListItem | null }) {
+  const canvasWidth = useParamBinding('params', 'canvasWidth');
+  const canvasHeight = useParamBinding('params', 'canvasHeight');
+
+  return (
+    <FrameDesignPanel
+      canvasWidth={canvasWidth.value}
+      onCanvasWidthChange={canvasWidth.onChange}
+      canvasHeight={canvasHeight.value}
+      onCanvasHeightChange={canvasHeight.onChange}
+      exportPopover={<FrameExportPopover selectedSketch={selectedSketch} />}
+    />
+  );
+}
+
+export function BackgroundDesignPanelForm({ isLayered }: { isLayered: boolean }) {
+  const backgroundTop = useParamBinding('params', 'backgroundTop');
+  const backgroundBottom = useParamBinding('params', 'backgroundBottom');
+  const accentColor = useParamBinding('params', 'accentColor');
+  const driftSpeed = useParamBinding('params', 'driftSpeed');
+  const ambientLight = useParamBinding('params', 'ambientLight');
+  const keyLightIntensity = useParamBinding('params', 'keyLightIntensity');
+  const fillLightIntensity = useParamBinding('params', 'fillLightIntensity');
+  const fogNear = useParamBinding('params', 'fogNear');
+  const fogFar = useParamBinding('params', 'fogFar');
+
+  return (
+    <BackgroundDesignPanel
+      backgroundTop={backgroundTop.value}
+      onBackgroundTopChange={backgroundTop.onChange}
+      backgroundBottom={backgroundBottom.value}
+      onBackgroundBottomChange={backgroundBottom.onChange}
+      accentColor={accentColor.value}
+      onAccentColorChange={accentColor.onChange}
+      showLayeredControls={isLayered}
+      driftSpeed={driftSpeed.value}
+      onDriftSpeedChange={driftSpeed.onChange}
+      ambientLight={ambientLight.value}
+      onAmbientLightChange={ambientLight.onChange}
+      keyLightIntensity={keyLightIntensity.value}
+      onKeyLightIntensityChange={keyLightIntensity.onChange}
+      fillLightIntensity={fillLightIntensity.value}
+      onFillLightIntensityChange={fillLightIntensity.onChange}
+      fogNear={fogNear.value}
+      onFogNearChange={fogNear.onChange}
+      fogFar={fogFar.value}
+      onFogFarChange={fogFar.onChange}
     />
   );
 }
