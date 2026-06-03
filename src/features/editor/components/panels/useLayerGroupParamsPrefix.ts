@@ -85,7 +85,8 @@ export function ensureLayerGroupOverride(
   getValues: () => SketchDraft,
   setValue: (name: `layers.${number}`, value: SketchDraft['layers'][number], options?: { shouldDirty?: boolean }) => void,
   layerIndex: number,
-  group: LayerParamGroup
+  group: LayerParamGroup,
+  options?: { shouldDirty?: boolean }
 ): void {
   const draft = getValues();
   const layers = draft.layers ?? [];
@@ -99,5 +100,9 @@ export function ensureLayerGroupOverride(
   }
 
   const nextLayerState = applyLayerGroupOverride(draft.type, draft.params, layer, group, true);
-  setValue(`layers.${layerIndex}`, { ...layer, ...nextLayerState }, { shouldDirty: true });
+  setValue(
+    `layers.${layerIndex}`,
+    { ...layer, ...nextLayerState, designRows: layer.designRows },
+    { shouldDirty: options?.shouldDirty ?? true }
+  );
 }

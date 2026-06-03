@@ -14,6 +14,7 @@ import {
   type SketchDesignRow,
   type SketchDraft
 } from '@shared/sketch';
+import { applyLayerGroupOverride } from '@shared/sketch';
 import { ensureLayerGroupOverride, useActiveLayerIndex, useLayerGroupOverridden } from './useLayerGroupParamsPrefix';
 
 export type DesignRowsPath = 'designRows' | `layers.${number}.designRows`;
@@ -84,43 +85,44 @@ export function useDesignRows(group: LayerParamGroup) {
       return;
     }
 
-    const sketchGroupRows = sketchDesignRows?.[group];
-    const seeded =
-      layerCount > 1 && sketchGroupRows?.length
-        ? structuredClone(sketchGroupRows)
-        : [createSeedDesignRow(group, sketchType, fallbackParams)];
+    const draft = getValues();
+    const type = draft.type;
+    const sketchGroupRows = draft.designRows?.[group];
 
     if (designRowsPath.startsWith('layers.')) {
       const layerMatch = designRowsPath.match(/^layers\.(\d+)\.designRows$/);
       const layerIdx = layerMatch ? Number(layerMatch[1]) : layerIndex;
-      const currentLayerRows = getValues(`layers.${layerIdx}.designRows`) ?? {};
-
-      setValue(
-        `layers.${layerIdx}.designRows`,
-        mergeLayerDesignRowsGroup(currentLayerRows, group, seeded),
-        { shouldDirty: false }
-      );
-
-      if (layerCount > 1) {
-        ensureLayerGroupOverride(getValues, setValue, layerIdx, group);
+      const currentLayer = draft.layers?.[layerIdx];
+      if (!currentLayer) {
+        return;
       }
+
+      const fallback = resolveLayerParams(type, draft.params, currentLayer, draft.designRows);
+      const seeded =
+        layerCount > 1 && sketchGroupRows?.length
+          ? structuredClone(sketchGroupRows)
+          : [createSeedDesignRow(group, type, fallback)];
+      const mergedDesignRows = mergeLayerDesignRowsGroup(currentLayer.designRows, group, seeded);
+
+      let nextLayer = { ...currentLayer, designRows: mergedDesignRows };
+
+      if (layerCount > 1 && !currentLayer.overrides?.[group]) {
+        const overrideState = applyLayerGroupOverride(type, draft.params, nextLayer, group, true);
+        nextLayer = { ...nextLayer, ...overrideState, designRows: mergedDesignRows };
+      }
+
+      setValue(`layers.${layerIdx}`, nextLayer, { shouldDirty: false });
       return;
     }
 
+    const fallback = mergeSketchParams(type, draft.params);
+    const seeded =
+      sketchGroupRows?.length
+        ? structuredClone(sketchGroupRows)
+        : [createSeedDesignRow(group, type, fallback)];
+
     setValue(rowsPath, seeded, { shouldDirty: false });
-  }, [
-    designRowsPath,
-    fallbackParams,
-    getValues,
-    group,
-    layerCount,
-    layerIndex,
-    rowsPath,
-    setValue,
-    sketchDesignRows,
-    sketchType,
-    storedRows?.length
-  ]);
+  }, [designRowsPath, getValues, group, layerCount, layerIndex, rowsPath, setValue, storedRows?.length]);
 
   const rows = storedRows ?? [];
   const activeRenderRow = resolveActiveDesignRow(rows);
