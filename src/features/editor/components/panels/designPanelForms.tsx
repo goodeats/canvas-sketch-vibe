@@ -1,21 +1,22 @@
 import type { ReactNode } from 'react';
-import { PlusIcon } from 'lucide-react';
 import type { SketchListItem } from '@shared/sketch';
 import {
   designGroupLabel,
   sketchColorToCss,
+  visiblePaletteColors,
   visibleFillFields,
   visibleLayoutFields,
   visibleRotateFields,
   visibleSizeFields,
   visibleStrokeFields
 } from '@shared/sketch';
-import { Button } from '@/components/ui/button';
 import {
   BackgroundDesignPanel,
   DesignRowColorValue,
   PALETTE_EDITOR_POPOVER_CLASS,
-  PaletteColorRow,
+  PaletteColorList,
+  PaletteHeaderAddButton,
+  paletteAddColorAction,
   DesignRowNumberValue,
   DesignRowPopover,
   DesignRowSelect,
@@ -439,47 +440,28 @@ function PaletteDesignRow({ context }: DesignRowContentProps) {
       context={context}
       primary={(
         <div className="flex h-7 min-w-0 flex-1 items-center gap-1 px-2">
-          {palette.slice(0, 6).map((color, swatchIndex) => (
+          {visiblePaletteColors(palette).slice(0, 6).map((entry) => (
             <span
-              key={`${swatchIndex}-${color}`}
+              key={entry.id}
               aria-hidden
               className="size-3.5 shrink-0 rounded-full ring-1 ring-white/15"
-              style={{ backgroundColor: sketchColorToCss(color) }}
+              style={{ backgroundColor: sketchColorToCss(entry.color) }}
             />
           ))}
           <span className="truncate text-[11px] text-muted-foreground tabular-nums">
-            {palette.length}
+            {visiblePaletteColors(palette).length}/{palette.length}
           </span>
         </div>
       )}
       popover={(
-        <DesignRowPopover title={title} className={PALETTE_EDITOR_POPOVER_CLASS}>
-          <div className="space-y-2">
-            {palette.map((color, index) => (
-              <PaletteColorRow
-                key={`${index}-${color}`}
-                color={color}
-                index={index}
-                canRemove={palette.length > 1}
-                onColorChange={(next) => {
-                  const updated = [...palette];
-                  updated[index] = next;
-                  p.palette.onChange(updated);
-                }}
-                onRemove={() => p.palette.onChange(palette.filter((_, itemIndex) => itemIndex !== index))}
-              />
-            ))}
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="mt-2 w-fit"
-            onClick={() => p.palette.onChange([...palette, '#ffffff'])}
-          >
-            <PlusIcon data-icon="inline-start" />
-            Add color
-          </Button>
+        <DesignRowPopover
+          title={title}
+          className={PALETTE_EDITOR_POPOVER_CLASS}
+          headerActions={(
+            <PaletteHeaderAddButton onClick={paletteAddColorAction(p.palette.onChange, palette)} />
+          )}
+        >
+          <PaletteColorList palette={palette} onPaletteChange={p.palette.onChange} />
         </DesignRowPopover>
       )}
     />

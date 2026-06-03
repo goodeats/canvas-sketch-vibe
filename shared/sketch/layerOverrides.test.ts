@@ -7,6 +7,7 @@ import {
   resolveLayerParams,
   seedLayerGroupFromSketch
 } from './layerOverrides.js';
+import { paletteFromColors } from './palette.js';
 import { mergeSketchParams } from './utils.js';
 import { createSketchLayer } from './layers.js';
 
@@ -31,14 +32,14 @@ test('resolveLayerParams applies layer overrides for selected groups', () => {
     },
     params: {
       triangleCount: 24,
-      palette: ['#ffffff', '#000000']
+      palette: paletteFromColors(['#ffffff', '#000000'])
     }
   });
 
   const resolved = resolveLayerParams('triangleField', sketchParams, layer);
 
   assert.equal(resolved.triangleCount, 24);
-  assert.deepEqual(resolved.palette, ['#ffffff', '#000000']);
+  assert.deepEqual(resolved.palette, paletteFromColors(['#ffffff', '#000000']));
   assert.equal(resolved.fillBasis, sketchParams.fillBasis);
 });
 
@@ -47,7 +48,7 @@ test('deriveLayerOverrides marks only groups that differ from sketch defaults', 
   const mergedLayer = mergeSketchParams('triangleField', {
     ...sketchParams,
     triangleCount: 24,
-    palette: ['#ffffff', '#000000']
+    palette: paletteFromColors(['#ffffff', '#000000'])
   });
 
   const derived = deriveLayerOverrides('triangleField', sketchParams, {
@@ -58,7 +59,7 @@ test('deriveLayerOverrides marks only groups that differ from sketch defaults', 
   assert.equal(derived.overrides?.palette, true);
   assert.equal(derived.overrides?.size, false);
   assert.equal(derived.params.triangleCount, 24);
-  assert.deepEqual(derived.params.palette, ['#ffffff', '#000000']);
+  assert.deepEqual(derived.params.palette, paletteFromColors(['#ffffff', '#000000']));
   assert.equal(derived.params.sizeMin, undefined);
 });
 

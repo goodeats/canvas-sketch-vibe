@@ -1,3 +1,4 @@
+import { paletteColorsForRender } from './palette.js';
 import type { SketchParams, StrokeBasis } from './types.js';
 import type { RandomFn } from './random.js';
 
@@ -21,7 +22,8 @@ export function resolveTriangleStrokeColor(
   params: SketchParams,
   random: RandomFn = Math.random
 ): string {
-  const { strokeBasis, strokeColor, palette } = params;
+  const { strokeBasis, strokeColor } = params;
+  const palette = paletteColorsForRender(params, strokeColor);
 
   if (palette.length === 0) {
     return strokeColor;

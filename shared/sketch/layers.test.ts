@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { getDefaultSketchParams } from './defaults.js';
 import { createDefaultLayerOverrides, resolveLayerParams } from './layerOverrides.js';
 import { createSketchLayer, normalizeSketchLayers, reorderSketchLayers, resolveVisibleLayers } from './layers.js';
+import { paletteFromColors } from './palette.js';
 import { parsePersistedSketchDocument } from './schemas.js';
 
 test('normalizeSketchLayers creates a default layer from legacy params', () => {
@@ -83,7 +84,7 @@ test('parsePersistedSketchDocument round-trips multi-layer sketches', () => {
     },
     params: {
       triangleCount: 24,
-      palette: ['#ffffff', '#000000']
+      palette: paletteFromColors(['#ffffff', '#000000'])
     }
   });
 
@@ -101,7 +102,7 @@ test('parsePersistedSketchDocument round-trips multi-layer sketches', () => {
   assert.equal(parsed.layers?.[1]?.name, 'Foreground');
   assert.equal(parsed.activeLayerId, layer2.id);
   assert.equal(parsed.layers?.[1]?.params.triangleCount, 24);
-  assert.deepEqual(parsed.layers?.[1]?.params.palette, ['#ffffff', '#000000']);
+  assert.deepEqual(parsed.layers?.[1]?.params.palette, paletteFromColors(['#ffffff', '#000000']));
 });
 
 test('parsePersistedSketchDocument merges stroke and line defaults into saved layers', () => {

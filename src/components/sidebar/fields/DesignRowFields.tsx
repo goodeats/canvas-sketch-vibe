@@ -196,11 +196,18 @@ export interface DesignRowPopoverProps {
   title: string;
   children: ReactNode;
   className?: string;
+  headerActions?: ReactNode;
   /** When true, styles the trigger for inside the field pill. */
   inline?: boolean;
 }
 
-export function DesignRowPopover({ title, children, className, inline = false }: DesignRowPopoverProps) {
+export function DesignRowPopover({
+  title,
+  children,
+  className,
+  headerActions,
+  inline = false
+}: DesignRowPopoverProps) {
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -219,8 +226,9 @@ export function DesignRowPopover({ title, children, className, inline = false }:
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className={className ?? 'w-60'}>
-        <PopoverHeader>
+        <PopoverHeader className={headerActions ? 'flex flex-row items-center justify-between gap-2' : undefined}>
           <PopoverTitle>{title}</PopoverTitle>
+          {headerActions}
         </PopoverHeader>
         <div className="space-y-3">{children}</div>
       </PopoverContent>

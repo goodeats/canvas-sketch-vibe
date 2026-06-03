@@ -29,6 +29,12 @@ export type LayerParamGroup =
 
 export type LayerOverrides = Record<LayerParamGroup, boolean>;
 
+export interface PaletteColor {
+  id: string;
+  color: string;
+  visible: boolean;
+}
+
 /** One reorderable design variant within a param group (layout, fill, palette, …). */
 export interface SketchDesignRow {
   id: string;
@@ -63,7 +69,7 @@ export interface SketchParams {
   keyLightIntensity: number;
   fillLightIntensity: number;
   driftSpeed: number;
-  palette: string[];
+  palette: PaletteColor[];
   fillBasis: FillBasis;
   strokeBasis: StrokeBasis;
   strokeColor: string;

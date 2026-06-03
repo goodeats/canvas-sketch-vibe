@@ -6,6 +6,7 @@ import { isLayoutStyle } from './layout.js';
 import { isRotateBasis, normalizeRotationEntry } from './rotate.js';
 import { isSizeBasis, isSizeFormat } from './size.js';
 import { isStrokeBasis } from './strokeColor.js';
+import { normalizePalette } from './palette.js';
 import type { PlacementMode, SketchEditorMode, SketchParams, SketchType } from './types.js';
 
 export function mergeSketchParams(type: SketchType, incoming?: Partial<SketchParams>): SketchParams {
@@ -22,9 +23,7 @@ export function mergeSketchParams(type: SketchType, incoming?: Partial<SketchPar
   return {
     ...defaults,
     ...incoming,
-    palette: Array.isArray(incoming.palette) && incoming.palette.length > 0
-      ? incoming.palette.map((value: string) => String(value))
-      : defaults.palette,
+    palette: normalizePalette(incoming.palette, defaults.palette),
     fillBasis: isFillBasis(incoming.fillBasis) ? incoming.fillBasis : defaults.fillBasis,
     strokeBasis: isStrokeBasis(incoming.strokeBasis) ? incoming.strokeBasis : defaults.strokeBasis,
     strokeColor:

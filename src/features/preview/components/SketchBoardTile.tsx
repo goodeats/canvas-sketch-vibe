@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { EyeIcon } from 'lucide-react';
-import type { SketchListItem } from '@shared/sketch';
+import { resolvePrimaryPaletteColor, sketchColorToCss, visiblePaletteColors, type SketchListItem } from '@shared/sketch';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
@@ -13,7 +13,7 @@ interface SketchBoardTileProps {
 
 function buildThumbnailStyle(sketch: SketchListItem): CSSProperties {
   const { backgroundTop, backgroundBottom, palette } = sketch.params;
-  const accent = palette[0] ?? backgroundTop;
+  const accent = resolvePrimaryPaletteColor(palette, backgroundTop);
 
   return {
     background: `radial-gradient(circle at 20% 15%, ${accent}55 0%, transparent 45%), linear-gradient(160deg, ${backgroundTop} 0%, ${backgroundBottom} 100%)`
@@ -26,7 +26,7 @@ export function SketchBoardTile({
   onSelect,
   onOpenInFocus
 }: SketchBoardTileProps) {
-  const palette = sketch.params.palette.slice(0, 5);
+  const palette = visiblePaletteColors(sketch.params.palette).slice(0, 5);
 
   return (
     <article
@@ -41,11 +41,11 @@ export function SketchBoardTile({
       >
         <div className="absolute inset-0" style={buildThumbnailStyle(sketch)} />
         <div className="relative z-10 flex flex-wrap gap-1">
-          {palette.map((color) => (
+          {palette.map((entry) => (
             <span
-              key={color}
+              key={entry.id}
               className="size-2.5 rounded-full border border-white/20 shadow-sm"
-              style={{ backgroundColor: color }}
+              style={{ backgroundColor: sketchColorToCss(entry.color) }}
             />
           ))}
         </div>

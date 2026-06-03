@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { resolveSketchColorForMaterial, sketchTypes } from '@shared/sketch';
+import { resolvePrimaryPaletteColor, resolveSketchColorForMaterial, sketchTypes } from '@shared/sketch';
 import type { SketchDocument } from '@shared/sketch';
 import { resolveSketch } from '../model/resolveSketch';
 import {
@@ -135,7 +135,7 @@ export function mountSketch(container: HTMLElement, inputSketch: SketchDocument)
 
       const geometry = createTriangleGeometry(size);
       const fillColor = resolveSketchColorForMaterial(
-        triangle.color || sketch.params.palette[0],
+        triangle.color || resolvePrimaryPaletteColor(sketch.params.palette, sketch.params.fillColor),
         triangle.opacity
       );
       const material = new THREE.MeshStandardMaterial({

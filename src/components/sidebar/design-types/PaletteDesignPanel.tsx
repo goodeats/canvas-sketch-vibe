@@ -1,61 +1,46 @@
 import type { ReactNode } from 'react';
-import { PlusIcon } from 'lucide-react';
-import { sketchColorToCss } from '@shared/sketch';
-import { Button } from '@/components/ui/button';
-import { PaletteColorRow } from '../fields/PaletteColorRow';
+import { sketchColorToCss, visiblePaletteColors, type PaletteColor } from '@shared/sketch';
+import {
+  PaletteColorList,
+  PaletteHeaderAddButton,
+  paletteAddColorAction
+} from '../fields/PaletteColorList';
 import { SidebarPanel } from '../shell/SidebarPanel';
 
 export interface PaletteDesignPanelProps {
-  palette: string[];
-  onPaletteChange: (palette: string[]) => void;
+  palette: PaletteColor[];
+  onPaletteChange: (palette: PaletteColor[]) => void;
   inheritToggle?: ReactNode;
 }
 
 export function PaletteDesignPanel({ palette, onPaletteChange, inheritToggle }: PaletteDesignPanelProps) {
+  const visible = visiblePaletteColors(palette);
+
   return (
-    <SidebarPanel title="Palette" bodyLayout="stack" inheritToggle={inheritToggle}>
+    <SidebarPanel
+      title="Palette"
+      bodyLayout="stack"
+      inheritToggle={inheritToggle}
+      headerActions={(
+        <PaletteHeaderAddButton onClick={paletteAddColorAction(onPaletteChange, palette)} />
+      )}
+    >
       <div className="flex w-full flex-col gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          {palette.map((color, index) => (
+          {visible.map((entry) => (
             <span
-              key={`${index}-${color}`}
+              key={entry.id}
               aria-hidden
               className="size-4 rounded-full ring-1 ring-white/15"
-              style={{ backgroundColor: sketchColorToCss(color) }}
+              style={{ backgroundColor: sketchColorToCss(entry.color) }}
             />
           ))}
           <span className="text-xs text-muted-foreground tabular-nums">
-            {palette.length} {palette.length === 1 ? 'color' : 'colors'}
+            {visible.length} of {palette.length}
           </span>
         </div>
 
-        <div className="space-y-2">
-          {palette.map((color, index) => (
-            <PaletteColorRow
-              key={`${index}-${color}`}
-              color={color}
-              index={index}
-              canRemove={palette.length > 1}
-              onColorChange={(next) => {
-                const updated = [...palette];
-                updated[index] = next;
-                onPaletteChange(updated);
-              }}
-              onRemove={() => onPaletteChange(palette.filter((_, itemIndex) => itemIndex !== index))}
-            />
-          ))}
-        </div>
-
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="w-fit"
-          onClick={() => onPaletteChange([...palette, '#ffffff'])}
-        >
-          <PlusIcon data-icon="inline-start" />
-          Add color
-        </Button>
+        <PaletteColorList palette={palette} onPaletteChange={onPaletteChange} />
       </div>
     </SidebarPanel>
   );

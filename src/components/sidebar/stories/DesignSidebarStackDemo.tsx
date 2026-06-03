@@ -1,5 +1,14 @@
 import { useState } from 'react';
-import type { FillBasis, LayoutStyle, PlacementMode, RotateBasis, RotationEntry, SizeFormat, StrokeBasis } from '@shared/sketch';
+import {
+  paletteFromColors,
+  type FillBasis,
+  type LayoutStyle,
+  type PlacementMode,
+  type RotateBasis,
+  type RotationEntry,
+  type SizeFormat,
+  type StrokeBasis
+} from '@shared/sketch';
 import { SidebarInheritToggle } from '../fields/SidebarInheritToggle';
 import { BackgroundDesignPanel } from '../design-types/BackgroundDesignPanel';
 import { FillDesignPanel } from '../design-types/FillDesignPanel';
@@ -18,7 +27,7 @@ export interface DesignSidebarStackDemoProps {
 
 /** Interactive full inspector stack in registry order — shared by overview and design-type stories. */
 export function DesignSidebarStackDemo({ showLayeredBackground = true }: DesignSidebarStackDemoProps) {
-  const [palette, setPalette] = useState(['#ff6b35', '#004e89', '#f7f2ea']);
+  const [palette, setPalette] = useState(paletteFromColors(['#ff6b35', '#004e89', '#f7f2ea']));
   const [fillBasis, setFillBasis] = useState<FillBasis>('paletteLoop');
   const [strokeBasis, setStrokeBasis] = useState<StrokeBasis>('defined');
   const [rotateBasis, setRotateBasis] = useState<RotateBasis>('visibleLoop');

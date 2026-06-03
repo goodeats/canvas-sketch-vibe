@@ -1,5 +1,6 @@
 import { DEFAULT_CANVAS_DIMENSIONS } from './constants.js';
 import { seedSketchDesignRows } from './designRows.js';
+import { normalizePalette } from './palette.js';
 import { DEFAULT_EXPORT_SETTINGS } from './export.js';
 import { createSketchLayer } from './layers.js';
 import type { FillBasis, LayoutStyle, LineBasis, LineFormat, RotationEntry, SketchDraft, SketchParams, SketchType, SizeBasis, SizeFormat, RotateBasis, StrokeBasis } from './types.js';
@@ -102,7 +103,7 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
       keyLightIntensity: 1.8,
       fillLightIntensity: 0.9,
       driftSpeed: 0,
-      palette: ['#f25f5c', '#ffe066', '#70c1b3', '#247ba0', '#b5179e'],
+      palette: normalizePalette(['#f25f5c', '#ffe066', '#70c1b3', '#247ba0', '#b5179e'], []),
       fillBasis: DEFAULT_FILL_BASIS,
       ...DEFAULT_STROKE_LINE_PARAMS,
       backgroundTop: '#2c1d53',
@@ -141,7 +142,7 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
       keyLightIntensity: 2,
       fillLightIntensity: 1.35,
       driftSpeed: 0.0012,
-      palette: ['#ff006e', '#ffbe0b', '#3a86ff', '#8338ec', '#fb5607'],
+      palette: normalizePalette(['#ff006e', '#ffbe0b', '#3a86ff', '#8338ec', '#fb5607'], []),
       fillBasis: DEFAULT_FILL_BASIS,
       ...DEFAULT_STROKE_LINE_PARAMS,
       backgroundTop: '#3d1458',
@@ -180,7 +181,7 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
       keyLightIntensity: 1.4,
       fillLightIntensity: 0.7,
       driftSpeed: 0,
-      palette: ['#111111', '#f94144', '#f8961e', '#f9c74f', '#90be6d', '#577590'],
+      palette: normalizePalette(['#111111', '#f94144', '#f8961e', '#f9c74f', '#90be6d', '#577590'], []),
       fillBasis: DEFAULT_FILL_BASIS,
       ...DEFAULT_STROKE_LINE_PARAMS,
       backgroundTop: '#f3efe2',
@@ -218,7 +219,7 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
     keyLightIntensity: 1.8,
     fillLightIntensity: 1.5,
     driftSpeed: 0.0008,
-    palette: ['#f72585', '#b5179e', '#7209b7', '#4cc9f0', '#ffd166', '#fb8500'],
+    palette: normalizePalette(['#f72585', '#b5179e', '#7209b7', '#4cc9f0', '#ffd166', '#fb8500'], []),
     fillBasis: DEFAULT_FILL_BASIS,
     ...DEFAULT_STROKE_LINE_PARAMS,
     backgroundTop: '#31235f',

@@ -3,6 +3,7 @@ import { fillBases, layoutStyles, lineBases, lineFormats, placementModes, rotate
 import { buildDefaultScript } from './defaults.js';
 import { mergeExportSettings } from './export.js';
 import { normalizeSketchLayers } from './layers.js';
+import { normalizePalette } from './palette.js';
 import { mergeSketchParams, normalizeSketchId } from './utils.js';
 import type {
   CompassDirection,
@@ -41,6 +42,12 @@ const sketchEditorModeValues = ['form', 'script', 'json'] as [SketchEditorMode, 
 const colorSchema = z
   .string()
   .regex(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/, 'Use a valid hex color.');
+
+const paletteColorSchema = z.object({
+  id: z.string().min(1),
+  color: colorSchema,
+  visible: z.boolean()
+});
 const finiteNumberSchema = z.coerce.number().finite();
 const positiveNumberSchema = finiteNumberSchema.positive();
 const nonNegativeNumberSchema = finiteNumberSchema.min(0);
@@ -106,7 +113,10 @@ export const sketchParamsSchema = z.object({
   keyLightIntensity: nonNegativeNumberSchema,
   fillLightIntensity: nonNegativeNumberSchema,
   driftSpeed: finiteNumberSchema,
-  palette: z.array(colorSchema).min(1, 'Palette requires at least one color.'),
+  palette: z
+    .array(z.union([colorSchema, paletteColorSchema]))
+    .min(1, 'Palette requires at least one color.')
+    .transform((entries) => normalizePalette(entries, [])),
   fillBasis: fillBasisSchema,
   strokeBasis: strokeBasisSchema,
   strokeColor: colorSchema,

@@ -1,3 +1,4 @@
+import { paletteColorsForRender } from './palette.js';
 import type { FillBasis, SketchParams } from './types.js';
 import type { RandomFn } from './random.js';
 
@@ -21,7 +22,8 @@ export function resolveTriangleFillColor(
   params: SketchParams,
   random: RandomFn = Math.random
 ): string {
-  const { fillBasis, fillColor, palette } = params;
+  const { fillBasis, fillColor } = params;
+  const palette = paletteColorsForRender(params, fillColor);
 
   if (palette.length === 0) {
     return fillColor;

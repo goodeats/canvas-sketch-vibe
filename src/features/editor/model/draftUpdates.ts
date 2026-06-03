@@ -1,7 +1,8 @@
 import {
   buildDefaultScript,
   createSketchLayer,
-  getDefaultSketchParams
+  getDefaultSketchParams,
+  normalizePalette
 } from '@shared/sketch';
 import type {
   PlacementMode,
@@ -75,10 +76,13 @@ export function updatePalette(draft: SketchDraft, value: string): SketchDraft {
     ...draft,
     params: {
       ...draft.params,
-      palette: value
-        .split(',')
-        .map((entry) => entry.trim())
-        .filter(Boolean)
+      palette: normalizePalette(
+        value
+          .split(',')
+          .map((entry) => entry.trim())
+          .filter(Boolean),
+        draft.params.palette
+      )
     }
   };
 }

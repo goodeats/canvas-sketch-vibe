@@ -1,6 +1,7 @@
 export * from './line.js';
 export * from './random.js';
 export * from './color.js';
+export * from './palette.js';
 export * from './constants.js';
 export * from './defaults.js';
 export * from './fillColor.js';

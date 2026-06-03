@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
-import { Trash2Icon } from 'lucide-react';
+import { ChevronDownIcon, ChevronUpIcon, EyeIcon, EyeOffIcon, Trash2Icon } from 'lucide-react';
 import {
   formatSketchColorStorage,
   parseSketchColorFromChannels,
@@ -9,6 +9,7 @@ import {
   sketchColorHex6,
   type ColorInputFormat,
   type ParsedColor,
+  type PaletteColor,
   type SketchColorChannelDrafts
 } from '@shared/sketch';
 import { Button } from '@/components/ui/button';
@@ -29,9 +30,13 @@ import {
 } from '@/components/ui/select';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import { inspectorRowActionClass, inspectorRowReorderClass } from '../inspectorRowSurface';
 
-/** Room for swatch + format + 3 channel fields + opacity on one row. */
 export const PALETTE_EDITOR_POPOVER_CLASS = 'w-[36rem] max-w-[calc(100vw-2rem)]';
+
+/** Columns: reorder | swatch | format | values | opacity | eye | trash */
+export const PALETTE_COLOR_ROW_GRID_CLASS =
+  'grid w-full grid-cols-[1rem_2.5rem_4.25rem_minmax(0,1fr)_5.75rem_1.5rem_1.5rem] items-center gap-x-2';
 
 const FORMAT_OPTIONS: { value: ColorInputFormat; label: string; hint: string }[] = [
   { value: 'hex', label: 'Hex', hint: 'Edit as a 6-digit hex code (#RRGGBB).' },
@@ -53,6 +58,8 @@ const CHANNEL_HINTS: Record<string, string> = {
 
 const OPACITY_HINT =
   'How opaque this palette color is when used for fill or stroke (0–100%). Separate from layer/triangle opacity sliders.';
+
+const VISIBILITY_HINT = 'Include this color when the sketch samples the palette (loop, random, etc.).';
 
 function commitParsedColor(parsed: ParsedColor, onColorChange: (color: string) => void): string {
   const next = formatSketchColorStorage(parsed);
@@ -84,8 +91,7 @@ function ChannelInputGroup({
   onChange,
   onCommit,
   max,
-  endAddon,
-  className
+  endAddon
 }: {
   channel: string;
   value: string;
@@ -93,12 +99,11 @@ function ChannelInputGroup({
   onCommit: () => void;
   max?: number;
   endAddon?: string;
-  className?: string;
 }) {
   const id = useId();
 
   return (
-    <InputGroup className={cn('h-8 shrink-0', className)}>
+    <InputGroup className="h-8 min-w-0 w-full">
       <InputGroupAddon align="inline-start" className="px-1.5">
         <HintTooltip label={CHANNEL_HINTS[channel] ?? channel}>
           <InputGroupText
@@ -116,7 +121,7 @@ function ChannelInputGroup({
         max={max}
         step={1}
         value={value}
-        className="w-full min-w-[2.75rem] font-mono text-xs tabular-nums"
+        className="min-w-0 font-mono text-xs tabular-nums"
         onChange={(event) => onChange(event.target.value)}
         onBlur={onCommit}
         onKeyDown={(event) => {
@@ -134,21 +139,71 @@ function ChannelInputGroup({
   );
 }
 
+function ReorderButtons({
+  canMoveUp,
+  canMoveDown,
+  onMoveUp,
+  onMoveDown
+}: {
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+  onMoveUp: () => void;
+  onMoveDown: () => void;
+}) {
+  return (
+    <div className={inspectorRowReorderClass}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        className={cn(inspectorRowActionClass, 'size-4 rounded-sm')}
+        aria-label="Move color up"
+        disabled={!canMoveUp}
+        onClick={onMoveUp}
+      >
+        <ChevronUpIcon className="size-2.5" />
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        className={cn(inspectorRowActionClass, 'size-4 rounded-sm')}
+        aria-label="Move color down"
+        disabled={!canMoveDown}
+        onClick={onMoveDown}
+      >
+        <ChevronDownIcon className="size-2.5" />
+      </Button>
+    </div>
+  );
+}
+
 export interface PaletteColorRowProps {
-  color: string;
+  entry: PaletteColor;
   index: number;
-  onColorChange: (color: string) => void;
-  onRemove: () => void;
   canRemove: boolean;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+  onColorChange: (color: string) => void;
+  onVisibleChange: (visible: boolean) => void;
+  onMoveUp: () => void;
+  onMoveDown: () => void;
+  onRemove: () => void;
 }
 
 export function PaletteColorRow({
-  color,
+  entry,
   index,
+  canRemove,
+  canMoveUp,
+  canMoveDown,
   onColorChange,
-  onRemove,
-  canRemove
+  onVisibleChange,
+  onMoveUp,
+  onMoveDown,
+  onRemove
 }: PaletteColorRowProps) {
+  const color = entry.color;
   const rowId = useId();
   const swatchId = `${rowId}-swatch`;
   const hexId = `${rowId}-hex`;
@@ -208,11 +263,20 @@ export function PaletteColorRow({
   };
 
   const rowLabel = `Palette color ${index + 1}`;
-  const rgbChannelWidth = 'w-[4.75rem]';
-  const hslChannelWidth = 'w-[5.5rem]';
 
   return (
-    <div className="flex items-center gap-2" role="group" aria-label={rowLabel}>
+    <div
+      className={cn(PALETTE_COLOR_ROW_GRID_CLASS, entry.visible === false && 'opacity-45')}
+      role="group"
+      aria-label={rowLabel}
+    >
+      <ReorderButtons
+        canMoveUp={canMoveUp}
+        canMoveDown={canMoveDown}
+        onMoveUp={onMoveUp}
+        onMoveDown={onMoveDown}
+      />
+
       <Label htmlFor={swatchId} className="sr-only">
         {rowLabel} swatch
       </Label>
@@ -220,7 +284,7 @@ export function PaletteColorRow({
         id={swatchId}
         type="color"
         aria-label={`${rowLabel} swatch`}
-        className="h-8 w-10 shrink-0 cursor-pointer px-1"
+        className="h-8 w-10 cursor-pointer px-1"
         value={sketchColorHex6(color)}
         onChange={(event) => {
           const parsed = parseSketchColorInput(event.target.value, 'hex');
@@ -240,7 +304,7 @@ export function PaletteColorRow({
           <SelectTrigger
             aria-label={`${rowLabel} format`}
             size="sm"
-            className="h-8 w-[4.25rem] shrink-0 text-xs"
+            className="h-8 w-full text-xs"
           >
             <SelectValue />
           </SelectTrigger>
@@ -256,8 +320,8 @@ export function PaletteColorRow({
 
       <div
         className={cn(
-          'flex min-w-0 items-center gap-1',
-          format === 'hex' ? 'min-w-0 flex-1' : 'shrink-0'
+          'min-w-0',
+          format === 'hex' ? 'grid grid-cols-1' : 'grid grid-cols-3 gap-1'
         )}
         onFocusCapture={() => setChannelsFocused(true)}
         onBlurCapture={(event) => {
@@ -268,7 +332,7 @@ export function PaletteColorRow({
         }}
       >
         {format === 'hex' ? (
-          <InputGroup className="h-8 min-w-0 flex-1">
+          <InputGroup className="h-8 min-w-0 w-full">
             <InputGroupAddon align="inline-start" className="px-2">
               <InputGroupText className="font-mono text-xs text-muted-foreground">#</InputGroupText>
             </InputGroupAddon>
@@ -277,7 +341,7 @@ export function PaletteColorRow({
               aria-label={`${rowLabel} hex`}
               value={channels.hex}
               spellCheck={false}
-              className="min-w-[6rem] font-mono text-xs uppercase tracking-wide"
+              className="min-w-0 font-mono text-xs uppercase tracking-wide"
               onChange={(event) => updateChannel('hex', event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter') {
@@ -296,7 +360,6 @@ export function PaletteColorRow({
                 channel={channel}
                 value={channels[channel]}
                 max={255}
-                className={rgbChannelWidth}
                 onChange={(value) => updateChannel(channel, value)}
                 onCommit={() => commitChannels()}
               />
@@ -311,7 +374,6 @@ export function PaletteColorRow({
                 value={channels[channel]}
                 max={channel === 'h' ? 360 : 100}
                 endAddon={channel === 'h' ? undefined : '%'}
-                className={hslChannelWidth}
                 onChange={(value) => updateChannel(channel, value)}
                 onCommit={() => commitChannels()}
               />
@@ -320,11 +382,11 @@ export function PaletteColorRow({
       </div>
 
       <HintTooltip label={OPACITY_HINT}>
-        <div className="shrink-0">
+        <div className="min-w-0">
           <Label htmlFor={opacityId} className="sr-only">
             {rowLabel} opacity
           </Label>
-          <InputGroup className="h-8 w-[5.75rem]">
+          <InputGroup className="h-8 w-full">
             <InputGroupInput
               id={opacityId}
               type="number"
@@ -332,7 +394,7 @@ export function PaletteColorRow({
               max={100}
               step={1}
               aria-label={`${rowLabel} opacity`}
-              className="min-w-[2.75rem] text-right font-mono text-xs tabular-nums"
+              className="min-w-0 text-right font-mono text-xs tabular-nums"
               value={opacityDraft}
               onFocus={() => setOpacityFocused(true)}
               onBlur={() => {
@@ -347,10 +409,7 @@ export function PaletteColorRow({
               }}
             />
             <InputGroupAddon align="inline-end" className="px-1.5">
-              <InputGroupText
-                tabIndex={0}
-                className="cursor-help text-xs text-muted-foreground"
-              >
+              <InputGroupText tabIndex={0} className="cursor-help text-xs text-muted-foreground">
                 %
               </InputGroupText>
             </InputGroupAddon>
@@ -358,16 +417,29 @@ export function PaletteColorRow({
         </div>
       </HintTooltip>
 
+      <HintTooltip label={VISIBILITY_HINT}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className={inspectorRowActionClass}
+          aria-label={entry.visible ? `Hide ${rowLabel}` : `Show ${rowLabel}`}
+          onClick={() => onVisibleChange(!entry.visible)}
+        >
+          {entry.visible ? <EyeIcon className="size-3.5" /> : <EyeOffIcon className="size-3.5" />}
+        </Button>
+      </HintTooltip>
+
       <Button
         type="button"
         variant="ghost"
         size="icon-sm"
-        className="shrink-0"
+        className={inspectorRowActionClass}
         aria-label={`Remove ${rowLabel}`}
         disabled={!canRemove}
         onClick={onRemove}
       >
-        <Trash2Icon />
+        <Trash2Icon className="size-3.5" />
       </Button>
     </div>
   );

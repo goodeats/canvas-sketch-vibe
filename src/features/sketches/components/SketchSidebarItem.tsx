@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import type { SketchListItem } from '@shared/sketch';
+import { resolvePrimaryPaletteColor, type SketchListItem } from '@shared/sketch';
 import { Badge } from '@/components/ui/badge';
 import { SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import {
@@ -42,7 +42,7 @@ function SketchName({ sketch }: { sketch: SketchListItem }) {
 }
 
 export function SketchSidebarItem({ sketch, isActive }: SketchSidebarItemProps) {
-  const accentColor = sketch.params.palette[0] ?? sketch.params.fillColor;
+  const accentColor = resolvePrimaryPaletteColor(sketch.params.palette, sketch.params.fillColor);
   const editorLabel = getSketchEditorLabel(sketch.editorMode);
   const canvasLabel = `${sketch.params.canvasWidth}×${sketch.params.canvasHeight}`;
   const metaLabel = `${canvasLabel} · ${formatSketchListDate(sketch.updatedAt)}`;

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { paletteFromColors } from './palette.js';
 import { resolveSizeInPixels, resolveSizeRangeInPixels } from './size.js';
 import type { SketchParams } from './types.js';
 
@@ -28,7 +29,7 @@ const baseParams = {
   keyLightIntensity: 1,
   fillLightIntensity: 1,
   driftSpeed: 0,
-  palette: ['#ff0000'],
+  palette: paletteFromColors(['#ff0000']),
   fillBasis: 'paletteLoop',
   strokeBasis: 'defined',
   strokeColor: '#111111',
