@@ -22,6 +22,7 @@ export {
 } from './fields/SidebarPercentField';
 export type { SidebarPercentFieldProps, SidebarPercentValueProps } from './fields/SidebarPercentField';
 export { SidebarColorField } from './fields/SidebarColorField';
+export { PaletteColorRow, PALETTE_EDITOR_POPOVER_CLASS } from './fields/PaletteColorRow';
 export { SidebarInheritToggle } from './fields/SidebarInheritToggle';
 export { BasisDesignPanel, BasisSelectInline } from './design-types/BasisDesignPanel';
 export { FormatBasisDesignPanel } from './design-types/FormatBasisDesignPanel';

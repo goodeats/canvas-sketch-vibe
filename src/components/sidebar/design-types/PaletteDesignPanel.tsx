@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { PlusIcon, Trash2Icon } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
+import { sketchColorToCss } from '@shared/sketch';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { PaletteColorRow } from '../fields/PaletteColorRow';
 import { SidebarPanel } from '../shell/SidebarPanel';
 
 export interface PaletteDesignPanelProps {
@@ -15,12 +16,12 @@ export function PaletteDesignPanel({ palette, onPaletteChange, inheritToggle }: 
     <SidebarPanel title="Palette" bodyLayout="stack" inheritToggle={inheritToggle}>
       <div className="flex w-full flex-col gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          {palette.map((color) => (
+          {palette.map((color, index) => (
             <span
-              key={color}
+              key={`${index}-${color}`}
               aria-hidden
               className="size-4 rounded-full ring-1 ring-white/15"
-              style={{ backgroundColor: color }}
+              style={{ backgroundColor: sketchColorToCss(color) }}
             />
           ))}
           <span className="text-xs text-muted-foreground tabular-nums">
@@ -30,32 +31,18 @@ export function PaletteDesignPanel({ palette, onPaletteChange, inheritToggle }: 
 
         <div className="space-y-2">
           {palette.map((color, index) => (
-            <div key={`${index}-${color}`} className="flex items-center gap-2">
-              <Input
-                type="color"
-                aria-label={`Palette color ${index + 1}`}
-                className="h-8 w-10 shrink-0 px-1"
-                value={color}
-                onChange={(event) => {
-                  const next = [...palette];
-                  next[index] = event.target.value;
-                  onPaletteChange(next);
-                }}
-              />
-              <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
-                {color}
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Remove palette color ${index + 1}`}
-                disabled={palette.length <= 1}
-                onClick={() => onPaletteChange(palette.filter((_, itemIndex) => itemIndex !== index))}
-              >
-                <Trash2Icon />
-              </Button>
-            </div>
+            <PaletteColorRow
+              key={`${index}-${color}`}
+              color={color}
+              index={index}
+              canRemove={palette.length > 1}
+              onColorChange={(next) => {
+                const updated = [...palette];
+                updated[index] = next;
+                onPaletteChange(updated);
+              }}
+              onRemove={() => onPaletteChange(palette.filter((_, itemIndex) => itemIndex !== index))}
+            />
           ))}
         </div>
 

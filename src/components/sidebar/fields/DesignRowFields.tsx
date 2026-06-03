@@ -1,5 +1,11 @@
-import type { ComponentProps, ReactNode } from 'react';
+import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import { SettingsIcon } from 'lucide-react';
+import {
+  formatSketchColorForInput,
+  normalizeSketchColor,
+  parseSketchColorInput,
+  sketchColorToCss
+} from '@shared/sketch';
 import {
   Select,
   SelectContent,
@@ -93,27 +99,59 @@ export function DesignRowColorValue({
   onValueChange,
   showHex = true
 }: DesignRowColorValueProps) {
-  const hexLabel = value.replace('#', '').toUpperCase();
+  const [hexDraft, setHexDraft] = useState(() => formatSketchColorForInput(value, 'hex'));
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (!focused) {
+      setHexDraft(formatSketchColorForInput(value, 'hex'));
+    }
+  }, [value, focused]);
+
+  const commitHex = (raw: string) => {
+    const normalized = normalizeSketchColor(raw.startsWith('#') ? raw : `#${raw}`);
+    if (normalized) {
+      onValueChange(normalized);
+      setHexDraft(formatSketchColorForInput(normalized, 'hex'));
+      return;
+    }
+    setHexDraft(formatSketchColorForInput(value, 'hex'));
+  };
 
   return (
     <div className={cn(INSPECTOR_ROW_H, 'flex min-w-0 flex-1 items-center gap-1.5 px-2')}>
       <label
-        htmlFor={id}
+        htmlFor={`${id}-swatch`}
         className="relative size-4 shrink-0 cursor-pointer overflow-hidden rounded-sm ring-1 ring-white/15"
       >
-        <span aria-hidden className="absolute inset-0" style={{ backgroundColor: value }} />
+        <span aria-hidden className="absolute inset-0" style={{ backgroundColor: sketchColorToCss(value) }} />
         <input
-          id={id}
+          id={`${id}-swatch`}
           type="color"
-          value={value}
-          onChange={(event) => onValueChange(event.target.value)}
+          value={parseSketchColorInput(value, 'hex') ? `#${formatSketchColorForInput(value, 'hex').toLowerCase()}` : value}
+          onChange={(event) => onValueChange(normalizeSketchColor(event.target.value) ?? event.target.value)}
           className="absolute inset-0 size-full cursor-pointer opacity-0"
         />
       </label>
       {showHex ? (
-        <span className="min-w-0 truncate font-mono text-xs tracking-wide text-foreground/90">
-          {hexLabel}
-        </span>
+        <input
+          id={id}
+          aria-label="Color hex value"
+          className={cn(inspectorRowInputClass, 'min-w-0 flex-1 font-mono uppercase tracking-wide')}
+          value={hexDraft}
+          spellCheck={false}
+          onFocus={() => setFocused(true)}
+          onBlur={() => {
+            setFocused(false);
+            commitHex(hexDraft);
+          }}
+          onChange={(event) => setHexDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.currentTarget.blur();
+            }
+          }}
+        />
       ) : null}
     </div>
   );

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { sketchTypes } from '@shared/sketch';
+import { resolveSketchColorForMaterial, sketchTypes } from '@shared/sketch';
 import type { SketchDocument } from '@shared/sketch';
 import { resolveSketch } from '../model/resolveSketch';
 import {
@@ -120,10 +120,11 @@ export function mountSketch(container: HTMLElement, inputSketch: SketchDocument)
 
       if (triangle.lineWidth && triangle.lineWidth > 0 && triangle.strokeColor) {
         const strokeGeometry = createStrokeTriangleGeometry(size, triangle.lineWidth);
+        const strokeColor = resolveSketchColorForMaterial(triangle.strokeColor, triangle.opacity);
         const strokeMaterial = new THREE.MeshBasicMaterial({
-          color: triangle.strokeColor,
-          transparent: triangle.opacity < 1,
-          opacity: triangle.opacity,
+          color: strokeColor.color,
+          transparent: strokeColor.opacity < 1,
+          opacity: strokeColor.opacity,
           side: THREE.DoubleSide
         });
         const strokeMesh = new THREE.Mesh(strokeGeometry, strokeMaterial);
@@ -133,13 +134,17 @@ export function mountSketch(container: HTMLElement, inputSketch: SketchDocument)
       }
 
       const geometry = createTriangleGeometry(size);
+      const fillColor = resolveSketchColorForMaterial(
+        triangle.color || sketch.params.palette[0],
+        triangle.opacity
+      );
       const material = new THREE.MeshStandardMaterial({
-        color: triangle.color || sketch.params.palette[0],
+        color: fillColor.color,
         flatShading: true,
         roughness: sketchTypes[sketch.type].layered ? 0.78 : 0.85,
         metalness: sketchTypes[sketch.type].layered ? 0.08 : 0.05,
-        transparent: triangle.opacity < 1,
-        opacity: triangle.opacity
+        transparent: fillColor.opacity < 1,
+        opacity: fillColor.opacity
       });
 
       const mesh = new THREE.Mesh(geometry, material);

@@ -1,12 +1,21 @@
 import type { ReactNode } from 'react';
-import { PlusIcon, Trash2Icon } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
 import type { SketchListItem } from '@shared/sketch';
-import { designGroupLabel, visibleFillFields, visibleLayoutFields, visibleRotateFields, visibleSizeFields, visibleStrokeFields } from '@shared/sketch';
+import {
+  designGroupLabel,
+  sketchColorToCss,
+  visibleFillFields,
+  visibleLayoutFields,
+  visibleRotateFields,
+  visibleSizeFields,
+  visibleStrokeFields
+} from '@shared/sketch';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
   BackgroundDesignPanel,
   DesignRowColorValue,
+  PALETTE_EDITOR_POPOVER_CLASS,
+  PaletteColorRow,
   DesignRowNumberValue,
   DesignRowPopover,
   DesignRowSelect,
@@ -430,12 +439,12 @@ function PaletteDesignRow({ context }: DesignRowContentProps) {
       context={context}
       primary={(
         <div className="flex h-7 min-w-0 flex-1 items-center gap-1 px-2">
-          {palette.slice(0, 6).map((color) => (
+          {palette.slice(0, 6).map((color, swatchIndex) => (
             <span
-              key={color}
+              key={`${swatchIndex}-${color}`}
               aria-hidden
               className="size-3.5 shrink-0 rounded-full ring-1 ring-white/15"
-              style={{ backgroundColor: color }}
+              style={{ backgroundColor: sketchColorToCss(color) }}
             />
           ))}
           <span className="truncate text-[11px] text-muted-foreground tabular-nums">
@@ -444,33 +453,21 @@ function PaletteDesignRow({ context }: DesignRowContentProps) {
         </div>
       )}
       popover={(
-        <DesignRowPopover title={title} className="w-72">
+        <DesignRowPopover title={title} className={PALETTE_EDITOR_POPOVER_CLASS}>
           <div className="space-y-2">
             {palette.map((color, index) => (
-              <div key={`${index}-${color}`} className="flex items-center gap-2">
-                <Input
-                  type="color"
-                  aria-label={`Palette color ${index + 1}`}
-                  className="h-8 w-10 shrink-0 px-1"
-                  value={color}
-                  onChange={(event) => {
-                    const next = [...palette];
-                    next[index] = event.target.value;
-                    p.palette.onChange(next);
-                  }}
-                />
-                <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">{color}</span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`Remove palette color ${index + 1}`}
-                  disabled={palette.length <= 1}
-                  onClick={() => p.palette.onChange(palette.filter((_, itemIndex) => itemIndex !== index))}
-                >
-                  <Trash2Icon />
-                </Button>
-              </div>
+              <PaletteColorRow
+                key={`${index}-${color}`}
+                color={color}
+                index={index}
+                canRemove={palette.length > 1}
+                onColorChange={(next) => {
+                  const updated = [...palette];
+                  updated[index] = next;
+                  p.palette.onChange(updated);
+                }}
+                onRemove={() => p.palette.onChange(palette.filter((_, itemIndex) => itemIndex !== index))}
+              />
             ))}
           </div>
           <Button

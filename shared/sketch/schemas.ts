@@ -38,7 +38,9 @@ const compassDirectionValues = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as [
 const sketchTypeValues = Object.keys(sketchTypes) as [SketchType, ...SketchType[]];
 const sketchEditorModeValues = ['form', 'script', 'json'] as [SketchEditorMode, ...SketchEditorMode[]];
 
-const colorSchema = z.string().regex(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, 'Use a valid hex color.');
+const colorSchema = z
+  .string()
+  .regex(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/, 'Use a valid hex color.');
 const finiteNumberSchema = z.coerce.number().finite();
 const positiveNumberSchema = finiteNumberSchema.positive();
 const nonNegativeNumberSchema = finiteNumberSchema.min(0);
