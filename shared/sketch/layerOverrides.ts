@@ -148,6 +148,36 @@ export function seedLayerGroupFromSketch(
   return pickLayerParamGroup(master, group);
 }
 
+/** Apply inherit/override for one param group on a layer (shared by inspector toggle and design-row edits). */
+export function applyLayerGroupOverride(
+  type: SketchType,
+  sketchParams: SketchParams,
+  layer: SketchLayer,
+  group: LayerParamGroup,
+  overridden: boolean
+): Pick<SketchLayer, 'overrides' | 'params'> {
+  const overrides = layer.overrides ?? createDefaultLayerOverrides(false);
+  const layerParams = layer.params ?? {};
+  const nextOverrides = { ...overrides, [group]: overridden };
+  let nextLayerParams = { ...layerParams };
+
+  if (overridden) {
+    nextLayerParams = {
+      ...nextLayerParams,
+      ...seedLayerGroupFromSketch(type, sketchParams, group)
+    };
+  } else {
+    for (const key of LAYER_PARAM_GROUP_KEYS[group]) {
+      delete (nextLayerParams as Record<string, unknown>)[key];
+    }
+  }
+
+  return {
+    overrides: nextOverrides,
+    params: stripNonOverriddenParams(nextLayerParams, nextOverrides)
+  };
+}
+
 /** Resolve effective draw params for one layer (sketch defaults + layer overrides + design rows). */
 export function resolveLayerParams(
   type: SketchType,

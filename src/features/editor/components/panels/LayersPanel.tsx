@@ -1,6 +1,14 @@
 import { PlusIcon } from 'lucide-react';
 import { Controller, useFormContext } from 'react-hook-form';
-import { createSketchLayer, reorderSketchLayers } from '@shared/sketch';
+import {
+  applyLayerGroupOverride,
+  createDefaultLayerOverrides,
+  createSketchLayer,
+  LAYER_PARAM_GROUPS,
+  migrateLayerFromSketchDesignRows,
+  reorderSketchLayers,
+  seedLayerDesignRowsFromResolved
+} from '@shared/sketch';
 import type { SketchDraft } from '@shared/sketch';
 import { Button } from '@/components/ui/button';
 import { DesignVariantFieldGroup, DesignVariantRow } from '@/components/sidebar';
@@ -27,8 +35,63 @@ export function LayersPanel() {
   const addLayer = () => {
     const currentValues = getValues();
     const currentLayers = currentValues.layers ?? [];
-    const nextLayer = createSketchLayer(`Layer ${currentLayers.length + 1}`, sketchType);
-    const nextLayers = [...currentLayers, nextLayer];
+    const baseLayer = createSketchLayer(`Layer ${currentLayers.length + 1}`, sketchType);
+    const designRows = seedLayerDesignRowsFromResolved(
+      sketchType,
+      currentValues.params,
+      baseLayer,
+      currentValues.designRows
+    );
+    let nextLayer = { ...baseLayer, designRows };
+    let overrides = nextLayer.overrides ?? createDefaultLayerOverrides(false);
+
+    if (currentLayers.length >= 1) {
+      for (const group of LAYER_PARAM_GROUPS) {
+        const nextState = applyLayerGroupOverride(
+          sketchType,
+          currentValues.params,
+          { ...nextLayer, overrides },
+          group,
+          true
+        );
+        overrides = nextState.overrides ?? overrides;
+        nextLayer = { ...nextLayer, ...nextState };
+      }
+    }
+
+    let migratedLayers = currentLayers;
+
+    if (currentLayers.length === 1) {
+      let layer0 = migrateLayerFromSketchDesignRows(
+        sketchType,
+        currentValues.params,
+        currentLayers[0]!,
+        currentValues.designRows
+      );
+      let overrides = layer0.overrides ?? createDefaultLayerOverrides(false);
+
+      if (currentValues.designRows) {
+        for (const group of LAYER_PARAM_GROUPS) {
+          if (!currentValues.designRows[group]?.length) {
+            continue;
+          }
+
+          const nextState = applyLayerGroupOverride(
+            sketchType,
+            currentValues.params,
+            { ...layer0, overrides },
+            group,
+            true
+          );
+          overrides = nextState.overrides ?? overrides;
+          layer0 = { ...layer0, ...nextState, overrides };
+        }
+      }
+
+      migratedLayers = [layer0];
+    }
+
+    const nextLayers = [...migratedLayers, nextLayer];
 
     reset(
       {

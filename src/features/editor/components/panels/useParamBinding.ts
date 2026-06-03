@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { useFormContext, useWatch, type FieldPath } from 'react-hook-form';
-import type { SketchDraft, SketchParams, LayerParamGroup } from '@shared/sketch';
+import type { LayerParamGroup, SketchDraft, SketchParams } from '@shared/sketch';
+import { maybeEnsureLayerOverrideForDesignRowEdit } from './ensureDesignRowLayerOverride';
 
 export type ParamsPath = 'params' | `layers.${number}.params` | DesignRowParamsPath;
 
@@ -16,14 +17,15 @@ export type ParamBinding<K extends ParamKey = ParamKey> = {
 };
 
 export function useParamBinding<K extends ParamKey>(paramsPrefix: ParamsPath, name: K): ParamBinding<K> {
-  const { control, setValue } = useFormContext<SketchDraft>();
+  const { control, getValues, setValue } = useFormContext<SketchDraft>();
   const fieldPath = `${paramsPrefix}.${name}` as FieldPath<SketchDraft>;
   const value = useWatch({ control, name: fieldPath }) as SketchParams[K];
   const onChange = useCallback(
     (next: SketchParams[K]) => {
+      maybeEnsureLayerOverrideForDesignRowEdit(getValues, setValue, fieldPath);
       setValue(fieldPath, next, { shouldDirty: true });
     },
-    [fieldPath, setValue]
+    [fieldPath, getValues, setValue]
   );
 
   return { value, onChange };
@@ -33,7 +35,7 @@ export function useParamBindings<const K extends ParamKey>(
   paramsPrefix: ParamsPath,
   ...keys: K[]
 ): { [Key in K]: ParamBinding<Key> } {
-  const { control, setValue } = useFormContext<SketchDraft>();
+  const { control, getValues, setValue } = useFormContext<SketchDraft>();
   const fieldPaths = useMemo(
     () => keys.map((key) => `${paramsPrefix}.${key}` as FieldPath<SketchDraft>),
     [keys, paramsPrefix]
@@ -49,10 +51,13 @@ export function useParamBindings<const K extends ParamKey>(
 
       bindings[key] = {
         value: value as SketchParams[typeof key],
-        onChange: (next) => setValue(fieldPath, next, { shouldDirty: true })
+        onChange: (next) => {
+          maybeEnsureLayerOverrideForDesignRowEdit(getValues, setValue, fieldPath);
+          setValue(fieldPath, next, { shouldDirty: true });
+        }
       };
     });
 
     return bindings;
-  }, [fieldPaths, keys, setValue, watchedValues]);
+  }, [fieldPaths, getValues, keys, setValue, watchedValues]);
 }

@@ -1,12 +1,9 @@
 import { useMemo } from 'react';
 import { useFormContext } from 'react-hook-form';
 import {
-  createDefaultLayerOverrides,
-  LAYER_PARAM_GROUP_KEYS,
+  applyLayerGroupOverride,
   resolveActiveLayerIndex,
   resolveLayerParams,
-  seedLayerGroupFromSketch,
-  stripNonOverriddenParams,
   type LayerParamGroup
 } from '@shared/sketch';
 import type { SketchDraft, SketchParams } from '@shared/sketch';
@@ -64,32 +61,43 @@ export function useToggleLayerGroupOverride(group: LayerParamGroup) {
       activeLayerId: getValues('activeLayerId')
     });
     const layer = getValues(`layers.${index}`);
+    if (!layer) {
+      return;
+    }
+
     const type = getValues('type');
     const sketchParams = getValues('params');
-    const overrides = layer?.overrides ?? createDefaultLayerOverrides(false);
-    const layerParams = layer?.params ?? {};
-    const nextOverrides = { ...overrides, [group]: nextOverridden };
-    let nextLayerParams = { ...layerParams };
-
-    if (nextOverridden) {
-      nextLayerParams = {
-        ...nextLayerParams,
-        ...seedLayerGroupFromSketch(type, sketchParams, group)
-      };
-    } else {
-      for (const key of LAYER_PARAM_GROUP_KEYS[group]) {
-        delete (nextLayerParams as Record<string, unknown>)[key];
-      }
-    }
+    const nextLayerState = applyLayerGroupOverride(type, sketchParams, layer, group, nextOverridden);
 
     setValue(
       `layers.${index}`,
       {
         ...layer,
-        overrides: nextOverrides,
-        params: stripNonOverriddenParams(nextLayerParams, nextOverrides)
+        ...nextLayerState
       },
       { shouldDirty: true, shouldTouch: true }
     );
   };
+}
+
+/** Multi-layer sketches store design rows per layer; enable override so preview matches inspector edits. */
+export function ensureLayerGroupOverride(
+  getValues: () => SketchDraft,
+  setValue: (name: `layers.${number}`, value: SketchDraft['layers'][number], options?: { shouldDirty?: boolean }) => void,
+  layerIndex: number,
+  group: LayerParamGroup
+): void {
+  const draft = getValues();
+  const layers = draft.layers ?? [];
+  if (layers.length <= 1) {
+    return;
+  }
+
+  const layer = layers[layerIndex];
+  if (!layer || layer.overrides?.[group]) {
+    return;
+  }
+
+  const nextLayerState = applyLayerGroupOverride(draft.type, draft.params, layer, group, true);
+  setValue(`layers.${layerIndex}`, { ...layer, ...nextLayerState }, { shouldDirty: true });
 }

@@ -1,9 +1,10 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useFormContext } from 'react-hook-form';
 import {
   createDesignRow,
   duplicateDesignRow,
   createSeedDesignRow,
+  mergeLayerDesignRowsGroup,
   mergeSketchParams,
   pickLayerParamGroup,
   reorderDesignRows,
@@ -13,7 +14,7 @@ import {
   type SketchDesignRow,
   type SketchDraft
 } from '@shared/sketch';
-import { useActiveLayerIndex, useLayerGroupOverridden } from './useLayerGroupParamsPrefix';
+import { ensureLayerGroupOverride, useActiveLayerIndex, useLayerGroupOverridden } from './useLayerGroupParamsPrefix';
 
 export type DesignRowsPath = 'designRows' | `layers.${number}.designRows`;
 export type DesignRowParamsPath =
@@ -39,8 +40,15 @@ export interface DesignRowContext {
 }
 
 export function useDesignRowsPath(group: LayerParamGroup): DesignRowsPath {
+  const { watch } = useFormContext<SketchDraft>();
   const layerIndex = useActiveLayerIndex();
+  const layerCount = watch('layers')?.length ?? 0;
   const isOverridden = useLayerGroupOverridden(group);
+
+  if (layerCount > 1) {
+    return `layers.${layerIndex}.designRows`;
+  }
+
   return isOverridden ? `layers.${layerIndex}.designRows` : 'designRows';
 }
 
@@ -48,40 +56,71 @@ export function useDesignRows(group: LayerParamGroup) {
   const { watch, getValues, setValue } = useFormContext<SketchDraft>();
   const designRowsPath = useDesignRowsPath(group);
   const layerIndex = useActiveLayerIndex();
-  const isOverridden = useLayerGroupOverridden(group);
+  const layerCount = watch('layers')?.length ?? 0;
   const sketchType = watch('type');
   const sketchParams = watch('params');
+  const sketchDesignRows = watch('designRows');
   const designRows = watch(designRowsPath);
   const layer = watch(`layers.${layerIndex}`);
   const [selectedRowId, setSelectedRowId] = useState<string | null>(null);
-  const initKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    setSelectedRowId(null);
+  }, [layerIndex]);
 
   const fallbackParams = useMemo(() => {
-    if (isOverridden && layer) {
-      return resolveLayerParams(sketchType, sketchParams, layer);
+    if (layer) {
+      return resolveLayerParams(sketchType, sketchParams, layer, sketchDesignRows);
     }
 
     return mergeSketchParams(sketchType, sketchParams);
-  }, [isOverridden, layer, sketchParams, sketchType]);
+  }, [layer, sketchDesignRows, sketchParams, sketchType]);
 
   const rowsPath = `${designRowsPath}.${group}` as const;
   const storedRows = designRows?.[group];
-  const initKey = `${rowsPath}:${sketchType}`;
 
   useLayoutEffect(() => {
     if (storedRows?.length) {
-      initKeyRef.current = initKey;
       return;
     }
 
-    if (initKeyRef.current === initKey) {
+    const sketchGroupRows = sketchDesignRows?.[group];
+    const seeded =
+      layerCount > 1 && sketchGroupRows?.length
+        ? structuredClone(sketchGroupRows)
+        : [createSeedDesignRow(group, sketchType, fallbackParams)];
+
+    if (designRowsPath.startsWith('layers.')) {
+      const layerMatch = designRowsPath.match(/^layers\.(\d+)\.designRows$/);
+      const layerIdx = layerMatch ? Number(layerMatch[1]) : layerIndex;
+      const currentLayerRows = getValues(`layers.${layerIdx}.designRows`) ?? {};
+
+      setValue(
+        `layers.${layerIdx}.designRows`,
+        mergeLayerDesignRowsGroup(currentLayerRows, group, seeded),
+        { shouldDirty: false }
+      );
+
+      if (layerCount > 1) {
+        ensureLayerGroupOverride(getValues, setValue, layerIdx, group);
+      }
       return;
     }
 
-    const seeded = [createSeedDesignRow(group, sketchType, fallbackParams)];
     setValue(rowsPath, seeded, { shouldDirty: false });
-    initKeyRef.current = initKey;
-  }, [fallbackParams, group, initKey, rowsPath, setValue, sketchType, storedRows?.length]);
+  }, [
+    designRowsPath,
+    fallbackParams,
+    getValues,
+    group,
+    layerCount,
+    layerIndex,
+    rowsPath,
+    setValue,
+    sketchDesignRows,
+    sketchType,
+    storedRows?.length
+  ]);
 
   const rows = storedRows ?? [];
   const activeRenderRow = resolveActiveDesignRow(rows);
@@ -89,9 +128,12 @@ export function useDesignRows(group: LayerParamGroup) {
 
   const setRows = useCallback(
     (nextRows: SketchDesignRow[]) => {
+      if (layerCount > 1) {
+        ensureLayerGroupOverride(getValues, setValue, layerIndex, group);
+      }
       setValue(rowsPath, nextRows, { shouldDirty: true });
     },
-    [rowsPath, setValue]
+    [getValues, group, layerCount, layerIndex, rowsPath, setValue]
   );
 
   const addRow = useCallback(() => {

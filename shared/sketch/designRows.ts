@@ -1,9 +1,10 @@
-import { LAYER_PARAM_GROUPS, pickLayerParamGroup } from './layerOverrides.js';
+import { LAYER_PARAM_GROUPS, pickLayerParamGroup, resolveLayerParams } from './layerOverrides.js';
 import { mergeSketchParams } from './utils.js';
 import type {
   LayerParamGroup,
   SketchDesignRow,
   SketchDesignRowsByGroup,
+  SketchLayer,
   SketchParams,
   SketchType
 } from './types.js';
@@ -41,6 +42,23 @@ export function seedSketchDesignRows(type: SketchType, params: SketchParams): Sk
 
   for (const group of LAYER_PARAM_GROUPS) {
     designRows[group] = [createSeedDesignRow(group, type, master)];
+  }
+
+  return designRows;
+}
+
+/** Snapshot resolved draw params into per-layer design rows (used when adding layers). */
+export function seedLayerDesignRowsFromResolved(
+  type: SketchType,
+  sketchParams: SketchParams,
+  layer: SketchLayer,
+  sketchDesignRows?: SketchDesignRowsByGroup
+): SketchDesignRowsByGroup {
+  const resolved = resolveLayerParams(type, sketchParams, layer, sketchDesignRows);
+  const designRows: SketchDesignRowsByGroup = {};
+
+  for (const group of LAYER_PARAM_GROUPS) {
+    designRows[group] = [createDesignRow(pickLayerParamGroup(resolved, group), true, createSeedDesignRowId(group, 0))];
   }
 
   return designRows;
@@ -126,4 +144,41 @@ export function ensureDesignRowsForGroup(
 export function designGroupLabel(group: LayerParamGroup, index: number): string {
   const title = group.charAt(0).toUpperCase() + group.slice(1);
   return `${title} ${index + 1}`;
+}
+
+export function mergeLayerDesignRowsGroup(
+  designRows: SketchDesignRowsByGroup | undefined,
+  group: LayerParamGroup,
+  rows: SketchDesignRow[]
+): SketchDesignRowsByGroup {
+  return {
+    ...designRows,
+    [group]: rows
+  };
+}
+
+/**
+ * When a second layer is added, move sketch-level design rows onto layer 0 so per-layer
+ * inspector paths keep the edits made before the layer stack existed.
+ */
+export function migrateLayerFromSketchDesignRows(
+  _type: SketchType,
+  _sketchParams: SketchParams,
+  layer: SketchLayer,
+  sketchDesignRows?: SketchDesignRowsByGroup
+): SketchLayer {
+  if (!sketchDesignRows || Object.keys(sketchDesignRows).length === 0) {
+    return layer;
+  }
+
+  const hasLayerRows = Object.values(layer.designRows ?? {}).some((rows) => rows?.length);
+  if (hasLayerRows) {
+    return layer;
+  }
+
+  const clonedRows = structuredClone(sketchDesignRows);
+  return {
+    ...layer,
+    designRows: clonedRows
+  };
 }

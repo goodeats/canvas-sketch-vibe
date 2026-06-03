@@ -250,6 +250,24 @@ export function buildDefaultScript(type: SketchType): string {
   ].join('\n');
 }
 
+/** Params, design rows, script, and a single default layer for a sketch type (scene preset reset). */
+export function buildSketchTypeState(type: SketchType): Pick<
+  SketchDraft,
+  'type' | 'script' | 'params' | 'designRows' | 'layers' | 'activeLayerId'
+> {
+  const params = getDefaultSketchParams(type);
+  const layer = createSketchLayer('Layer 1', type);
+
+  return {
+    type,
+    script: buildDefaultScript(type),
+    params,
+    designRows: seedSketchDesignRows(type, params),
+    layers: [layer],
+    activeLayerId: layer.id
+  };
+}
+
 export function buildSketchDraft(
   type?: SketchType,
   options?: BuildSketchDraftOptions
@@ -259,18 +277,11 @@ export function buildSketchDraft(
     sketchCount: options?.sketchCount ?? 1,
     date: options?.date
   });
-  const params = getDefaultSketchParams(sketchType);
-  const layer = createSketchLayer('Layer 1', sketchType);
 
   return {
     ...metadata,
-    type: sketchType,
+    ...buildSketchTypeState(sketchType),
     editorMode: 'form',
-    script: buildDefaultScript(sketchType),
-    params,
-    designRows: seedSketchDesignRows(sketchType, params),
-    layers: [layer],
-    activeLayerId: layer.id,
     export: { ...DEFAULT_EXPORT_SETTINGS }
   };
 }
