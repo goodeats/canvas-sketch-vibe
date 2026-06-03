@@ -177,17 +177,21 @@ export function DesignRowNumberValue({
   inputProps
 }: DesignRowNumberValueProps) {
   return (
-    <div className={cn(INSPECTOR_ROW_H, 'flex shrink-0 items-center gap-0.5 px-2', className)}>
-      {prefix ? <span className="shrink-0 text-xs text-muted-foreground">{prefix}</span> : null}
+    <div className={cn(INSPECTOR_ROW_H, 'flex min-w-0 flex-1 items-center gap-1 px-2', className)}>
+      {prefix ? (
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{prefix}</span>
+      ) : null}
       <input
         id={id}
         type="number"
         value={value}
         onChange={(event) => onValueChange(Number(event.target.value))}
-        className={cn(inspectorRowInputClass, 'text-right')}
+        className={cn(inspectorRowInputClass, 'min-w-[2ch] flex-1 text-right tabular-nums')}
         {...inputProps}
       />
-      {suffix ? <span className="shrink-0 text-xs text-muted-foreground">{suffix}</span> : null}
+      {suffix ? (
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{suffix}</span>
+      ) : null}
     </div>
   );
 }
@@ -196,6 +200,7 @@ export interface DesignRowPopoverProps {
   title: string;
   children: ReactNode;
   className?: string;
+  bodyClassName?: string;
   headerActions?: ReactNode;
   /** When true, styles the trigger for inside the field pill. */
   inline?: boolean;
@@ -205,6 +210,7 @@ export function DesignRowPopover({
   title,
   children,
   className,
+  bodyClassName,
   headerActions,
   inline = false
 }: DesignRowPopoverProps) {
@@ -230,7 +236,7 @@ export function DesignRowPopover({
           <PopoverTitle>{title}</PopoverTitle>
           {headerActions}
         </PopoverHeader>
-        <div className="space-y-3">{children}</div>
+        <div className={cn('space-y-3', bodyClassName)}>{children}</div>
       </PopoverContent>
     </Popover>
   );

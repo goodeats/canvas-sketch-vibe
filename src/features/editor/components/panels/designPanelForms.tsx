@@ -77,7 +77,6 @@ function FillDesignRow({ context }: DesignRowContentProps) {
             value={opacityPct}
             onValueChange={(value) => p.opacityMin.onChange(value / 100)}
             suffix="%"
-            className="w-9"
             inputProps={{ min: 0, max: 100, step: 1 }}
           />
         ) : undefined
@@ -173,7 +172,6 @@ function SizeDesignRow({ context }: DesignRowContentProps) {
           value={p.sizeMin.value}
           onValueChange={p.sizeMin.onChange}
           suffix={suffix}
-          className="w-12"
           inputProps={inputProps}
         />
       )}
@@ -183,7 +181,6 @@ function SizeDesignRow({ context }: DesignRowContentProps) {
           value={p.sizeMax.value}
           onValueChange={p.sizeMax.onChange}
           suffix={suffix}
-          className="w-12"
           inputProps={inputProps}
         />
       )}
@@ -297,7 +294,6 @@ function RotateDesignRow({ context }: DesignRowContentProps) {
       value={p.rotationValue.value}
       onValueChange={p.rotationValue.onChange}
       suffix="°"
-      className="w-11"
       inputProps={{ step: 1 }}
     />
   ) : randomRotationRange ? (
@@ -306,7 +302,6 @@ function RotateDesignRow({ context }: DesignRowContentProps) {
       value={p.rotationRange.value}
       onValueChange={p.rotationRange.onChange}
       suffix="°"
-      className="w-11"
       inputProps={{ min: 0, step: 1 }}
     />
   ) : undefined;
@@ -378,7 +373,6 @@ function LayoutDesignRow({ context }: DesignRowContentProps) {
             id={`sidebar-layout-rows-${context.row.id}`}
             value={p.layoutRows.value}
             onValueChange={p.layoutRows.onChange}
-            className="w-10"
             inputProps={{ min: 1, step: 1 }}
           />
         ) : (
@@ -396,7 +390,6 @@ function LayoutDesignRow({ context }: DesignRowContentProps) {
             id={`sidebar-layout-cols-${context.row.id}`}
             value={p.layoutColumns.value}
             onValueChange={p.layoutColumns.onChange}
-            className="w-10"
             inputProps={{ min: 1, step: 1 }}
           />
         ) : undefined
@@ -439,7 +432,7 @@ function PaletteDesignRow({ context }: DesignRowContentProps) {
     <DesignRowChrome
       context={context}
       primary={(
-        <div className="flex h-7 min-w-0 flex-1 items-center gap-1 px-2">
+        <div className="flex h-7 min-w-0 flex-1 items-center gap-1 px-1.5">
           {visiblePaletteColors(palette).slice(0, 6).map((entry) => (
             <span
               key={entry.id}
@@ -457,6 +450,7 @@ function PaletteDesignRow({ context }: DesignRowContentProps) {
         <DesignRowPopover
           title={title}
           className={PALETTE_EDITOR_POPOVER_CLASS}
+          bodyClassName="space-y-2"
           headerActions={(
             <PaletteHeaderAddButton onClick={paletteAddColorAction(p.palette.onChange, palette)} />
           )}

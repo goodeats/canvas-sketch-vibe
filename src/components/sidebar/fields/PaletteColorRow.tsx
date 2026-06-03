@@ -32,11 +32,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils';
 import { inspectorRowActionClass, inspectorRowReorderClass } from '../inspectorRowSurface';
 
-export const PALETTE_EDITOR_POPOVER_CLASS = 'w-[36rem] max-w-[calc(100vw-2rem)]';
+export const PALETTE_EDITOR_POPOVER_CLASS = 'w-auto max-w-[calc(100vw-2rem)] p-2 gap-2';
+
+export const PALETTE_TOOLTIP_DELAY_MS = 1000;
 
 /** Columns: reorder | swatch | format | values | opacity | eye | trash */
 export const PALETTE_COLOR_ROW_GRID_CLASS =
-  'grid w-full grid-cols-[1rem_2.5rem_4.25rem_minmax(0,1fr)_5.75rem_1.5rem_1.5rem] items-center gap-x-2';
+  'grid w-full grid-cols-[1rem_2.5rem_4.25rem_minmax(0,1fr)_5.25rem_1.5rem_1.5rem] items-center gap-x-1';
 
 const FORMAT_OPTIONS: { value: ColorInputFormat; label: string; hint: string }[] = [
   { value: 'hex', label: 'Hex', hint: 'Edit as a 6-digit hex code (#RRGGBB).' },
@@ -76,7 +78,7 @@ function clampOpacityPercent(value: number): number {
 
 function HintTooltip({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <Tooltip>
+    <Tooltip delayDuration={PALETTE_TOOLTIP_DELAY_MS}>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
       <TooltipContent side="top" sideOffset={6} className="max-w-[14rem] text-center">
         {label}

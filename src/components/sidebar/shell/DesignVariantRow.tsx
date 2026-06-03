@@ -162,7 +162,7 @@ export function DesignVariantFieldGroup({
       {secondary ? (
         <>
           <div className={inspectorRowDividerClass} aria-hidden />
-          <div className="flex shrink-0 items-center">{secondary}</div>
+          <div className="flex min-w-0 flex-1 items-center">{secondary}</div>
         </>
       ) : null}
       {trailing ? (

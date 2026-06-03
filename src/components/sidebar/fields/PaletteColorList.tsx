@@ -43,8 +43,8 @@ export function PaletteColorList({ palette, onPaletteChange, className }: Palett
   const visibleCount = visiblePaletteColors(palette).length;
 
   return (
-    <div className={cn('space-y-2', className)}>
-      <p className="text-[11px] text-muted-foreground tabular-nums">
+    <div className={cn('space-y-1.5', className)}>
+      <p className="px-0.5 text-[11px] text-muted-foreground tabular-nums">
         {visibleCount} of {palette.length} visible
       </p>
       {palette.map((entry, index) => (
