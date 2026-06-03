@@ -50,6 +50,33 @@ test.describe('Multi-layer layout inspector', () => {
     await expect(sizeMin).toBeVisible();
   });
 
+  test('layer toggles do not leak WebGL contexts', async ({ page }) => {
+    const webglWarnings: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.text().includes('Too many active WebGL contexts')) {
+        webglWarnings.push(msg.text());
+      }
+    });
+
+    await page.goto('/#/new');
+    const layoutCount = layoutCountInput(page);
+    await layoutCount.waitFor({ state: 'visible' });
+    await layoutCount.fill('120');
+
+    await page.getByRole('button', { name: 'Add layer' }).click();
+    await expect(layerNameInput(page, 'Layer 2')).toBeVisible();
+
+    await layoutCount.fill('8');
+
+    for (let i = 0; i < 6; i += 1) {
+      await layerNameInput(page, i % 2 === 0 ? 'Layer 1' : 'Layer 2').click();
+      await page.waitForTimeout(250);
+    }
+
+    await expect(layoutCount).toBeVisible();
+    expect(webglWarnings).toEqual([]);
+  });
+
   test('add layer migrates sketch layout edits onto layer 1', async ({ page }) => {
     await page.goto('/#/new');
 

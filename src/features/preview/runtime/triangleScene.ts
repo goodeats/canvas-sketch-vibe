@@ -59,6 +59,10 @@ export function mountSketch(container: HTMLElement, inputSketch: SketchDocument)
   const resolved = resolveSketch(inputSketch);
   const { sketch, triangles } = resolved;
   const renderer = createRenderer();
+
+  // Drop orphaned canvases if a prior mount was not disposed (avoids extra WebGL contexts).
+  container.replaceChildren();
+
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();

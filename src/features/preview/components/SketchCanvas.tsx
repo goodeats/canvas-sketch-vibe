@@ -15,6 +15,7 @@ interface SketchCanvasProps {
 export function SketchCanvas({ sketch, debounceMs = PREVIEW_DEBOUNCE_MS }: SketchCanvasProps) {
   const frameRef = useRef<HTMLDivElement | null>(null);
   const cleanupRef = useRef<(() => void) | undefined>(undefined);
+  const mountGenerationRef = useRef(0);
   const sketchIdRef = useRef(sketch.id);
   const sketchSnapshot = useMemo(() => JSON.stringify(sketch), [sketch]);
   const resolution = useMemo(() => {
@@ -32,25 +33,38 @@ export function SketchCanvas({ sketch, debounceMs = PREVIEW_DEBOUNCE_MS }: Sketc
   }, [sketch, sketchSnapshot]);
 
   useEffect(() => {
-    if (!frameRef.current || resolution.error) {
+    const disposeMountedSketch = () => {
       cleanupRef.current?.();
       cleanupRef.current = undefined;
+    };
+
+    if (!frameRef.current || resolution.error) {
+      disposeMountedSketch();
       return undefined;
     }
 
     const sketchChanged = sketchIdRef.current !== sketch.id;
     sketchIdRef.current = sketch.id;
     const delay = sketchChanged || debounceMs <= 0 ? 0 : debounceMs;
+    const mountGeneration = ++mountGenerationRef.current;
+
+    disposeMountedSketch();
 
     const timeoutId = window.setTimeout(() => {
-      cleanupRef.current?.();
-      cleanupRef.current = mountSketch(frameRef.current!, sketch);
+      if (mountGeneration !== mountGenerationRef.current || !frameRef.current) {
+        return;
+      }
+
+      cleanupRef.current = mountSketch(frameRef.current, resolution.sketch);
     }, delay);
 
     return () => {
       window.clearTimeout(timeoutId);
+      if (mountGeneration === mountGenerationRef.current) {
+        disposeMountedSketch();
+      }
     };
-  }, [debounceMs, resolution.error, sketch, sketchSnapshot]);
+  }, [debounceMs, resolution.error, resolution.sketch, sketch, sketchSnapshot]);
 
   useEffect(() => () => {
     cleanupRef.current?.();
