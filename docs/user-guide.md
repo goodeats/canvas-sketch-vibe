@@ -81,6 +81,8 @@ Click a sketch in the **left** list. The **middle** updates right away.
 3. Invalid JSON or schema errors show inline; valid edits normalize through the same pipeline as loading from disk (defaults merged, layers normalized).  
 4. Click **Save Changes** to write back to the repo.
 
+In **JSON** mode the textarea is authoritative: what you type is what saves. Changing **Scene preset** in the gear popover does not rewrite the JSON until you switch back to **Form** mode or merge those fields into the file yourself.
+
 ### Save your changes
 
 1. Change settings on the **right**.  
@@ -100,6 +102,20 @@ Sketches can have multiple **layers**, each with its own layout, palette, size, 
 **Size (percent format):** Min and Max also show a slider when size format is **percent** (see the Size panel gear popover to switch format or basis).
 
 **Stroke and line:** In the **Stroke** panel, pick how outline colors resolve (defined color, palette loop, palette random, etc.). In the **Line** panel, set **Width** — use `0` to hide outlines. Width can be pixels or a percent of triangle size / canvas (change format in the Line panel gear popover). When format is **percent**, drag the slider next to the number field for easier tuning. On dense sketches, start around **5–15%** width before going higher.
+
+### Scene preset, layout, and placement
+
+Three related ideas control how triangles look; they live in different places on purpose.
+
+| Control | Where | What it does |
+|---------|--------|----------------|
+| **Scene preset** | Gear popover (**Scene preset**) | Picks the sketch “family” (e.g. Triangle Field, Layered Triangle Field, Burst). Resets the main parameter bundle — palette, fog, drift, default counts — when you switch. The header chip summarizes type + layout + placement at a glance. |
+| **Layout style** | **Layout** panel → gear popover → **Style** | **Random** — triangles use a count you set in the panel. **Grid** — triangles snap to a row × column grid (count comes from rows × columns). |
+| **Placement** | **Layout** panel → gear popover → **Placement** | How positions are chosen when style is **Random**: **Scatter** (spread across the frame), **Burst** (radiate from center), or **Bands** (horizontal bands). Ignored when style is **Grid** — the grid layout drives positions instead. |
+
+**Quick mental model:** Scene preset = which recipe; Layout **Style** = random vs grid; Layout **Placement** = scatter vs burst vs bands (random only).
+
+Names can overlap (e.g. a “Burst” scene preset and **Placement → Burst**). The scene preset sets starting defaults; the Layout panel is where you fine-tune arrangement on the active layer. We may rename **Scene preset** to **Sketch template** later — same idea, clearer label.
 
 ### Undo edits to what’s on disk
 
