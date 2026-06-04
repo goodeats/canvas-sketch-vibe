@@ -124,7 +124,7 @@ Checklist plan to align canvas-sketch-vibe's right sidebar with design-type cont
 **Parallel:** ✅ Independent  
 **Blocks:** Agent 5
 
-**UI approach (documented):** Option A — hide `SketchTypeSection` from the main sidebar; scene preset `Select` in `SketchMetadataPopover` (gear). Saved sketches show a read-only type badge in the inspector header.
+**UI approach (documented):** Option A — no type picker in the main sidebar; scene preset `Select` in `SketchMetadataPopover` (gear). Saved sketches show a read-only type badge in the inspector header.
 
 ### Feature checklist
 
@@ -143,7 +143,7 @@ Checklist plan to align canvas-sketch-vibe's right sidebar with design-type cont
 
 **UI**
 
-- [x] Hide **SketchTypeSection** radio cards on `/new` (choose one approach and document it):
+- [x] Remove type picker from main sidebar on `/new` (choose one approach and document it):
   - [x] **Option A:** hide entirely; expose preset switch in metadata popover or script mode
   - [ ] **Option B:** move to collapsed "Scene preset" inside popover *(not used — Option A implemented via popover Select)*
 - [x] Keep type visible (read-only badge) for saved sketches if useful
@@ -154,7 +154,7 @@ Checklist plan to align canvas-sketch-vibe's right sidebar with design-type cont
 - [x] `/new` loads with live preview immediately (no validation gate from type selection)
 - [x] Reset on new sketch restores scatter defaults, not layered field
 
-**Primary files:** `defaults.ts`, `SketchTypeSection.tsx`, `SketchEditor.tsx`, `constants.ts`
+**Primary files:** `defaults.ts`, `SketchMetadataPopover.tsx`, `SketchEditor.tsx`, `constants.ts`
 
 **Reference:** pppaaattt `layout.style = random`, `template.style = triangle`
 

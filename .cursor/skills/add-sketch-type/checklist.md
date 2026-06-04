@@ -26,7 +26,7 @@ For a **new renderer**, add e.g. `preview/runtime/imageMosaicScene.ts` and branc
 
 | File | Purpose |
 |------|---------|
-| `editor/components/SketchTypeSection.tsx` | Type picker |
+| `editor/components/SketchMetadataPopover.tsx` | Scene preset (gear popover) |
 | `editor/components/SketchFormFields.tsx` | Param controls |
 | `editor/components/SketchEditor.tsx` | Form + script tabs |
 
