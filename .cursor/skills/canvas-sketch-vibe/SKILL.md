@@ -97,8 +97,19 @@ Propose doc/skill updates in the same PR or session — do not leave silent drif
 npm run dev          # client + server
 npm run typecheck    # required before calling work done
 npm run test:e2e     # Playwright
+npm run sync:default-new-sketch  # refresh golden /new JSON from buildSketchDraft
 npm run registry:build  # shadcn registry
 ```
+
+## Maintaining `/new` defaults
+
+When editing `shared/sketch/defaults.ts` for **triangleField** or **`buildSketchDraft`** (what `/new` and `createEmptyDraft()` use):
+
+1. Apply the code change
+2. **`npm run sync:default-new-sketch`** and commit `sketches/examples/default-new-sketch.json`
+3. **`npm run test:unit`** — `defaultNewSketch.test.ts` prints the sync command if the golden file is stale
+
+Reference file: `sketches/examples/default-new-sketch.json` (not `triangle-field-v1` / `v2`).
 
 ## Experimental mindset
 

@@ -77,6 +77,7 @@ export interface BuildSketchDraftOptions {
   date?: Date;
 }
 
+/** When changing triangleField defaults (or buildSketchDraft), run `npm run sync:default-new-sketch`. */
 export function getDefaultSketchParams(type: SketchType): SketchParams {
   if (type === 'triangleField') {
     return {
@@ -268,6 +269,7 @@ export function buildSketchTypeState(type: SketchType): Pick<
   };
 }
 
+/** New-sketch draft for `/new` and createEmptyDraft(). Keeps sketches/examples/default-new-sketch.json in sync via sync:default-new-sketch. */
 export function buildSketchDraft(
   type?: SketchType,
   options?: BuildSketchDraftOptions
