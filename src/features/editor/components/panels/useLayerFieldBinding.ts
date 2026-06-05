@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { useFormContext, useWatch, type FieldPath } from 'react-hook-form';
-import type { SketchDraft, SketchLayer } from '@shared/sketch';
+import { layerHasVisibleSourceImages, type SketchDraft, type SketchLayer } from '@shared/sketch';
 import { useActiveLayerIndex } from './useLayerGroupParamsPrefix';
 
 type LayerFieldKey = keyof Pick<
@@ -10,6 +10,7 @@ type LayerFieldKey = keyof Pick<
   | 'frameWidth'
   | 'frameHeight'
   | 'sourceImage'
+  | 'sourceImages'
   | 'imageFit'
   | 'imageHideInOutput'
 >;
@@ -37,5 +38,5 @@ export function useLayerFieldBinding<K extends LayerFieldKey>(name: K) {
 
 export function useActiveLayerHasSourceImage(): boolean {
   const layer = useActiveLayer();
-  return Boolean(layer?.sourceImage?.path);
+  return layer ? layerHasVisibleSourceImages(layer) : false;
 }

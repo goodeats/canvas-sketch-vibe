@@ -62,7 +62,7 @@ export function SketchScriptFields() {
                 averaged when they differ.
               </p>
               <p>
-                Layer image fields (`sourceImage`, `frameX`, `frameY`, `frameWidth`, `frameHeight`, `imageFit`,
+                Layer image fields (`sourceImages`, `frameX`, `frameY`, `frameWidth`, `frameHeight`, `imageFit`,
                 `imageHideInOutput`) live on each entry in `layers[]`, not inside `params`. Set fill or stroke
                 basis to `pixel` to sample colors from the uploaded image.
               </p>

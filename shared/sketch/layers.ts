@@ -4,6 +4,7 @@ import {
   stripNonOverriddenParams
 } from './layerOverrides.js';
 import { resolveLayerFramePixels } from './frame.js';
+import { normalizeLayerSourceImagesOnLayer } from './sourceImages.js';
 import { mergeSketchParams } from './utils.js';
 import type { LayerOverrides, SketchDocument, SketchDraft, SketchDesignRowsByGroup, SketchLayer, SketchParams, SketchType } from './types.js';
 
@@ -16,6 +17,7 @@ export const LAYER_SCOPED_FIELDS = [
   'frameWidth',
   'frameHeight',
   'sourceImage',
+  'sourceImages',
   'imageFit',
   'imageHideInOutput'
 ] as const satisfies readonly (keyof SketchLayer)[];
@@ -51,11 +53,11 @@ export function createSketchLayer(
 function normalizeSketchLayer(type: SketchType, sketchParams: SketchParams, layer: SketchLayer): SketchLayer {
   const derived = deriveLayerOverrides(type, sketchParams, layer);
 
-  return {
+  return normalizeLayerSourceImagesOnLayer({
     ...layer,
     overrides: derived.overrides,
     params: derived.params
-  };
+  });
 }
 
 /** Implicit full-frame defaults when layer omits frame percent fields. */

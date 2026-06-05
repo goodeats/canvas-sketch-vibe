@@ -31,8 +31,8 @@ test.describe('Image sampling acceptance', () => {
 
     await page.getByRole('button', { name: 'Image settings' }).scrollIntoViewIfNeeded();
     await page.getByRole('button', { name: 'Image settings' }).click();
-    await expect(page.locator('#layer-frame-width-slider')).toHaveValue('50');
-    await expect(page.locator('#layer-frame-height-slider')).toHaveValue('50');
+    await expect(page.locator('#layer-frame-width')).toHaveValue('50');
+    await expect(page.locator('#layer-frame-height')).toHaveValue('50');
   });
 
   test('7.4 image fit select is available on saved mosaic sketches', async ({ page }) => {
@@ -57,6 +57,7 @@ test.describe('Image sampling acceptance', () => {
 
     const textarea = page.locator('textarea').first();
     const json = JSON.parse(await textarea.inputValue());
+    delete json.layers[0].sourceImages;
     delete json.layers[0].sourceImage;
     await textarea.fill(JSON.stringify(json, null, 2));
     await page.waitForTimeout(400);

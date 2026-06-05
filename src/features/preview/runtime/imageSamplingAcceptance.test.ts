@@ -130,18 +130,25 @@ test('7.4 grid colors follow the active sample buffer (fit modes draw into diffe
 
 test('7.5 pixel basis without source image fails validation', () => {
   const draft = buildSketchDraft('imageTriangleMosaic');
-  draft.layers[0]!.sourceImage = undefined;
+  draft.layers[0]!.sourceImages = undefined;
 
   const errors = validatePixelSamplingLayers(draft);
   assert.equal(errors.length, 1);
 });
 
 test('7.6 example JSON reload preserves image sampling fields', () => {
-  for (const filename of ['example-image-mosaic.json', 'example-image-mosaic-half-frame.json']) {
+  for (const filename of [
+    'example-image-mosaic.json',
+    'example-image-mosaic-half-frame.json',
+    'example-image-stack.json'
+  ]) {
     const sketch = loadExample(filename);
     const layer = sketch.layers?.[0];
 
-    assert.ok(layer?.sourceImage?.path);
+    assert.ok(layer?.sourceImages?.[0]?.path);
+    if (filename === 'example-image-stack.json') {
+      assert.equal(layer.sourceImages?.length, 2);
+    }
     assert.equal(layer.imageFit, 'cover');
     assert.equal(layer.imageHideInOutput, true);
     assert.equal(sketch.params.fillBasis, 'pixel');

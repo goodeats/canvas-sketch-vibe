@@ -1,14 +1,19 @@
 import { useRef, useState } from 'react';
 import { useFormContext } from 'react-hook-form';
-import { ImageIcon, Loader2Icon, Trash2Icon, UploadIcon } from 'lucide-react';
+import { ImageIcon, Loader2Icon, PlusIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import {
+  addLayerSourceImage,
   DEFAULT_FRAME_HEIGHT,
   DEFAULT_FRAME_WIDTH,
   DEFAULT_FRAME_X,
   DEFAULT_FRAME_Y,
   DEFAULT_IMAGE_FIT,
-  sketchAssetUrl,
+  removeLayerSourceImage,
+  reorderLayerSourceImage,
+  resolveLayerSourceImages,
+  updateLayerSourceImage,
+  type LayerSourceImage,
   type SketchDraft,
   type SketchListItem
 } from '@shared/sketch';
@@ -17,13 +22,13 @@ import {
   DesignVariantFieldGroup,
   IMAGE_FIT_OPTIONS,
   LayerFrameFields,
+  ListDesignPanel,
   PALETTE_EDITOR_POPOVER_CLASS
 } from '@/components/sidebar';
-import { inspectorRowActionClass } from '@/components/sidebar/inspectorRowSurface';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
 import { uploadSketchAsset } from '@features/sketches/api/sketchClient';
-import { InspectorPanel, InspectorPanelPopover } from './InspectorPanel';
+import { InspectorPanelPopover } from './InspectorPanel';
+import { LayerSourceImageRow } from './LayerSourceImageRow';
 import { ensureLayerGroupOverride, useLayerGroupParamsPrefix } from './useLayerGroupParamsPrefix';
 import { useLayerFieldBinding } from './useLayerFieldBinding';
 import { useParamBinding } from './useParamBinding';
@@ -32,16 +37,11 @@ interface LayerImagePanelProps {
   persistedSketch: SketchListItem | null;
 }
 
-function imageAssetBasename(path: string): string {
-  const segment = path.split('/').pop();
-  return segment && segment.length > 0 ? segment : path;
-}
-
 export function LayerImagePanel({ persistedSketch }: LayerImagePanelProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
   const { getValues, setValue } = useFormContext<SketchDraft>();
-  const sourceImage = useLayerFieldBinding('sourceImage');
+  const sourceImagesBinding = useLayerFieldBinding('sourceImages');
   const imageFit = useLayerFieldBinding('imageFit');
   const imageHideInOutput = useLayerFieldBinding('imageHideInOutput');
   const frameX = useLayerFieldBinding('frameX');
@@ -52,11 +52,18 @@ export function LayerImagePanel({ persistedSketch }: LayerImagePanelProps) {
   const fillBasis = useParamBinding(fillBasisPath, 'fillBasis');
 
   const sketchId = persistedSketch?.id;
-  const hasImage = Boolean(sourceImage.value?.path);
-  const previewUrl = hasImage ? sketchAssetUrl(sourceImage.value!.path) : undefined;
+  const layerIndex = sourceImagesBinding.layerIndex;
+  const sourceImages = resolveLayerSourceImages({
+    sourceImages: sourceImagesBinding.value,
+    sourceImage: getValues(`layers.${layerIndex}.sourceImage`)
+  });
+  const hasImages = sourceImages.length > 0;
   const fitValue = imageFit.value ?? DEFAULT_IMAGE_FIT;
-  const imagePath = sourceImage.value?.path;
-  const imageBasename = imagePath ? imageAssetBasename(imagePath) : undefined;
+
+  const setSourceImages = (next: LayerSourceImage[]) => {
+    sourceImagesBinding.onChange(next.length > 0 ? next : undefined);
+    setValue(`layers.${layerIndex}.sourceImage`, undefined, { shouldDirty: true });
+  };
 
   const handleChooseFile = () => {
     if (!sketchId) {
@@ -79,17 +86,16 @@ export function LayerImagePanel({ persistedSketch }: LayerImagePanelProps) {
 
     try {
       const uploaded = await uploadSketchAsset(sketchId, file);
-      sourceImage.onChange({
-        path: uploaded.path,
-        width: uploaded.width,
-        height: uploaded.height,
-        mimeType: uploaded.mimeType
-      });
+      const next = addLayerSourceImage(sourceImages, uploaded);
+      setSourceImages(next);
+
       if (!imageFit.value) {
         imageFit.onChange(DEFAULT_IMAGE_FIT);
       }
-      ensureLayerGroupOverride(getValues, setValue, sourceImage.layerIndex, 'fill');
-      fillBasis.onChange('pixel');
+      if (sourceImages.length === 0) {
+        ensureLayerGroupOverride(getValues, setValue, layerIndex, 'fill');
+        fillBasis.onChange('pixel');
+      }
       toast.success('Image uploaded.');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Upload failed.');
@@ -98,10 +104,12 @@ export function LayerImagePanel({ persistedSketch }: LayerImagePanelProps) {
     }
   };
 
-  const handleRemoveImage = () => {
-    sourceImage.onChange(undefined);
-    if (fillBasis.value === 'pixel') {
-      ensureLayerGroupOverride(getValues, setValue, sourceImage.layerIndex, 'fill');
+  const handleRemoveImage = (id: string) => {
+    const next = removeLayerSourceImage(sourceImages, id);
+    setSourceImages(next);
+
+    if (next.length === 0 && fillBasis.value === 'pixel') {
+      ensureLayerGroupOverride(getValues, setValue, layerIndex, 'fill');
       fillBasis.onChange('paletteLoop');
     }
   };
@@ -113,75 +121,81 @@ export function LayerImagePanel({ persistedSketch }: LayerImagePanelProps) {
     frameHeight.onChange(DEFAULT_FRAME_HEIGHT);
   };
 
-  const assetActions = (
-    <div className="flex items-center">
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        className={inspectorRowActionClass}
-        aria-label="Upload image"
-        title={sketchId ? 'Upload image' : 'Save sketch before uploading'}
-        disabled={!sketchId || isUploading}
-        onClick={handleChooseFile}
-      >
-        {isUploading ? (
-          <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
-        ) : (
-          <UploadIcon className="size-3.5" aria-hidden />
-        )}
-      </Button>
-      {hasImage ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          className={inspectorRowActionClass}
-          aria-label="Remove image"
-          title="Remove image"
-          disabled={isUploading}
-          onClick={handleRemoveImage}
-        >
-          <Trash2Icon className="size-3.5" aria-hidden />
-        </Button>
-      ) : null}
-    </div>
+  const settingsPopover = (
+    <InspectorPanelPopover
+      title="Image settings"
+      className={PALETTE_EDITOR_POPOVER_CLASS}
+      bodyClassName="space-y-3"
+    >
+      <label className="flex items-center gap-2 text-xs text-muted-foreground">
+        <input
+          type="checkbox"
+          className="size-3.5 rounded border border-input"
+          checked={imageHideInOutput.value ?? true}
+          onChange={(event) => imageHideInOutput.onChange(event.target.checked)}
+        />
+        Hide source in output (triangles only)
+      </label>
+      <div className="border-t border-border/60 pt-3">
+        <LayerFrameFields
+          frameX={frameX.value ?? DEFAULT_FRAME_X}
+          onFrameXChange={frameX.onChange}
+          frameY={frameY.value ?? DEFAULT_FRAME_Y}
+          onFrameYChange={frameY.onChange}
+          frameWidth={frameWidth.value ?? DEFAULT_FRAME_WIDTH}
+          onFrameWidthChange={frameWidth.onChange}
+          frameHeight={frameHeight.value ?? DEFAULT_FRAME_HEIGHT}
+          onFrameHeightChange={frameHeight.onChange}
+          onReset={resetFrame}
+        />
+      </div>
+    </InspectorPanelPopover>
   );
 
   return (
-    <InspectorPanel
+    <ListDesignPanel
       title="Image"
-      bodyLayout="stack"
-      popover={(
-        <InspectorPanelPopover
-          title="Image settings"
-          className={PALETTE_EDITOR_POPOVER_CLASS}
-          bodyClassName="space-y-3"
-        >
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            <input
-              type="checkbox"
-              className="size-3.5 rounded border border-input"
-              checked={imageHideInOutput.value ?? true}
-              onChange={(event) => imageHideInOutput.onChange(event.target.checked)}
-            />
-            Hide source in output (triangles only)
-          </label>
-          <div className="border-t border-border/60 pt-3">
-            <LayerFrameFields
-              frameX={frameX.value ?? DEFAULT_FRAME_X}
-              onFrameXChange={frameX.onChange}
-              frameY={frameY.value ?? DEFAULT_FRAME_Y}
-              onFrameYChange={frameY.onChange}
-              frameWidth={frameWidth.value ?? DEFAULT_FRAME_WIDTH}
-              onFrameWidthChange={frameWidth.onChange}
-              frameHeight={frameHeight.value ?? DEFAULT_FRAME_HEIGHT}
-              onFrameHeightChange={frameHeight.onChange}
-              onReset={resetFrame}
-            />
-          </div>
-        </InspectorPanelPopover>
+      headerActions={(
+        <>
+          {settingsPopover}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="size-6 text-muted-foreground hover:text-foreground"
+            aria-label="Add image"
+            title={sketchId ? 'Add image' : 'Save sketch before uploading'}
+            disabled={!sketchId || isUploading}
+            onClick={handleChooseFile}
+          >
+            {isUploading ? (
+              <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
+            ) : (
+              <PlusIcon className="size-3.5" aria-hidden />
+            )}
+          </Button>
+        </>
       )}
+      footer={
+        hasImages ? (
+          <div className="space-y-2">
+            <DesignVariantFieldGroup
+              primary={(
+                <DesignRowSelect
+                  id="layer-image-fit-inline"
+                  value={fitValue}
+                  onValueChange={(value) => imageFit.onChange(value)}
+                  options={IMAGE_FIT_OPTIONS}
+                  placeholder="Image fit"
+                />
+              )}
+            />
+            <p className="px-0.5 text-[11px] text-muted-foreground">
+              Images composite bottom → top. Reorder to change what paints on top.
+            </p>
+          </div>
+        ) : undefined
+      }
     >
       <input
         ref={fileInputRef}
@@ -191,69 +205,32 @@ export function LayerImagePanel({ persistedSketch }: LayerImagePanelProps) {
         onChange={handleFileChange}
       />
 
-      <DesignVariantFieldGroup
-        trailing={assetActions}
-        primary={(
-          <div className="flex min-w-0 flex-1 items-center gap-2 px-2">
-            {previewUrl ? (
-              <img
-                src={previewUrl}
-                alt=""
-                className="size-7 shrink-0 rounded-sm object-cover ring-1 ring-white/15"
-              />
-            ) : (
-              <span
-                className={cn(
-                  'flex size-7 shrink-0 items-center justify-center rounded-sm',
-                  'bg-muted/50 text-muted-foreground ring-1 ring-border/50'
-                )}
-              >
-                <ImageIcon className="size-3.5" aria-hidden />
-              </span>
-            )}
-            <div className="min-w-0 flex-1 leading-tight">
-              {hasImage && imageBasename ? (
-                <>
-                  <p className="truncate text-xs font-medium text-foreground" title={imageBasename}>
-                    {imageBasename}
-                  </p>
-                  <p className="text-[10px] tabular-nums text-muted-foreground">
-                    {sourceImage.value!.width}
-                    <span aria-hidden>×</span>
-                    {sourceImage.value!.height}
-                  </p>
-                </>
-              ) : (
-                <p className="truncate text-xs text-muted-foreground">
-                  {sketchId ? 'No image — upload to sample' : 'Save sketch to upload'}
-                </p>
-              )}
-            </div>
-          </div>
-        )}
-      />
-
-      {hasImage && imagePath ? (
-        <>
-          <DesignVariantFieldGroup
-            primary={(
-              <DesignRowSelect
-                id="layer-image-fit-inline"
-                value={fitValue}
-                onValueChange={(value) => imageFit.onChange(value)}
-                options={IMAGE_FIT_OPTIONS}
-                placeholder="Image fit"
-              />
-            )}
+      {hasImages ? (
+        sourceImages.map((entry, index) => (
+          <LayerSourceImageRow
+            key={entry.id}
+            entry={entry}
+            index={index}
+            rowCount={sourceImages.length}
+            canMoveUp={index > 0}
+            canMoveDown={index < sourceImages.length - 1}
+            onMoveUp={() => setSourceImages(reorderLayerSourceImage(sourceImages, index, -1))}
+            onMoveDown={() => setSourceImages(reorderLayerSourceImage(sourceImages, index, 1))}
+            onVisibleChange={(visible) =>
+              setSourceImages(updateLayerSourceImage(sourceImages, entry.id, { visible }))
+            }
+            onOpacityChange={(opacity) =>
+              setSourceImages(updateLayerSourceImage(sourceImages, entry.id, { opacity }))
+            }
+            onDelete={() => handleRemoveImage(entry.id)}
           />
-          <p
-            className="-mt-0.5 truncate px-0.5 font-mono text-[11px] text-muted-foreground"
-            title={imagePath}
-          >
-            {imagePath}
-          </p>
-        </>
-      ) : null}
-    </InspectorPanel>
+        ))
+      ) : (
+        <div className="flex items-center gap-2 rounded-md border border-dashed border-border/60 px-2 py-3 text-xs text-muted-foreground">
+          <ImageIcon className="size-4 shrink-0 opacity-60" aria-hidden />
+          <span>{sketchId ? 'No images — use + to upload' : 'Save sketch to upload images'}</span>
+        </div>
+      )}
+    </ListDesignPanel>
   );
 }

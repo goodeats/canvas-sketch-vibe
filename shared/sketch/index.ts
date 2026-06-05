@@ -26,6 +26,7 @@ export * from './paperSizes.js';
 export * from './designRows.js';
 export * from './designFieldVisibility.js';
 export * from './frame.js';
+export * from './sourceImages.js';
 export * from './imageDimensions.js';
 export * from './imageFit.js';
 export * from './imageSample.js';

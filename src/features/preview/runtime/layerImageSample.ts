@@ -2,12 +2,15 @@ import {
   DEFAULT_IMAGE_FIT,
   buildSampleImageData,
   resolveImageDrawRect,
+  layerHasVisibleSourceImages,
   resolveLayerFramePixels,
+  resolveLayerSourceImages,
   resolveTriangleFillColor,
   resolveTriangleStrokeColor,
   sampleToHex,
   sketchAssetUrl,
   sketchToSampleCoords,
+  visibleLayerSourceImages,
   type PixelSampleBuffer,
   type SketchDocument,
   type SketchLayer,
@@ -19,7 +22,7 @@ export function layerNeedsPixelSampling(
   layer: SketchLayer,
   params: Pick<SketchParams, 'fillBasis' | 'strokeBasis'>
 ): boolean {
-  if (!layer.sourceImage) {
+  if (!layerHasVisibleSourceImages(layer)) {
     return false;
   }
 
@@ -30,8 +33,8 @@ export async function buildLayerSampleBuffer(
   layer: SketchLayer,
   params: Pick<SketchParams, 'canvasWidth' | 'canvasHeight'>
 ): Promise<PixelSampleBuffer | null> {
-  const sourceImage = layer.sourceImage;
-  if (!sourceImage) {
+  const stack = visibleLayerSourceImages(resolveLayerSourceImages(layer));
+  if (stack.length === 0) {
     return null;
   }
 
@@ -45,16 +48,23 @@ export async function buildLayerSampleBuffer(
     return null;
   }
 
-  const image = await loadSketchImage(sketchAssetUrl(sourceImage.path));
-  const drawRect = resolveImageDrawRect({
-    boxWidth: canvas.width,
-    boxHeight: canvas.height,
-    imageWidth: sourceImage.width,
-    imageHeight: sourceImage.height,
-    fit: layer.imageFit ?? DEFAULT_IMAGE_FIT
-  });
+  const fit = layer.imageFit ?? DEFAULT_IMAGE_FIT;
 
-  context.drawImage(image, drawRect.x, drawRect.y, drawRect.width, drawRect.height);
+  for (const entry of stack) {
+    const image = await loadSketchImage(sketchAssetUrl(entry.path));
+    const drawRect = resolveImageDrawRect({
+      boxWidth: canvas.width,
+      boxHeight: canvas.height,
+      imageWidth: entry.width,
+      imageHeight: entry.height,
+      fit
+    });
+
+    context.globalAlpha = entry.opacity ?? 1;
+    context.drawImage(image, drawRect.x, drawRect.y, drawRect.width, drawRect.height);
+  }
+
+  context.globalAlpha = 1;
   return buildSampleImageData({ ctx: context });
 }
 

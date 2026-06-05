@@ -47,6 +47,6 @@ test('example-image-mosaic.json preserves sampling fields on reload', () => {
 
   assert.equal(sketch.type, 'imageTriangleMosaic');
   assert.equal(sketch.params.fillBasis, 'pixel');
-  assert.equal(sketch.layers?.[0]?.sourceImage?.path, 'example-image-mosaic/poster.png');
+  assert.equal(sketch.layers?.[0]?.sourceImages?.[0]?.path, 'example-image-mosaic/poster.png');
   assert.equal(sketch.layers?.[0]?.imageFit, 'cover');
 });

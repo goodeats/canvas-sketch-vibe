@@ -28,6 +28,7 @@ import type {
   UpdateSketchInput,
   LayerOverrides,
   ImageFit,
+  LayerSourceImage,
   SketchSourceImage
 } from './types.js';
 
@@ -84,12 +85,23 @@ export const sketchSourceImageSchema = z.object({
   mimeType: z.string().trim().min(1).optional()
 }) satisfies z.ZodType<SketchSourceImage>;
 
+export const layerSourceImageSchema = z.object({
+  id: z.string().trim().min(1),
+  path: z.string().trim().min(1),
+  width: positiveNumberSchema,
+  height: positiveNumberSchema,
+  mimeType: z.string().trim().min(1).optional(),
+  visible: z.boolean(),
+  opacity: opacityNumberSchema.optional()
+}) satisfies z.ZodType<LayerSourceImage>;
+
 const layerFrameSchema = {
   frameX: finiteNumberSchema.min(LAYER_FRAME_AXIS_MIN).max(LAYER_FRAME_AXIS_MAX).optional(),
   frameY: finiteNumberSchema.min(LAYER_FRAME_AXIS_MIN).max(LAYER_FRAME_AXIS_MAX).optional(),
   frameWidth: finiteNumberSchema.min(LAYER_FRAME_SIZE_MIN).max(LAYER_FRAME_SIZE_MAX).optional(),
   frameHeight: finiteNumberSchema.min(LAYER_FRAME_SIZE_MIN).max(LAYER_FRAME_SIZE_MAX).optional(),
   sourceImage: sketchSourceImageSchema.optional(),
+  sourceImages: z.array(layerSourceImageSchema).optional(),
   imageFit: imageFitSchema.optional(),
   imageHideInOutput: z.boolean().optional()
 } as const;

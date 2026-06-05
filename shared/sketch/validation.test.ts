@@ -11,11 +11,16 @@ test('validatePixelSamplingLayers passes when pixel basis has source image', () 
   draft.layers = [
     {
       ...layer,
-      sourceImage: {
-        path: 'example-image-mosaic/poster.png',
-        width: 540,
-        height: 960
-      }
+      sourceImages: [
+        {
+          id: 'img-poster',
+          path: 'example-image-mosaic/poster.png',
+          width: 540,
+          height: 960,
+          visible: true,
+          opacity: 1
+        }
+      ]
     }
   ];
 

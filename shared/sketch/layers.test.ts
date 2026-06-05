@@ -180,5 +180,6 @@ test('parsePersistedSketchDocument preserves layer frame and sourceImage fields'
 
   assert.equal(parsed.layers?.[0]?.frameX, 25);
   assert.equal(parsed.layers?.[0]?.frameWidth, 50);
-  assert.equal(parsed.layers?.[0]?.sourceImage?.path, 'example-image-mosaic/poster.png');
+  assert.equal(parsed.layers?.[0]?.sourceImages?.[0]?.path, 'example-image-mosaic/poster.png');
+  assert.equal(parsed.layers?.[0]?.sourceImage, undefined);
 });

@@ -15,6 +15,18 @@ export interface SketchSourceImage {
   height: number;
   mimeType?: string;
 }
+
+/** Ordered layer image entry — composited bottom-to-top for pixel sampling. */
+export interface LayerSourceImage {
+  id: string;
+  path: string;
+  width: number;
+  height: number;
+  mimeType?: string;
+  visible: boolean;
+  /** Compositing alpha when drawing onto the layer frame (0–1). */
+  opacity?: number;
+}
 export type SizeFormat = keyof typeof sizeFormats;
 export type LineFormat = keyof typeof lineFormats;
 export type SizeBasis = keyof typeof sizeBases;
@@ -108,7 +120,10 @@ export interface SketchLayer {
   frameY?: number;
   frameWidth?: number;
   frameHeight?: number;
+  /** @deprecated Use `sourceImages`. Migrated on load. */
   sourceImage?: SketchSourceImage;
+  /** Ordered stack — earlier entries draw first; later entries paint on top. */
+  sourceImages?: LayerSourceImage[];
   imageFit?: ImageFit;
   /** When true, source image is omitted from final output (triangles only). */
   imageHideInOutput?: boolean;
