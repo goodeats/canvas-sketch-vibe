@@ -20,7 +20,7 @@ import {
   DesignRowNumberValue,
   DesignRowPopover,
   DesignRowSelect,
-  FILL_BASIS_OPTIONS,
+  fillBasisOptionsForLayer,
   FrameDesignPanel,
   LAYOUT_STYLE_OPTIONS,
   LINE_BASIS_OPTIONS,
@@ -30,13 +30,14 @@ import {
   RotationListField,
   SIZE_BASIS_OPTIONS,
   SIZE_FORMAT_OPTIONS,
-  STROKE_BASIS_OPTIONS,
+  strokeBasisOptionsForLayer,
   SidebarNumberField,
   SidebarPercentSlider,
   SidebarSelectField
 } from '@/components/sidebar';
 import { DesignRowChrome, DesignRowsListPanel, type DesignRowContentProps } from './DesignRowsListPanel';
 import { FrameExportPopover } from './FrameExportPopover';
+import { useActiveLayerHasSourceImage } from './useLayerFieldBinding';
 import { useParamBindings } from './useParamBinding';
 
 interface LayerDesignPanelFormProps {
@@ -46,9 +47,12 @@ interface LayerDesignPanelFormProps {
 
 function FillDesignRow({ context }: DesignRowContentProps) {
   const p = useParamBindings(context.paramsPrefix, 'fillBasis', 'fillColor', 'opacityMin', 'opacityMax');
-  const { definedColor } = visibleFillFields({ fillBasis: p.fillBasis.value });
+  const hasSourceImage = useActiveLayerHasSourceImage();
+  const basisOptions = fillBasisOptionsForLayer(hasSourceImage);
+  const { definedColor, opacityRange } = visibleFillFields({ fillBasis: p.fillBasis.value });
   const opacityPct = Math.round(p.opacityMin.value * 100);
   const title = designGroupLabel('fill', context.rowIndex);
+  const pixelNeedsImage = p.fillBasis.value === 'pixel' && !hasSourceImage;
 
   return (
     <DesignRowChrome
@@ -65,13 +69,13 @@ function FillDesignRow({ context }: DesignRowContentProps) {
             id={`sidebar-fill-basis-${context.row.id}`}
             value={p.fillBasis.value}
             onValueChange={p.fillBasis.onChange}
-            options={FILL_BASIS_OPTIONS}
+            options={basisOptions}
             placeholder="Fill basis"
           />
         )
       }
       secondary={
-        context.rowCount <= 1 ? (
+        context.rowCount <= 1 && opacityRange ? (
           <DesignRowNumberValue
             id={`sidebar-fill-opacity-${context.row.id}`}
             value={opacityPct}
@@ -89,23 +93,30 @@ function FillDesignRow({ context }: DesignRowContentProps) {
               label="Basis"
               value={p.fillBasis.value}
               onValueChange={p.fillBasis.onChange}
-              options={FILL_BASIS_OPTIONS}
+              options={basisOptions}
             />
           ) : null}
-          <SidebarNumberField
-            id={`sidebar-fill-opacity-min-${context.row.id}`}
-            label="Opacity min"
-            value={p.opacityMin.value}
-            onValueChange={p.opacityMin.onChange}
-            inputProps={{ type: 'number', step: '0.01', min: 0, max: 1 }}
-          />
-          <SidebarNumberField
-            id={`sidebar-fill-opacity-max-${context.row.id}`}
-            label="Opacity max"
-            value={p.opacityMax.value}
-            onValueChange={p.opacityMax.onChange}
-            inputProps={{ type: 'number', step: '0.01', min: 0, max: 1 }}
-          />
+          {pixelNeedsImage ? (
+            <p className="text-xs text-destructive">Upload a source image on the Image panel to use pixel fill.</p>
+          ) : null}
+          {opacityRange ? (
+            <>
+              <SidebarNumberField
+                id={`sidebar-fill-opacity-min-${context.row.id}`}
+                label="Opacity min"
+                value={p.opacityMin.value}
+                onValueChange={p.opacityMin.onChange}
+                inputProps={{ type: 'number', step: '0.01', min: 0, max: 1 }}
+              />
+              <SidebarNumberField
+                id={`sidebar-fill-opacity-max-${context.row.id}`}
+                label="Opacity max"
+                value={p.opacityMax.value}
+                onValueChange={p.opacityMax.onChange}
+                inputProps={{ type: 'number', step: '0.01', min: 0, max: 1 }}
+              />
+            </>
+          ) : null}
         </DesignRowPopover>
       )}
     />
@@ -114,8 +125,11 @@ function FillDesignRow({ context }: DesignRowContentProps) {
 
 function StrokeDesignRow({ context }: DesignRowContentProps) {
   const p = useParamBindings(context.paramsPrefix, 'strokeBasis', 'strokeColor');
+  const hasSourceImage = useActiveLayerHasSourceImage();
+  const basisOptions = strokeBasisOptionsForLayer(hasSourceImage);
   const { definedColor } = visibleStrokeFields({ strokeBasis: p.strokeBasis.value });
   const title = designGroupLabel('stroke', context.rowIndex);
+  const pixelNeedsImage = p.strokeBasis.value === 'pixel' && !hasSourceImage;
 
   return (
     <DesignRowChrome
@@ -132,21 +146,26 @@ function StrokeDesignRow({ context }: DesignRowContentProps) {
             id={`sidebar-stroke-basis-${context.row.id}`}
             value={p.strokeBasis.value}
             onValueChange={p.strokeBasis.onChange}
-            options={STROKE_BASIS_OPTIONS}
+            options={basisOptions}
             placeholder="Stroke basis"
           />
         )
       }
       popover={
-        definedColor ? (
+        definedColor || pixelNeedsImage ? (
           <DesignRowPopover title={title}>
-            <SidebarSelectField
-              id={`sidebar-stroke-basis-pop-${context.row.id}`}
-              label="Basis"
-              value={p.strokeBasis.value}
-              onValueChange={p.strokeBasis.onChange}
-              options={STROKE_BASIS_OPTIONS}
-            />
+            {definedColor ? (
+              <SidebarSelectField
+                id={`sidebar-stroke-basis-pop-${context.row.id}`}
+                label="Basis"
+                value={p.strokeBasis.value}
+                onValueChange={p.strokeBasis.onChange}
+                options={basisOptions}
+              />
+            ) : null}
+            {pixelNeedsImage ? (
+              <p className="text-xs text-destructive">Upload a source image on the Image panel to use pixel stroke.</p>
+            ) : null}
           </DesignRowPopover>
         ) : undefined
       }

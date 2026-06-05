@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode } from 'react';
 import type { LayerParamGroup, SketchDocument, SketchListItem } from '@shared/sketch';
+import { LayerImagePanel } from './LayerImagePanel';
 import { LayerOverrideToggle } from './LayerOverrideToggle';
 import { PaletteDesignPanelForm } from './designPanelForms';
 import {
@@ -43,7 +44,8 @@ interface BackgroundPanelFormProps {
 type DesignPanelComponent =
   | ComponentType<LayerScopedPanelFormProps>
   | ComponentType<FramePanelFormProps>
-  | ComponentType<BackgroundPanelFormProps>;
+  | ComponentType<BackgroundPanelFormProps>
+  | ComponentType<FramePanelFormProps>;
 
 export interface DesignPanelDefinition {
   id: string;
@@ -62,6 +64,12 @@ export const DESIGN_PANEL_REGISTRY: DesignPanelDefinition[] = [
     id: 'frame',
     order: 0,
     Component: FrameDesignPanelForm
+  },
+  {
+    id: 'image',
+    order: 0.5,
+    visible: (ctx) => ctx.isLayered || ctx.previewSketch.type === 'imageTriangleMosaic',
+    Component: LayerImagePanel
   },
   {
     id: 'layout',
@@ -125,6 +133,10 @@ export function renderDesignPanel(definition: DesignPanelDefinition, ctx: Design
   if (definition.id === 'frame') {
     const Component = definition.Component as ComponentType<FramePanelFormProps>;
     return <Component key={definition.id} persistedSketch={ctx.persistedSketch} />;
+  }
+
+  if (definition.id === 'image') {
+    return <LayerImagePanel key={definition.id} persistedSketch={ctx.persistedSketch} />;
   }
 
   if (definition.id === 'background') {

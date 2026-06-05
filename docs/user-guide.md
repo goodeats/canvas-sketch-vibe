@@ -55,7 +55,7 @@ This is a small desktop app that runs in your web browser. You use it to browse 
 |------|----------------|
 | **Left** | List of your sketches. Click one to open it. |
 | **Middle** | Sketch viewer. Use the **Focus / Board** toggle at the top: **Focus** shows the selected sketch large with scroll-to-zoom, drag-to-pan, and double-click to fit. **Board** lays all saved sketches on a pan/zoom canvas — drag to pan, scroll to zoom, click a tile to select it, or hover and click the eye icon to jump into Focus view. |
-| **Right** | Inspector — compact design panels (layers, layout, size, fill, stroke, line, rotate, background). Name, description, scene type, and **editor mode** (Form, Script, or JSON) live in the **gear metadata popover** at the top. |
+| **Right** | Inspector — compact design panels (layers, image, layout, size, fill, stroke, line, rotate, background). Name, description, scene type, and **editor mode** (Form, Script, or JSON) live in the **gear metadata popover** at the top. |
 
 There is a small **menu button** (panel icon) at the top to show or hide the left list — useful on smaller screens. On a keyboard, **Ctrl+B** (Windows/Linux) or **⌘B** (Mac) does the same.
 
@@ -102,6 +102,23 @@ Sketches can have multiple **layers**, each with its own layout, palette, size, 
 **Size (percent format):** Min and Max also show a slider when size format is **percent** (see the Size panel gear popover to switch format or basis).
 
 **Stroke and line:** In the **Stroke** panel, pick how outline colors resolve (defined color, palette loop, palette random, etc.). In the **Line** panel, set **Width** — use `0` to hide outlines. Width can be pixels or a percent of triangle size / canvas (change format in the Line panel gear popover). When format is **percent**, drag the slider next to the number field for easier tuning. On dense sketches, start around **5–15%** width before going higher.
+
+### Image layers (poster mosaics)
+
+Some sketch types (for example **Image Triangle Mosaic**) sample colors from a photo or poster. Each layer can have its own source image.
+
+1. **Save the sketch first** — uploads require a sketch id on disk.  
+2. Select the layer in the **Layers** panel.  
+3. Open the **Image** panel (below Frame). Click the upload button and choose a PNG, JPEG, or WebP file (up to about 3 MB).  
+4. After upload, the thumbnail shows the image size. Pick **Fit** (cover, contain, fill, etc.) inline or in the gear popover.  
+5. In the gear popover, adjust the **layer frame** (X, Y, width, height as % of the sketch) to crop where triangles are placed and sampled. Use **Reset to full** for 100%×100%.  
+6. In **Fill** (or **Stroke**), set basis to **Sampled pixel** — this option appears only when the layer has an image.  
+7. Set **Layout → Style** to **Grid** for a classic mosaic, or keep **Random** for scatter.  
+8. Click **Save Changes**. Saving is blocked if a layer uses pixel sampling without an image.
+
+**Hide source in output** (Image panel gear): when checked, the flat photo is not drawn in export — only the triangles show. Preview may still load the image for sampling.
+
+Try the built-in example: open **example-image-mosaic** from the sketch list, or create a new **Image Triangle Mosaic** sketch and upload your own photo after the first save.
 
 ### Scene preset, layout, and placement
 

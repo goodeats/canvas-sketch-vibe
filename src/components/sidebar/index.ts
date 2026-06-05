@@ -43,6 +43,9 @@ export { BackgroundDesignPanel } from './design-types/BackgroundDesignPanel';
 export {
   FILL_BASIS_OPTIONS,
   STROKE_BASIS_OPTIONS,
+  IMAGE_FIT_OPTIONS,
+  fillBasisOptionsForLayer,
+  strokeBasisOptionsForLayer,
   SIZE_FORMAT_OPTIONS,
   SIZE_BASIS_OPTIONS,
   LINE_FORMAT_OPTIONS,

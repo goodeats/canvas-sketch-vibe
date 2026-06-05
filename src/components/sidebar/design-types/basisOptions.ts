@@ -1,5 +1,6 @@
 import {
   fillBases,
+  imageFits,
   layoutStyles,
   lineBases,
   lineFormats,
@@ -9,6 +10,7 @@ import {
   sizeFormats,
   strokeBases,
   type FillBasis,
+  type ImageFit,
   type LayoutStyle,
   type LineBasis,
   type LineFormat,
@@ -27,6 +29,18 @@ export const FILL_BASIS_OPTIONS: SidebarSelectOption<FillBasis>[] = (
 export const STROKE_BASIS_OPTIONS: SidebarSelectOption<StrokeBasis>[] = (
   Object.entries(strokeBases) as [StrokeBasis, string][]
 ).map(([value, label]) => ({ value, label }));
+
+export const IMAGE_FIT_OPTIONS: SidebarSelectOption<ImageFit>[] = (
+  Object.entries(imageFits) as [ImageFit, string][]
+).map(([value, label]) => ({ value, label }));
+
+export function fillBasisOptionsForLayer(hasSourceImage: boolean): SidebarSelectOption<FillBasis>[] {
+  return FILL_BASIS_OPTIONS.filter((option) => option.value !== 'pixel' || hasSourceImage);
+}
+
+export function strokeBasisOptionsForLayer(hasSourceImage: boolean): SidebarSelectOption<StrokeBasis>[] {
+  return STROKE_BASIS_OPTIONS.filter((option) => option.value !== 'pixel' || hasSourceImage);
+}
 
 export const SIZE_FORMAT_OPTIONS: SidebarSelectOption<SizeFormat>[] = (
   Object.entries(sizeFormats) as [SizeFormat, string][]

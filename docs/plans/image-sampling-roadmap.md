@@ -14,7 +14,7 @@ Multi-agent plan for **image-driven triangle colors** (pixel fill/stroke) in can
 | Multi-layer params, overrides, design rows, seeded preview | **Done** |
 | Equilateral geometry + 2D export (`canvas2dExport`) | **Done** |
 | Fill/stroke basis (palette, defined, random — no `pixel`) | **Done** |
-| Layer-local frame, image assets, fit modes, pixel sampling | **In progress** (Phase 4 API done; inspector UI next) |
+| Layer-local frame, image assets, fit modes, pixel sampling | **Done** (Phase 5 inspector UI) |
 
 Update this table when a **phase** below is complete.
 
@@ -25,7 +25,7 @@ Update this table when a **phase** below is complete.
 | 2 — Layer frame schema + layout | [x] |
 | 3 — Runtime wiring + example sketch | [x] |
 | 4 — Asset API | [x] |
-| 5 — Inspector UI | [ ] |
+| 5 — Inspector UI | [x] |
 | 6 — Optimization + docs | [ ] |
 | 7 — Acceptance | [ ] |
 
@@ -260,35 +260,35 @@ Sketch
 
 #### 5.1 Layer image
 
-- [ ] **5.1.1** Image row/section on layer (name, preview thumbnail)
-- [ ] **5.1.2** File input wired to Phase 4 upload (or path display until upload exists)
-- [ ] **5.1.3** Show intrinsic dimensions after load
+- [x] **5.1.1** Image row/section on layer (name, preview thumbnail)
+- [x] **5.1.2** File input wired to Phase 4 upload (or path display until upload exists)
+- [x] **5.1.3** Show intrinsic dimensions after load
 
 #### 5.2 Fit & visibility
 
-- [ ] **5.2.1** Fit select in popover: fill, contain, cover, none, scale-down
-- [ ] **5.2.2** Toggle `imageHideInOutput` (label: hide source in output / show only triangles)
+- [x] **5.2.1** Fit select in popover: fill, contain, cover, none, scale-down
+- [x] **5.2.2** Toggle `imageHideInOutput` (label: hide source in output / show only triangles)
 
 #### 5.3 Frame
 
-- [ ] **5.3.1** Frame controls: X, Y, W, H (%)
-- [ ] **5.3.2** “Reset to full frame” action (0, 0, 100, 100)
-- [ ] **5.3.3** Match Size panel patterns (inline + popover sliders if useful)
+- [x] **5.3.1** Frame controls: X, Y, W, H (%)
+- [x] **5.3.2** “Reset to full frame” action (0, 0, 100, 100)
+- [x] **5.3.3** Match Size panel patterns (inline + popover sliders if useful)
 
 #### 5.4 Fill / stroke
 
-- [ ] **5.4.1** Pixel option in Fill basis when layer has `sourceImage`
-- [ ] **5.4.2** Pixel option in Stroke basis when layer has `sourceImage`
-- [ ] **5.4.3** Warn or disable Pixel when no image selected
+- [x] **5.4.1** Pixel option in Fill basis when layer has `sourceImage`
+- [x] **5.4.2** Pixel option in Stroke basis when layer has `sourceImage`
+- [x] **5.4.3** Warn or disable Pixel when no image selected
 
 #### 5.5 Docs
 
-- [ ] **5.5.1** `docs/user-guide.md` — “Image layers” section (fit, frame, pixel basis)
-- [ ] **5.5.2** Script API note in `SketchScriptFields.tsx` if scripts can set `sourceImage`
+- [x] **5.5.1** `docs/user-guide.md` — “Image layers” section (fit, frame, pixel basis)
+- [x] **5.5.2** Script API note in `SketchScriptFields.tsx` if scripts can set `sourceImage`
 
 #### 5.6 Phase 5 gate
 
-- [ ] **5.6.1** Create mosaic from UI on `/new` or saved sketch without hand-editing JSON
+- [x] **5.6.1** Create mosaic from UI on `/new` or saved sketch without hand-editing JSON
 
 ---
 
@@ -364,9 +364,16 @@ One committed example tracks image-sampling progress in the app. Update the **Ph
 | **6** | Grid precompute perf; stable in CI e2e |
 | **7** | Export PNG matches Focus preview; 50% frame crops sampling region |
 
-**Current demo (after this chunk):** Phase **4** — asset upload API + API-backed image URLs. Example mosaics still work; new uploads land in `sketches/assets/{sketchId}/` (gitignored except `example-*`).
+**Current demo (after this chunk):** Phase **5** — inspector Image panel (upload, fit, frame), pixel fill/stroke basis when a layer has a source image, save blocked without image when using pixel sampling.
 
-### Try upload (no inspector UI yet)
+### Try upload (inspector UI)
+
+1. Open or create an **Image Triangle Mosaic** sketch and **save** it once.  
+2. In the inspector **Image** panel, upload a PNG/JPEG/WebP.  
+3. Set **Fill → Sampled pixel** and **Layout → Grid**.  
+4. Focus preview should show a recognizable mosaic.
+
+Legacy curl upload still works:
 
 ```bash
 # Requires dev server (npm run dev:server or npm run dev)

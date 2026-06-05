@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import type { Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { sketchDraftSchema } from '@shared/sketch';
+import { sketchDraftSchema, validatePixelSamplingLayers } from '@shared/sketch';
 import type { SketchDocument, SketchDraft, SketchListItem } from '@shared/sketch';
 import type { EditorActionHandlers } from './editorActionRegistry';
 import { SketchEditorToolbar } from './SketchEditorToolbar';
@@ -60,16 +60,28 @@ export function SketchEditor({
     isCreating ||
     (isPersisted && !form.formState.isValid);
 
+  const persistDraft = useCallback(
+    (values: SketchDraft, persist: (draft: SketchDraft) => void) => {
+      const samplingErrors = validatePixelSamplingLayers(values);
+      if (samplingErrors.length > 0) {
+        throw new Error(samplingErrors.join(' '));
+      }
+
+      persist(values);
+    },
+    []
+  );
+
   const handlers = useMemo<EditorActionHandlers>(
     () => ({
       onReset,
       onRequestRename,
       onRequestDuplicate,
       onRequestDelete,
-      onSave: form.handleSubmit((values) => onSave(values)),
-      onCreate: form.handleSubmit((values) => onCreate(values))
+      onSave: form.handleSubmit((values) => persistDraft(values, onSave)),
+      onCreate: form.handleSubmit((values) => persistDraft(values, onCreate))
     }),
-    [form, onCreate, onRequestDelete, onRequestDuplicate, onRequestRename, onReset, onSave]
+    [form, onCreate, onRequestDelete, onRequestDuplicate, onRequestRename, onReset, onSave, persistDraft]
   );
 
   useEffect(() => {

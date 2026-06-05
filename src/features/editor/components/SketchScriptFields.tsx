@@ -61,6 +61,11 @@ export function SketchScriptFields() {
                 Each triangle is equilateral. Prefer `size` (side length); `width` and `height` are legacy and
                 averaged when they differ.
               </p>
+              <p>
+                Layer image fields (`sourceImage`, `frameX`, `frameY`, `frameWidth`, `frameHeight`, `imageFit`,
+                `imageHideInOutput`) live on each entry in `layers[]`, not inside `params`. Set fill or stroke
+                basis to `pixel` to sample colors from the uploaded image.
+              </p>
             </div>
           </CardContent>
         </Card>
