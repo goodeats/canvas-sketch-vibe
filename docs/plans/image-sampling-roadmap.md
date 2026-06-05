@@ -26,7 +26,7 @@ Update this table when a **phase** below is complete.
 | 3 — Runtime wiring + example sketch | [x] |
 | 4 — Asset API | [x] |
 | 5 — Inspector UI | [x] |
-| 6 — Optimization + docs | [ ] |
+| 6 — Optimization + docs | [x] |
 | 7 — Acceptance | [ ] |
 
 ---
@@ -294,12 +294,21 @@ Sketch
 
 ### Phase 6 — Optimization & hardening (Agent 6)
 
-- [ ] **6.1** `buildColorGrid` in `imageSample.ts` for `layoutStyle === 'grid'`
-- [ ] **6.2** Random/scatter keeps per-triangle sample (or document perf limit)
-- [ ] **6.3** Add perf note in this doc when `triangleCount` > 2000
-- [ ] **6.4** Playwright e2e: example mosaic stable in CI
-- [ ] **6.5** Update `.cursor/skills/add-sketch-type/SKILL.md` (image mosaic path)
-- [ ] **6.6** Update `.cursor/skills/canvas-sketch-vibe/SKILL.md` (art direction status)
+- [x] **6.1** `buildColorGrid` in `imageSample.ts` for `layoutStyle === 'grid'`
+- [x] **6.2** Random/scatter keeps per-triangle sample (or document perf limit)
+- [x] **6.3** Add perf note in this doc when `triangleCount` > 2000
+- [x] **6.4** Playwright e2e: example mosaic stable in CI
+- [x] **6.5** Update `.cursor/skills/add-sketch-type/SKILL.md` (image mosaic path)
+- [x] **6.6** Update `.cursor/skills/canvas-sketch-vibe/SKILL.md` (art direction status)
+
+#### Performance notes
+
+| Layout | Sampling strategy | Guidance |
+| ------ | ----------------- | -------- |
+| **Grid** | `buildColorGrid` precomputes one hex per cell before triangle generation | Preferred for poster mosaics (e.g. 24×18 = 432 samples once) |
+| **Random / scatter / burst / bands** | Per-triangle `sampleToHex` at placement time | Fine up to ~2000 triangles; above that expect slower preview reloads on large source images |
+
+Grid precompute does **not** change colors — it only avoids repeated coordinate math and buffer reads for deterministic grid indices.
 
 ---
 
@@ -364,7 +373,7 @@ One committed example tracks image-sampling progress in the app. Update the **Ph
 | **6** | Grid precompute perf; stable in CI e2e |
 | **7** | Export PNG matches Focus preview; 50% frame crops sampling region |
 
-**Current demo (after this chunk):** Phase **5** — inspector Image panel (upload, fit, frame), pixel fill/stroke basis when a layer has a source image, save blocked without image when using pixel sampling.
+**Current demo (after this chunk):** Phase **6** — grid layouts precompute pixel colors via `buildColorGrid`; example mosaic covered by Playwright e2e (stable seeded render).
 
 ### Try upload (inspector UI)
 

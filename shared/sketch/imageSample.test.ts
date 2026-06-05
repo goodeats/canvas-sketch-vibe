@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   clampSampleCoords,
+  buildColorGrid,
   sampleToHex,
   sketchToSampleCoords,
   type PixelSampleBuffer
@@ -51,5 +52,26 @@ describe('imageSample', () => {
     const coords = sketchToSampleCoords(0, 0, frame, 1080, 1920);
     assert.equal(coords.x, 432);
     assert.equal(coords.y, 480);
+  });
+
+  it('buildColorGrid precomputes hex for each grid cell', () => {
+    const imageData = solidColorImageData(4, 4, 255, 0, 0);
+    const frame = { x: 0, y: 0, width: 4, height: 4 };
+    const colors = buildColorGrid({
+      sampleBuffer: imageData,
+      params: {
+        layoutStyle: 'grid',
+        layoutRows: 2,
+        layoutColumns: 2,
+        canvasWidth: 4,
+        canvasHeight: 4,
+        triangleCount: 1
+      },
+      frame
+    });
+
+    assert.equal(colors.length, 4);
+    assert.equal(colors[0], '#ff0000');
+    assert.equal(colors[3], '#ff0000');
   });
 });

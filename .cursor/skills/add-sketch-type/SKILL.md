@@ -69,14 +69,22 @@ Helpers: `random(min,max)`, `pick(array)`, `radians(deg)`, `range(n, fn)`.
 
 Explicit `triangles[]` bypasses parametric generation — use for image sampling layouts.
 
-## Image mosaic pattern (target art)
+## Image mosaic pattern (implemented)
 
-1. Load source image to canvas; `getImageData` for pixel colors
-2. Step grid by `sampleStep` or triangle circumradius
-3. For each cell: sample average/median color, emit equilateral triangle with random rotation
-4. Return `{ triangles: [...] }` from script **or** implement in dedicated generator called by renderer
+The **`imageTriangleMosaic`** type uses the shared runtime pipeline — not script-only triangles:
 
-Params to consider: `sourceImage`, `triangleSize`, `sampleStep`, `rotationRange`, `outlineColor`, `outlineWidth`, `jitter`.
+1. **Layer fields** (top-level on `SketchLayer`): `sourceImage`, `frameX/Y/Width/Height`, `imageFit`, `imageHideInOutput`
+2. **Upload** via inspector Image panel → `POST /api/sketches/:id/assets` → `sketchAssetUrl(path)`
+3. **Sampling** in `src/features/preview/runtime/layerImageSample.ts` — offscreen canvas sized to layer frame, `drawImage` with `resolveImageDrawRect`
+4. **Fill/stroke** basis `pixel` → `applyPixelColorsToTriangle`; grid layouts use `buildColorGrid` in `shared/sketch/imageSample.ts`
+5. **Examples:** `sketches/examples/example-image-mosaic.json`, `example-image-mosaic-half-frame.json`
+6. **Save guard:** `validatePixelSamplingLayers` blocks pixel basis without `sourceImage`
+
+See `docs/plans/image-sampling-roadmap.md` for phase checklist. For a new image-driven type, extend this pipeline rather than duplicating sampling logic.
+
+Legacy script-only approach (explicit `triangles[]` from `getImageData` in script) still works but is not the primary path.
+
+Params to consider for future types: `sampleStep`, median/bilinear sampling, visible source under triangles.
 
 ## Verification
 

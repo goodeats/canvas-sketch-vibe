@@ -1,4 +1,6 @@
 import type { FramePixels } from './frame.js';
+import { resolveGridPosition, resolveTriangleCount } from './layout.js';
+import type { SketchParams } from './types.js';
 
 /** Minimal ImageData shape (avoids DOM lib in server typecheck). */
 export interface PixelSampleBuffer {
@@ -100,4 +102,34 @@ export function sketchToSampleCoords(
 export function buildSampleImageData({ ctx }: BuildSampleImageDataInput): PixelSampleBuffer {
   const { width, height } = ctx.canvas;
   return ctx.getImageData(0, 0, width, height);
+}
+
+export interface BuildColorGridInput {
+  sampleBuffer: PixelSampleBuffer;
+  params: Pick<SketchParams, 'layoutRows' | 'layoutColumns' | 'canvasWidth' | 'canvasHeight'>;
+  frame: FramePixels;
+}
+
+/**
+ * Precompute sampled hex colors for each grid cell (Phase 6).
+ * Use when `layoutStyle === 'grid'` to avoid per-triangle coordinate conversion.
+ */
+export function buildColorGrid({ sampleBuffer, params, frame }: BuildColorGridInput): string[] {
+  const gridParams = params as SketchParams;
+  const count = resolveTriangleCount(gridParams);
+  const colors = new Array<string>(count);
+
+  for (let index = 0; index < count; index += 1) {
+    const { x, y } = resolveGridPosition(index, gridParams, frame);
+    const { x: sampleX, y: sampleY } = sketchToSampleCoords(
+      x,
+      y,
+      frame,
+      params.canvasWidth,
+      params.canvasHeight
+    );
+    colors[index] = sampleToHex(sampleBuffer, Math.round(sampleX), Math.round(sampleY));
+  }
+
+  return colors;
 }

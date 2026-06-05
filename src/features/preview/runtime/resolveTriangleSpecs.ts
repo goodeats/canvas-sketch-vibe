@@ -1,4 +1,5 @@
 import {
+  buildColorGrid,
   createSeededRandom,
   resolveLayerFramePixels,
   resolveLayerParams,
@@ -61,8 +62,14 @@ function generateTriangles(
     const drawParams = buildDrawParams(resolvedSketch, layerParams, canvasWidth, canvasHeight);
     const sampleBuffer = sampleBuffers.get(layer.id);
     const placementFrame = resolveLayerFramePixels(drawParams, layer);
+    const triangleCount = resolveTriangleCount(drawParams);
+    const usesPixelGrid =
+      drawParams.layoutStyle === 'grid' && layerNeedsPixelSampling(layer, drawParams) && sampleBuffer;
+    const colorGrid = usesPixelGrid
+      ? buildColorGrid({ sampleBuffer, params: drawParams, frame: placementFrame })
+      : undefined;
 
-    return Array.from({ length: resolveTriangleCount(drawParams) }, () => {
+    return Array.from({ length: triangleCount }, (_, localIndex) => {
       const random = createSeededRandom(
         resolveTriangleSeed(resolvedSketch.id, layer.id, triangleIndex)
       );
@@ -73,7 +80,8 @@ function generateTriangles(
       const { min: sizeMinPx, max: sizeMaxPx } = resolveSizeRangeInPixels(drawParams);
       const baseSize = randomRange(sizeMinPx, sizeMaxPx, random) * depthScale;
       const size = baseSize * randomRange(0.75, 1.35, random);
-      const triangle = buildGeneratedTriangle(size, triangleIndex, drawParams, random, placementFrame);
+      const positionIndex = drawParams.layoutStyle === 'grid' ? localIndex : triangleIndex;
+      const triangle = buildGeneratedTriangle(size, positionIndex, drawParams, random, placementFrame);
 
       if (layerNeedsPixelSampling(layer, drawParams)) {
         applyPixelColorsToTriangle(
@@ -82,7 +90,8 @@ function generateTriangles(
           layer,
           triangleIndex,
           sampleBuffer,
-          random
+          random,
+          colorGrid?.[localIndex]
         );
       }
 

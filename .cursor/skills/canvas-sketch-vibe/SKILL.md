@@ -61,20 +61,21 @@ Deep dive: [architecture.md](architecture.md). API details: [api.md](api.md).
 
 ## Art direction: image → equilateral triangles
 
-The signature aesthetic: **sample colors from a source image, place equilateral triangles at pixel/grid positions, randomize rotation**, dense overlap, black outlines optional.
+The signature aesthetic: **sample colors from a source image, place equilateral triangles on a grid or scatter layout, randomize rotation**, optional outlines.
 
-| Approach | When to use |
-|----------|-------------|
-| **2D Canvas/SVG** | Flat poster look like reference art; pixel-accurate sampling; export-friendly |
-| **Three.js (current)** | Depth, fog, motion, layered fields — good for abstract scatter, not pixel mosaics |
+| Approach | Status |
+|----------|--------|
+| **Parametric pixel sampling (`imageTriangleMosaic`)** | **Shipped** — layer `sourceImage`, inspector Image panel, `buildColorGrid` for grid layouts, living examples in `sketches/examples/` |
+| **Three.js (current default preview)** | Depth, fog, motion for abstract scatter types; mosaic uses same pipeline with flat colors from sampling |
+| **2D export (`canvas2dExport`)** | PNG export path exists; Phase 7 verifies color parity with Focus preview |
 
-For image-sampling mosaics, prefer a **new sketch type** with a 2D renderer path rather than forcing `triangleScene.ts`. See `add-sketch-type` skill.
+Implementation map:
+- Shared: `shared/sketch/imageSample.ts`, `imageFit.ts`, `frame.ts`, `fillColor`/`strokeColor` `pixel` basis
+- Runtime: `src/features/preview/runtime/layerImageSample.ts`, `resolveTriangleSpecs.ts`
+- Assets: `server/` upload routes, `sketches/assets/{sketchId}/`
+- Inspector: `LayerImagePanel.tsx` (Phase 5)
 
-Key implementation pieces (future):
-- Image upload or URL → `ImageBitmap` / `<img>` + offscreen canvas for `getImageData`
-- Grid or adaptive sampling → triangle center + fill color
-- Equilateral geometry with random `rotationZ`
-- Params: `triangleSize`, `sampleStep`, `rotationRange`, `outlineWidth`, `sourceImage`
+Roadmap: `docs/plans/image-sampling-roadmap.md` (Phases 0–6 done; Phase 7 acceptance remaining).
 
 ## Meta-maintenance duty
 

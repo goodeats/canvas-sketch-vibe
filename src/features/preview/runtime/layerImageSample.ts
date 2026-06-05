@@ -107,11 +107,14 @@ export function applyPixelColorsToTriangle(
   layer: SketchLayer,
   index: number,
   sampleBuffer: PixelSampleBuffer | undefined,
-  random: () => number
+  random: () => number,
+  pixelHexOverride?: string
 ): void {
-  const pixelHex = sampleBuffer
-    ? resolvePixelHexAtSketchPosition(triangle.x, triangle.y, params, layer, sampleBuffer)
-    : undefined;
+  const pixelHex =
+    pixelHexOverride ??
+    (sampleBuffer
+      ? resolvePixelHexAtSketchPosition(triangle.x, triangle.y, params, layer, sampleBuffer)
+      : undefined);
 
   if (params.fillBasis === 'pixel') {
     triangle.color = resolveTriangleFillColor(index, params, random, { pixelHex });
