@@ -123,3 +123,16 @@ export async function resolveTriangleSpecsAsync(sketch: SketchDocument): Promise
   const sampleBuffers = await loadSampleBuffersForSketch(resolved.sketch, layerParamsById);
   return generateTriangles(resolved.sketch, sampleBuffers);
 }
+
+/** Test and tooling hook: resolve triangles with pre-built sample buffers (no image fetch). */
+export function resolveTriangleSpecsWithSampleBuffers(
+  sketch: SketchDocument,
+  sampleBuffers: Map<string, PixelSampleBuffer>
+): ScriptTriangleSpec[] {
+  const resolved = resolveSketch(sketch);
+  if (resolved.triangles) {
+    return resolved.triangles;
+  }
+
+  return generateTriangles(resolved.sketch, sampleBuffers);
+}

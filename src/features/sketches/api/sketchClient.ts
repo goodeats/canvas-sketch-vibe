@@ -2,6 +2,7 @@ import type {
   CreateSketchInput,
   DuplicateSketchInput,
   RenameSketchInput,
+  SketchAssetUploadResult,
   SketchListItem,
   UpdateSketchInput
 } from '@shared/sketch';
@@ -55,4 +56,21 @@ export async function renameSketch(id: string, input: RenameSketchInput): Promis
     headers: JSON_HEADERS,
     body: JSON.stringify(input)
   });
+}
+
+export async function uploadSketchAsset(sketchId: string, file: File): Promise<SketchAssetUploadResult> {
+  const formData = new FormData();
+  formData.append('file', file);
+
+  return requestJson<SketchAssetUploadResult>(`/api/sketches/${encodeURIComponent(sketchId)}/assets`, {
+    method: 'POST',
+    body: formData
+  });
+}
+
+export async function deleteSketchAsset(sketchId: string, filename: string): Promise<void> {
+  await requestJson<void>(
+    `/api/sketches/${encodeURIComponent(sketchId)}/assets/${encodeURIComponent(filename)}`,
+    { method: 'DELETE' }
+  );
 }

@@ -14,7 +14,7 @@ Multi-agent plan for **image-driven triangle colors** (pixel fill/stroke) in can
 | Multi-layer params, overrides, design rows, seeded preview | **Done** |
 | Equilateral geometry + 2D export (`canvas2dExport`) | **Done** |
 | Fill/stroke basis (palette, defined, random — no `pixel`) | **Done** |
-| Layer-local frame, image assets, fit modes, pixel sampling | **In progress** (Phase 3 demo + living example) |
+| Layer-local frame, image assets, fit modes, pixel sampling | **In progress** (Phase 4 API done; inspector UI next) |
 
 Update this table when a **phase** below is complete.
 
@@ -23,8 +23,8 @@ Update this table when a **phase** below is complete.
 | 0 — Decisions | [x] |
 | 1 — Shared core (`pixel`, fit, sample) | [x] |
 | 2 — Layer frame schema + layout | [x] |
-| 3 — Runtime wiring + example sketch | [~] |
-| 4 — Asset API | [ ] |
+| 3 — Runtime wiring + example sketch | [x] |
+| 4 — Asset API | [x] |
 | 5 — Inspector UI | [ ] |
 | 6 — Optimization + docs | [ ] |
 | 7 — Acceptance | [ ] |
@@ -216,17 +216,17 @@ Sketch
 
 - [x] **3.4.1** Add committed asset under `sketches/assets/...`
 - [x] **3.4.2** Add `sketches/examples/example-image-mosaic.json` (grid, pixel fill, layer frame 100%)
-- [ ] **3.4.3** Manual: Focus preview shows recognizable mosaic
+- [x] **3.4.3** Manual: Focus preview shows recognizable mosaic
 
 #### 3.5 Tests
 
-- [ ] **3.5.1** Unit test: `resolveTriangleSpecs` + mocked `ImageData` → expected colors on grid
+- [x] **3.5.1** Unit test: `resolveTriangleSpecs` + mocked `ImageData` → expected colors on grid
 - [ ] **3.5.2** (Optional) Playwright: open example sketch, canvas non-empty
 
 #### 3.6 Phase 3 gate
 
-- [ ] **3.6.1** `npm run typecheck` passes
-- [ ] **3.6.2** Save/reload example sketch preserves sampling fields
+- [x] **3.6.1** `npm run typecheck` passes
+- [x] **3.6.2** Save/reload example sketch preserves sampling fields
 
 ---
 
@@ -235,20 +235,20 @@ Sketch
 #### 4.1 Conventions
 
 - [x] **4.1.1** Document path pattern in this file: `sketches/assets/{sketchId}/{filename}`
-- [ ] **4.1.2** `.gitignore` rules if needed (ignore user uploads vs commit examples)
+- [x] **4.1.2** `.gitignore` rules if needed (ignore user uploads vs commit examples)
 
 #### 4.2 Server
 
-- [ ] **4.2.1** POST upload route (multipart)
-- [ ] **4.2.2** GET asset route (serve file)
-- [ ] **4.2.3** (Optional) DELETE asset route
-- [ ] **4.2.4** Validate mime (jpeg, png, webp) and max size (~3MB)
-- [ ] **4.2.5** Persist intrinsic `width` / `height` on upload response
+- [x] **4.2.1** POST upload route (multipart)
+- [x] **4.2.2** GET asset route (serve file)
+- [x] **4.2.3** (Optional) DELETE asset route
+- [x] **4.2.4** Validate mime (jpeg, png, webp) and max size (~3MB)
+- [x] **4.2.5** Persist intrinsic `width` / `height` on upload response
 
 #### 4.3 Client
 
-- [ ] **4.3.1** `uploadSketchAsset` + `sketchAssetUrl` in `sketchClient.ts`
-- [ ] **4.3.2** Point Phase 3 loader at API URLs
+- [x] **4.3.1** `uploadSketchAsset` + `sketchAssetUrl` in `sketchClient.ts`
+- [x] **4.3.2** Point Phase 3 loader at API URLs
 
 #### 4.4 Phase 4 gate
 
@@ -359,12 +359,40 @@ One committed example tracks image-sampling progress in the app. Update the **Ph
 | **1** | JSON / JSON editor: `fillBasis: "pixel"`, layer `sourceImage`, `imageFit`, frame % fields |
 | **2** | Compare full vs half-frame examples: mosaic fills canvas vs centered 50% box with dark margins |
 | **3** | Focus preview: horizontal color bands from `poster.png` as a triangle grid mosaic (seeded) |
-| **4** | Replace asset via upload API; path updates in JSON |
+| **4** | Upload via API (`curl` or browser console); assets served at `/api/sketches/:id/assets/:file` |
 | **5** | Inspector: image row, fit select, frame controls, pixel basis — no hand-editing |
 | **6** | Grid precompute perf; stable in CI e2e |
 | **7** | Export PNG matches Focus preview; 50% frame crops sampling region |
 
-**Current demo (after this chunk):** Phase **2** — grid + pixel sampling respects layer frame; open **Example Image Mosaic (Half Frame)** to see triangles confined to the center 50% with empty margins around the mosaic.
+**Current demo (after this chunk):** Phase **4** — asset upload API + API-backed image URLs. Example mosaics still work; new uploads land in `sketches/assets/{sketchId}/` (gitignored except `example-*`).
+
+### Try upload (no inspector UI yet)
+
+```bash
+# Requires dev server (npm run dev:server or npm run dev)
+curl -X POST \
+  -F "file=@sketches/assets/example-image-mosaic/poster.png" \
+  http://localhost:3001/api/sketches/example-image-mosaic/assets
+```
+
+Response includes `{ path, width, height, mimeType }` — paste `path` into a layer's `sourceImage.path` in JSON editor, save, and preview updates.
+
+Or pick a file from the browser console (while `npm run dev` is running):
+
+```js
+const input = document.createElement('input');
+input.type = 'file';
+input.accept = 'image/png,image/jpeg,image/webp';
+input.onchange = async () => {
+  const file = input.files?.[0];
+  if (!file) return;
+  const body = new FormData();
+  body.append('file', file);
+  const response = await fetch('/api/sketches/example-image-mosaic/assets', { method: 'POST', body });
+  console.log(await response.json());
+};
+input.click();
+```
 
 ---
 

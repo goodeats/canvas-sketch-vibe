@@ -6,6 +6,10 @@ dist
 # Local sketch files (user-created)
 sketches/my/
 
+# User-uploaded sketch assets (committed demos under sketches/assets/example-* stay tracked)
+sketches/assets/*
+!sketches/assets/example-*/
+
 .playwright-mcp
 playwright-report/
 test-results/

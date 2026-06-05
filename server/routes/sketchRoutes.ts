@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { getErrorMessage, getErrorStatus } from '../errors.js';
+import { sketchAssetService } from '../services/sketchAssetService.js';
 import { sketchService } from '../services/sketchService.js';
 
 export const sketchRoutes = Router();
@@ -77,6 +78,42 @@ sketchRoutes.delete('/sketches/:id', async (request, response) => {
   } catch (error) {
     response.status(getErrorStatus(error, 400)).json({
       message: getErrorMessage(error, 'Could not delete sketch.')
+    });
+  }
+});
+
+sketchRoutes.post('/sketches/:id/assets', async (request, response) => {
+  try {
+    const asset = await sketchAssetService.uploadAsset(request.params.id, request);
+    response.status(201).json(asset);
+  } catch (error) {
+    response.status(getErrorStatus(error, 400)).json({
+      message: getErrorMessage(error, 'Could not upload sketch asset.')
+    });
+  }
+});
+
+sketchRoutes.get('/sketches/:id/assets/:filename', async (request, response) => {
+  try {
+    const { buffer, mimeType } = await sketchAssetService.getAsset(
+      request.params.id,
+      request.params.filename
+    );
+    response.type(mimeType).send(buffer);
+  } catch (error) {
+    response.status(getErrorStatus(error, 404)).json({
+      message: getErrorMessage(error, 'Could not load sketch asset.')
+    });
+  }
+});
+
+sketchRoutes.delete('/sketches/:id/assets/:filename', async (request, response) => {
+  try {
+    await sketchAssetService.deleteAsset(request.params.id, request.params.filename);
+    response.status(204).end();
+  } catch (error) {
+    response.status(getErrorStatus(error, 404)).json({
+      message: getErrorMessage(error, 'Could not delete sketch asset.')
     });
   }
 });
