@@ -27,6 +27,10 @@ import {
 } from '@/components/sidebar';
 import { Button } from '@/components/ui/button';
 import { uploadSketchAsset } from '@features/sketches/api/sketchClient';
+import {
+  formatSketchImageBytes,
+  prepareSketchImageForUpload
+} from '@features/sketches/lib/prepareSketchImageUpload';
 import { InspectorPanelPopover } from './InspectorPanel';
 import { LayerSourceImageRow } from './LayerSourceImageRow';
 import { ensureLayerGroupOverride, useLayerGroupParamsPrefix } from './useLayerGroupParamsPrefix';
@@ -85,7 +89,8 @@ export function LayerImagePanel({ persistedSketch }: LayerImagePanelProps) {
     setIsUploading(true);
 
     try {
-      const uploaded = await uploadSketchAsset(sketchId, file);
+      const prepared = await prepareSketchImageForUpload(file);
+      const uploaded = await uploadSketchAsset(sketchId, prepared.file);
       const next = addLayerSourceImage(sourceImages, uploaded);
       setSourceImages(next);
 
@@ -96,7 +101,13 @@ export function LayerImagePanel({ persistedSketch }: LayerImagePanelProps) {
         ensureLayerGroupOverride(getValues, setValue, layerIndex, 'fill');
         fillBasis.onChange('pixel');
       }
-      toast.success('Image uploaded.');
+      if (prepared.compressed) {
+        toast.success(
+          `Image compressed (${formatSketchImageBytes(prepared.originalBytes)} → ${formatSketchImageBytes(prepared.finalBytes)}) and uploaded.`
+        );
+      } else {
+        toast.success('Image uploaded.');
+      }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Upload failed.');
     } finally {

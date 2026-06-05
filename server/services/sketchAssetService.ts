@@ -1,6 +1,11 @@
 import type { IncomingMessage } from 'node:http';
 import Busboy from 'busboy';
-import { readImageDimensions, type SketchAssetUploadResult } from '../../shared/sketch.js';
+import {
+  MAX_SKETCH_ASSET_BYTES,
+  MAX_SKETCH_ASSET_MB,
+  readImageDimensions,
+  type SketchAssetUploadResult
+} from '../../shared/sketch.js';
 import { ValidationError, NotFoundError } from '../errors.js';
 import {
   buildSketchAssetRelativePath,
@@ -9,8 +14,6 @@ import {
   writeSketchAsset
 } from '../repositories/fileSketchAssetRepository.js';
 import { sketchService } from './sketchService.js';
-
-export const MAX_SKETCH_ASSET_BYTES = 3 * 1024 * 1024;
 
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
@@ -61,7 +64,11 @@ function parseMultipartUpload(request: IncomingMessage): Promise<ParsedUpload> {
 
     busboy.on('finish', () => {
       if (limitReached) {
-        reject(new ValidationError('Image must be 3MB or smaller.'));
+        reject(
+          new ValidationError(
+            `Image must be ${MAX_SKETCH_ASSET_MB}MB or smaller. Compress the file before uploading.`
+          )
+        );
         return;
       }
 

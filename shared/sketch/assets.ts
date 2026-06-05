@@ -5,6 +5,13 @@ export interface SketchAssetUploadResult {
   mimeType: string;
 }
 
+/** Stored asset size limit (server multipart + git-friendly assets). */
+export const MAX_SKETCH_ASSET_MB = 3;
+export const MAX_SKETCH_ASSET_BYTES = 1024 * 1024 * MAX_SKETCH_ASSET_MB;
+
+/** Resize cap before upload — keeps sampling sharp on large canvases without huge files. */
+export const MAX_SKETCH_ASSET_COMPRESS_DIMENSION = 4096;
+
 /** GET URL for a sketch-owned asset (preferred over static mount). */
 export function sketchAssetApiUrl(sketchId: string, filename: string): string {
   return `/api/sketches/${encodeURIComponent(sketchId)}/assets/${encodeURIComponent(filename)}`;
