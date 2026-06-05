@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import type { Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { toast } from 'sonner';
 import { sketchDraftSchema, validatePixelSamplingLayers } from '@shared/sketch';
 import type { SketchDocument, SketchDraft, SketchListItem } from '@shared/sketch';
 import type { EditorActionHandlers } from './editorActionRegistry';
@@ -72,16 +73,26 @@ export function SketchEditor({
     []
   );
 
+  const submitDraft = useCallback(
+    (persist: (draft: SketchDraft) => void) => () => {
+      void form.handleSubmit((values) => persistDraft(values, persist))().catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : 'Save failed.';
+        toast.error(message);
+      });
+    },
+    [form, persistDraft]
+  );
+
   const handlers = useMemo<EditorActionHandlers>(
     () => ({
       onReset,
       onRequestRename,
       onRequestDuplicate,
       onRequestDelete,
-      onSave: form.handleSubmit((values) => persistDraft(values, onSave)),
-      onCreate: form.handleSubmit((values) => persistDraft(values, onCreate))
+      onSave: submitDraft(onSave),
+      onCreate: submitDraft(onCreate)
     }),
-    [form, onCreate, onRequestDelete, onRequestDuplicate, onRequestRename, onReset, onSave, persistDraft]
+    [onCreate, onRequestDelete, onRequestDuplicate, onRequestRename, onReset, onSave, submitDraft]
   );
 
   useEffect(() => {

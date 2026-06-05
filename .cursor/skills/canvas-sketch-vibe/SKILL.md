@@ -75,7 +75,7 @@ Implementation map:
 - Assets: `server/` upload routes, `sketches/assets/{sketchId}/`
 - Inspector: `LayerImagePanel.tsx` (Phase 5)
 
-Roadmap: `docs/plans/image-sampling-roadmap.md` (Phases 0–6 done; Phase 7 acceptance remaining).
+Roadmap: `docs/plans/image-sampling-roadmap.md` (Phases 0–7 complete).
 
 ## Meta-maintenance duty
 

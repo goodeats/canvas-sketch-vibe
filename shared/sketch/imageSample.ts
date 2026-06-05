@@ -106,7 +106,10 @@ export function buildSampleImageData({ ctx }: BuildSampleImageDataInput): PixelS
 
 export interface BuildColorGridInput {
   sampleBuffer: PixelSampleBuffer;
-  params: Pick<SketchParams, 'layoutRows' | 'layoutColumns' | 'canvasWidth' | 'canvasHeight'>;
+  params: Pick<
+    SketchParams,
+    'layoutStyle' | 'layoutRows' | 'layoutColumns' | 'canvasWidth' | 'canvasHeight' | 'triangleCount'
+  >;
   frame: FramePixels;
 }
 

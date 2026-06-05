@@ -14,7 +14,7 @@ Multi-agent plan for **image-driven triangle colors** (pixel fill/stroke) in can
 | Multi-layer params, overrides, design rows, seeded preview | **Done** |
 | Equilateral geometry + 2D export (`canvas2dExport`) | **Done** |
 | Fill/stroke basis (palette, defined, random — no `pixel`) | **Done** |
-| Layer-local frame, image assets, fit modes, pixel sampling | **Done** (Phase 5 inspector UI) |
+| Layer-local frame, image assets, fit modes, pixel sampling | **Done** |
 
 Update this table when a **phase** below is complete.
 
@@ -27,7 +27,7 @@ Update this table when a **phase** below is complete.
 | 4 — Asset API | [x] |
 | 5 — Inspector UI | [x] |
 | 6 — Optimization + docs | [x] |
-| 7 — Acceptance | [ ] |
+| 7 — Acceptance | [x] |
 
 ---
 
@@ -314,13 +314,15 @@ Grid precompute does **not** change colors — it only avoids repeated coordinat
 
 ### Phase 7 — Acceptance (full plan done)
 
-- [ ] **7.1** Example sketch: grid + pixel fill → recognizable mosaic in Focus preview
-- [ ] **7.2** Export PNG colors match preview (2D export)
-- [ ] **7.3** Layer at 50% frame samples only that region
-- [ ] **7.4** Fit `cover` vs `contain` visibly changes non-square image
-- [ ] **7.5** `pixel` basis without image: clear UI error (no silent random hex)
-- [ ] **7.6** Save/reload: frame, fit, image path, basis fields
-- [ ] **7.7** Seeded preview: same sketch → same colors/positions
+- [x] **7.1** Example sketch: grid + pixel fill → recognizable mosaic in Focus preview
+- [x] **7.2** Export PNG colors match preview (2D export)
+- [x] **7.3** Layer at 50% frame samples only that region
+- [x] **7.4** Fit `cover` vs `contain` visibly changes non-square image
+- [x] **7.5** `pixel` basis without image: clear UI error (no silent random hex)
+- [x] **7.6** Save/reload: frame, fit, image path, basis fields
+- [x] **7.7** Seeded preview: same sketch → same colors/positions
+
+Automated coverage: `src/features/preview/runtime/imageSamplingAcceptance.test.ts` (unit) and `e2e/image-sampling-acceptance.spec.ts` (browser gates).
 
 ---
 
@@ -371,9 +373,16 @@ One committed example tracks image-sampling progress in the app. Update the **Ph
 | **4** | Upload via API (`curl` or browser console); assets served at `/api/sketches/:id/assets/:file` |
 | **5** | Inspector: image row, fit select, frame controls, pixel basis — no hand-editing |
 | **6** | Grid precompute perf; stable in CI e2e |
-| **7** | Export PNG matches Focus preview; 50% frame crops sampling region |
+| **7** | Export PNG matches Focus preview; 50% frame crops sampling region; acceptance tests green |
 
-**Current demo (after this chunk):** Phase **6** — grid layouts precompute pixel colors via `buildColorGrid`; example mosaic covered by Playwright e2e (stable seeded render).
+**Current demo (after this chunk):** Phase **7 complete** — image sampling roadmap done. Example mosaics, inspector UI, grid precompute, and acceptance tests cover the full pipeline.
+
+Acceptance tests:
+
+```bash
+npm run test:unit   # imageSamplingAcceptance.test.ts
+npm run test:e2e -- e2e/image-mosaic.spec.ts e2e/image-sampling-acceptance.spec.ts
+```
 
 ### Try upload (inspector UI)
 
