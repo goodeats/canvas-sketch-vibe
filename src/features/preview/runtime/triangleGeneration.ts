@@ -1,11 +1,15 @@
 import * as THREE from 'three';
-import type { RandomFn, ScriptTriangleSpec, SketchParams } from '@shared/sketch';
+import type { FramePixels, RandomFn, ScriptTriangleSpec, SketchParams } from '@shared/sketch';
 import {
   getEquilateralCircumradius,
   getEquilateralTriangleVertices,
   randomInRange,
+  resolveBandsPosition,
+  resolveBurstPosition,
+  resolveFullSketchFrame,
   resolveGridPosition,
   resolveLineWidthInPixels,
+  resolveScatterPosition,
   resolveTriangleFillColor,
   resolveTriangleRotationZ,
   resolveTriangleStrokeColor
@@ -46,29 +50,22 @@ export function buildGeneratedTriangle(
   size: number,
   index: number,
   params: SketchParams,
-  random: RandomFn = Math.random
+  random: RandomFn = Math.random,
+  placementFrame?: FramePixels
 ): ScriptTriangleSpec {
   const depth = randomRange(params.depthMin, params.depthMax, random);
-  const bandCount = Math.max(1, params.bandCount);
-  const { canvasWidth, canvasHeight } = params;
+  const frame = placementFrame ?? resolveFullSketchFrame(params.canvasWidth, params.canvasHeight);
   let x = 0;
   let y = 0;
 
   if (params.layoutStyle === 'grid') {
-    ({ x, y } = resolveGridPosition(index, params));
+    ({ x, y } = resolveGridPosition(index, params, frame));
   } else if (params.placementMode === 'burst') {
-    const radius = Math.pow(random(), 0.5) * Math.min(canvasWidth, canvasHeight) * 0.45 * params.spread;
-    const angle = randomRange(0, Math.PI * 2, random);
-    x = Math.cos(angle) * radius;
-    y = Math.sin(angle) * radius;
+    ({ x, y } = resolveBurstPosition(params, frame, random));
   } else if (params.placementMode === 'bands') {
-    const bandIndex = Math.floor(random() * bandCount);
-    const bandHeight = canvasHeight / bandCount;
-    x = randomInRange(random, -canvasWidth * params.spread * 0.5, canvasWidth * params.spread * 0.5);
-    y = -canvasHeight / 2 + bandHeight * bandIndex + bandHeight * 0.5 + randomRange(-bandHeight * 0.25, bandHeight * 0.25, random);
+    ({ x, y } = resolveBandsPosition(params, frame, random));
   } else {
-    x = randomInRange(random, -canvasWidth * params.spread * 0.5, canvasWidth * params.spread * 0.5);
-    y = randomInRange(random, -canvasHeight * params.spread * 0.5, canvasHeight * params.spread * 0.5);
+    ({ x, y } = resolveScatterPosition(params, frame, random));
   }
 
   const tilt = params.tiltRange > 0

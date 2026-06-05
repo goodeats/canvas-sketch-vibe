@@ -3,10 +3,22 @@ import {
   deriveLayerOverrides,
   stripNonOverriddenParams
 } from './layerOverrides.js';
+import { resolveLayerFramePixels } from './frame.js';
 import { mergeSketchParams } from './utils.js';
 import type { LayerOverrides, SketchDocument, SketchDraft, SketchDesignRowsByGroup, SketchLayer, SketchParams, SketchType } from './types.js';
 
 export { resolveLayerParams, deriveLayerOverrides } from './layerOverrides.js';
+
+/** Top-level layer fields — always per-layer, not part of params override groups. */
+export const LAYER_SCOPED_FIELDS = [
+  'frameX',
+  'frameY',
+  'frameWidth',
+  'frameHeight',
+  'sourceImage',
+  'imageFit',
+  'imageHideInOutput'
+] as const satisfies readonly (keyof SketchLayer)[];
 
 export function createLayerId(): string {
   return `layer-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -44,6 +56,14 @@ function normalizeSketchLayer(type: SketchType, sketchParams: SketchParams, laye
     overrides: derived.overrides,
     params: derived.params
   };
+}
+
+/** Implicit full-frame defaults when layer omits frame percent fields. */
+export function resolveLayerPlacementFrame(
+  params: Pick<SketchParams, 'canvasWidth' | 'canvasHeight'>,
+  layer: SketchLayer
+) {
+  return resolveLayerFramePixels(params, layer);
 }
 
 /** Ensure sketches always have at least one layer (legacy JSON uses params only). */

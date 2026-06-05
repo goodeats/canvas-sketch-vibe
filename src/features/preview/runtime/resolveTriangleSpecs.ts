@@ -1,5 +1,6 @@
 import {
   createSeededRandom,
+  resolveLayerFramePixels,
   resolveLayerParams,
   resolveSizeRangeInPixels,
   resolveTriangleCount,
@@ -59,6 +60,7 @@ function generateTriangles(
     );
     const drawParams = buildDrawParams(resolvedSketch, layerParams, canvasWidth, canvasHeight);
     const sampleBuffer = sampleBuffers.get(layer.id);
+    const placementFrame = resolveLayerFramePixels(drawParams, layer);
 
     return Array.from({ length: resolveTriangleCount(drawParams) }, () => {
       const random = createSeededRandom(
@@ -71,7 +73,7 @@ function generateTriangles(
       const { min: sizeMinPx, max: sizeMaxPx } = resolveSizeRangeInPixels(drawParams);
       const baseSize = randomRange(sizeMinPx, sizeMaxPx, random) * depthScale;
       const size = baseSize * randomRange(0.75, 1.35, random);
-      const triangle = buildGeneratedTriangle(size, triangleIndex, drawParams, random);
+      const triangle = buildGeneratedTriangle(size, triangleIndex, drawParams, random, placementFrame);
 
       if (layerNeedsPixelSampling(layer, drawParams)) {
         applyPixelColorsToTriangle(

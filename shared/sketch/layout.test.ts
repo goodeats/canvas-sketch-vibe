@@ -72,3 +72,16 @@ test('resolveGridPosition centers a single cell', () => {
   assert.equal(center.x, 0);
   assert.equal(center.y, 0);
 });
+
+test('resolveGridPosition respects a partial layer frame', () => {
+  const params = { ...baseParams, layoutStyle: 'grid' as const, layoutRows: 2, layoutColumns: 2 };
+  const frame = { x: 270, y: 480, width: 540, height: 960 };
+
+  const topLeft = resolveGridPosition(0, params, frame);
+  assert.equal(topLeft.x, -270);
+  assert.equal(topLeft.y, 480);
+
+  const bottomRight = resolveGridPosition(3, params, frame);
+  assert.equal(bottomRight.x, 270);
+  assert.equal(bottomRight.y, -480);
+});

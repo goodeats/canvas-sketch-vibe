@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { resolveFullSketchFrame, resolveLayerFramePixels } from './frame.js';
+import { resolveFullSketchFrame, resolveFrameSketchBounds, resolveLayerFramePixels } from './frame.js';
 
 describe('frame', () => {
   it('resolveFullSketchFrame returns full canvas box', () => {
@@ -27,5 +27,15 @@ describe('frame', () => {
       ),
       { x: 108, y: 480, width: 540, height: 960 }
     );
+  });
+
+  it('resolveFrameSketchBounds converts to centered sketch coords', () => {
+    const frame = { x: 270, y: 480, width: 540, height: 960 };
+    assert.deepEqual(resolveFrameSketchBounds(frame, 1080, 1920), {
+      minX: -270,
+      maxX: 270,
+      minY: -480,
+      maxY: 480
+    });
   });
 });

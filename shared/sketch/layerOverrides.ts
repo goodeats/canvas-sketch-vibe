@@ -12,7 +12,7 @@ export const LAYER_PARAM_GROUPS = [
   'rotate'
 ] as const satisfies readonly LayerParamGroup[];
 
-/** Params always owned by the sketch (frame, scene lighting, canvas). */
+/** Params always owned by the sketch (canvas dimensions, scene lighting). Layer frame/image fields live on `SketchLayer` directly. */
 export const SKETCH_LEVEL_PARAM_KEYS = [
   'canvasWidth',
   'canvasHeight',

@@ -72,7 +72,14 @@ export function sampleToHex(imageData: PixelSampleBuffer, x: number, y: number):
 
 /**
  * Convert centered sketch coords (origin center, Y up) to sample-buffer coords (top-left, Y down).
- * `frame` is the layer box in sketch pixel space; the sample buffer is sized to frame.width × frame.height.
+ *
+ * Coordinate spaces:
+ * - Sketch/preview triangles use centered origin with Y up (`sketchX`, `sketchY`).
+ * - Layer frame and sample buffer use top-left origin with Y down (browser canvas).
+ * - `frame.x` / `frame.y` are the frame top-left corner in sketch pixel space (Y down).
+ *
+ * Conversion: absX = sketchX + sketchWidth/2; absY = sketchHeight/2 - sketchY;
+ * sampleX = absX - frame.x; sampleY = absY - frame.y.
  */
 export function sketchToSampleCoords(
   sketchX: number,

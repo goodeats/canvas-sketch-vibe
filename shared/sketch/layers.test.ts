@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getDefaultSketchParams } from './defaults.js';
 import { createDefaultLayerOverrides, resolveLayerParams } from './layerOverrides.js';
-import { createSketchLayer, normalizeSketchLayers, reorderSketchLayers, resolveVisibleLayers } from './layers.js';
+import { createSketchLayer, normalizeSketchLayers, reorderSketchLayers, resolveLayerPlacementFrame, resolveVisibleLayers } from './layers.js';
 import { paletteFromColors } from './palette.js';
 import { parsePersistedSketchDocument } from './schemas.js';
 
@@ -137,4 +137,48 @@ test('parsePersistedSketchDocument merges stroke and line defaults into saved la
     0
   );
   assert.equal(parsed.layers?.[0]?.params.triangleCount, 12);
+});
+
+test('createSketchLayer defaults to implicit full frame without serializing frame fields', () => {
+  const layer = createSketchLayer('Layer 1', 'triangleField');
+  const params = getDefaultSketchParams('triangleField');
+
+  assert.equal(layer.frameX, undefined);
+  assert.deepEqual(resolveLayerPlacementFrame(params, layer), {
+    x: 0,
+    y: 0,
+    width: params.canvasWidth,
+    height: params.canvasHeight
+  });
+});
+
+test('parsePersistedSketchDocument preserves layer frame and sourceImage fields', () => {
+  const params = getDefaultSketchParams('imageTriangleMosaic');
+  const layer = createSketchLayer('Poster', 'imageTriangleMosaic', {});
+  const layerWithImage = {
+    ...layer,
+    frameX: 25,
+    frameY: 25,
+    frameWidth: 50,
+    frameHeight: 50,
+    sourceImage: {
+      path: 'example-image-mosaic/poster.png',
+      width: 540,
+      height: 960
+    },
+    imageFit: 'cover' as const
+  };
+
+  const parsed = parsePersistedSketchDocument({
+    id: 'frame-layer-test',
+    name: 'Frame layer test',
+    type: 'imageTriangleMosaic',
+    params,
+    layers: [layerWithImage],
+    activeLayerId: layerWithImage.id
+  });
+
+  assert.equal(parsed.layers?.[0]?.frameX, 25);
+  assert.equal(parsed.layers?.[0]?.frameWidth, 50);
+  assert.equal(parsed.layers?.[0]?.sourceImage?.path, 'example-image-mosaic/poster.png');
 });

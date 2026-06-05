@@ -22,7 +22,7 @@ Update this table when a **phase** below is complete.
 | ----- | ----- |
 | 0 — Decisions | [x] |
 | 1 — Shared core (`pixel`, fit, sample) | [x] |
-| 2 — Layer frame schema + layout | [ ] |
+| 2 — Layer frame schema + layout | [x] |
 | 3 — Runtime wiring + example sketch | [~] |
 | 4 — Asset API | [ ] |
 | 5 — Inspector UI | [ ] |
@@ -164,7 +164,7 @@ Sketch
   - [x] `imageFit?: ImageFit` (default `cover` or `contain` — record in Open decisions)
   - [x] `imageHideInOutput?: boolean` (pppaaattt `hideOnDraw` inverse)
 - [x] **2.1.2** Zod schemas for layer + image fields in `schemas.ts`
-- [ ] **2.1.3** `normalizeSketchLayers` / `createSketchLayer` defaults (full frame, no image)
+- [x] **2.1.3** `normalizeSketchLayers` / `createSketchLayer` defaults (full frame, no image)
 - [x] **2.1.4** `parsePersistedSketchDocument` preserves new fields on load
 
 #### 2.2 Frame resolution
@@ -175,19 +175,19 @@ Sketch
 
 #### 2.3 Layout uses frame
 
-- [ ] **2.3.1** `layout.ts`: grid positions within layer frame (not full sketch unless 100%)
-- [ ] **2.3.2** `triangleGeneration.ts` / placement: scatter & bands respect frame bounds
-- [ ] **2.3.3** Document center-coordinate conversion in `imageSample.ts` comments
+- [x] **2.3.1** `layout.ts`: grid positions within layer frame (not full sketch unless 100%)
+- [x] **2.3.2** `triangleGeneration.ts` / placement: scatter & bands respect frame bounds
+- [x] **2.3.3** Document center-coordinate conversion in `imageSample.ts` comments
 
 #### 2.4 Layer overrides
 
-- [ ] **2.4.1** Add `frame` (or extend `layout`) group in `layerOverrides.ts` if frame is layer-scoped
-- [ ] **2.4.2** `layerOverrides.test.ts` for frame override path
+- [x] **2.4.1** Add `frame` (or extend `layout`) group in `layerOverrides.ts` if frame is layer-scoped
+- [x] **2.4.2** `layerOverrides.test.ts` for frame override path
 
 #### 2.5 Phase 2 gate
 
-- [ ] **2.5.1** `npm run typecheck` passes
-- [ ] **2.5.2** Existing layer tests still pass
+- [x] **2.5.1** `npm run typecheck` passes
+- [x] **2.5.2** Existing layer tests still pass
 
 ---
 
@@ -346,22 +346,25 @@ One committed example tracks image-sampling progress in the app. Update the **Ph
 
 | Item | Location |
 | ---- | -------- |
-| Sketch JSON | `sketches/examples/example-image-mosaic.json` |
+| Full-frame sketch | `sketches/examples/example-image-mosaic.json` |
+| Half-frame sketch (Phase 2) | `sketches/examples/example-image-mosaic-half-frame.json` |
 | Source image | `sketches/assets/example-image-mosaic/poster.png` |
-| Open in dev | `http://localhost:5173/#/sketches/example-image-mosaic` |
+| Open full frame | `http://localhost:5173/#/sketches/example-image-mosaic` |
+| Open half frame | `http://localhost:5173/#/sketches/example-image-mosaic-half-frame` |
 
 ### What to look for (by phase)
 
 | Phase | Example should show |
 | ----- | ------------------- |
 | **1** | JSON / JSON editor: `fillBasis: "pixel"`, layer `sourceImage`, `imageFit`, frame % fields |
+| **2** | Compare full vs half-frame examples: mosaic fills canvas vs centered 50% box with dark margins |
 | **3** | Focus preview: horizontal color bands from `poster.png` as a triangle grid mosaic (seeded) |
 | **4** | Replace asset via upload API; path updates in JSON |
 | **5** | Inspector: image row, fit select, frame controls, pixel basis — no hand-editing |
 | **6** | Grid precompute perf; stable in CI e2e |
 | **7** | Export PNG matches Focus preview; 50% frame crops sampling region |
 
-**Current demo (after this chunk):** Phase **3** — grid mosaic with pixel fill from `poster.png`; type `imageTriangleMosaic` in metadata popover; layer image fields visible in JSON editor only (inspector UI Phase 5).
+**Current demo (after this chunk):** Phase **2** — grid + pixel sampling respects layer frame; open **Example Image Mosaic (Half Frame)** to see triangles confined to the center 50% with empty margins around the mosaic.
 
 ---
 
