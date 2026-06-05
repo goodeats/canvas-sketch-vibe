@@ -1,0 +1,96 @@
+import type { FramePixels } from './frame.js';
+
+/** Minimal ImageData shape (avoids DOM lib in server typecheck). */
+export interface PixelSampleBuffer {
+  width: number;
+  height: number;
+  data: Uint8ClampedArray;
+}
+
+export interface SampleCoords {
+  x: number;
+  y: number;
+}
+
+export interface BuildSampleImageDataInput {
+  /** Offscreen 2D context sized to the layer frame (Phase 3 consumer draws the image here). */
+  ctx: {
+    canvas: { width: number; height: number };
+    getImageData(x: number, y: number, width: number, height: number): PixelSampleBuffer;
+  };
+}
+
+/** Clamp sample coordinates to valid ImageData indices (pppaaattt edge behavior). */
+export function clampSampleCoords(
+  x: number,
+  y: number,
+  width: number,
+  height: number
+): SampleCoords {
+  let clampedX = x;
+  let clampedY = y;
+
+  if (clampedX < 0) {
+    clampedX = 0;
+  }
+  if (clampedX >= width) {
+    clampedX = width - 1;
+  }
+  if (clampedY < 0) {
+    clampedY = 0;
+  }
+  if (clampedY >= height) {
+    clampedY = height - 1;
+  }
+
+  return { x: clampedX, y: clampedY };
+}
+
+/** Read RGBA at integer pixel coords from a buffer (caller must clamp first). */
+export function sampleImageDataAt(imageData: PixelSampleBuffer, x: number, y: number): Uint8ClampedArray {
+  const { width, data } = imageData;
+  const index = (y * width + x) * 4;
+  return data.subarray(index, index + 4);
+}
+
+function componentToHex(value: number): string {
+  const hex = value.toString(16);
+  return hex.length === 1 ? `0${hex}` : hex;
+}
+
+/** Convert RGB bytes to lowercase hex color (#rrggbb). */
+export function rgbToHex(r: number, g: number, b: number): string {
+  return `#${componentToHex(r)}${componentToHex(g)}${componentToHex(b)}`;
+}
+
+/** Sample a pixel from ImageData and return #rrggbb (edge-clamped). */
+export function sampleToHex(imageData: PixelSampleBuffer, x: number, y: number): string {
+  const { x: sx, y: sy } = clampSampleCoords(x, y, imageData.width, imageData.height);
+  const rgba = sampleImageDataAt(imageData, sx, sy);
+  return rgbToHex(rgba[0], rgba[1], rgba[2]);
+}
+
+/**
+ * Convert centered sketch coords (origin center, Y up) to sample-buffer coords (top-left, Y down).
+ * `frame` is the layer box in sketch pixel space; the sample buffer is sized to frame.width × frame.height.
+ */
+export function sketchToSampleCoords(
+  sketchX: number,
+  sketchY: number,
+  frame: FramePixels,
+  sketchWidth: number,
+  sketchHeight: number
+): SampleCoords {
+  const absX = sketchX + sketchWidth / 2;
+  const absY = sketchHeight / 2 - sketchY;
+  return {
+    x: absX - frame.x,
+    y: absY - frame.y
+  };
+}
+
+/** Snapshot the current offscreen frame buffer for per-triangle sampling (Phase 3). */
+export function buildSampleImageData({ ctx }: BuildSampleImageDataInput): PixelSampleBuffer {
+  const { width, height } = ctx.canvas;
+  return ctx.getImageData(0, 0, width, height);
+}

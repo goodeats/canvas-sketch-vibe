@@ -2,6 +2,11 @@ import { paletteColorsForRender } from './palette.js';
 import type { FillBasis, SketchParams } from './types.js';
 import type { RandomFn } from './random.js';
 
+export interface TriangleColorOptions {
+  /** Pre-sampled hex when fillBasis/strokeBasis is `pixel` (from offscreen ImageData). */
+  pixelHex?: string;
+}
+
 function randomHexColor(random: RandomFn): string {
   const value = Math.floor(random() * 0xffffff);
   return `#${value.toString(16).padStart(6, '0')}`;
@@ -20,9 +25,15 @@ function paletteIndex(index: number, length: number, reverse: boolean): number {
 export function resolveTriangleFillColor(
   index: number,
   params: SketchParams,
-  random: RandomFn = Math.random
+  random: RandomFn = Math.random,
+  options: TriangleColorOptions = {}
 ): string {
   const { fillBasis, fillColor } = params;
+
+  if (fillBasis === 'pixel') {
+    return options.pixelHex ?? fillColor;
+  }
+
   const palette = paletteColorsForRender(params, fillColor);
 
   if (palette.length === 0) {
@@ -53,6 +64,7 @@ export function isFillBasis(value: unknown): value is FillBasis {
     paletteSelected: true,
     paletteRandom: true,
     paletteLoop: true,
-    paletteLoopReverse: true
+    paletteLoopReverse: true,
+    pixel: true
   };
 }

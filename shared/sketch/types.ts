@@ -1,5 +1,5 @@
 import type { SketchExportSettings } from './export.js';
-import type { compassDirections, fillBases, layoutStyles, lineBases, lineFormats, placementModes, rotateBases, sizeBases, sizeFormats, sketchTypes, strokeBases } from './constants.js';
+import type { compassDirections, fillBases, imageFits, layoutStyles, lineBases, lineFormats, placementModes, rotateBases, sizeBases, sizeFormats, sketchTypes, strokeBases } from './constants.js';
 
 export type { SketchExportSettings } from './export.js';
 
@@ -7,6 +7,14 @@ export type PlacementMode = keyof typeof placementModes;
 export type LayoutStyle = keyof typeof layoutStyles;
 export type FillBasis = keyof typeof fillBases;
 export type StrokeBasis = keyof typeof strokeBases;
+export type ImageFit = keyof typeof imageFits;
+
+export interface SketchSourceImage {
+  path: string;
+  width: number;
+  height: number;
+  mimeType?: string;
+}
 export type SizeFormat = keyof typeof sizeFormats;
 export type LineFormat = keyof typeof lineFormats;
 export type SizeBasis = keyof typeof sizeBases;
@@ -95,6 +103,15 @@ export interface SketchLayer {
   params: Partial<SketchParams>;
   /** Per-group design rows when this layer overrides sketch defaults. */
   designRows?: SketchDesignRowsByGroup;
+  /** Layer-local box as percent of sketch canvas (default 0, 0, 100, 100). Phase 2+. */
+  frameX?: number;
+  frameY?: number;
+  frameWidth?: number;
+  frameHeight?: number;
+  sourceImage?: SketchSourceImage;
+  imageFit?: ImageFit;
+  /** When true, source image is omitted from final output (triangles only). */
+  imageHideInOutput?: boolean;
 }
 
 export interface ScriptTriangleSpec {

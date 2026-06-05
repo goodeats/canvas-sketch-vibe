@@ -13,6 +13,7 @@ export function createApp() {
 
   app.use(express.json());
   app.use('/api', sketchRoutes);
+  app.use('/sketches/assets', express.static(path.join(projectRoot, 'sketches', 'assets')));
 
   if (process.env.NODE_ENV === 'production') {
     app.use(express.static(distDir));

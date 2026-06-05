@@ -82,3 +82,17 @@ test('resolveTriangleFillColor random basis returns hex color', () => {
   const color = resolveTriangleFillColor(0, { ...baseParams, fillBasis: 'random' });
   assert.match(color, /^#[0-9a-f]{6}$/i);
 });
+
+test('resolveTriangleFillColor pixel basis uses sampled hex', () => {
+  assert.equal(
+    resolveTriangleFillColor(0, { ...baseParams, fillBasis: 'pixel' }, Math.random, { pixelHex: '#aabbcc' }),
+    '#aabbcc'
+  );
+});
+
+test('resolveTriangleFillColor pixel basis falls back to fillColor', () => {
+  assert.equal(
+    resolveTriangleFillColor(0, { ...baseParams, fillBasis: 'pixel' }),
+    '#abcdef'
+  );
+});

@@ -1,6 +1,7 @@
 import { paletteColorsForRender } from './palette.js';
 import type { SketchParams, StrokeBasis } from './types.js';
 import type { RandomFn } from './random.js';
+import type { TriangleColorOptions } from './fillColor.js';
 
 function randomHexColor(random: RandomFn): string {
   const value = Math.floor(random() * 0xffffff);
@@ -20,9 +21,15 @@ function paletteIndex(index: number, length: number, reverse: boolean): number {
 export function resolveTriangleStrokeColor(
   index: number,
   params: SketchParams,
-  random: RandomFn = Math.random
+  random: RandomFn = Math.random,
+  options: TriangleColorOptions = {}
 ): string {
   const { strokeBasis, strokeColor } = params;
+
+  if (strokeBasis === 'pixel') {
+    return options.pixelHex ?? strokeColor;
+  }
+
   const palette = paletteColorsForRender(params, strokeColor);
 
   if (palette.length === 0) {
@@ -53,6 +60,7 @@ export function isStrokeBasis(value: unknown): value is StrokeBasis {
     paletteSelected: true,
     paletteRandom: true,
     paletteLoop: true,
-    paletteLoopReverse: true
+    paletteLoopReverse: true,
+    pixel: true
   };
 }

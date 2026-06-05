@@ -196,6 +196,49 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
     };
   }
 
+  if (type === 'imageTriangleMosaic') {
+    return {
+      ...DEFAULT_CANVAS_DIMENSIONS,
+      triangleCount: 432,
+      layoutStyle: 'grid',
+      layoutRows: 24,
+      layoutColumns: 18,
+      sizeMin: 1.8,
+      sizeMax: 2.2,
+      sizeFormat: DEFAULT_SIZE_FORMAT,
+      sizeBasis: DEFAULT_SIZE_BASIS,
+      spread: 1,
+      depthMin: 0,
+      depthMax: 0,
+      rotationRange: 360,
+      tiltRange: 0,
+      rotateBasis: 'visibleLoop',
+      rotationValue: 0,
+      rotations: [0, 60, 120, 180, 240, 300],
+      opacityMin: 1,
+      opacityMax: 1,
+      ambientLight: 1,
+      keyLightIntensity: 0.6,
+      fillLightIntensity: 0.4,
+      driftSpeed: 0,
+      palette: normalizePalette(['#ffffff'], []),
+      fillBasis: 'pixel',
+      strokeBasis: 'defined',
+      strokeColor: '#0f172a',
+      lineWidth: 0.15,
+      lineFormat: DEFAULT_LINE_FORMAT,
+      lineBasis: DEFAULT_LINE_BASIS,
+      backgroundTop: '#1e1e1e',
+      backgroundBottom: '#1e1e1e',
+      accentColor: '#ffffff',
+      fillColor: '#888888',
+      fogNear: 700,
+      fogFar: 1400,
+      placementMode: 'scatter',
+      bandCount: 1
+    };
+  }
+
   return {
     ...DEFAULT_CANVAS_DIMENSIONS,
     triangleCount: 88,

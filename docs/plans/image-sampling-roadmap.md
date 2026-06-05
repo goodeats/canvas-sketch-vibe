@@ -14,16 +14,16 @@ Multi-agent plan for **image-driven triangle colors** (pixel fill/stroke) in can
 | Multi-layer params, overrides, design rows, seeded preview | **Done** |
 | Equilateral geometry + 2D export (`canvas2dExport`) | **Done** |
 | Fill/stroke basis (palette, defined, random — no `pixel`) | **Done** |
-| Layer-local frame, image assets, fit modes, pixel sampling | **Not started** |
+| Layer-local frame, image assets, fit modes, pixel sampling | **In progress** (Phase 3 demo + living example) |
 
 Update this table when a **phase** below is complete.
 
 | Phase | Done? |
 | ----- | ----- |
-| 0 — Decisions | [ ] |
-| 1 — Shared core (`pixel`, fit, sample) | [ ] |
+| 0 — Decisions | [x] |
+| 1 — Shared core (`pixel`, fit, sample) | [x] |
 | 2 — Layer frame schema + layout | [ ] |
-| 3 — Runtime wiring + example sketch | [ ] |
+| 3 — Runtime wiring + example sketch | [~] |
 | 4 — Asset API | [ ] |
 | 5 — Inspector UI | [ ] |
 | 6 — Optimization + docs | [ ] |
@@ -100,12 +100,12 @@ Sketch
 
 ### Phase 0 — Decisions (do first)
 
-- [ ] **0.1** Record choices in [Open decisions](#open-decisions) (check when resolved):
-  - [ ] New sketch type `imageTriangleMosaic` vs reuse `triangleField` only
-  - [ ] Frame on `SketchLayer` top-level vs `params.frame*`
-  - [ ] `sourceImage` shape: `{ path, width, height }` (no data URLs in git)
-  - [ ] Missing image + `pixel` basis: block vs fallback
-  - [ ] Phase 4 API before Phase 5 UI vs manual asset drop first
+- [x] **0.1** Record choices in [Open decisions](#open-decisions) (check when resolved):
+  - [x] New sketch type `imageTriangleMosaic` vs reuse `triangleField` only
+  - [x] Frame on `SketchLayer` top-level vs `params.frame*`
+  - [x] `sourceImage` shape: `{ path, width, height }` (no data URLs in git)
+  - [x] Missing image + `pixel` basis: block vs fallback
+  - [x] Phase 4 API before Phase 5 UI vs manual asset drop first
 
 ---
 
@@ -113,44 +113,44 @@ Sketch
 
 #### 1.1 Types & constants
 
-- [ ] **1.1.1** Add `ImageFit` type + `imageFits` labels in `shared/sketch/constants.ts`
-- [ ] **1.1.2** Add `pixel` to `fillBases` and `strokeBases`
-- [ ] **1.1.3** Extend `FillBasis` / `StrokeBasis` in `types.ts`
-- [ ] **1.1.4** Update `schemas.ts` (`fillBasisSchema`, `strokeBasisSchema`)
-- [ ] **1.1.5** Update `utils.ts` merge defaults for legacy sketches (no `pixel` unless set)
+- [x] **1.1.1** Add `ImageFit` type + `imageFits` labels in `shared/sketch/constants.ts`
+- [x] **1.1.2** Add `pixel` to `fillBases` and `strokeBases`
+- [x] **1.1.3** Extend `FillBasis` / `StrokeBasis` in `types.ts`
+- [x] **1.1.4** Update `schemas.ts` (`fillBasisSchema`, `strokeBasisSchema`)
+- [x] **1.1.5** Update `utils.ts` merge defaults for legacy sketches (no `pixel` unless set)
 
 #### 1.2 Image fit (pure math)
 
-- [ ] **1.2.1** Create `shared/sketch/imageFit.ts`
-  - [ ] `resolveImageDrawRect({ boxWidth, boxHeight, imageWidth, imageHeight, fit })`
-  - [ ] Implement `fill`
-  - [ ] Implement `contain`
-  - [ ] Implement `cover`
-  - [ ] Implement `none`
-  - [ ] Implement `scale-down`
-- [ ] **1.2.2** Add `shared/sketch/imageFit.test.ts` (known aspect ratios → rect)
+- [x] **1.2.1** Create `shared/sketch/imageFit.ts`
+  - [x] `resolveImageDrawRect({ boxWidth, boxHeight, imageWidth, imageHeight, fit })`
+  - [x] Implement `fill`
+  - [x] Implement `contain`
+  - [x] Implement `cover`
+  - [x] Implement `none`
+  - [x] Implement `scale-down`
+- [x] **1.2.2** Add `shared/sketch/imageFit.test.ts` (known aspect ratios → rect)
 
 #### 1.3 Color resolution
 
-- [ ] **1.3.1** `fillColor.ts`: `case 'pixel'` using optional `pixelHex` (+ documented fallback)
-- [ ] **1.3.2** `strokeColor.ts`: `case 'pixel'` using optional `pixelHex`
-- [ ] **1.3.3** Export helpers if needed from `shared/sketch/index`
-- [ ] **1.3.4** `fillColor.test.ts` / `strokeColor.test.ts` cases for `pixel`
-- [ ] **1.3.5** `designFieldVisibility.ts`: fields when `fillBasis === 'pixel'` / stroke
+- [x] **1.3.1** `fillColor.ts`: `case 'pixel'` using optional `pixelHex` (+ documented fallback)
+- [x] **1.3.2** `strokeColor.ts`: `case 'pixel'` using optional `pixelHex`
+- [x] **1.3.3** Export helpers if needed from `shared/sketch/index`
+- [x] **1.3.4** `fillColor.test.ts` / `strokeColor.test.ts` cases for `pixel`
+- [x] **1.3.5** `designFieldVisibility.ts`: fields when `fillBasis === 'pixel'` / stroke
 
 #### 1.4 Sampling primitives
 
-- [ ] **1.4.1** Create `shared/sketch/imageSample.ts`
-  - [ ] `sketchToSampleCoords` / `sampleToHex` (document Y-flip vs centered sketch)
-  - [ ] `sampleImageDataAt(imageData, x, y)` with edge clamp (pppaaattt adjust-pixel behavior)
-  - [ ] `buildSampleImageData` helper signature for offscreen draw (consumer in Phase 3)
-- [ ] **1.4.2** Create `shared/sketch/frame.ts` with `resolveFullSketchFrame()` stub (100% box) until Phase 2 lands
-- [ ] **1.4.3** Add `shared/sketch/imageSample.test.ts` (solid-color fixture buffer)
+- [x] **1.4.1** Create `shared/sketch/imageSample.ts`
+  - [x] `sketchToSampleCoords` / `sampleToHex` (document Y-flip vs centered sketch)
+  - [x] `sampleImageDataAt(imageData, x, y)` with edge clamp (pppaaattt adjust-pixel behavior)
+  - [x] `buildSampleImageData` helper signature for offscreen draw (consumer in Phase 3)
+- [x] **1.4.2** Create `shared/sketch/frame.ts` with `resolveFullSketchFrame()` stub (100% box) until Phase 2 lands
+- [x] **1.4.3** Add `shared/sketch/imageSample.test.ts` (solid-color fixture buffer)
 
 #### 1.5 Phase 1 gate
 
-- [ ] **1.5.1** `npm run typecheck` passes
-- [ ] **1.5.2** Run new shared tests (`node --test` on added `*.test.ts` files)
+- [x] **1.5.1** `npm run typecheck` passes
+- [x] **1.5.2** Run new shared tests (`node --test` on added `*.test.ts` files)
 
 ---
 
@@ -158,20 +158,20 @@ Sketch
 
 #### 2.1 Schema & persistence
 
-- [ ] **2.1.1** Extend `SketchLayer` in `types.ts`:
-  - [ ] `frameX`, `frameY`, `frameWidth`, `frameHeight` (percent of sketch; default 0, 0, 100, 100)
-  - [ ] `sourceImage?: { path: string; width: number; height: number; mimeType?: string }`
-  - [ ] `imageFit?: ImageFit` (default `cover` or `contain` — record in Open decisions)
-  - [ ] `imageHideInOutput?: boolean` (pppaaattt `hideOnDraw` inverse)
-- [ ] **2.1.2** Zod schemas for layer + image fields in `schemas.ts`
+- [x] **2.1.1** Extend `SketchLayer` in `types.ts`:
+  - [x] `frameX`, `frameY`, `frameWidth`, `frameHeight` (percent of sketch; default 0, 0, 100, 100)
+  - [x] `sourceImage?: { path: string; width: number; height: number; mimeType?: string }`
+  - [x] `imageFit?: ImageFit` (default `cover` or `contain` — record in Open decisions)
+  - [x] `imageHideInOutput?: boolean` (pppaaattt `hideOnDraw` inverse)
+- [x] **2.1.2** Zod schemas for layer + image fields in `schemas.ts`
 - [ ] **2.1.3** `normalizeSketchLayers` / `createSketchLayer` defaults (full frame, no image)
-- [ ] **2.1.4** `parsePersistedSketchDocument` preserves new fields on load
+- [x] **2.1.4** `parsePersistedSketchDocument` preserves new fields on load
 
 #### 2.2 Frame resolution
 
-- [ ] **2.2.1** Implement `resolveLayerFramePixels(sketch, layer)` in `frame.ts`
-- [ ] **2.2.2** Replace full-frame stub from Phase 1.4.2
-- [ ] **2.2.3** Add `frame.test.ts` (percent → pixel rect for 1080×1920 sketch)
+- [x] **2.2.1** Implement `resolveLayerFramePixels(sketch, layer)` in `frame.ts`
+- [x] **2.2.2** Replace full-frame stub from Phase 1.4.2
+- [x] **2.2.3** Add `frame.test.ts` (percent → pixel rect for 1080×1920 sketch)
 
 #### 2.3 Layout uses frame
 
@@ -195,27 +195,27 @@ Sketch
 
 #### 3.1 Image loading
 
-- [ ] **3.1.1** `loadSketchImage(src)` in `src/features/preview/runtime/` with in-memory cache
-- [ ] **3.1.2** Resolve public URL from `sourceImage.path` (temporary: relative to sketch id until Phase 4 API)
+- [x] **3.1.1** `loadSketchImage(src)` in `src/features/preview/runtime/` with in-memory cache
+- [x] **3.1.2** Resolve public URL from `sourceImage.path` (temporary: relative to sketch id until Phase 4 API)
 
 #### 3.2 Sample pass in generation
 
-- [ ] **3.2.1** `resolveTriangleSpecs.ts`: detect layer needs sampling (`pixel` fill/stroke + `sourceImage`)
-- [ ] **3.2.2** Per layer: offscreen canvas sized to **layer frame pixels**
-- [ ] **3.2.3** `drawImage` with `resolveImageDrawRect` inside frame
-- [ ] **3.2.4** For each triangle: position → `pixelHex` → `buildGeneratedTriangle` / color resolvers
-- [ ] **3.2.5** Layers without image unchanged (regression check)
+- [x] **3.2.1** `resolveTriangleSpecs.ts`: detect layer needs sampling (`pixel` fill/stroke + `sourceImage`)
+- [x] **3.2.2** Per layer: offscreen canvas sized to **layer frame pixels**
+- [x] **3.2.3** `drawImage` with `resolveImageDrawRect` inside frame
+- [x] **3.2.4** For each triangle: position → `pixelHex` → `buildGeneratedTriangle` / color resolvers
+- [x] **3.2.5** Layers without image unchanged (regression check)
 
 #### 3.3 Sketch type & defaults
 
-- [ ] **3.3.1** Add `imageTriangleMosaic` to `sketchTypes` **or** document `triangleField` + grid + `pixel` only
-- [ ] **3.3.2** `getDefaultSketchParams` / `buildSketchDraft` preset for mosaic demo
-- [ ] **3.3.3** `constants.ts` labels/descriptions
+- [x] **3.3.1** Add `imageTriangleMosaic` to `sketchTypes` **or** document `triangleField` + grid + `pixel` only
+- [x] **3.3.2** `getDefaultSketchParams` / `buildSketchDraft` preset for mosaic demo
+- [x] **3.3.3** `constants.ts` labels/descriptions
 
 #### 3.4 Example content
 
-- [ ] **3.4.1** Add committed asset under `sketches/assets/...`
-- [ ] **3.4.2** Add `sketches/example-image-mosaic.json` (grid, pixel fill, layer frame 100%)
+- [x] **3.4.1** Add committed asset under `sketches/assets/...`
+- [x] **3.4.2** Add `sketches/examples/example-image-mosaic.json` (grid, pixel fill, layer frame 100%)
 - [ ] **3.4.3** Manual: Focus preview shows recognizable mosaic
 
 #### 3.5 Tests
@@ -234,7 +234,7 @@ Sketch
 
 #### 4.1 Conventions
 
-- [ ] **4.1.1** Document path pattern in this file: `sketches/assets/{sketchId}/{filename}`
+- [x] **4.1.1** Document path pattern in this file: `sketches/assets/{sketchId}/{filename}`
 - [ ] **4.1.2** `.gitignore` rules if needed (ignore user uploads vs commit examples)
 
 #### 4.2 Server
@@ -340,15 +340,40 @@ Sketch
 
 ---
 
+## Living example sketch
+
+One committed example tracks image-sampling progress in the app. Update the **Phase demo** column below whenever the example gains new behavior.
+
+| Item | Location |
+| ---- | -------- |
+| Sketch JSON | `sketches/examples/example-image-mosaic.json` |
+| Source image | `sketches/assets/example-image-mosaic/poster.png` |
+| Open in dev | `http://localhost:5173/#/sketches/example-image-mosaic` |
+
+### What to look for (by phase)
+
+| Phase | Example should show |
+| ----- | ------------------- |
+| **1** | JSON / JSON editor: `fillBasis: "pixel"`, layer `sourceImage`, `imageFit`, frame % fields |
+| **3** | Focus preview: horizontal color bands from `poster.png` as a triangle grid mosaic (seeded) |
+| **4** | Replace asset via upload API; path updates in JSON |
+| **5** | Inspector: image row, fit select, frame controls, pixel basis — no hand-editing |
+| **6** | Grid precompute perf; stable in CI e2e |
+| **7** | Export PNG matches Focus preview; 50% frame crops sampling region |
+
+**Current demo (after this chunk):** Phase **3** — grid mosaic with pixel fill from `poster.png`; type `imageTriangleMosaic` in metadata popover; layer image fields visible in JSON editor only (inspector UI Phase 5).
+
+---
+
 ## Open decisions
 
 | # | Question | Recommendation | Choice (fill in) |
 | - | -------- | -------------- | ---------------- |
-| D1 | New type `imageTriangleMosaic`? | Yes | [ ] |
-| D2 | Frame on `SketchLayer` vs `params`? | Top-level `SketchLayer` | [ ] |
-| D3 | `sourceImage` shape | `{ path, width, height }` | [ ] |
-| D4 | `pixel` without image | UI error, block save | [ ] |
-| D5 | API before upload UI | API first | [ ] |
-| D6 | Default `imageFit` | `cover` | [ ] |
+| D1 | New type `imageTriangleMosaic`? | Yes | Yes — new `imageTriangleMosaic` sketch type (Phase 3) |
+| D2 | Frame on `SketchLayer` vs `params`? | Top-level `SketchLayer` | Top-level `SketchLayer` fields |
+| D3 | `sourceImage` shape | `{ path, width, height }` | `{ path, width, height, mimeType? }` |
+| D4 | `pixel` without image | UI error, block save | UI error + block save; resolver falls back to `fillColor`/`strokeColor` only in tests |
+| D5 | API before upload UI | API first | API first (Phase 4 before upload UI) |
+| D6 | Default `imageFit` | `cover` | `cover` |
 
 When resolved, check **0.1** sub-items and note choice in the **Choice** column.

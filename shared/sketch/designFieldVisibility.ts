@@ -9,7 +9,7 @@ export interface FillFieldVisibility {
 export function visibleFillFields(params: Pick<SketchParams, 'fillBasis'>): FillFieldVisibility {
   return {
     definedColor: params.fillBasis === 'defined',
-    opacityRange: true
+    opacityRange: params.fillBasis !== 'pixel'
   };
 }
 

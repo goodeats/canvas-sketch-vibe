@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import type { SketchDocument } from '@shared/sketch';
+import type { ScriptTriangleSpec, SketchDocument } from '@shared/sketch';
 import { resolveSketch } from '../model/resolveSketch';
+import { resolveTriangleSpecsAsync } from '../runtime/resolveTriangleSpecs';
 import { mountSketch } from '../runtime/triangleScene';
 
 const PREVIEW_DEBOUNCE_MS = 200;
@@ -18,6 +19,8 @@ export function SketchCanvas({ sketch, debounceMs = PREVIEW_DEBOUNCE_MS }: Sketc
   const mountGenerationRef = useRef(0);
   const sketchIdRef = useRef(sketch.id);
   const sketchSnapshot = useMemo(() => JSON.stringify(sketch), [sketch]);
+  const [resolvedTriangles, setResolvedTriangles] = useState<ScriptTriangleSpec[] | null>(null);
+  const [triangleError, setTriangleError] = useState<string | null>(null);
   const resolution = useMemo(() => {
     try {
       return {
@@ -33,12 +36,39 @@ export function SketchCanvas({ sketch, debounceMs = PREVIEW_DEBOUNCE_MS }: Sketc
   }, [sketch, sketchSnapshot]);
 
   useEffect(() => {
+    let cancelled = false;
+
+    setResolvedTriangles(null);
+    setTriangleError(null);
+
+    if (resolution.error) {
+      return undefined;
+    }
+
+    void resolveTriangleSpecsAsync(resolution.sketch)
+      .then((triangles) => {
+        if (!cancelled) {
+          setResolvedTriangles(triangles);
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setTriangleError(error instanceof Error ? error.message : 'Preview failed to load triangles.');
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [resolution.error, resolution.sketch, sketchSnapshot]);
+
+  useEffect(() => {
     const disposeMountedSketch = () => {
       cleanupRef.current?.();
       cleanupRef.current = undefined;
     };
 
-    if (!frameRef.current || resolution.error) {
+    if (!frameRef.current || resolution.error || triangleError || !resolvedTriangles) {
       disposeMountedSketch();
       return undefined;
     }
@@ -55,7 +85,7 @@ export function SketchCanvas({ sketch, debounceMs = PREVIEW_DEBOUNCE_MS }: Sketc
         return;
       }
 
-      cleanupRef.current = mountSketch(frameRef.current, resolution.sketch);
+      cleanupRef.current = mountSketch(frameRef.current, resolution.sketch, resolvedTriangles);
     }, delay);
 
     return () => {
@@ -64,7 +94,7 @@ export function SketchCanvas({ sketch, debounceMs = PREVIEW_DEBOUNCE_MS }: Sketc
         disposeMountedSketch();
       }
     };
-  }, [debounceMs, resolution.error, resolution.sketch, sketch, sketchSnapshot]);
+  }, [debounceMs, resolution.error, resolution.sketch, resolvedTriangles, sketch, sketchSnapshot, triangleError]);
 
   useEffect(() => () => {
     cleanupRef.current?.();
@@ -92,9 +122,9 @@ export function SketchCanvas({ sketch, debounceMs = PREVIEW_DEBOUNCE_MS }: Sketc
           ...backgroundStyle
         }}
       >
-        {resolution.error ? (
+        {resolution.error || triangleError ? (
           <div className="absolute inset-x-4 bottom-4 rounded-xl border border-destructive/40 bg-background/90 px-4 py-3 text-sm text-destructive shadow-lg">
-            {resolution.error}
+            {resolution.error ?? triangleError}
           </div>
         ) : null}
       </div>

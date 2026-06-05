@@ -26,7 +26,8 @@ export const fillBases = {
   paletteSelected: 'Palette first',
   paletteRandom: 'Palette random',
   paletteLoop: 'Palette loop',
-  paletteLoopReverse: 'Palette loop reverse'
+  paletteLoopReverse: 'Palette loop reverse',
+  pixel: 'Sampled pixel'
 } as const;
 
 /** How each triangle resolves its stroke color (ported from pppaaattt stroke basis). */
@@ -36,7 +37,17 @@ export const strokeBases = {
   paletteSelected: 'Palette first',
   paletteRandom: 'Palette random',
   paletteLoop: 'Palette loop',
-  paletteLoopReverse: 'Palette loop reverse'
+  paletteLoopReverse: 'Palette loop reverse',
+  pixel: 'Sampled pixel'
+} as const;
+
+/** CSS object-fit modes for drawing a source image inside a layer frame box. */
+export const imageFits = {
+  fill: 'Fill',
+  contain: 'Contain',
+  cover: 'Cover',
+  none: 'None',
+  'scale-down': 'Scale down'
 } as const;
 
 export const sizeFormats = {
@@ -115,5 +126,12 @@ export const sketchTypes = {
     label: 'Bands Triangle Field',
     description: 'Triangles align into soft horizontal bands for a more graphic layout.',
     layered: false
+  },
+  imageTriangleMosaic: {
+    label: 'Image Triangle Mosaic',
+    description: 'Grid of equilateral triangles filled from a source image (pixel sampling).',
+    layered: false
   }
 } as const;
+
+export const DEFAULT_IMAGE_FIT = 'cover' as const;

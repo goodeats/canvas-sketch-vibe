@@ -9,7 +9,7 @@ import {
   type SketchExportSettings
 } from '@shared/sketch';
 import type { ScriptTriangleSpec } from '@shared/sketch';
-import { resolveTriangleSpecs } from '../runtime/resolveTriangleSpecs';
+import { resolveTriangleSpecsAsync } from '../runtime/resolveTriangleSpecs';
 import { resolveTriangleSize } from '../runtime/triangleGeneration';
 
 interface ExportTransform {
@@ -103,15 +103,15 @@ function paintBackground(
   context.fillRect(-width / 2, -height / 2, width, height);
 }
 
-export function renderSketchToCanvas(
+export async function renderSketchToCanvas(
   sketch: SketchDocument,
   exportSettings?: Partial<SketchExportSettings>
-): HTMLCanvasElement {
+): Promise<HTMLCanvasElement> {
   const settings = mergeExportSettings(sketch.export ?? exportSettings);
   const { canvasWidth, canvasHeight, backgroundTop, backgroundBottom } = sketch.params;
   const size = resolveExportPixelSize(settings, canvasWidth, canvasHeight);
   const transform = resolveExportTransform(size, canvasWidth, canvasHeight);
-  const triangles = resolveTriangleSpecs(sketch);
+  const triangles = await resolveTriangleSpecsAsync(sketch);
 
   const canvas = document.createElement('canvas');
   canvas.width = size.pixelWidth;
@@ -135,12 +135,12 @@ export function renderSketchToCanvas(
   return canvas;
 }
 
-export function exportSketchBlob(
+export async function exportSketchBlob(
   sketch: SketchDocument,
   exportSettings?: Partial<SketchExportSettings>
 ): Promise<Blob> {
   const settings = mergeExportSettings(sketch.export ?? exportSettings);
-  const canvas = renderSketchToCanvas(sketch, settings);
+  const canvas = await renderSketchToCanvas(sketch, settings);
 
   return new Promise((resolve, reject) => {
     canvas.toBlob(

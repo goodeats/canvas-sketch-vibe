@@ -5,21 +5,48 @@ import {
   resolveTriangleCount,
   resolveTriangleSeed,
   resolveVisibleLayers,
-  sketchTypes
+  sketchTypes,
+  type PixelSampleBuffer,
+  type ScriptTriangleSpec,
+  type SketchDocument,
+  type SketchParams
 } from '@shared/sketch';
-import type { ScriptTriangleSpec, SketchDocument } from '@shared/sketch';
 import { resolveSketch } from '../model/resolveSketch';
+import {
+  applyPixelColorsToTriangle,
+  layerNeedsPixelSampling,
+  loadSampleBuffersForSketch
+} from './layerImageSample';
 import { buildGeneratedTriangle, randomRange } from './triangleGeneration';
 
-export function resolveTriangleSpecs(sketch: SketchDocument): ScriptTriangleSpec[] {
-  const resolved = resolveSketch(sketch);
-  const { sketch: resolvedSketch, triangles } = resolved;
+function buildDrawParams(
+  resolvedSketch: SketchDocument,
+  layerParams: SketchParams,
+  canvasWidth: number,
+  canvasHeight: number
+): SketchParams {
+  return {
+    ...layerParams,
+    canvasWidth,
+    canvasHeight,
+    backgroundTop: resolvedSketch.params.backgroundTop,
+    backgroundBottom: resolvedSketch.params.backgroundBottom,
+    accentColor: resolvedSketch.params.accentColor,
+    fillColor: resolvedSketch.params.fillColor,
+    ambientLight: resolvedSketch.params.ambientLight,
+    keyLightIntensity: resolvedSketch.params.keyLightIntensity,
+    fillLightIntensity: resolvedSketch.params.fillLightIntensity,
+    fogNear: resolvedSketch.params.fogNear,
+    fogFar: resolvedSketch.params.fogFar,
+    driftSpeed: resolvedSketch.params.driftSpeed
+  };
+}
+
+function generateTriangles(
+  resolvedSketch: SketchDocument,
+  sampleBuffers: Map<string, PixelSampleBuffer>
+): ScriptTriangleSpec[] {
   const { canvasWidth, canvasHeight } = resolvedSketch.params;
-
-  if (triangles) {
-    return triangles;
-  }
-
   const layers = resolveVisibleLayers(resolvedSketch);
   let triangleIndex = 0;
 
@@ -30,22 +57,8 @@ export function resolveTriangleSpecs(sketch: SketchDocument): ScriptTriangleSpec
       layer,
       resolvedSketch.designRows
     );
-
-    const drawParams = {
-      ...layerParams,
-      canvasWidth,
-      canvasHeight,
-      backgroundTop: resolvedSketch.params.backgroundTop,
-      backgroundBottom: resolvedSketch.params.backgroundBottom,
-      accentColor: resolvedSketch.params.accentColor,
-      fillColor: resolvedSketch.params.fillColor,
-      ambientLight: resolvedSketch.params.ambientLight,
-      keyLightIntensity: resolvedSketch.params.keyLightIntensity,
-      fillLightIntensity: resolvedSketch.params.fillLightIntensity,
-      fogNear: resolvedSketch.params.fogNear,
-      fogFar: resolvedSketch.params.fogFar,
-      driftSpeed: resolvedSketch.params.driftSpeed
-    };
+    const drawParams = buildDrawParams(resolvedSketch, layerParams, canvasWidth, canvasHeight);
+    const sampleBuffer = sampleBuffers.get(layer.id);
 
     return Array.from({ length: resolveTriangleCount(drawParams) }, () => {
       const random = createSeededRandom(
@@ -59,8 +72,52 @@ export function resolveTriangleSpecs(sketch: SketchDocument): ScriptTriangleSpec
       const baseSize = randomRange(sizeMinPx, sizeMaxPx, random) * depthScale;
       const size = baseSize * randomRange(0.75, 1.35, random);
       const triangle = buildGeneratedTriangle(size, triangleIndex, drawParams, random);
+
+      if (layerNeedsPixelSampling(layer, drawParams)) {
+        applyPixelColorsToTriangle(
+          triangle,
+          drawParams,
+          layer,
+          triangleIndex,
+          sampleBuffer,
+          random
+        );
+      }
+
       triangleIndex += 1;
       return triangle;
     });
   });
+}
+
+export function resolveTriangleSpecs(sketch: SketchDocument): ScriptTriangleSpec[] {
+  const resolved = resolveSketch(sketch);
+  if (resolved.triangles) {
+    return resolved.triangles;
+  }
+
+  return generateTriangles(resolved.sketch, new Map());
+}
+
+export async function resolveTriangleSpecsAsync(sketch: SketchDocument): Promise<ScriptTriangleSpec[]> {
+  const resolved = resolveSketch(sketch);
+  if (resolved.triangles) {
+    return resolved.triangles;
+  }
+
+  const layers = resolveVisibleLayers(resolved.sketch);
+  const layerParamsById = new Map(
+    layers.map((layer) => [
+      layer.id,
+      resolveLayerParams(
+        resolved.sketch.type,
+        resolved.sketch.params,
+        layer,
+        resolved.sketch.designRows
+      )
+    ])
+  );
+
+  const sampleBuffers = await loadSampleBuffersForSketch(resolved.sketch, layerParamsById);
+  return generateTriangles(resolved.sketch, sampleBuffers);
 }

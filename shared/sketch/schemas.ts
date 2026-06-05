@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { fillBases, layoutStyles, lineBases, lineFormats, placementModes, rotateBases, sizeBases, sizeFormats, sketchTypes, strokeBases } from './constants.js';
+import { fillBases, imageFits, layoutStyles, lineBases, lineFormats, placementModes, rotateBases, sizeBases, sizeFormats, sketchTypes, strokeBases } from './constants.js';
 import { buildDefaultScript } from './defaults.js';
 import { mergeExportSettings } from './export.js';
 import { normalizeSketchLayers } from './layers.js';
@@ -20,7 +20,9 @@ import type {
   SketchScriptResult,
   SketchType,
   UpdateSketchInput,
-  LayerOverrides
+  LayerOverrides,
+  ImageFit,
+  SketchSourceImage
 } from './types.js';
 
 const placementModeValues = Object.keys(placementModes) as [SketchParams['placementMode'], ...SketchParams['placementMode'][]];
@@ -38,6 +40,7 @@ const compassDirectionValues = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as [
 ];
 const sketchTypeValues = Object.keys(sketchTypes) as [SketchType, ...SketchType[]];
 const sketchEditorModeValues = ['form', 'script', 'json'] as [SketchEditorMode, ...SketchEditorMode[]];
+const imageFitValues = Object.keys(imageFits) as [ImageFit, ...ImageFit[]];
 
 const colorSchema = z
   .string()
@@ -66,6 +69,24 @@ export const compassDirectionSchema = z.enum(compassDirectionValues);
 export const rotationEntrySchema = z.union([finiteNumberSchema, compassDirectionSchema]);
 export const sketchTypeSchema = z.enum(sketchTypeValues);
 export const sketchEditorModeSchema = z.enum(sketchEditorModeValues);
+export const imageFitSchema = z.enum(imageFitValues);
+
+export const sketchSourceImageSchema = z.object({
+  path: z.string().trim().min(1),
+  width: positiveNumberSchema,
+  height: positiveNumberSchema,
+  mimeType: z.string().trim().min(1).optional()
+}) satisfies z.ZodType<SketchSourceImage>;
+
+const layerFrameSchema = {
+  frameX: finiteNumberSchema.min(0).max(100).optional(),
+  frameY: finiteNumberSchema.min(0).max(100).optional(),
+  frameWidth: finiteNumberSchema.min(0).max(100).optional(),
+  frameHeight: finiteNumberSchema.min(0).max(100).optional(),
+  sourceImage: sketchSourceImageSchema.optional(),
+  imageFit: imageFitSchema.optional(),
+  imageHideInOutput: z.boolean().optional()
+} as const;
 
 const canvasDimensionSchema = z.coerce.number().int().min(100).max(10000);
 
@@ -167,7 +188,8 @@ export const sketchLayerSchema = z.object({
   visible: z.boolean(),
   overrides: layerOverridesSchema.optional(),
   params: partialSketchParamsSchema,
-  designRows: sketchDesignRowsByGroupSchema.optional()
+  designRows: sketchDesignRowsByGroupSchema.optional(),
+  ...layerFrameSchema
 }) satisfies z.ZodType<SketchLayer>;
 
 export const scriptTriangleSpecSchema = z.object({
@@ -259,7 +281,8 @@ const persistedSketchLayerSchema = z.object({
   visible: z.boolean(),
   overrides: layerOverridesSchema.optional(),
   params: partialSketchParamsSchema,
-  designRows: sketchDesignRowsByGroupSchema.optional()
+  designRows: sketchDesignRowsByGroupSchema.optional(),
+  ...layerFrameSchema
 });
 
 const persistedSketchFileSchema = z.object({

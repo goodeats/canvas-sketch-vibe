@@ -20,6 +20,10 @@ describe('designFieldVisibility', () => {
       definedColor: false,
       opacityRange: true
     });
+    assert.deepEqual(visibleFillFields({ fillBasis: 'pixel' }), {
+      definedColor: false,
+      opacityRange: false
+    });
   });
 
   it('resolves stroke field visibility from basis', () => {

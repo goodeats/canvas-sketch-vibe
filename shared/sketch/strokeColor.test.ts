@@ -57,3 +57,17 @@ test('resolveTriangleStrokeColor uses defined strokeColor', () => {
     '#111111'
   );
 });
+
+test('resolveTriangleStrokeColor pixel basis uses sampled hex', () => {
+  assert.equal(
+    resolveTriangleStrokeColor(0, { ...baseParams, strokeBasis: 'pixel' }, Math.random, { pixelHex: '#112233' }),
+    '#112233'
+  );
+});
+
+test('resolveTriangleStrokeColor pixel basis falls back to strokeColor', () => {
+  assert.equal(
+    resolveTriangleStrokeColor(0, { ...baseParams, strokeBasis: 'pixel' }),
+    '#111111'
+  );
+});

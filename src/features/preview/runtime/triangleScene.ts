@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { resolvePrimaryPaletteColor, resolveSketchColorForMaterial, sketchTypes } from '@shared/sketch';
-import type { SketchDocument } from '@shared/sketch';
+import type { SketchDocument, ScriptTriangleSpec } from '@shared/sketch';
 import { resolveSketch } from '../model/resolveSketch';
 import {
   createStrokeTriangleGeometry,
@@ -55,7 +55,11 @@ function disposeGroupMeshes(group: THREE.Group): void {
   });
 }
 
-export function mountSketch(container: HTMLElement, inputSketch: SketchDocument): Cleanup {
+export function mountSketch(
+  container: HTMLElement,
+  inputSketch: SketchDocument,
+  preResolvedTriangles?: ScriptTriangleSpec[]
+): Cleanup {
   const resolved = resolveSketch(inputSketch);
   const { sketch, triangles } = resolved;
   const renderer = createRenderer();
@@ -87,7 +91,7 @@ export function mountSketch(container: HTMLElement, inputSketch: SketchDocument)
   let frameId = 0;
 
   const { canvasWidth, canvasHeight } = sketch.params;
-  const triangleSpecs = triangles ?? resolveTriangleSpecs(sketch);
+  const triangleSpecs = triangles ?? preResolvedTriangles ?? resolveTriangleSpecs(sketch);
 
   const rebuild = () => {
     const containerWidth = container.clientWidth;
