@@ -29,6 +29,16 @@ describe('frame', () => {
     );
   });
 
+  it('resolveLayerFramePixels supports negative origin offsets', () => {
+    assert.deepEqual(
+      resolveLayerFramePixels(
+        { canvasWidth: 1080, canvasHeight: 1920 },
+        { frameX: -10, frameY: -5, frameWidth: 100, frameHeight: 100 }
+      ),
+      { x: -108, y: -96, width: 1080, height: 1920 }
+    );
+  });
+
   it('resolveFrameSketchBounds converts to centered sketch coords', () => {
     const frame = { x: 270, y: 480, width: 540, height: 960 };
     assert.deepEqual(resolveFrameSketchBounds(frame, 1080, 1920), {

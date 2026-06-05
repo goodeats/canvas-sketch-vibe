@@ -8,6 +8,7 @@ import {
   PopoverTitle,
   PopoverTrigger
 } from '@/components/ui/popover';
+import { cn } from '@/lib/utils';
 import type { SidebarPanelBodyLayout } from './SidebarPanelBody';
 import { SidebarPanelBody } from './SidebarPanelBody';
 
@@ -45,9 +46,10 @@ export interface SidebarPanelPopoverProps {
   title: string;
   children: ReactNode;
   className?: string;
+  bodyClassName?: string;
 }
 
-export function SidebarPanelPopover({ title, children, className }: SidebarPanelPopoverProps) {
+export function SidebarPanelPopover({ title, children, className, bodyClassName }: SidebarPanelPopoverProps) {
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -65,7 +67,7 @@ export function SidebarPanelPopover({ title, children, className }: SidebarPanel
         <PopoverHeader>
           <PopoverTitle>{title}</PopoverTitle>
         </PopoverHeader>
-        <div className="space-y-3">{children}</div>
+        <div className={cn('space-y-3', bodyClassName)}>{children}</div>
       </PopoverContent>
     </Popover>
   );

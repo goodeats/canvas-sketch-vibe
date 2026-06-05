@@ -12,6 +12,28 @@ export const DEFAULT_FRAME_Y = 0;
 export const DEFAULT_FRAME_WIDTH = 100;
 export const DEFAULT_FRAME_HEIGHT = 100;
 
+/** Layer frame origin as % of canvas — may be negative to shift sample region. */
+export const LAYER_FRAME_AXIS_MIN = -100;
+export const LAYER_FRAME_AXIS_MAX = 100;
+export const LAYER_FRAME_SIZE_MIN = 1;
+export const LAYER_FRAME_SIZE_MAX = 100;
+
+function clampFinite(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) {
+    return min;
+  }
+
+  return Math.min(max, Math.max(min, value));
+}
+
+export function clampLayerFrameAxis(value: number): number {
+  return clampFinite(value, LAYER_FRAME_AXIS_MIN, LAYER_FRAME_AXIS_MAX);
+}
+
+export function clampLayerFrameSize(value: number): number {
+  return clampFinite(value, LAYER_FRAME_SIZE_MIN, LAYER_FRAME_SIZE_MAX);
+}
+
 /** Full-sketch frame (100% box). */
 export function resolveFullSketchFrame(canvasWidth: number, canvasHeight: number): FramePixels {
   return { x: 0, y: 0, width: canvasWidth, height: canvasHeight };

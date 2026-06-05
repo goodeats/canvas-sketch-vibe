@@ -15,6 +15,8 @@ export { SidebarField } from './fields/SidebarField';
 export { SidebarSelectField } from './fields/SidebarSelectField';
 export type { SidebarSelectOption, SidebarSelectOptionGroup } from './fields/SidebarSelectField';
 export { SidebarNumberField } from './fields/SidebarNumberField';
+export { LayerFrameFields, layerFrameFieldDefaults } from './fields/LayerFrameFields';
+export type { LayerFrameFieldsProps } from './fields/LayerFrameFields';
 export {
   SidebarPercentField,
   SidebarPercentSlider,

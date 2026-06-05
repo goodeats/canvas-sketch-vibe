@@ -2,6 +2,12 @@ import { z } from 'zod';
 import { fillBases, imageFits, layoutStyles, lineBases, lineFormats, placementModes, rotateBases, sizeBases, sizeFormats, sketchTypes, strokeBases } from './constants.js';
 import { buildDefaultScript } from './defaults.js';
 import { mergeExportSettings } from './export.js';
+import {
+  LAYER_FRAME_AXIS_MAX,
+  LAYER_FRAME_AXIS_MIN,
+  LAYER_FRAME_SIZE_MAX,
+  LAYER_FRAME_SIZE_MIN
+} from './frame.js';
 import { normalizeSketchLayers } from './layers.js';
 import { normalizePalette } from './palette.js';
 import { mergeSketchParams, normalizeSketchId } from './utils.js';
@@ -79,10 +85,10 @@ export const sketchSourceImageSchema = z.object({
 }) satisfies z.ZodType<SketchSourceImage>;
 
 const layerFrameSchema = {
-  frameX: finiteNumberSchema.min(0).max(100).optional(),
-  frameY: finiteNumberSchema.min(0).max(100).optional(),
-  frameWidth: finiteNumberSchema.min(0).max(100).optional(),
-  frameHeight: finiteNumberSchema.min(0).max(100).optional(),
+  frameX: finiteNumberSchema.min(LAYER_FRAME_AXIS_MIN).max(LAYER_FRAME_AXIS_MAX).optional(),
+  frameY: finiteNumberSchema.min(LAYER_FRAME_AXIS_MIN).max(LAYER_FRAME_AXIS_MAX).optional(),
+  frameWidth: finiteNumberSchema.min(LAYER_FRAME_SIZE_MIN).max(LAYER_FRAME_SIZE_MAX).optional(),
+  frameHeight: finiteNumberSchema.min(LAYER_FRAME_SIZE_MIN).max(LAYER_FRAME_SIZE_MAX).optional(),
   sourceImage: sketchSourceImageSchema.optional(),
   imageFit: imageFitSchema.optional(),
   imageHideInOutput: z.boolean().optional()
