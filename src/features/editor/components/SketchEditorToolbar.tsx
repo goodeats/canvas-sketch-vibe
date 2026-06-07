@@ -1,13 +1,18 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { SketchListItem } from '@shared/sketch';
-import { SketchEditorActions } from './SketchEditorActions';
+import { SketchDocumentMenu } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-document-menu';
+import { SketchSaveCluster } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-save-cluster';
+import {
+  WorkspaceInspectorMobileActionsSlot,
+  WorkspaceToolbarActionsSlot
+} from '@/registry/radix-nova/blocks/sketch-workspace/components/workspace-toolbar-context';
+import { SketchMetadataPopover } from './SketchMetadataPopover';
 import type { EditorActionHandlers } from './editorActionRegistry';
-import { SketchEditorHeader } from './SketchEditorHeader';
 
 interface SketchEditorToolbarProps {
-  displayName: string;
   handlers: EditorActionHandlers;
   isCreating: boolean;
+  isDirty: boolean;
   isDuplicating: boolean;
   isPersisted: boolean;
   isRenaming: boolean;
@@ -17,9 +22,9 @@ interface SketchEditorToolbarProps {
 }
 
 export function SketchEditorToolbar({
-  displayName,
   handlers,
   isCreating,
+  isDirty,
   isDuplicating,
   isPersisted,
   isRenaming,
@@ -27,6 +32,8 @@ export function SketchEditorToolbar({
   isSubmitDisabled,
   selectedSketch
 }: SketchEditorToolbarProps) {
+  const [metadataOpen, setMetadataOpen] = useState(false);
+
   const ctx = useMemo(
     () => ({
       handlers,
@@ -50,10 +57,29 @@ export function SketchEditorToolbar({
     ]
   );
 
+  const headerActions = (
+    <>
+      <SketchSaveCluster ctx={ctx} isDirty={isDirty} />
+      <SketchDocumentMenu ctx={ctx} onOpenMetadata={() => setMetadataOpen(true)} />
+    </>
+  );
+
+  const mobileActions = (
+    <>
+      <SketchSaveCluster ctx={ctx} isDirty={isDirty} />
+      <SketchDocumentMenu ctx={ctx} onOpenMetadata={() => setMetadataOpen(true)} />
+    </>
+  );
+
   return (
-    <div className="space-y-3 rounded-xl border border-border/70 bg-card/95 p-3">
-      <SketchEditorHeader displayName={displayName} selectedSketch={selectedSketch} />
-      <SketchEditorActions ctx={ctx} />
-    </div>
+    <>
+      <WorkspaceToolbarActionsSlot>{headerActions}</WorkspaceToolbarActionsSlot>
+      <WorkspaceInspectorMobileActionsSlot>{mobileActions}</WorkspaceInspectorMobileActionsSlot>
+      <SketchMetadataPopover
+        open={metadataOpen}
+        onOpenChange={setMetadataOpen}
+        showTrigger={false}
+      />
+    </>
   );
 }

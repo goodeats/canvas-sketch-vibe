@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { resolveNextSketchSequence } from '@shared/sketch';
 import { toast } from 'sonner';
 import { Card, CardContent } from '@/components/ui/card';
+import { resolveSketchSceneSummary } from '@features/editor/components/sketchSceneSummary';
 import { SketchEditor } from '@features/editor/components/SketchEditor';
 import { FocusCanvasView } from '@features/preview/components/FocusCanvasView';
 import { SketchBoardView } from '@features/preview/components/SketchBoardView';
@@ -16,6 +17,7 @@ import { ConfirmDeleteDialog } from '@/registry/radix-nova/blocks/sketch-workspa
 import { DuplicateSketchDialog } from '@/registry/radix-nova/blocks/sketch-workspace/components/duplicate-sketch-dialog';
 import { RenameSketchDialog } from '@/registry/radix-nova/blocks/sketch-workspace/components/rename-sketch-dialog';
 import { SketchPreviewPanel } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-preview-panel';
+import { SketchInspectorHeader } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-inspector-header';
 import { SketchSidebarPanel } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-sidebar-panel';
 import { SketchWorkspaceShell } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-workspace-shell';
 
@@ -74,6 +76,11 @@ export function SketchWorkspacePage() {
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [previewMode, setPreviewMode] = usePreviewMode();
 
+  const sceneSummary = useMemo(
+    () => resolveSketchSceneSummary(previewSketch),
+    [previewSketch]
+  );
+
   const duplicateSourceName = selectedSketch?.name ?? draft.name ?? 'Untitled Sketch';
   const duplicateName = useMemo(
     () => `${duplicateSourceName} Copy`,
@@ -101,6 +108,11 @@ export function SketchWorkspacePage() {
   return (
     <>
       <SketchWorkspaceShell
+        sketchName={previewSketch.name || 'Untitled Sketch'}
+        sketchDescription={previewSketch.description}
+        sceneSummary={sceneSummary}
+        sketchType={previewSketch.type}
+        selectedSketchId={selectedSketch?.id}
         sidebar={(
           <SketchSidebarPanel>
             <div className="flex h-full min-h-0 flex-col gap-4">
@@ -118,8 +130,7 @@ export function SketchWorkspacePage() {
         )}
         preview={(
           <SketchPreviewPanel
-            sketch={previewSketch}
-            selectedSketchId={selectedSketch?.id}
+            sketchDescription={previewSketch.description}
             mode={previewMode}
             onModeChange={setPreviewMode}
             focusView={<FocusCanvasView sketch={previewSketch} />}
@@ -138,6 +149,10 @@ export function SketchWorkspacePage() {
         )}
         inspector={(
           <div className="space-y-4">
+            <SketchInspectorHeader
+              sceneSummary={sceneSummary}
+              filename={selectedSketch ? `${selectedSketch.id}.json` : 'Unsaved'}
+            />
             {error || actionError ? (
               <Card className="border-destructive/40 bg-destructive/10">
                 <CardContent className="pt-4 text-sm text-destructive">{actionError ?? error}</CardContent>

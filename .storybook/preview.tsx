@@ -15,6 +15,8 @@ const preview: Preview = {
     options: {
       storySort: {
         order: [
+          'Workspace',
+          ['Toolbar', 'Prompt Toolbar', 'Toolbar Explorations'],
           'Editor',
           'Generation',
           'Sketches',

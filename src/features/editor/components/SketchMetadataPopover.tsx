@@ -24,16 +24,26 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { updateEditorMode, updateType } from '../model/draftUpdates';
 
-export function SketchMetadataPopover() {
+export function SketchMetadataPopover({
+  open,
+  onOpenChange,
+  showTrigger = true
+}: {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  showTrigger?: boolean;
+}) {
   const form = useFormContext<SketchDraft>();
 
   return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button type="button" variant="ghost" size="icon-sm" aria-label="Edit sketch metadata">
-          <SettingsIcon />
-        </Button>
-      </PopoverTrigger>
+    <Popover open={open} onOpenChange={onOpenChange}>
+      {showTrigger ? (
+        <PopoverTrigger asChild>
+          <Button type="button" variant="ghost" size="icon-sm" aria-label="Edit sketch metadata">
+            <SettingsIcon />
+          </Button>
+        </PopoverTrigger>
+      ) : null}
       <PopoverContent align="end" className="w-80">
         <PopoverHeader>
           <PopoverTitle>Sketch metadata</PopoverTitle>
