@@ -5,6 +5,7 @@
 ```
 src/features/
 ├── editor/          # SketchEditor, form fields, type selection
+├── generation/      # Text-to-image prompt page, generation client/hooks
 ├── preview/         # Canvas views, Three.js runtime, script evaluation
 │   ├── components/  # FocusCanvasView, SketchBoardView, SketchCanvas
 │   ├── hooks/       # usePreviewMode
@@ -12,6 +13,8 @@ src/features/
 │   └── runtime/     # triangleScene, triangleGeneration, evaluateSketchScript
 └── sketches/        # List, draft state, CRUD hooks, HTTP client
 ```
+
+Pages outside the workspace shell live in `src/pages/` and register routes in `src/app/AppRoutes.tsx`.
 
 ## Sketch document model
 
@@ -36,10 +39,13 @@ Script mode (`evaluateSketchScript.ts`):
 
 ## Server
 
-- `server/index.ts` — Express app, `/api` prefix
-- `server/routes/sketchRoutes.ts` — REST endpoints
-- `server/services/sketchService.ts` — business logic
-- `server/sketchStore.ts` — filesystem read/write under `sketches/`
+- `server/index.ts` — Express listen, loads `.env` via dotenv
+- `server/app.ts` — mounts `/api` routers, static assets
+- `server/routes/sketchRoutes.ts` — sketch CRUD + asset upload
+- `server/routes/generationRoutes.ts` — image generation catalog + proxy
+- `server/services/` — business logic (`sketchService`, `imageGenerationService`, …)
+- `server/generation/providers/` — external vendor adapters (Hugging Face, …)
+- `server/repositories/` — filesystem I/O for sketches and assets
 
 IDs normalize to kebab-case filenames: `triangle-field-v1.json`.
 

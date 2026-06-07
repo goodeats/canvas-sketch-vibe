@@ -35,6 +35,7 @@ If anything fails, fix boot/type errors before feature work.
 | Shared model | `shared/sketch/` | Types, Zod schemas, constants, defaults |
 | Server | `server/` | Express CRUD → read/write JSON files |
 | Client API | `src/features/sketches/api/` | `fetchSketches`, `createSketch`, etc. |
+| Generation | `src/features/generation/` | Prompt page, HF proxy client (`#/generate`) |
 | Editor | `src/features/editor/` | Form + script inspector |
 | Preview | `src/features/preview/` | Three.js scene, script eval, Focus/Board views |
 | UI shell | `src/registry/radix-nova/blocks/sketch-workspace/` | Workspace layout blocks |
@@ -85,7 +86,8 @@ When making non-trivial changes, ask: **what else should move with this?**
 | Change type | Also update |
 |-------------|-------------|
 | New sketch type | `shared/sketch/constants.ts`, schemas, defaults, renderer, sample JSON, user-guide |
-| API route/shape | `server/routes/`, Zod schemas, `sketchClient.ts`, [api.md](api.md) |
+| API route/shape | `server/routes/`, Zod schemas, client in `src/features/*/api/`, [api.md](api.md) |
+| New page / external API | `.cursor/skills/add-route-page-api/SKILL.md` |
 | Preview behavior | `docs/user-guide.md`, e2e in `e2e/` if stable |
 | Image upload / assets / compression | `.cursor/skills/image-upload/SKILL.md` |
 | Inspector / design controls from pppaaattt | `.cursor/skills/port-pppaaattt-design-controls/SKILL.md` |

@@ -16,6 +16,7 @@ const preview: Preview = {
       storySort: {
         order: [
           'Editor',
+          'Generation',
           'Sketches',
           'Sidebar',
           ['Overview', 'Design Types', 'Fields', 'Shell'],

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { getErrorMessage, getErrorStatus } from '../errors.js';
 import { sketchAssetService } from '../services/sketchAssetService.js';
 import { sketchService } from '../services/sketchService.js';
+import { imageGenerationService } from '../services/imageGenerationService.js';
 
 export const sketchRoutes = Router();
 
@@ -89,6 +90,20 @@ sketchRoutes.post('/sketches/:id/assets', async (request, response) => {
   } catch (error) {
     response.status(getErrorStatus(error, 400)).json({
       message: getErrorMessage(error, 'Could not upload sketch asset.')
+    });
+  }
+});
+
+sketchRoutes.post('/sketches/:id/assets/from-library/:libraryId', async (request, response) => {
+  try {
+    const asset = await imageGenerationService.importLibraryItemToSketch(
+      request.params.libraryId,
+      request.params.id
+    );
+    response.status(201).json(asset);
+  } catch (error) {
+    response.status(getErrorStatus(error, 400)).json({
+      message: getErrorMessage(error, 'Could not import starred prompt image.')
     });
   }
 });

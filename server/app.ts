@@ -2,6 +2,7 @@ import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sketchRoutes } from './routes/sketchRoutes.js';
+import { generationRoutes } from './routes/generationRoutes.js';
 
 export function createApp() {
   const app = express();
@@ -13,6 +14,7 @@ export function createApp() {
 
   app.use(express.json());
   app.use('/api', sketchRoutes);
+  app.use('/api', generationRoutes);
   app.use('/sketches/assets', express.static(path.join(projectRoot, 'sketches', 'assets')));
 
   if (process.env.NODE_ENV === 'production') {

@@ -7,6 +7,7 @@ import { SketchEditor } from '@features/editor/components/SketchEditor';
 import { FocusCanvasView } from '@features/preview/components/FocusCanvasView';
 import { SketchBoardView } from '@features/preview/components/SketchBoardView';
 import { usePreviewMode } from '@features/preview/hooks/usePreviewMode';
+import { WorkspaceModeToggle } from '@/components/layout/WorkspaceModeToggle';
 import { SketchSidebar } from '@features/sketches/components/SketchSidebar';
 import { useSketchActions } from '@features/sketches/hooks/useSketchActions';
 import { useSketchDraft } from '@features/sketches/hooks/useSketchDraft';
@@ -102,12 +103,17 @@ export function SketchWorkspacePage() {
       <SketchWorkspaceShell
         sidebar={(
           <SketchSidebarPanel>
-            <SketchSidebar
-              sketches={sketches}
-              selectedSketchId={selectedSketch?.id}
-              isLoading={isLoading}
-              onCreateNew={handleCreateNew}
-            />
+            <div className="flex h-full min-h-0 flex-col gap-4">
+              <WorkspaceModeToggle />
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                <SketchSidebar
+                  sketches={sketches}
+                  selectedSketchId={selectedSketch?.id}
+                  isLoading={isLoading}
+                  onCreateNew={handleCreateNew}
+                />
+              </div>
+            </div>
           </SketchSidebarPanel>
         )}
         preview={(

@@ -5,6 +5,7 @@ const config: StorybookConfig = {
     '../src/components/sidebar/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../src/components/ui/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../src/features/editor/**/*.stories.@(js|jsx|mjs|ts|tsx)',
+    '../src/features/generation/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../src/features/sketches/**/*.stories.@(js|jsx|mjs|ts|tsx)'
   ],
   "addons": [

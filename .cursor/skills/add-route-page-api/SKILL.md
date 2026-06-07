@@ -1,0 +1,116 @@
+---
+name: add-route-page-api
+description: >-
+  Checklist for adding a new React route, page, Express API endpoint, or external-service
+  integration in canvas-sketch-vibe. Use when creating standalone pages, proxying third-party
+  APIs, extending the provider pattern, or wiring new server routes and client hooks.
+---
+
+# Add Route, Page, or API
+
+Use this when extending the app beyond the sketch workspace — especially when calling an **external service** (Hugging Face, Replicate, etc.) from the server.
+
+**Canonical example:** image generation (`#/generate`, `POST /api/generation/images`, Hugging Face provider).
+
+## Decision guide
+
+| Need | Prefer |
+|------|--------|
+| Heavy form / workflow that shouldn't touch sketch draft state | **Standalone page** + own feature folder |
+| Small action inside existing editor | **Inspector panel** or dialog in `src/features/editor/` |
+| Third-party API with secrets | **Server proxy** — never expose API keys to the browser |
+| Multiple vendors later | **Provider interface** + config-driven models in `shared/` |
+| UI states worth reviewing without live API | **Presentational component** + Storybook stories |
+
+## Checklist — shared contract (always)
+
+1. **Types + Zod** in `shared/{feature}/` — request/response shapes both client and server import.
+2. **Constants/config** — model lists, timeouts, limits live in `shared/`, not hardcoded in routes.
+3. **Parse at the boundary** — `parseXRequest(input: unknown)` in schemas; service calls it, not raw `request.body`.
+4. **Normalized API paths** — group under a resource prefix, e.g. `/api/generation/models`, `/api/generation/images`.
+5. **`npm run typecheck`** before done.
+
+## Checklist — server (Express)
+
+1. **Service** — `server/services/{feature}Service.ts` orchestrates validation → provider/repo → response.
+2. **Routes** — `server/routes/{feature}Routes.ts`; mount in `server/app.ts` under `/api`.
+3. **Errors** — use `ValidationError` (400), `NotFoundError` (404), `ProviderError` (502/503/504) from `server/errors.ts`.
+4. **Route handler pattern** — try/catch, `getErrorStatus` + `getErrorMessage`, JSON `{ message }` on failure.
+5. **Secrets** — read from `process.env` only on server; document in `.env.example`; load via `dotenv` in `server/index.ts`.
+6. **Never commit** `.env` — listed in `.gitignore`.
+
+### External service provider pattern
+
+```
+server/generation/providers/
+├── types.ts              # ImageGenerationProvider interface
+├── huggingfaceProvider.ts
+└── index.ts              # registry: getProvider(id), listProviders()
+```
+
+Each provider implements:
+
+- `id` — matches `shared/` provider enum
+- `isConfigured()` — false when env var missing (UI can warn)
+- `generateX(input)` — calls vendor; maps vendor errors → `ProviderError` with user-facing message
+
+Add a vendor = new provider file + register in `index.ts` + add models to `shared/{feature}/constants.ts`.
+
+**Timeouts:** use `AbortController` + shared constant (e.g. `IMAGE_GENERATION_REQUEST_TIMEOUT_MS`).
+
+**Binary responses:** normalize to JSON for round-trip consistency (base64 + mimeType + dimensions) unless streaming is required.
+
+## Checklist — client
+
+1. **Feature folder** — `src/features/{feature}/api/` (client functions), `hooks/` (React Query).
+2. **HTTP** — reuse `requestJson` / `parseJson` from `@features/sketches/api/http`.
+3. **Query keys** — `src/features/{feature}/api/queryKeys.ts` for cache identity.
+4. **Page** — thin wrapper in `src/pages/`; hooks + toasts; delegate UI to a presentational component when Storybook is useful.
+5. **Route** — add to `src/app/AppRoutes.tsx` (HashRouter — paths are `#/your-path`).
+6. **Discoverability** — link from sidebar or relevant panel if users need to find the page.
+
+## Checklist — Storybook (recommended for pages)
+
+1. Extract **`{Feature}View`** — props for all visual states; page wires hooks.
+2. **`stories/fixtures.ts`** — mock catalog/responses; reuse `shared/` constants where possible.
+3. **`stories/decorators.tsx`** — `MemoryRouter`, `QueryClientProvider` if needed.
+4. **Stories** — empty, loading, error/warning, success, interactive (simulated async without API).
+5. Register glob in `.storybook/main.ts`; add section to `preview.tsx` `storySort` if new top-level area.
+
+## Checklist — docs & skills
+
+| Change | Update |
+|--------|--------|
+| New endpoints | `.cursor/skills/canvas-sketch-vibe/api.md` |
+| New feature area | This skill + row in `canvas-sketch-vibe/SKILL.md` meta table |
+| Architecture shift | `canvas-sketch-vibe/architecture.md` |
+| Env vars | `.env.example` |
+| User-facing flow | `docs/user-guide.md` (if applicable) |
+
+## Testing
+
+- **Unit:** Zod parsers in `shared/{feature}/*.test.ts`.
+- **Manual:** dev server + curl on GET catalog; POST with valid body; verify 400/503 without token.
+- **E2E (optional):** mock provider or MSW — avoid live vendor calls in CI.
+
+## Anti-patterns
+
+- Calling external APIs directly from the browser (exposes keys, CORS pain).
+- Vendor-specific request/response shapes leaking into client components.
+- Monolithic page component with no extractable view (hard to Storybook).
+- Forgetting to mount routes in `server/app.ts` or `AppRoutes.tsx`.
+- Committing wiring in a separate pass from feature code — ship route + mount + env in same PR when possible.
+
+## File map (generation reference)
+
+| Layer | Path |
+|-------|------|
+| Shared types/schemas | `shared/generation/` |
+| Provider | `server/generation/providers/huggingfaceProvider.ts` |
+| Service | `server/services/imageGenerationService.ts` |
+| Routes | `server/routes/generationRoutes.ts` |
+| Client API | `src/features/generation/api/generationClient.ts` |
+| Hooks | `src/features/generation/hooks/useGeneration.ts` |
+| View + stories | `src/features/generation/components/ImageGenerationView.tsx` |
+| Page | `src/pages/ImageGenerationPage.tsx` |
+| Route | `src/app/AppRoutes.tsx` → `/generate` |

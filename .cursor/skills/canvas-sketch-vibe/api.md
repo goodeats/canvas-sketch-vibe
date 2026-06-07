@@ -51,3 +51,30 @@ Hooks: `useSketchList`, `useSketchDraft`, `useSketchActions` in `src/features/sk
 5. Run `npm run typecheck`
 
 Future endpoints (image upload, export PNG) should follow the same pattern: shared schema → service → route → client.
+
+For new pages, external services, and provider-based APIs, see `.cursor/skills/add-route-page-api/SKILL.md`.
+
+## Generation API
+
+Base paths under `/api/generation`. Types in `@shared/generation`.
+
+| Method | Path | Body | Response |
+|--------|------|------|----------|
+| GET | `/generation/models` | — | `{ models[], providers[] }` — catalog + configured flags |
+| POST | `/generation/images` | `{ prompt, modelId? }` | 201 `{ image: { data, mimeType, width, height }, meta }` |
+
+- `image.data` is base64; client converts to blob URL for preview/download.
+- Server proxies Hugging Face via `HF_TOKEN` (see `.env.example`).
+- Provider errors map to 400/502/503/504 with `{ message }`.
+
+Client: `src/features/generation/api/generationClient.ts`, hooks in `useGeneration.ts`. Workspace: `#/prompts` ( `#/generate` redirects).
+
+| Method | Path | Body | Response |
+|--------|------|------|----------|
+| GET | `/generation/library` | — | `{ items: PromptLibraryItem[] }` |
+| PATCH | `/generation/library/:id` | `{ name?, starred? }` | `PromptLibraryItem` |
+| DELETE | `/generation/library/:id` | — | 204 |
+| GET | `/generation/library/assets/:filename` | — | image bytes |
+| POST | `/sketches/:id/assets/from-library/:libraryId` | — | 201 `SketchAssetUploadResult` |
+
+Generated images auto-save under `prompts/` on disk. Names and filenames use hyphenated slugs.
