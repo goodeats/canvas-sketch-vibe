@@ -10,7 +10,8 @@ import {
 } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Loader2Icon, SparklesIcon } from 'lucide-react';
-import type { ImageGenerationModelSummary } from '@shared/generation';
+import type { GenerationCreditsResponse, ImageGenerationModelSummary } from '@shared/generation';
+import { HuggingFaceCreditsIndicator } from './HuggingFaceCreditsIndicator';
 
 interface GenerationProviderAlertProps {
   show: boolean;
@@ -48,6 +49,8 @@ export interface PromptGenerationPanelProps {
   isCatalogLoading?: boolean;
   isProviderReady: boolean;
   isGenerating?: boolean;
+  credits?: GenerationCreditsResponse;
+  isCreditsLoading?: boolean;
   onGenerate: () => void;
   footer?: ReactNode;
   showHeader?: boolean;
@@ -63,6 +66,8 @@ export function PromptGenerationPanel({
   isCatalogLoading = false,
   isProviderReady,
   isGenerating = false,
+  credits,
+  isCreditsLoading = false,
   onGenerate,
   footer,
   showHeader = true,
@@ -73,11 +78,20 @@ export function PromptGenerationPanel({
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
       {showHeader ? (
-        <div className="space-y-1">
-          <h2 className="text-sm font-semibold tracking-tight">Generate</h2>
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            Prompt Hugging Face, save locally, and star favorites for layer import.
-          </p>
+        <div className="flex items-start justify-between gap-2">
+          <div className="space-y-1">
+            <h2 className="text-sm font-semibold tracking-tight">Generate</h2>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Prompt Hugging Face, save locally, and star favorites for layer import.
+            </p>
+          </div>
+          {isProviderReady ? (
+            <HuggingFaceCreditsIndicator credits={credits} isLoading={isCreditsLoading} />
+          ) : null}
+        </div>
+      ) : isProviderReady ? (
+        <div className="flex justify-end">
+          <HuggingFaceCreditsIndicator credits={credits} isLoading={isCreditsLoading} />
         </div>
       ) : null}
 

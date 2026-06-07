@@ -1,6 +1,7 @@
 import type {
   GenerateImageRequest,
   GenerateImageResponse,
+  GenerationCreditsResponse,
   ImageGenerationCatalogResponse,
   PromptLibraryItem,
   PromptLibraryListResponse,
@@ -15,6 +16,10 @@ const JSON_HEADERS = {
 
 export async function fetchGenerationCatalog(): Promise<ImageGenerationCatalogResponse> {
   return requestJson<ImageGenerationCatalogResponse>('/api/generation/models');
+}
+
+export async function fetchGenerationCredits(): Promise<GenerationCreditsResponse> {
+  return requestJson<GenerationCreditsResponse>('/api/generation/credits');
 }
 
 export async function fetchPromptLibrary(): Promise<PromptLibraryListResponse> {

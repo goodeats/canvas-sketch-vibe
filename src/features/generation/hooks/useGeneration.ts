@@ -7,6 +7,7 @@ import type {
 import {
   deletePromptLibraryItem,
   fetchGenerationCatalog,
+  fetchGenerationCredits,
   fetchPromptLibrary,
   generateImage,
   updatePromptLibraryItem
@@ -18,6 +19,16 @@ export function useGenerationCatalog() {
     queryKey: generationQueryKeys.catalog(),
     queryFn: fetchGenerationCatalog,
     staleTime: 60_000
+  });
+}
+
+export function useGenerationCredits(enabled = true) {
+  return useQuery({
+    queryKey: generationQueryKeys.credits(),
+    queryFn: fetchGenerationCredits,
+    enabled,
+    staleTime: 60_000,
+    refetchInterval: 5 * 60_000
   });
 }
 

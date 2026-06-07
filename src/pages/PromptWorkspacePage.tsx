@@ -22,6 +22,7 @@ import {
   useDeletePromptLibraryItem,
   useGenerateImage,
   useGenerationCatalog,
+  useGenerationCredits,
   usePromptLibrary,
   useUpdatePromptLibraryItem
 } from '@features/generation/hooks/useGeneration';
@@ -31,6 +32,7 @@ export function PromptWorkspacePage() {
   const { promptId } = useParams();
 
   const catalogQuery = useGenerationCatalog();
+  const creditsQuery = useGenerationCredits();
   const libraryQuery = usePromptLibrary();
   const generateMutation = useGenerateImage();
   const updateMutation = useUpdatePromptLibraryItem();
@@ -84,6 +86,7 @@ export function PromptWorkspacePage() {
         modelId
       });
       navigate(`/prompts/${result.libraryItem.id}`);
+      void creditsQuery.refetch();
       toast.success('Image generated and saved.');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not generate image.');
@@ -215,6 +218,8 @@ export function PromptWorkspacePage() {
               isCatalogLoading={catalogQuery.isLoading}
               isProviderReady={isProviderReady}
               isGenerating={isGenerating}
+              credits={creditsQuery.data}
+              isCreditsLoading={creditsQuery.isLoading}
               onGenerate={() => void handleGenerate()}
               showHeader={false}
               showGenerateButton={false}

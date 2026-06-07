@@ -4,6 +4,7 @@ import {
   parseGenerateImageRequest,
   parseUpdatePromptLibraryItemInput,
   type GenerateImageResponse,
+  type GenerationCreditsResponse,
   type ImageGenerationCatalogResponse,
   type PromptLibraryItem,
   type PromptLibraryListResponse,
@@ -11,6 +12,7 @@ import {
 } from '../../shared/generation/index.js';
 import { ValidationError, NotFoundError } from '../errors.js';
 import { getImageGenerationProviderLabel, getImageGenerationModel, listImageGenerationModels } from '../generation/config.js';
+import { fetchHuggingFaceCredits } from '../generation/providers/huggingfaceCredits.js';
 import { getImageGenerationProvider, listImageGenerationProviders } from '../generation/providers/index.js';
 import {
   createPromptLibraryItem,
@@ -29,6 +31,10 @@ function formatValidationError(error: ZodError): string {
 }
 
 export const imageGenerationService = {
+  async getCredits(): Promise<GenerationCreditsResponse> {
+    return fetchHuggingFaceCredits();
+  },
+
   getCatalog(): ImageGenerationCatalogResponse {
     return {
       models: listImageGenerationModels().map((model) => ({
