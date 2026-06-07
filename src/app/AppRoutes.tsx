@@ -1,6 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { SketchWorkspacePage } from '@/pages/SketchWorkspacePage';
-import { ImageGenerationPage } from '@/pages/ImageGenerationPage';
+import { PromptWorkspacePage } from '@/pages/PromptWorkspacePage';
 
 export function AppRoutes() {
   return (
@@ -8,7 +8,9 @@ export function AppRoutes() {
       <Route path="/" element={<SketchWorkspacePage />} />
       <Route path="/new" element={<SketchWorkspacePage />} />
       <Route path="/sketches/:sketchId" element={<SketchWorkspacePage />} />
-      <Route path="/generate" element={<ImageGenerationPage />} />
+      <Route path="/prompts" element={<PromptWorkspacePage />} />
+      <Route path="/prompts/:promptId" element={<PromptWorkspacePage />} />
+      <Route path="/generate" element={<Navigate to="/prompts" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

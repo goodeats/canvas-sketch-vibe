@@ -4,6 +4,9 @@ dist
 *.log
 .env
 
+# Local prompt library (generated images)
+prompts/
+
 # Local sketch files (user-created)
 sketches/my/
 

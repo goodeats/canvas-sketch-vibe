@@ -67,4 +67,14 @@ Base paths under `/api/generation`. Types in `@shared/generation`.
 - Server proxies Hugging Face via `HF_TOKEN` (see `.env.example`).
 - Provider errors map to 400/502/503/504 with `{ message }`.
 
-Client: `src/features/generation/api/generationClient.ts`, hooks in `useGeneration.ts`. Page: `#/generate`.
+Client: `src/features/generation/api/generationClient.ts`, hooks in `useGeneration.ts`. Workspace: `#/prompts` ( `#/generate` redirects).
+
+| Method | Path | Body | Response |
+|--------|------|------|----------|
+| GET | `/generation/library` | — | `{ items: PromptLibraryItem[] }` |
+| PATCH | `/generation/library/:id` | `{ name?, starred? }` | `PromptLibraryItem` |
+| DELETE | `/generation/library/:id` | — | 204 |
+| GET | `/generation/library/assets/:filename` | — | image bytes |
+| POST | `/sketches/:id/assets/from-library/:libraryId` | — | 201 `SketchAssetUploadResult` |
+
+Generated images auto-save under `prompts/` on disk. Names and filenames use hyphenated slugs.

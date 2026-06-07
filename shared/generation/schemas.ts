@@ -11,6 +11,7 @@ import type {
   GenerateImageResponse,
   ImageGenerationCatalogResponse
 } from './types.js';
+import type { PromptLibraryItem, PromptLibraryListResponse, UpdatePromptLibraryItemInput } from './promptLibrary.js';
 
 const modelIdValues = IMAGE_GENERATION_MODELS.map((model) => model.id) as [string, ...string[]];
 const providerIdValues = Object.keys(IMAGE_GENERATION_PROVIDERS) as [
@@ -52,6 +53,23 @@ export const generatedImagePayloadSchema = z.object({
   height: z.number().int().positive()
 });
 
+export const promptLibraryItemSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  slug: z.string().min(1),
+  prompt: z.string(),
+  modelId: z.string(),
+  providerId: z.enum(providerIdValues),
+  starred: z.boolean(),
+  filename: z.string(),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  mimeType: z.string(),
+  sizeBytes: z.number().int().nonnegative(),
+  createdAt: z.string(),
+  updatedAt: z.string()
+}) satisfies z.ZodType<PromptLibraryItem>;
+
 export const generateImageResponseSchema = z.object({
   image: generatedImagePayloadSchema,
   meta: z.object({
@@ -59,8 +77,26 @@ export const generateImageResponseSchema = z.object({
     modelId: z.string(),
     prompt: z.string(),
     generatedAt: z.string()
-  })
+  }),
+  libraryItem: promptLibraryItemSchema
 }) satisfies z.ZodType<GenerateImageResponse>;
+
+export const promptLibraryListResponseSchema = z.object({
+  items: z.array(promptLibraryItemSchema)
+}) satisfies z.ZodType<PromptLibraryListResponse>;
+
+export const updatePromptLibraryItemSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Enter a name.').max(80).optional(),
+    starred: z.boolean().optional()
+  })
+  .refine((value) => value.name !== undefined || value.starred !== undefined, {
+    message: 'Provide a name or starred flag.'
+  }) satisfies z.ZodType<UpdatePromptLibraryItemInput>;
+
+export function parseUpdatePromptLibraryItemInput(input: unknown): UpdatePromptLibraryItemInput {
+  return updatePromptLibraryItemSchema.parse(input);
+}
 
 export function parseGenerateImageRequest(input: unknown): GenerateImageRequest {
   return generateImageRequestSchema.parse(input);

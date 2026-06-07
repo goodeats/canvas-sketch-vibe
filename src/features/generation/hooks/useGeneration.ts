@@ -1,6 +1,16 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
-import type { GenerateImageRequest, GenerateImageResponse } from '@shared/generation';
-import { fetchGenerationCatalog, generateImage } from '../api/generationClient';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type {
+  GenerateImageRequest,
+  GenerateImageResponse,
+  UpdatePromptLibraryItemInput
+} from '@shared/generation';
+import {
+  deletePromptLibraryItem,
+  fetchGenerationCatalog,
+  fetchPromptLibrary,
+  generateImage,
+  updatePromptLibraryItem
+} from '../api/generationClient';
 import { generationQueryKeys } from '../api/queryKeys';
 
 export function useGenerationCatalog() {
@@ -11,9 +21,45 @@ export function useGenerationCatalog() {
   });
 }
 
+export function usePromptLibrary() {
+  return useQuery({
+    queryKey: generationQueryKeys.library(),
+    queryFn: fetchPromptLibrary,
+    staleTime: 5_000
+  });
+}
+
 export function useGenerateImage() {
+  const queryClient = useQueryClient();
+
   return useMutation({
-    mutationFn: (input: GenerateImageRequest) => generateImage(input)
+    mutationFn: (input: GenerateImageRequest) => generateImage(input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: generationQueryKeys.library() });
+    }
+  });
+}
+
+export function useUpdatePromptLibraryItem() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: UpdatePromptLibraryItemInput }) =>
+      updatePromptLibraryItem(id, input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: generationQueryKeys.library() });
+    }
+  });
+}
+
+export function useDeletePromptLibraryItem() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => deletePromptLibraryItem(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: generationQueryKeys.library() });
+    }
   });
 }
 

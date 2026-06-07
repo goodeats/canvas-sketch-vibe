@@ -1,4 +1,5 @@
 import type { ImageGenerationProviderId } from './constants.js';
+import type { PromptLibraryItem } from './promptLibrary.js';
 
 export interface ImageGenerationModelSummary {
   id: string;
@@ -40,6 +41,7 @@ export interface GenerateImageResponseMeta {
 export interface GenerateImageResponse {
   image: GeneratedImagePayload;
   meta: GenerateImageResponseMeta;
+  libraryItem: PromptLibraryItem;
 }
 
 export interface ImageGenerationProviderInput {

@@ -16,12 +16,16 @@ interface SketchWorkspaceShellProps {
   sidebar: ReactNode;
   preview: ReactNode;
   inspector: ReactNode;
+  headerTitle?: string;
+  headerSubtitle?: string;
 }
 
 export function SketchWorkspaceShell({
   sidebar,
   preview,
-  inspector
+  inspector,
+  headerTitle = 'Canvas Sketch Vibe',
+  headerSubtitle = 'Sketch list, live preview, and inspector'
 }: SketchWorkspaceShellProps) {
   return (
     <SidebarProvider
@@ -39,11 +43,11 @@ export function SketchWorkspaceShell({
       <SidebarInset
         className="min-h-0 flex-1 overflow-hidden bg-background dark:bg-[radial-gradient(circle_at_top,_rgba(76,201,240,0.12),_transparent_28%),linear-gradient(180deg,_#0b1020_0%,_#111827_100%)] md:peer-data-[variant=inset]:m-0 md:peer-data-[variant=inset]:rounded-none md:peer-data-[variant=inset]:shadow-none"
       >
-        <header className="flex shrink-0 items-center gap-3 border-b border-border/50 bg-background/40 px-4 py-3 backdrop-blur">
+        <header className="flex shrink-0 items-center gap-3 border-b border-border/50 bg-background/80 px-4 py-3 backdrop-blur">
           <SidebarTrigger />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium leading-none">Canvas Sketch Vibe</p>
-            <p className="truncate text-xs text-muted-foreground">Sketch list, live preview, and inspector</p>
+            <p className="text-sm font-medium leading-none">{headerTitle}</p>
+            <p className="truncate text-xs text-muted-foreground">{headerSubtitle}</p>
           </div>
           <ModeToggle />
         </header>

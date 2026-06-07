@@ -32,6 +32,7 @@ import {
   prepareSketchImageForUpload
 } from '@features/sketches/lib/prepareSketchImageUpload';
 import { formatSketchImageBytes, resolveSketchAssetFilename } from '@shared/sketch';
+import { StarredPromptImportPopover } from '@features/generation/components/StarredPromptImportPopover';
 import { InspectorPanelPopover } from './InspectorPanel';
 import { LayerSourceImageRow } from './LayerSourceImageRow';
 import { ensureLayerGroupOverride, useLayerGroupParamsPrefix } from './useLayerGroupParamsPrefix';
@@ -186,6 +187,19 @@ export function LayerImagePanel({ persistedSketch }: LayerImagePanelProps) {
       headerActions={(
         <>
           {settingsPopover}
+          <StarredPromptImportPopover
+            sketchId={sketchId}
+            sourceImages={sourceImages}
+            disabled={isUploading}
+            onImport={setSourceImages}
+            onFirstImport={() => {
+              if (!imageFit.value) {
+                imageFit.onChange(DEFAULT_IMAGE_FIT);
+              }
+              ensureLayerGroupOverride(getValues, setValue, layerIndex, 'fill');
+              fillBasis.onChange('pixel');
+            }}
+          />
           <Button
             type="button"
             variant="ghost"
