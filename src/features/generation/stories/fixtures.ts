@@ -1,6 +1,8 @@
 import {
   DEFAULT_IMAGE_GENERATION_MODEL_ID,
+  HF_FREE_MONTHLY_CREDITS_USD,
   IMAGE_GENERATION_MODELS,
+  type GenerationCreditsResponse,
   type ImageGenerationCatalogResponse,
   type ImageGenerationModelSummary
 } from '@shared/generation';
@@ -35,6 +37,36 @@ export const mockGenerationCatalogUnconfigured: ImageGenerationCatalogResponse =
       configured: false
     }
   ]
+};
+
+export const mockGenerationCreditsAvailable: GenerationCreditsResponse = {
+  providerId: 'huggingface',
+  status: 'available',
+  account: { username: 'demo-user', isPro: false },
+  monthlyAllowanceUsd: HF_FREE_MONTHLY_CREDITS_USD,
+  usedUsd: 0.03,
+  remainingUsd: 0.07,
+  percentUsed: 30,
+  period: {
+    start: '2026-06-01T00:00:00.000Z',
+    end: '2026-07-01T00:00:00.000Z'
+  },
+  links: {
+    billing: 'https://huggingface.co/settings/billing',
+    inferenceProviders: 'https://huggingface.co/settings/inference-providers/overview',
+    tokenSettings: 'https://huggingface.co/settings/tokens',
+    docs: 'https://huggingface.co/docs/inference-providers/pricing'
+  },
+  fetchedAt: '2026-06-07T12:00:00.000Z'
+};
+
+export const mockGenerationCreditsPermissionRequired: GenerationCreditsResponse = {
+  providerId: 'huggingface',
+  status: 'permission_required',
+  account: { username: 'demo-user', isPro: false },
+  message: 'Enable billing.read on HF_TOKEN to show credits.',
+  links: mockGenerationCreditsAvailable.links,
+  fetchedAt: '2026-06-07T12:00:00.000Z'
 };
 
 export const mockGenerationPrompt =

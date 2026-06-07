@@ -5,6 +5,8 @@ import { imageGenerationDecorator } from '../stories/decorators';
 import {
   generationNoopHandlers,
   mockGenerationCatalogConfigured,
+  mockGenerationCreditsAvailable,
+  mockGenerationCreditsPermissionRequired,
   mockGenerationModels,
   mockGenerationPrompt
 } from '../stories/fixtures';
@@ -80,6 +82,22 @@ export const Interactive: Story = {
         />
       </div>
     );
+  }
+};
+
+export const WithCredits: Story = {
+  name: 'With credits badge',
+  args: {
+    prompt: mockGenerationPrompt,
+    credits: mockGenerationCreditsAvailable
+  }
+};
+
+export const CreditsPermissionRequired: Story = {
+  name: 'Credits permission required',
+  args: {
+    prompt: mockGenerationPrompt,
+    credits: mockGenerationCreditsPermissionRequired
   }
 };
 

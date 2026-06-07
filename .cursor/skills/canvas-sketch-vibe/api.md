@@ -61,10 +61,12 @@ Base paths under `/api/generation`. Types in `@shared/generation`.
 | Method | Path | Body | Response |
 |--------|------|------|----------|
 | GET | `/generation/models` | — | `{ models[], providers[] }` — catalog + configured flags |
+| GET | `/generation/credits` | — | `GenerationCreditsResponse` — HF monthly credits (needs `billing.read` on token) |
 | POST | `/generation/images` | `{ prompt, modelId? }` | 201 `{ image: { data, mimeType, width, height }, meta }` |
 
 - `image.data` is base64; client converts to blob URL for preview/download.
 - Server proxies Hugging Face via `HF_TOKEN` (see `.env.example`).
+- **HF_TOKEN permissions:** `inference.serverless.write` (generate) + `billing.read` (credits). Pre-filled token URL in `.env.example`.
 - Provider errors map to 400/502/503/504 with `{ message }`.
 
 Client: `src/features/generation/api/generationClient.ts`, hooks in `useGeneration.ts`. Workspace: `#/prompts` ( `#/generate` redirects).

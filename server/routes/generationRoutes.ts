@@ -8,6 +8,16 @@ generationRoutes.get('/generation/models', (_request, response) => {
   response.json(imageGenerationService.getCatalog());
 });
 
+generationRoutes.get('/generation/credits', async (_request, response) => {
+  try {
+    response.json(await imageGenerationService.getCredits());
+  } catch (error) {
+    response.status(getErrorStatus(error, 500)).json({
+      message: getErrorMessage(error, 'Could not fetch generation credits.')
+    });
+  }
+});
+
 generationRoutes.get('/generation/library', async (_request, response) => {
   try {
     response.json(await imageGenerationService.listLibrary());

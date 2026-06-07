@@ -1,3 +1,9 @@
+/**
+ * Hugging Face Inference Providers image generation.
+ *
+ * Token setup: HF_TOKEN needs inference.serverless.write for generation and billing.read
+ * for credits display. See `server/generation/providers/huggingfaceCredits.ts` and `.env.example`.
+ */
 import {
   IMAGE_GENERATION_REQUEST_TIMEOUT_MS,
   type ImageGenerationProviderId,
@@ -24,6 +30,8 @@ function resolveHuggingFaceErrorMessage(status: number, payload: HuggingFaceErro
       return 'Hugging Face credits exhausted. Add credits or wait for the monthly reset.';
     case 403:
       return detail ?? 'Hugging Face rejected the request. Check token permissions.';
+    case 400:
+      return detail ?? 'Hugging Face rejected the request format.';
     case 429:
       return 'Hugging Face rate limit reached. Wait a moment and try again.';
     case 503:
@@ -73,7 +81,7 @@ export class HuggingFaceImageGenerationProvider implements ImageGenerationProvid
         headers: {
           Authorization: `Bearer ${apiKey}`,
           'Content-Type': 'application/json',
-          Accept: 'image/*'
+          Accept: 'image/png'
         },
         body: JSON.stringify({
           inputs: input.prompt,
@@ -83,7 +91,14 @@ export class HuggingFaceImageGenerationProvider implements ImageGenerationProvid
       });
 
       if (!response.ok) {
-        const payload = (await response.json().catch(() => ({}))) as HuggingFaceErrorPayload;
+        const errorText = await response.text().catch(() => '');
+        const payload = (() => {
+          try {
+            return JSON.parse(errorText) as HuggingFaceErrorPayload;
+          } catch {
+            return { error: errorText.trim() || undefined };
+          }
+        })();
         throw new ProviderError(
           resolveHuggingFaceErrorMessage(response.status, payload),
           response.status === 503 ? 503 : response.status >= 500 ? 502 : response.status,
