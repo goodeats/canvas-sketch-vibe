@@ -2,6 +2,7 @@ import type { ComponentType, ReactNode } from 'react';
 import type { LayerParamGroup, SketchDocument, SketchListItem } from '@shared/sketch';
 import { LayerImagePanel } from './LayerImagePanel';
 import { LayerOverrideToggle } from './LayerOverrideToggle';
+import { TemplateDesignPanelForm } from './TemplateDesignPanel';
 import { PaletteDesignPanelForm } from './designPanelForms';
 import {
   BackgroundDesignPanelForm,
@@ -78,6 +79,11 @@ export const DESIGN_PANEL_REGISTRY: DesignPanelDefinition[] = [
     Component: LayoutDesignPanelForm
   },
   {
+    id: 'template',
+    order: 1.75,
+    Component: TemplateDesignPanelForm
+  },
+  {
     id: 'size',
     order: 2,
     paramGroup: 'size',
@@ -142,6 +148,10 @@ export function renderDesignPanel(definition: DesignPanelDefinition, ctx: Design
   if (definition.id === 'background') {
     const Component = definition.Component as ComponentType<BackgroundPanelFormProps>;
     return <Component key={definition.id} isLayered={ctx.isLayered} />;
+  }
+
+  if (definition.id === 'template') {
+    return <TemplateDesignPanelForm key={definition.id} />;
   }
 
   return null;

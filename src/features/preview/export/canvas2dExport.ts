@@ -1,7 +1,6 @@
 import {
   convertDistance,
   getEquilateralCircumradius,
-  getEquilateralTriangleVertices,
   mergeExportSettings,
   resolveExportPixelSize,
   type ResolvedExportSize,
@@ -9,6 +8,8 @@ import {
   type SketchExportSettings
 } from '@shared/sketch';
 import type { ScriptTriangleSpec } from '@shared/sketch';
+import { resolveTemplateDocumentForSketch } from '@shared/sketch/templateSelection';
+import { traceTemplatePathPoints } from '@shared/templates/tracePath';
 import { resolveTriangleSpecsAsync } from '../runtime/resolveTriangleSpecs';
 import { resolveTriangleSize } from '../runtime/triangleGeneration';
 
@@ -46,22 +47,24 @@ function resolveExportTransform(
   };
 }
 
-function drawEquilateralTriangle(
+function drawTemplateFilledShape(
   context: CanvasRenderingContext2D,
-  sideLength: number,
+  templateExampleId: string,
+  size: number,
   fillStyle: string,
   opacity: number
 ): void {
-  const vertices = getEquilateralTriangleVertices(sideLength);
+  const document = resolveTemplateDocumentForSketch(templateExampleId, size);
+  const points = traceTemplatePathPoints(document);
+
+  if (points.length < 3) {
+    return;
+  }
+
   context.beginPath();
-  for (let i = 0; i < 3; i++) {
-    const x = vertices[i * 3];
-    const y = vertices[i * 3 + 1];
-    if (i === 0) {
-      context.moveTo(x, y);
-    } else {
-      context.lineTo(x, y);
-    }
+  context.moveTo(points[0].x, points[0].y);
+  for (let i = 1; i < points.length; i++) {
+    context.lineTo(points[i].x, points[i].y);
   }
   context.closePath();
   context.globalAlpha = opacity;
@@ -71,7 +74,8 @@ function drawEquilateralTriangle(
 
 function drawTriangle(
   context: CanvasRenderingContext2D,
-  triangle: ScriptTriangleSpec
+  triangle: ScriptTriangleSpec,
+  templateExampleId: string
 ): void {
   const size = resolveTriangleSize(triangle);
 
@@ -82,10 +86,10 @@ function drawTriangle(
   if (triangle.strokeColor && triangle.lineWidth && triangle.lineWidth > 0) {
     const outerRadius = getEquilateralCircumradius(size) + triangle.lineWidth;
     const outerSize = outerRadius * Math.sqrt(3);
-    drawEquilateralTriangle(context, outerSize, triangle.strokeColor, triangle.opacity);
+    drawTemplateFilledShape(context, templateExampleId, outerSize, triangle.strokeColor, triangle.opacity);
   }
 
-  drawEquilateralTriangle(context, size, triangle.color, triangle.opacity);
+  drawTemplateFilledShape(context, templateExampleId, size, triangle.color, triangle.opacity);
   context.restore();
 }
 
@@ -128,7 +132,7 @@ export async function renderSketchToCanvas(
   paintBackground(context, canvasWidth, canvasHeight, backgroundTop, backgroundBottom);
 
   for (const triangle of triangles) {
-    drawTriangle(context, triangle);
+    drawTriangle(context, triangle, sketch.params.templateExampleId);
   }
 
   context.restore();

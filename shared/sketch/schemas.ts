@@ -10,6 +10,7 @@ import {
 } from './frame.js';
 import { normalizeSketchLayers } from './layers.js';
 import { normalizePalette } from './palette.js';
+import { resolveTemplateExampleId } from './templateSelection.js';
 import { mergeSketchParams, normalizeSketchId } from './utils.js';
 import type {
   CompassDirection,
@@ -180,7 +181,12 @@ export const sketchParamsSchema = z.object({
   fogNear: nonNegativeNumberSchema,
   fogFar: nonNegativeNumberSchema,
   placementMode: placementModeSchema,
-  bandCount: z.coerce.number().int().min(1)
+  bandCount: z.coerce.number().int().min(1),
+  templateExampleId: z
+    .string()
+    .trim()
+    .min(1)
+    .transform((value) => resolveTemplateExampleId(value))
 }) satisfies z.ZodType<SketchParams>;
 
 export const partialSketchParamsSchema = sketchParamsSchema.partial();
