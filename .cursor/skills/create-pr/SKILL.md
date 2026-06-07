@@ -1,0 +1,98 @@
+---
+name: create-pr
+description: >-
+  Open a well-scoped GitHub pull request for canvas-sketch-vibe from the current branch.
+  Use when the user asks to create a PR, open a pull request, or ship a feature branch.
+---
+
+# Create Pull Request
+
+**Default base:** `main` (not `master`). Use `gh` for all GitHub steps.
+
+## Before writing the PR
+
+Run in parallel:
+
+```bash
+git status
+git branch -vv
+git log main..HEAD --oneline
+git diff main...HEAD --stat
+```
+
+Read **every** commit in `main..HEAD`, not only the latest. The summary must cover the full branch delta.
+
+Skim the diff for:
+- User-facing behavior (routes, inspector panels, preview/export)
+- Shared model changes (`shared/sketch/`, `shared/templates/`)
+- Tests added or updated
+- Docs/skills that should move with the change (update in the same PR if small; note in test plan if deferred)
+
+Do **not** commit secrets (`.env`, keys). Stop if the working tree has unrelated changes — commit or stash first.
+
+## Title
+
+One line, imperative, reflects the **main outcome** (not every file touched).
+
+Good: `Wire sketch template selection into preview and export`
+Avoid: `Update files` or a laundry list of paths.
+
+## Body template
+
+```markdown
+## Summary
+- [What changed for users — 1–3 bullets]
+- [Key technical hook if non-obvious — optional second bullet]
+
+## Test plan
+- [ ] `npm run typecheck`
+- [ ] [Route or flow to click through]
+- [ ] [Preview/export or API check if relevant]
+```
+
+Tailor test plan to the diff. Drop bullets that do not apply. Add e2e only when the branch touched Playwright specs or fragile UI chrome.
+
+## Ship
+
+Push if the branch is not on origin:
+
+```bash
+git push -u origin HEAD
+```
+
+Create:
+
+```bash
+gh pr create --base main --title "..." --body "$(cat <<'EOF'
+## Summary
+...
+
+## Test plan
+- [ ] ...
+
+EOF
+)"
+```
+
+Return the PR URL to the user.
+
+## canvas-sketch-vibe quick checks
+
+| Area touched | Consider in test plan |
+|--------------|----------------------|
+| `shared/sketch/` or schemas | `npm run typecheck`; load a sketch JSON |
+| Preview / `triangleScene` | Focus + Board preview, export if changed |
+| New route (`#/…`) | Navigate hash route, sidebar + form |
+| `server/` or `src/features/sketches/api/` | API call with dev server running |
+| Templates / `shared/templates/` | `/templates` example + sketch inspector pick |
+
+## Scope discipline
+
+- One coherent feature per PR when possible. If the branch mixes unrelated work, suggest splitting (see split-to-prs skill) before opening.
+- Summary explains **why** the change exists, not a file list.
+- Do not push or merge unless the user asked.
+
+## Related
+
+- Merged PR hygiene: [post-merge-cleanup](../post-merge-cleanup/SKILL.md)
+- Repo orientation: [canvas-sketch-vibe](../canvas-sketch-vibe/SKILL.md)
