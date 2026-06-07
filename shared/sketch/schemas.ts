@@ -29,7 +29,8 @@ import type {
   LayerOverrides,
   ImageFit,
   LayerSourceImage,
-  SketchSourceImage
+  SketchSourceImage,
+  SketchSourceImageMetadata
 } from './types.js';
 
 const placementModeValues = Object.keys(placementModes) as [SketchParams['placementMode'], ...SketchParams['placementMode'][]];
@@ -78,11 +79,20 @@ export const sketchTypeSchema = z.enum(sketchTypeValues);
 export const sketchEditorModeSchema = z.enum(sketchEditorModeValues);
 export const imageFitSchema = z.enum(imageFitValues);
 
+const sourceImageMetadataSchema = {
+  originalFileName: z.string().trim().min(1).max(160).optional(),
+  originalBytes: positiveNumberSchema.optional(),
+  sizeBytes: positiveNumberSchema.optional(),
+  compressed: z.boolean().optional(),
+  uploadedAt: z.string().datetime().optional()
+} satisfies Record<keyof SketchSourceImageMetadata, z.ZodTypeAny>;
+
 export const sketchSourceImageSchema = z.object({
   path: z.string().trim().min(1),
   width: positiveNumberSchema,
   height: positiveNumberSchema,
-  mimeType: z.string().trim().min(1).optional()
+  mimeType: z.string().trim().min(1).optional(),
+  ...sourceImageMetadataSchema
 }) satisfies z.ZodType<SketchSourceImage>;
 
 export const layerSourceImageSchema = z.object({
@@ -92,7 +102,8 @@ export const layerSourceImageSchema = z.object({
   height: positiveNumberSchema,
   mimeType: z.string().trim().min(1).optional(),
   visible: z.boolean(),
-  opacity: opacityNumberSchema.optional()
+  opacity: opacityNumberSchema.optional(),
+  ...sourceImageMetadataSchema
 }) satisfies z.ZodType<LayerSourceImage>;
 
 const layerFrameSchema = {

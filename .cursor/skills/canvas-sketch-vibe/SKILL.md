@@ -65,7 +65,7 @@ The signature aesthetic: **sample colors from a source image, place equilateral 
 
 | Approach | Status |
 |----------|--------|
-| **Parametric pixel sampling (`imageTriangleMosaic`)** | **Shipped** — layer `sourceImage`, inspector Image panel, `buildColorGrid` for grid layouts, living examples in `sketches/examples/` |
+| **Parametric pixel sampling (`imageTriangleMosaic`)** | **Shipped** — layer `sourceImages[]`, inspector Image panel, compression, `buildColorGrid`, examples in `sketches/examples/` |
 | **Three.js (current default preview)** | Depth, fog, motion for abstract scatter types; mosaic uses same pipeline with flat colors from sampling |
 | **2D export (`canvas2dExport`)** | PNG export path exists; Phase 7 verifies color parity with Focus preview |
 
@@ -74,8 +74,9 @@ Implementation map:
 - Runtime: `src/features/preview/runtime/layerImageSample.ts`, `resolveTriangleSpecs.ts`
 - Assets: `server/` upload routes, `sketches/assets/{sketchId}/`
 - Inspector: `LayerImagePanel.tsx` (Phase 5)
+- Upload/compression/multi-image: `.cursor/skills/image-upload/SKILL.md`
 
-Roadmap: `docs/plans/image-sampling-roadmap.md` (Phases 0–7 complete).
+Roadmap: `docs/plans/image-sampling-roadmap.md` (Phases 0–7 complete). Upload backlog: `.cursor/skills/image-upload/roadmap.md`.
 
 ## Meta-maintenance duty
 
@@ -86,6 +87,7 @@ When making non-trivial changes, ask: **what else should move with this?**
 | New sketch type | `shared/sketch/constants.ts`, schemas, defaults, renderer, sample JSON, user-guide |
 | API route/shape | `server/routes/`, Zod schemas, `sketchClient.ts`, [api.md](api.md) |
 | Preview behavior | `docs/user-guide.md`, e2e in `e2e/` if stable |
+| Image upload / assets / compression | `.cursor/skills/image-upload/SKILL.md` |
 | Inspector / design controls from pppaaattt | `.cursor/skills/port-pppaaattt-design-controls/SKILL.md` |
 | Architecture shift | [architecture.md](architecture.md), README stack section |
 | Repeated agent mistakes | Relevant `.cursor/skills/*/SKILL.md` |

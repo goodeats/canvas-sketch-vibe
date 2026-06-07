@@ -1,4 +1,7 @@
-export interface SketchAssetUploadResult {
+import type { SketchSourceImageMetadata } from './types.js';
+import { normalizeSketchId } from './utils.js';
+
+export interface SketchAssetUploadResult extends SketchSourceImageMetadata {
   path: string;
   width: number;
   height: number;
@@ -27,4 +30,22 @@ export function sketchAssetUrl(relativePath: string): string {
   }
 
   return `/sketches/assets/${normalized}`;
+}
+
+/** Extract filename from `{sketchId}/{filename}` when it belongs to the given sketch. */
+export function resolveSketchAssetFilename(relativePath: string, sketchId: string): string | null {
+  const normalized = relativePath.replace(/^\/+/, '');
+  const slash = normalized.indexOf('/');
+
+  if (slash <= 0) {
+    return null;
+  }
+
+  const pathSketchId = normalizeSketchId(normalized.slice(0, slash));
+  if (pathSketchId !== normalizeSketchId(sketchId)) {
+    return null;
+  }
+
+  const filename = normalized.slice(slash + 1).trim();
+  return filename.length > 0 ? filename : null;
 }

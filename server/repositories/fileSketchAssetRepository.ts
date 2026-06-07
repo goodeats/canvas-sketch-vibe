@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { normalizeSketchId } from '../../shared/sketch.js';
+import { buildSketchAssetFilename, dedupeSketchAssetFilename, normalizeSketchId } from '../../shared/sketch.js';
 
 const assetsRoot = path.resolve(process.cwd(), 'sketches', 'assets');
 
@@ -38,15 +38,39 @@ export function buildSketchAssetRelativePath(sketchId: string, filename: string)
   return `${safeSketchId}/${sanitizeFilename(filename)}`;
 }
 
+export async function listSketchAssetFilenames(sketchId: string): Promise<string[]> {
+  const safeSketchId = normalizeSketchId(sketchId);
+  if (!safeSketchId) {
+    return [];
+  }
+
+  const directory = path.join(assetsRoot, safeSketchId);
+
+  try {
+    const entries = await fs.readdir(directory);
+    return entries.filter((entry) => entry !== '.DS_Store');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return [];
+    }
+
+    throw error;
+  }
+}
+
 export async function writeSketchAsset(
   sketchId: string,
   filename: string,
-  buffer: Buffer
+  buffer: Buffer,
+  mimeType: string
 ): Promise<string> {
-  const filePath = resolveAssetFilePath(sketchId, filename);
+  const safeFilename = buildSketchAssetFilename(filename, mimeType);
+  const existing = new Set(await listSketchAssetFilenames(sketchId));
+  const uniqueFilename = dedupeSketchAssetFilename(safeFilename, existing);
+  const filePath = resolveAssetFilePath(sketchId, uniqueFilename);
   await fs.mkdir(path.dirname(filePath), { recursive: true });
   await fs.writeFile(filePath, buffer);
-  return buildSketchAssetRelativePath(sketchId, filename);
+  return buildSketchAssetRelativePath(sketchId, uniqueFilename);
 }
 
 export async function readSketchAsset(sketchId: string, filename: string): Promise<Buffer> {

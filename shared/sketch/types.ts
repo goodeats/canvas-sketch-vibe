@@ -9,7 +9,20 @@ export type FillBasis = keyof typeof fillBases;
 export type StrokeBasis = keyof typeof strokeBases;
 export type ImageFit = keyof typeof imageFits;
 
-export interface SketchSourceImage {
+export interface SketchSourceImageMetadata {
+  /** Filename from the user's file picker before normalization/compression. */
+  originalFileName?: string;
+  /** Size of the picked file before client-side compression. */
+  originalBytes?: number;
+  /** Stored asset byte size after upload. */
+  sizeBytes?: number;
+  /** Whether client-side compression ran before upload. */
+  compressed?: boolean;
+  /** ISO timestamp recorded when the asset was uploaded. */
+  uploadedAt?: string;
+}
+
+export interface SketchSourceImage extends SketchSourceImageMetadata {
   path: string;
   width: number;
   height: number;
@@ -17,7 +30,7 @@ export interface SketchSourceImage {
 }
 
 /** Ordered layer image entry — composited bottom-to-top for pixel sampling. */
-export interface LayerSourceImage {
+export interface LayerSourceImage extends SketchSourceImageMetadata {
   id: string;
   path: string;
   width: number;

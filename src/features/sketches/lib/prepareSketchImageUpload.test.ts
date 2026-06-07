@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { MAX_SKETCH_ASSET_BYTES } from '@shared/sketch';
 import {
-  formatSketchImageBytes,
+  normalizeOriginalFileName,
   shouldCompressSketchImage,
   sketchImageTooLargeError
 } from './prepareSketchImageUpload';
@@ -13,9 +13,9 @@ describe('prepareSketchImageUpload helpers', () => {
     assert.equal(shouldCompressSketchImage(MAX_SKETCH_ASSET_BYTES + 1), true);
   });
 
-  it('formatSketchImageBytes renders KB and MB', () => {
-    assert.equal(formatSketchImageBytes(512_000), '500 KB');
-    assert.match(formatSketchImageBytes(2_621_440), /^2\.5 MB$/);
+  it('normalizeOriginalFileName falls back for empty names', () => {
+    assert.equal(normalizeOriginalFileName('  '), 'image');
+    assert.equal(normalizeOriginalFileName(' portrait.jpg '), 'portrait.jpg');
   });
 
   it('sketchImageTooLargeError mentions the MB cap', () => {

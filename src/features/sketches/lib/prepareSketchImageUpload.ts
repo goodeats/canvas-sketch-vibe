@@ -1,5 +1,7 @@
 import imageCompression from 'browser-image-compression';
+import type { SketchSourceImage } from '@shared/sketch';
 import {
+  buildSketchAssetFilename,
   MAX_SKETCH_ASSET_BYTES,
   MAX_SKETCH_ASSET_COMPRESS_DIMENSION,
   MAX_SKETCH_ASSET_MB
@@ -10,6 +12,8 @@ export interface PrepareSketchImageUploadResult {
   compressed: boolean;
   originalBytes: number;
   finalBytes: number;
+  originalFileName: string;
+  uploadFileName: string;
 }
 
 /** Skip re-encoding tiny files that already fit the upload budget. */
@@ -17,34 +21,49 @@ export function shouldCompressSketchImage(fileSize: number): boolean {
   return fileSize > MAX_SKETCH_ASSET_BYTES;
 }
 
-export function formatSketchImageBytes(bytes: number): string {
-  if (bytes < 1024 * 1024) {
-    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  }
-
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
 export function sketchImageTooLargeError(): string {
   return `Image could not be compressed below ${MAX_SKETCH_ASSET_MB}MB. Try a smaller file or lower resolution.`;
 }
 
+export function normalizeOriginalFileName(fileName: string): string {
+  const trimmed = fileName.trim();
+  return trimmed.length > 0 ? trimmed : 'image';
+}
+
+export function withUploadFileName(source: File, originalFile: File): File {
+  const mimeType = source.type || originalFile.type || 'image/jpeg';
+  const uploadFileName = buildSketchAssetFilename(originalFile.name, mimeType);
+
+  if (source.name === uploadFileName) {
+    return source;
+  }
+
+  return new File([source], uploadFileName, {
+    type: mimeType,
+    lastModified: source.lastModified || originalFile.lastModified
+  });
+}
+
 /**
  * Compress oversized images in the browser before upload (same approach as epic-web profile photo).
- * Files already under the limit are passed through unchanged.
+ * Preserves the original filename stem and records upload metadata for the layer entry.
  */
 export async function prepareSketchImageForUpload(
   file: File,
   signal?: AbortSignal
 ): Promise<PrepareSketchImageUploadResult> {
+  const originalFileName = normalizeOriginalFileName(file.name);
   const originalBytes = file.size;
 
   if (!shouldCompressSketchImage(originalBytes)) {
+    const uploadFile = withUploadFileName(file, file);
     return {
-      file,
+      file: uploadFile,
       compressed: false,
       originalBytes,
-      finalBytes: originalBytes
+      finalBytes: uploadFile.size,
+      originalFileName,
+      uploadFileName: uploadFile.name
     };
   }
 
@@ -55,14 +74,35 @@ export async function prepareSketchImageForUpload(
     signal
   });
 
-  if (compressedFile.size > MAX_SKETCH_ASSET_BYTES) {
+  const uploadFile = withUploadFileName(compressedFile, file);
+
+  if (uploadFile.size > MAX_SKETCH_ASSET_BYTES) {
     throw new Error(sketchImageTooLargeError());
   }
 
   return {
-    file: compressedFile,
+    file: uploadFile,
     compressed: true,
     originalBytes,
-    finalBytes: compressedFile.size
+    finalBytes: uploadFile.size,
+    originalFileName,
+    uploadFileName: uploadFile.name
+  };
+}
+
+export function buildLayerSourceImageUpload(
+  uploaded: SketchSourceImage,
+  prepared: Pick<
+    PrepareSketchImageUploadResult,
+    'originalFileName' | 'originalBytes' | 'finalBytes' | 'compressed'
+  >
+): SketchSourceImage {
+  return {
+    ...uploaded,
+    originalFileName: prepared.originalFileName,
+    originalBytes: prepared.originalBytes,
+    sizeBytes: uploaded.sizeBytes ?? prepared.finalBytes,
+    compressed: prepared.compressed,
+    uploadedAt: new Date().toISOString()
   };
 }

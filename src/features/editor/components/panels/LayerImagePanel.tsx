@@ -26,11 +26,12 @@ import {
   PALETTE_EDITOR_POPOVER_CLASS
 } from '@/components/sidebar';
 import { Button } from '@/components/ui/button';
-import { uploadSketchAsset } from '@features/sketches/api/sketchClient';
+import { uploadSketchAsset, deleteSketchAsset } from '@features/sketches/api/sketchClient';
 import {
-  formatSketchImageBytes,
+  buildLayerSourceImageUpload,
   prepareSketchImageForUpload
 } from '@features/sketches/lib/prepareSketchImageUpload';
+import { formatSketchImageBytes, resolveSketchAssetFilename } from '@shared/sketch';
 import { InspectorPanelPopover } from './InspectorPanel';
 import { LayerSourceImageRow } from './LayerSourceImageRow';
 import { ensureLayerGroupOverride, useLayerGroupParamsPrefix } from './useLayerGroupParamsPrefix';
@@ -91,7 +92,7 @@ export function LayerImagePanel({ persistedSketch }: LayerImagePanelProps) {
     try {
       const prepared = await prepareSketchImageForUpload(file);
       const uploaded = await uploadSketchAsset(sketchId, prepared.file);
-      const next = addLayerSourceImage(sourceImages, uploaded);
+      const next = addLayerSourceImage(sourceImages, buildLayerSourceImageUpload(uploaded, prepared));
       setSourceImages(next);
 
       if (!imageFit.value) {
@@ -115,13 +116,29 @@ export function LayerImagePanel({ persistedSketch }: LayerImagePanelProps) {
     }
   };
 
-  const handleRemoveImage = (id: string) => {
+  const handleRemoveImage = async (id: string) => {
+    const removed = sourceImages.find((entry) => entry.id === id);
     const next = removeLayerSourceImage(sourceImages, id);
     setSourceImages(next);
 
     if (next.length === 0 && fillBasis.value === 'pixel') {
       ensureLayerGroupOverride(getValues, setValue, layerIndex, 'fill');
       fillBasis.onChange('paletteLoop');
+    }
+
+    if (!sketchId || !removed) {
+      return;
+    }
+
+    const filename = resolveSketchAssetFilename(removed.path, sketchId);
+    if (!filename) {
+      return;
+    }
+
+    try {
+      await deleteSketchAsset(sketchId, filename);
+    } catch {
+      toast.error('Image removed from layer but the asset file could not be deleted.');
     }
   };
 

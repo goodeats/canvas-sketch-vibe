@@ -15,6 +15,7 @@ Multi-agent plan for **image-driven triangle colors** (pixel fill/stroke) in can
 | Equilateral geometry + 2D export (`canvas2dExport`) | **Done** |
 | Fill/stroke basis (palette, defined, random — no `pixel`) | **Done** |
 | Layer-local frame, image assets, fit modes, pixel sampling | **Done** |
+| Multi-image `sourceImages[]`, compression, upload metadata | **Done** (see `.cursor/skills/image-upload/SKILL.md`) |
 
 Update this table when a **phase** below is complete.
 
@@ -81,7 +82,7 @@ Sketch
   layers[]
     SketchLayer
       frame*                         ← default 100% × 100%
-      sourceImage*                   ← { path, width, height }
+      sourceImages[]*                  ← ordered stack; legacy sourceImage migrates on load
       imageFit*, imageHideInOutput*
       params                         ← fillBasis / strokeBasis may be `pixel`
 ```
@@ -252,7 +253,7 @@ Sketch
 
 #### 4.4 Phase 4 gate
 
-- [ ] **4.4.1** Upload image → set `sourceImage` on layer → preview samples correctly
+- [x] **4.4.1** Upload image → append to layer `sourceImages` → preview samples correctly (inspector + compression)
 
 ---
 
@@ -359,6 +360,7 @@ One committed example tracks image-sampling progress in the app. Update the **Ph
 | ---- | -------- |
 | Full-frame sketch | `sketches/examples/example-image-mosaic.json` |
 | Half-frame sketch (Phase 2) | `sketches/examples/example-image-mosaic-half-frame.json` |
+| Multi-image stack | `sketches/examples/example-image-stack.json` |
 | Source image | `sketches/assets/example-image-mosaic/poster.png` |
 | Open full frame | `http://localhost:5173/#/sketches/example-image-mosaic` |
 | Open half frame | `http://localhost:5173/#/sketches/example-image-mosaic-half-frame` |
@@ -367,7 +369,7 @@ One committed example tracks image-sampling progress in the app. Update the **Ph
 
 | Phase | Example should show |
 | ----- | ------------------- |
-| **1** | JSON / JSON editor: `fillBasis: "pixel"`, layer `sourceImage`, `imageFit`, frame % fields |
+| **1** | JSON / JSON editor: `fillBasis: "pixel"`, layer `sourceImages`, `imageFit`, frame % fields |
 | **2** | Compare full vs half-frame examples: mosaic fills canvas vs centered 50% box with dark margins |
 | **3** | Focus preview: horizontal color bands from `poster.png` as a triangle grid mosaic (seeded) |
 | **4** | Upload via API (`curl` or browser console); assets served at `/api/sketches/:id/assets/:file` |
@@ -400,7 +402,7 @@ curl -X POST \
   http://localhost:3001/api/sketches/example-image-mosaic/assets
 ```
 
-Response includes `{ path, width, height, mimeType }` — paste `path` into a layer's `sourceImage.path` in JSON editor, save, and preview updates.
+Response includes `{ path, width, height, mimeType, sizeBytes? }` — paste `path` into a layer's `sourceImages[].path` in JSON editor, save, and preview updates.
 
 Or pick a file from the browser console (while `npm run dev` is running):
 

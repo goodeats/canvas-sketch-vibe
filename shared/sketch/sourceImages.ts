@@ -1,4 +1,17 @@
 import type { LayerSourceImage, SketchLayer, SketchSourceImage } from './types.js';
+import { formatSketchImageBytes } from './sketchAssetFilename.js';
+
+export function layerSourceImageDisplayName(entry: Pick<LayerSourceImage, 'originalFileName' | 'path'>): string {
+  const original = entry.originalFileName?.trim();
+  if (original) {
+    return original;
+  }
+
+  const segment = entry.path.split('/').pop();
+  return segment && segment.length > 0 ? segment : entry.path;
+}
+
+export { formatSketchImageBytes };
 
 export function createLayerSourceImageId(): string {
   return `source-image-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -14,6 +27,11 @@ export function createLayerSourceImageFromUpload(
     width: upload.width,
     height: upload.height,
     mimeType: upload.mimeType,
+    originalFileName: upload.originalFileName,
+    originalBytes: upload.originalBytes,
+    sizeBytes: upload.sizeBytes,
+    compressed: upload.compressed,
+    uploadedAt: upload.uploadedAt,
     visible: true,
     opacity: 1
   };
@@ -47,6 +65,14 @@ export function normalizeLayerSourceImageEntry(value: unknown, index: number): L
     width,
     height,
     mimeType: typeof record.mimeType === 'string' ? record.mimeType : undefined,
+    originalFileName: typeof record.originalFileName === 'string' ? record.originalFileName : undefined,
+    originalBytes:
+      typeof record.originalBytes === 'number' && Number.isFinite(record.originalBytes)
+        ? record.originalBytes
+        : undefined,
+    sizeBytes: typeof record.sizeBytes === 'number' && Number.isFinite(record.sizeBytes) ? record.sizeBytes : undefined,
+    compressed: typeof record.compressed === 'boolean' ? record.compressed : undefined,
+    uploadedAt: typeof record.uploadedAt === 'string' ? record.uploadedAt : undefined,
     visible: record.visible !== false,
     opacity
   };
@@ -93,7 +119,22 @@ export function normalizeLayerSourceImagesOnLayer(layer: SketchLayer): SketchLay
 export function updateLayerSourceImage(
   images: LayerSourceImage[],
   id: string,
-  patch: Partial<Pick<LayerSourceImage, 'visible' | 'opacity' | 'path' | 'width' | 'height' | 'mimeType'>>
+  patch: Partial<
+    Pick<
+      LayerSourceImage,
+      | 'visible'
+      | 'opacity'
+      | 'path'
+      | 'width'
+      | 'height'
+      | 'mimeType'
+      | 'originalFileName'
+      | 'originalBytes'
+      | 'sizeBytes'
+      | 'compressed'
+      | 'uploadedAt'
+    >
+  >
 ): LayerSourceImage[] {
   return images.map((entry) => (entry.id === id ? { ...entry, ...patch } : entry));
 }

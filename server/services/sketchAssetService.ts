@@ -102,13 +102,14 @@ export const sketchAssetService = {
     validateMimeType(upload.mimeType);
 
     const { width, height } = readImageDimensions(upload.buffer, upload.mimeType);
-    const path = await writeSketchAsset(sketchId, upload.filename, upload.buffer);
+    const path = await writeSketchAsset(sketchId, upload.filename, upload.buffer, upload.mimeType);
 
     return {
       path,
       width,
       height,
-      mimeType: upload.mimeType
+      mimeType: upload.mimeType,
+      sizeBytes: upload.buffer.length
     };
   },
 

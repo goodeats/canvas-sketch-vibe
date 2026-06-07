@@ -73,14 +73,14 @@ Explicit `triangles[]` bypasses parametric generation — use for image sampling
 
 The **`imageTriangleMosaic`** type uses the shared runtime pipeline — not script-only triangles:
 
-1. **Layer fields** (top-level on `SketchLayer`): `sourceImage`, `frameX/Y/Width/Height`, `imageFit`, `imageHideInOutput`
-2. **Upload** via inspector Image panel → `POST /api/sketches/:id/assets` → `sketchAssetUrl(path)`
+1. **Layer fields** (top-level on `SketchLayer`): `sourceImages[]`, `frameX/Y/Width/Height`, `imageFit`, `imageHideInOutput`
+2. **Upload** via inspector Image panel → compress if needed → `POST /api/sketches/:id/assets` → `sketchAssetUrl(path)` — see `.cursor/skills/image-upload/SKILL.md`
 3. **Sampling** in `src/features/preview/runtime/layerImageSample.ts` — offscreen canvas sized to layer frame, `drawImage` with `resolveImageDrawRect`
 4. **Fill/stroke** basis `pixel` → `applyPixelColorsToTriangle`; grid layouts use `buildColorGrid` in `shared/sketch/imageSample.ts`
-5. **Examples:** `sketches/examples/example-image-mosaic.json`, `example-image-mosaic-half-frame.json`
-6. **Save guard:** `validatePixelSamplingLayers` blocks pixel basis without `sourceImage`
+5. **Examples:** `sketches/examples/example-image-mosaic.json`, `example-image-mosaic-half-frame.json`, `example-image-stack.json`
+6. **Save guard:** `validatePixelSamplingLayers` blocks pixel basis without visible `sourceImages`
 
-See `docs/plans/image-sampling-roadmap.md` for phase checklist. For a new image-driven type, extend this pipeline rather than duplicating sampling logic.
+See `docs/plans/image-sampling-roadmap.md` for sampling phases. Upload/compression/multi-image: `.cursor/skills/image-upload/SKILL.md`. For a new image-driven type, extend this pipeline rather than duplicating sampling logic.
 
 Legacy script-only approach (explicit `triangles[]` from `getImageData` in script) still works but is not the primary path.
 
