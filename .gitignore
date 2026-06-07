@@ -2,6 +2,7 @@ node_modules
 dist
 .DS_Store
 *.log
+.env
 
 # Local sketch files (user-created)
 sketches/my/

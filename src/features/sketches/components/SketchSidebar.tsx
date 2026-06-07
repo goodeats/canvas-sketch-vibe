@@ -1,4 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { SparklesIcon } from 'lucide-react';
 import type { SketchListItem } from '@shared/sketch';
 import { isExampleSketch, sortSketchesByUpdatedAt } from '@shared/sketch';
 import { TabbedSidebar, TabbedSidebarPanel } from '@/components/layout/TabbedSidebar';
@@ -87,6 +89,12 @@ export function SketchSidebar({
           New
         </Button>
       </div>
+      <Button variant="outline" size="sm" className="w-full justify-start" asChild>
+        <Link to="/generate">
+          <SparklesIcon data-icon="inline-start" />
+          Generate image
+        </Link>
+      </Button>
     </div>
   );
 

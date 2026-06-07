@@ -51,3 +51,20 @@ Hooks: `useSketchList`, `useSketchDraft`, `useSketchActions` in `src/features/sk
 5. Run `npm run typecheck`
 
 Future endpoints (image upload, export PNG) should follow the same pattern: shared schema → service → route → client.
+
+For new pages, external services, and provider-based APIs, see `.cursor/skills/add-route-page-api/SKILL.md`.
+
+## Generation API
+
+Base paths under `/api/generation`. Types in `@shared/generation`.
+
+| Method | Path | Body | Response |
+|--------|------|------|----------|
+| GET | `/generation/models` | — | `{ models[], providers[] }` — catalog + configured flags |
+| POST | `/generation/images` | `{ prompt, modelId? }` | 201 `{ image: { data, mimeType, width, height }, meta }` |
+
+- `image.data` is base64; client converts to blob URL for preview/download.
+- Server proxies Hugging Face via `HF_TOKEN` (see `.env.example`).
+- Provider errors map to 400/502/503/504 with `{ message }`.
+
+Client: `src/features/generation/api/generationClient.ts`, hooks in `useGeneration.ts`. Page: `#/generate`.

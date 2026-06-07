@@ -22,6 +22,17 @@ export class ValidationError extends AppError {
   }
 }
 
+export class ProviderError extends AppError {
+  constructor(
+    message: string,
+    statusCode: number,
+    public readonly providerId?: string
+  ) {
+    super(message, statusCode);
+    this.name = 'ProviderError';
+  }
+}
+
 export function getErrorStatus(error: unknown, fallback = 500): number {
   return error instanceof AppError ? error.statusCode : fallback;
 }

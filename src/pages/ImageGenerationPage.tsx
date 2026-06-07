@@ -1,19 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowLeftIcon, DownloadIcon, Loader2Icon, SparklesIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { DEFAULT_IMAGE_GENERATION_MODEL_ID } from '@shared/generation';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
+import { ImageGenerationView } from '@features/generation/components/ImageGenerationView';
 import {
   buildGeneratedImageFilename,
   generatedImageToBlobUrl
@@ -47,10 +35,20 @@ export function ImageGenerationPage() {
     };
   }, [previewUrl]);
 
-  const selectedModel = useMemo(
-    () => models.find((model) => model.id === modelId),
-    [modelId, models]
-  );
+  const previewMeta = useMemo(() => {
+    const result = generateMutation.data;
+
+    if (!result) {
+      return null;
+    }
+
+    return {
+      width: result.image.width,
+      height: result.image.height,
+      modelId: result.meta.modelId,
+      prompt: result.meta.prompt
+    };
+  }, [generateMutation.data]);
 
   const handleGenerate = async () => {
     const trimmedPrompt = prompt.trim();
@@ -95,122 +93,20 @@ export function ImageGenerationPage() {
     anchor.click();
   };
 
-  const latestResult = generateMutation.data;
-
   return (
-    <div className="min-h-svh bg-background text-foreground">
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" asChild>
-            <Link to="/">
-              <ArrowLeftIcon data-icon="inline-start" />
-              Back to sketches
-            </Link>
-          </Button>
-        </div>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <SparklesIcon className="size-5" />
-              Generate image
-            </CardTitle>
-            <CardDescription>
-              Prompt for a source image, preview it here, then download and upload it into a sketch layer.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-5">
-            {!catalogQuery.isLoading && !isProviderReady ? (
-              <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-100">
-                Hugging Face is not configured. Add <code className="font-mono">HF_TOKEN</code> to a{' '}
-                <code className="font-mono">.env</code> file in the project root, then restart the dev server.
-              </div>
-            ) : null}
-
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="generation-prompt">Prompt</Label>
-              <Textarea
-                id="generation-prompt"
-                value={prompt}
-                onChange={(event) => setPrompt(event.target.value)}
-                placeholder="A geometric mosaic of warm sunset colors over a calm lake"
-                rows={4}
-                disabled={generateMutation.isPending}
-              />
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="generation-model">Model</Label>
-              <Select
-                value={modelId}
-                onValueChange={setModelId}
-                disabled={catalogQuery.isLoading || generateMutation.isPending}
-              >
-                <SelectTrigger id="generation-model" className="w-full">
-                  <SelectValue placeholder="Choose a model" />
-                </SelectTrigger>
-                <SelectContent>
-                  {models.map((model) => (
-                    <SelectItem key={model.id} value={model.id}>
-                      {model.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {selectedModel ? (
-                <p className="text-xs text-muted-foreground">
-                  Provider: {selectedModel.providerId} · {selectedModel.id}
-                </p>
-              ) : null}
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                onClick={handleGenerate}
-                disabled={!isProviderReady || generateMutation.isPending || catalogQuery.isLoading}
-              >
-                {generateMutation.isPending ? (
-                  <>
-                    <Loader2Icon data-icon="inline-start" className="animate-spin" />
-                    Generating…
-                  </>
-                ) : (
-                  <>
-                    <SparklesIcon data-icon="inline-start" />
-                    Generate
-                  </>
-                )}
-              </Button>
-
-              {previewUrl && latestResult ? (
-                <Button type="button" variant="outline" onClick={handleDownload}>
-                  <DownloadIcon data-icon="inline-start" />
-                  Download
-                </Button>
-              ) : null}
-            </div>
-          </CardContent>
-        </Card>
-
-        {previewUrl && latestResult ? (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Preview</CardTitle>
-              <CardDescription>
-                {latestResult.image.width} × {latestResult.image.height}px · {latestResult.meta.modelId}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <img
-                src={previewUrl}
-                alt={latestResult.meta.prompt}
-                className="max-h-[70vh] w-full rounded-lg border object-contain"
-              />
-            </CardContent>
-          </Card>
-        ) : null}
-      </div>
-    </div>
+    <ImageGenerationView
+      prompt={prompt}
+      onPromptChange={setPrompt}
+      modelId={modelId}
+      onModelIdChange={setModelId}
+      models={models}
+      isCatalogLoading={catalogQuery.isLoading}
+      isProviderReady={isProviderReady}
+      isGenerating={generateMutation.isPending}
+      previewUrl={previewUrl}
+      previewMeta={previewMeta}
+      onGenerate={handleGenerate}
+      onDownload={handleDownload}
+    />
   );
 }
