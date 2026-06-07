@@ -1,0 +1,192 @@
+{
+  "id": "example-image-mosaic",
+  "name": "Example Image Mosaic",
+  "description": "Living demo for image sampling: grid triangles filled from poster.png (see docs/plans/image-sampling-roadmap.md).",
+  "type": "imageTriangleMosaic",
+  "editorMode": "form",
+  "script": "// Return an object with optional `type`, `params`, and `triangles`.\n// `triangles` lets you fully control placement and color.\nreturn {\n  type: 'imageTriangleMosaic',\n  params: {\n    ...defaults,\n    triangleCount: 432,\n    layoutStyle: 'grid',\n    layoutRows: 24,\n    layoutColumns: 18,\n    fillBasis: 'pixel',\n    placementMode: 'scatter',\n    driftSpeed: 0\n  }\n};",
+  "params": {
+    "canvasWidth": 1080,
+    "canvasHeight": 1920,
+    "triangleCount": 432,
+    "layoutStyle": "grid",
+    "layoutRows": 24,
+    "layoutColumns": 18,
+    "sizeMin": 1.8,
+    "sizeMax": 2.2,
+    "sizeFormat": "percent",
+    "sizeBasis": "canvasHeight",
+    "spread": 1,
+    "depthMin": 0,
+    "depthMax": 0,
+    "rotationRange": 360,
+    "tiltRange": 0,
+    "rotateBasis": "visibleLoop",
+    "rotationValue": 0,
+    "rotations": [0, 60, 120, 180, 240, 300],
+    "opacityMin": 1,
+    "opacityMax": 1,
+    "ambientLight": 1,
+    "keyLightIntensity": 0.6,
+    "fillLightIntensity": 0.4,
+    "driftSpeed": 0,
+    "palette": [
+      {
+        "id": "palette-legacy-0",
+        "color": "#ffffff",
+        "visible": true
+      }
+    ],
+    "fillBasis": "pixel",
+    "strokeBasis": "defined",
+    "strokeColor": "#0f172a",
+    "lineWidth": 0.15,
+    "lineFormat": "percent",
+    "lineBasis": "size",
+    "backgroundTop": "#1e1e1e",
+    "backgroundBottom": "#1e1e1e",
+    "accentColor": "#ffffff",
+    "fillColor": "#888888",
+    "fogNear": 700,
+    "fogFar": 1400,
+    "placementMode": "scatter",
+    "bandCount": 1
+  },
+  "designRows": {
+    "layout": [
+      {
+        "id": "seed-layout-0",
+        "visible": true,
+        "params": {
+          "layoutStyle": "grid",
+          "layoutRows": 24,
+          "layoutColumns": 18,
+          "triangleCount": 432,
+          "placementMode": "scatter",
+          "bandCount": 1
+        }
+      }
+    ],
+    "palette": [
+      {
+        "id": "seed-palette-0",
+        "visible": true,
+        "params": {
+          "palette": [
+            {
+              "id": "palette-legacy-0",
+              "color": "#ffffff",
+              "visible": true
+            }
+          ]
+        }
+      }
+    ],
+    "size": [
+      {
+        "id": "seed-size-0",
+        "visible": true,
+        "params": {
+          "sizeMin": 1.8,
+          "sizeMax": 2.2,
+          "sizeFormat": "percent",
+          "sizeBasis": "canvasHeight",
+          "spread": 1
+        }
+      }
+    ],
+    "fill": [
+      {
+        "id": "seed-fill-0",
+        "visible": true,
+        "params": {
+          "fillBasis": "pixel",
+          "fillColor": "#888888",
+          "opacityMin": 1,
+          "opacityMax": 1
+        }
+      }
+    ],
+    "stroke": [
+      {
+        "id": "seed-stroke-0",
+        "visible": true,
+        "params": {
+          "strokeBasis": "defined",
+          "strokeColor": "#0f172a"
+        }
+      }
+    ],
+    "line": [
+      {
+        "id": "seed-line-0",
+        "visible": true,
+        "params": {
+          "lineWidth": 0.15,
+          "lineFormat": "percent",
+          "lineBasis": "size"
+        }
+      }
+    ],
+    "rotate": [
+      {
+        "id": "seed-rotate-0",
+        "visible": true,
+        "params": {
+          "rotateBasis": "visibleLoop",
+          "rotationValue": 0,
+          "rotationRange": 360,
+          "rotations": [0, 60, 120, 180, 240, 300],
+          "tiltRange": 0,
+          "depthMin": 0,
+          "depthMax": 0
+        }
+      }
+    ]
+  },
+  "layers": [
+    {
+      "id": "layer-example-image-mosaic",
+      "name": "Poster",
+      "visible": true,
+      "overrides": {
+        "layout": false,
+        "palette": false,
+        "size": false,
+        "fill": false,
+        "stroke": false,
+        "line": false,
+        "rotate": false
+      },
+      "params": {},
+      "frameX": 0,
+      "frameY": 0,
+      "frameWidth": 100,
+      "frameHeight": 100,
+      "sourceImage": {
+        "path": "example-image-mosaic/poster.png",
+        "width": 540,
+        "height": 960,
+        "mimeType": "image/png"
+      },
+      "imageFit": "cover",
+      "imageHideInOutput": true
+    }
+  ],
+  "activeLayerId": "layer-example-image-mosaic",
+  "export": {
+    "dimensionMode": "frame",
+    "preset": "a4",
+    "customWidth": 8.5,
+    "customHeight": 11,
+    "units": "in",
+    "pixelsPerInch": 300,
+    "bleed": 0,
+    "orientation": "portrait",
+    "encoding": "image/png",
+    "encodingQuality": 0.92,
+    "filePrefix": "sketch"
+  },
+  "createdAt": "2026-06-04T12:00:00.000Z",
+  "updatedAt": "2026-06-04T12:00:00.000Z"
+}

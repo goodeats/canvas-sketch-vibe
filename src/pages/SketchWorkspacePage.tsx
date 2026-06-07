@@ -1,0 +1,215 @@
+import { useMemo, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { resolveNextSketchSequence } from '@shared/sketch';
+import { toast } from 'sonner';
+import { Card, CardContent } from '@/components/ui/card';
+import { SketchEditor } from '@features/editor/components/SketchEditor';
+import { FocusCanvasView } from '@features/preview/components/FocusCanvasView';
+import { SketchBoardView } from '@features/preview/components/SketchBoardView';
+import { usePreviewMode } from '@features/preview/hooks/usePreviewMode';
+import { SketchSidebar } from '@features/sketches/components/SketchSidebar';
+import { useSketchActions } from '@features/sketches/hooks/useSketchActions';
+import { useSketchDraft } from '@features/sketches/hooks/useSketchDraft';
+import { useSketchList } from '@features/sketches/hooks/useSketchList';
+import { ConfirmDeleteDialog } from '@/registry/radix-nova/blocks/sketch-workspace/components/confirm-delete-dialog';
+import { DuplicateSketchDialog } from '@/registry/radix-nova/blocks/sketch-workspace/components/duplicate-sketch-dialog';
+import { RenameSketchDialog } from '@/registry/radix-nova/blocks/sketch-workspace/components/rename-sketch-dialog';
+import { SketchPreviewPanel } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-preview-panel';
+import { SketchSidebarPanel } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-sidebar-panel';
+import { SketchWorkspaceShell } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-workspace-shell';
+
+export function SketchWorkspacePage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { sketchId } = useParams();
+
+  const {
+    sketches,
+    selectedSketch,
+    isLoading,
+    error
+  } = useSketchList(sketchId);
+
+  const nextSketchCount = useMemo(
+    () => resolveNextSketchSequence(sketches),
+    [sketches]
+  );
+
+  const {
+    draft,
+    setDraft,
+    previewSketch,
+    resetDraft,
+    startNewSketch
+  } = useSketchDraft({
+    selectedSketch,
+    sketchId,
+    pathname: location.pathname,
+    isLoading,
+    sketches,
+    sketchCount: nextSketchCount,
+    navigate
+  });
+
+  const {
+    isSaving,
+    isCreating,
+    isDuplicating,
+    isRenaming,
+    handleCreate,
+    handleSave,
+    handleDelete,
+    handleDuplicate,
+    handleRename
+  } = useSketchActions({
+    selectedSketch,
+    navigate,
+    setDraft
+  });
+
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [isRenameOpen, setIsRenameOpen] = useState(false);
+  const [isDuplicateOpen, setIsDuplicateOpen] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [previewMode, setPreviewMode] = usePreviewMode();
+
+  const duplicateSourceName = selectedSketch?.name ?? draft.name ?? 'Untitled Sketch';
+  const duplicateName = useMemo(
+    () => `${duplicateSourceName} Copy`,
+    [duplicateSourceName]
+  );
+
+  const handleCreateNew = () => {
+    startNewSketch();
+    setActionError(null);
+    navigate('/new');
+  };
+
+  const runAction = async (action: () => Promise<unknown>, successMessage: string) => {
+    try {
+      setActionError(null);
+      await action();
+      toast.success(successMessage);
+    } catch (actionError) {
+      const message = actionError instanceof Error ? actionError.message : 'Something went wrong.';
+      setActionError(message);
+      toast.error(message);
+    }
+  };
+
+  return (
+    <>
+      <SketchWorkspaceShell
+        sidebar={(
+          <SketchSidebarPanel>
+            <SketchSidebar
+              sketches={sketches}
+              selectedSketchId={selectedSketch?.id}
+              isLoading={isLoading}
+              onCreateNew={handleCreateNew}
+            />
+          </SketchSidebarPanel>
+        )}
+        preview={(
+          <SketchPreviewPanel
+            sketch={previewSketch}
+            selectedSketchId={selectedSketch?.id}
+            mode={previewMode}
+            onModeChange={setPreviewMode}
+            focusView={<FocusCanvasView sketch={previewSketch} />}
+            boardView={(
+              <SketchBoardView
+                sketches={sketches}
+                selectedSketchId={selectedSketch?.id}
+                onSelectSketch={(id) => navigate(`/sketches/${id}`)}
+                onOpenInFocus={(id) => {
+                  navigate(`/sketches/${id}`);
+                  setPreviewMode('focus');
+                }}
+              />
+            )}
+          />
+        )}
+        inspector={(
+          <div className="space-y-4">
+            {error || actionError ? (
+              <Card className="border-destructive/40 bg-destructive/10">
+                <CardContent className="pt-4 text-sm text-destructive">{actionError ?? error}</CardContent>
+              </Card>
+            ) : null}
+            <SketchEditor
+              draft={draft}
+              previewSketch={previewSketch}
+              selectedSketch={selectedSketch}
+              isSaving={isSaving}
+              isCreating={isCreating}
+              isDuplicating={isDuplicating}
+              isRenaming={isRenaming}
+              onDraftChange={setDraft}
+              onSave={(nextDraft) => void runAction(() => handleSave(nextDraft), 'Sketch saved.')}
+              onCreate={(nextDraft) => void runAction(() => handleCreate(nextDraft), 'Sketch created.')}
+              onRequestDelete={() => setIsDeleteOpen(true)}
+              onRequestDuplicate={() => setIsDuplicateOpen(true)}
+              onRequestRename={() => setIsRenameOpen(true)}
+              onReset={resetDraft}
+            />
+          </div>
+        )}
+      />
+
+      {selectedSketch ? (
+        <RenameSketchDialog
+          open={isRenameOpen}
+          defaultName={selectedSketch.name}
+          isSubmitting={isRenaming}
+          onOpenChange={setIsRenameOpen}
+          onSubmit={async (name) => {
+            if (!name.trim() || name === selectedSketch.name) {
+              setIsRenameOpen(false);
+              return;
+            }
+
+            await runAction(async () => {
+              await handleRename(name.trim());
+              setIsRenameOpen(false);
+            }, 'Sketch renamed.');
+          }}
+        />
+      ) : null}
+
+      {selectedSketch ? (
+        <DuplicateSketchDialog
+          open={isDuplicateOpen}
+          defaultName={duplicateName}
+          isSubmitting={isDuplicating}
+          onOpenChange={setIsDuplicateOpen}
+          onSubmit={async (name) => {
+            if (!name.trim()) {
+              return;
+            }
+
+            await runAction(async () => {
+              await handleDuplicate(name.trim());
+              setIsDuplicateOpen(false);
+            }, 'Sketch duplicated.');
+          }}
+        />
+      ) : null}
+
+      {selectedSketch ? (
+        <ConfirmDeleteDialog
+          open={isDeleteOpen}
+          sketchName={selectedSketch.name}
+          sketchId={selectedSketch.id}
+          onOpenChange={setIsDeleteOpen}
+          onConfirm={async () => {
+            await runAction(async () => {
+              await handleDelete();
+              setIsDeleteOpen(false);
+            }, 'Sketch deleted.');
+          }}
+        />
+      ) : null}
+    </>
+  );
+}

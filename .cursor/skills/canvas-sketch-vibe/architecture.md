@@ -1,0 +1,60 @@
+# Architecture reference
+
+## Feature layout
+
+```
+src/features/
+├── editor/          # SketchEditor, form fields, type selection
+├── preview/         # Canvas views, Three.js runtime, script evaluation
+│   ├── components/  # FocusCanvasView, SketchBoardView, SketchCanvas
+│   ├── hooks/       # usePreviewMode
+│   ├── model/       # resolveSketch
+│   └── runtime/     # triangleScene, triangleGeneration, evaluateSketchScript
+└── sketches/        # List, draft state, CRUD hooks, HTTP client
+```
+
+## Sketch document model
+
+Defined in `shared/sketch/types.ts` and validated by Zod in `shared/sketch/schemas.ts`.
+
+- `SketchDocument`: id, name, description, type, editorMode, script, params, timestamps
+- `SketchType`: key in `sketchTypes` (`triangleField`, `layeredTriangleField`, etc.)
+- `SketchParams`: triangle count, sizes, colors, placement, lighting, fog
+- `SketchEditorMode`: `form` | `script`
+
+Script mode (`evaluateSketchScript.ts`):
+- Runs user script via `new Function('defaults', 'helpers', script)`
+- Helpers: `random`, `pick`, `radians`, `range`
+- Returns `{ type?, params?, triangles? }` merged into preview
+
+## Preview pipeline
+
+1. `resolveSketch(sketch)` — script merge
+2. `mountSketch(container, sketch)` — creates WebGL renderer, orthographic camera, lights
+3. Triangles from `result.triangles` or generated via `buildGeneratedTriangle` + placement mode
+4. Layered types enable fog and depth-scaled sizes
+
+## Server
+
+- `server/index.ts` — Express app, `/api` prefix
+- `server/routes/sketchRoutes.ts` — REST endpoints
+- `server/services/sketchService.ts` — business logic
+- `server/sketchStore.ts` — filesystem read/write under `sketches/`
+
+IDs normalize to kebab-case filenames: `triangle-field-v1.json`.
+
+## Registry blocks
+
+`src/registry/radix-nova/blocks/sketch-workspace/` contains composable workspace UI exported for shadcn registry. Page-level wiring stays in `SketchWorkspacePage.tsx`.
+
+## Reference material
+
+`reference/canvas-sketch/` is the upstream Matt DesLauriers library — use for API ideas and examples. Do not import directly into app code; port patterns into this project's sketch type + renderer model.
+
+## Extension points (ordered)
+
+1. **New sketch type** — see `add-sketch-type` skill
+2. **New renderer** — `src/features/preview/runtime/` or `src/sketches/renderers.ts`
+3. **New params** — extend `SketchParams`, schema, defaults, form fields
+4. **New preview mode** — `usePreviewMode`, views in `preview/components/`
+5. **Image input** — likely new params + asset handling (local file or URL); no upload API yet

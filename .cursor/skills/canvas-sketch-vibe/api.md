@@ -1,0 +1,53 @@
+# Sketch API reference
+
+Base URL in dev: `http://localhost:5173/api` (Vite proxies to Express).
+
+All request/response bodies use `SketchDocument` or input types from `@shared/sketch`. Validation runs server-side via Zod parsers in `shared/sketch/schemas.ts`.
+
+## Endpoints
+
+| Method | Path | Body | Response |
+|--------|------|------|----------|
+| GET | `/sketches` | — | `SketchDocument[]` |
+| GET | `/sketches/:id` | — | `SketchDocument` or 404 |
+| POST | `/sketches` | `CreateSketchInput` | 201 `SketchDocument` |
+| PUT | `/sketches/:id` | `UpdateSketchInput` | `SketchDocument` |
+| POST | `/sketches/:id/duplicate` | `{ name }` | 201 `SketchDocument` |
+| POST | `/sketches/:id/rename` | `{ name }` | `SketchDocument` |
+| DELETE | `/sketches/:id` | — | 204 |
+
+## Input shapes (summary)
+
+**CreateSketchInput**
+- `name` (required), `description`, `type`, optional `editorMode`, `script`, partial `params`
+
+**UpdateSketchInput**
+- Full sketch fields: `name`, `description`, `type`, `editorMode`, `script`, complete `params`
+
+**RenameSketchInput / DuplicateSketchInput**
+- `{ name: string }`
+
+## Client usage
+
+```typescript
+import { fetchSketches, createSketch, updateSketch } from '@/api/sketchApi';
+// re-exports @features/sketches/api/sketchClient
+```
+
+Hooks: `useSketchList`, `useSketchDraft`, `useSketchActions` in `src/features/sketches/hooks/`.
+
+## Error handling
+
+- 400: validation error with `{ message: string }`
+- 404: sketch not found
+- Client `http.ts` throws on non-OK responses
+
+## When changing the API
+
+1. Update Zod schemas in `shared/sketch/schemas.ts`
+2. Update `server/services/sketchService.ts` + routes if needed
+3. Update `sketchClient.ts`
+4. Update this file
+5. Run `npm run typecheck`
+
+Future endpoints (image upload, export PNG) should follow the same pattern: shared schema → service → route → client.

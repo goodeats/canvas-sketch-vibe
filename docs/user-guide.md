@@ -1,0 +1,164 @@
+# Canvas Sketch Vibe — Simple guide
+
+This is a small desktop app that runs in your web browser. You use it to browse generative art “sketches,” change their settings, and save your work — no design degree required.
+
+---
+
+## Before you start
+
+1. **Have this project folder on your computer**  
+   Someone may have given you a zip or a link to clone. That folder is the app.
+
+2. **Install Node.js (one-time)**  
+   [Node.js](https://nodejs.org/) is a free, common tool developers use to run local apps. Download the **LTS** version and install it with the default options.  
+   If installing software yourself feels daunting, ask the person who shared this project to help you the first time.
+
+3. **Open a terminal**  
+   - **Mac:** open **Terminal** (Spotlight: type `Terminal`).  
+   - **Windows:** open **PowerShell** or **Command Prompt**.  
+   - **Tip:** You “tell the computer what to do” by typing commands and pressing Enter.
+
+---
+
+## Start the app (every time)
+
+1. Open the terminal.
+
+2. Go into the project folder. For example (replace the path with your real folder):
+
+   ```bash
+   cd path/to/canvas-sketch-vibe
+   ```
+
+3. Install dependencies **the first time only** (or after updates):
+
+   ```bash
+   npm install
+   ```
+
+4. Start everything:
+
+   ```bash
+   npm run dev
+   ```
+
+5. Wait until the terminal shows that the app and the sketch server are running. You’ll usually see a line with a local address like `http://localhost:5173`.
+
+6. Open that address in **Chrome**, **Firefox**, **Safari**, or **Edge**.  
+   Keep the terminal window open while you use the app — closing it stops the program.
+
+---
+
+## What you’re looking at (three columns)
+
+| Area | What it’s for |
+|------|----------------|
+| **Left** | List of your sketches. Click one to open it. |
+| **Middle** | Sketch viewer. Use the **Focus / Board** toggle at the top: **Focus** shows the selected sketch large with scroll-to-zoom, drag-to-pan, and double-click to fit. **Board** lays all saved sketches on a pan/zoom canvas — drag to pan, scroll to zoom, click a tile to select it, or hover and click the eye icon to jump into Focus view. |
+| **Right** | Inspector — compact design panels (layers, image, layout, size, fill, stroke, line, rotate, background). Name, description, scene type, and **editor mode** (Form, Script, or JSON) live in the **gear metadata popover** at the top. |
+
+There is a small **menu button** (panel icon) at the top to show or hide the left list — useful on smaller screens. On a keyboard, **Ctrl+B** (Windows/Linux) or **⌘B** (Mac) does the same.
+
+---
+
+## Everyday tasks
+
+### Pick a sketch
+
+Click a sketch in the **left** list. The **middle** updates right away.
+
+### Create a new sketch
+
+1. Click **New Sketch** (left side).  
+2. A live preview appears immediately with scatter triangles on a 1080×1920 frame.  
+3. Optional: open the **gear icon** (metadata popover) to set **Name**, **Description**, **Editor mode** (Form, Script, or JSON), or change the **scene type** preset.  
+4. Click **Create Sketch** when you are ready to save — it writes a new JSON file.
+
+### Edit the full JSON file
+
+1. Open the **gear icon** → set **Editor mode** to **JSON**.  
+2. Edit the sketch document in the textarea — same fields as `sketches/my/your-sketch.json`.  
+3. Invalid JSON or schema errors show inline; valid edits normalize through the same pipeline as loading from disk (defaults merged, layers normalized).  
+4. Click **Save Changes** to write back to the repo.
+
+In **JSON** mode the textarea is authoritative: what you type is what saves. Changing **Scene preset** in the gear popover does not rewrite the JSON until you switch back to **Form** mode or merge those fields into the file yourself.
+
+### Save your changes
+
+1. Change settings on the **right**.  
+2. Click **Save Changes**.  
+3. You should see a short success message. Your work is written to a JSON file inside the project’s `sketches/` folder (including layers when you use more than one).
+
+### Work with layers
+
+Sketches can have multiple **layers**, each with its own layout, palette, size, fill, and rotation settings. Shared **Frame** and **Background** colors apply to the whole sketch.
+
+1. Open the **Layers** panel at the top of the inspector.  
+2. Click **Add layer** to duplicate the active layer’s settings as a starting point.  
+3. Click a layer name to edit it inline, or use the up/down arrows to change draw order.  
+4. Use the eye icon to show or hide a layer in the preview.  
+5. Click **Save Changes** to persist layers to the JSON file.
+
+**Size (percent format):** Min and Max also show a slider when size format is **percent** (see the Size panel gear popover to switch format or basis).
+
+**Stroke and line:** In the **Stroke** panel, pick how outline colors resolve (defined color, palette loop, palette random, etc.). In the **Line** panel, set **Width** — use `0` to hide outlines. Width can be pixels or a percent of triangle size / canvas (change format in the Line panel gear popover). When format is **percent**, drag the slider next to the number field for easier tuning. On dense sketches, start around **5–15%** width before going higher.
+
+### Image layers (poster mosaics)
+
+Some sketch types (for example **Image Triangle Mosaic**) sample colors from a photo or poster. Each layer can have its own source image.
+
+1. **Save the sketch first** — uploads require a sketch id on disk.  
+2. Select the layer in the **Layers** panel.  
+3. Open the **Image** panel (below Frame). Click the upload button and choose a PNG, JPEG, or WebP file (up to about 3 MB).  
+4. After upload, the thumbnail shows the image size. Pick **Fit** (cover, contain, fill, etc.) inline or in the gear popover.  
+5. In the gear popover, adjust the **layer frame** (X, Y, width, height as % of the sketch) to crop where triangles are placed and sampled. Use **Reset to full** for 100%×100%.  
+6. In **Fill** (or **Stroke**), set basis to **Sampled pixel** — this option appears only when the layer has an image.  
+7. Set **Layout → Style** to **Grid** for a classic mosaic, or keep **Random** for scatter.  
+8. Click **Save Changes**. Saving is blocked if a layer uses pixel sampling without an image.
+
+**Hide source in output** (Image panel gear): when checked, the flat photo is not drawn in export — only the triangles show. Preview may still load the image for sampling.
+
+Try the built-in example: open **example-image-mosaic** from the sketch list, or create a new **Image Triangle Mosaic** sketch and upload your own photo after the first save.
+
+### Scene preset, layout, and placement
+
+Three related ideas control how triangles look; they live in different places on purpose.
+
+| Control | Where | What it does |
+|---------|--------|----------------|
+| **Scene preset** | Gear popover (**Scene preset**) | Picks the sketch “family” (e.g. Triangle Field, Layered Triangle Field, Burst). Resets the main parameter bundle — palette, fog, drift, default counts — when you switch. The header chip summarizes type + layout + placement at a glance. |
+| **Layout style** | **Layout** panel → gear popover → **Style** | **Random** — triangles use a count you set in the panel. **Grid** — triangles snap to a row × column grid (count comes from rows × columns). |
+| **Placement** | **Layout** panel → gear popover → **Placement** | How positions are chosen when style is **Random**: **Scatter** (spread across the frame), **Burst** (radiate from center), or **Bands** (horizontal bands). Ignored when style is **Grid** — the grid layout drives positions instead. |
+
+**Quick mental model:** Scene preset = which recipe; Layout **Style** = random vs grid; Layout **Placement** = scatter vs burst vs bands (random only).
+
+Names can overlap (e.g. a “Burst” scene preset and **Placement → Burst**). The scene preset sets starting defaults; the Layout panel is where you fine-tune arrangement on the active layer. We may rename **Scene preset** to **Sketch template** later — same idea, clearer label.
+
+### Undo edits to what’s on disk
+
+Use **Reset** to reload the last saved version from disk and discard unsaved edits in the form (ask the project owner if you’re unsure — “reset” only affects that sketch’s editor state).
+
+### Rename, copy, or delete
+
+- **Rename** — changes the display name (and the file id in this project).  
+- **Duplicate** — makes a copy you can edit separately.  
+- **Delete** — removes that sketch file. **This cannot be undone** from inside the app, so be careful.
+
+---
+
+## Tips
+
+- **Scrolling:** The left list and the right inspector can scroll on their own, so long pages stay usable.  
+- **Saving:** If something looks wrong after saving, ask your technical friend — they can inspect the files in `sketches/` or use version control (e.g. Git) to recover an older version.  
+- **Stopping the app:** In the terminal where `npm run dev` is running, press **Ctrl+C** to stop.
+
+---
+
+## If it won’t open
+
+- Make sure you ran `npm run dev` and did **not** close the terminal.  
+- Try refreshing the browser page.  
+- Confirm nothing else is blocking “localhost” (corporate VPN or firewall sometimes do — your IT helper can advise).  
+- If the screen shows an error about the **API** or **network**, both parts of `npm run dev` must be running; restart the command and watch for error text in the terminal.
+
+For developers: see the main [README](../README.md) for stack details and project layout.

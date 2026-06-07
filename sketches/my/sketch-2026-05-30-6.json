@@ -1,0 +1,43 @@
+{
+  "id": "sketch-2026-05-30-6",
+  "name": "Sketch 2026-05-30 #6",
+  "description": "",
+  "type": "triangleField",
+  "editorMode": "form",
+  "script": "// Return an object with optional `type`, `params`, and `triangles`.\n// `triangles` lets you fully control placement and color.\nreturn {\n  type: 'triangleField',\n  params: {\n    ...defaults,\n    triangleCount: 72,\n    placementMode: 'scatter',\n    driftSpeed: 0\n  }\n};",
+  "createdAt": "2026-05-30T23:21:57.856Z",
+  "updatedAt": "2026-05-30T23:21:57.856Z",
+  "params": {
+    "canvasWidth": 1080,
+    "canvasHeight": 1080,
+    "triangleCount": 72,
+    "sizeMin": 32,
+    "sizeMax": 88,
+    "spread": 1,
+    "depthMin": -120,
+    "depthMax": 120,
+    "rotationRange": 360,
+    "tiltRange": 30,
+    "opacityMin": 0.95,
+    "opacityMax": 1,
+    "ambientLight": 1.2,
+    "keyLightIntensity": 1.8,
+    "fillLightIntensity": 0.9,
+    "driftSpeed": 0,
+    "palette": [
+      "#f25f5c",
+      "#ffe066",
+      "#70c1b3",
+      "#247ba0",
+      "#b5179e"
+    ],
+    "backgroundTop": "#2c1d53",
+    "backgroundBottom": "#120f1c",
+    "accentColor": "#ffd6a5",
+    "fillColor": "#90caf9",
+    "fogNear": 700,
+    "fogFar": 1400,
+    "placementMode": "scatter",
+    "bandCount": 5
+  }
+}

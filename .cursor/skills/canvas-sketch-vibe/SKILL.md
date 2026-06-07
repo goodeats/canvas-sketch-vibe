@@ -1,0 +1,122 @@
+---
+name: canvas-sketch-vibe
+description: >-
+  Orient to the canvas-sketch-vibe repo after time away, maintain architecture/docs/skills
+  in sync, follow shadcn UI conventions, and extend the generative-art canvas pipeline.
+  Use when working in this project, returning after a break, adding features, fixing preview
+  or API issues, improving docs, or building image-to-triangle generative art demos.
+---
+
+# Canvas Sketch Vibe
+
+Local React + TypeScript app for browsing, editing, and previewing generative art sketches stored as JSON under `sketches/`. The product goal is to **demonstrate art through code** — e.g. sampling image pixels into randomly rotated equilateral triangles on a canvas.
+
+## Return-to-project checklist
+
+Run at the start of a session (especially after weeks away):
+
+```
+- [ ] npm install (if deps may have changed)
+- [ ] npm run typecheck
+- [ ] npm run dev — confirm Vite + Express both start
+- [ ] Open http://localhost:5173 — pick a sketch, toggle Focus/Board preview
+- [ ] Skim git status and recent commits for drift
+- [ ] Read .cursor/skills/ — update skills if architecture changed
+- [ ] Offer product review (see product-review skill) if direction feels stale
+```
+
+If anything fails, fix boot/type errors before feature work.
+
+## Architecture (quick map)
+
+| Layer | Location | Role |
+|-------|----------|------|
+| Sketch files | `sketches/*.json` | Git-tracked source of truth |
+| Shared model | `shared/sketch/` | Types, Zod schemas, constants, defaults |
+| Server | `server/` | Express CRUD → read/write JSON files |
+| Client API | `src/features/sketches/api/` | `fetchSketches`, `createSketch`, etc. |
+| Editor | `src/features/editor/` | Form + script inspector |
+| Preview | `src/features/preview/` | Three.js scene, script eval, Focus/Board views |
+| UI shell | `src/registry/radix-nova/blocks/sketch-workspace/` | Workspace layout blocks |
+| Primitives | `src/components/ui/` | shadcn/radix-nova components |
+| Reference | `reference/canvas-sketch/` | Upstream examples/docs (inspiration only) |
+
+Deep dive: [architecture.md](architecture.md). API details: [api.md](api.md).
+
+## Data flow
+
+1. User edits draft in inspector → `SketchDocument` in React state.
+2. Preview calls `resolveSketch()` → merges script results when `editorMode === 'script'`.
+3. `mountSketch()` in `triangleScene.ts` builds Three.js meshes from params or explicit `triangles[]`.
+4. Save → `PUT /api/sketches/:id` → `sketchStore` writes `sketches/{id}.json`.
+
+## shadcn / UI conventions
+
+- Style: **radix-nova** (`components.json`). Add primitives via shadcn CLI, not hand-rolled copies.
+- Import paths: `@/components/ui/*`, `@/lib/utils`, `@/hooks/*`.
+- Workspace-specific UI lives in `src/registry/radix-nova/blocks/sketch-workspace/components/`.
+- Page composition: `SketchWorkspacePage` wires hooks + registry blocks; keep business logic in `src/features/`.
+- Prefer existing primitives (`Button`, `Dialog`, `Card`, `RadioGroup`, `Sidebar`) before new patterns.
+- After adding a UI primitive: run `npm run typecheck`, verify in dev, update `docs/user-guide.md` if user-facing.
+
+## Art direction: image → equilateral triangles
+
+The signature aesthetic: **sample colors from a source image, place equilateral triangles on a grid or scatter layout, randomize rotation**, optional outlines.
+
+| Approach | Status |
+|----------|--------|
+| **Parametric pixel sampling (`imageTriangleMosaic`)** | **Shipped** — layer `sourceImages[]`, inspector Image panel, compression, `buildColorGrid`, examples in `sketches/examples/` |
+| **Three.js (current default preview)** | Depth, fog, motion for abstract scatter types; mosaic uses same pipeline with flat colors from sampling |
+| **2D export (`canvas2dExport`)** | PNG export path exists; Phase 7 verifies color parity with Focus preview |
+
+Implementation map:
+- Shared: `shared/sketch/imageSample.ts`, `imageFit.ts`, `frame.ts`, `fillColor`/`strokeColor` `pixel` basis
+- Runtime: `src/features/preview/runtime/layerImageSample.ts`, `resolveTriangleSpecs.ts`
+- Assets: `server/` upload routes, `sketches/assets/{sketchId}/`
+- Inspector: `LayerImagePanel.tsx` (Phase 5)
+- Upload/compression/multi-image: `.cursor/skills/image-upload/SKILL.md`
+
+Roadmap: `docs/plans/image-sampling-roadmap.md` (Phases 0–7 complete). Upload backlog: `.cursor/skills/image-upload/roadmap.md`.
+
+## Meta-maintenance duty
+
+When making non-trivial changes, ask: **what else should move with this?**
+
+| Change type | Also update |
+|-------------|-------------|
+| New sketch type | `shared/sketch/constants.ts`, schemas, defaults, renderer, sample JSON, user-guide |
+| API route/shape | `server/routes/`, Zod schemas, `sketchClient.ts`, [api.md](api.md) |
+| Preview behavior | `docs/user-guide.md`, e2e in `e2e/` if stable |
+| Image upload / assets / compression | `.cursor/skills/image-upload/SKILL.md` |
+| Inspector / design controls from pppaaattt | `.cursor/skills/port-pppaaattt-design-controls/SKILL.md` |
+| Architecture shift | [architecture.md](architecture.md), README stack section |
+| Repeated agent mistakes | Relevant `.cursor/skills/*/SKILL.md` |
+
+Propose doc/skill updates in the same PR or session — do not leave silent drift.
+
+## Commands
+
+```bash
+npm run dev          # client + server
+npm run typecheck    # required before calling work done
+npm run test:e2e     # Playwright
+npm run sync:default-new-sketch  # refresh golden /new JSON from buildSketchDraft
+npm run registry:build  # shadcn registry
+```
+
+## Maintaining `/new` defaults
+
+When editing `shared/sketch/defaults.ts` for **triangleField** or **`buildSketchDraft`** (what `/new` and `createEmptyDraft()` use):
+
+1. Apply the code change
+2. **`npm run sync:default-new-sketch`** and commit `sketches/examples/default-new-sketch.json`
+3. **`npm run test:unit`** — `defaultNewSketch.test.ts` prints the sync command if the golden file is stale
+
+Reference file: `sketches/examples/default-new-sketch.json` (not `triangle-field-v1` / `v2`).
+
+## Experimental mindset
+
+This repo welcomes trying new renderers, sketch types, and preview modes. When experimenting:
+- Duplicate an existing sketch JSON rather than mutating shared examples.
+- Prefer feature flags or new `sketchTypes` entries over breaking existing types.
+- Record non-obvious decisions in skill reference files or README Notes.

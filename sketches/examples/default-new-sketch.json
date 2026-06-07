@@ -1,0 +1,238 @@
+{
+  "id": "default-new-sketch",
+  "name": "Default New Sketch",
+  "description": "Golden reference for /new — mirrors createEmptyDraft() / buildSketchDraft(\"triangleField\"). Regenerate with npm run sync:default-new-sketch.",
+  "type": "triangleField",
+  "editorMode": "form",
+  "script": "// Return an object with optional `type`, `params`, and `triangles`.\n// `triangles` lets you fully control placement and color.\nreturn {\n  type: 'triangleField',\n  params: {\n    ...defaults,\n    triangleCount: 72,\n    placementMode: 'scatter',\n    driftSpeed: 0\n  }\n};",
+  "params": {
+    "canvasWidth": 1080,
+    "canvasHeight": 1920,
+    "triangleCount": 72,
+    "layoutStyle": "random",
+    "layoutRows": 8,
+    "layoutColumns": 9,
+    "sizeMin": 2,
+    "sizeMax": 5,
+    "sizeFormat": "percent",
+    "sizeBasis": "canvasHeight",
+    "spread": 1,
+    "depthMin": -120,
+    "depthMax": 120,
+    "rotationRange": 360,
+    "tiltRange": 0,
+    "rotateBasis": "random",
+    "rotationValue": 0,
+    "rotations": [
+      "N",
+      "NE",
+      "E",
+      "SE",
+      "S",
+      "SW",
+      "W",
+      "NW"
+    ],
+    "opacityMin": 0.95,
+    "opacityMax": 1,
+    "ambientLight": 1.2,
+    "keyLightIntensity": 1.8,
+    "fillLightIntensity": 0.9,
+    "driftSpeed": 0,
+    "palette": [
+      {
+        "id": "palette-legacy-0",
+        "color": "#f25f5c",
+        "visible": true
+      },
+      {
+        "id": "palette-legacy-1",
+        "color": "#ffe066",
+        "visible": true
+      },
+      {
+        "id": "palette-legacy-2",
+        "color": "#70c1b3",
+        "visible": true
+      },
+      {
+        "id": "palette-legacy-3",
+        "color": "#247ba0",
+        "visible": true
+      },
+      {
+        "id": "palette-legacy-4",
+        "color": "#b5179e",
+        "visible": true
+      }
+    ],
+    "fillBasis": "paletteLoop",
+    "strokeBasis": "defined",
+    "strokeColor": "#0f172a",
+    "lineWidth": 0,
+    "lineFormat": "percent",
+    "lineBasis": "size",
+    "backgroundTop": "#2c1d53",
+    "backgroundBottom": "#120f1c",
+    "accentColor": "#ffd6a5",
+    "fillColor": "#90caf9",
+    "fogNear": 700,
+    "fogFar": 1400,
+    "placementMode": "scatter",
+    "bandCount": 5
+  },
+  "designRows": {
+    "layout": [
+      {
+        "id": "seed-layout-0",
+        "visible": true,
+        "params": {
+          "layoutStyle": "random",
+          "layoutRows": 8,
+          "layoutColumns": 9,
+          "triangleCount": 72,
+          "placementMode": "scatter",
+          "bandCount": 5
+        }
+      }
+    ],
+    "palette": [
+      {
+        "id": "seed-palette-0",
+        "visible": true,
+        "params": {
+          "palette": [
+            {
+              "id": "palette-legacy-0",
+              "color": "#f25f5c",
+              "visible": true
+            },
+            {
+              "id": "palette-legacy-1",
+              "color": "#ffe066",
+              "visible": true
+            },
+            {
+              "id": "palette-legacy-2",
+              "color": "#70c1b3",
+              "visible": true
+            },
+            {
+              "id": "palette-legacy-3",
+              "color": "#247ba0",
+              "visible": true
+            },
+            {
+              "id": "palette-legacy-4",
+              "color": "#b5179e",
+              "visible": true
+            }
+          ]
+        }
+      }
+    ],
+    "size": [
+      {
+        "id": "seed-size-0",
+        "visible": true,
+        "params": {
+          "sizeMin": 2,
+          "sizeMax": 5,
+          "sizeFormat": "percent",
+          "sizeBasis": "canvasHeight",
+          "spread": 1
+        }
+      }
+    ],
+    "fill": [
+      {
+        "id": "seed-fill-0",
+        "visible": true,
+        "params": {
+          "fillBasis": "paletteLoop",
+          "fillColor": "#90caf9",
+          "opacityMin": 0.95,
+          "opacityMax": 1
+        }
+      }
+    ],
+    "stroke": [
+      {
+        "id": "seed-stroke-0",
+        "visible": true,
+        "params": {
+          "strokeBasis": "defined",
+          "strokeColor": "#0f172a"
+        }
+      }
+    ],
+    "line": [
+      {
+        "id": "seed-line-0",
+        "visible": true,
+        "params": {
+          "lineWidth": 0,
+          "lineFormat": "percent",
+          "lineBasis": "size"
+        }
+      }
+    ],
+    "rotate": [
+      {
+        "id": "seed-rotate-0",
+        "visible": true,
+        "params": {
+          "rotateBasis": "random",
+          "rotationValue": 0,
+          "rotationRange": 360,
+          "rotations": [
+            "N",
+            "NE",
+            "E",
+            "SE",
+            "S",
+            "SW",
+            "W",
+            "NW"
+          ],
+          "tiltRange": 0,
+          "depthMin": -120,
+          "depthMax": 120
+        }
+      }
+    ]
+  },
+  "layers": [
+    {
+      "id": "layer-default-new-sketch",
+      "name": "Layer 1",
+      "visible": true,
+      "overrides": {
+        "layout": false,
+        "palette": false,
+        "size": false,
+        "fill": false,
+        "stroke": false,
+        "line": false,
+        "rotate": false
+      },
+      "params": {}
+    }
+  ],
+  "activeLayerId": "layer-default-new-sketch",
+  "export": {
+    "dimensionMode": "frame",
+    "preset": "a4",
+    "customWidth": 8.5,
+    "customHeight": 11,
+    "units": "in",
+    "pixelsPerInch": 300,
+    "bleed": 0,
+    "orientation": "portrait",
+    "encoding": "image/png",
+    "encodingQuality": 0.92,
+    "filePrefix": "sketch"
+  },
+  "createdAt": "2026-05-30T12:00:00.000Z",
+  "updatedAt": "2026-05-30T12:00:00.000Z"
+}
