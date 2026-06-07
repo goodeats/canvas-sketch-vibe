@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { DEFAULT_IMAGE_GENERATION_MODEL_ID } from '@shared/generation';
-import { WorkspaceModeToggle } from '@/components/layout/WorkspaceModeToggle';
+import { WorkspaceModeSelect } from '@/components/layout/WorkspaceModeToggle';
 import {
   PromptInspectorHeader,
   PromptPreviewPanel
@@ -166,9 +166,9 @@ export function PromptWorkspacePage() {
         }
         sidebar={(
           <SketchSidebarPanel>
-            <div className="flex h-full min-h-0 flex-col gap-4">
-              <WorkspaceModeToggle />
-              <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="flex h-full min-h-0 flex-col gap-5">
+              <WorkspaceModeSelect />
+              <div className="min-h-0 flex-1 overflow-y-auto border-t border-border/50 pt-4">
                 <PromptLibrarySidebar
                   items={items}
                   selectedPromptId={promptId}

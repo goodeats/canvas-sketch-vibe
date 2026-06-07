@@ -31,6 +31,8 @@ type SketchWorkspaceShellProps = SketchWorkspaceShellBaseProps &
         variant: 'simple';
         headerTitle: string;
         headerSubtitle?: string;
+        /** Preview column width percent (35–75). Inspector takes the remainder. */
+        previewColumnPercent?: number;
       }
   );
 
@@ -63,7 +65,16 @@ export function SketchWorkspaceShell(props: SketchWorkspaceShellProps) {
           ) : (
             <SketchWorkspaceToolbar {...props} />
           )}
-          <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-hidden p-3 lg:grid-cols-[minmax(0,1fr)_minmax(240px,280px)] lg:p-4 xl:gap-4">
+          <div
+            className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-hidden p-3 lg:[grid-template-columns:var(--preview-split,minmax(0,1fr)_minmax(240px,280px))] lg:p-4 xl:gap-4"
+            style={
+              props.variant === 'simple' && props.previewColumnPercent != null
+                ? ({
+                    '--preview-split': `${props.previewColumnPercent}% minmax(0, 1fr)`
+                  } as CSSProperties)
+                : undefined
+            }
+          >
             <section className="flex min-h-0 min-w-0 flex-col overflow-hidden">{preview}</section>
             <section className="min-h-0 min-w-0 overflow-y-auto">{inspector}</section>
           </div>
