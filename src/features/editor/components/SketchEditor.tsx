@@ -53,9 +53,9 @@ export function SketchEditor({
 
   const serializedDraft = useMemo(() => JSON.stringify(draft), [draft]);
   const syncedSerializedDraft = useRef(serializedDraft);
-  const displayName = form.watch('name') || 'Untitled Sketch';
   const editorMode = form.watch('editorMode');
   const isPersisted = Boolean(selectedSketch);
+  const isDirty = form.formState.isDirty;
   const isSubmitDisabled =
     isSaving ||
     isCreating ||
@@ -125,8 +125,8 @@ export function SketchEditor({
     <FormProvider {...form}>
       <form className="flex h-full flex-col gap-4" onSubmit={(event) => event.preventDefault()}>
         <SketchEditorToolbar
-          displayName={displayName}
           handlers={handlers}
+          isDirty={isDirty}
           isCreating={isCreating}
           isDuplicating={isDuplicating}
           isPersisted={isPersisted}

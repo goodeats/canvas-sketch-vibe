@@ -3,14 +3,21 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { DEFAULT_IMAGE_GENERATION_MODEL_ID } from '@shared/generation';
 import { WorkspaceModeToggle } from '@/components/layout/WorkspaceModeToggle';
+import {
+  PromptInspectorHeader,
+  PromptPreviewPanel
+} from '@/registry/radix-nova/blocks/sketch-workspace/components/prompt-workspace-chrome';
 import { SketchSidebarPanel } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-sidebar-panel';
 import { SketchWorkspaceShell } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-workspace-shell';
+import type { PromptGenerateStatus } from '@/registry/radix-nova/blocks/sketch-workspace/components/prompt-generate-cluster';
 import { PromptGenerationPanel } from '@features/generation/components/PromptGenerationPanel';
 import {
   PromptLibraryGrid,
   PromptLibraryPreview
 } from '@features/generation/components/PromptLibraryGrid';
 import { PromptLibrarySidebar } from '@features/generation/components/PromptLibrarySidebar';
+import { PromptWorkspaceActions } from '@features/generation/components/PromptWorkspaceActions';
+import { RenamePromptDialog } from '@features/generation/components/RenamePromptDialog';
 import {
   useDeletePromptLibraryItem,
   useGenerateImage,
@@ -31,6 +38,7 @@ export function PromptWorkspacePage() {
 
   const [prompt, setPrompt] = useState('');
   const [modelId, setModelId] = useState(DEFAULT_IMAGE_GENERATION_MODEL_ID);
+  const [isRenameOpen, setIsRenameOpen] = useState(false);
 
   const models = catalogQuery.data?.models ?? [];
   const items = libraryQuery.data?.items ?? [];
@@ -42,6 +50,8 @@ export function PromptWorkspacePage() {
     () => items.find((item) => item.id === promptId) ?? null,
     [items, promptId]
   );
+
+  const selectedModel = models.find((model) => model.id === modelId);
 
   useEffect(() => {
     if (models.length > 0 && !models.some((model) => model.id === modelId)) {
@@ -98,6 +108,7 @@ export function PromptWorkspacePage() {
         input: { name }
       });
       toast.success('Prompt renamed.');
+      setIsRenameOpen(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not rename prompt.');
       throw error;
@@ -117,51 +128,110 @@ export function PromptWorkspacePage() {
   };
 
   const isUpdating = updateMutation.isPending || deleteMutation.isPending;
+  const isGenerating = generateMutation.isPending;
+  const canGenerate = isProviderReady && !catalogQuery.isLoading && prompt.trim().length > 0;
+
+  const generateStatus: PromptGenerateStatus = isGenerating
+    ? 'generating'
+    : !isProviderReady && !catalogQuery.isLoading
+      ? 'blocked'
+      : 'ready';
+
+  const documentTitle = selectedItem?.name ?? 'Prompt library';
+  const previewDescription =
+    selectedItem?.prompt ??
+    (prompt.trim() ||
+      'Generated images appear here after you run a prompt from the Generate panel.');
+
+  const inspectorSummary = selectedItem
+    ? `${selectedItem.modelId}${selectedItem.starred ? ' · Starred' : ''}`
+    : selectedModel
+      ? `${selectedModel.label} · ${selectedModel.providerId}`
+      : 'Choose a model and enter a prompt';
 
   return (
-    <SketchWorkspaceShell
-      headerTitle="Canvas Sketch Vibe"
-      headerSubtitle="Prompt library, generation, and starred imports"
-      sidebar={(
-        <SketchSidebarPanel>
-          <div className="flex h-full min-h-0 flex-col gap-4">
-            <WorkspaceModeToggle />
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              <PromptLibrarySidebar
-                items={items}
-                selectedPromptId={promptId}
-                isLoading={libraryQuery.isLoading}
-                onToggleStar={handleToggleStar}
-                onRename={handleRename}
-                onDelete={handleDelete}
-                isUpdating={isUpdating}
-              />
+    <>
+      <SketchWorkspaceShell
+        variant="prompt"
+        documentTitle={documentTitle}
+        promptText={selectedItem?.prompt ?? (prompt.trim() || undefined)}
+        modelLabel={selectedItem?.modelId ?? selectedModel?.label}
+        providerLabel={selectedItem?.providerId ?? selectedModel?.providerId}
+        filename={selectedItem?.filename}
+        dimensions={
+          selectedItem ? `${selectedItem.width}×${selectedItem.height}` : undefined
+        }
+        sidebar={(
+          <SketchSidebarPanel>
+            <div className="flex h-full min-h-0 flex-col gap-4">
+              <WorkspaceModeToggle />
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                <PromptLibrarySidebar
+                  items={items}
+                  selectedPromptId={promptId}
+                  isLoading={libraryQuery.isLoading}
+                  onToggleStar={handleToggleStar}
+                  onRename={handleRename}
+                  onDelete={handleDelete}
+                  isUpdating={isUpdating}
+                />
+              </div>
             </div>
+          </SketchSidebarPanel>
+        )}
+        preview={(
+          <PromptPreviewPanel description={previewDescription}>
+            {promptId ? (
+              <PromptLibraryPreview item={selectedItem} />
+            ) : (
+              <PromptLibraryGrid items={items} selectedPromptId={promptId} />
+            )}
+          </PromptPreviewPanel>
+        )}
+        inspector={(
+          <div className="space-y-4">
+            <PromptInspectorHeader
+              summary={inspectorSummary}
+              filename={selectedItem?.filename}
+            />
+            <PromptWorkspaceActions
+              status={generateStatus}
+              canGenerate={canGenerate}
+              isGenerating={isGenerating}
+              onGenerate={() => void handleGenerate()}
+              hasSelection={Boolean(selectedItem)}
+              isStarred={selectedItem?.starred}
+              isUpdating={isUpdating}
+              onToggleStar={() => selectedItem && void handleToggleStar(selectedItem)}
+              onRename={() => setIsRenameOpen(true)}
+              onDelete={() => selectedItem && void handleDelete(selectedItem)}
+            />
+            <PromptGenerationPanel
+              prompt={prompt}
+              onPromptChange={setPrompt}
+              modelId={modelId}
+              onModelIdChange={setModelId}
+              models={models}
+              isCatalogLoading={catalogQuery.isLoading}
+              isProviderReady={isProviderReady}
+              isGenerating={isGenerating}
+              onGenerate={() => void handleGenerate()}
+              showHeader={false}
+              showGenerateButton={false}
+            />
           </div>
-        </SketchSidebarPanel>
-      )}
-      preview={(
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
-          {promptId ? (
-            <PromptLibraryPreview item={selectedItem} />
-          ) : (
-            <PromptLibraryGrid items={items} selectedPromptId={promptId} />
-          )}
-        </div>
-      )}
-      inspector={(
-        <PromptGenerationPanel
-          prompt={prompt}
-          onPromptChange={setPrompt}
-          modelId={modelId}
-          onModelIdChange={setModelId}
-          models={models}
-          isCatalogLoading={catalogQuery.isLoading}
-          isProviderReady={isProviderReady}
-          isGenerating={generateMutation.isPending}
-          onGenerate={handleGenerate}
+        )}
+      />
+
+      {selectedItem ? (
+        <RenamePromptDialog
+          open={isRenameOpen}
+          defaultName={selectedItem.name}
+          isSubmitting={isUpdating}
+          onOpenChange={setIsRenameOpen}
+          onSubmit={(name) => handleRename(selectedItem, name)}
         />
-      )}
-    />
+      ) : null}
+    </>
   );
 }
