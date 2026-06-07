@@ -50,6 +50,8 @@ export interface PromptGenerationPanelProps {
   isGenerating?: boolean;
   onGenerate: () => void;
   footer?: ReactNode;
+  showHeader?: boolean;
+  showGenerateButton?: boolean;
 }
 
 export function PromptGenerationPanel({
@@ -62,18 +64,22 @@ export function PromptGenerationPanel({
   isProviderReady,
   isGenerating = false,
   onGenerate,
-  footer
+  footer,
+  showHeader = true,
+  showGenerateButton = true
 }: PromptGenerationPanelProps) {
   const selectedModel = models.find((model) => model.id === modelId);
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
-      <div className="space-y-1">
-        <h2 className="text-sm font-semibold tracking-tight">Generate</h2>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          Prompt Hugging Face, save locally, and star favorites for layer import.
-        </p>
-      </div>
+      {showHeader ? (
+        <div className="space-y-1">
+          <h2 className="text-sm font-semibold tracking-tight">Generate</h2>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Prompt Hugging Face, save locally, and star favorites for layer import.
+          </p>
+        </div>
+      ) : null}
 
       <GenerationProviderAlert show={!isCatalogLoading && !isProviderReady} />
 
@@ -114,24 +120,26 @@ export function PromptGenerationPanel({
         ) : null}
       </div>
 
-      <Button
-        type="button"
-        onClick={onGenerate}
-        disabled={!isProviderReady || isGenerating || isCatalogLoading}
-        className="w-full"
-      >
-        {isGenerating ? (
-          <>
-            <Loader2Icon data-icon="inline-start" className="animate-spin" />
-            Generating…
-          </>
-        ) : (
-          <>
-            <SparklesIcon data-icon="inline-start" />
-            Generate
-          </>
-        )}
-      </Button>
+      {showGenerateButton ? (
+        <Button
+          type="button"
+          onClick={onGenerate}
+          disabled={!isProviderReady || isGenerating || isCatalogLoading}
+          className="w-full md:hidden"
+        >
+          {isGenerating ? (
+            <>
+              <Loader2Icon data-icon="inline-start" className="animate-spin" />
+              Generating…
+            </>
+          ) : (
+            <>
+              <SparklesIcon data-icon="inline-start" />
+              Generate
+            </>
+          )}
+        </Button>
+      ) : null}
 
       {footer}
     </div>

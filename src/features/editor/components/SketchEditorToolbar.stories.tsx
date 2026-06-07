@@ -1,83 +1,104 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { SketchEditorToolbar } from './SketchEditorToolbar';
+import { SketchEditorActions } from './SketchEditorActions';
+import { SketchMetadataPopover } from './SketchMetadataPopover';
+import type { EditorActionRenderContext } from './editorActionRegistry';
 import { editorFormDecorator } from '../stories/decorators';
 import { mockSelectedSketch, noopHandlers, toolbarDefaults } from '../stories/fixtures';
 
+const baseContext: EditorActionRenderContext = {
+  ...toolbarDefaults,
+  handlers: noopHandlers,
+  isPersisted: false,
+  selectedSketch: null
+};
+
 const meta = {
   title: 'Editor/Toolbar',
-  component: SketchEditorToolbar,
+  component: SketchEditorActions,
   decorators: [editorFormDecorator],
   parameters: {
     layout: 'centered'
   },
+  render: ({ ctx }: { ctx: EditorActionRenderContext }) => (
+    <div className="flex items-center gap-2">
+      <SketchMetadataPopover />
+      <SketchEditorActions ctx={ctx} />
+    </div>
+  ),
   args: {
-    ...toolbarDefaults,
-    handlers: noopHandlers,
-    selectedSketch: null
+    ctx: baseContext
   }
-} satisfies Meta<typeof SketchEditorToolbar>;
+} satisfies Meta<{ ctx: EditorActionRenderContext }>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Unsaved: Story = {
   args: {
-    displayName: 'Sketch 2025-05-31 #3',
-    isPersisted: false,
-    selectedSketch: null
+    ctx: baseContext
   }
 };
 
 export const Persisted: Story = {
   args: {
-    displayName: mockSelectedSketch.name,
-    isPersisted: true,
-    selectedSketch: mockSelectedSketch
+    ctx: {
+      ...baseContext,
+      isPersisted: true,
+      selectedSketch: mockSelectedSketch
+    }
   }
 };
 
 export const Saving: Story = {
   args: {
-    displayName: mockSelectedSketch.name,
-    isPersisted: true,
-    isSaving: true,
-    selectedSketch: mockSelectedSketch
+    ctx: {
+      ...baseContext,
+      isPersisted: true,
+      isSaving: true,
+      selectedSketch: mockSelectedSketch
+    }
   }
 };
 
 export const Creating: Story = {
   args: {
-    displayName: 'Sketch 2025-05-31 #4',
-    isPersisted: false,
-    isCreating: true,
-    selectedSketch: null
+    ctx: {
+      ...baseContext,
+      isCreating: true
+    }
   }
 };
 
 export const SubmitDisabled: Story = {
   name: 'Submit disabled',
   args: {
-    displayName: mockSelectedSketch.name,
-    isPersisted: true,
-    isSubmitDisabled: true,
-    selectedSketch: mockSelectedSketch
+    ctx: {
+      ...baseContext,
+      isPersisted: true,
+      isSubmitDisabled: true,
+      selectedSketch: mockSelectedSketch
+    }
   }
 };
 
 export const Renaming: Story = {
   args: {
-    displayName: mockSelectedSketch.name,
-    isPersisted: true,
-    isRenaming: true,
-    selectedSketch: mockSelectedSketch
+    ctx: {
+      ...baseContext,
+      isPersisted: true,
+      isRenaming: true,
+      selectedSketch: mockSelectedSketch
+    }
   }
 };
 
 export const Duplicating: Story = {
   args: {
-    displayName: mockSelectedSketch.name,
-    isPersisted: true,
-    isDuplicating: true,
-    selectedSketch: mockSelectedSketch
+    ctx: {
+      ...baseContext,
+      isPersisted: true,
+      isDuplicating: true,
+      selectedSketch: mockSelectedSketch
+    }
   }
 };
