@@ -1,17 +1,27 @@
-import type { TemplateDocument, TemplateDrawStep } from '@shared/templates';
+import type { TemplateDocument } from '@shared/templates';
+import { traceTemplatePathPoints } from '@shared/templates/tracePath';
+
+export { getTemplateDrawRadius } from '@shared/templates/drawRadius';
 
 /** Fixed preview stroke — templates are line art, not fill shapes. */
 export const TEMPLATE_PREVIEW_STROKE_COLOR = '#000000';
 export const TEMPLATE_PREVIEW_LINE_WIDTH = 10;
 
-/** Matches getRadius in draw-layer-item-template-triangle.service.ts */
-export function getTemplateDrawRadius(size: number): number {
-  return size / Math.sqrt(3);
-}
+function strokeTracedPath(
+  ctx: CanvasRenderingContext2D,
+  document: Pick<TemplateDocument, 'size' | 'inset' | 'rotationDeg' | 'steps'>
+): void {
+  const points = traceTemplatePathPoints(document);
+  if (points.length === 0) {
+    return;
+  }
 
-function resolveLineToY(radius: number, inset: number, yFactor: TemplateDrawStep['yFactor']): number {
-  const multiplier = yFactor === 'inset' ? inset : yFactor ?? 1;
-  return -radius * multiplier;
+  ctx.beginPath();
+  ctx.moveTo(points[0].x, points[0].y);
+  for (let i = 1; i < points.length; i++) {
+    ctx.lineTo(points[i].x, points[i].y);
+  }
+  ctx.closePath();
 }
 
 export function executeTemplateDrawSteps(
@@ -20,33 +30,9 @@ export function executeTemplateDrawSteps(
   centerX: number,
   centerY: number
 ): void {
-  const radius = getTemplateDrawRadius(document.size);
-
   ctx.save();
   ctx.translate(centerX, centerY);
-  ctx.rotate((document.rotationDeg * Math.PI) / 180);
-  ctx.beginPath();
-
-  for (const step of document.steps) {
-    if (!step.visible) {
-      continue;
-    }
-
-    switch (step.type) {
-      case 'lineTo':
-        ctx.lineTo(step.x ?? 0, resolveLineToY(radius, document.inset, step.yFactor));
-        break;
-      case 'rotate':
-        ctx.rotate(step.angleRad ?? 0);
-        break;
-      case 'closePath':
-        ctx.closePath();
-        break;
-      default:
-        break;
-    }
-  }
-
+  strokeTracedPath(ctx, document);
   ctx.lineWidth = TEMPLATE_PREVIEW_LINE_WIDTH;
   ctx.strokeStyle = TEMPLATE_PREVIEW_STROKE_COLOR;
   ctx.stroke();

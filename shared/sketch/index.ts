@@ -14,6 +14,7 @@ export * from './layerOverrides.js';
 export * from './rotate.js';
 export * from './size.js';
 export * from './triangle.js';
+export * from './templateSelection.js';
 export * from './seedSketches.js';
 export * from './storage.js';
 export * from './strokeColor.js';

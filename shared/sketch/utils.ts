@@ -7,6 +7,7 @@ import { isRotateBasis, normalizeRotationEntry } from './rotate.js';
 import { isSizeBasis, isSizeFormat } from './size.js';
 import { isStrokeBasis } from './strokeColor.js';
 import { normalizePalette } from './palette.js';
+import { resolveTemplateExampleId } from './templateSelection.js';
 import type { PlacementMode, SketchEditorMode, SketchParams, SketchType } from './types.js';
 
 export function mergeSketchParams(type: SketchType, incoming?: Partial<SketchParams>): SketchParams {
@@ -75,7 +76,8 @@ export function mergeSketchParams(type: SketchType, incoming?: Partial<SketchPar
       typeof incoming.layoutColumns === 'number' && Number.isFinite(incoming.layoutColumns)
         ? incoming.layoutColumns
         : defaults.layoutColumns,
-    placementMode: isPlacementMode(placementMode) ? placementMode : defaults.placementMode
+    placementMode: isPlacementMode(placementMode) ? placementMode : defaults.placementMode,
+    templateExampleId: resolveTemplateExampleId(incoming.templateExampleId)
   };
 }
 

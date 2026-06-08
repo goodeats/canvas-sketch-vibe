@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { FramePixels, RandomFn, ScriptTriangleSpec, SketchParams } from '@shared/sketch';
+import { resolveTemplateDocumentForSketch } from '@shared/sketch/templateSelection';
+import { createTemplateGeometry } from './templateGeometry';
 import {
   getEquilateralCircumradius,
   getEquilateralTriangleVertices,
@@ -35,11 +37,23 @@ export function createTriangleGeometry(size: number): THREE.BufferGeometry {
   return geometry;
 }
 
+export function createTriangleGeometryForTemplate(
+  size: number,
+  templateExampleId: string | undefined
+): THREE.BufferGeometry {
+  const document = resolveTemplateDocumentForSketch(templateExampleId, size);
+  return createTemplateGeometry(document);
+}
+
 /** Outer triangle mesh used as a visible stroke behind the fill (WebGL ignores line width). */
-export function createStrokeTriangleGeometry(size: number, lineWidthPx: number): THREE.BufferGeometry {
+export function createStrokeTriangleGeometry(
+  size: number,
+  lineWidthPx: number,
+  templateExampleId?: string
+): THREE.BufferGeometry {
   const outerRadius = getEquilateralCircumradius(size) + lineWidthPx;
   const outerSize = outerRadius * Math.sqrt(3);
-  return createTriangleGeometry(outerSize);
+  return createTriangleGeometryForTemplate(outerSize, templateExampleId);
 }
 
 export function randomRange(min: number, max: number, random: RandomFn = Math.random): number {

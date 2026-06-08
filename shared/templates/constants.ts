@@ -1,4 +1,4 @@
-import { buildTriangleDrawSteps } from './steps.js';
+import { buildPretzelTriangleDrawSteps, buildTriangleDrawSteps } from './steps.js';
 import type { TemplateDocument, TemplateExample } from './types.js';
 
 export const DEFAULT_TRIANGLE_SIDES = 3;
@@ -57,6 +57,20 @@ export const TRIANGLE_TEMPLATE_EXAMPLES: TemplateExample[] = [
       ...DEFAULT_TRIANGLE_TEMPLATE_DOCUMENT,
       rotationDeg: 45,
       steps: buildTriangleDrawSteps(DEFAULT_TRIANGLE_SIDES)
+    }
+  },
+  {
+    id: 'pretzel-triangle',
+    name: 'Pretzel triangle',
+    description:
+      'Equilateral triangle with semicircle bows on the two sloped sides and short lines at the opposite ends.',
+    document: {
+      kind: 'triangle',
+      size: 100,
+      inset: 0.5,
+      sides: DEFAULT_TRIANGLE_SIDES,
+      rotationDeg: 0,
+      steps: buildPretzelTriangleDrawSteps()
     }
   }
 ];

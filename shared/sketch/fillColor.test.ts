@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { resolveTriangleFillColor } from './fillColor.js';
 import { paletteFromColors } from './palette.js';
+import { DEFAULT_TEMPLATE_SKETCH_PARAM } from './defaults.js';
 import type { SketchParams } from './types.js';
 
 const baseParams = {
@@ -43,7 +44,8 @@ const baseParams = {
   fogNear: 0,
   fogFar: 0,
   placementMode: 'scatter',
-  bandCount: 1
+  bandCount: 1,
+  ...DEFAULT_TEMPLATE_SKETCH_PARAM
 } satisfies SketchParams;
 
 test('resolveTriangleFillColor loops palette by index', () => {

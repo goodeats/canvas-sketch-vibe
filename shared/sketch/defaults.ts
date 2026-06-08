@@ -4,6 +4,7 @@ import { normalizePalette } from './palette.js';
 import { DEFAULT_EXPORT_SETTINGS } from './export.js';
 import { createSketchLayer } from './layers.js';
 import type { FillBasis, LayoutStyle, LineBasis, LineFormat, RotationEntry, SketchDraft, SketchParams, SketchType, SizeBasis, SizeFormat, RotateBasis, StrokeBasis } from './types.js';
+import { DEFAULT_TEMPLATE_EXAMPLE_ID } from './templateSelection.js';
 
 export const DEFAULT_FILL_BASIS: FillBasis = 'paletteLoop';
 export const DEFAULT_STROKE_BASIS: StrokeBasis = 'defined';
@@ -25,6 +26,10 @@ export const DEFAULT_STROKE_LINE_PARAMS = {
   SketchParams,
   'strokeBasis' | 'strokeColor' | 'lineWidth' | 'lineFormat' | 'lineBasis'
 >;
+
+export const DEFAULT_TEMPLATE_SKETCH_PARAM = {
+  templateExampleId: DEFAULT_TEMPLATE_EXAMPLE_ID
+} as const satisfies Pick<SketchParams, 'templateExampleId'>;
 
 export const AUTO_SKETCH_NAME_PATTERN = /^Sketch (\d{4}-\d{2}-\d{2}) #(\d+)$/;
 
@@ -114,7 +119,8 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
       fogNear: 700,
       fogFar: 1400,
       placementMode: 'scatter',
-      bandCount: 5
+      bandCount: 5,
+      ...DEFAULT_TEMPLATE_SKETCH_PARAM
     };
   }
 
@@ -153,7 +159,8 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
       fogNear: 280,
       fogFar: 1040,
       placementMode: 'burst',
-      bandCount: 5
+      bandCount: 5,
+      ...DEFAULT_TEMPLATE_SKETCH_PARAM
     };
   }
 
@@ -192,7 +199,8 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
       fogNear: 700,
       fogFar: 1500,
       placementMode: 'bands',
-      bandCount: 6
+      bandCount: 6,
+      ...DEFAULT_TEMPLATE_SKETCH_PARAM
     };
   }
 
@@ -235,7 +243,8 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
       fogNear: 700,
       fogFar: 1400,
       placementMode: 'scatter',
-      bandCount: 1
+      bandCount: 1,
+      ...DEFAULT_TEMPLATE_SKETCH_PARAM
     };
   }
 
@@ -273,7 +282,8 @@ export function getDefaultSketchParams(type: SketchType): SketchParams {
     fogNear: 300,
     fogFar: 1000,
     placementMode: 'scatter',
-    bandCount: 5
+    bandCount: 5,
+    ...DEFAULT_TEMPLATE_SKETCH_PARAM
   };
 }
 

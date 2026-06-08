@@ -117,6 +117,8 @@ export interface SketchParams {
   fogFar: number;
   placementMode: PlacementMode;
   bandCount: number;
+  /** Template example id from /templates — controls each tile's circumcircle path. */
+  templateExampleId: string;
 }
 
 export interface SketchLayer {
