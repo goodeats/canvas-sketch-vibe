@@ -1,5 +1,5 @@
 import { PlusIcon } from 'lucide-react';
-import type { TemplateDocument, TemplateDrawCommandType, TemplateDrawStep } from '@shared/templates';
+import type { TemplateDrawCommandType, TemplateDrawStep, TemplateLayer } from '@shared/templates';
 import { createTemplateDrawStep, moveTemplateDrawStep } from '@shared/templates';
 import {
   DesignRowNumberValue,
@@ -17,6 +17,9 @@ import { cn } from '@/lib/utils';
 const COMMAND_OPTIONS: { value: TemplateDrawCommandType; label: string }[] = [
   { value: 'lineTo', label: '.lineTo' },
   { value: 'rotate', label: '.rotate' },
+  { value: 'moveTo', label: '.moveTo' },
+  { value: 'lineToAbs', label: '.lineToAbs' },
+  { value: 'bezierTo', label: '.bezierTo' },
   { value: 'closePath', label: '.closePath' }
 ];
 
@@ -29,6 +32,14 @@ function formatStepSummary(step: TemplateDrawStep): string {
   if (step.type === 'lineTo') {
     const yLabel = step.yFactor === 'inset' ? 'inset' : String(step.yFactor ?? 1);
     return `(${step.x ?? 0}, -${yLabel})`;
+  }
+
+  if (step.type === 'moveTo' || step.type === 'lineToAbs') {
+    return `(${step.x ?? 0}, ${step.y ?? 0})`;
+  }
+
+  if (step.type === 'bezierTo') {
+    return `→ (${step.x ?? 0}, ${step.y ?? 0})`;
   }
 
   if (step.type === 'rotate') {
@@ -44,6 +55,9 @@ interface TemplateStepRowProps {
   index: number;
   rowCount: number;
   inset: number;
+  highlighted?: boolean;
+  onHighlight?: () => void;
+  onClearHighlight?: () => void;
   onChange: (step: TemplateDrawStep) => void;
   onDelete: () => void;
   onMoveUp: () => void;
@@ -55,6 +69,9 @@ function TemplateStepRow({
   index,
   rowCount,
   inset,
+  highlighted = false,
+  onHighlight,
+  onClearHighlight,
   onChange,
   onDelete,
   onMoveUp,
@@ -62,6 +79,13 @@ function TemplateStepRow({
 }: TemplateStepRowProps) {
   const multi = rowCount > 1;
   const summary = formatStepSummary(step);
+  const hoverHandlers = {
+    onMouseEnter: onHighlight,
+    onMouseLeave: onClearHighlight
+  };
+  const rowClassName = cn(
+    highlighted && 'rounded-md bg-primary/10 ring-1 ring-primary/30'
+  );
 
   const primary = (
     <DesignRowSelect
@@ -119,7 +143,7 @@ function TemplateStepRow({
             />
           ) : null}
           <p className="text-[11px] text-muted-foreground">
-            Draws to (x, -radius × factor). Inset uses document inset ({inset}).
+            Draws to (x, -radius × factor). Inset uses layer inset ({inset}).
           </p>
         </>
       ) : null}
@@ -145,69 +169,155 @@ function TemplateStepRow({
       {step.type === 'closePath' ? (
         <p className="text-xs text-muted-foreground">Closes the current subpath.</p>
       ) : null}
+      {step.type === 'moveTo' || step.type === 'lineToAbs' ? (
+        <>
+          <SidebarNumberField
+            id={`template-step-x-${step.id}`}
+            label="x"
+            value={step.x ?? 0}
+            onValueChange={(x) => onChange({ ...step, x })}
+            compact
+            inputProps={{ step: 0.01 }}
+          />
+          <SidebarNumberField
+            id={`template-step-y-${step.id}`}
+            label="y"
+            value={step.y ?? 0}
+            onValueChange={(y) => onChange({ ...step, y })}
+            compact
+            inputProps={{ step: 0.01 }}
+          />
+          <p className="text-[11px] text-muted-foreground">
+            Absolute point in circumradius units (actual = value × size ÷ √3).
+          </p>
+        </>
+      ) : null}
+      {step.type === 'bezierTo' ? (
+        <>
+          <SidebarNumberField
+            id={`template-step-cp1x-${step.id}`}
+            label="cp1 x"
+            value={step.cp1x ?? 0}
+            onValueChange={(cp1x) => onChange({ ...step, cp1x })}
+            compact
+            inputProps={{ step: 0.01 }}
+          />
+          <SidebarNumberField
+            id={`template-step-cp1y-${step.id}`}
+            label="cp1 y"
+            value={step.cp1y ?? 0}
+            onValueChange={(cp1y) => onChange({ ...step, cp1y })}
+            compact
+            inputProps={{ step: 0.01 }}
+          />
+          <SidebarNumberField
+            id={`template-step-cp2x-${step.id}`}
+            label="cp2 x"
+            value={step.cp2x ?? 0}
+            onValueChange={(cp2x) => onChange({ ...step, cp2x })}
+            compact
+            inputProps={{ step: 0.01 }}
+          />
+          <SidebarNumberField
+            id={`template-step-cp2y-${step.id}`}
+            label="cp2 y"
+            value={step.cp2y ?? 0}
+            onValueChange={(cp2y) => onChange({ ...step, cp2y })}
+            compact
+            inputProps={{ step: 0.01 }}
+          />
+          <SidebarNumberField
+            id={`template-step-x-${step.id}`}
+            label="end x"
+            value={step.x ?? 0}
+            onValueChange={(x) => onChange({ ...step, x })}
+            compact
+            inputProps={{ step: 0.01 }}
+          />
+          <SidebarNumberField
+            id={`template-step-y-${step.id}`}
+            label="end y"
+            value={step.y ?? 0}
+            onValueChange={(y) => onChange({ ...step, y })}
+            compact
+            inputProps={{ step: 0.01 }}
+          />
+        </>
+      ) : null}
     </DesignRowPopover>
   );
 
   if (!multi) {
     return (
-      <DesignVariantFieldGroup
-        primary={primary}
-        secondary={secondary}
-        trailing={popover}
-      />
+      <div className={rowClassName} {...hoverHandlers}>
+        <DesignVariantFieldGroup
+          primary={primary}
+          secondary={secondary}
+          trailing={popover}
+        />
+      </div>
     );
   }
 
   return (
-    <DesignVariantRow
-      reorder={{
-        canMoveUp: index > 0,
-        canMoveDown: index < rowCount - 1,
-        onMoveUp: onMoveUp,
-        onMoveDown: onMoveDown
-      }}
-      visible={step.visible}
-      onVisibleChange={(visible) => onChange({ ...step, visible })}
-      onDelete={onDelete}
-      canDelete={rowCount > 1}
-      settings={popover}
-      reserveSettingsSlot
-    >
-      <DesignVariantFieldGroup primary={primary} secondary={secondary} />
-    </DesignVariantRow>
+    <div className={rowClassName} {...hoverHandlers}>
+      <DesignVariantRow
+        reorder={{
+          canMoveUp: index > 0,
+          canMoveDown: index < rowCount - 1,
+          onMoveUp: onMoveUp,
+          onMoveDown: onMoveDown
+        }}
+        visible={step.visible}
+        onVisibleChange={(visible) => onChange({ ...step, visible })}
+        onDelete={onDelete}
+        canDelete={rowCount > 1}
+        settings={popover}
+        reserveSettingsSlot
+      >
+        <DesignVariantFieldGroup primary={primary} secondary={secondary} />
+      </DesignVariantRow>
+    </div>
   );
 }
 
 interface TemplateStepsPanelProps {
-  document: TemplateDocument;
-  onChange: (document: TemplateDocument) => void;
+  layer: TemplateLayer;
+  onLayerChange: (layer: TemplateLayer) => void;
+  highlightedStepIndex?: number | null;
+  onHighlightedStepIndexChange?: (index: number | null) => void;
 }
 
-export function TemplateStepsPanel({ document, onChange }: TemplateStepsPanelProps) {
+export function TemplateStepsPanel({
+  layer,
+  onLayerChange,
+  highlightedStepIndex = null,
+  onHighlightedStepIndexChange
+}: TemplateStepsPanelProps) {
   const updateStep = (index: number, step: TemplateDrawStep) => {
-    const steps = [...document.steps];
+    const steps = [...layer.steps];
     steps[index] = step;
-    onChange({ ...document, steps });
+    onLayerChange({ ...layer, steps });
   };
 
   const deleteStep = (index: number) => {
-    onChange({
-      ...document,
-      steps: document.steps.filter((_, stepIndex) => stepIndex !== index)
+    onLayerChange({
+      ...layer,
+      steps: layer.steps.filter((_, stepIndex) => stepIndex !== index)
     });
   };
 
   const moveStep = (index: number, direction: -1 | 1) => {
-    onChange({
-      ...document,
-      steps: moveTemplateDrawStep(document.steps, index, direction)
+    onLayerChange({
+      ...layer,
+      steps: moveTemplateDrawStep(layer.steps, index, direction)
     });
   };
 
   const addStep = (type: TemplateDrawCommandType = 'lineTo') => {
-    onChange({
-      ...document,
-      steps: [...document.steps, createTemplateDrawStep(type)]
+    onLayerChange({
+      ...layer,
+      steps: [...layer.steps, createTemplateDrawStep(type)]
     });
   };
 
@@ -245,13 +355,16 @@ export function TemplateStepsPanel({ document, onChange }: TemplateStepsPanelPro
       )}
     >
       <div className="space-y-0.5">
-        {document.steps.map((step, index) => (
+        {layer.steps.map((step, index) => (
           <TemplateStepRow
             key={step.id}
             step={step}
             index={index}
-            rowCount={document.steps.length}
-            inset={document.inset}
+            rowCount={layer.steps.length}
+            inset={layer.inset}
+            highlighted={highlightedStepIndex === index}
+            onHighlight={() => onHighlightedStepIndexChange?.(index)}
+            onClearHighlight={() => onHighlightedStepIndexChange?.(null)}
             onChange={(next) => updateStep(index, next)}
             onDelete={() => deleteStep(index)}
             onMoveUp={() => moveStep(index, -1)}

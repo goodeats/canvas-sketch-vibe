@@ -3,7 +3,9 @@ import { useNavigate, useParams } from 'react-router-dom';
 import {
   DEFAULT_TRIANGLE_TEMPLATE_DOCUMENT,
   TRIANGLE_TEMPLATE_EXAMPLES,
+  getActiveTemplateLayer,
   getTemplateExampleById,
+  normalizeTemplateDocument,
   type TemplateDocument
 } from '@shared/templates';
 import { WorkspaceModeSelect } from '@/components/layout/WorkspaceModeToggle';
@@ -31,6 +33,7 @@ export function TemplateWorkspacePage() {
 
   const [document, setDocument] = useState<TemplateDocument>(DEFAULT_TRIANGLE_TEMPLATE_DOCUMENT);
   const [previewWidthPercent, setPreviewWidthPercent] = useState(DEFAULT_PREVIEW_WIDTH_PERCENT);
+  const [highlightedStepIndex, setHighlightedStepIndex] = useState<number | null>(null);
 
   useEffect(() => {
     if (templateId && TRIANGLE_TEMPLATE_EXAMPLES.length > 0 && !selectedExample) {
@@ -40,24 +43,26 @@ export function TemplateWorkspacePage() {
 
   useEffect(() => {
     if (selectedExample) {
-      setDocument(structuredClone(selectedExample.document));
+      setDocument(normalizeTemplateDocument(structuredClone(selectedExample.document)));
+      setHighlightedStepIndex(null);
     }
   }, [selectedExample]);
 
   const documentTitle = selectedExample?.name ?? 'Template library';
   const previewDescription =
     selectedExample?.description ??
-    'Pick a triangle example, edit draw steps on the right, or paste agent JSON.';
+    'Pick a shape example, edit draw steps on the right, or paste agent JSON.';
 
-  const inspectorSummary = selectedExample
-    ? `Triangle · size ${document.size} · inset ${document.inset.toFixed(2)} · ${document.steps.length} steps`
+  const activeLayer = getActiveTemplateLayer(document);
+  const inspectorSummary = selectedExample && activeLayer
+    ? `${document.layers.length} layer${document.layers.length === 1 ? '' : 's'} · ${activeLayer.name} · size ${activeLayer.size} · ${activeLayer.steps.length} steps`
     : 'Select an example or build a draw-step sequence';
 
   return (
     <SketchWorkspaceShell
       variant="simple"
       headerTitle={documentTitle}
-      headerSubtitle="Circumcircle template generator"
+      headerSubtitle="Polygon, star, and bezier path templates"
       previewColumnPercent={previewWidthPercent}
       sidebar={(
         <SketchSidebarPanel>
@@ -81,6 +86,7 @@ export function TemplateWorkspacePage() {
           <TemplatePreviewCanvas
             document={document}
             label={`${selectedExample?.name ?? 'Triangle'} template preview`}
+            highlightedStepIndex={highlightedStepIndex}
           />
         </TemplatePreviewPanel>
       )}
@@ -90,7 +96,12 @@ export function TemplateWorkspacePage() {
             summary={inspectorSummary}
             exampleName={selectedExample?.name}
           />
-          <TemplateDocumentPanel document={document} onChange={setDocument} />
+          <TemplateDocumentPanel
+            document={document}
+            onChange={setDocument}
+            highlightedStepIndex={highlightedStepIndex}
+            onHighlightedStepIndexChange={setHighlightedStepIndex}
+          />
           <TemplateJsonPanel document={document} onApply={setDocument} />
         </div>
       )}

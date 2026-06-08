@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { TemplateDocument } from '@shared/templates';
+import { normalizeTemplateDocument } from '@shared/templates';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -17,11 +18,14 @@ export function TemplateJsonPanel({ document, onApply }: TemplateJsonPanelProps)
 
   const handleApply = () => {
     try {
-      const parsed = JSON.parse(draft) as TemplateDocument;
-      if (!parsed.steps || !Array.isArray(parsed.steps)) {
-        throw new Error('Document must include a steps array.');
+      const parsed = JSON.parse(draft) as unknown;
+      const normalized = normalizeTemplateDocument(parsed);
+
+      if (!normalized.layers.length) {
+        throw new Error('Document must include at least one layer.');
       }
-      onApply(parsed);
+
+      onApply(normalized);
       setError(null);
     } catch (applyError) {
       setError(applyError instanceof Error ? applyError.message : 'Invalid JSON.');

@@ -9,6 +9,7 @@ import {
 } from '@shared/sketch';
 import type { ScriptTriangleSpec } from '@shared/sketch';
 import { resolveTemplateDocumentForSketch } from '@shared/sketch/templateSelection';
+import { getVisibleTemplateLayers, templateLayerDrawParams } from '@shared/templates/layers';
 import { traceTemplatePathPoints } from '@shared/templates/tracePath';
 import { resolveTriangleSpecsAsync } from '../runtime/resolveTriangleSpecs';
 import { resolveTriangleSize } from '../runtime/triangleGeneration';
@@ -55,21 +56,24 @@ function drawTemplateFilledShape(
   opacity: number
 ): void {
   const document = resolveTemplateDocumentForSketch(templateExampleId, size);
-  const points = traceTemplatePathPoints(document);
 
-  if (points.length < 3) {
-    return;
-  }
+  for (const layer of getVisibleTemplateLayers(document)) {
+    const points = traceTemplatePathPoints(templateLayerDrawParams(layer));
 
-  context.beginPath();
-  context.moveTo(points[0].x, points[0].y);
-  for (let i = 1; i < points.length; i++) {
-    context.lineTo(points[i].x, points[i].y);
+    if (points.length < 3) {
+      continue;
+    }
+
+    context.beginPath();
+    context.moveTo(points[0].x, points[0].y);
+    for (let i = 1; i < points.length; i++) {
+      context.lineTo(points[i].x, points[i].y);
+    }
+    context.closePath();
+    context.globalAlpha = opacity;
+    context.fillStyle = fillStyle;
+    context.fill();
   }
-  context.closePath();
-  context.globalAlpha = opacity;
-  context.fillStyle = fillStyle;
-  context.fill();
 }
 
 function drawTriangle(

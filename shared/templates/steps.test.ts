@@ -1,25 +1,44 @@
-import { describe, expect, it } from 'vitest';
-import { buildPretzelTriangleDrawSteps, buildTriangleDrawSteps } from './steps.js';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { flattenTemplatePathPoints } from './executePath.js';
+import {
+  buildPretzelProgressiveDrawSteps,
+  buildPretzelStage0DrawSteps,
+  buildPretzelTriangleDrawSteps
+} from './pretzelPath.js';
+import { buildPretzDrawSteps, buildTriangleDrawSteps } from './steps.js';
 
-describe('buildPretzelTriangleDrawSteps', () => {
-  it('uses semicircle arcs on sloped sides instead of full loops', () => {
-    const steps = buildPretzelTriangleDrawSteps();
-    const plain = buildTriangleDrawSteps(3);
+test('buildPretzDrawSteps matches equilateral triangle steps', () => {
+  assert.deepEqual(buildPretzDrawSteps(), buildTriangleDrawSteps(3));
+});
 
-    expect(steps.length).toBeGreaterThan(plain.length);
-    expect(steps.length).toBeLessThan(60);
+test('progressive attempt 1 is only moveTo', () => {
+  assert.equal(buildPretzelProgressiveDrawSteps(1).length, 1);
+});
 
-    const rotateSteps = steps.filter((step) => step.type === 'rotate');
-    const totalRotation = rotateSteps.reduce(
-      (sum: number, step) => sum + Math.abs(step.angleRad ?? 0),
-      0
-    );
+test('progressive attempt 6 closes the scaffold triangle', () => {
+  const steps = buildPretzelProgressiveDrawSteps(6);
+  assert.ok(steps.some((step) => step.type === 'closePath'));
+  assert.ok(steps.every((step) => step.type !== 'bezierTo'));
+});
 
-    // Two semicircles (π each) plus three triangle sides (π total) and corner turns.
-    expect(totalRotation).toBeGreaterThan(Math.PI * 2);
-    expect(totalRotation).toBeLessThan(Math.PI * 6);
-    expect(steps.some((step) => step.type === 'closePath')).toBe(true);
-    expect(steps.filter((step) => step.id.startsWith('pz-right-arc')).length).toBeGreaterThan(0);
-    expect(steps.filter((step) => step.id.startsWith('pz-left-arc')).length).toBeGreaterThan(0);
+test('progressive attempt 12 uses crossing lobes', () => {
+  const steps = buildPretzelProgressiveDrawSteps(12);
+  assert.equal(steps.filter((step) => step.type === 'bezierTo').length, 4);
+});
+
+test('stage helpers map to progressive attempts', () => {
+  assert.deepEqual(buildPretzelStage0DrawSteps(), buildPretzelProgressiveDrawSteps(6));
+  assert.deepEqual(buildPretzelTriangleDrawSteps(), buildPretzelProgressiveDrawSteps(12));
+});
+
+test('flatten closes attempt 12', () => {
+  const points = flattenTemplatePathPoints({
+    size: 100,
+    inset: 0.5,
+    rotationDeg: 0,
+    steps: buildPretzelTriangleDrawSteps()
   });
+  assert.ok(points.length > 20);
+  assert.equal(points.at(-1)?.x, points[0]?.x);
 });

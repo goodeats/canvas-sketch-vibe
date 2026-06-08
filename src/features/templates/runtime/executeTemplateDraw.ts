@@ -1,40 +1,121 @@
-import type { TemplateDocument } from '@shared/templates';
-import { traceTemplatePathPoints } from '@shared/templates/tracePath';
+import type { TemplateDocument, TemplateLayerDrawParams, TemplatePathSegment } from '@shared/templates';
+import { applyTemplatePathSteps, traceTemplateStepSegments } from '@shared/templates/executePath';
+import { getVisibleTemplateLayers, normalizeTemplateDocument, templateLayerDrawParams } from '@shared/templates/layers';
 
 export { getTemplateDrawRadius } from '@shared/templates/drawRadius';
 
 /** Fixed preview stroke — templates are line art, not fill shapes. */
 export const TEMPLATE_PREVIEW_STROKE_COLOR = '#000000';
+export const TEMPLATE_PREVIEW_HIGHLIGHT_COLOR = '#2563eb';
 export const TEMPLATE_PREVIEW_LINE_WIDTH = 10;
+export const TEMPLATE_PREVIEW_HIGHLIGHT_LINE_WIDTH = 12;
 
-function strokeTracedPath(
+function strokeTemplateSegment(
   ctx: CanvasRenderingContext2D,
-  document: Pick<TemplateDocument, 'size' | 'inset' | 'rotationDeg' | 'steps'>
+  segment: TemplatePathSegment,
+  strokeStyle: string,
+  lineWidth: number
 ): void {
-  const points = traceTemplatePathPoints(document);
-  if (points.length === 0) {
-    return;
+  ctx.beginPath();
+
+  if (segment.kind === 'bezier') {
+    ctx.moveTo(segment.from.x, segment.from.y);
+    ctx.bezierCurveTo(
+      segment.cp1.x,
+      segment.cp1.y,
+      segment.cp2.x,
+      segment.cp2.y,
+      segment.to.x,
+      segment.to.y
+    );
+  } else {
+    ctx.moveTo(segment.from.x, segment.from.y);
+    ctx.lineTo(segment.to.x, segment.to.y);
   }
 
-  ctx.beginPath();
-  ctx.moveTo(points[0].x, points[0].y);
-  for (let i = 1; i < points.length; i++) {
-    ctx.lineTo(points[i].x, points[i].y);
-  }
-  ctx.closePath();
+  ctx.lineWidth = lineWidth;
+  ctx.strokeStyle = strokeStyle;
+  ctx.stroke();
 }
 
-export function executeTemplateDrawSteps(
+function drawTemplateLayerPath(
   ctx: CanvasRenderingContext2D,
-  document: Pick<TemplateDocument, 'size' | 'inset' | 'rotationDeg' | 'steps'>,
+  layer: TemplateLayerDrawParams,
   centerX: number,
   centerY: number
 ): void {
   ctx.save();
   ctx.translate(centerX, centerY);
-  strokeTracedPath(ctx, document);
+  applyTemplatePathSteps(ctx, layer);
   ctx.lineWidth = TEMPLATE_PREVIEW_LINE_WIDTH;
   ctx.strokeStyle = TEMPLATE_PREVIEW_STROKE_COLOR;
   ctx.stroke();
   ctx.restore();
+}
+
+export function executeTemplateDrawSteps(
+  ctx: CanvasRenderingContext2D,
+  document: TemplateDocument,
+  centerX: number,
+  centerY: number,
+  highlightedStepIndex: number | null = null
+): void {
+  const normalized = normalizeTemplateDocument(document);
+  const activeLayerId = normalized.activeLayerId;
+
+  for (const layer of getVisibleTemplateLayers(normalized)) {
+    const params = templateLayerDrawParams(layer);
+    drawTemplateLayerPath(ctx, params, centerX, centerY);
+
+    if (layer.id === activeLayerId && highlightedStepIndex !== null) {
+      const segments = traceTemplateStepSegments(params).filter(
+        (segment) => segment.stepIndex === highlightedStepIndex
+      );
+
+      ctx.save();
+      ctx.translate(centerX, centerY);
+
+      for (const segment of segments) {
+        strokeTemplateSegment(
+          ctx,
+          segment,
+          TEMPLATE_PREVIEW_HIGHLIGHT_COLOR,
+          TEMPLATE_PREVIEW_HIGHLIGHT_LINE_WIDTH
+        );
+      }
+
+      ctx.restore();
+    }
+  }
+}
+
+/** Draw a single layer shape — used by thumbnails when only one layer matters. */
+export function executeTemplateLayerDrawSteps(
+  ctx: CanvasRenderingContext2D,
+  layer: TemplateLayerDrawParams,
+  centerX: number,
+  centerY: number,
+  highlightedStepIndex: number | null = null
+): void {
+  drawTemplateLayerPath(ctx, layer, centerX, centerY);
+
+  if (highlightedStepIndex !== null) {
+    const segments = traceTemplateStepSegments(layer).filter(
+      (segment) => segment.stepIndex === highlightedStepIndex
+    );
+
+    ctx.save();
+    ctx.translate(centerX, centerY);
+
+    for (const segment of segments) {
+      strokeTemplateSegment(
+        ctx,
+        segment,
+        TEMPLATE_PREVIEW_HIGHLIGHT_COLOR,
+        TEMPLATE_PREVIEW_HIGHLIGHT_LINE_WIDTH
+      );
+    }
+
+    ctx.restore();
+  }
 }
