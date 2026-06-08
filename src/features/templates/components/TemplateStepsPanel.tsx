@@ -1,6 +1,12 @@
-import { PlusIcon } from 'lucide-react';
-import type { TemplateDrawCommandType, TemplateDrawStep, TemplateLayer } from '@shared/templates';
-import { createTemplateDrawStep, moveTemplateDrawStep } from '@shared/templates';
+import { useEffect, useState } from 'react';
+import { ChevronsDownUpIcon, PlusIcon } from 'lucide-react';
+import type { CircumcircleWalkDetection, TemplateDrawCommandType, TemplateDrawStep, TemplateLayer } from '@shared/templates';
+import {
+  createTemplateDrawStep,
+  formatCircumcircleWalkSummary,
+  isCircumcirclePolygonSteps,
+  moveTemplateDrawStep
+} from '@shared/templates';
 import {
   DesignRowNumberValue,
   DesignRowPopover,
@@ -9,6 +15,7 @@ import {
   DesignVariantRow,
   ListDesignPanel,
   SidebarNumberField,
+  SidebarPanel,
   SidebarSelectField
 } from '@/components/sidebar';
 import { Button } from '@/components/ui/button';
@@ -284,6 +291,7 @@ function TemplateStepRow({
 interface TemplateStepsPanelProps {
   layer: TemplateLayer;
   onLayerChange: (layer: TemplateLayer) => void;
+  circumcircleWalk?: CircumcircleWalkDetection | null;
   highlightedStepIndex?: number | null;
   onHighlightedStepIndexChange?: (index: number | null) => void;
 }
@@ -291,16 +299,36 @@ interface TemplateStepsPanelProps {
 export function TemplateStepsPanel({
   layer,
   onLayerChange,
+  circumcircleWalk = null,
   highlightedStepIndex = null,
   onHighlightedStepIndexChange
 }: TemplateStepsPanelProps) {
+  const [expanded, setExpanded] = useState(false);
+  const collapsed = circumcircleWalk !== null && !expanded;
+
+  useEffect(() => {
+    if (!circumcircleWalk) {
+      setExpanded(true);
+    }
+  }, [circumcircleWalk, layer.id]);
+
   const updateStep = (index: number, step: TemplateDrawStep) => {
     const steps = [...layer.steps];
     steps[index] = step;
-    onLayerChange({ ...layer, steps });
+    const nextLayer = { ...layer, steps };
+
+    if (
+      circumcircleWalk?.kind === 'polygon' &&
+      !isCircumcirclePolygonSteps(steps, layer.sides)
+    ) {
+      setExpanded(true);
+    }
+
+    onLayerChange(nextLayer);
   };
 
   const deleteStep = (index: number) => {
+    setExpanded(true);
     onLayerChange({
       ...layer,
       steps: layer.steps.filter((_, stepIndex) => stepIndex !== index)
@@ -315,27 +343,80 @@ export function TemplateStepsPanel({
   };
 
   const addStep = (type: TemplateDrawCommandType = 'lineTo') => {
+    setExpanded(true);
     onLayerChange({
       ...layer,
       steps: [...layer.steps, createTemplateDrawStep(type)]
     });
   };
 
+  if (collapsed && circumcircleWalk) {
+    const walkLabel = circumcircleWalk.kind === 'star' ? 'Star walk' : 'Circumcircle walk';
+
+    return (
+      <SidebarPanel
+        title="Path"
+        headerActions={(
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="size-6 text-muted-foreground hover:text-foreground"
+            aria-label="Expand draw steps"
+            title="Expand draw steps"
+            onClick={() => setExpanded(true)}
+          >
+            <ChevronsDownUpIcon className="size-3.5" />
+          </Button>
+        )}
+      >
+        <div className="px-2 pb-2">
+          <DesignVariantFieldGroup
+            primary={(
+              <span className="truncate px-2 text-xs tabular-nums text-muted-foreground">
+                {walkLabel} · {formatCircumcircleWalkSummary(circumcircleWalk, layer.inset)}
+              </span>
+            )}
+          />
+          <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
+            Steps collapse while the path matches the circumcircle model. Expand to edit individual
+            commands.
+          </p>
+        </div>
+      </SidebarPanel>
+    );
+  }
+
   return (
     <ListDesignPanel
       title="Draw steps"
       headerActions={(
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          className={cn('size-6 text-muted-foreground hover:text-foreground')}
-          aria-label="Add draw step"
-          title="Add draw step"
-          onClick={() => addStep('lineTo')}
-        >
-          <PlusIcon className="size-3.5" />
-        </Button>
+        <>
+          {circumcircleWalk ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="size-6 text-muted-foreground hover:text-foreground"
+              aria-label="Collapse circumcircle walk"
+              title="Collapse circumcircle walk"
+              onClick={() => setExpanded(false)}
+            >
+              <ChevronsDownUpIcon className="size-3.5" />
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className={cn('size-6 text-muted-foreground hover:text-foreground')}
+            aria-label="Add draw step"
+            title="Add draw step"
+            onClick={() => addStep('lineTo')}
+          >
+            <PlusIcon className="size-3.5" />
+          </Button>
+        </>
       )}
       footer={(
         <div className="flex flex-wrap gap-1">

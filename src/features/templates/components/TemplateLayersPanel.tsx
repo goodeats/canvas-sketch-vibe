@@ -6,7 +6,7 @@ import {
   reorderTemplateLayers,
   setActiveTemplateLayer
 } from '@shared/templates';
-import { DesignVariantFieldGroup, DesignVariantRow, ListDesignPanel } from '@/components/sidebar';
+import { DesignVariantFieldGroup, DesignVariantRow, SidebarPanel } from '@/components/sidebar';
 import { INSPECTOR_ROW_H, inspectorRowInputClass } from '@/components/sidebar/inspectorRowSurface';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -36,7 +36,7 @@ export function TemplateLayersPanel({ document, onChange }: TemplateLayersPanelP
   };
 
   return (
-    <ListDesignPanel
+    <SidebarPanel
       title="Layers"
       headerActions={(
         <Button
@@ -52,7 +52,7 @@ export function TemplateLayersPanel({ document, onChange }: TemplateLayersPanelP
         </Button>
       )}
     >
-      <div className="space-y-0.5">
+      <div className="flex w-full flex-col gap-1 px-2 pb-2">
         {document.layers.map((layer, index) => {
           const isActive = layer.id === document.activeLayerId;
 
@@ -98,6 +98,6 @@ export function TemplateLayersPanel({ document, onChange }: TemplateLayersPanelP
           );
         })}
       </div>
-    </ListDesignPanel>
+    </SidebarPanel>
   );
 }

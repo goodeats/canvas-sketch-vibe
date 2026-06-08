@@ -4,10 +4,12 @@ import { flattenTemplatePathPoints } from './executePath.js';
 import {
   buildCircumcirclePolygonDocument,
   buildCircumcirclePolygonShape,
+  describeInsetEdge,
+  detectCircumcircleWalk,
   isCircumcirclePolygonSteps,
-  polygonBowOffset,
   polygonFlatInset,
-  retargetCircumcircleSides
+  retargetCircumcircleSides,
+  roundTemplateInset
 } from './circumcirclePolygon.js';
 import { templateLayerDrawParams } from './layers.js';
 
@@ -22,23 +24,32 @@ test('buildCircumcirclePolygonDocument defaults to flat inset per sides', () => 
   const layer = doc.layers[0]!;
 
   assert.equal(layer.sides, 6);
-  assert.ok(Math.abs(layer.inset - polygonFlatInset(6)) < 1e-9);
+  assert.equal(layer.inset, roundTemplateInset(polygonFlatInset(6)));
   assert.equal(layer.steps.length, 6 * 4 + 1);
 });
 
-test('bow offset adjusts inset relative to flat', () => {
-  const shape = buildCircumcirclePolygonShape({ sides: 3, bow: 0.12 });
-  assert.ok(Math.abs(shape.inset - 0.62) < 1e-9);
-  assert.ok(Math.abs(polygonBowOffset(3, shape.inset) - 0.12) < 1e-9);
+test('roundTemplateInset snaps to nearest 0.01', () => {
+  assert.equal(roundTemplateInset(0.5000000000000001), 0.5);
+  assert.equal(roundTemplateInset(0.8660254), 0.87);
 });
 
-test('retargetCircumcircleSides preserves bow when sides changes', () => {
-  const triangle = buildCircumcirclePolygonShape({ sides: 3, bow: 0.12 });
+test('describeInsetEdge matches pppaaattt flat/outward/inward', () => {
+  assert.equal(describeInsetEdge(3, 0.5), 'flat');
+  assert.equal(describeInsetEdge(3, 0.62), 'outward');
+  assert.equal(describeInsetEdge(3, 0.38), 'inward');
+});
+
+test('detectCircumcircleWalk finds polygon walks', () => {
+  const shape = buildCircumcirclePolygonShape({ sides: 6 });
+  assert.deepEqual(detectCircumcircleWalk(shape), { kind: 'polygon', sides: 6 });
+});
+
+test('retargetCircumcircleSides preserves inset offset when sides changes', () => {
+  const triangle = buildCircumcirclePolygonShape({ sides: 3, inset: 0.62 });
   const hex = retargetCircumcircleSides(triangle, 6);
 
   assert.equal(hex.sides, 6);
-  assert.ok(Math.abs(polygonBowOffset(6, hex.inset) - 0.12) < 1e-9);
-  assert.ok(Math.abs(hex.inset - (polygonFlatInset(6) + 0.12)) < 1e-9);
+  assert.ok(Math.abs(hex.inset - roundTemplateInset(polygonFlatInset(6) + 0.12)) < 1e-9);
 });
 
 test('flat hexagon has six equal edge lengths', () => {

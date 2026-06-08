@@ -1,6 +1,24 @@
 import { createTemplateLayer } from './layers.js';
-import { buildPolygonDrawSteps } from './shapes.js';
+import { buildPolygonDrawSteps, buildStarDrawSteps, starInnerFactor } from './shapes.js';
 import type { TemplateDocument, TemplateDrawStep, TemplateLayerShape } from './types.js';
+
+export type CircumcircleWalkKind = 'polygon' | 'star';
+
+export interface CircumcircleWalkDetection {
+  kind: CircumcircleWalkKind;
+  sides: number;
+}
+
+const INSET_PRECISION = 100;
+
+/** Round inset to the nearest 0.01 — matches pppaaattt-style tuning granularity. */
+export function roundTemplateInset(value: number): number {
+  return Math.round(value * INSET_PRECISION) / INSET_PRECISION;
+}
+
+export function clampTemplateInset(value: number): number {
+  return roundTemplateInset(Math.max(0.1, Math.min(1, value)));
+}
 
 /**
  * Config for the pppaaattt circumcircle walk: vertex at full radius, edge midpoint at
@@ -36,24 +54,30 @@ export function polygonFlatInset(sides: number): number {
   return Math.cos(Math.PI / sides);
 }
 
-/** Bow offset from flat: inset − cos(π/sides). */
-export function polygonBowOffset(sides: number, inset: number): number {
-  return inset - polygonFlatInset(sides);
+/** How inset compares to flat edges for the current side count. */
+export function describeInsetEdge(sides: number, inset: number): 'flat' | 'outward' | 'inward' {
+  const delta = roundTemplateInset(inset) - roundTemplateInset(polygonFlatInset(sides));
+
+  if (Math.abs(delta) < 0.005) {
+    return 'flat';
+  }
+
+  return delta > 0 ? 'outward' : 'inward';
 }
 
 /** Resolve the layer inset from explicit value, bow offset, or flat default. */
 export function resolveCircumcircleInset(config: Pick<CircumcircleWalkConfig, 'sides' | 'inset' | 'bow'>): number {
   if (config.inset !== undefined) {
-    return config.inset;
+    return clampTemplateInset(config.inset);
   }
 
   const flat = polygonFlatInset(config.sides);
 
   if (config.bow !== undefined) {
-    return flat + config.bow;
+    return clampTemplateInset(flat + config.bow);
   }
 
-  return flat;
+  return roundTemplateInset(flat);
 }
 
 /** Build shape params for a regular polygon circumcircle walk. */
@@ -80,26 +104,23 @@ export function buildCircumcirclePolygonDocument(
   return { layers: [layer], activeLayerId: layer.id };
 }
 
-/** When sides changes, keep the same bow relative to flat edges. */
+/** When sides changes, keep the same inset offset relative to flat edges. */
 export function retargetCircumcircleSides(
   shape: TemplateLayerShape,
   nextSides: number
 ): TemplateLayerShape {
   const sides = Math.max(3, Math.min(24, Math.round(nextSides)));
-  const bow = polygonBowOffset(shape.sides, shape.inset);
+  const offset = roundTemplateInset(shape.inset - polygonFlatInset(shape.sides));
 
   return buildCircumcirclePolygonShape({
     sides,
-    bow,
+    inset: clampTemplateInset(polygonFlatInset(sides) + offset),
     size: shape.size,
     rotationDeg: shape.rotationDeg
   });
 }
 
-/** True when every step matches the standard polygon circumcircle pattern. */
-export function isCircumcirclePolygonSteps(steps: TemplateDrawStep[], sides: number): boolean {
-  const expected = buildPolygonDrawSteps(sides);
-
+function stepsMatchReference(steps: TemplateDrawStep[], expected: TemplateDrawStep[]): boolean {
   if (steps.length !== expected.length) {
     return false;
   }
@@ -113,7 +134,66 @@ export function isCircumcirclePolygonSteps(steps: TemplateDrawStep[], sides: num
       (step.type !== 'lineTo' ||
         step.x === ref.x &&
         (step.yFactor === ref.yFactor ||
-          (step.yFactor === 'inset' && ref.yFactor === 'inset')))
+          (step.yFactor === 'inset' && ref.yFactor === 'inset') ||
+          (typeof step.yFactor === 'number' &&
+            typeof ref.yFactor === 'number' &&
+            roundTemplateInset(step.yFactor) === roundTemplateInset(ref.yFactor))))
     );
   });
+}
+
+/** True when every step matches the standard polygon circumcircle pattern. */
+export function isCircumcirclePolygonSteps(steps: TemplateDrawStep[], sides: number): boolean {
+  return stepsMatchReference(steps, buildPolygonDrawSteps(sides));
+}
+
+/** True when steps alternate outer/inner radii like a star walk. */
+export function isCircumcircleStarSteps(
+  steps: TemplateDrawStep[],
+  points: number,
+  innerFactor: number
+): boolean {
+  return stepsMatchReference(steps, buildStarDrawSteps(points, innerFactor));
+}
+
+/** Detect a collapsible circumcircle walk on the active layer. */
+export function detectCircumcircleWalk(shape: TemplateLayerShape): CircumcircleWalkDetection | null {
+  if (isCircumcirclePolygonSteps(shape.steps, shape.sides)) {
+    return { kind: 'polygon', sides: shape.sides };
+  }
+
+  if (isCircumcircleStarSteps(shape.steps, shape.sides, shape.inset)) {
+    return { kind: 'star', sides: shape.sides };
+  }
+
+  const autoInner = starInnerFactor(shape.sides);
+  if (isCircumcircleStarSteps(shape.steps, shape.sides, autoInner)) {
+    return { kind: 'star', sides: shape.sides };
+  }
+
+  return null;
+}
+
+export function formatCircumcircleWalkSummary(
+  detection: CircumcircleWalkDetection,
+  inset: number
+): string {
+  const insetLabel = roundTemplateInset(inset).toFixed(2);
+
+  if (detection.kind === 'star') {
+    return `${detection.sides} tips · inner ${insetLabel}`;
+  }
+
+  return `${detection.sides} sides · inset ${insetLabel}`;
+}
+
+export function rebuildCircumcircleWalkSteps(
+  shape: TemplateLayerShape,
+  detection: CircumcircleWalkDetection
+): TemplateDrawStep[] {
+  if (detection.kind === 'star') {
+    return buildStarDrawSteps(shape.sides, clampTemplateInset(shape.inset));
+  }
+
+  return buildPolygonDrawSteps(shape.sides);
 }
