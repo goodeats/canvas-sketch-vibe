@@ -1,6 +1,8 @@
 import {
   DEFAULT_TRIANGLE_TEMPLATE_DOCUMENT,
   getTemplateExampleById,
+  normalizeTemplateDocument,
+  scaleTemplateDocumentLayers,
   TRIANGLE_TEMPLATE_EXAMPLES,
   type TemplateDocument
 } from '../templates/index.js';
@@ -24,11 +26,7 @@ export function resolveTemplateDocumentForSketch(
   triangleSize: number
 ): TemplateDocument {
   const example = getTemplateExampleById(resolveTemplateExampleId(templateExampleId));
-  const base = example?.document ?? DEFAULT_TRIANGLE_TEMPLATE_DOCUMENT;
+  const base = normalizeTemplateDocument(example?.document ?? DEFAULT_TRIANGLE_TEMPLATE_DOCUMENT);
 
-  return {
-    ...base,
-    steps: base.steps.map((step) => ({ ...step })),
-    size: triangleSize
-  };
+  return scaleTemplateDocumentLayers(base, triangleSize);
 }

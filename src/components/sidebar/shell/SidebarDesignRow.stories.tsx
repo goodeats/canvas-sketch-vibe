@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
-import { CopyIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { CopyIcon, Trash2Icon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SidebarNumberField } from '../fields/SidebarNumberField';
 import { SidebarPanelPopover } from '../shell/SidebarPanel';
 import { SidebarPanelStack } from '../shell/SidebarPanelStack';
-import { ListDesignPanel, SidebarDesignRow } from '../shell/SidebarDesignRow';
+import { ListDesignPanel, ListDesignPanelAddButton, SidebarDesignRow } from '../shell/SidebarDesignRow';
 import { BasisSelectInline } from '../design-types/BasisDesignPanel';
 import { FILL_BASIS_OPTIONS } from '../design-types/basisOptions';
 import type { FillBasis } from '@shared/sketch';
@@ -105,10 +105,21 @@ export const ListPanel: Story = {
       <SidebarPanelStack>
         <ListDesignPanel
           title="Fill"
+          popover={(
+            <SidebarPanelPopover title="Fill">
+              <p className="text-xs text-muted-foreground">Add variants with +. Each row has eye, trash, and gear.</p>
+            </SidebarPanelPopover>
+          )}
           headerActions={(
-            <Button type="button" variant="ghost" size="icon-sm" className="size-6" aria-label="Add variant">
-              <PlusIcon className="size-3.5" />
-            </Button>
+            <ListDesignPanelAddButton
+              label="Add fill variant"
+              onClick={() =>
+                setRows([
+                  ...rows,
+                  { id: String(Date.now()), basis: 'paletteLoop' as FillBasis, visible: true }
+                ])
+              }
+            />
           )}
         >
           {rows.map((row, index) => (

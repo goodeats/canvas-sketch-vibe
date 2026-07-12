@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { resolveFullSketchFrame, resolveFrameSketchBounds, resolveLayerFramePixels } from './frame.js';
+import { resolveFullSketchFrame, resolveFrameSketchBounds, resolveLayerFrameBasisDimensions, resolveLayerFramePixels } from './frame.js';
 
 describe('frame', () => {
   it('resolveFullSketchFrame returns full canvas box', () => {
@@ -36,6 +36,23 @@ describe('frame', () => {
         { frameX: -10, frameY: -5, frameWidth: 100, frameHeight: 100 }
       ),
       { x: -108, y: -96, width: 1080, height: 1920 }
+    );
+  });
+
+  it('resolveLayerFrameBasisDimensions falls back to canvas when frame omitted', () => {
+    assert.deepEqual(
+      resolveLayerFrameBasisDimensions({ canvasWidth: 1080, canvasHeight: 1920 }),
+      { width: 1080, height: 1920 }
+    );
+  });
+
+  it('resolveLayerFrameBasisDimensions uses provided layer frame edges', () => {
+    assert.deepEqual(
+      resolveLayerFrameBasisDimensions(
+        { canvasWidth: 1080, canvasHeight: 1920 },
+        { width: 540, height: 960 }
+      ),
+      { width: 540, height: 960 }
     );
   });
 

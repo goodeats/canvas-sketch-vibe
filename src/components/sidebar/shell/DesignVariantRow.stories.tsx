@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
-import { PlusIcon } from 'lucide-react';
 import type { FillBasis, StrokeBasis } from '@shared/sketch';
-import { Button } from '@/components/ui/button';
 import { SidebarNumberField } from '../fields/SidebarNumberField';
 import { SidebarSelectField } from '../fields/SidebarSelectField';
 import {
@@ -12,7 +10,8 @@ import {
   DesignRowSelect
 } from '../fields/DesignRowFields';
 import { FILL_BASIS_OPTIONS, STROKE_BASIS_OPTIONS } from '../design-types/basisOptions';
-import { ListDesignPanel } from '../shell/SidebarDesignRow';
+import { ListDesignPanel, ListDesignPanelAddButton } from '../shell/SidebarDesignRow';
+import { SidebarPanelPopover } from '../shell/SidebarPanel';
 import { DesignVariantFieldGroup, DesignVariantRow } from '../shell/DesignVariantRow';
 import { SidebarPanelStack } from '../shell/SidebarPanelStack';
 import { panelStackDecorator } from '../stories/decorators';
@@ -279,13 +278,16 @@ export const MultiVariantList: Story = {
       <SidebarPanelStack>
         <ListDesignPanel
           title="Fill"
+          popover={(
+            <SidebarPanelPopover title="Fill">
+              <p className="text-xs text-muted-foreground">
+                List panel shell: + adds rows; gear, eye, and trash appear on each variant.
+              </p>
+            </SidebarPanelPopover>
+          )}
           headerActions={(
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="size-6"
-              aria-label="Add fill variant"
+            <ListDesignPanelAddButton
+              label="Add fill variant"
               onClick={() =>
                 setRows([
                   ...rows,
@@ -299,9 +301,7 @@ export const MultiVariantList: Story = {
                   }
                 ])
               }
-            >
-              <PlusIcon className="size-3.5" />
-            </Button>
+            />
           )}
         >
           <div className="space-y-0.5">

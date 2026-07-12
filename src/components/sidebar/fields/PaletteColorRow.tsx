@@ -1,5 +1,5 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
-import { ChevronDownIcon, ChevronUpIcon, EyeIcon, EyeOffIcon, Trash2Icon } from 'lucide-react';
+import { useEffect, useId, useState, type DragEvent, type ReactNode } from 'react';
+import { ChevronDownIcon, ChevronUpIcon, EyeIcon, EyeOffIcon, GripVerticalIcon, Trash2Icon } from 'lucide-react';
 import {
   formatSketchColorStorage,
   parseSketchColorFromChannels,
@@ -36,9 +36,9 @@ export const PALETTE_EDITOR_POPOVER_CLASS = 'w-auto max-w-[calc(100vw-2rem)] p-2
 
 export const PALETTE_TOOLTIP_DELAY_MS = 1000;
 
-/** Columns: reorder | swatch | format | values | opacity | eye | trash */
+/** Columns: grip | reorder | swatch | format | values | opacity | eye | trash */
 export const PALETTE_COLOR_ROW_GRID_CLASS =
-  'grid w-full grid-cols-[1rem_2.5rem_4.25rem_minmax(0,1fr)_5.25rem_1.5rem_1.5rem] items-center gap-x-1';
+  'grid w-full grid-cols-[1rem_1rem_2.5rem_4.25rem_minmax(0,1fr)_5.25rem_1.5rem_1.5rem] items-center gap-x-1';
 
 const FORMAT_OPTIONS: { value: ColorInputFormat; label: string; hint: string }[] = [
   { value: 'hex', label: 'Hex', hint: 'Edit as a 6-digit hex code (#RRGGBB).' },
@@ -186,6 +186,12 @@ export interface PaletteColorRowProps {
   canRemove: boolean;
   canMoveUp: boolean;
   canMoveDown: boolean;
+  isDragging?: boolean;
+  isDropTarget?: boolean;
+  onDragStart?: () => void;
+  onDragEnd?: () => void;
+  onDragOver?: () => void;
+  onDrop?: () => void;
   onColorChange: (color: string) => void;
   onVisibleChange: (visible: boolean) => void;
   onMoveUp: () => void;
@@ -199,6 +205,12 @@ export function PaletteColorRow({
   canRemove,
   canMoveUp,
   canMoveDown,
+  isDragging = false,
+  isDropTarget = false,
+  onDragStart,
+  onDragEnd,
+  onDragOver,
+  onDrop,
   onColorChange,
   onVisibleChange,
   onMoveUp,
@@ -266,12 +278,50 @@ export function PaletteColorRow({
 
   const rowLabel = `Palette color ${index + 1}`;
 
+  const handleDragStart = (event: DragEvent<HTMLButtonElement>) => {
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', entry.id);
+    onDragStart?.();
+  };
+
+  const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    onDragOver?.();
+  };
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    onDrop?.();
+  };
+
   return (
     <div
-      className={cn(PALETTE_COLOR_ROW_GRID_CLASS, entry.visible === false && 'opacity-45')}
+      className={cn(
+        PALETTE_COLOR_ROW_GRID_CLASS,
+        entry.visible === false && 'opacity-45',
+        isDragging && 'opacity-40',
+        isDropTarget && 'rounded-md ring-1 ring-border'
+      )}
       role="group"
       aria-label={rowLabel}
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
     >
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        draggable
+        className={cn(inspectorRowActionClass, 'size-4 cursor-grab rounded-sm active:cursor-grabbing')}
+        aria-label={`Drag to reorder ${rowLabel}`}
+        title="Drag to reorder"
+        onDragStart={handleDragStart}
+        onDragEnd={() => onDragEnd?.()}
+      >
+        <GripVerticalIcon className="size-2.5" />
+      </Button>
+
       <ReorderButtons
         canMoveUp={canMoveUp}
         canMoveDown={canMoveDown}

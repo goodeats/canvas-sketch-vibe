@@ -77,11 +77,22 @@ export function removePaletteColor(palette: PaletteColor[], id: string): Palette
 }
 
 export function reorderPaletteColor(palette: PaletteColor[], index: number, direction: -1 | 1): PaletteColor[] {
-  const target = index + direction;
-  if (target < 0 || target >= palette.length) {
+  return movePaletteColor(palette, index, index + direction);
+}
+
+/** Move a palette entry from `fromIndex` to `toIndex` (insert semantics). */
+export function movePaletteColor(palette: PaletteColor[], fromIndex: number, toIndex: number): PaletteColor[] {
+  if (
+    fromIndex < 0 ||
+    fromIndex >= palette.length ||
+    toIndex < 0 ||
+    toIndex >= palette.length ||
+    fromIndex === toIndex
+  ) {
     return palette;
   }
   const next = [...palette];
-  [next[index], next[target]] = [next[target], next[index]];
+  const [entry] = next.splice(fromIndex, 1);
+  next.splice(toIndex, 0, entry);
   return next;
 }

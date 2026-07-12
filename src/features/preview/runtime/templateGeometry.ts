@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import type { TemplateDocument } from '@shared/templates';
+import type { TemplateDocument, TemplateLayer } from '@shared/templates';
 import { traceTemplatePathPoints } from '@shared/templates/tracePath';
+import { getVisibleTemplateLayers, normalizeTemplateDocument, templateLayerDrawParams } from '@shared/templates/layers';
 
-export function createTemplateGeometry(document: TemplateDocument): THREE.BufferGeometry {
-  const points = traceTemplatePathPoints(document);
+function createLayerGeometry(layer: TemplateLayer): THREE.BufferGeometry {
+  const points = traceTemplatePathPoints(templateLayerDrawParams(layer));
 
   if (points.length < 3) {
     return new THREE.BufferGeometry();
@@ -18,4 +19,54 @@ export function createTemplateGeometry(document: TemplateDocument): THREE.Buffer
 
   shape.closePath();
   return new THREE.ShapeGeometry(shape);
+}
+
+export function createTemplateGeometry(document: TemplateDocument): THREE.BufferGeometry {
+  const normalized = normalizeTemplateDocument(document);
+  const geoms = getVisibleTemplateLayers(normalized)
+    .map((layer) => createLayerGeometry(layer))
+    .filter((geometry) => (geometry.getAttribute('position')?.count ?? 0) > 0);
+
+  if (geoms.length === 0) {
+    return new THREE.BufferGeometry();
+  }
+
+  if (geoms.length === 1) {
+    return geoms[0]!;
+  }
+
+  let vertexOffset = 0;
+  const positions: number[] = [];
+  const indices: number[] = [];
+
+  for (const geometry of geoms) {
+    const position = geometry.getAttribute('position');
+    const index = geometry.getIndex();
+
+    if (!position) {
+      continue;
+    }
+
+    for (let i = 0; i < position.count; i++) {
+      positions.push(position.getX(i), position.getY(i), position.getZ(i));
+    }
+
+    if (index) {
+      for (let i = 0; i < index.count; i++) {
+        indices.push(index.getX(i) + vertexOffset);
+      }
+    }
+
+    vertexOffset += position.count;
+    geometry.dispose();
+  }
+
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+
+  if (indices.length > 0) {
+    merged.setIndex(indices);
+  }
+
+  return merged;
 }

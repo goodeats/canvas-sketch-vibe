@@ -8,9 +8,14 @@ export const TEMPLATE_PREVIEW_CANVAS_SIZE = 480;
 interface TemplatePreviewCanvasProps {
   document: TemplateDocument;
   label?: string;
+  highlightedStepIndex?: number | null;
 }
 
-export function TemplatePreviewCanvas({ document, label }: TemplatePreviewCanvasProps) {
+export function TemplatePreviewCanvas({
+  document,
+  label,
+  highlightedStepIndex = null
+}: TemplatePreviewCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -35,8 +40,8 @@ export function TemplatePreviewCanvas({ document, label }: TemplatePreviewCanvas
     context.fillStyle = '#ffffff';
     context.fillRect(0, 0, size, size);
 
-    executeTemplateDrawSteps(context, document, size / 2, size / 2);
-  }, [document]);
+    executeTemplateDrawSteps(context, document, size / 2, size / 2, highlightedStepIndex);
+  }, [document, highlightedStepIndex]);
 
   return (
     <div className="relative flex min-h-[420px] flex-1 items-center justify-center overflow-hidden rounded-2xl border border-border/70 bg-white">

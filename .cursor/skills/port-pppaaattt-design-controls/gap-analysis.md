@@ -26,19 +26,19 @@ From `app/schema/fill.ts`:
 - `palette-selected`, `palette-random`, `palette-loop`, `palette-loop-reverse`
 - `pixel` (image sampling)
 
-**vibe today:** `fillBasis` on `SketchParams` with `resolveTriangleFillColor()` — all palette-loop modes ported except `pixel` (image sampling).
+**vibe today:** `fillBasis` on `SketchParams` with `resolveTriangleFillColor()` — palette-loop modes and `pixel` (image sampling) are ported.
 
 ## Palette model difference
 
 **pppaaattt**: Each palette color is a **Design** row (linked list). Layer merges visible palette designs. Fill basis chooses *how* to index into that list per triangle.
 
-**vibe today**: `params.palette[]` with **Palette panel** add/remove swatches. Single array per layer, not linked-list design rows. No drag-reorder yet.
+**vibe today**: `params.palette[]` with **Palette panel** add/remove/reorder (drag + arrows). Single array per layer (or inherited sketch defaults), not linked-list design rows.
 
 ## Size model difference
 
 **pppaaattt**: `value` + `format` (percent | pixel) + `basis` (width | height | canvas-width | canvas-height). Converted in `app/utils/size.ts`.
 
-**vibe today:** `sizeMin`/`sizeMax` + `sizeFormat` + `sizeBasis` with `resolveSizeRangeInPixels()`. Percent fields use slider + number input in the Size panel.
+**vibe today:** `sizeMin`/`sizeMax` + `sizeFormat` + `sizeBasis` with `resolveSizeRangeInPixels()`. Percent fields use slider + number input in the Size panel. Size/line basis can resolve against layer frame dimensions.
 
 ## Rotate model difference
 
@@ -56,7 +56,7 @@ From `app/schema/fill.ts`:
 
 **pppaaattt**: Layer merges selected design types over artwork-version defaults (attach/inherit model).
 
-**vibe today:** Multi-layer stack with full per-layer `params`, rename/reorder/visibility, composited preview, seeded RNG. **Not yet:** inherit/override toggles per design type — each layer stores a full param copy.
+**vibe today:** Multi-layer stack with rename/reorder/visibility, composited preview, seeded RNG. **Per-group inherit/override** is shipped: link/unlink toggles for layout, palette, size, fill, stroke, line, and rotate. Sketch-level params hold defaults; `resolveLayerParams()` / design-row helpers merge per group. Full linked-list design CRUD remains deferred.
 
 ## Next step recommendation (priority order)
 
@@ -67,6 +67,8 @@ From `app/schema/fill.ts`:
 5. ~~**Stroke/Line**~~ — Done (stroke basis, line width/format/basis, geometry stroke meshes, percent sliders)
 6. ~~**Layers**~~ — Phase 1 + Phase 2 done (rename, reorder, seeded preview, debounced regen)
 7. ~~**Board pan/zoom**~~ — Done (TransformWrapper canvas with zoom controls)
-8. **Per-layer inherit/override** — pppaaattt attach model; Phase C
+8. ~~**Per-layer inherit/override**~~ — Done (design-group link/unlink; see `layerOverrides.ts`)
+9. **Full design CRUD** — linked-list multiple designs per type (deferred)
+10. **Template / custom path editor** — see `docs/plans/custom-shape-path-roadmap.md`
 
 Each item should follow: schema → resolver in `triangleGeneration.ts` → panel UI → test → docs.

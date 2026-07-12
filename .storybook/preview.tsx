@@ -1,4 +1,5 @@
 import type { Preview } from '@storybook/react-vite';
+import { TooltipProvider } from '../src/components/ui/tooltip';
 import '../src/styles.css';
 
 const preview: Preview = {
@@ -20,6 +21,7 @@ const preview: Preview = {
           'Editor',
           'Generation',
           'Sketches',
+          'Templates',
           'Sidebar',
           ['Overview', 'Design Types', 'Fields', 'Shell'],
           'UI'
@@ -29,9 +31,11 @@ const preview: Preview = {
   },
   decorators: [
     (Story) => (
-      <div className="dark min-h-screen bg-background p-6 text-foreground">
-        <Story />
-      </div>
+      <TooltipProvider delayDuration={300}>
+        <div className="dark min-h-screen bg-background p-6 text-foreground">
+          <Story />
+        </div>
+      </TooltipProvider>
     )
   ]
 };

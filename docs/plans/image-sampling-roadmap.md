@@ -329,9 +329,9 @@ Automated coverage: `src/features/preview/runtime/imageSamplingAcceptance.test.t
 
 ## Out of scope (later)
 
-- [ ] Multiple images per layer
+- [x] Multiple images per layer (`sourceImages[]` stacks)
 - [ ] CSS `object-position`
-- [ ] pppaaattt design inherit/override per field
+- [x] Per-layer design-group inherit/override (link/unlink); per-field attach still deferred
 - [ ] Bilinear / median / perceptual sampling
 - [ ] WebGL texture sampling
 - [ ] Source image visible under triangles in preview
