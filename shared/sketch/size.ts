@@ -1,3 +1,5 @@
+import type { LayerFrameBasis } from './frame.js';
+import { resolveLayerFrameBasisDimensions } from './frame.js';
 import type { SizeBasis, SizeFormat, SketchParams } from './types.js';
 
 export function isSizeFormat(value: unknown): value is SizeFormat {
@@ -14,33 +16,42 @@ export function isSizeBasis(value: unknown): value is SizeBasis {
 }
 
 /** Resolve the basis edge length used for percent → pixel conversion. */
-export function getSizeBasisLength(params: SketchParams): number {
+export function getSizeBasisLength(params: SketchParams, layerFrame?: LayerFrameBasis): number {
+  const frame = resolveLayerFrameBasisDimensions(params, layerFrame);
+
   switch (params.sizeBasis) {
     case 'canvasWidth':
       return params.canvasWidth;
     case 'canvasHeight':
       return params.canvasHeight;
     case 'width':
-      return params.canvasWidth;
+      return frame.width;
     case 'height':
-      return params.canvasHeight;
+      return frame.height;
     default:
-      return params.canvasHeight;
+      return frame.height;
   }
 }
 
 /** Convert a size param value (px or %) to pixels for triangle generation. */
-export function resolveSizeInPixels(value: number, params: SketchParams): number {
+export function resolveSizeInPixels(
+  value: number,
+  params: SketchParams,
+  layerFrame?: LayerFrameBasis
+): number {
   if (params.sizeFormat === 'pixel') {
     return value;
   }
 
-  return getSizeBasisLength(params) * (value / 100);
+  return getSizeBasisLength(params, layerFrame) * (value / 100);
 }
 
-export function resolveSizeRangeInPixels(params: SketchParams): { min: number; max: number } {
+export function resolveSizeRangeInPixels(
+  params: SketchParams,
+  layerFrame?: LayerFrameBasis
+): { min: number; max: number } {
   return {
-    min: resolveSizeInPixels(params.sizeMin, params),
-    max: resolveSizeInPixels(params.sizeMax, params)
+    min: resolveSizeInPixels(params.sizeMin, params, layerFrame),
+    max: resolveSizeInPixels(params.sizeMax, params, layerFrame)
   };
 }

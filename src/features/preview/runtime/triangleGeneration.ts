@@ -88,7 +88,7 @@ export function buildGeneratedTriangle(
         rotationY: THREE.MathUtils.degToRad(randomRange(-params.tiltRange, params.tiltRange, random))
       }
     : { rotationX: 0, rotationY: 0 };
-  const lineWidth = resolveLineWidthInPixels(params, size);
+  const lineWidth = resolveLineWidthInPixels(params, size, frame);
   const strokeColor = lineWidth > 0 ? resolveTriangleStrokeColor(index, params, random) : undefined;
 
   return {

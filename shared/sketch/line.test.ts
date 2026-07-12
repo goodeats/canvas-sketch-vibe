@@ -75,3 +75,27 @@ test('resolveLineWidthInPixels converts percent of canvas height', () => {
     19.2
   );
 });
+
+test('resolveLineWidthInPixels uses layer frame height for height basis', () => {
+  const layerFrame = { width: 540, height: 960 };
+  assert.equal(
+    resolveLineWidthInPixels(
+      { ...baseParams, lineWidth: 1, lineFormat: 'percent', lineBasis: 'height' },
+      100,
+      layerFrame
+    ),
+    9.6
+  );
+});
+
+test('resolveLineWidthInPixels uses layer frame width for width basis', () => {
+  const layerFrame = { width: 540, height: 960 };
+  assert.equal(
+    resolveLineWidthInPixels(
+      { ...baseParams, lineWidth: 10, lineFormat: 'percent', lineBasis: 'width' },
+      100,
+      layerFrame
+    ),
+    54
+  );
+});

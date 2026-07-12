@@ -71,3 +71,24 @@ test('resolveSizeRangeInPixels converts min and max', () => {
   assert.equal(range.min, 38.4);
   assert.equal(range.max, 96);
 });
+
+test('resolveSizeInPixels uses layer frame height for height basis', () => {
+  const layerFrame = { width: 540, height: 960 };
+  assert.equal(
+    resolveSizeInPixels(5, { ...baseParams, sizeBasis: 'height' }, layerFrame),
+    48
+  );
+});
+
+test('resolveSizeInPixels uses layer frame width for width basis', () => {
+  const layerFrame = { width: 540, height: 960 };
+  assert.equal(
+    resolveSizeInPixels(10, { ...baseParams, sizeBasis: 'width' }, layerFrame),
+    54
+  );
+});
+
+test('resolveSizeInPixels keeps canvas basis independent of layer frame', () => {
+  const layerFrame = { width: 540, height: 960 };
+  assert.equal(resolveSizeInPixels(5, baseParams, layerFrame), 96);
+});

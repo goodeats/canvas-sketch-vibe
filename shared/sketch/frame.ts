@@ -7,6 +7,24 @@ export interface FramePixels {
   height: number;
 }
 
+/** Width/height used for layer-relative size and line basis (% → px). */
+export type LayerFrameBasis = Pick<FramePixels, 'width' | 'height'>;
+
+/** Layer frame edges for basis conversion; defaults to full sketch canvas. */
+export function resolveLayerFrameBasisDimensions(
+  params: Pick<SketchParams, 'canvasWidth' | 'canvasHeight'>,
+  layerFrame?: LayerFrameBasis
+): LayerFrameBasis {
+  if (layerFrame) {
+    return layerFrame;
+  }
+
+  return {
+    width: params.canvasWidth,
+    height: params.canvasHeight
+  };
+}
+
 export const DEFAULT_FRAME_X = 0;
 export const DEFAULT_FRAME_Y = 0;
 export const DEFAULT_FRAME_WIDTH = 100;

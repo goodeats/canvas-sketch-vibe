@@ -1,3 +1,5 @@
+import type { LayerFrameBasis } from './frame.js';
+import { resolveLayerFrameBasisDimensions } from './frame.js';
 import type { LineBasis, LineFormat, SketchParams } from './types.js';
 
 export function isLineFormat(value: unknown): value is LineFormat {
@@ -15,7 +17,13 @@ export function isLineBasis(value: unknown): value is LineBasis {
 }
 
 /** Resolve the basis length used for percent → pixel line width conversion. */
-export function getLineBasisLength(params: SketchParams, triangleSize: number): number {
+export function getLineBasisLength(
+  params: SketchParams,
+  triangleSize: number,
+  layerFrame?: LayerFrameBasis
+): number {
+  const frame = resolveLayerFrameBasisDimensions(params, layerFrame);
+
   switch (params.lineBasis) {
     case 'size':
       return triangleSize;
@@ -24,16 +32,20 @@ export function getLineBasisLength(params: SketchParams, triangleSize: number): 
     case 'canvasHeight':
       return params.canvasHeight;
     case 'width':
-      return params.canvasWidth;
+      return frame.width;
     case 'height':
-      return params.canvasHeight;
+      return frame.height;
     default:
       return triangleSize;
   }
 }
 
 /** Convert line width param (px or %) to pixels. Returns 0 when width is disabled. */
-export function resolveLineWidthInPixels(params: SketchParams, triangleSize: number): number {
+export function resolveLineWidthInPixels(
+  params: SketchParams,
+  triangleSize: number,
+  layerFrame?: LayerFrameBasis
+): number {
   if (params.lineWidth <= 0) {
     return 0;
   }
@@ -42,5 +54,5 @@ export function resolveLineWidthInPixels(params: SketchParams, triangleSize: num
     return params.lineWidth;
   }
 
-  return getLineBasisLength(params, triangleSize) * (params.lineWidth / 100);
+  return getLineBasisLength(params, triangleSize, layerFrame) * (params.lineWidth / 100);
 }

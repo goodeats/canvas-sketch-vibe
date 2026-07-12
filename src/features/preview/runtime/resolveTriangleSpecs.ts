@@ -77,7 +77,7 @@ function generateTriangles(
       const depthScale = sketchTypes[resolvedSketch.type].layered
         ? 0.7 + ((depth - drawParams.depthMin) / (drawParams.depthMax - drawParams.depthMin || 1)) * 0.55
         : 1;
-      const { min: sizeMinPx, max: sizeMaxPx } = resolveSizeRangeInPixels(drawParams);
+      const { min: sizeMinPx, max: sizeMaxPx } = resolveSizeRangeInPixels(drawParams, placementFrame);
       const baseSize = randomRange(sizeMinPx, sizeMaxPx, random) * depthScale;
       const size = baseSize * randomRange(0.75, 1.35, random);
       const positionIndex = drawParams.layoutStyle === 'grid' ? localIndex : triangleIndex;
