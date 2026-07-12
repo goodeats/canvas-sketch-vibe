@@ -49,10 +49,25 @@ export interface TemplateLayerShape {
   steps: TemplateDrawStep[];
 }
 
+export interface TemplateScalarFieldEntry {
+  id: string;
+  value: number;
+  visible: boolean;
+}
+
+export interface TemplateLayerFieldRows {
+  size?: TemplateScalarFieldEntry[];
+  sides?: TemplateScalarFieldEntry[];
+  inset?: TemplateScalarFieldEntry[];
+  rotationDeg?: TemplateScalarFieldEntry[];
+}
+
 export interface TemplateLayer extends TemplateLayerShape {
   id: string;
   name: string;
   visible: boolean;
+  /** Optional variant rows for inspector list panels — scalars stay in sync with the first visible entry. */
+  fieldRows?: TemplateLayerFieldRows;
 }
 
 export interface TemplateDocument {

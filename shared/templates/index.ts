@@ -4,6 +4,7 @@ export * from './constants.js';
 export * from './layers.js';
 export * from './drawRadius.js';
 export * from './executePath.js';
+export * from './fieldVariants.js';
 export * from './pathPoint.js';
 export * from './pretzelPath.js';
 export * from './shapes.js';
