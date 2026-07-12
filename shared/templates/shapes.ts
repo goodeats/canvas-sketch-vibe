@@ -213,48 +213,103 @@ export function buildScallopFlowerDrawSteps(petals = 8): TemplateDrawStep[] {
   return steps;
 }
 
-/** Asymmetric teardrop — single smooth loop, good bezier tuning reference. */
-export function buildTeardropDrawSteps(): TemplateDrawStep[] {
+/** Half-diagonal for a square rotated 45°: vertex distance on each axis = side ÷ √2. */
+export function diamondSquareHalfDiagonal(side = Math.SQRT2): number {
+  return side / Math.SQRT2;
+}
+
+function appendCircularArcBezier(
+  steps: TemplateDrawStep[],
+  id: string,
+  from: PathPoint,
+  to: PathPoint,
+  center: PathPoint,
+  radius: number,
+  clockwise: boolean
+): void {
+  const a0 = Math.atan2(from.y - center.y, from.x - center.x);
+  const a1 = Math.atan2(to.y - center.y, to.x - center.x);
+  let sweep = a1 - a0;
+
+  if (clockwise && sweep > 0) {
+    sweep -= 2 * Math.PI;
+  }
+
+  if (!clockwise && sweep < 0) {
+    sweep += 2 * Math.PI;
+  }
+
+  const k = (4 / 3) * Math.tan(Math.abs(sweep) / 4);
+  const sign = sweep > 0 ? 1 : -1;
+  const t0x = -Math.sin(a0) * sign;
+  const t0y = Math.cos(a0) * sign;
+  const t1x = -Math.sin(a1) * sign;
+  const t1y = Math.cos(a1) * sign;
+
+  pushBezierTo(
+    steps,
+    id,
+    { x: from.x + t0x * k * radius, y: from.y + t0y * k * radius },
+    { x: to.x - t1x * k * radius, y: to.y - t1y * k * radius },
+    to
+  );
+}
+
+/** Semicircle on chord `from→to`, bulging in the outward direction. */
+function appendSemicircleArc(
+  steps: TemplateDrawStep[],
+  idBase: string,
+  from: PathPoint,
+  to: PathPoint,
+  outwardX: number,
+  outwardY: number
+): void {
+  const center = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+  const radius = Math.hypot(to.x - from.x, to.y - from.y) / 2;
+  const outwardLength = Math.hypot(outwardX, outwardY) || 1;
+  const apex = {
+    x: center.x + (outwardX / outwardLength) * radius,
+    y: center.y + (outwardY / outwardLength) * radius
+  };
+
+  appendCircularArcBezier(steps, `${idBase}-a`, from, apex, center, radius, true);
+  appendCircularArcBezier(steps, `${idBase}-b`, apex, to, center, radius, true);
+}
+
+/**
+ * Perfect square rotated 45° (diamond). Side length in radius units; vertices sit at side ÷ √2
+ * on each axis: (0, ±h), (±h, 0) where h = side / √2.
+ */
+export function buildDiamondSquareDrawSteps(side = Math.SQRT2): TemplateDrawStep[] {
+  const h = diamondSquareHalfDiagonal(side);
   const steps: TemplateDrawStep[] = [];
 
-  pushMoveTo(steps, 'td-move-top', { x: 0, y: -1 });
-  pushBezierTo(
-    steps,
-    'td-right',
-    { x: 0.72, y: -0.55 },
-    { x: 0.78, y: 0.35 },
-    { x: 0, y: 0.92 }
-  );
-  pushBezierTo(
-    steps,
-    'td-left',
-    { x: -0.78, y: 0.35 },
-    { x: -0.72, y: -0.55 },
-    { x: 0, y: -1 }
-  );
-  steps.push({ id: 'td-close', type: 'closePath', visible: true });
+  pushMoveTo(steps, 'sq-move-bottom', { x: 0, y: h });
+  pushLineToAbs(steps, 'sq-line-right', { x: h, y: 0 });
+  pushLineToAbs(steps, 'sq-line-top', { x: 0, y: -h });
+  pushLineToAbs(steps, 'sq-line-left', { x: -h, y: 0 });
+  steps.push({ id: 'sq-close', type: 'closePath', visible: true });
   return steps;
 }
 
-/** Simple heart — two upper lobes meeting at a bottom point. */
-export function buildHeartDrawSteps(): TemplateDrawStep[] {
+/**
+ * Upper semicircle on the rotated square: diameter = left ↔ right vertices, arc peaks at the
+ * top vertex (0, -h). This is the square's original top side after the 45° rotation.
+ */
+export function buildDiamondTopSemicircleSteps(side = Math.SQRT2): TemplateDrawStep[] {
+  const h = diamondSquareHalfDiagonal(side);
   const steps: TemplateDrawStep[] = [];
 
-  pushMoveTo(steps, 'ht-move-notch', { x: 0, y: 0.28 });
-  pushBezierTo(
+  pushMoveTo(steps, 'top-arc-move-left', { x: -h, y: 0 });
+  appendSemicircleArc(
     steps,
-    'ht-right-lobe',
-    { x: 0.52, y: 0.05 },
-    { x: 0.58, y: -0.55 },
-    { x: 0, y: -0.82 }
+    'top-arc',
+    { x: -h, y: 0 },
+    { x: h, y: 0 },
+    0,
+    -1
   );
-  pushBezierTo(
-    steps,
-    'ht-left-lobe',
-    { x: -0.58, y: -0.55 },
-    { x: -0.52, y: 0.05 },
-    { x: 0, y: 0.28 }
-  );
-  steps.push({ id: 'ht-close', type: 'closePath', visible: true });
   return steps;
 }
+
+export { buildTeardropDrawSteps } from './bezierShapes.js';

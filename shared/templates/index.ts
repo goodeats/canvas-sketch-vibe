@@ -1,3 +1,4 @@
+export * from './bezierShapes.js';
 export * from './circumcirclePolygon.js';
 export * from './constants.js';
 export * from './layers.js';

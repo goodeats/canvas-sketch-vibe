@@ -4,7 +4,8 @@ import {
 } from './circumcirclePolygon.js';
 import { createTemplateLayer } from './layers.js';
 import {
-  buildHeartDrawSteps,
+  buildDiamondSquareDrawSteps,
+  buildDiamondTopSemicircleSteps,
   buildRoundedTriangleDrawSteps,
   buildScallopFlowerDrawSteps,
   buildShieldDrawSteps,
@@ -154,16 +155,29 @@ export const TRIANGLE_TEMPLATE_EXAMPLES: TemplateExample[] = [
   },
   {
     id: 'heart',
-    name: 'Heart',
-    description: 'Twin upper lobes converging at a bottom notch.',
-    document: singleLayerDocument('Heart', {
-      kind: 'triangle',
-      size: 120,
-      inset: 0.5,
-      sides: 3,
-      rotationDeg: 0,
-      steps: buildHeartDrawSteps()
-    })
+    name: 'Diamond square',
+    description:
+      'Square rotated 45° (layer 1) plus upper semicircle on the left↔right waist through the top vertex (layer 2).',
+    document: (() => {
+      const diamondShape = {
+        kind: 'triangle' as const,
+        size: 120,
+        inset: 0.5,
+        sides: 3,
+        rotationDeg: 0,
+        steps: buildDiamondSquareDrawSteps()
+      };
+      const diamond = createTemplateLayer('Diamond', diamondShape);
+      const topArc = createTemplateLayer('Top semicircle', {
+        ...diamondShape,
+        steps: buildDiamondTopSemicircleSteps()
+      });
+
+      return {
+        layers: [diamond, topArc],
+        activeLayerId: topArc.id
+      };
+    })()
   },
   {
     id: 'large',
