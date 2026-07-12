@@ -2,7 +2,7 @@
 
 Checklist plan to align canvas-sketch-vibe's right sidebar with design-type control patterns from [epic-pppaaattt.xyz](../../.repos/epic-pppaaattt.xyz).
 
-## Current status (May 2026)
+## Current status (July 2026)
 
 | Area | Status |
 | ---- | ------ |
@@ -14,7 +14,8 @@ Checklist plan to align canvas-sketch-vibe's right sidebar with design-type cont
 | Board mode (sketch grid + focus drill-in) | **Done** |
 | Board pan/zoom canvas | **Done** |
 | Stroke / line outline | **Done** (basis + width params, geometry stroke meshes, percent sliders) |
-| Full pppaaattt design CRUD (inherit/override per type) | **Deferred** |
+| Per-layer inherit/override (design groups) | **Done** (link/unlink toggles per layout, palette, size, fill, stroke, line, rotate) |
+| Full pppaaattt design CRUD (linked-list designs) | **Deferred** |
 
 ## Summary
 
@@ -28,7 +29,7 @@ Checklist plan to align canvas-sketch-vibe's right sidebar with design-type cont
 
 **Parallel:** Agents **1, 2, 3, and 4** are independent and can run simultaneously.
 
-**Blocking:** Agent **5** depended on **1–4** — all merged. Remaining work is **Out of Scope** (design CRUD, inherit/override).
+**Blocking:** Agent **5** depended on **1–4** — all merged. Remaining work is **Out of Scope** (full design-type CRUD / linked lists).
 
 **Soft overlap:** Agents 2 and 4 both touch `triangleScene.ts` — coordinate or merge carefully if run in parallel.
 
@@ -278,13 +279,13 @@ Checklist plan to align canvas-sketch-vibe's right sidebar with design-type cont
 - [x] Board mode grid for comparing saved sketches; click eye to open Focus view
 - [x] Board pan/zoom canvas for navigating many sketches at once
 - [x] Stroke / line panels (basis + width; geometry stroke meshes when width &gt; 0; percent sliders)
+- [x] Per-layer inherit/override toggles for design param groups
+- [x] Palette swatch drag-reorder (plus up/down arrows)
 
 ## Out of Scope (later)
 
 - [ ] Full design-type CRUD (linked lists, multiple fills/strokes per sketch)
-- [ ] Template panel (pppaaattt parity)
-- [ ] Palette swatch drag-reorder
-- [ ] Per-layer inherit/override toggles (pppaaattt attach/select model)
+- [ ] Template panel (pppaaattt parity) — templates workspace exists; full pppaaattt panel parity deferred
 - [ ] Left sidebar or preview header redesign
 - [ ] Script mode panel re-layout beyond current access
 - [x] Board mode pan/zoom canvas (grid tiles on infinite pan/zoom surface)

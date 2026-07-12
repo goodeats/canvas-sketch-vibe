@@ -91,13 +91,18 @@ In **JSON** mode the textarea is authoritative: what you type is what saves. Cha
 
 ### Work with layers
 
-Sketches can have multiple **layers**, each with its own layout, palette, size, fill, and rotation settings. Shared **Frame** and **Background** colors apply to the whole sketch.
+Sketches can have multiple **layers**. Shared **Frame** and **Background** colors apply to the whole sketch. Design settings (layout, palette, size, fill, stroke, line, rotate) start as **sketch defaults**; each layer can inherit or override them per group.
 
 1. Open the **Layers** panel at the top of the inspector.  
-2. Click **Add layer** to duplicate the active layer’s settings as a starting point.  
+2. Click **Add layer** to add a layer that inherits the sketch defaults (empty overrides).  
 3. Click a layer name to edit it inline, or use the up/down arrows to change draw order.  
 4. Use the eye icon to show or hide a layer in the preview.  
-5. Click **Save Changes** to persist layers to the JSON file.
+5. On design panels (Layout, Palette, Size, etc.), use the **link / unlink** icon in the panel header:
+   - **Link** (ghost) — this group inherits sketch defaults; edits change the shared defaults.
+   - **Unlink** (highlighted) — this group is overridden on the active layer; edits change only that layer.
+6. Click **Save Changes** to persist layers to the JSON file.
+
+**Palette:** Reorder swatches with drag-and-drop or the up/down arrows. Loop / random fill and stroke follow that order among visible colors.
 
 **Size (percent format):** Min and Max also show a slider when size format is **percent** (see the Size panel gear popover to switch format or basis).
 

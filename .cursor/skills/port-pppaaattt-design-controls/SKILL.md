@@ -55,14 +55,14 @@ Key draw resolution: `reference/epic-pppaaattt.xyz/app/services/canvas/layer/bui
 |----------|-------------------|-----|
 | Frame W/H | `params.canvasWidth/Height`, Frame panel | ✅ Default 1080×1920 |
 | Layout | `layoutStyle` random/grid, `placementMode`, count or rows×cols | ✅ |
-| Palette rows | `params.palette[]`, Palette panel (add/remove) | No drag-reorder; not linked-list design rows |
+| Palette rows | `params.palette[]`, Palette panel (add/remove/reorder) | Not linked-list design rows |
 | Size basis | `sizeMin`/`sizeMax` + format + basis, percent sliders | ✅ |
-| Fill basis | `fillBasis` + `resolveTriangleFillColor()` | `pixel` (image sampling) not ported |
+| Fill basis | `fillBasis` + `resolveTriangleFillColor()` | ✅ includes `pixel` sampling |
 | Stroke/Line | `strokeBasis`, `lineWidth`/`lineFormat`/`lineBasis`, geometry strokes | ✅ |
 | Rotate basis | `rotateBasis`, compass, loop modes, `rotations[]` editor | ✅ |
-| Template | Equilateral in `triangleGeneration.ts` | ✅ No Template panel |
-| Layers | Multi-layer stack, per-layer full params, composited preview | No inherit/override attach model |
-| Design CRUD | Flat `SketchParams` per layer | No linked-list designs per type |
+| Template | Equilateral + templates workspace | Custom path editor still evolving |
+| Layers | Multi-layer stack, composited preview, group inherit/override | ✅ group toggles; no per-field attach |
+| Design CRUD | Flat `SketchParams` + design rows per group | No linked-list designs per type |
 | Board | Focus + Board modes, pan/zoom canvas | ✅ |
 
 Inspector: compact panels map flat params to pppaaattt-style rows (inline + gear popover). Layers panel edits the active layer; Frame and Background stay sketch-level.
@@ -90,7 +90,7 @@ Phase A — Schema ✅
 - [x] lineWidth, lineFormat, lineBasis
 
 Phase B — Inspector panels ✅
-- [x] Palette panel: swatch list, add/remove
+- [x] Palette panel: swatch list, add/remove/reorder
 - [x] Fill panel: inline basis select; popover defined color, opacity
 - [x] Stroke + Line panels: basis, width, format, percent sliders
 - [x] Rotate panel: basis select + rotation list editor
@@ -104,12 +104,12 @@ Phase C — Runtime ✅
 - [x] Grid layout placement mode
 - [x] Geometry stroke meshes in triangleScene.ts
 
-Phase D — Layers (partial)
+Phase D — Layers ✅ (group inherit/override)
 - [x] Layer list in inspector (Layers panel)
-- [x] Per-layer full params, rename, reorder, visibility, save/load
+- [x] Per-layer params, rename, reorder, visibility, save/load
 - [x] Composited multi-layer preview, seeded RNG, debounced regen
-- [ ] Per-layer inherit/override (pppaaattt attach model)
-- [ ] Per-layer palette attachment without full param copy
+- [x] Per-layer inherit/override per design group (link/unlink toggles)
+- [ ] Full linked-list design CRUD / multiple designs per type (deferred)
 
 Phase E — Board ✅
 - [x] Board mode grid + Focus drill-in

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   addPaletteColor,
+  movePaletteColor,
   normalizePalette,
   reorderPaletteColor,
   visiblePaletteColorStrings
@@ -30,6 +31,15 @@ test('reorderPaletteColor swaps neighbors', () => {
   const reordered = reorderPaletteColor(palette, 1, 1);
   assert.equal(reordered[1].color, '#333333');
   assert.equal(reordered[2].color, '#222222');
+});
+
+test('movePaletteColor inserts at target index', () => {
+  const palette = normalizePalette(['#111111', '#222222', '#333333'], []);
+  const moved = movePaletteColor(palette, 0, 2);
+  assert.deepEqual(
+    moved.map((entry) => entry.color),
+    ['#222222', '#333333', '#111111']
+  );
 });
 
 test('addPaletteColor appends a swatch', () => {
