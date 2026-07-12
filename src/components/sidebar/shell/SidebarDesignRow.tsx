@@ -1,9 +1,38 @@
 import type { ReactNode } from 'react';
-import { EyeIcon, EyeOffIcon } from 'lucide-react';
+import { EyeIcon, EyeOffIcon, PlusIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-
 export type SidebarDesignRowLayout = 'inline' | 'stacked';
+
+export interface ListDesignPanelAddButtonProps {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  className?: string;
+}
+
+/** Shared + control for list panels (layers, draw steps, design variants). */
+export function ListDesignPanelAddButton({
+  label,
+  onClick,
+  disabled = false,
+  className
+}: ListDesignPanelAddButtonProps) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      className={cn('size-6 text-muted-foreground hover:text-foreground', className)}
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      disabled={disabled}
+    >
+      <PlusIcon className="size-3.5" />
+    </Button>
+  );
+}
 
 export interface SidebarDesignRowProps {
   /** Slot before the eye toggle — reorder controls, drag handle, etc. */
@@ -109,16 +138,25 @@ export interface ListDesignPanelProps {
   inheritToggle?: ReactNode;
   footer?: ReactNode;
   headerActions?: ReactNode;
+  popover?: ReactNode;
 }
 
 /** Stack of design rows with optional footer action (e.g. add color, add rotation entry). */
-export function ListDesignPanel({ title, children, inheritToggle, footer, headerActions }: ListDesignPanelProps) {
+export function ListDesignPanel({
+  title,
+  children,
+  inheritToggle,
+  footer,
+  headerActions,
+  popover
+}: ListDesignPanelProps) {
   return (
     <div className="border-b border-border/50 last:border-b-0">
-      <div className="flex h-8 items-center gap-1 px-2.5">
+      <div className="flex h-8 items-center gap-1.5 px-2.5">
         <span className="min-w-0 flex-1 truncate text-xs font-medium">{title}</span>
         {inheritToggle}
         {headerActions}
+        {popover}
       </div>
       <div className="flex flex-col gap-0.5 px-2 pb-1.5">{children}</div>
       {footer ? <div className="px-2.5 pb-2">{footer}</div> : null}

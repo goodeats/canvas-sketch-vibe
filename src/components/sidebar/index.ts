@@ -2,7 +2,10 @@ export { SidebarPanelStack } from './shell/SidebarPanelStack';
 export { SidebarPanel, SidebarPanelPopover } from './shell/SidebarPanel';
 export { SidebarPanelBody, SidebarPanelRow } from './shell/SidebarPanelBody';
 export type { SidebarPanelBodyLayout } from './shell/SidebarPanelBody';
-export { SidebarDesignRow, ListDesignPanel } from './shell/SidebarDesignRow';
+export { SidebarDesignRow, ListDesignPanel, ListDesignPanelAddButton } from './shell/SidebarDesignRow';
+export type { ListDesignPanelAddButtonProps } from './shell/SidebarDesignRow';
+export { DesignRowChrome } from './shell/DesignRowChrome';
+export type { DesignRowChromeContext } from './shell/DesignRowChrome';
 export { DesignVariantRow, DesignVariantFieldGroup } from './shell/DesignVariantRow';
 export type { DesignVariantRowProps, DesignVariantFieldGroupProps } from './shell/DesignVariantRow';
 export {
