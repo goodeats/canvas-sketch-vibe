@@ -2,21 +2,23 @@ import type { TemplateDocument, TemplateLayer } from '@shared/templates';
 import {
   clampTemplateInset,
   describeInsetEdge,
+  detectBezierShape,
   detectCircumcircleWalk,
   getActiveTemplateLayer,
   polygonFlatInset,
   rebuildCircumcircleWalkSteps,
   retargetCircumcircleSides,
   roundTemplateInset,
-  updateActiveTemplateLayer
+  updateActiveTemplateLayer,
+  updateTemplateFieldEntry
 } from '@shared/templates';
 import {
   DesignRowNumberValue,
-  DesignVariantFieldGroup,
-  SidebarPanel,
-  SidebarPanelPopover,
+  DesignRowPopover,
+  SidebarNumberField,
   SidebarPanelStack
 } from '@/components/sidebar';
+import { TemplateFieldListPanel } from './TemplateFieldListPanel';
 import { TemplateLayersPanel } from './TemplateLayersPanel';
 import { TemplateStepsPanel } from './TemplateStepsPanel';
 
@@ -42,40 +44,43 @@ export function TemplateDocumentPanel({
   const flatInset = roundTemplateInset(polygonFlatInset(activeLayer.sides));
   const insetEdge = describeInsetEdge(activeLayer.sides, activeLayer.inset);
   const circumcircleWalk = detectCircumcircleWalk(activeLayer);
+  const bezierShape = detectBezierShape(activeLayer);
+  const showCircumcircleFields = circumcircleWalk !== null && bezierShape === null;
 
-  const updateActiveLayer = (patch: Partial<TemplateLayer>) => {
-    onChange(updateActiveTemplateLayer(document, patch));
+  const commitActiveLayer = (layer: TemplateLayer) => {
+    onChange(updateActiveTemplateLayer(document, layer));
   };
 
-  const handleSidesChange = (sides: number) => {
-    const nextSides = Math.max(3, Math.min(24, Math.round(sides)));
+  const handleLayerChange = (layer: TemplateLayer) => {
+    commitActiveLayer(layer);
+  };
+
+  const handleSizeLayerChange = (layer: TemplateLayer) => {
+    commitActiveLayer({ ...layer, size: Math.max(8, layer.size) });
+  };
+
+  const handleSidesLayerChange = (layer: TemplateLayer) => {
+    const nextSides = Math.max(3, Math.min(24, Math.round(layer.sides)));
 
     if (circumcircleWalk?.kind === 'polygon') {
       onChange(
-        updateActiveTemplateLayer(document, retargetCircumcircleSides(activeLayer, nextSides))
+        updateActiveTemplateLayer(document, retargetCircumcircleSides(layer, nextSides))
       );
       return;
     }
 
-    updateActiveLayer({ sides: nextSides });
+    commitActiveLayer({ ...layer, sides: nextSides });
   };
 
-  const handleInsetChange = (inset: number) => {
-    const nextInset = clampTemplateInset(inset);
-    const patch: Partial<TemplateLayer> = { inset: nextInset };
+  const handleInsetLayerChange = (layer: TemplateLayer) => {
+    const nextInset = clampTemplateInset(layer.inset);
+    const patch: TemplateLayer = { ...layer, inset: nextInset };
 
     if (circumcircleWalk?.kind === 'star') {
-      patch.steps = rebuildCircumcircleWalkSteps(
-        { ...activeLayer, inset: nextInset },
-        circumcircleWalk
-      );
+      patch.steps = rebuildCircumcircleWalkSteps(patch, circumcircleWalk);
     }
 
-    updateActiveLayer(patch);
-  };
-
-  const handleLayerChange = (layer: TemplateLayer) => {
-    onChange(updateActiveTemplateLayer(document, layer));
+    commitActiveLayer(patch);
   };
 
   const insetHelper =
@@ -89,95 +94,158 @@ export function TemplateDocumentPanel({
     <SidebarPanelStack>
       <TemplateLayersPanel document={document} onChange={onChange} />
 
-      <SidebarPanel title="Size">
-        <DesignVariantFieldGroup
-          primary={(
-            <DesignRowNumberValue
-              id="template-size"
-              value={activeLayer.size}
-              onValueChange={(size) => updateActiveLayer({ size: Math.max(8, size) })}
-              inputProps={{ min: 8, max: 400, step: 1, 'aria-label': 'Size' }}
-            />
-          )}
-        />
-      </SidebarPanel>
-
-      <SidebarPanel
-        title="Sides"
-        popover={(
-          <SidebarPanelPopover title="Sides">
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Vertex count for a circumcircle walk. Flat inset at this count is cos(π/sides) —{' '}
-              {flatInset.toFixed(2)} for {activeLayer.sides} sides.
-            </p>
-          </SidebarPanelPopover>
+      <TemplateFieldListPanel
+        title="Size"
+        field="size"
+        layer={activeLayer}
+        onLayerChange={handleSizeLayerChange}
+        renderPrimary={(entry, onValueChange) => (
+          <DesignRowNumberValue
+            id={`template-size-${entry.id}`}
+            value={entry.value}
+            onValueChange={onValueChange}
+            inputProps={{ min: 8, max: 400, step: 1, 'aria-label': 'Size' }}
+          />
         )}
-      >
-        <DesignVariantFieldGroup
-          primary={(
+        renderPopover={(entry, index) => (
+          <DesignRowPopover title={`Size ${index + 1}`}>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Layer size in pixels. For circumcircle walks, draw radius = size ÷ √3.
+            </p>
+            <SidebarNumberField
+              id={`template-size-pop-${entry.id}`}
+              label="Size"
+              value={entry.value}
+              onValueChange={(value) =>
+                handleSizeLayerChange(
+                  updateTemplateFieldEntry(activeLayer, 'size', entry.id, { value: Math.max(8, value) })
+                )
+              }
+              inputProps={{ min: 8, max: 400, step: 1 }}
+            />
+          </DesignRowPopover>
+        )}
+      />
+
+      {showCircumcircleFields ? (
+        <TemplateFieldListPanel
+          title="Sides"
+          field="sides"
+          layer={activeLayer}
+          onLayerChange={handleSidesLayerChange}
+          renderPrimary={(entry, onValueChange) => (
             <DesignRowNumberValue
-              id="template-sides"
-              value={activeLayer.sides}
-              onValueChange={handleSidesChange}
+              id={`template-sides-${entry.id}`}
+              value={entry.value}
+              onValueChange={(value) => onValueChange(Math.max(3, Math.min(24, Math.round(value))))}
               inputProps={{ min: 3, max: 24, step: 1, 'aria-label': 'Sides' }}
             />
           )}
-        />
-      </SidebarPanel>
-
-      <SidebarPanel
-        title="Inset"
-        popover={(
-          <SidebarPanelPopover title="Inset">
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Edge-midpoint radius ÷ circumradius, matching the old pppaaattt template. Inset{' '}
-              {flatInset.toFixed(2)} creates flat edges at {activeLayer.sides} sides; greater bows
-              out, less bows in.
-            </p>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Size ÷ √3 converts to draw circumradius. Steps round to 0.01.
-            </p>
-          </SidebarPanelPopover>
-        )}
-      >
-        <div className="space-y-2 px-2 pb-2">
-          <DesignVariantFieldGroup
-            primary={(
-              <DesignRowNumberValue
-                id="template-inset"
-                value={roundTemplateInset(activeLayer.inset)}
-                onValueChange={handleInsetChange}
-                inputProps={{
-                  min: 0.1,
-                  max: 1,
-                  step: 0.01,
-                  'aria-label': 'Inset'
-                }}
+          renderPopover={(entry, index) => (
+            <DesignRowPopover title={`Sides ${index + 1}`}>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Vertex count for a circumcircle walk. Flat inset at this count is cos(π/sides) —{' '}
+                {flatInset.toFixed(2)} for {activeLayer.sides} sides.
+              </p>
+              <SidebarNumberField
+                id={`template-sides-pop-${entry.id}`}
+                label="Sides"
+                value={entry.value}
+                onValueChange={(value) =>
+                  handleSidesLayerChange(
+                    updateTemplateFieldEntry(activeLayer, 'sides', entry.id, {
+                      value: Math.max(3, Math.min(24, Math.round(value)))
+                    })
+                  )
+                }
+                inputProps={{ min: 3, max: 24, step: 1 }}
               />
-            )}
-          />
-          <p className="text-[11px] leading-snug text-muted-foreground">{insetHelper}</p>
-        </div>
-      </SidebarPanel>
-
-      <SidebarPanel title="Rotation">
-        <DesignVariantFieldGroup
-          primary={(
-            <DesignRowNumberValue
-              id="template-rotation"
-              value={activeLayer.rotationDeg}
-              onValueChange={(rotationDeg) => updateActiveLayer({ rotationDeg })}
-              suffix="°"
-              inputProps={{ min: -180, max: 180, step: 1, 'aria-label': 'Rotation degrees' }}
-            />
+            </DesignRowPopover>
           )}
         />
-      </SidebarPanel>
+      ) : null}
+
+      {showCircumcircleFields ? (
+        <TemplateFieldListPanel
+          title="Inset"
+          field="inset"
+          layer={activeLayer}
+          onLayerChange={handleInsetLayerChange}
+          footer={(
+            <p className="px-0.5 text-[11px] leading-snug text-muted-foreground">{insetHelper}</p>
+          )}
+          renderPrimary={(entry, onValueChange) => (
+            <DesignRowNumberValue
+              id={`template-inset-${entry.id}`}
+              value={roundTemplateInset(entry.value)}
+              onValueChange={(value) => onValueChange(roundTemplateInset(value))}
+              inputProps={{ min: 0.1, max: 1, step: 0.01, 'aria-label': 'Inset' }}
+            />
+          )}
+          renderPopover={(entry, index) => (
+            <DesignRowPopover title={`Inset ${index + 1}`}>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Edge-midpoint radius ÷ circumradius. Inset {flatInset.toFixed(2)} creates flat edges at{' '}
+                {activeLayer.sides} sides; greater bows out, less bows in.
+              </p>
+              <SidebarNumberField
+                id={`template-inset-pop-${entry.id}`}
+                label="Inset"
+                value={roundTemplateInset(entry.value)}
+                onValueChange={(value) =>
+                  handleInsetLayerChange(
+                    updateTemplateFieldEntry(activeLayer, 'inset', entry.id, {
+                      value: roundTemplateInset(value)
+                    })
+                  )
+                }
+                inputProps={{ min: 0.1, max: 1, step: 0.01 }}
+              />
+            </DesignRowPopover>
+          )}
+        />
+      ) : null}
+
+      <TemplateFieldListPanel
+        title="Rotation"
+        field="rotationDeg"
+        layer={activeLayer}
+        onLayerChange={handleLayerChange}
+        addLabel="Add rotation variant"
+        renderPrimary={(entry, onValueChange) => (
+          <DesignRowNumberValue
+            id={`template-rotation-${entry.id}`}
+            value={entry.value}
+            onValueChange={onValueChange}
+            suffix="°"
+            inputProps={{ min: -180, max: 180, step: 1, 'aria-label': 'Rotation degrees' }}
+          />
+        )}
+        renderPopover={(entry, index) => (
+          <DesignRowPopover title={`Rotation ${index + 1}`}>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Applied before draw steps run. Positive values rotate counter-clockwise.
+            </p>
+            <SidebarNumberField
+              id={`template-rotation-pop-${entry.id}`}
+              label="Degrees"
+              value={entry.value}
+              onValueChange={(value) =>
+                handleLayerChange(
+                  updateTemplateFieldEntry(activeLayer, 'rotationDeg', entry.id, { value })
+                )
+              }
+              inputProps={{ min: -180, max: 180, step: 1 }}
+            />
+          </DesignRowPopover>
+        )}
+      />
 
       <TemplateStepsPanel
         layer={activeLayer}
         onLayerChange={handleLayerChange}
         circumcircleWalk={circumcircleWalk}
+        bezierShape={bezierShape}
         highlightedStepIndex={highlightedStepIndex}
         onHighlightedStepIndexChange={onHighlightedStepIndexChange}
       />

@@ -1,4 +1,3 @@
-import { PlusIcon } from 'lucide-react';
 import type { TemplateDocument, TemplateLayer } from '@shared/templates';
 import {
   addTemplateLayer,
@@ -6,9 +5,13 @@ import {
   reorderTemplateLayers,
   setActiveTemplateLayer
 } from '@shared/templates';
-import { DesignVariantFieldGroup, DesignVariantRow, SidebarPanel } from '@/components/sidebar';
+import {
+  DesignVariantFieldGroup,
+  DesignVariantRow,
+  ListDesignPanel,
+  ListDesignPanelAddButton
+} from '@/components/sidebar';
 import { INSPECTOR_ROW_H, inspectorRowInputClass } from '@/components/sidebar/inspectorRowSurface';
-import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 interface TemplateLayersPanelProps {
@@ -36,23 +39,21 @@ export function TemplateLayersPanel({ document, onChange }: TemplateLayersPanelP
   };
 
   return (
-    <SidebarPanel
+    <ListDesignPanel
       title="Layers"
+      footer={(
+        <p className="px-0.5 text-[11px] leading-snug text-muted-foreground">
+          Layers composite bottom → top. Select a layer to edit its shape, size, and draw path.
+        </p>
+      )}
       headerActions={(
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          className="size-6 text-muted-foreground hover:text-foreground"
-          aria-label="Add layer"
-          title="Add layer"
+        <ListDesignPanelAddButton
+          label="Add layer"
           onClick={() => onChange(addTemplateLayer(document))}
-        >
-          <PlusIcon className="size-3.5" />
-        </Button>
+        />
       )}
     >
-      <div className="flex w-full flex-col gap-1 px-2 pb-2">
+      <div className="space-y-0.5">
         {document.layers.map((layer, index) => {
           const isActive = layer.id === document.activeLayerId;
 
@@ -98,6 +99,6 @@ export function TemplateLayersPanel({ document, onChange }: TemplateLayersPanelP
           );
         })}
       </div>
-    </SidebarPanel>
+    </ListDesignPanel>
   );
 }

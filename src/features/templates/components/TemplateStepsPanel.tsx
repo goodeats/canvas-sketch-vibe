@@ -1,21 +1,29 @@
 import { useEffect, useState } from 'react';
-import { ChevronsDownUpIcon, PlusIcon } from 'lucide-react';
-import type { CircumcircleWalkDetection, TemplateDrawCommandType, TemplateDrawStep, TemplateLayer } from '@shared/templates';
+import { ChevronsDownUpIcon } from 'lucide-react';
+import type {
+  BezierShapeDetection,
+  CircumcircleWalkDetection,
+  TemplateDrawCommandType,
+  TemplateDrawStep,
+  TemplateLayer
+} from '@shared/templates';
 import {
   createTemplateDrawStep,
+  detectBezierShape,
+  formatBezierShapeSummary,
   formatCircumcircleWalkSummary,
   isCircumcirclePolygonSteps,
   moveTemplateDrawStep
 } from '@shared/templates';
 import {
+  DesignRowChrome,
   DesignRowNumberValue,
   DesignRowPopover,
   DesignRowSelect,
   DesignVariantFieldGroup,
-  DesignVariantRow,
   ListDesignPanel,
+  ListDesignPanelAddButton,
   SidebarNumberField,
-  SidebarPanel,
   SidebarSelectField
 } from '@/components/sidebar';
 import { Button } from '@/components/ui/button';
@@ -46,7 +54,9 @@ function formatStepSummary(step: TemplateDrawStep): string {
   }
 
   if (step.type === 'bezierTo') {
-    return `→ (${step.x ?? 0}, ${step.y ?? 0})`;
+    const cp1 = `(${step.cp1x ?? 0}, ${step.cp1y ?? 0})`;
+    const end = `(${step.x ?? 0}, ${step.y ?? 0})`;
+    return `${cp1} → ${end}`;
   }
 
   if (step.type === 'rotate') {
@@ -84,7 +94,6 @@ function TemplateStepRow({
   onMoveUp,
   onMoveDown
 }: TemplateStepRowProps) {
-  const multi = rowCount > 1;
   const summary = formatStepSummary(step);
   const hoverHandlers = {
     onMouseEnter: onHighlight,
@@ -254,36 +263,24 @@ function TemplateStepRow({
     </DesignRowPopover>
   );
 
-  if (!multi) {
-    return (
-      <div className={rowClassName} {...hoverHandlers}>
-        <DesignVariantFieldGroup
-          primary={primary}
-          secondary={secondary}
-          trailing={popover}
-        />
-      </div>
-    );
-  }
-
   return (
     <div className={rowClassName} {...hoverHandlers}>
-      <DesignVariantRow
-        reorder={{
+      <DesignRowChrome
+        context={{
+          rowCount,
+          row: step,
           canMoveUp: index > 0,
           canMoveDown: index < rowCount - 1,
-          onMoveUp: onMoveUp,
-          onMoveDown: onMoveDown
+          onMoveUp,
+          onMoveDown,
+          onVisibleChange: (visible) => onChange({ ...step, visible }),
+          onDelete,
+          canDelete: rowCount > 1
         }}
-        visible={step.visible}
-        onVisibleChange={(visible) => onChange({ ...step, visible })}
-        onDelete={onDelete}
-        canDelete={rowCount > 1}
-        settings={popover}
-        reserveSettingsSlot
-      >
-        <DesignVariantFieldGroup primary={primary} secondary={secondary} />
-      </DesignVariantRow>
+        primary={primary}
+        secondary={secondary}
+        popover={popover}
+      />
     </div>
   );
 }
@@ -292,6 +289,7 @@ interface TemplateStepsPanelProps {
   layer: TemplateLayer;
   onLayerChange: (layer: TemplateLayer) => void;
   circumcircleWalk?: CircumcircleWalkDetection | null;
+  bezierShape?: BezierShapeDetection | null;
   highlightedStepIndex?: number | null;
   onHighlightedStepIndexChange?: (index: number | null) => void;
 }
@@ -300,17 +298,20 @@ export function TemplateStepsPanel({
   layer,
   onLayerChange,
   circumcircleWalk = null,
+  bezierShape: bezierShapeProp = null,
   highlightedStepIndex = null,
   onHighlightedStepIndexChange
 }: TemplateStepsPanelProps) {
+  const bezierShape = bezierShapeProp ?? detectBezierShape(layer);
+  const collapsibleModel = circumcircleWalk ?? bezierShape;
   const [expanded, setExpanded] = useState(false);
-  const collapsed = circumcircleWalk !== null && !expanded;
+  const collapsed = collapsibleModel !== null && !expanded;
 
   useEffect(() => {
-    if (!circumcircleWalk) {
+    if (!collapsibleModel) {
       setExpanded(true);
     }
-  }, [circumcircleWalk, layer.id]);
+  }, [collapsibleModel, layer.id]);
 
   const updateStep = (index: number, step: TemplateDrawStep) => {
     const steps = [...layer.steps];
@@ -350,109 +351,105 @@ export function TemplateStepsPanel({
     });
   };
 
-  if (collapsed && circumcircleWalk) {
-    const walkLabel = circumcircleWalk.kind === 'star' ? 'Star walk' : 'Circumcircle walk';
+  const walkLabel = circumcircleWalk?.kind === 'star' ? 'Star walk' : 'Circumcircle walk';
+  const bezierLabel = 'Bezier curves';
+  const panelTitle = collapsed && collapsibleModel ? 'Path' : 'Draw steps';
 
-    return (
-      <SidebarPanel
-        title="Path"
-        headerActions={(
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="size-6 text-muted-foreground hover:text-foreground"
-            aria-label="Expand draw steps"
-            title="Expand draw steps"
-            onClick={() => setExpanded(true)}
-          >
-            <ChevronsDownUpIcon className="size-3.5" />
-          </Button>
-        )}
-      >
-        <div className="px-2 pb-2">
-          <DesignVariantFieldGroup
-            primary={(
-              <span className="truncate px-2 text-xs tabular-nums text-muted-foreground">
-                {walkLabel} · {formatCircumcircleWalkSummary(circumcircleWalk, layer.inset)}
-              </span>
-            )}
-          />
-          <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
-            Steps collapse while the path matches the circumcircle model. Expand to edit individual
-            commands.
-          </p>
-        </div>
-      </SidebarPanel>
-    );
-  }
+  const collapsedSummary =
+    circumcircleWalk && collapsed
+      ? `${walkLabel} · ${formatCircumcircleWalkSummary(circumcircleWalk, layer.inset)}`
+      : bezierShape && collapsed
+        ? `${bezierLabel} · ${formatBezierShapeSummary(bezierShape)}`
+        : '';
 
   return (
     <ListDesignPanel
-      title="Draw steps"
+      title={panelTitle}
       headerActions={(
         <>
-          {circumcircleWalk ? (
+          {collapsibleModel ? (
             <Button
               type="button"
               variant="ghost"
               size="icon-sm"
               className="size-6 text-muted-foreground hover:text-foreground"
-              aria-label="Collapse circumcircle walk"
-              title="Collapse circumcircle walk"
-              onClick={() => setExpanded(false)}
+              aria-label={collapsed ? 'Expand draw steps' : 'Collapse path model'}
+              title={collapsed ? 'Expand draw steps' : 'Collapse path model'}
+              onClick={() => setExpanded(!expanded)}
             >
               <ChevronsDownUpIcon className="size-3.5" />
             </Button>
           ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className={cn('size-6 text-muted-foreground hover:text-foreground')}
-            aria-label="Add draw step"
-            title="Add draw step"
-            onClick={() => addStep('lineTo')}
-          >
-            <PlusIcon className="size-3.5" />
-          </Button>
+          <ListDesignPanelAddButton label="Add draw step" onClick={() => addStep('lineTo')} />
         </>
       )}
-      footer={(
-        <div className="flex flex-wrap gap-1">
-          {COMMAND_OPTIONS.map((option) => (
-            <Button
-              key={option.value}
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-7 text-xs"
-              onClick={() => addStep(option.value)}
-            >
-              {option.label}
-            </Button>
+      footer={
+        collapsed ? (
+          <p className="px-0.5 text-[11px] leading-snug text-muted-foreground">
+            {circumcircleWalk
+              ? 'Steps collapse while the path matches the circumcircle model. Expand to edit individual commands.'
+              : 'Steps collapse while the path matches the bezier shape model. Expand to edit control points.'}
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-1">
+            {COMMAND_OPTIONS.map((option) => (
+              <Button
+                key={option.value}
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 text-xs"
+                onClick={() => addStep(option.value)}
+              >
+                {option.label}
+              </Button>
+            ))}
+          </div>
+        )
+      }
+    >
+      {collapsed && collapsibleModel ? (
+        <DesignVariantFieldGroup
+          primary={(
+            <span className="truncate px-2 text-xs tabular-nums text-muted-foreground">
+              {collapsedSummary}
+            </span>
+          )}
+          trailing={(
+            <DesignRowPopover title="Path">
+              {circumcircleWalk ? (
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Generated from sides and inset via {walkLabel.toLowerCase()}. Editing sides or inset
+                  rebuilds matching steps.
+                </p>
+              ) : (
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Parametric bezier shape. Expand to edit control points directly.
+                </p>
+              )}
+            </DesignRowPopover>
+          )}
+        />
+      ) : (
+        <div className="space-y-0.5">
+          {layer.steps.map((step, index) => (
+            <TemplateStepRow
+              key={step.id}
+              step={step}
+              index={index}
+              rowCount={layer.steps.length}
+              inset={layer.inset}
+              highlighted={highlightedStepIndex === index}
+              onHighlight={() => onHighlightedStepIndexChange?.(index)}
+              onClearHighlight={() => onHighlightedStepIndexChange?.(null)}
+              onChange={(next) => updateStep(index, next)}
+              onDelete={() => deleteStep(index)}
+              onMoveUp={() => moveStep(index, -1)}
+              onMoveDown={() => moveStep(index, 1)}
+            />
           ))}
         </div>
       )}
-    >
-      <div className="space-y-0.5">
-        {layer.steps.map((step, index) => (
-          <TemplateStepRow
-            key={step.id}
-            step={step}
-            index={index}
-            rowCount={layer.steps.length}
-            inset={layer.inset}
-            highlighted={highlightedStepIndex === index}
-            onHighlight={() => onHighlightedStepIndexChange?.(index)}
-            onClearHighlight={() => onHighlightedStepIndexChange?.(null)}
-            onChange={(next) => updateStep(index, next)}
-            onDelete={() => deleteStep(index)}
-            onMoveUp={() => moveStep(index, -1)}
-            onMoveDown={() => moveStep(index, 1)}
-          />
-        ))}
-      </div>
     </ListDesignPanel>
   );
 }
