@@ -30,7 +30,7 @@ All request/response bodies use `SketchDocument` or input types from `@shared/sk
 ## Client usage
 
 ```typescript
-import { fetchSketches, createSketch, updateSketch } from '@/api/sketchApi';
+import { fetchSketches, createSketch, updateSketch } from '@/api/sketch-api';
 // re-exports @features/sketches/api/sketchClient
 ```
 
@@ -45,8 +45,8 @@ Hooks: `useSketchList`, `useSketchDraft`, `useSketchActions` in `src/features/sk
 ## When changing the API
 
 1. Update Zod schemas in `shared/sketch/schemas.ts`
-2. Update `server/services/sketchService.ts` + routes if needed
-3. Update `sketchClient.ts`
+2. Update `server/services/sketch-service.ts` + routes if needed
+3. Update `sketch-client.ts`
 4. Update this file
 5. Run `npm run typecheck`
 
@@ -69,7 +69,7 @@ Base paths under `/api/generation`. Types in `@shared/generation`.
 - **HF_TOKEN permissions:** `inference.serverless.write` (generate) + `billing.read` (credits). Pre-filled token URL in `.env.example`.
 - Provider errors map to 400/502/503/504 with `{ message }`.
 
-Client: `src/features/generation/api/generationClient.ts`, hooks in `useGeneration.ts`. Workspace: `#/prompts` ( `#/generate` redirects).
+Client: `src/features/generation/api/generation-client.ts`, hooks in `use-generation.ts`. Workspace: `#/prompts` ( `#/generate` redirects).
 
 | Method | Path | Body | Response |
 |--------|------|------|----------|

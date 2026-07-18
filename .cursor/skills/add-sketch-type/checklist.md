@@ -14,21 +14,21 @@
 
 | File | Purpose |
 |------|---------|
-| `preview/model/resolveSketch.ts` | Script merge — usually no change |
-| `preview/runtime/evaluateSketchScript.ts` | Script sandbox — usually no change |
-| `preview/runtime/triangleGeneration.ts` | Parametric triangle placement |
-| `preview/runtime/triangleScene.ts` | Three.js mount, fog, animation loop |
-| `preview/components/SketchCanvas.tsx` | Container for mountSketch |
+| `preview/model/resolve-sketch.ts` | Script merge — usually no change |
+| `preview/runtime/evaluate-sketch-script.ts` | Script sandbox — usually no change |
+| `preview/runtime/triangle-generation.ts` | Parametric triangle placement |
+| `preview/runtime/triangle-scene.ts` | Three.js mount, fog, animation loop |
+| `preview/components/sketch-canvas.tsx` | Container for mountSketch |
 
-For a **new renderer**, add e.g. `preview/runtime/imageMosaicScene.ts` and branch in `SketchCanvas` or `mountSketch` by type.
+For a **new renderer**, add e.g. `preview/runtime/image-mosaic-scene.ts` and branch in `SketchCanvas` or `mountSketch` by type.
 
 ## Editor
 
 | File | Purpose |
 |------|---------|
-| `editor/components/SketchMetadataPopover.tsx` | Scene preset (gear popover) |
-| `editor/components/SketchFormFields.tsx` | Param controls |
-| `editor/components/SketchEditor.tsx` | Form + script tabs |
+| `editor/components/sketch-metadata-popover.tsx` | Scene preset (gear popover) |
+| `editor/components/sketch-form-fields.tsx` | Param controls |
+| `editor/components/sketch-editor.tsx` | Form + script tabs |
 
 Add conditional fields: `sketch.type === 'yourType' && (...)`.
 
@@ -42,7 +42,7 @@ If you change `getDefaultSketchParams('triangleField')`, `buildSketchDraft`, or 
 
 1. `npm run sync:default-new-sketch`
 2. Commit `sketches/examples/default-new-sketch.json` with the code change
-3. `npm run test:unit` — `defaultNewSketch.test.ts` fails until step 1 is done
+3. `npm run test:unit` — `default-new-sketch.test.ts` fails until step 1 is done
 
 Do not use `triangle-field-v1.json` / `v2` to calibrate `/new`; use `default-new-sketch.json`.
 
@@ -50,7 +50,7 @@ Do not use `triangle-field-v1.json` / `v2` to calibrate `/new`; use `default-new
 
 | File | When |
 |------|------|
-| `shared/sketch/defaultNewSketch.test.ts` | `/new` example JSON drift |
+| `shared/sketch/default-new-sketch.test.ts` | `/new` example JSON drift |
 | `e2e/preview-mode.spec.ts` | Preview UI regressions |
 | New spec | Stable flows for new type |
 

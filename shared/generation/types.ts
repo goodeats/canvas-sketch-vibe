@@ -1,5 +1,5 @@
 import type { ImageGenerationProviderId } from './constants.js';
-import type { PromptLibraryItem } from './promptLibrary.js';
+import type { PromptLibraryItem } from './prompt-library.js';
 
 export interface ImageGenerationModelSummary {
   id: string;

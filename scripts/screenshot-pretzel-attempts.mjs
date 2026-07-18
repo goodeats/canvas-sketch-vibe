@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'fs';
 import { chromium } from 'playwright';
-import { flattenTemplatePathPoints } from '../shared/templates/executePath.ts';
-import { buildPretzelProgressiveDrawSteps } from '../shared/templates/pretzelPath.ts';
+import { flattenTemplatePathPoints } from '../shared/templates/execute-path.ts';
+import { buildPretzelProgressiveDrawSteps } from '../shared/templates/pretzel-path.ts';
 
 const outDir = '/tmp/pretzel-attempts';
 mkdirSync(outDir, { recursive: true });

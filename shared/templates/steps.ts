@@ -4,7 +4,7 @@ export {
   buildPretzelStage0DrawSteps,
   buildPretzelStage1DrawSteps,
   buildPretzelTriangleDrawSteps
-} from './pretzelPath.js';
+} from './pretzel-path.js';
 
 export function createTemplateDrawStep(type: TemplateDrawCommandType, id?: string): TemplateDrawStep {
   const stepId = id ?? `step-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;

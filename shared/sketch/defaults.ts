@@ -1,10 +1,10 @@
 import { DEFAULT_CANVAS_DIMENSIONS } from './constants.js';
-import { seedSketchDesignRows } from './designRows.js';
+import { seedSketchDesignRows } from './design-rows.js';
 import { normalizePalette } from './palette.js';
 import { DEFAULT_EXPORT_SETTINGS } from './export.js';
 import { createSketchLayer } from './layers.js';
 import type { FillBasis, LayoutStyle, LineBasis, LineFormat, RotationEntry, SketchDraft, SketchParams, SketchType, SizeBasis, SizeFormat, RotateBasis, StrokeBasis } from './types.js';
-import { DEFAULT_TEMPLATE_EXAMPLE_ID } from './templateSelection.js';
+import { DEFAULT_TEMPLATE_EXAMPLE_ID } from './template-selection.js';
 
 export const DEFAULT_FILL_BASIS: FillBasis = 'paletteLoop';
 export const DEFAULT_STROKE_BASIS: StrokeBasis = 'defined';

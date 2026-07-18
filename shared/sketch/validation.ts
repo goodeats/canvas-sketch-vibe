@@ -1,5 +1,5 @@
-import { resolveLayerParams } from './layerOverrides.js';
-import { layerHasVisibleSourceImages } from './sourceImages.js';
+import { resolveLayerParams } from './layer-overrides.js';
+import { layerHasVisibleSourceImages } from './source-images.js';
 import type { SketchDraft } from './types.js';
 
 /** Layers using pixel fill/stroke must have a source image (Phase 5 save guard). */

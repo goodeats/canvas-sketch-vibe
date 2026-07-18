@@ -102,7 +102,7 @@ Phase C — Runtime ✅
 - [x] resolveTriangleStrokeColor + resolveLineWidthInPixels
 - [x] resolveTriangleRotationZ(index, params) using rotateBasis
 - [x] Grid layout placement mode
-- [x] Geometry stroke meshes in triangleScene.ts
+- [x] Geometry stroke meshes in triangle-scene.ts
 
 Phase D — Layers ✅ (group inherit/override)
 - [x] Layer list in inspector (Layers panel)
@@ -120,7 +120,7 @@ Phase E — Board ✅
 
 - Shared types/schemas: `shared/sketch/`
 - Inspector panels: `src/features/editor/components/panels/`
-- Preview: `src/features/preview/runtime/triangleGeneration.ts`, `triangleScene.ts`
+- Preview: `src/features/preview/runtime/triangle-generation.ts`, `triangle-scene.ts`
 - Reference UI: `reference/epic-pppaaattt.xyz/app/components/templates/panel/dashboard-entity-panel.values.design.*`
 - Reference schemas: `reference/epic-pppaaattt.xyz/app/schema/fill.ts`, `rotate.ts`, `layout.ts`, `size.ts`
 - Do **not** copy Prisma/fetcher/API layer verbatim — map to react-hook-form draft + existing JSON CRUD unless adding real-time PATCH endpoints

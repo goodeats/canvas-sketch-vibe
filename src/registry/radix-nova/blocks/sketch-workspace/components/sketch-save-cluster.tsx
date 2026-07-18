@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import {
   resolveEditorPrimaryAction,
   type EditorActionRenderContext
-} from '@features/editor/components/editorActionRegistry';
+} from '@features/editor/components/editor-action-registry';
 
 export type SketchSaveStatus = 'saved' | 'unsaved' | 'saving';
 

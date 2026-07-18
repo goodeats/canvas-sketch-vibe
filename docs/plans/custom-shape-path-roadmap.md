@@ -6,13 +6,13 @@ Plan to extend the **template workspace** (`#/templates/*`) with parametric cust
 
 | Area | Location |
 | ---- | -------- |
-| Draw-step execution | `shared/templates/executePath.ts` |
-| Circumcircle parametric model | `shared/templates/circumcirclePolygon.ts` |
-| Bezier shape detection (teardrop) | `shared/templates/bezierShapes.ts` |
-| Pretzel scaffold + builder | `shared/templates/pretzelPath.ts` |
-| Geometry helpers | `shared/templates/pathPoint.ts` |
-| Template inspector | `src/features/templates/components/TemplateDocumentPanel.tsx`, `TemplateStepsPanel.tsx` |
-| Preview canvas | `src/features/templates/components/TemplatePreviewCanvas.tsx` |
+| Draw-step execution | `shared/templates/execute-path.ts` |
+| Circumcircle parametric model | `shared/templates/circumcircle-polygon.ts` |
+| Bezier shape detection (teardrop) | `shared/templates/bezier-shapes.ts` |
+| Pretzel scaffold + builder | `shared/templates/pretzel-path.ts` |
+| Geometry helpers | `shared/templates/path-point.ts` |
+| Template inspector | `src/features/templates/components/template-document-panel.tsx`, `template-steps-panel.tsx` |
+| Preview canvas | `src/features/templates/components/template-preview-canvas.tsx` |
 | Example registry | `shared/templates/constants.ts` → `TRIANGLE_TEMPLATE_EXAMPLES` |
 
 **How to track:** Work through [Progress checklist](#progress-checklist-execution-order) top to bottom. Phases marked **‖** can overlap if agents coordinate on shared types.
@@ -26,7 +26,7 @@ Plan to extend the **template workspace** (`#/templates/*`) with parametric cust
 | Circumcircle walk (equilateral, hexagon, …) | **Done** — collapsed inspector, sides/inset/bow |
 | Absolute-coordinate shapes (shield, rounded triangle, …) | **Done** — raw draw steps |
 | Bezier shape detection (teardrop) | **Done** — collapsed path summary |
-| Pretzel scaffold + progressive builder | **WIP** — `pretzelPath.ts`, 12-step attempts |
+| Pretzel scaffold + progressive builder | **WIP** — `pretzel-path.ts`, 12-step attempts |
 | Pretzel parametric inspector | **Not started** |
 | Pretzel topology (crossing knot vs closed wrap) | **Not started** |
 | Scaffold / handle overlay on preview | **Not started** |
@@ -115,19 +115,19 @@ flowchart TD
 - [ ] **Topology:** Pretzel is an **open self-intersecting stroke** (no `closePath` on the knot variant), OR two explicit subpaths — document choice with a reference screenshot vs `#/templates/pretzel-triangle`.
 - [ ] **Param schema:** Confirm `PretzelLobeTuning` fields + `tailLength` + `crossAlong` (currently hardcoded `0.72`) as the v1 knob set.
 - [ ] **Coordinate space:** Keep normalized radius units (−1…1, canvas y-down) — same as shield/rounded triangle.
-- [ ] **Detection tolerance:** Reuse `COORD_PRECISION = 100` pattern from `bezierShapes.ts`.
+- [ ] **Detection tolerance:** Reuse `COORD_PRECISION = 100` pattern from `bezier-shapes.ts`.
 
 ### Example list cleanup
 
 - [ ] Group `TRIANGLE_TEMPLATE_EXAMPLES` by category (`polygons`, `stars`, `bezier`, `composites`, `lab`) — either nested objects or a `category` field on `TemplateExample`.
 - [ ] **Ship one pretzel entry:** `pretzel-triangle` only in the product sidebar.
 - [ ] **Move WIP stages** (`pretz`, `pretzel-stage-0`, `pretzel-stage-1`) to:
-  - `TemplateInspector.stories.tsx` and/or
+  - `template-inspector.stories.tsx` and/or
   - `scripts/screenshot-pretzel-attempts.mjs` (already exists)
 - [ ] Update `TemplateExamplesSidebar` to render grouped sections with headings.
 - [ ] Update `TemplateWorkspacePage` header subtitle if categories change.
 
-**Primary files:** `shared/templates/constants.ts`, `shared/templates/types.ts`, `TemplateExamplesSidebar.tsx`
+**Primary files:** `shared/templates/constants.ts`, `shared/templates/types.ts`, `template-examples-sidebar.tsx`
 
 ---
 
@@ -137,7 +137,7 @@ flowchart TD
 
 ### Shared: `pretzelShape.ts`
 
-Mirror `circumcirclePolygon.ts` / `bezierShapes.ts`:
+Mirror `circumcircle-polygon.ts` / `bezier-shapes.ts`:
 
 - [ ] `PretzelShapeConfig` — `{ tailLength, crossAlong, lobe: PretzelLobeTuning }`
 - [ ] `DEFAULT_PRETZEL_CONFIG` — values matching current attempt 12
@@ -161,7 +161,7 @@ Mirror `circumcirclePolygon.ts` / `bezierShapes.ts`:
   - Expand → raw step list (breaks detection on edit, same as teardrop)
 - [ ] Export new module from `shared/templates/index.ts`
 
-**Primary files:** `shared/templates/pretzelShape.ts`, `pretzelPath.ts`, `TemplateStepsPanel.tsx`, `TemplateDocumentPanel.tsx`
+**Primary files:** `shared/templates/pretzelShape.ts`, `pretzel-path.ts`, `template-steps-panel.tsx`, `template-document-panel.tsx`
 
 ### Acceptance (Phase 1)
 
@@ -196,7 +196,7 @@ Mirror `circumcirclePolygon.ts` / `bezierShapes.ts`:
 - [ ] Sync inspector number fields ↔ canvas drag
 - [ ] Snap: scaffold vertices, edge midpoints, 15° angle snap on handle tangents (optional v1)
 
-**Primary files:** `TemplatePreviewCanvas.tsx`, new `TemplatePathOverlay.tsx`, `pretzelShape.ts`, `executePath.ts` (segment tracing)
+**Primary files:** `template-preview-canvas.tsx`, new `TemplatePathOverlay.tsx`, `pretzelShape.ts`, `execute-path.ts` (segment tracing)
 
 ### Acceptance (Phase 2)
 
@@ -236,7 +236,7 @@ Mirror `circumcirclePolygon.ts` / `bezierShapes.ts`:
 - Boolean path operations
 - Fill-rule editing for self-intersections
 
-**Primary files:** new `src/features/templates/path-editor/*`, `TemplatePreviewCanvas.tsx`, `TemplateWorkspacePage.tsx`
+**Primary files:** new `src/features/templates/path-editor/*`, `template-preview-canvas.tsx`, `template-workspace-page.tsx`
 
 ---
 
@@ -280,7 +280,7 @@ Phase 0 — Cleanup & decisions
 
 Phase 1 — Parametric pretzel  ⛔ after 0.1
   [ ] 1.1  pretzelShape.ts (build, detect, rebuild, format)
-  [ ] 1.2  Refactor pretzelPath.ts; fix topology
+  [ ] 1.2  Refactor pretzel-path.ts; fix topology
   [ ] 1.3  Inspector collapsed panel + tests
   [ ] 1.4  Acceptance on #/templates/pretzel-triangle
 
@@ -314,7 +314,7 @@ Phase 4 — Library & docs  ‖ anytime after 1.1
 | **D** | Phase 2 overlay (read-only) | Can start once B exposes scaffold trace API |
 | **E** | Phase 2 drag + Phase 3 pen tool | Depends on D hit-testing |
 
-**Soft overlap:** B and C both touch `TemplateStepsPanel.tsx` — coordinate or sequence B first.
+**Soft overlap:** B and C both touch `template-steps-panel.tsx` — coordinate or sequence B first.
 
 ---
 

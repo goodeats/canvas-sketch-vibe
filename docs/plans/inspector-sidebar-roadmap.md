@@ -31,7 +31,7 @@ Checklist plan to align canvas-sketch-vibe's right sidebar with design-type cont
 
 **Blocking:** Agent **5** depended on **1–4** — all merged. Remaining work is **Out of Scope** (full design-type CRUD / linked lists).
 
-**Soft overlap:** Agents 2 and 4 both touch `triangleScene.ts` — coordinate or merge carefully if run in parallel.
+**Soft overlap:** Agents 2 and 4 both touch `triangle-scene.ts` — coordinate or merge carefully if run in parallel.
 
 ---
 
@@ -74,13 +74,13 @@ Checklist plan to align canvas-sketch-vibe's right sidebar with design-type cont
 - [x] Existing rename/duplicate dialogs still work for saved sketches
 - [ ] Preview panel title reflects draft name (optional but nice)
 
-**Primary files:** `SketchEditor.tsx`, `useSketchDraft.ts`, `sketchDraft.ts`, `defaults.ts`
+**Primary files:** `sketch-editor.tsx`, `use-sketch-draft.ts`, `sketch-draft.ts`, `defaults.ts`
 
 ---
 
 ## Agent 2 — Default Canvas Dimensions (W × H)
 
-**Parallel:** ✅ Independent (soft overlap with Agent 4 on `triangleScene.ts`)  
+**Parallel:** ✅ Independent (soft overlap with Agent 4 on `triangle-scene.ts`)  
 **Blocks:** Agent 5
 
 ### Feature checklist
@@ -101,7 +101,7 @@ Checklist plan to align canvas-sketch-vibe's right sidebar with design-type cont
 
 **Runtime**
 
-- [x] `triangleScene.ts`: orthographic camera and triangle placement use `canvasWidth` / `canvasHeight`
+- [x] `triangle-scene.ts`: orthographic camera and triangle placement use `canvasWidth` / `canvasHeight`
 - [x] `buildGeneratedTriangle()`: scatter/burst/bands spread relative to sketch dimensions
 - [x] `FocusCanvasView` / canvas frame: respect aspect ratio or letterbox to sketch dimensions
 
@@ -114,7 +114,7 @@ Checklist plan to align canvas-sketch-vibe's right sidebar with design-type cont
 - [x] Update or add e2e assertion that new sketch preview uses default dimensions
 - [x] Unit test default merge for legacy sketches missing W/H
 
-**Primary files:** `shared/sketch/types.ts`, `schemas.ts`, `defaults.ts`, `triangleScene.ts`, `triangleGeneration.ts`, `FocusCanvasView.tsx`
+**Primary files:** `shared/sketch/types.ts`, `schemas.ts`, `defaults.ts`, `triangle-scene.ts`, `triangle-generation.ts`, `focus-canvas-view.tsx`
 
 **Reference:** `.repos/epic-pppaaattt.xyz/app/routes/editor+/.../sidebars.panel.artwork-version.frame.tsx`
 
@@ -155,7 +155,7 @@ Checklist plan to align canvas-sketch-vibe's right sidebar with design-type cont
 - [x] `/new` loads with live preview immediately (no validation gate from type selection)
 - [x] Reset on new sketch restores scatter defaults, not layered field
 
-**Primary files:** `defaults.ts`, `SketchMetadataPopover.tsx`, `SketchEditor.tsx`, `constants.ts`
+**Primary files:** `defaults.ts`, `sketch-metadata-popover.tsx`, `sketch-editor.tsx`, `constants.ts`
 
 **Reference:** pppaaattt `layout.style = random`, `template.style = triangle`
 
@@ -163,7 +163,7 @@ Checklist plan to align canvas-sketch-vibe's right sidebar with design-type cont
 
 ## Agent 4 — Equilateral Triangles
 
-**Parallel:** ✅ Independent (soft overlap with Agent 2 on `triangleScene.ts`)  
+**Parallel:** ✅ Independent (soft overlap with Agent 2 on `triangle-scene.ts`)  
 **Blocks:** Agent 5
 
 ### Feature checklist
@@ -182,7 +182,7 @@ Checklist plan to align canvas-sketch-vibe's right sidebar with design-type cont
 
 **Generation**
 
-- [x] In `triangleScene.ts`, stop applying independent random multipliers to width vs height
+- [x] In `triangle-scene.ts`, stop applying independent random multipliers to width vs height
 - [x] Use one `baseSize` from `sizeMin`–`sizeMax` range per triangle
 - [x] Decide `ScriptTriangleSpec` shape:
   - [x] Keep `width`/`height` but set equal, **or**
@@ -198,7 +198,7 @@ Checklist plan to align canvas-sketch-vibe's right sidebar with design-type cont
 - Stroke / outline rendering — **Done** (separate stroke/line port; geometry stroke meshes in preview)
 - Canvas 2D path drawing (we use Three.js meshes)
 
-**Primary files:** `triangleGeneration.ts`, `triangleScene.ts`, `shared/sketch/types.ts` (if spec changes)
+**Primary files:** `triangle-generation.ts`, `triangle-scene.ts`, `shared/sketch/types.ts` (if spec changes)
 
 **Reference:** `.repos/epic-pppaaattt.xyz/app/services/canvas/layer/draw/templates/draw-layer-item-template-triangle.service.ts`
 
@@ -240,7 +240,7 @@ Checklist plan to align canvas-sketch-vibe's right sidebar with design-type cont
 
 **Remove / relocate**
 
-- [x] Remove old Layout / Geometry / Motion / Color card sections from `SketchFormFields.tsx`
+- [x] Remove old Layout / Geometry / Motion / Color card sections from `sketch-form-fields.tsx`
 - [x] Remove Metadata card (Agent 1) and SketchType radio cards (Agent 3) from main flow
 - [x] Keep **Script Mode** fields accessible when editor mode is script
 
@@ -263,7 +263,7 @@ Checklist plan to align canvas-sketch-vibe's right sidebar with design-type cont
 - [x] Saved sketch: panels load persisted params; save round-trips JSON
 - [x] Live preview updates on inline and popover edits (debounced WebGL regen)
 
-**Primary files:** `SketchEditor.tsx`, `SketchFormFields.tsx`, new `panels/*`
+**Primary files:** `sketch-editor.tsx`, `sketch-form-fields.tsx`, new `panels/*`
 
 **Reference:** `.repos/epic-pppaaattt.xyz/app/components/templates/panel/dashboard-entity-panel.values.design.*`
 

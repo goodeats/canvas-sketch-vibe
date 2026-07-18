@@ -50,7 +50,7 @@ From `app/schema/fill.ts`:
 
 **pppaaattt**: separate stroke and line design types with basis, format, and width resolved at draw time.
 
-**vibe today:** `strokeBasis`, `strokeColor`, `lineWidth`, `lineFormat`, `lineBasis` with resolvers in `shared/sketch/strokeColor.ts` and `line.ts`. Preview renders visible outlines via expanded triangle geometry behind the fill (not 1px WebGL edge lines).
+**vibe today:** `strokeBasis`, `strokeColor`, `lineWidth`, `lineFormat`, `lineBasis` with resolvers in `shared/sketch/stroke-color.ts` and `line.ts`. Preview renders visible outlines via expanded triangle geometry behind the fill (not 1px WebGL edge lines).
 
 ## Layers (port target)
 
@@ -67,8 +67,8 @@ From `app/schema/fill.ts`:
 5. ~~**Stroke/Line**~~ — Done (stroke basis, line width/format/basis, geometry stroke meshes, percent sliders)
 6. ~~**Layers**~~ — Phase 1 + Phase 2 done (rename, reorder, seeded preview, debounced regen)
 7. ~~**Board pan/zoom**~~ — Done (TransformWrapper canvas with zoom controls)
-8. ~~**Per-layer inherit/override**~~ — Done (design-group link/unlink; see `layerOverrides.ts`)
+8. ~~**Per-layer inherit/override**~~ — Done (design-group link/unlink; see `layer-overrides.ts`)
 9. **Full design CRUD** — linked-list multiple designs per type (deferred)
 10. **Template / custom path editor** — see `docs/plans/custom-shape-path-roadmap.md`
 
-Each item should follow: schema → resolver in `triangleGeneration.ts` → panel UI → test → docs.
+Each item should follow: schema → resolver in `triangle-generation.ts` → panel UI → test → docs.

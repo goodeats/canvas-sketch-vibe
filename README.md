@@ -38,16 +38,16 @@ npm run dev
 │   └── triangle-field-v2.json
 ├── server
 │   ├── index.ts
-│   └── sketchStore.ts
+│   └── sketch-store.ts
 ├── shared
 │   └── sketch.ts
 ├── src
-│   ├── App.tsx
+│   ├── app.tsx
 │   ├── api
-│   │   └── sketchApi.ts
+│   │   └── sketch-api.ts
 │   ├── components
-│   │   ├── SketchCanvas.tsx
-│   │   └── SketchEditor.tsx
+│   │   ├── sketch-canvas.tsx
+│   │   └── sketch-editor.tsx
 │   ├── main.tsx
 │   ├── sketches
 │   │   └── renderers.ts

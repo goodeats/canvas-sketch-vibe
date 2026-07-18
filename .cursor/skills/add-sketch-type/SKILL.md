@@ -15,7 +15,7 @@ Follow this checklist whenever introducing a new `sketchTypes` entry. Do not ski
 Before coding, decide:
 
 1. **Type key** — camelCase, e.g. `imageTriangleMosaic`
-2. **Layered?** — `layered: true` → fog, depth scaling, motion in `triangleScene.ts`
+2. **Layered?** — `layered: true` → fog, depth scaling, motion in `triangle-scene.ts`
 3. **Renderer** — reuse Three.js triangle pipeline, or new 2D canvas path?
 4. **Params** — extend `SketchParams` or add type-specific optional fields?
 5. **Editor** — form fields only, script mode, or both from day one?
@@ -75,8 +75,8 @@ The **`imageTriangleMosaic`** type uses the shared runtime pipeline — not scri
 
 1. **Layer fields** (top-level on `SketchLayer`): `sourceImages[]`, `frameX/Y/Width/Height`, `imageFit`, `imageHideInOutput`
 2. **Upload** via inspector Image panel → compress if needed → `POST /api/sketches/:id/assets` → `sketchAssetUrl(path)` — see `.cursor/skills/image-upload/SKILL.md`
-3. **Sampling** in `src/features/preview/runtime/layerImageSample.ts` — offscreen canvas sized to layer frame, `drawImage` with `resolveImageDrawRect`
-4. **Fill/stroke** basis `pixel` → `applyPixelColorsToTriangle`; grid layouts use `buildColorGrid` in `shared/sketch/imageSample.ts`
+3. **Sampling** in `src/features/preview/runtime/layer-image-sample.ts` — offscreen canvas sized to layer frame, `drawImage` with `resolveImageDrawRect`
+4. **Fill/stroke** basis `pixel` → `applyPixelColorsToTriangle`; grid layouts use `buildColorGrid` in `shared/sketch/image-sample.ts`
 5. **Examples:** `sketches/examples/example-image-mosaic.json`, `example-image-mosaic-half-frame.json`, `example-image-stack.json`
 6. **Save guard:** `validatePixelSamplingLayers` blocks pixel basis without visible `sourceImages`
 

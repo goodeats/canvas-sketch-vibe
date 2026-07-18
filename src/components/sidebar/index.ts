@@ -1,50 +1,50 @@
-export { SidebarPanelStack } from './shell/SidebarPanelStack';
-export { SidebarPanel, SidebarPanelPopover } from './shell/SidebarPanel';
-export { SidebarPanelBody, SidebarPanelRow } from './shell/SidebarPanelBody';
-export type { SidebarPanelBodyLayout } from './shell/SidebarPanelBody';
-export { SidebarDesignRow, ListDesignPanel, ListDesignPanelAddButton } from './shell/SidebarDesignRow';
-export type { ListDesignPanelAddButtonProps } from './shell/SidebarDesignRow';
-export { DesignRowChrome } from './shell/DesignRowChrome';
-export type { DesignRowChromeContext } from './shell/DesignRowChrome';
-export { DesignVariantRow, DesignVariantFieldGroup } from './shell/DesignVariantRow';
-export type { DesignVariantRowProps, DesignVariantFieldGroupProps } from './shell/DesignVariantRow';
+export { SidebarPanelStack } from './shell/sidebar-panel-stack';
+export { SidebarPanel, SidebarPanelPopover } from './shell/sidebar-panel';
+export { SidebarPanelBody, SidebarPanelRow } from './shell/sidebar-panel-body';
+export type { SidebarPanelBodyLayout } from './shell/sidebar-panel-body';
+export { SidebarDesignRow, ListDesignPanel, ListDesignPanelAddButton } from './shell/sidebar-design-row';
+export type { ListDesignPanelAddButtonProps } from './shell/sidebar-design-row';
+export { DesignRowChrome } from './shell/design-row-chrome';
+export type { DesignRowChromeContext } from './shell/design-row-chrome';
+export { DesignVariantRow, DesignVariantFieldGroup } from './shell/design-variant-row';
+export type { DesignVariantRowProps, DesignVariantFieldGroupProps } from './shell/design-variant-row';
 export {
   DesignRowSelect,
   DesignRowColorValue,
   DesignRowNumberValue,
   DesignRowPopover
-} from './fields/DesignRowFields';
-export { SidebarField } from './fields/SidebarField';
-export { SidebarSelectField } from './fields/SidebarSelectField';
-export type { SidebarSelectOption, SidebarSelectOptionGroup } from './fields/SidebarSelectField';
-export { SidebarNumberField } from './fields/SidebarNumberField';
-export { LayerFrameFields, layerFrameFieldDefaults } from './fields/LayerFrameFields';
-export type { LayerFrameFieldsProps } from './fields/LayerFrameFields';
+} from './fields/design-row-fields';
+export { SidebarField } from './fields/sidebar-field';
+export { SidebarSelectField } from './fields/sidebar-select-field';
+export type { SidebarSelectOption, SidebarSelectOptionGroup } from './fields/sidebar-select-field';
+export { SidebarNumberField } from './fields/sidebar-number-field';
+export { LayerFrameFields, layerFrameFieldDefaults } from './fields/layer-frame-fields';
+export type { LayerFrameFieldsProps } from './fields/layer-frame-fields';
 export {
   SidebarPercentField,
   SidebarPercentSlider,
   clampPercent
-} from './fields/SidebarPercentField';
-export type { SidebarPercentFieldProps, SidebarPercentValueProps } from './fields/SidebarPercentField';
-export { SidebarColorField } from './fields/SidebarColorField';
+} from './fields/sidebar-percent-field';
+export type { SidebarPercentFieldProps, SidebarPercentValueProps } from './fields/sidebar-percent-field';
+export { SidebarColorField } from './fields/sidebar-color-field';
 export {
   PaletteColorList,
   PaletteHeaderAddButton,
   paletteAddColorAction
-} from './fields/PaletteColorList';
-export { PaletteColorRow, PALETTE_EDITOR_POPOVER_CLASS, PALETTE_COLOR_ROW_GRID_CLASS } from './fields/PaletteColorRow';
-export { SidebarInheritToggle } from './fields/SidebarInheritToggle';
-export { BasisDesignPanel, BasisSelectInline } from './design-types/BasisDesignPanel';
-export { FormatBasisDesignPanel } from './design-types/FormatBasisDesignPanel';
-export { PaletteDesignPanel } from './design-types/PaletteDesignPanel';
-export { FillDesignPanel } from './design-types/FillDesignPanel';
-export { RotateDesignPanel, RotationListField } from './design-types/RotateDesignPanel';
-export { StrokeDesignPanel } from './design-types/StrokeDesignPanel';
-export { SizeDesignPanel } from './design-types/SizeDesignPanel';
-export { LineDesignPanel } from './design-types/LineDesignPanel';
-export { LayoutDesignPanel } from './design-types/LayoutDesignPanel';
-export { FrameDesignPanel } from './design-types/FrameDesignPanel';
-export { BackgroundDesignPanel } from './design-types/BackgroundDesignPanel';
+} from './fields/palette-color-list';
+export { PaletteColorRow, PALETTE_EDITOR_POPOVER_CLASS, PALETTE_COLOR_ROW_GRID_CLASS } from './fields/palette-color-row';
+export { SidebarInheritToggle } from './fields/sidebar-inherit-toggle';
+export { BasisDesignPanel, BasisSelectInline } from './design-types/basis-design-panel';
+export { FormatBasisDesignPanel } from './design-types/format-basis-design-panel';
+export { PaletteDesignPanel } from './design-types/palette-design-panel';
+export { FillDesignPanel } from './design-types/fill-design-panel';
+export { RotateDesignPanel, RotationListField } from './design-types/rotate-design-panel';
+export { StrokeDesignPanel } from './design-types/stroke-design-panel';
+export { SizeDesignPanel } from './design-types/size-design-panel';
+export { LineDesignPanel } from './design-types/line-design-panel';
+export { LayoutDesignPanel } from './design-types/layout-design-panel';
+export { FrameDesignPanel } from './design-types/frame-design-panel';
+export { BackgroundDesignPanel } from './design-types/background-design-panel';
 export {
   FILL_BASIS_OPTIONS,
   STROKE_BASIS_OPTIONS,
@@ -58,4 +58,4 @@ export {
   LAYOUT_STYLE_OPTIONS,
   PLACEMENT_MODE_OPTIONS,
   ROTATE_BASIS_GROUPS
-} from './design-types/basisOptions';
+} from './design-types/basis-options';

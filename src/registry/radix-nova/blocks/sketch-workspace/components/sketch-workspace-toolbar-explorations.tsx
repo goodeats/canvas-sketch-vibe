@@ -20,7 +20,7 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import type { PreviewMode } from '@features/preview/hooks/usePreviewMode';
+import type { PreviewMode } from '@features/preview/hooks/use-preview-mode';
 import { cn } from '@/lib/utils';
 import type { ToolbarExplorationContext } from './toolbar-exploration-fixtures';
 import { formatFilename, formatSaveStatus } from './toolbar-exploration-fixtures';
