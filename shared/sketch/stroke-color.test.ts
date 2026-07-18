@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { resolveTriangleStrokeColor } from './strokeColor.js';
+import { resolveTriangleStrokeColor } from './stroke-color.js';
 import { paletteFromColors } from './palette.js';
 import { DEFAULT_TEMPLATE_SKETCH_PARAM } from './defaults.js';
 import type { SketchParams } from './types.js';

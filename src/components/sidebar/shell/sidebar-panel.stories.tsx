@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { SidebarNumberField } from '../fields/SidebarNumberField';
-import { SidebarPercentField, SidebarPercentSlider } from '../fields/SidebarPercentField';
-import { SidebarSelectField } from '../fields/SidebarSelectField';
-import { ROTATE_BASIS_GROUPS } from '../design-types/basisOptions';
-import { SidebarPanel, SidebarPanelPopover } from '../shell/SidebarPanel';
-import { SidebarPanelRow } from '../shell/SidebarPanelBody';
-import { SidebarPanelStack } from '../shell/SidebarPanelStack';
+import { SidebarNumberField } from '../fields/sidebar-number-field';
+import { SidebarPercentField, SidebarPercentSlider } from '../fields/sidebar-percent-field';
+import { SidebarSelectField } from '../fields/sidebar-select-field';
+import { ROTATE_BASIS_GROUPS } from '../design-types/basis-options';
+import { SidebarPanel, SidebarPanelPopover } from '../shell/sidebar-panel';
+import { SidebarPanelRow } from '../shell/sidebar-panel-body';
+import { SidebarPanelStack } from '../shell/sidebar-panel-stack';
 import { panelStackDecorator } from '../stories/decorators';
 
 const meta = {

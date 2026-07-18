@@ -1,4 +1,4 @@
-import { sketchService } from './services/sketchService.js';
+import { sketchService } from './services/sketch-service.js';
 
 export const {
   createSketch,

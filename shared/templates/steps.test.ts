@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { flattenTemplatePathPoints } from './executePath.js';
+import { flattenTemplatePathPoints } from './execute-path.js';
 import {
   buildPretzelProgressiveDrawSteps,
   buildPretzelStage0DrawSteps,
   buildPretzelTriangleDrawSteps
-} from './pretzelPath.js';
+} from './pretzel-path.js';
 import { buildPretzDrawSteps, buildTriangleDrawSteps } from './steps.js';
 
 test('buildPretzDrawSteps matches equilateral triangle steps', () => {

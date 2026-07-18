@@ -14,7 +14,7 @@ src/features/
 └── sketches/        # List, draft state, CRUD hooks, HTTP client
 ```
 
-Pages outside the workspace shell live in `src/pages/` and register routes in `src/app/AppRoutes.tsx`.
+Pages outside the workspace shell live in `src/pages/` and register routes in `src/app/app-routes.tsx`.
 
 ## Sketch document model
 
@@ -25,7 +25,7 @@ Defined in `shared/sketch/types.ts` and validated by Zod in `shared/sketch/schem
 - `SketchParams`: triangle count, sizes, colors, placement, lighting, fog
 - `SketchEditorMode`: `form` | `script`
 
-Script mode (`evaluateSketchScript.ts`):
+Script mode (`evaluate-sketch-script.ts`):
 - Runs user script via `new Function('defaults', 'helpers', script)`
 - Helpers: `random`, `pick`, `radians`, `range`
 - Returns `{ type?, params?, triangles? }` merged into preview
@@ -41,8 +41,8 @@ Script mode (`evaluateSketchScript.ts`):
 
 - `server/index.ts` — Express listen, loads `.env` via dotenv
 - `server/app.ts` — mounts `/api` routers, static assets
-- `server/routes/sketchRoutes.ts` — sketch CRUD + asset upload
-- `server/routes/generationRoutes.ts` — image generation catalog + proxy
+- `server/routes/sketch-routes.ts` — sketch CRUD + asset upload
+- `server/routes/generation-routes.ts` — image generation catalog + proxy
 - `server/services/` — business logic (`sketchService`, `imageGenerationService`, …)
 - `server/generation/providers/` — external vendor adapters (Hugging Face, …)
 - `server/repositories/` — filesystem I/O for sketches and assets
@@ -51,7 +51,7 @@ IDs normalize to kebab-case filenames: `triangle-field-v1.json`.
 
 ## Registry blocks
 
-`src/registry/radix-nova/blocks/sketch-workspace/` contains composable workspace UI exported for shadcn registry. Page-level wiring stays in `SketchWorkspacePage.tsx`.
+`src/registry/radix-nova/blocks/sketch-workspace/` contains composable workspace UI exported for shadcn registry. Page-level wiring stays in `sketch-workspace-page.tsx`.
 
 ## Reference material
 

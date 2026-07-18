@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { readImageDimensions, readPngDimensions } from './imageDimensions.js';
+import { readImageDimensions, readPngDimensions } from './image-dimensions.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const posterPath = path.resolve(

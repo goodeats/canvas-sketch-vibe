@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
-import type { PreviewMode } from '@features/preview/hooks/usePreviewMode';
+import type { PreviewMode } from '@features/preview/hooks/use-preview-mode';
 import { SketchPreviewModeTabs } from './sketch-preview-mode-tabs';
 
 interface SketchPreviewPanelProps {

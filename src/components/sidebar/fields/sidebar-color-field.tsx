@@ -1,5 +1,5 @@
 import { Input } from '@/components/ui/input';
-import { SidebarField } from './SidebarField';
+import { SidebarField } from './sidebar-field';
 
 export interface SidebarColorFieldProps {
   id: string;

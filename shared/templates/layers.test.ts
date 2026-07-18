@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildCircumcirclePolygonDocument, buildCircumcirclePolygonShape } from './circumcirclePolygon.js';
+import { buildCircumcirclePolygonDocument, buildCircumcirclePolygonShape } from './circumcircle-polygon.js';
 import {
   addTemplateLayer,
   createTemplateLayer,

@@ -1,5 +1,5 @@
 import { mergeSketchParams } from './utils.js';
-import { resolveDesignGroupParams } from './designRows.js';
+import { resolveDesignGroupParams } from './design-rows.js';
 import type { LayerOverrides, LayerParamGroup, SketchDesignRowsByGroup, SketchLayer, SketchParams, SketchType } from './types.js';
 
 export const LAYER_PARAM_GROUPS = [

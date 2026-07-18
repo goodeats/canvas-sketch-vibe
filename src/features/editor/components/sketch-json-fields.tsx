@@ -3,7 +3,7 @@ import { useFormContext } from 'react-hook-form';
 import { formatSketchSourceJson, parseSketchSourceJson, type SketchDocument, type SketchDraft } from '@shared/sketch';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
-import { buildDraftFromSketch } from '@features/sketches/model/sketchDraft';
+import { buildDraftFromSketch } from '@features/sketches/model/sketch-draft';
 
 const APPLY_DEBOUNCE_MS = 300;
 

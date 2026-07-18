@@ -12,7 +12,7 @@ import {
 } from '../../shared/generation/index.js';
 import { ValidationError, NotFoundError } from '../errors.js';
 import { getImageGenerationProviderLabel, getImageGenerationModel, listImageGenerationModels } from '../generation/config.js';
-import { fetchHuggingFaceCredits } from '../generation/providers/huggingfaceCredits.js';
+import { fetchHuggingFaceCredits } from '../generation/providers/huggingface-credits.js';
 import { getImageGenerationProvider, listImageGenerationProviders } from '../generation/providers/index.js';
 import {
   createPromptLibraryItem,
@@ -21,10 +21,10 @@ import {
   listPromptLibraryItems,
   readPromptLibraryAsset,
   updatePromptLibraryItem
-} from '../repositories/filePromptLibraryRepository.js';
-import { writeSketchAsset } from '../repositories/fileSketchAssetRepository.js';
-import { sketchService } from './sketchService.js';
-import { readImageDimensions } from '../../shared/sketch/imageDimensions.js';
+} from '../repositories/file-prompt-library-repository.js';
+import { writeSketchAsset } from '../repositories/file-sketch-asset-repository.js';
+import { sketchService } from './sketch-service.js';
+import { readImageDimensions } from '../../shared/sketch/image-dimensions.js';
 
 function formatValidationError(error: ZodError): string {
   return error.issues[0]?.message ?? 'Invalid request.';

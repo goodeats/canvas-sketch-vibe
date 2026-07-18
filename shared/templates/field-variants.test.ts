@@ -6,7 +6,7 @@ import {
   applyTemplateFieldEntries,
   listTemplateFieldEntries,
   removeTemplateFieldEntry
-} from './fieldVariants.js';
+} from './field-variants.js';
 
 test('listTemplateFieldEntries synthesizes a row from scalar fields', () => {
   const layer = createTemplateLayer('Test', {

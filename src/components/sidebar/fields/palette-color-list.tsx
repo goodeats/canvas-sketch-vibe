@@ -11,7 +11,7 @@ import {
 } from '@shared/sketch';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { PaletteColorRow } from './PaletteColorRow';
+import { PaletteColorRow } from './palette-color-row';
 
 export interface PaletteColorListProps {
   palette: PaletteColor[];

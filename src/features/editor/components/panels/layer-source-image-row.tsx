@@ -6,7 +6,7 @@ import {
   SidebarPercentSlider
 } from '@/components/sidebar';
 import { cn } from '@/lib/utils';
-import { LayerSourceImageMetadataDetails } from './LayerSourceImageMetadataDetails';
+import { LayerSourceImageMetadataDetails } from './layer-source-image-metadata-details';
 
 export interface LayerSourceImageRowProps {
   entry: LayerSourceImage;

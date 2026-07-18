@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getDefaultSketchParams } from './defaults.js';
-import { createDefaultLayerOverrides, resolveLayerParams } from './layerOverrides.js';
+import { createDefaultLayerOverrides, resolveLayerParams } from './layer-overrides.js';
 import { createSketchLayer, normalizeSketchLayers, reorderSketchLayers, resolveLayerPlacementFrame, resolveVisibleLayers } from './layers.js';
 import { paletteFromColors } from './palette.js';
 import { parsePersistedSketchDocument } from './schemas.js';

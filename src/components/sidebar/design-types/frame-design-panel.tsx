@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { DesignRowNumberValue, DesignVariantFieldGroup } from '@/components/sidebar';
-import { SidebarPanel } from '../shell/SidebarPanel';
+import { SidebarPanel } from '../shell/sidebar-panel';
 
 export interface FrameDesignPanelProps {
   canvasWidth: number;

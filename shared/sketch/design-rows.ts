@@ -1,4 +1,4 @@
-import { LAYER_PARAM_GROUPS, pickLayerParamGroup, resolveLayerParams } from './layerOverrides.js';
+import { LAYER_PARAM_GROUPS, pickLayerParamGroup, resolveLayerParams } from './layer-overrides.js';
 import { mergeSketchParams } from './utils.js';
 import type {
   LayerParamGroup,

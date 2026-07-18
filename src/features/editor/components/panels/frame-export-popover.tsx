@@ -20,10 +20,10 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select';
-import { buildPreviewSketch } from '@features/sketches/model/sketchDraft';
+import { buildPreviewSketch } from '@features/sketches/model/sketch-draft';
 import type { SketchListItem } from '@shared/sketch';
-import { downloadSketchExport } from '@features/preview/export/canvas2dExport';
-import { InspectorPanelPopover } from './InspectorPanel';
+import { downloadSketchExport } from '@features/preview/export/canvas2d-export';
+import { InspectorPanelPopover } from './inspector-panel';
 
 interface FrameExportPopoverProps {
   persistedSketch: SketchListItem | null;

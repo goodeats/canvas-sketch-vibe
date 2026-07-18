@@ -1,7 +1,7 @@
 import type { ComponentType, ReactNode } from 'react';
 import type { LayerParamGroup } from '@shared/sketch';
 import { DesignRowChrome, ListDesignPanel, ListDesignPanelAddButton } from '@/components/sidebar';
-import { useDesignRows, type DesignRowContext } from './useDesignRows';
+import { useDesignRows, type DesignRowContext } from './use-design-rows';
 
 export interface DesignRowContentProps {
   context: DesignRowContext;

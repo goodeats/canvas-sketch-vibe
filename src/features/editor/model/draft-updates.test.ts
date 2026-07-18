@@ -7,7 +7,7 @@ import {
   getDefaultSketchParams,
   resolveLayerParams
 } from '@shared/sketch';
-import { updateType } from './draftUpdates.js';
+import { updateType } from './draft-updates.js';
 
 test('buildSketchTypeState seeds designRows from type defaults', () => {
   const layered = getDefaultSketchParams('layeredTriangleField');

@@ -9,9 +9,9 @@ import {
   fetchSketches,
   renameSketch,
   updateSketch
-} from '../api/sketchClient';
-import { sketchQueryKeys } from '../api/queryKeys';
-import { createEmptyDraft, toCreateSketchInput, toUpdateSketchInput } from '../model/sketchDraft';
+} from '../api/sketch-client';
+import { sketchQueryKeys } from '../api/query-keys';
+import { createEmptyDraft, toCreateSketchInput, toUpdateSketchInput } from '../model/sketch-draft';
 
 interface UseSketchActionsOptions {
   selectedSketch: SketchListItem | null;

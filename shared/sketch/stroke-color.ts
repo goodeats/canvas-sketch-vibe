@@ -1,7 +1,7 @@
 import { paletteColorsForRender } from './palette.js';
 import type { SketchParams, StrokeBasis } from './types.js';
 import type { RandomFn } from './random.js';
-import type { TriangleColorOptions } from './fillColor.js';
+import type { TriangleColorOptions } from './fill-color.js';
 
 function randomHexColor(random: RandomFn): string {
   const value = Math.floor(random() * 0xffffff);

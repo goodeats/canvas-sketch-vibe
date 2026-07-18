@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { polygonFlatInset } from './circumcirclePolygon.js';
-import { flattenTemplatePathPoints } from './executePath.js';
+import { polygonFlatInset } from './circumcircle-polygon.js';
+import { flattenTemplatePathPoints } from './execute-path.js';
 import {
   buildDiamondSquareDrawSteps,
   buildDiamondTopSemicircleSteps,

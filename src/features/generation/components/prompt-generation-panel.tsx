@@ -11,7 +11,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Loader2Icon, SparklesIcon } from 'lucide-react';
 import type { GenerationCreditsResponse, ImageGenerationModelSummary } from '@shared/generation';
-import { HuggingFaceCreditsIndicator } from './HuggingFaceCreditsIndicator';
+import { HuggingFaceCreditsIndicator } from './hugging-face-credits-indicator';
 
 interface GenerationProviderAlertProps {
   show: boolean;

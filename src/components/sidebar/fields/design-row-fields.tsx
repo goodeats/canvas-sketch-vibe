@@ -29,8 +29,8 @@ import {
   inspectorRowActionClass,
   inspectorRowControlClass,
   inspectorRowInputClass
-} from '../inspectorRowSurface';
-import type { SidebarSelectOption, SidebarSelectOptionGroup } from './SidebarSelectField';
+} from '../inspector-row-surface';
+import type { SidebarSelectOption, SidebarSelectOptionGroup } from './sidebar-select-field';
 
 function isGrouped<T extends string>(
   options: SidebarSelectOption<T>[] | SidebarSelectOptionGroup<T>[]

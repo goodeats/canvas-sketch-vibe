@@ -4,7 +4,7 @@ import {
   resolveEditorMenuItems,
   resolveEditorPrimaryAction,
   type EditorActionRenderContext
-} from './editorActionRegistry';
+} from './editor-action-registry';
 
 interface SketchEditorActionsProps {
   ctx: EditorActionRenderContext;

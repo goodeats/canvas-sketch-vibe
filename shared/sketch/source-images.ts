@@ -1,5 +1,5 @@
 import type { LayerSourceImage, SketchLayer, SketchSourceImage } from './types.js';
-import { formatSketchImageBytes } from './sketchAssetFilename.js';
+import { formatSketchImageBytes } from './sketch-asset-filename.js';
 
 export function layerSourceImageDisplayName(entry: Pick<LayerSourceImage, 'originalFileName' | 'path'>): string {
   const original = entry.originalFileName?.trim();

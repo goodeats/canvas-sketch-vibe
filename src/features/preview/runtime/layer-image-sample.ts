@@ -16,7 +16,7 @@ import {
   type SketchLayer,
   type SketchParams
 } from '@shared/sketch';
-import { loadSketchImage } from './loadSketchImage';
+import { loadSketchImage } from './load-sketch-image';
 
 export function layerNeedsPixelSampling(
   layer: SketchLayer,

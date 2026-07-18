@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { DesignSidebarStackDemo } from '../stories/DesignSidebarStackDemo';
+import { DesignSidebarStackDemo } from '../stories/design-sidebar-stack-demo';
 import { sidebarDecorator } from '../stories/decorators';
 
 const meta = {

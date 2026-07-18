@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { TemplateDocument, TemplateLayer } from '@shared/templates';
-import { traceTemplatePathPoints } from '@shared/templates/tracePath';
+import { traceTemplatePathPoints } from '@shared/templates/trace-path';
 import { getVisibleTemplateLayers, normalizeTemplateDocument, templateLayerDrawParams } from '@shared/templates/layers';
 
 function createLayerGeometry(layer: TemplateLayer): THREE.BufferGeometry {

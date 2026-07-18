@@ -1,19 +1,19 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
 import type { FillBasis, StrokeBasis } from '@shared/sketch';
-import { SidebarNumberField } from '../fields/SidebarNumberField';
-import { SidebarSelectField } from '../fields/SidebarSelectField';
+import { SidebarNumberField } from '../fields/sidebar-number-field';
+import { SidebarSelectField } from '../fields/sidebar-select-field';
 import {
   DesignRowColorValue,
   DesignRowNumberValue,
   DesignRowPopover,
   DesignRowSelect
-} from '../fields/DesignRowFields';
-import { FILL_BASIS_OPTIONS, STROKE_BASIS_OPTIONS } from '../design-types/basisOptions';
-import { ListDesignPanel, ListDesignPanelAddButton } from '../shell/SidebarDesignRow';
-import { SidebarPanelPopover } from '../shell/SidebarPanel';
-import { DesignVariantFieldGroup, DesignVariantRow } from '../shell/DesignVariantRow';
-import { SidebarPanelStack } from '../shell/SidebarPanelStack';
+} from '../fields/design-row-fields';
+import { FILL_BASIS_OPTIONS, STROKE_BASIS_OPTIONS } from '../design-types/basis-options';
+import { ListDesignPanel, ListDesignPanelAddButton } from '../shell/sidebar-design-row';
+import { SidebarPanelPopover } from '../shell/sidebar-panel';
+import { DesignVariantFieldGroup, DesignVariantRow } from '../shell/design-variant-row';
+import { SidebarPanelStack } from '../shell/sidebar-panel-stack';
 import { panelStackDecorator } from '../stories/decorators';
 
 const meta = {

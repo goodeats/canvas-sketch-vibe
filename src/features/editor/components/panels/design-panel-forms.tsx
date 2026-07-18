@@ -35,13 +35,13 @@ import {
   SidebarPercentSlider,
   SidebarSelectField
 } from '@/components/sidebar';
-import { DesignRowChrome, DesignRowsListPanel, type DesignRowContentProps } from './DesignRowsListPanel';
-import { FrameExportPopover } from './FrameExportPopover';
-import { useActiveLayerHasSourceImage } from './useLayerFieldBinding';
-import { useParamBindings } from './useParamBinding';
+import { DesignRowChrome, DesignRowsListPanel, type DesignRowContentProps } from './design-rows-list-panel';
+import { FrameExportPopover } from './frame-export-popover';
+import { useActiveLayerHasSourceImage } from './use-layer-field-binding';
+import { useParamBindings } from './use-param-binding';
 
 interface LayerDesignPanelFormProps {
-  paramsPrefix: import('./useParamBinding').ParamsPath;
+  paramsPrefix: import('./use-param-binding').ParamsPath;
   inheritToggle?: ReactNode;
 }
 

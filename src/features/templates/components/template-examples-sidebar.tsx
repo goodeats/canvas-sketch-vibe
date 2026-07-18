@@ -3,7 +3,7 @@ import type { TemplateExample } from '@shared/templates';
 import { Card, CardContent } from '@/components/ui/card';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
-import { TemplateThumbnail } from './TemplateThumbnail';
+import { TemplateThumbnail } from './template-thumbnail';
 
 interface TemplateExamplesSidebarProps {
   examples: TemplateExample[];

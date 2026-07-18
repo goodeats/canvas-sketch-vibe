@@ -4,7 +4,7 @@ import {
   buildDefaultPromptLibraryName,
   buildPromptLibraryFilename,
   slugifyPromptLibraryName
-} from './promptLibrary.js';
+} from './prompt-library.js';
 
 test('slugifyPromptLibraryName uses hyphens', () => {
   assert.equal(slugifyPromptLibraryName('Warm Sunset Lake'), 'warm-sunset-lake');

@@ -1,4 +1,4 @@
-import type { PreviewMode } from '@features/preview/hooks/usePreviewMode';
+import type { PreviewMode } from '@features/preview/hooks/use-preview-mode';
 
 export interface ToolbarExplorationContext {
   sketchName: string;

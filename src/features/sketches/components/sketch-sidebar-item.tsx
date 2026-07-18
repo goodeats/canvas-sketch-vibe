@@ -12,8 +12,8 @@ import {
   formatSketchListDate,
   getSketchEditorLabel,
   getSketchListTooltip
-} from '../utils/sketchListDisplay';
-import { SketchSidebarItemDetails } from './SketchSidebarItemDetails';
+} from '../utils/sketch-list-display';
+import { SketchSidebarItemDetails } from './sketch-sidebar-item-details';
 
 interface SketchSidebarItemProps {
   sketch: SketchListItem;

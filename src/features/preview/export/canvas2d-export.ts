@@ -8,11 +8,11 @@ import {
   type SketchExportSettings
 } from '@shared/sketch';
 import type { ScriptTriangleSpec } from '@shared/sketch';
-import { resolveTemplateDocumentForSketch } from '@shared/sketch/templateSelection';
+import { resolveTemplateDocumentForSketch } from '@shared/sketch/template-selection';
 import { getVisibleTemplateLayers, templateLayerDrawParams } from '@shared/templates/layers';
-import { traceTemplatePathPoints } from '@shared/templates/tracePath';
-import { resolveTriangleSpecsAsync } from '../runtime/resolveTriangleSpecs';
-import { resolveTriangleSize } from '../runtime/triangleGeneration';
+import { traceTemplatePathPoints } from '@shared/templates/trace-path';
+import { resolveTriangleSpecsAsync } from '../runtime/resolve-triangle-specs';
+import { resolveTriangleSize } from '../runtime/triangle-generation';
 
 interface ExportTransform {
   offsetX: number;

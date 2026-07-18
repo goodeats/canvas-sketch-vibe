@@ -3,7 +3,7 @@ import {
   TEMPLATE_PREVIEW_LINE_WIDTH,
   TEMPLATE_PREVIEW_STROKE_COLOR,
   getTemplateDrawRadius
-} from './executeTemplateDraw';
+} from './execute-template-draw';
 
 describe('executeTemplateDraw', () => {
   it('converts size to circumradius via size / sqrt(3)', () => {

@@ -6,8 +6,8 @@ import {
   WorkspaceInspectorMobileActionsSlot,
   WorkspaceToolbarActionsSlot
 } from '@/registry/radix-nova/blocks/sketch-workspace/components/workspace-toolbar-context';
-import { SketchMetadataPopover } from './SketchMetadataPopover';
-import type { EditorActionHandlers } from './editorActionRegistry';
+import { SketchMetadataPopover } from './sketch-metadata-popover';
+import type { EditorActionHandlers } from './editor-action-registry';
 
 interface SketchEditorToolbarProps {
   handlers: EditorActionHandlers;

@@ -5,7 +5,7 @@ import {
   normalizeOriginalFileName,
   shouldCompressSketchImage,
   sketchImageTooLargeError
-} from './prepareSketchImageUpload';
+} from './prepare-sketch-image-upload';
 
 describe('prepareSketchImageUpload helpers', () => {
   it('shouldCompressSketchImage is true only above the upload cap', () => {

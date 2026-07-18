@@ -20,7 +20,7 @@ import {
   type SizeFormat,
   type StrokeBasis
 } from '@shared/sketch';
-import type { SidebarSelectOption, SidebarSelectOptionGroup } from '../fields/SidebarSelectField';
+import type { SidebarSelectOption, SidebarSelectOptionGroup } from '../fields/sidebar-select-field';
 
 export const FILL_BASIS_OPTIONS: SidebarSelectOption<FillBasis>[] = (
   Object.entries(fillBases) as [FillBasis, string][]

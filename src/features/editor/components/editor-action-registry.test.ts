@@ -6,7 +6,7 @@ import {
   resolveEditorPrimaryAction,
   type EditorActionHandlers,
   type EditorActionRenderContext
-} from './editorActionRegistry.js';
+} from './editor-action-registry.js';
 
 const handlers: EditorActionHandlers = {
   onCreate: () => {},

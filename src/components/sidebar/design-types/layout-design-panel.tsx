@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import type { LayoutStyle, PlacementMode } from '@shared/sketch';
 import { visibleLayoutFields } from '@shared/sketch';
-import { SidebarNumberField } from '../fields/SidebarNumberField';
-import { SidebarSelectField } from '../fields/SidebarSelectField';
-import { SidebarPanelRow } from '../shell/SidebarPanelBody';
-import { SidebarPanel, SidebarPanelPopover } from '../shell/SidebarPanel';
-import { LAYOUT_STYLE_OPTIONS, PLACEMENT_MODE_OPTIONS } from './basisOptions';
+import { SidebarNumberField } from '../fields/sidebar-number-field';
+import { SidebarSelectField } from '../fields/sidebar-select-field';
+import { SidebarPanelRow } from '../shell/sidebar-panel-body';
+import { SidebarPanel, SidebarPanelPopover } from '../shell/sidebar-panel';
+import { LAYOUT_STYLE_OPTIONS, PLACEMENT_MODE_OPTIONS } from './basis-options';
 
 export interface LayoutDesignPanelProps {
   layoutStyle: LayoutStyle;

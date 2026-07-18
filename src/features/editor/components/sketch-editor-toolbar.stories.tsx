@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { SketchEditorActions } from './SketchEditorActions';
-import { SketchMetadataPopover } from './SketchMetadataPopover';
-import type { EditorActionRenderContext } from './editorActionRegistry';
+import { SketchEditorActions } from './sketch-editor-actions';
+import { SketchMetadataPopover } from './sketch-metadata-popover';
+import type { EditorActionRenderContext } from './editor-action-registry';
 import { editorFormDecorator } from '../stories/decorators';
 import { mockSelectedSketch, noopHandlers, toolbarDefaults } from '../stories/fixtures';
 

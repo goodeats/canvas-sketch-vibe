@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
-import { RenamePromptDialog } from './RenamePromptDialog';
+import { RenamePromptDialog } from './rename-prompt-dialog';
 
 interface PromptLibrarySidebarItemProps {
   item: PromptLibraryItem;

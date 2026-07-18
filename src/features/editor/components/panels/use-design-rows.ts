@@ -15,7 +15,7 @@ import {
   type SketchDraft
 } from '@shared/sketch';
 import { applyLayerGroupOverride } from '@shared/sketch';
-import { ensureLayerGroupOverride, useActiveLayerIndex, useLayerGroupOverridden } from './useLayerGroupParamsPrefix';
+import { ensureLayerGroupOverride, useActiveLayerIndex, useLayerGroupOverridden } from './use-layer-group-params-prefix';
 
 export type DesignRowsPath = 'designRows' | `layers.${number}.designRows`;
 export type DesignRowParamsPath =

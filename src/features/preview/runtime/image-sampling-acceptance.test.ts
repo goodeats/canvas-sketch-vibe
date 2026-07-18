@@ -13,7 +13,7 @@ import {
   type SketchDocument
 } from '@shared/sketch';
 import { validatePixelSamplingLayers } from '@shared/sketch';
-import { resolveTriangleSpecsWithSampleBuffers } from './resolveTriangleSpecs';
+import { resolveTriangleSpecsWithSampleBuffers } from './resolve-triangle-specs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const examplesDir = path.resolve(__dirname, '../../../../sketches/examples');

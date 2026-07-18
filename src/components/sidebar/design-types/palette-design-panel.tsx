@@ -4,8 +4,8 @@ import {
   PaletteColorList,
   PaletteHeaderAddButton,
   paletteAddColorAction
-} from '../fields/PaletteColorList';
-import { SidebarPanel } from '../shell/SidebarPanel';
+} from '../fields/palette-color-list';
+import { SidebarPanel } from '../shell/sidebar-panel';
 
 export interface PaletteDesignPanelProps {
   palette: PaletteColor[];

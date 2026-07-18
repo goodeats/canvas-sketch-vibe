@@ -1,10 +1,10 @@
 import { Link } from 'react-router-dom';
 import { ExternalLinkIcon } from 'lucide-react';
 import { TRIANGLE_TEMPLATE_EXAMPLES } from '@shared/templates';
-import { resolveTemplateExampleId } from '@shared/sketch/templateSelection';
+import { resolveTemplateExampleId } from '@shared/sketch/template-selection';
 import { SidebarPanel, SidebarSelectField } from '@/components/sidebar';
 import { Button } from '@/components/ui/button';
-import { useParamBinding } from './useParamBinding';
+import { useParamBinding } from './use-param-binding';
 
 export function TemplateDesignPanelForm() {
   const templateExampleId = useParamBinding('params', 'templateExampleId');

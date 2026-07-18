@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import type { SizeBasis, SizeFormat } from '@shared/sketch';
 import { visibleSizeFields } from '@shared/sketch';
-import { SidebarNumberField } from '../fields/SidebarNumberField';
-import { SidebarPercentField, SidebarPercentSlider } from '../fields/SidebarPercentField';
-import { SidebarPanelRow } from '../shell/SidebarPanelBody';
-import { FormatBasisDesignPanel } from './FormatBasisDesignPanel';
-import { SIZE_BASIS_OPTIONS, SIZE_FORMAT_OPTIONS } from './basisOptions';
+import { SidebarNumberField } from '../fields/sidebar-number-field';
+import { SidebarPercentField, SidebarPercentSlider } from '../fields/sidebar-percent-field';
+import { SidebarPanelRow } from '../shell/sidebar-panel-body';
+import { FormatBasisDesignPanel } from './format-basis-design-panel';
+import { SIZE_BASIS_OPTIONS, SIZE_FORMAT_OPTIONS } from './basis-options';
 
 export interface SizeDesignPanelProps {
   sizeFormat: SizeFormat;

@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import type { StrokeBasis } from '@shared/sketch';
 import { visibleStrokeFields } from '@shared/sketch';
-import { SidebarColorField } from '../fields/SidebarColorField';
-import { BasisDesignPanel, BasisSelectInline } from './BasisDesignPanel';
-import { STROKE_BASIS_OPTIONS } from './basisOptions';
+import { SidebarColorField } from '../fields/sidebar-color-field';
+import { BasisDesignPanel, BasisSelectInline } from './basis-design-panel';
+import { STROKE_BASIS_OPTIONS } from './basis-options';
 
 export interface StrokeDesignPanelProps {
   strokeBasis: StrokeBasis;

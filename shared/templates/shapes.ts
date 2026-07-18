@@ -1,5 +1,5 @@
 import type { TemplateDrawStep } from './types.js';
-import { offsetFromEdge, type PathPoint } from './pathPoint.js';
+import { offsetFromEdge, type PathPoint } from './path-point.js';
 
 /** Inner/outer radius ratio for a regular n-point star (circumcircle walk). */
 export function starInnerFactor(points: number): number {
@@ -312,4 +312,4 @@ export function buildDiamondTopSemicircleSteps(side = Math.SQRT2): TemplateDrawS
   return steps;
 }
 
-export { buildTeardropDrawSteps } from './bezierShapes.js';
+export { buildTeardropDrawSteps } from './bezier-shapes.js';

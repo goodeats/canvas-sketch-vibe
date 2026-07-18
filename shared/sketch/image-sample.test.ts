@@ -6,7 +6,7 @@ import {
   sampleToHex,
   sketchToSampleCoords,
   type PixelSampleBuffer
-} from './imageSample.js';
+} from './image-sample.js';
 
 function solidColorImageData(width: number, height: number, r: number, g: number, b: number): PixelSampleBuffer {
   const data = new Uint8ClampedArray(width * height * 4);

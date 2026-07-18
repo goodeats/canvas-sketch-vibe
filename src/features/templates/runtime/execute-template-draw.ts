@@ -1,8 +1,8 @@
 import type { TemplateDocument, TemplateLayerDrawParams, TemplatePathSegment } from '@shared/templates';
-import { applyTemplatePathSteps, traceTemplateStepSegments } from '@shared/templates/executePath';
+import { applyTemplatePathSteps, traceTemplateStepSegments } from '@shared/templates/execute-path';
 import { getVisibleTemplateLayers, normalizeTemplateDocument, templateLayerDrawParams } from '@shared/templates/layers';
 
-export { getTemplateDrawRadius } from '@shared/templates/drawRadius';
+export { getTemplateDrawRadius } from '@shared/templates/draw-radius';
 
 /** Fixed preview stroke — templates are line art, not fill shapes. */
 export const TEMPLATE_PREVIEW_STROKE_COLOR = '#000000';

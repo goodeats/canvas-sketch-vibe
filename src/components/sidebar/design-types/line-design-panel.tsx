@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import type { LineBasis, LineFormat } from '@shared/sketch';
 import { visibleLineFields } from '@shared/sketch';
-import { SidebarNumberField } from '../fields/SidebarNumberField';
-import { SidebarPercentField, SidebarPercentSlider } from '../fields/SidebarPercentField';
-import { SidebarPanelRow } from '../shell/SidebarPanelBody';
-import { FormatBasisDesignPanel } from './FormatBasisDesignPanel';
-import { LINE_BASIS_OPTIONS, LINE_FORMAT_OPTIONS } from './basisOptions';
+import { SidebarNumberField } from '../fields/sidebar-number-field';
+import { SidebarPercentField, SidebarPercentSlider } from '../fields/sidebar-percent-field';
+import { SidebarPanelRow } from '../shell/sidebar-panel-body';
+import { FormatBasisDesignPanel } from './format-basis-design-panel';
+import { LINE_BASIS_OPTIONS, LINE_FORMAT_OPTIONS } from './basis-options';
 
 export interface LineDesignPanelProps {
   lineFormat: LineFormat;

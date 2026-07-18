@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { useState } from 'react';
-import { PromptGenerationPanel } from './PromptGenerationPanel';
+import { PromptGenerationPanel } from './prompt-generation-panel';
 import { imageGenerationDecorator } from '../stories/decorators';
 import {
   generationNoopHandlers,

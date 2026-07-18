@@ -9,7 +9,7 @@ import {
   SidebarPercentField,
   SidebarSelectField
 } from '@/components/sidebar';
-import type { ParamsPath } from './useParamBinding';
+import type { ParamsPath } from './use-param-binding';
 
 type NumericParamKey = {
   [K in keyof SketchParams]: SketchParams[K] extends number ? K : never;

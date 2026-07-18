@@ -1,9 +1,9 @@
 import type { ComponentType, ReactNode } from 'react';
 import type { LayerParamGroup, SketchDocument, SketchListItem } from '@shared/sketch';
-import { LayerImagePanel } from './LayerImagePanel';
-import { LayerOverrideToggle } from './LayerOverrideToggle';
-import { TemplateDesignPanelForm } from './TemplateDesignPanel';
-import { PaletteDesignPanelForm } from './designPanelForms';
+import { LayerImagePanel } from './layer-image-panel';
+import { LayerOverrideToggle } from './layer-override-toggle';
+import { TemplateDesignPanelForm } from './template-design-panel';
+import { PaletteDesignPanelForm } from './design-panel-forms';
 import {
   BackgroundDesignPanelForm,
   FillDesignPanelForm,
@@ -13,8 +13,8 @@ import {
   RotateDesignPanelForm,
   SizeDesignPanelForm,
   StrokeDesignPanelForm
-} from './designPanelForms';
-import type { ParamsPath } from './useParamBinding';
+} from './design-panel-forms';
+import type { ParamsPath } from './use-param-binding';
 
 export interface DesignPanelRenderContext {
   previewSketch: SketchDocument;

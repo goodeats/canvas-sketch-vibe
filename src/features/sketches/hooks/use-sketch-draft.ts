@@ -6,7 +6,7 @@ import {
   buildDraftFromSketch,
   buildPreviewSketch,
   createEmptyDraft
-} from '../model/sketchDraft';
+} from '../model/sketch-draft';
 
 interface UseSketchDraftOptions {
   selectedSketch: SketchListItem | null;

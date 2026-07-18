@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { resolveImageDrawRect } from './imageFit.js';
+import { resolveImageDrawRect } from './image-fit.js';
 
 describe('resolveImageDrawRect', () => {
   it('fill stretches image to box', () => {

@@ -9,8 +9,8 @@ import {
 } from '@shared/sketch';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { DesignRowNumberValue } from './DesignRowFields';
-import { DesignVariantFieldGroup } from '../shell/DesignVariantRow';
+import { DesignRowNumberValue } from './design-row-fields';
+import { DesignVariantFieldGroup } from '../shell/design-variant-row';
 
 export interface LayerFrameFieldsProps {
   frameX: number;

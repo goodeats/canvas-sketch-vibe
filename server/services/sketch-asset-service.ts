@@ -12,8 +12,8 @@ import {
   deleteSketchAsset,
   readSketchAsset,
   writeSketchAsset
-} from '../repositories/fileSketchAssetRepository.js';
-import { sketchService } from './sketchService.js';
+} from '../repositories/file-sketch-asset-repository.js';
+import { sketchService } from './sketch-service.js';
 
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { SketchSidebar } from './SketchSidebar';
+import { SketchSidebar } from './sketch-sidebar';
 import { sketchSidebarDecorator } from '../stories/decorators';
 import { mockSidebarSketches } from '../stories/fixtures';
 

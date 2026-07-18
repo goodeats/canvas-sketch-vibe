@@ -7,7 +7,7 @@ import {
   reorderLayerSourceImage,
   resolveLayerSourceImages,
   visibleLayerSourceImages
-} from './sourceImages.js';
+} from './source-images.js';
 import type { SketchLayer } from './types.js';
 
 describe('sourceImages', () => {

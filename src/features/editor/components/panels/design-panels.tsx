@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { sketchTypes, type SketchDocument, type SketchDraft, type SketchListItem } from '@shared/sketch';
-import { DesignPanelStack } from './InspectorPanel';
-import { DESIGN_PANEL_REGISTRY, renderDesignPanel, type DesignPanelRenderContext } from './designPanelRegistry';
-import { LayersPanel } from './LayersPanel';
-import { useLayerGroupParamsPrefix } from './useLayerGroupParamsPrefix';
+import { DesignPanelStack } from './inspector-panel';
+import { DESIGN_PANEL_REGISTRY, renderDesignPanel, type DesignPanelRenderContext } from './design-panel-registry';
+import { LayersPanel } from './layers-panel';
+import { useLayerGroupParamsPrefix } from './use-layer-group-params-prefix';
 
 interface DesignPanelsProps {
   previewSketch: SketchDocument;

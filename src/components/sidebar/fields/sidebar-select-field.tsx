@@ -8,7 +8,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select';
-import { SidebarField } from './SidebarField';
+import { SidebarField } from './sidebar-field';
 
 export interface SidebarSelectOption<T extends string = string> {
   value: T;

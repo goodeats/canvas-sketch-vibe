@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { SidebarMenu } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { SketchSidebarItem } from './SketchSidebarItem';
+import { SketchSidebarItem } from './sketch-sidebar-item';
 import { sketchSidebarDecorator } from '../stories/decorators';
 import {
   mockStarterSketch,

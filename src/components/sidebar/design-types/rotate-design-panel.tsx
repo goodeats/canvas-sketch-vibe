@@ -10,10 +10,10 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { SidebarNumberField } from '../fields/SidebarNumberField';
-import { SidebarPanelRow } from '../shell/SidebarPanelBody';
-import { BasisDesignPanel, BasisSelectInline } from './BasisDesignPanel';
-import { ROTATE_BASIS_GROUPS } from './basisOptions';
+import { SidebarNumberField } from '../fields/sidebar-number-field';
+import { SidebarPanelRow } from '../shell/sidebar-panel-body';
+import { BasisDesignPanel, BasisSelectInline } from './basis-design-panel';
+import { ROTATE_BASIS_GROUPS } from './basis-options';
 
 export interface RotationListFieldProps {
   rotations: RotationEntry[];

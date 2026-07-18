@@ -9,8 +9,8 @@ import {
   PopoverTrigger
 } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
-import type { SidebarPanelBodyLayout } from './SidebarPanelBody';
-import { SidebarPanelBody } from './SidebarPanelBody';
+import type { SidebarPanelBodyLayout } from './sidebar-panel-body';
+import { SidebarPanelBody } from './sidebar-panel-body';
 
 export interface SidebarPanelProps {
   title: string;

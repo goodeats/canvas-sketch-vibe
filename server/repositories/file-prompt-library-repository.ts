@@ -7,7 +7,7 @@ import {
   dedupePromptLibraryFilename,
   slugifyPromptLibraryName,
   type PromptLibraryItem
-} from '../../shared/generation/promptLibrary.js';
+} from '../../shared/generation/prompt-library.js';
 
 const libraryRoot = path.resolve(process.cwd(), 'prompts');
 const libraryFilePath = path.join(libraryRoot, 'library.json');

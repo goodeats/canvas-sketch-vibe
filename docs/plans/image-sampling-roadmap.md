@@ -122,31 +122,31 @@ Sketch
 
 #### 1.2 Image fit (pure math)
 
-- [x] **1.2.1** Create `shared/sketch/imageFit.ts`
+- [x] **1.2.1** Create `shared/sketch/image-fit.ts`
   - [x] `resolveImageDrawRect({ boxWidth, boxHeight, imageWidth, imageHeight, fit })`
   - [x] Implement `fill`
   - [x] Implement `contain`
   - [x] Implement `cover`
   - [x] Implement `none`
   - [x] Implement `scale-down`
-- [x] **1.2.2** Add `shared/sketch/imageFit.test.ts` (known aspect ratios → rect)
+- [x] **1.2.2** Add `shared/sketch/image-fit.test.ts` (known aspect ratios → rect)
 
 #### 1.3 Color resolution
 
-- [x] **1.3.1** `fillColor.ts`: `case 'pixel'` using optional `pixelHex` (+ documented fallback)
-- [x] **1.3.2** `strokeColor.ts`: `case 'pixel'` using optional `pixelHex`
+- [x] **1.3.1** `fill-color.ts`: `case 'pixel'` using optional `pixelHex` (+ documented fallback)
+- [x] **1.3.2** `stroke-color.ts`: `case 'pixel'` using optional `pixelHex`
 - [x] **1.3.3** Export helpers if needed from `shared/sketch/index`
-- [x] **1.3.4** `fillColor.test.ts` / `strokeColor.test.ts` cases for `pixel`
-- [x] **1.3.5** `designFieldVisibility.ts`: fields when `fillBasis === 'pixel'` / stroke
+- [x] **1.3.4** `fill-color.test.ts` / `stroke-color.test.ts` cases for `pixel`
+- [x] **1.3.5** `design-field-visibility.ts`: fields when `fillBasis === 'pixel'` / stroke
 
 #### 1.4 Sampling primitives
 
-- [x] **1.4.1** Create `shared/sketch/imageSample.ts`
+- [x] **1.4.1** Create `shared/sketch/image-sample.ts`
   - [x] `sketchToSampleCoords` / `sampleToHex` (document Y-flip vs centered sketch)
   - [x] `sampleImageDataAt(imageData, x, y)` with edge clamp (pppaaattt adjust-pixel behavior)
   - [x] `buildSampleImageData` helper signature for offscreen draw (consumer in Phase 3)
 - [x] **1.4.2** Create `shared/sketch/frame.ts` with `resolveFullSketchFrame()` stub (100% box) until Phase 2 lands
-- [x] **1.4.3** Add `shared/sketch/imageSample.test.ts` (solid-color fixture buffer)
+- [x] **1.4.3** Add `shared/sketch/image-sample.test.ts` (solid-color fixture buffer)
 
 #### 1.5 Phase 1 gate
 
@@ -177,13 +177,13 @@ Sketch
 #### 2.3 Layout uses frame
 
 - [x] **2.3.1** `layout.ts`: grid positions within layer frame (not full sketch unless 100%)
-- [x] **2.3.2** `triangleGeneration.ts` / placement: scatter & bands respect frame bounds
-- [x] **2.3.3** Document center-coordinate conversion in `imageSample.ts` comments
+- [x] **2.3.2** `triangle-generation.ts` / placement: scatter & bands respect frame bounds
+- [x] **2.3.3** Document center-coordinate conversion in `image-sample.ts` comments
 
 #### 2.4 Layer overrides
 
-- [x] **2.4.1** Add `frame` (or extend `layout`) group in `layerOverrides.ts` if frame is layer-scoped
-- [x] **2.4.2** `layerOverrides.test.ts` for frame override path
+- [x] **2.4.1** Add `frame` (or extend `layout`) group in `layer-overrides.ts` if frame is layer-scoped
+- [x] **2.4.2** `layer-overrides.test.ts` for frame override path
 
 #### 2.5 Phase 2 gate
 
@@ -201,7 +201,7 @@ Sketch
 
 #### 3.2 Sample pass in generation
 
-- [x] **3.2.1** `resolveTriangleSpecs.ts`: detect layer needs sampling (`pixel` fill/stroke + `sourceImage`)
+- [x] **3.2.1** `resolve-triangle-specs.ts`: detect layer needs sampling (`pixel` fill/stroke + `sourceImage`)
 - [x] **3.2.2** Per layer: offscreen canvas sized to **layer frame pixels**
 - [x] **3.2.3** `drawImage` with `resolveImageDrawRect` inside frame
 - [x] **3.2.4** For each triangle: position → `pixelHex` → `buildGeneratedTriangle` / color resolvers
@@ -248,7 +248,7 @@ Sketch
 
 #### 4.3 Client
 
-- [x] **4.3.1** `uploadSketchAsset` + `sketchAssetUrl` in `sketchClient.ts`
+- [x] **4.3.1** `uploadSketchAsset` + `sketchAssetUrl` in `sketch-client.ts`
 - [x] **4.3.2** Point Phase 3 loader at API URLs
 
 #### 4.4 Phase 4 gate
@@ -285,7 +285,7 @@ Sketch
 #### 5.5 Docs
 
 - [x] **5.5.1** `docs/user-guide.md` — “Image layers” section (fit, frame, pixel basis)
-- [x] **5.5.2** Script API note in `SketchScriptFields.tsx` if scripts can set `sourceImage`
+- [x] **5.5.2** Script API note in `sketch-script-fields.tsx` if scripts can set `sourceImage`
 
 #### 5.6 Phase 5 gate
 
@@ -295,7 +295,7 @@ Sketch
 
 ### Phase 6 — Optimization & hardening (Agent 6)
 
-- [x] **6.1** `buildColorGrid` in `imageSample.ts` for `layoutStyle === 'grid'`
+- [x] **6.1** `buildColorGrid` in `image-sample.ts` for `layoutStyle === 'grid'`
 - [x] **6.2** Random/scatter keeps per-triangle sample (or document perf limit)
 - [x] **6.3** Add perf note in this doc when `triangleCount` > 2000
 - [x] **6.4** Playwright e2e: example mosaic stable in CI
@@ -323,7 +323,7 @@ Grid precompute does **not** change colors — it only avoids repeated coordinat
 - [x] **7.6** Save/reload: frame, fit, image path, basis fields
 - [x] **7.7** Seeded preview: same sketch → same colors/positions
 
-Automated coverage: `src/features/preview/runtime/imageSamplingAcceptance.test.ts` (unit) and `e2e/image-sampling-acceptance.spec.ts` (browser gates).
+Automated coverage: `src/features/preview/runtime/image-sampling-acceptance.test.ts` (unit) and `e2e/image-sampling-acceptance.spec.ts` (browser gates).
 
 ---
 
@@ -344,7 +344,7 @@ Automated coverage: `src/features/preview/runtime/imageSamplingAcceptance.test.t
 1. Use the [Progress checklist](#progress-checklist-execution-order) — not agent sections below (removed to avoid duplicate tracking).
 2. Mark the [Phase table](#current-status) when a whole phase completes.
 3. `npm run typecheck` + relevant `node --test` before calling a phase done.
-4. Centered coords on triangles; convert only in `imageSample.ts` / `frame.ts`.
+4. Centered coords on triangles; convert only in `image-sample.ts` / `frame.ts`.
 5. Coordinate parallel work: Phase 1 ‖ Phase 2 on `types.ts` — merge carefully.
 
 **Related:** [inspector-sidebar-roadmap.md](./inspector-sidebar-roadmap.md)  
@@ -382,7 +382,7 @@ One committed example tracks image-sampling progress in the app. Update the **Ph
 Acceptance tests:
 
 ```bash
-npm run test:unit   # imageSamplingAcceptance.test.ts
+npm run test:unit   # image-sampling-acceptance.test.ts
 npm run test:e2e -- e2e/image-mosaic.spec.ts e2e/image-sampling-acceptance.spec.ts
 ```
 

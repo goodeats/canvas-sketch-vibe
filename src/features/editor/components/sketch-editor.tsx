@@ -5,11 +5,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { sketchDraftSchema, validatePixelSamplingLayers } from '@shared/sketch';
 import type { SketchDocument, SketchDraft, SketchListItem } from '@shared/sketch';
-import type { EditorActionHandlers } from './editorActionRegistry';
-import { SketchEditorToolbar } from './SketchEditorToolbar';
-import { SketchFormFields } from './SketchFormFields';
-import { SketchJsonFields } from './SketchJsonFields';
-import { SketchScriptFields } from './SketchScriptFields';
+import type { EditorActionHandlers } from './editor-action-registry';
+import { SketchEditorToolbar } from './sketch-editor-toolbar';
+import { SketchFormFields } from './sketch-form-fields';
+import { SketchJsonFields } from './sketch-json-fields';
+import { SketchScriptFields } from './sketch-script-fields';
 
 interface SketchEditorProps {
   draft: SketchDraft;

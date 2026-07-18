@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { getErrorMessage, getErrorStatus } from '../errors.js';
-import { imageGenerationService } from '../services/imageGenerationService.js';
+import { imageGenerationService } from '../services/image-generation-service.js';
 
 export const generationRoutes = Router();
 

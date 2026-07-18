@@ -10,7 +10,7 @@ import {
 import {
   resolveEditorMenuItems,
   type EditorActionRenderContext
-} from '@features/editor/components/editorActionRegistry';
+} from '@features/editor/components/editor-action-registry';
 
 interface SketchDocumentMenuProps {
   ctx: EditorActionRenderContext;

@@ -1,5 +1,5 @@
 import type { SketchDocument, SketchListItem } from '@shared/sketch';
-import { DesignPanels } from './panels/DesignPanels';
+import { DesignPanels } from './panels/design-panels';
 
 interface SketchFormFieldsProps {
   /** Live document: form draft merged onto persisted metadata (same shape as `sketches/*.json`). */

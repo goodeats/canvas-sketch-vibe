@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatSketchSceneSummary } from './sketchSceneSummary.js';
+import { formatSketchSceneSummary } from './sketch-scene-summary.js';
 
 test('formatSketchSceneSummary joins type, layout, and placement labels', () => {
   assert.equal(

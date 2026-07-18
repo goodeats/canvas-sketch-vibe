@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { ScriptTriangleSpec, SketchDocument } from '@shared/sketch';
-import { resolveSketch } from '../model/resolveSketch';
-import { resolveTriangleSpecsAsync } from '../runtime/resolveTriangleSpecs';
-import { mountSketch } from '../runtime/triangleScene';
+import { resolveSketch } from '../model/resolve-sketch';
+import { resolveTriangleSpecsAsync } from '../runtime/resolve-triangle-specs';
+import { mountSketch } from '../runtime/triangle-scene';
 
 const PREVIEW_DEBOUNCE_MS = 200;
 

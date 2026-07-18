@@ -7,8 +7,8 @@ import {
   reorderDesignRows,
   resolveActiveDesignRow,
   resolveDesignGroupParams
-} from './designRows.js';
-import { createDefaultLayerOverrides, resolveLayerParams } from './layerOverrides.js';
+} from './design-rows.js';
+import { createDefaultLayerOverrides, resolveLayerParams } from './layer-overrides.js';
 import { createSketchLayer } from './layers.js';
 
 test('resolveActiveDesignRow returns first visible row in order', () => {

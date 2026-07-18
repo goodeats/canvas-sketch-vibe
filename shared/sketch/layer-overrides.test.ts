@@ -6,7 +6,7 @@ import {
   deriveLayerOverrides,
   resolveLayerParams,
   seedLayerGroupFromSketch
-} from './layerOverrides.js';
+} from './layer-overrides.js';
 import { paletteFromColors } from './palette.js';
 import { mergeSketchParams } from './utils.js';
 import { createSketchLayer } from './layers.js';

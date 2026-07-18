@@ -1,7 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { SketchWorkspacePage } from '@/pages/SketchWorkspacePage';
-import { PromptWorkspacePage } from '@/pages/PromptWorkspacePage';
-import { TemplateWorkspacePage } from '@/pages/TemplateWorkspacePage';
+import { SketchWorkspacePage } from '@/pages/sketch-workspace-page';
+import { PromptWorkspacePage } from '@/pages/prompt-workspace-page';
+import { TemplateWorkspacePage } from '@/pages/template-workspace-page';
 
 export function AppRoutes() {
   return (

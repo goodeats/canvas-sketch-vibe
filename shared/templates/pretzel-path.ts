@@ -6,7 +6,7 @@ import {
   outwardNormal,
   scalePoint,
   type PathPoint
-} from './pathPoint.js';
+} from './path-point.js';
 
 export interface PretzelLobeTuning {
   edgeAlong: number;

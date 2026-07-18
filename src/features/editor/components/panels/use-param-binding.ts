@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { useFormContext, useWatch, type FieldPath } from 'react-hook-form';
 import type { LayerParamGroup, SketchDraft, SketchParams } from '@shared/sketch';
-import { maybeEnsureLayerOverrideForDesignRowEdit } from './ensureDesignRowLayerOverride';
+import { maybeEnsureLayerOverrideForDesignRowEdit } from './ensure-design-row-layer-override';
 
 export type ParamsPath = 'params' | `layers.${number}.params` | DesignRowParamsPath;
 

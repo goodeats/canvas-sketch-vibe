@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildSketchDraft } from './defaults.js';
-import { createDesignRow, migrateLayerFromSketchDesignRows } from './designRows.js';
+import { createDesignRow, migrateLayerFromSketchDesignRows } from './design-rows.js';
 
 test('migrateLayerFromSketchDesignRows copies sketch design rows onto layer 0', () => {
   const draft = buildSketchDraft('triangleField');

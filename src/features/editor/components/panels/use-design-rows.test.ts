@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildSketchDraft, createDesignRow, resolveLayerParams } from '@shared/sketch';
-import { applyLayerGroupOverride } from '@shared/sketch/layerOverrides.js';
-import { ensureLayerGroupOverride } from './useLayerGroupParamsPrefix.js';
+import { applyLayerGroupOverride } from '@shared/sketch/layer-overrides.js';
+import { ensureLayerGroupOverride } from './use-layer-group-params-prefix.js';
 
 test('multi-layer layout edits use per-layer design rows after ensure override', () => {
   const draft = buildSketchDraft('triangleField');

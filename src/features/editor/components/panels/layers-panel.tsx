@@ -12,9 +12,9 @@ import {
 import type { SketchDraft } from '@shared/sketch';
 import { Button } from '@/components/ui/button';
 import { DesignVariantFieldGroup, DesignVariantRow } from '@/components/sidebar';
-import { INSPECTOR_ROW_H, inspectorRowInputClass } from '@/components/sidebar/inspectorRowSurface';
+import { INSPECTOR_ROW_H, inspectorRowInputClass } from '@/components/sidebar/inspector-row-surface';
 import { cn } from '@/lib/utils';
-import { InspectorPanel } from './InspectorPanel';
+import { InspectorPanel } from './inspector-panel';
 
 export function LayersPanel() {
   const { control, watch, getValues, reset } = useFormContext<SketchDraft>();

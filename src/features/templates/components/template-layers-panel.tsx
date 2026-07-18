@@ -11,7 +11,7 @@ import {
   ListDesignPanel,
   ListDesignPanelAddButton
 } from '@/components/sidebar';
-import { INSPECTOR_ROW_H, inspectorRowInputClass } from '@/components/sidebar/inspectorRowSurface';
+import { INSPECTOR_ROW_H, inspectorRowInputClass } from '@/components/sidebar/inspector-row-surface';
 import { cn } from '@/lib/utils';
 
 interface TemplateLayersPanelProps {

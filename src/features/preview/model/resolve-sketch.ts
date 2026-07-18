@@ -1,6 +1,6 @@
 import { mergeSketchParams } from '@shared/sketch';
 import type { ScriptTriangleSpec, SketchDocument, SketchType } from '@shared/sketch';
-import { evaluateSketchScript } from '../runtime/evaluateSketchScript';
+import { evaluateSketchScript } from '../runtime/evaluate-sketch-script';
 
 export interface ResolvedSketch {
   sketch: SketchDocument;

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import type { SidebarSelectOption } from '../fields/SidebarSelectField';
-import { SidebarSelectField } from '../fields/SidebarSelectField';
-import { SidebarPanel, SidebarPanelPopover } from '../shell/SidebarPanel';
+import type { SidebarSelectOption } from '../fields/sidebar-select-field';
+import { SidebarSelectField } from '../fields/sidebar-select-field';
+import { SidebarPanel, SidebarPanelPopover } from '../shell/sidebar-panel';
 
 export interface FormatBasisDesignPanelProps<F extends string, B extends string> {
   title: string;

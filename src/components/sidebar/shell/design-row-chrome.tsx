@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { cloneElement, isValidElement } from 'react';
-import { DesignRowPopover } from '../fields/DesignRowFields';
-import { DesignVariantFieldGroup, DesignVariantRow } from './DesignVariantRow';
+import { DesignRowPopover } from '../fields/design-row-fields';
+import { DesignVariantFieldGroup, DesignVariantRow } from './design-variant-row';
 
 export interface DesignRowChromeContext {
   rowCount: number;

@@ -11,9 +11,9 @@ import {
   PopoverContent,
   PopoverTrigger
 } from '@/components/ui/popover';
-import { importPromptLibraryItemToSketch } from '@features/generation/api/generationClient';
-import { usePromptLibrary } from '@features/generation/hooks/useGeneration';
-import { buildLayerSourceImageUpload } from '@features/sketches/lib/prepareSketchImageUpload';
+import { importPromptLibraryItemToSketch } from '@features/generation/api/generation-client';
+import { usePromptLibrary } from '@features/generation/hooks/use-generation';
+import { buildLayerSourceImageUpload } from '@features/sketches/lib/prepare-sketch-image-upload';
 
 interface StarredPromptImportPopoverProps {
   sketchId: string | undefined;

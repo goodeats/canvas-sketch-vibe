@@ -1,7 +1,7 @@
 import { Controller, useFormContext } from 'react-hook-form';
 import type { SketchDraft } from '@shared/sketch';
 import { RotationListField } from '@/components/sidebar';
-import type { ParamsPath } from './useParamBinding';
+import type { ParamsPath } from './use-param-binding';
 
 export function RotateEntriesEditor({
   compact = false,

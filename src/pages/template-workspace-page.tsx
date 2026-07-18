@@ -8,13 +8,13 @@ import {
   normalizeTemplateDocument,
   type TemplateDocument
 } from '@shared/templates';
-import { WorkspaceModeSelect } from '@/components/layout/WorkspaceModeToggle';
+import { WorkspaceModeSelect } from '@/components/layout/workspace-mode-toggle';
 import { SketchSidebarPanel } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-sidebar-panel';
 import { SketchWorkspaceShell } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-workspace-shell';
-import { TemplateDocumentPanel } from '@features/templates/components/TemplateDocumentPanel';
-import { TemplateExamplesSidebar } from '@features/templates/components/TemplateExamplesSidebar';
-import { TemplateJsonPanel } from '@features/templates/components/TemplateJsonPanel';
-import { TemplatePreviewCanvas } from '@features/templates/components/TemplatePreviewCanvas';
+import { TemplateDocumentPanel } from '@features/templates/components/template-document-panel';
+import { TemplateExamplesSidebar } from '@features/templates/components/template-examples-sidebar';
+import { TemplateJsonPanel } from '@features/templates/components/template-json-panel';
+import { TemplatePreviewCanvas } from '@features/templates/components/template-preview-canvas';
 import {
   TemplateInspectorHeader,
   TemplatePreviewPanel

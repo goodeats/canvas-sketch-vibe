@@ -3,7 +3,7 @@ import { SidebarInheritToggle } from '@/components/sidebar';
 import {
   useLayerGroupOverridden,
   useToggleLayerGroupOverride
-} from './useLayerGroupParamsPrefix';
+} from './use-layer-group-params-prefix';
 
 interface LayerOverrideToggleProps {
   group: LayerParamGroup;

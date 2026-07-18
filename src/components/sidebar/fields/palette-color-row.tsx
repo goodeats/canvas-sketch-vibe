@@ -30,7 +30,7 @@ import {
 } from '@/components/ui/select';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import { inspectorRowActionClass, inspectorRowReorderClass } from '../inspectorRowSurface';
+import { inspectorRowActionClass, inspectorRowReorderClass } from '../inspector-row-surface';
 
 export const PALETTE_EDITOR_POPOVER_CLASS = 'w-auto max-w-[calc(100vw-2rem)] p-2 gap-2';
 

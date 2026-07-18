@@ -2,13 +2,13 @@ import {
   createDefaultLayerOverrides,
   deriveLayerOverrides,
   stripNonOverriddenParams
-} from './layerOverrides.js';
+} from './layer-overrides.js';
 import { resolveLayerFramePixels } from './frame.js';
-import { normalizeLayerSourceImagesOnLayer } from './sourceImages.js';
+import { normalizeLayerSourceImagesOnLayer } from './source-images.js';
 import { mergeSketchParams } from './utils.js';
 import type { LayerOverrides, SketchDocument, SketchDraft, SketchDesignRowsByGroup, SketchLayer, SketchParams, SketchType } from './types.js';
 
-export { resolveLayerParams, deriveLayerOverrides } from './layerOverrides.js';
+export { resolveLayerParams, deriveLayerOverrides } from './layer-overrides.js';
 
 /** Top-level layer fields — always per-layer, not part of params override groups. */
 export const LAYER_SCOPED_FIELDS = [

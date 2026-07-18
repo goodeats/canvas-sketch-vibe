@@ -1,1 +1,1 @@
-export { SketchEditor } from '@features/editor/components/SketchEditor';
+export { SketchEditor } from '@features/editor/components/sketch-editor';

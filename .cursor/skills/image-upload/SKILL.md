@@ -32,9 +32,9 @@ User picks file (+ in Image panel)
 | -------- | ----- | -------- |
 | `MAX_SKETCH_ASSET_MB` | 3 | `shared/sketch/assets.ts` |
 | `MAX_SKETCH_ASSET_COMPRESS_DIMENSION` | 4096 | same |
-| Allowed MIME | JPEG, PNG, WebP | `server/services/sketchAssetService.ts` |
+| Allowed MIME | JPEG, PNG, WebP | `server/services/sketch-asset-service.ts` |
 
-Client: `browser-image-compression` in `src/features/sketches/lib/prepareSketchImageUpload.ts`.
+Client: `browser-image-compression` in `src/features/sketches/lib/prepare-sketch-image-upload.ts`.
 
 - Files **≤ 3MB** pass through (filename still normalized via `buildSketchAssetFilename`).
 - Files **> 3MB** compress in-browser; failure throws before upload.
@@ -67,21 +67,21 @@ Metadata (optional, persisted in sketch JSON):
 | `uploadedAt` | ISO timestamp |
 | `mimeType` | Stored asset type |
 
-Helpers: `shared/sketch/sourceImages.ts`, `shared/sketch/sketchAssetFilename.ts`.
+Helpers: `shared/sketch/source-images.ts`, `shared/sketch/sketch-asset-filename.ts`.
 
 ## File map
 
 | Layer | Path |
 | ----- | ---- |
-| Upload prep | `src/features/sketches/lib/prepareSketchImageUpload.ts` |
-| Client API | `src/features/sketches/api/sketchClient.ts` → `uploadSketchAsset` |
-| Inspector UI | `src/features/editor/components/panels/LayerImagePanel.tsx` |
-| Image rows | `LayerSourceImageRow.tsx`, `LayerSourceImageMetadataDetails.tsx` |
-| Server route | `server/routes/sketchRoutes.ts` → `POST /api/sketches/:id/assets` |
-| Server service | `server/services/sketchAssetService.ts` |
-| Disk I/O | `server/repositories/fileSketchAssetRepository.ts` |
+| Upload prep | `src/features/sketches/lib/prepare-sketch-image-upload.ts` |
+| Client API | `src/features/sketches/api/sketch-client.ts` → `uploadSketchAsset` |
+| Inspector UI | `src/features/editor/components/panels/layer-image-panel.tsx` |
+| Image rows | `layer-source-image-row.tsx`, `layer-source-image-metadata-details.tsx` |
+| Server route | `server/routes/sketch-routes.ts` → `POST /api/sketches/:id/assets` |
+| Server service | `server/services/sketch-asset-service.ts` |
+| Disk I/O | `server/repositories/file-sketch-asset-repository.ts` |
 | URL helper | `shared/sketch/assets.ts` → `sketchAssetUrl` |
-| Sampling | `src/features/preview/runtime/layerImageSample.ts` |
+| Sampling | `src/features/preview/runtime/layer-image-sample.ts` |
 | Save guard | `shared/sketch/validation.ts` → `validatePixelSamplingLayers` |
 | Schemas | `shared/sketch/schemas.ts` (`layerSourceImageSchema`) |
 
@@ -105,7 +105,7 @@ When touching upload or layer images:
 - [ ] prepareSketchImageForUpload preserves filename + metadata
 - [ ] Server MAX_SKETCH_ASSET_* matches shared/sketch/assets.ts
 - [ ] validatePixelSamplingLayers uses layerHasVisibleSourceImages
-- [ ] Preview composite order matches inspector order (layerImageSample.ts)
+- [ ] Preview composite order matches inspector order (layer-image-sample.ts)
 - [ ] npm run typecheck
 - [ ] npm run test:unit (sourceImages, sketchAssetFilename, imageSamplingAcceptance)
 - [ ] Manual: save sketch → upload large file → reorder/hide → save → reload
@@ -116,11 +116,11 @@ When touching upload or layer images:
 
 | Change | Also update |
 | ------ | ----------- |
-| Upload limits / compression | `shared/sketch/assets.ts`, `prepareSketchImageUpload.ts`, user-facing toast copy |
-| New layer image field | `types.ts`, `schemas.ts`, `sourceImages.ts`, `LayerSourceImageRow` gear popover |
-| Asset API shape | `sketchClient.ts`, `sketchAssetService.ts`, `docs/plans/image-sampling-roadmap.md` API section |
+| Upload limits / compression | `shared/sketch/assets.ts`, `prepare-sketch-image-upload.ts`, user-facing toast copy |
+| New layer image field | `types.ts`, `schemas.ts`, `source-images.ts`, `LayerSourceImageRow` gear popover |
+| Asset API shape | `sketch-client.ts`, `sketch-asset-service.ts`, `docs/plans/image-sampling-roadmap.md` API section |
 | New example behavior | `sketches/examples/`, roadmap living-example table |
-| Sampling coupling | `.cursor/skills/add-sketch-type/SKILL.md` mosaic section, `layerImageSample.ts` |
+| Sampling coupling | `.cursor/skills/add-sketch-type/SKILL.md` mosaic section, `layer-image-sample.ts` |
 
 ## Related docs & skills
 

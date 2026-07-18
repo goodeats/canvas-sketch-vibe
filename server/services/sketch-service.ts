@@ -14,7 +14,7 @@ import type {
   SketchListItem
 } from '../../shared/sketch.js';
 import { NotFoundError, ValidationError } from '../errors.js';
-import { fileSketchRepository } from '../repositories/fileSketchRepository.js';
+import { fileSketchRepository } from '../repositories/file-sketch-repository.js';
 
 async function getUniqueSketchId(name: string, excludeId?: string): Promise<string> {
   const baseId = normalizeSketchId(name) || 'untitled-sketch';

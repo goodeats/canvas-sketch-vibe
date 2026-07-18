@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { getTemplateExampleById, normalizeTemplateDocument, type TemplateDocument } from '@shared/templates';
 import { SidebarPanelStack } from '@/components/sidebar';
 import { panelStackDecorator } from '@/components/sidebar/stories/decorators';
-import { TemplateDocumentPanel } from './TemplateDocumentPanel';
+import { TemplateDocumentPanel } from './template-document-panel';
 
 const triangleOnSquare = getTemplateExampleById('triangle-on-square');
 

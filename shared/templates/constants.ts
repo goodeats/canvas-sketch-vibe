@@ -1,7 +1,7 @@
 import {
   buildCircumcirclePolygonDocument,
   buildCircumcirclePolygonShape
-} from './circumcirclePolygon.js';
+} from './circumcircle-polygon.js';
 import { createTemplateLayer } from './layers.js';
 import {
   buildDiamondSquareDrawSteps,

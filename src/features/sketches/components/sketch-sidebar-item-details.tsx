@@ -14,7 +14,7 @@ import {
   formatSketchUpdatedAt,
   getSketchEditorLabel,
   getSketchListDescription
-} from '../utils/sketchListDisplay';
+} from '../utils/sketch-list-display';
 
 interface SketchSidebarItemDetailsProps {
   sketch: SketchListItem;

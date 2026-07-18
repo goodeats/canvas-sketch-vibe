@@ -1,12 +1,12 @@
 import { useMemo, type ReactNode } from 'react';
 import type { SketchListItem } from '@shared/sketch';
 import { isExampleSketch, sortSketchesByUpdatedAt } from '@shared/sketch';
-import { TabbedSidebar, TabbedSidebarPanel } from '@/components/layout/TabbedSidebar';
+import { TabbedSidebar, TabbedSidebarPanel } from '@/components/layout/tabbed-sidebar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { SidebarMenu } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { SketchSidebarItem } from './SketchSidebarItem';
+import { SketchSidebarItem } from './sketch-sidebar-item';
 
 interface SketchSidebarProps {
   sketches: SketchListItem[];

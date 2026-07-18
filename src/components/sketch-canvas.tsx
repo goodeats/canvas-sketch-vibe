@@ -1,1 +1,1 @@
-export { SketchCanvas } from '@features/preview/components/SketchCanvas';
+export { SketchCanvas } from '@features/preview/components/sketch-canvas';

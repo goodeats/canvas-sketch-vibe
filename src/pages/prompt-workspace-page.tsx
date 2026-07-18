@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { DEFAULT_IMAGE_GENERATION_MODEL_ID } from '@shared/generation';
-import { WorkspaceModeSelect } from '@/components/layout/WorkspaceModeToggle';
+import { WorkspaceModeSelect } from '@/components/layout/workspace-mode-toggle';
 import {
   PromptInspectorHeader,
   PromptPreviewPanel
@@ -10,14 +10,14 @@ import {
 import { SketchSidebarPanel } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-sidebar-panel';
 import { SketchWorkspaceShell } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-workspace-shell';
 import type { PromptGenerateStatus } from '@/registry/radix-nova/blocks/sketch-workspace/components/prompt-generate-cluster';
-import { PromptGenerationPanel } from '@features/generation/components/PromptGenerationPanel';
+import { PromptGenerationPanel } from '@features/generation/components/prompt-generation-panel';
 import {
   PromptLibraryGrid,
   PromptLibraryPreview
-} from '@features/generation/components/PromptLibraryGrid';
-import { PromptLibrarySidebar } from '@features/generation/components/PromptLibrarySidebar';
-import { PromptWorkspaceActions } from '@features/generation/components/PromptWorkspaceActions';
-import { RenamePromptDialog } from '@features/generation/components/RenamePromptDialog';
+} from '@features/generation/components/prompt-library-grid';
+import { PromptLibrarySidebar } from '@features/generation/components/prompt-library-sidebar';
+import { PromptWorkspaceActions } from '@features/generation/components/prompt-workspace-actions';
+import { RenamePromptDialog } from '@features/generation/components/rename-prompt-dialog';
 import {
   useDeletePromptLibraryItem,
   useGenerateImage,
@@ -25,7 +25,7 @@ import {
   useGenerationCredits,
   usePromptLibrary,
   useUpdatePromptLibraryItem
-} from '@features/generation/hooks/useGeneration';
+} from '@features/generation/hooks/use-generation';
 
 export function PromptWorkspacePage() {
   const navigate = useNavigate();

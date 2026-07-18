@@ -1,13 +1,13 @@
 import { placementModes, sketchTypes } from './constants.js';
 import { getDefaultSketchParams } from './defaults.js';
-import { isFillBasis } from './fillColor.js';
+import { isFillBasis } from './fill-color.js';
 import { isLineBasis, isLineFormat } from './line.js';
 import { isLayoutStyle } from './layout.js';
 import { isRotateBasis, normalizeRotationEntry } from './rotate.js';
 import { isSizeBasis, isSizeFormat } from './size.js';
-import { isStrokeBasis } from './strokeColor.js';
+import { isStrokeBasis } from './stroke-color.js';
 import { normalizePalette } from './palette.js';
-import { resolveTemplateExampleId } from './templateSelection.js';
+import { resolveTemplateExampleId } from './template-selection.js';
 import type { PlacementMode, SketchEditorMode, SketchParams, SketchType } from './types.js';
 
 export function mergeSketchParams(type: SketchType, incoming?: Partial<SketchParams>): SketchParams {

@@ -11,8 +11,8 @@ import {
   fetchPromptLibrary,
   generateImage,
   updatePromptLibraryItem
-} from '../api/generationClient';
-import { generationQueryKeys } from '../api/queryKeys';
+} from '../api/generation-client';
+import { generationQueryKeys } from '../api/query-keys';
 
 export function useGenerationCatalog() {
   return useQuery({

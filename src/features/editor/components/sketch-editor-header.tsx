@@ -1,9 +1,9 @@
 import { useFormContext } from 'react-hook-form';
 import type { SketchDraft, SketchListItem } from '@shared/sketch';
 import { Badge } from '@/components/ui/badge';
-import { useResolvedActiveLayerParams } from './panels/useLayerGroupParamsPrefix';
-import { SketchMetadataPopover } from './SketchMetadataPopover';
-import { formatSketchSceneSummary } from './sketchSceneSummary';
+import { useResolvedActiveLayerParams } from './panels/use-layer-group-params-prefix';
+import { SketchMetadataPopover } from './sketch-metadata-popover';
+import { formatSketchSceneSummary } from './sketch-scene-summary';
 
 interface SketchEditorHeaderProps {
   displayName: string;

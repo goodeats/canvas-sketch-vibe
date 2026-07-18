@@ -1,5 +1,5 @@
 import type { ImageGenerationProviderId } from '../../../shared/generation/index.js';
-import { huggingFaceImageGenerationProvider } from './huggingfaceProvider.js';
+import { huggingFaceImageGenerationProvider } from './huggingface-provider.js';
 import type { ImageGenerationProvider } from './types.js';
 
 const providers: Record<ImageGenerationProviderId, ImageGenerationProvider> = {

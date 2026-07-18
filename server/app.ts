@@ -1,8 +1,8 @@
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { sketchRoutes } from './routes/sketchRoutes.js';
-import { generationRoutes } from './routes/generationRoutes.js';
+import { sketchRoutes } from './routes/sketch-routes.js';
+import { generationRoutes } from './routes/generation-routes.js';
 
 export function createApp() {
   const app = express();

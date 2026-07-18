@@ -1,1 +1,1 @@
-export * from '@features/sketches/api/sketchClient';
+export * from '@features/sketches/api/sketch-client';

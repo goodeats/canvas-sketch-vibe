@@ -22,7 +22,7 @@ import {
 } from '@/components/ui/popover';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
-import { updateEditorMode, updateType } from '../model/draftUpdates';
+import { updateEditorMode, updateType } from '../model/draft-updates';
 
 export function SketchMetadataPopover({
   open,

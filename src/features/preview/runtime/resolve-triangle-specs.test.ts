@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { parsePersistedSketchDocument } from '@shared/sketch';
 import type { PixelSampleBuffer } from '@shared/sketch';
-import { resolveTriangleSpecsWithSampleBuffers } from './resolveTriangleSpecs';
+import { resolveTriangleSpecsWithSampleBuffers } from './resolve-triangle-specs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const exampleMosaicPath = path.resolve(

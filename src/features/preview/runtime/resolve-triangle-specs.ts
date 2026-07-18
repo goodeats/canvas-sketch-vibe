@@ -13,13 +13,13 @@ import {
   type SketchDocument,
   type SketchParams
 } from '@shared/sketch';
-import { resolveSketch } from '../model/resolveSketch';
+import { resolveSketch } from '../model/resolve-sketch';
 import {
   applyPixelColorsToTriangle,
   layerNeedsPixelSampling,
   loadSampleBuffersForSketch
-} from './layerImageSample';
-import { buildGeneratedTriangle, randomRange } from './triangleGeneration';
+} from './layer-image-sample';
+import { buildGeneratedTriangle, randomRange } from './triangle-generation';
 
 function buildDrawParams(
   resolvedSketch: SketchDocument,

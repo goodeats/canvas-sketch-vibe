@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { SketchListItem } from '@shared/sketch';
-import { fetchSketches } from '../api/sketchClient';
-import { sketchQueryKeys } from '../api/queryKeys';
+import { fetchSketches } from '../api/sketch-client';
+import { sketchQueryKeys } from '../api/query-keys';
 
 function getErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;

@@ -2,8 +2,8 @@ import { useRef } from 'react';
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch';
 import type { ReactZoomPanPinchRef } from 'react-zoom-pan-pinch';
 import type { SketchDocument } from '@shared/sketch';
-import { PreviewZoomControls } from './PreviewZoomControls';
-import { SketchCanvas } from './SketchCanvas';
+import { PreviewZoomControls } from './preview-zoom-controls';
+import { SketchCanvas } from './sketch-canvas';
 
 interface FocusCanvasViewProps {
   sketch: SketchDocument;

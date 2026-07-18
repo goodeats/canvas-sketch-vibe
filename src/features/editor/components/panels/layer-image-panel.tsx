@@ -26,18 +26,18 @@ import {
   PALETTE_EDITOR_POPOVER_CLASS
 } from '@/components/sidebar';
 import { Button } from '@/components/ui/button';
-import { uploadSketchAsset, deleteSketchAsset } from '@features/sketches/api/sketchClient';
+import { uploadSketchAsset, deleteSketchAsset } from '@features/sketches/api/sketch-client';
 import {
   buildLayerSourceImageUpload,
   prepareSketchImageForUpload
-} from '@features/sketches/lib/prepareSketchImageUpload';
+} from '@features/sketches/lib/prepare-sketch-image-upload';
 import { formatSketchImageBytes, resolveSketchAssetFilename } from '@shared/sketch';
-import { StarredPromptImportPopover } from '@features/generation/components/StarredPromptImportPopover';
-import { InspectorPanelPopover } from './InspectorPanel';
-import { LayerSourceImageRow } from './LayerSourceImageRow';
-import { ensureLayerGroupOverride, useLayerGroupParamsPrefix } from './useLayerGroupParamsPrefix';
-import { useLayerFieldBinding } from './useLayerFieldBinding';
-import { useParamBinding } from './useParamBinding';
+import { StarredPromptImportPopover } from '@features/generation/components/starred-prompt-import-popover';
+import { InspectorPanelPopover } from './inspector-panel';
+import { LayerSourceImageRow } from './layer-source-image-row';
+import { ensureLayerGroupOverride, useLayerGroupParamsPrefix } from './use-layer-group-params-prefix';
+import { useLayerFieldBinding } from './use-layer-field-binding';
+import { useParamBinding } from './use-param-binding';
 
 interface LayerImagePanelProps {
   persistedSketch: SketchListItem | null;

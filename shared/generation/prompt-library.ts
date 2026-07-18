@@ -1,4 +1,4 @@
-import { mimeTypeToImageExtension } from '../sketch/sketchAssetFilename.js';
+import { mimeTypeToImageExtension } from '../sketch/sketch-asset-filename.js';
 
 export interface PromptLibraryItem {
   id: string;

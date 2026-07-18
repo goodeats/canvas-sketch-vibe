@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { TemplateDocument } from '@shared/templates';
-import { executeTemplateDrawSteps } from '@features/templates/runtime/executeTemplateDraw';
+import { executeTemplateDrawSteps } from '@features/templates/runtime/execute-template-draw';
 import { cn } from '@/lib/utils';
 
 interface TemplateThumbnailProps {

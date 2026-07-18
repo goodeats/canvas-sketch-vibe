@@ -9,17 +9,17 @@ import {
   type SizeFormat,
   type StrokeBasis
 } from '@shared/sketch';
-import { SidebarInheritToggle } from '../fields/SidebarInheritToggle';
-import { BackgroundDesignPanel } from '../design-types/BackgroundDesignPanel';
-import { FillDesignPanel } from '../design-types/FillDesignPanel';
-import { FrameDesignPanel } from '../design-types/FrameDesignPanel';
-import { LayoutDesignPanel } from '../design-types/LayoutDesignPanel';
-import { LineDesignPanel } from '../design-types/LineDesignPanel';
-import { PaletteDesignPanel } from '../design-types/PaletteDesignPanel';
-import { RotateDesignPanel } from '../design-types/RotateDesignPanel';
-import { SizeDesignPanel } from '../design-types/SizeDesignPanel';
-import { StrokeDesignPanel } from '../design-types/StrokeDesignPanel';
-import { SidebarPanelStack } from '../shell/SidebarPanelStack';
+import { SidebarInheritToggle } from '../fields/sidebar-inherit-toggle';
+import { BackgroundDesignPanel } from '../design-types/background-design-panel';
+import { FillDesignPanel } from '../design-types/fill-design-panel';
+import { FrameDesignPanel } from '../design-types/frame-design-panel';
+import { LayoutDesignPanel } from '../design-types/layout-design-panel';
+import { LineDesignPanel } from '../design-types/line-design-panel';
+import { PaletteDesignPanel } from '../design-types/palette-design-panel';
+import { RotateDesignPanel } from '../design-types/rotate-design-panel';
+import { SizeDesignPanel } from '../design-types/size-design-panel';
+import { StrokeDesignPanel } from '../design-types/stroke-design-panel';
+import { SidebarPanelStack } from '../shell/sidebar-panel-stack';
 
 export interface DesignSidebarStackDemoProps {
   showLayeredBackground?: boolean;

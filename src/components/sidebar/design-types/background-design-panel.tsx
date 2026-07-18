@@ -1,7 +1,7 @@
-import { SidebarColorField } from '../fields/SidebarColorField';
-import { SidebarNumberField } from '../fields/SidebarNumberField';
-import { SidebarPanelRow } from '../shell/SidebarPanelBody';
-import { SidebarPanel, SidebarPanelPopover } from '../shell/SidebarPanel';
+import { SidebarColorField } from '../fields/sidebar-color-field';
+import { SidebarNumberField } from '../fields/sidebar-number-field';
+import { SidebarPanelRow } from '../shell/sidebar-panel-body';
+import { SidebarPanel, SidebarPanelPopover } from '../shell/sidebar-panel';
 
 export interface BackgroundDesignPanelProps {
   backgroundTop: string;

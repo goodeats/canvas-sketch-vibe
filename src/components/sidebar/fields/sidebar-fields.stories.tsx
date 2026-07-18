@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
-import { SidebarColorField } from '../fields/SidebarColorField';
-import { SidebarInheritToggle } from '../fields/SidebarInheritToggle';
-import { SidebarNumberField } from '../fields/SidebarNumberField';
-import { SidebarPercentField, SidebarPercentSlider } from '../fields/SidebarPercentField';
-import { SidebarSelectField } from '../fields/SidebarSelectField';
-import { SidebarPanel, SidebarPanelPopover } from '../shell/SidebarPanel';
-import { SidebarPanelRow } from '../shell/SidebarPanelBody';
+import { SidebarColorField } from '../fields/sidebar-color-field';
+import { SidebarInheritToggle } from '../fields/sidebar-inherit-toggle';
+import { SidebarNumberField } from '../fields/sidebar-number-field';
+import { SidebarPercentField, SidebarPercentSlider } from '../fields/sidebar-percent-field';
+import { SidebarSelectField } from '../fields/sidebar-select-field';
+import { SidebarPanel, SidebarPanelPopover } from '../shell/sidebar-panel';
+import { SidebarPanelRow } from '../shell/sidebar-panel-body';
 import { sidebarDecorator } from '../stories/decorators';
 
 const meta = {

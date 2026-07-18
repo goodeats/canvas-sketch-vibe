@@ -32,8 +32,8 @@ Use this when extending the app beyond the sketch workspace — especially when 
 
 ## Checklist — server (Express)
 
-1. **Service** — `server/services/{feature}Service.ts` orchestrates validation → provider/repo → response.
-2. **Routes** — `server/routes/{feature}Routes.ts`; mount in `server/app.ts` under `/api`.
+1. **Service** — `server/services/{feature}-service.ts` orchestrates validation → provider/repo → response.
+2. **Routes** — `server/routes/{feature}-routes.ts`; mount in `server/app.ts` under `/api`.
 3. **Errors** — use `ValidationError` (400), `NotFoundError` (404), `ProviderError` (502/503/504) from `server/errors.ts`.
 4. **Route handler pattern** — try/catch, `getErrorStatus` + `getErrorMessage`, JSON `{ message }` on failure.
 5. **Secrets** — read from `process.env` only on server; document in `.env.example`; load via `dotenv` in `server/index.ts`.
@@ -44,7 +44,7 @@ Use this when extending the app beyond the sketch workspace — especially when 
 ```
 server/generation/providers/
 ├── types.ts              # ImageGenerationProvider interface
-├── huggingfaceProvider.ts
+├── huggingface-provider.ts
 └── index.ts              # registry: getProvider(id), listProviders()
 ```
 
@@ -64,9 +64,9 @@ Add a vendor = new provider file + register in `index.ts` + add models to `share
 
 1. **Feature folder** — `src/features/{feature}/api/` (client functions), `hooks/` (React Query).
 2. **HTTP** — reuse `requestJson` / `parseJson` from `@features/sketches/api/http`.
-3. **Query keys** — `src/features/{feature}/api/queryKeys.ts` for cache identity.
+3. **Query keys** — `src/features/{feature}/api/query-keys.ts` for cache identity.
 4. **Page** — thin wrapper in `src/pages/`; hooks + toasts; delegate UI to a presentational component when Storybook is useful.
-5. **Route** — add to `src/app/AppRoutes.tsx` (HashRouter — paths are `#/your-path`).
+5. **Route** — add to `src/app/app-routes.tsx` (HashRouter — paths are `#/your-path`).
 6. **Discoverability** — link from sidebar or relevant panel if users need to find the page.
 
 ## Checklist — Storybook (recommended for pages)
@@ -98,7 +98,7 @@ Add a vendor = new provider file + register in `index.ts` + add models to `share
 - Calling external APIs directly from the browser (exposes keys, CORS pain).
 - Vendor-specific request/response shapes leaking into client components.
 - Monolithic page component with no extractable view (hard to Storybook).
-- Forgetting to mount routes in `server/app.ts` or `AppRoutes.tsx`.
+- Forgetting to mount routes in `server/app.ts` or `app-routes.tsx`.
 - Committing wiring in a separate pass from feature code — ship route + mount + env in same PR when possible.
 
 ## File map (generation reference)
@@ -106,11 +106,11 @@ Add a vendor = new provider file + register in `index.ts` + add models to `share
 | Layer | Path |
 |-------|------|
 | Shared types/schemas | `shared/generation/` |
-| Provider | `server/generation/providers/huggingfaceProvider.ts` |
-| Service | `server/services/imageGenerationService.ts` |
-| Routes | `server/routes/generationRoutes.ts` |
-| Client API | `src/features/generation/api/generationClient.ts` |
-| Hooks | `src/features/generation/hooks/useGeneration.ts` |
-| View + stories | `src/features/generation/components/ImageGenerationView.tsx` |
-| Page | `src/pages/ImageGenerationPage.tsx` |
-| Route | `src/app/AppRoutes.tsx` → `/generate` |
+| Provider | `server/generation/providers/huggingface-provider.ts` |
+| Service | `server/services/image-generation-service.ts` |
+| Routes | `server/routes/generation-routes.ts` |
+| Client API | `src/features/generation/api/generation-client.ts` |
+| Hooks | `src/features/generation/hooks/use-generation.ts` |
+| View + stories | `src/features/generation/components/image-generation-view.tsx` |
+| Page | `src/pages/image-generation-page.tsx` |
+| Route | `src/app/app-routes.tsx` → `/generate` |

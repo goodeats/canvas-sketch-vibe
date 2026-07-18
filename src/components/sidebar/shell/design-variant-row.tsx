@@ -9,7 +9,7 @@ import {
   inspectorRowDividerClass,
   inspectorRowPillClass,
   inspectorRowReorderClass
-} from '../inspectorRowSurface';
+} from '../inspector-row-surface';
 import { cn } from '@/lib/utils';
 
 export interface DesignVariantRowReorderProps {

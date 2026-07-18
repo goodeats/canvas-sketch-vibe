@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import type { FillBasis } from '@shared/sketch';
 import { visibleFillFields } from '@shared/sketch';
-import { SidebarColorField } from '../fields/SidebarColorField';
-import { SidebarNumberField } from '../fields/SidebarNumberField';
-import { BasisDesignPanel, BasisSelectInline } from './BasisDesignPanel';
-import { FILL_BASIS_OPTIONS } from './basisOptions';
+import { SidebarColorField } from '../fields/sidebar-color-field';
+import { SidebarNumberField } from '../fields/sidebar-number-field';
+import { BasisDesignPanel, BasisSelectInline } from './basis-design-panel';
+import { FILL_BASIS_OPTIONS } from './basis-options';
 
 export interface FillDesignPanelProps {
   fillBasis: FillBasis;

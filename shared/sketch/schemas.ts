@@ -10,7 +10,7 @@ import {
 } from './frame.js';
 import { normalizeSketchLayers } from './layers.js';
 import { normalizePalette } from './palette.js';
-import { resolveTemplateExampleId } from './templateSelection.js';
+import { resolveTemplateExampleId } from './template-selection.js';
 import { mergeSketchParams, normalizeSketchId } from './utils.js';
 import type {
   CompassDirection,

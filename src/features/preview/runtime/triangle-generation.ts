@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { FramePixels, RandomFn, ScriptTriangleSpec, SketchParams } from '@shared/sketch';
-import { resolveTemplateDocumentForSketch } from '@shared/sketch/templateSelection';
-import { createTemplateGeometry } from './templateGeometry';
+import { resolveTemplateDocumentForSketch } from '@shared/sketch/template-selection';
+import { createTemplateGeometry } from './template-geometry';
 import {
   getEquilateralCircumradius,
   getEquilateralTriangleVertices,

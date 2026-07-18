@@ -1,4 +1,4 @@
-import { paperSizePresets, type PaperSizeUnit } from './paperSizes.js';
+import { paperSizePresets, type PaperSizeUnit } from './paper-sizes.js';
 
 export type ExportUnit = 'px' | PaperSizeUnit;
 export type ExportDimensionMode = 'frame' | 'preset' | 'custom';

@@ -2,9 +2,9 @@ import { useMemo, useRef } from 'react';
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch';
 import type { ReactZoomPanPinchRef } from 'react-zoom-pan-pinch';
 import type { SketchListItem } from '@shared/sketch';
-import { PreviewZoomControls } from './PreviewZoomControls';
-import { SketchBoardTile } from './SketchBoardTile';
-import { resolveBoardGridColumns } from '../utils/boardLayout';
+import { PreviewZoomControls } from './preview-zoom-controls';
+import { SketchBoardTile } from './sketch-board-tile';
+import { resolveBoardGridColumns } from '../utils/board-layout';
 
 const BOARD_TILE_WIDTH_PX = 160;
 const BOARD_GRID_GAP_PX = 24;

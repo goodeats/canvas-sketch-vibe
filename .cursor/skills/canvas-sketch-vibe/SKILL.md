@@ -48,15 +48,22 @@ Deep dive: [architecture.md](architecture.md). API details: [api.md](api.md).
 
 1. User edits draft in inspector → `SketchDocument` in React state.
 2. Preview calls `resolveSketch()` → merges script results when `editorMode === 'script'`.
-3. `mountSketch()` in `triangleScene.ts` builds Three.js meshes from params or explicit `triangles[]`.
+3. `mountSketch()` in `triangle-scene.ts` builds Three.js meshes from params or explicit `triangles[]` (`src/features/preview/runtime/triangle-scene.ts`).
 4. Save → `PUT /api/sketches/:id` → `sketchStore` writes `sketches/{id}.json`.
+
+## File naming
+
+- **Filenames** under `src/`, `shared/`, and `server/` are **kebab-case** (`triangle-scene.ts`, `sketch-editor.tsx`).
+- **Exports** stay PascalCase / camelCase (`SketchEditor`, `useSketchDraft`).
+- Enforced for agents via `.cursor/rules/file-naming.mdc` (`alwaysApply`).
+- Do not rename JSON keys, sketch field names, or `reference/` trees to match.
 
 ## shadcn / UI conventions
 
 - Style: **radix-nova** (`components.json`). Add primitives via shadcn CLI, not hand-rolled copies.
 - Import paths: `@/components/ui/*`, `@/lib/utils`, `@/hooks/*`.
 - Workspace-specific UI lives in `src/registry/radix-nova/blocks/sketch-workspace/components/`.
-- Page composition: `SketchWorkspacePage` wires hooks + registry blocks; keep business logic in `src/features/`.
+- Page composition: `SketchWorkspacePage` (`sketch-workspace-page.tsx`) wires hooks + registry blocks; keep business logic in `src/features/`.
 - Prefer existing primitives (`Button`, `Dialog`, `Card`, `RadioGroup`, `Sidebar`) before new patterns.
 - After adding a UI primitive: run `npm run typecheck`, verify in dev, update `docs/user-guide.md` if user-facing.
 
@@ -68,13 +75,13 @@ The signature aesthetic: **sample colors from a source image, place equilateral 
 |----------|--------|
 | **Parametric pixel sampling (`imageTriangleMosaic`)** | **Shipped** — layer `sourceImages[]`, inspector Image panel, compression, `buildColorGrid`, examples in `sketches/examples/` |
 | **Three.js (current default preview)** | Depth, fog, motion for abstract scatter types; mosaic uses same pipeline with flat colors from sampling |
-| **2D export (`canvas2dExport`)** | PNG export path exists; Phase 7 verifies color parity with Focus preview |
+| **2D export (`canvas2d-export.ts`)** | PNG export path exists; Phase 7 verifies color parity with Focus preview |
 
 Implementation map:
-- Shared: `shared/sketch/imageSample.ts`, `imageFit.ts`, `frame.ts`, `fillColor`/`strokeColor` `pixel` basis
-- Runtime: `src/features/preview/runtime/layerImageSample.ts`, `resolveTriangleSpecs.ts`
+- Shared: `shared/sketch/image-sample.ts`, `image-fit.ts`, `frame.ts`, `fillColor`/`strokeColor` `pixel` basis
+- Runtime: `src/features/preview/runtime/layer-image-sample.ts`, `resolve-triangle-specs.ts`
 - Assets: `server/` upload routes, `sketches/assets/{sketchId}/`
-- Inspector: `LayerImagePanel.tsx` (Phase 5)
+- Inspector: `layer-image-panel.tsx` (Phase 5)
 - Upload/compression/multi-image: `.cursor/skills/image-upload/SKILL.md`
 
 Roadmap: `docs/plans/image-sampling-roadmap.md` (Phases 0–7 complete). Upload backlog: `.cursor/skills/image-upload/roadmap.md`.
@@ -113,7 +120,7 @@ When editing `shared/sketch/defaults.ts` for **triangleField** or **`buildSketch
 
 1. Apply the code change
 2. **`npm run sync:default-new-sketch`** and commit `sketches/examples/default-new-sketch.json`
-3. **`npm run test:unit`** — `defaultNewSketch.test.ts` prints the sync command if the golden file is stale
+3. **`npm run test:unit`** — `default-new-sketch.test.ts` prints the sync command if the golden file is stale
 
 Reference file: `sketches/examples/default-new-sketch.json` (not `triangle-field-v1` / `v2`).
 

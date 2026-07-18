@@ -1,0 +1,36 @@
+---
+description: Kebab-case filenames for src, shared, and server modules
+alwaysApply: true
+---
+
+# File naming (kebab-case)
+
+All new and renamed modules under `src/`, `shared/`, and `server/` use **kebab-case** filenames.
+
+## Rules
+
+- Filenames: `sketch-editor.tsx`, `use-sketch-draft.ts`, `triangle-scene.ts`
+- Exported symbols stay conventional TypeScript/React: `SketchEditor`, `useSketchDraft`, `mountSketch`
+- Colocated tests/stories: `sketch-editor.test.ts`, `sketch-editor.stories.tsx`
+- Path aliases follow the file: `@features/editor/components/sketch-editor`
+- Do **not** rename symbols, JSON field keys, or CSS/HTML ids to match the filename
+- Leave `reference/` alone (upstream / vendored trees)
+- shadcn/`src/components/ui/*` already kebab — keep that pattern
+
+## Examples
+
+```text
+✅ src/features/preview/runtime/triangle-scene.ts
+✅ shared/sketch/source-images.ts
+✅ server/routes/sketch-routes.ts
+
+❌ src/features/preview/runtime/triangleScene.ts
+❌ shared/sketch/sourceImages.ts
+❌ SketchEditor.tsx  (use sketch-editor.tsx; export may still be SketchEditor)
+```
+
+## When adding files
+
+1. Create the file with a kebab-case name.
+2. Update imports to the kebab path (`@/`, `@features/`, `@shared/`, relative).
+3. Run `npm run typecheck`.

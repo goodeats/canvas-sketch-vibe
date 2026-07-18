@@ -18,9 +18,9 @@ import {
   SidebarNumberField,
   SidebarPanelStack
 } from '@/components/sidebar';
-import { TemplateFieldListPanel } from './TemplateFieldListPanel';
-import { TemplateLayersPanel } from './TemplateLayersPanel';
-import { TemplateStepsPanel } from './TemplateStepsPanel';
+import { TemplateFieldListPanel } from './template-field-list-panel';
+import { TemplateLayersPanel } from './template-layers-panel';
+import { TemplateStepsPanel } from './template-steps-panel';
 
 interface TemplateDocumentPanelProps {
   document: TemplateDocument;

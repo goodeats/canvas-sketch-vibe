@@ -8,7 +8,7 @@ import {
   visibleRotateFields,
   visibleSizeFields,
   visibleStrokeFields
-} from './designFieldVisibility.js';
+} from './design-field-visibility.js';
 
 describe('designFieldVisibility', () => {
   it('resolves fill field visibility from basis', () => {

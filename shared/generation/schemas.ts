@@ -11,7 +11,7 @@ import type {
   GenerateImageResponse,
   ImageGenerationCatalogResponse
 } from './types.js';
-import type { PromptLibraryItem, PromptLibraryListResponse, UpdatePromptLibraryItemInput } from './promptLibrary.js';
+import type { PromptLibraryItem, PromptLibraryListResponse, UpdatePromptLibraryItemInput } from './prompt-library.js';
 
 const modelIdValues = IMAGE_GENERATION_MODELS.map((model) => model.id) as [string, ...string[]];
 const providerIdValues = Object.keys(IMAGE_GENERATION_PROVIDERS) as [

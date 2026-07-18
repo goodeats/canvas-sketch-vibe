@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { resolvePrimaryPaletteColor, resolveSketchColorForMaterial, sketchTypes } from '@shared/sketch';
 import type { SketchDocument, ScriptTriangleSpec } from '@shared/sketch';
-import { resolveSketch } from '../model/resolveSketch';
+import { resolveSketch } from '../model/resolve-sketch';
 import {
   createStrokeTriangleGeometry,
   createTriangleGeometryForTemplate,
   resolveTriangleSize
-} from './triangleGeneration';
-import { resolveTriangleSpecs } from './resolveTriangleSpecs';
+} from './triangle-generation';
+import { resolveTriangleSpecs } from './resolve-triangle-specs';
 
 type Cleanup = () => void;
 

@@ -1,6 +1,6 @@
-import { getTemplateDrawRadius } from './drawRadius.js';
+import { getTemplateDrawRadius } from './draw-radius.js';
 import type { TemplateDrawStep, TemplateLayerDrawParams } from './types.js';
-import type { TemplatePathPoint } from './pathPoint.js';
+import type { TemplatePathPoint } from './path-point.js';
 
 interface PolarMatrix {
   a: number;

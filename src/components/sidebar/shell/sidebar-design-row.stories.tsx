@@ -2,12 +2,12 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
 import { CopyIcon, Trash2Icon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { SidebarNumberField } from '../fields/SidebarNumberField';
-import { SidebarPanelPopover } from '../shell/SidebarPanel';
-import { SidebarPanelStack } from '../shell/SidebarPanelStack';
-import { ListDesignPanel, ListDesignPanelAddButton, SidebarDesignRow } from '../shell/SidebarDesignRow';
-import { BasisSelectInline } from '../design-types/BasisDesignPanel';
-import { FILL_BASIS_OPTIONS } from '../design-types/basisOptions';
+import { SidebarNumberField } from '../fields/sidebar-number-field';
+import { SidebarPanelPopover } from '../shell/sidebar-panel';
+import { SidebarPanelStack } from '../shell/sidebar-panel-stack';
+import { ListDesignPanel, ListDesignPanelAddButton, SidebarDesignRow } from '../shell/sidebar-design-row';
+import { BasisSelectInline } from '../design-types/basis-design-panel';
+import { FILL_BASIS_OPTIONS } from '../design-types/basis-options';
 import type { FillBasis } from '@shared/sketch';
 import { panelStackDecorator } from '../stories/decorators';
 

@@ -5,7 +5,7 @@ import {
   dedupeSketchAssetFilename,
   formatSketchImageBytes,
   sanitizeSketchAssetBasename
-} from './sketchAssetFilename.js';
+} from './sketch-asset-filename.js';
 
 describe('sketchAssetFilename', () => {
   it('buildSketchAssetFilename replaces blob and normalizes extension', () => {
