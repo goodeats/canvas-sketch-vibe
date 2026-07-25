@@ -14,7 +14,7 @@ src/features/
 └── sketches/        # List, draft state, CRUD hooks, HTTP client
 ```
 
-Pages outside the workspace shell live in `src/pages/` and register routes in `src/app/app-routes.tsx`.
+Pages live in `src/pages/`. Client routing uses `createBrowserRouter` + `RouterProvider` in `src/app/app-routes.tsx`, with a root layout `Outlet`, Epic-style splat 404 (`src/routes/$.tsx`), and thin Epic-ish route modules under `src/routes/` that currently re-export pages (stepping stone toward fuller route modules). URLs are real paths (`/sketches/:sketchId`), not hash routes.
 
 ## Sketch document model
 

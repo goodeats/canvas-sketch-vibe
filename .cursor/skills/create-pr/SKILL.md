@@ -82,7 +82,7 @@ Return the PR URL to the user.
 |--------------|----------------------|
 | `shared/sketch/` or schemas | `npm run typecheck`; load a sketch JSON |
 | Preview / `triangleScene` | Focus + Board preview, export if changed |
-| New route (`#/…`) | Navigate hash route, sidebar + form |
+| New route (`/…`) | Navigate path route, sidebar + form |
 | `server/` or `src/features/sketches/api/` | API call with dev server running |
 | Templates / `shared/templates/` | `/templates` example + sketch inspector pick |
 

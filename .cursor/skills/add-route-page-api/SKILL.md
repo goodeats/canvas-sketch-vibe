@@ -10,7 +10,7 @@ description: >-
 
 Use this when extending the app beyond the sketch workspace — especially when calling an **external service** (Hugging Face, Replicate, etc.) from the server.
 
-**Canonical example:** image generation (`#/generate`, `POST /api/generation/images`, Hugging Face provider).
+**Canonical example:** image generation (`/prompts`, legacy `/generate` redirect, `POST /api/generation/images`, Hugging Face provider).
 
 ## Decision guide
 
@@ -66,7 +66,7 @@ Add a vendor = new provider file + register in `index.ts` + add models to `share
 2. **HTTP** — reuse `requestJson` / `parseJson` from `@features/sketches/api/http`.
 3. **Query keys** — `src/features/{feature}/api/query-keys.ts` for cache identity.
 4. **Page** — thin wrapper in `src/pages/`; hooks + toasts; delegate UI to a presentational component when Storybook is useful.
-5. **Route** — add to `src/app/app-routes.tsx` (HashRouter — paths are `#/your-path`).
+5. **Route** — add a thin Epic-ish module under `src/routes/` (re-export the page for now) and register it in `src/app/app-routes.tsx` (`createBrowserRouter` — real paths like `/your-path`, not hash).
 6. **Discoverability** — link from sidebar or relevant panel if users need to find the page.
 
 ## Checklist — Storybook (recommended for pages)
@@ -112,5 +112,6 @@ Add a vendor = new provider file + register in `index.ts` + add models to `share
 | Client API | `src/features/generation/api/generation-client.ts` |
 | Hooks | `src/features/generation/hooks/use-generation.ts` |
 | View + stories | `src/features/generation/components/image-generation-view.tsx` |
-| Page | `src/pages/image-generation-page.tsx` |
-| Route | `src/app/app-routes.tsx` → `/generate` |
+| Page | `src/pages/prompt-workspace-page.tsx` |
+| Route module | `src/routes/prompts._index.tsx` / `prompts.$promptId.tsx` |
+| Router config | `src/app/app-routes.tsx` → `/prompts` (legacy `/generate` redirects) |

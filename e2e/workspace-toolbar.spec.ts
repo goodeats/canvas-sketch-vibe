@@ -10,7 +10,7 @@ test.describe('Unified workspace toolbar', () => {
     await page.addInitScript(() => {
       window.localStorage.setItem('canvas-sketch-vibe:workspace-subtitle-seen', '1');
     });
-    await page.goto('/#/sketches/example-image-mosaic');
+    await page.goto('/sketches/example-image-mosaic');
     await page.getByRole('tab', { name: 'Focus' }).waitFor({ state: 'visible' });
   });
 

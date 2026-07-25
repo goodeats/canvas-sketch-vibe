@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test.describe('Preview Focus / Board', () => {
   test('Focus canvas pixels match after Board tab round-trip (scripted sketch)', async ({ page }) => {
-    await page.goto('/#/sketches/scripted-starburst');
+    await page.goto('/sketches/scripted-starburst');
     await page.getByRole('tab', { name: 'Focus' }).waitFor({ state: 'visible' });
     await page.waitForFunction(() => {
       const canvas = document.querySelector('canvas');

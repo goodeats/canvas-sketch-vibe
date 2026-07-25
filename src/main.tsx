@@ -1,7 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { HashRouter } from 'react-router-dom';
 import App from './app';
 import { ThemeProvider } from '@/components/theme-provider';
 import { Toaster } from '@/components/ui/sonner';
@@ -15,10 +14,8 @@ ReactDOM.createRoot(document.getElementById('app')!).render(
     <QueryClientProvider client={queryClient}>
       <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
         <TooltipProvider>
-          <HashRouter>
-            <App />
-            <Toaster richColors position="bottom-center" />
-          </HashRouter>
+          <App />
+          <Toaster richColors position="bottom-center" />
         </TooltipProvider>
       </ThemeProvider>
     </QueryClientProvider>

@@ -93,7 +93,7 @@ Helpers: `shared/sketch/source-images.ts`, `shared/sketch/sketch-asset-filename.
 | `example-image-mosaic-half-frame` | 50% layer frame |
 | `example-image-stack` | Two-image composited stack |
 
-Assets: `sketches/assets/{sketch-id}/`. Open `http://localhost:5173/#/sketches/example-image-stack`.
+Assets: `sketches/assets/{sketch-id}/`. Open `http://localhost:5173/sketches/example-image-stack`.
 
 ## Change checklist
 

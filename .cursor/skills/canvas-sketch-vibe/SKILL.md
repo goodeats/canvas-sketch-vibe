@@ -35,7 +35,8 @@ If anything fails, fix boot/type errors before feature work.
 | Shared model | `shared/sketch/` | Types, Zod schemas, constants, defaults |
 | Server | `server/` | Express CRUD → read/write JSON files |
 | Client API | `src/features/sketches/api/` | `fetchSketches`, `createSketch`, etc. |
-| Generation | `src/features/generation/` | Prompt page, HF proxy client (`#/generate`) |
+| Generation | `src/features/generation/` | Prompt page, HF proxy client (`/prompts`) |
+| Routes | `src/routes/` + `src/app/app-routes.tsx` | Epic-ish route modules, `createBrowserRouter`, root + splat error boundaries |
 | Editor | `src/features/editor/` | Form + script inspector |
 | Preview | `src/features/preview/` | Three.js scene, script eval, Focus/Board views |
 | UI shell | `src/registry/radix-nova/blocks/sketch-workspace/` | Workspace layout blocks |

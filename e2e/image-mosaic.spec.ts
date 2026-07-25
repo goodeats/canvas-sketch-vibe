@@ -13,7 +13,7 @@ async function waitForMosaicCanvas(page: import('@playwright/test').Page) {
 
 test.describe('Image mosaic example', () => {
   test('example-image-mosaic renders a stable non-empty canvas', async ({ page }) => {
-    await page.goto('/#/sketches/example-image-mosaic');
+    await page.goto('/sketches/example-image-mosaic');
     await page.getByRole('tab', { name: 'Focus' }).waitFor({ state: 'visible' });
     await waitForMosaicCanvas(page);
 

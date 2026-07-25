@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test.describe('Canvas dimensions', () => {
   test('new sketch preview uses default 1080×1920 frame', async ({ page }) => {
-    await page.goto('/#/new');
+    await page.goto('/new');
     await page.getByLabel('Width').waitFor({ state: 'visible' });
 
     await expect(page.getByLabel('Width')).toHaveValue('1080');

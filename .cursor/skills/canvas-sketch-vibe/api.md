@@ -69,7 +69,7 @@ Base paths under `/api/generation`. Types in `@shared/generation`.
 - **HF_TOKEN permissions:** `inference.serverless.write` (generate) + `billing.read` (credits). Pre-filled token URL in `.env.example`.
 - Provider errors map to 400/502/503/504 with `{ message }`.
 
-Client: `src/features/generation/api/generation-client.ts`, hooks in `use-generation.ts`. Workspace: `#/prompts` ( `#/generate` redirects).
+Client: `src/features/generation/api/generation-client.ts`, hooks in `use-generation.ts`. Workspace: `/prompts` (`/generate` redirects).
 
 | Method | Path | Body | Response |
 |--------|------|------|----------|

@@ -25,7 +25,7 @@ test.describe('Image sampling acceptance', () => {
   test.describe.configure({ mode: 'serial' });
 
   test('7.1 half-frame example exposes 50% layer frame controls', async ({ page }) => {
-    await page.goto('/#/sketches/example-image-mosaic-half-frame');
+    await page.goto('/sketches/example-image-mosaic-half-frame');
     await waitForMosaicCanvas(page);
     await ensureFormMode(page);
 
@@ -36,7 +36,7 @@ test.describe('Image sampling acceptance', () => {
   });
 
   test('7.4 image fit select is available on saved mosaic sketches', async ({ page }) => {
-    await page.goto('/#/sketches/example-image-mosaic');
+    await page.goto('/sketches/example-image-mosaic');
     await waitForMosaicCanvas(page);
     await ensureFormMode(page);
 
@@ -49,7 +49,7 @@ test.describe('Image sampling acceptance', () => {
   });
 
   test('7.5 save is blocked when pixel fill has no source image', async ({ page }) => {
-    await page.goto('/#/sketches/example-image-mosaic');
+    await page.goto('/sketches/example-image-mosaic');
     await waitForMosaicCanvas(page);
 
     await page.getByRole('button', { name: 'Edit sketch metadata' }).click();
@@ -67,7 +67,7 @@ test.describe('Image sampling acceptance', () => {
   });
 
   test('7.2 export downloads a PNG for the mosaic sketch', async ({ page }) => {
-    await page.goto('/#/sketches/example-image-mosaic');
+    await page.goto('/sketches/example-image-mosaic');
     await waitForMosaicCanvas(page);
     await ensureFormMode(page);
 
