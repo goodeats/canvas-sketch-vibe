@@ -34,8 +34,9 @@ If anything fails, fix boot/type errors before feature work.
 | Sketch files | `sketches/*.json` | Git-tracked source of truth |
 | Shared model | `shared/sketch/` | Types, Zod schemas, constants, defaults |
 | Server | `server/` | Express CRUD → read/write JSON files |
-| Client API | `src/features/sketches/api/` | `fetchSketches`, `createSketch`, etc. |
-| Generation | `src/features/generation/` | Prompt page, HF proxy client (`/prompts`) |
+| Sketches | `src/features/sketches/` | API, draft hooks, `SketchWorkspace` (mode: list/new/edit) |
+| Generation | `src/features/generation/` | `PromptWorkspace`, HF proxy client (`/prompts`) |
+| Templates | `src/features/templates/` | `TemplateWorkspace`, draw-step preview |
 | Routes | `src/routes/` + `src/app/app-routes.tsx` | Epic-ish route modules, `createBrowserRouter`, root + splat error boundaries |
 | Editor | `src/features/editor/` | Form + script inspector |
 | Preview | `src/features/preview/` | Three.js scene, script eval, Focus/Board views |
@@ -64,7 +65,7 @@ Deep dive: [architecture.md](architecture.md). API details: [api.md](api.md).
 - Style: **radix-nova** (`components.json`). Add primitives via shadcn CLI, not hand-rolled copies.
 - Import paths: `@/components/ui/*`, `@/lib/utils`, `@/hooks/*`.
 - Workspace-specific UI lives in `src/registry/radix-nova/blocks/sketch-workspace/components/`.
-- Page composition: `SketchWorkspacePage` (`sketch-workspace-page.tsx`) wires hooks + registry blocks; keep business logic in `src/features/`.
+- Sketch composition: route modules (`src/routes/new.tsx`, etc.) pass mode into `SketchWorkspace`; keep business logic in `src/features/`.
 - Prefer existing primitives (`Button`, `Dialog`, `Card`, `RadioGroup`, `Sidebar`) before new patterns.
 - After adding a UI primitive: run `npm run typecheck`, verify in dev, update `docs/user-guide.md` if user-facing.
 

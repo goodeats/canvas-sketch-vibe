@@ -7,11 +7,12 @@ import {
   buildPreviewSketch,
   createEmptyDraft
 } from '../model/sketch-draft';
+import type { SketchWorkspaceMode } from '../model/sketch-workspace-mode';
 
 interface UseSketchDraftOptions {
+  mode: SketchWorkspaceMode;
   selectedSketch: SketchListItem | null;
   sketchId?: string;
-  pathname: string;
   isLoading: boolean;
   sketches: SketchListItem[];
   sketchCount: number;
@@ -27,9 +28,9 @@ interface UseSketchDraftResult {
 }
 
 export function useSketchDraft({
+  mode,
   selectedSketch,
   sketchId,
-  pathname,
   isLoading,
   sketches,
   sketchCount,
@@ -46,16 +47,16 @@ export function useSketchDraft({
       return;
     }
 
-    if (!sketchId && pathname === '/new') {
+    if (mode === 'new') {
       setDraft(createEmptyDraft(sketchCount));
     }
-  }, [pathname, selectedSketchSyncKey, sketchCount, sketchId, selectedSketch]);
+  }, [mode, selectedSketchSyncKey, sketchCount, sketchId, selectedSketch]);
 
   useEffect(() => {
-    if (!isLoading && !sketchId && pathname === '/' && sketches.length > 0) {
+    if (!isLoading && mode === 'list' && sketches.length > 0) {
       navigate(`/sketches/${sketches[0].id}`, { replace: true });
     }
-  }, [isLoading, navigate, pathname, sketchId, sketches]);
+  }, [isLoading, mode, navigate, sketches]);
 
   const serializedDraft = useMemo(() => JSON.stringify(draft), [draft]);
 

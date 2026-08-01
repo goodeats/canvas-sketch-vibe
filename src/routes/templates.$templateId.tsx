@@ -1,2 +1,8 @@
-// Stepping stone: thin route module wrapping src/pages until route modules own more UI.
-export { TemplateWorkspacePage as TemplateDetailRoute } from '@/pages/template-workspace-page';
+import { useParams } from 'react-router-dom';
+import { TemplateWorkspace } from '@features/templates/components/template-workspace';
+
+export function TemplateDetailRoute() {
+  const { templateId } = useParams();
+
+  return <TemplateWorkspace mode="detail" templateId={templateId} />;
+}

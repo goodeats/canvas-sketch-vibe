@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { DEFAULT_IMAGE_GENERATION_MODEL_ID } from '@shared/generation';
 import { WorkspaceModeSelect } from '@/components/layout/workspace-mode-toggle';
@@ -26,10 +26,17 @@ import {
   usePromptLibrary,
   useUpdatePromptLibraryItem
 } from '@features/generation/hooks/use-generation';
+import type { PromptWorkspaceMode } from '@features/generation/model/prompt-workspace-mode';
 
-export function PromptWorkspacePage() {
+export interface PromptWorkspaceProps {
+  mode: PromptWorkspaceMode;
+  /** Required when `mode` is `detail`. */
+  promptId?: string;
+}
+
+export function PromptWorkspace({ mode, promptId }: PromptWorkspaceProps) {
   const navigate = useNavigate();
-  const { promptId } = useParams();
+  const selectedPromptId = mode === 'detail' ? promptId : undefined;
 
   const catalogQuery = useGenerationCatalog();
   const creditsQuery = useGenerationCredits();
@@ -49,8 +56,8 @@ export function PromptWorkspacePage() {
   const defaultModelId = models.find((model) => model.isDefault)?.id ?? DEFAULT_IMAGE_GENERATION_MODEL_ID;
 
   const selectedItem = useMemo(
-    () => items.find((item) => item.id === promptId) ?? null,
-    [items, promptId]
+    () => items.find((item) => item.id === selectedPromptId) ?? null,
+    [items, selectedPromptId]
   );
 
   const selectedModel = models.find((model) => model.id === modelId);
@@ -62,10 +69,10 @@ export function PromptWorkspacePage() {
   }, [defaultModelId, modelId, models]);
 
   useEffect(() => {
-    if (promptId && items.length > 0 && !selectedItem) {
+    if (mode === 'detail' && selectedPromptId && items.length > 0 && !selectedItem) {
       navigate('/prompts', { replace: true });
     }
-  }, [items.length, navigate, promptId, selectedItem]);
+  }, [items.length, mode, navigate, selectedItem, selectedPromptId]);
 
   const handleGenerate = async () => {
     const trimmedPrompt = prompt.trim();
@@ -121,7 +128,7 @@ export function PromptWorkspacePage() {
   const handleDelete = async (item: { id: string }) => {
     try {
       await deleteMutation.mutateAsync(item.id);
-      if (promptId === item.id) {
+      if (selectedPromptId === item.id) {
         navigate('/prompts');
       }
       toast.success('Prompt deleted.');
@@ -171,7 +178,7 @@ export function PromptWorkspacePage() {
               <div className="min-h-0 flex-1 overflow-y-auto border-t border-border/50 pt-4">
                 <PromptLibrarySidebar
                   items={items}
-                  selectedPromptId={promptId}
+                  selectedPromptId={selectedPromptId}
                   isLoading={libraryQuery.isLoading}
                   onToggleStar={handleToggleStar}
                   onRename={handleRename}
@@ -184,10 +191,10 @@ export function PromptWorkspacePage() {
         )}
         preview={(
           <PromptPreviewPanel description={previewDescription}>
-            {promptId ? (
+            {mode === 'detail' ? (
               <PromptLibraryPreview item={selectedItem} />
             ) : (
-              <PromptLibraryGrid items={items} selectedPromptId={promptId} />
+              <PromptLibraryGrid items={items} selectedPromptId={selectedPromptId} />
             )}
           </PromptPreviewPanel>
         )}

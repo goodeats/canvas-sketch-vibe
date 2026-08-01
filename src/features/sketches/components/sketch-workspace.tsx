@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { resolveNextSketchSequence } from '@shared/sketch';
 import { toast } from 'sonner';
 import { Card, CardContent } from '@/components/ui/card';
@@ -13,6 +13,7 @@ import { SketchSidebar } from '@features/sketches/components/sketch-sidebar';
 import { useSketchActions } from '@features/sketches/hooks/use-sketch-actions';
 import { useSketchDraft } from '@features/sketches/hooks/use-sketch-draft';
 import { useSketchList } from '@features/sketches/hooks/use-sketch-list';
+import type { SketchWorkspaceMode } from '@features/sketches/model/sketch-workspace-mode';
 import { ConfirmDeleteDialog } from '@/registry/radix-nova/blocks/sketch-workspace/components/confirm-delete-dialog';
 import { DuplicateSketchDialog } from '@/registry/radix-nova/blocks/sketch-workspace/components/duplicate-sketch-dialog';
 import { RenameSketchDialog } from '@/registry/radix-nova/blocks/sketch-workspace/components/rename-sketch-dialog';
@@ -21,17 +22,27 @@ import { SketchInspectorHeader } from '@/registry/radix-nova/blocks/sketch-works
 import { SketchSidebarPanel } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-sidebar-panel';
 import { SketchWorkspaceShell } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-workspace-shell';
 
-export function SketchWorkspacePage() {
-  const location = useLocation();
+export interface SketchWorkspaceProps {
+  mode: SketchWorkspaceMode;
+  /** Required when `mode` is `edit`. */
+  sketchId?: string;
+}
+
+export function SketchWorkspace({ mode, sketchId }: SketchWorkspaceProps) {
   const navigate = useNavigate();
-  const { sketchId } = useParams();
 
   const {
     sketches,
     selectedSketch,
     isLoading,
     error
-  } = useSketchList(sketchId);
+  } = useSketchList(mode === 'edit' ? sketchId : undefined);
+
+  useEffect(() => {
+    if (mode === 'edit' && !isLoading && sketchId && sketches.length > 0 && !selectedSketch) {
+      navigate('/', { replace: true });
+    }
+  }, [isLoading, mode, navigate, selectedSketch, sketchId, sketches.length]);
 
   const nextSketchCount = useMemo(
     () => resolveNextSketchSequence(sketches),
@@ -45,9 +56,9 @@ export function SketchWorkspacePage() {
     resetDraft,
     startNewSketch
   } = useSketchDraft({
+    mode,
     selectedSketch,
-    sketchId,
-    pathname: location.pathname,
+    sketchId: mode === 'edit' ? sketchId : undefined,
     isLoading,
     sketches,
     sketchCount: nextSketchCount,

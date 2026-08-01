@@ -1,2 +1,5 @@
-// Stepping stone: thin route module wrapping src/pages until route modules own more UI.
-export { SketchWorkspacePage as IndexRoute } from '@/pages/sketch-workspace-page';
+import { SketchWorkspace } from '@features/sketches/components/sketch-workspace';
+
+export function IndexRoute() {
+  return <SketchWorkspace mode="list" />;
+}

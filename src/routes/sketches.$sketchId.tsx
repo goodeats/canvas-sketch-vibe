@@ -1,2 +1,8 @@
-// Stepping stone: thin route module wrapping src/pages until route modules own more UI.
-export { SketchWorkspacePage as SketchDetailRoute } from '@/pages/sketch-workspace-page';
+import { useParams } from 'react-router-dom';
+import { SketchWorkspace } from '@features/sketches/components/sketch-workspace';
+
+export function SketchDetailRoute() {
+  const { sketchId } = useParams();
+
+  return <SketchWorkspace mode="edit" sketchId={sketchId} />;
+}

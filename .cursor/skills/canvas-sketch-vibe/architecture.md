@@ -14,7 +14,7 @@ src/features/
 └── sketches/        # List, draft state, CRUD hooks, HTTP client
 ```
 
-Pages live in `src/pages/`. Client routing uses `createBrowserRouter` + `RouterProvider` in `src/app/app-routes.tsx`, with a root layout `Outlet`, Epic-style splat 404 (`src/routes/$.tsx`), and thin Epic-ish route modules under `src/routes/` that currently re-export pages (stepping stone toward fuller route modules). URLs are real paths (`/sketches/:sketchId`), not hash routes.
+Client routing uses `createBrowserRouter` + `RouterProvider` in `src/app/app-routes.tsx`, with a root layout `Outlet`, Epic-style splat 404 (`src/routes/$.tsx`), and Epic-ish modules under `src/routes/`. Workspace routes pass explicit mode into feature workspaces — `SketchWorkspace` (`list` | `new` | `edit`), `PromptWorkspace` / `TemplateWorkspace` (`list` | `detail`) — and do not sniff the pathname. URLs are real paths (`/sketches/:sketchId`), not hash routes.
 
 ## Sketch document model
 
@@ -51,7 +51,7 @@ IDs normalize to kebab-case filenames: `triangle-field-v1.json`.
 
 ## Registry blocks
 
-`src/registry/radix-nova/blocks/sketch-workspace/` contains composable workspace UI exported for shadcn registry. Page-level wiring stays in `sketch-workspace-page.tsx`.
+`src/registry/radix-nova/blocks/sketch-workspace/` contains composable workspace UI exported for shadcn registry. Sketch route composition lives in `src/features/sketches/components/sketch-workspace.tsx`.
 
 ## Reference material
 

@@ -13,9 +13,8 @@ import { SplatErrorBoundary, SplatRoute, splatLoader } from '@/routes/$';
 /**
  * Data-router config (createBrowserRouter).
  *
- * Route UI currently lives in src/pages/; modules under src/routes/ are thin
- * Epic-shaped wrappers (stepping stone toward fuller route modules / framework mode).
- * Filenames are Epic-ish for humans only — the path strings below own the URL tree.
+ * Workspace routes own mode explicitly (sketch list/new/edit, prompt/template
+ * list/detail). Filenames are Epic-ish for humans — path strings own the URL tree.
  */
 export const router = createBrowserRouter([
   {

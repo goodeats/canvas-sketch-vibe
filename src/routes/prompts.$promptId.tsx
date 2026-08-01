@@ -1,2 +1,8 @@
-// Stepping stone: thin route module wrapping src/pages until route modules own more UI.
-export { PromptWorkspacePage as PromptDetailRoute } from '@/pages/prompt-workspace-page';
+import { useParams } from 'react-router-dom';
+import { PromptWorkspace } from '@features/generation/components/prompt-workspace';
+
+export function PromptDetailRoute() {
+  const { promptId } = useParams();
+
+  return <PromptWorkspace mode="detail" promptId={promptId} />;
+}

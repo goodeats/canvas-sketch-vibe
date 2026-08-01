@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   DEFAULT_TRIANGLE_TEMPLATE_DOCUMENT,
   TRIANGLE_TEMPLATE_EXAMPLES,
@@ -19,16 +19,23 @@ import {
   TemplateInspectorHeader,
   TemplatePreviewPanel
 } from '@features/templates/components/template-workspace-chrome';
+import type { TemplateWorkspaceMode } from '@features/templates/model/template-workspace-mode';
 
 const DEFAULT_PREVIEW_WIDTH_PERCENT = 50;
 
-export function TemplateWorkspacePage() {
+export interface TemplateWorkspaceProps {
+  mode: TemplateWorkspaceMode;
+  /** Required when `mode` is `detail`. */
+  templateId?: string;
+}
+
+export function TemplateWorkspace({ mode, templateId }: TemplateWorkspaceProps) {
   const navigate = useNavigate();
-  const { templateId } = useParams();
+  const selectedTemplateId = mode === 'detail' ? templateId : undefined;
 
   const selectedExample = useMemo(
-    () => (templateId ? getTemplateExampleById(templateId) : undefined),
-    [templateId]
+    () => (selectedTemplateId ? getTemplateExampleById(selectedTemplateId) : undefined),
+    [selectedTemplateId]
   );
 
   const [document, setDocument] = useState<TemplateDocument>(DEFAULT_TRIANGLE_TEMPLATE_DOCUMENT);
@@ -36,10 +43,10 @@ export function TemplateWorkspacePage() {
   const [highlightedStepIndex, setHighlightedStepIndex] = useState<number | null>(null);
 
   useEffect(() => {
-    if (templateId && TRIANGLE_TEMPLATE_EXAMPLES.length > 0 && !selectedExample) {
+    if (mode === 'detail' && selectedTemplateId && TRIANGLE_TEMPLATE_EXAMPLES.length > 0 && !selectedExample) {
       navigate('/templates', { replace: true });
     }
-  }, [navigate, selectedExample, templateId]);
+  }, [mode, navigate, selectedExample, selectedTemplateId]);
 
   useEffect(() => {
     if (selectedExample) {
@@ -71,7 +78,7 @@ export function TemplateWorkspacePage() {
             <div className="min-h-0 flex-1 overflow-y-auto border-t border-border/50 pt-4">
               <TemplateExamplesSidebar
                 examples={TRIANGLE_TEMPLATE_EXAMPLES}
-                selectedExampleId={templateId}
+                selectedExampleId={selectedTemplateId}
               />
             </div>
           </div>
