@@ -1,5 +1,12 @@
 import { mergeSketchParams } from './utils.js';
-import { resolveDesignGroupParams } from './design-rows.js';
+import {
+  createSeedDesignRow,
+  layerHasDesignRows,
+  mergeLayerDesignRowsGroup,
+  migrateLayerFromSketchDesignRows,
+  resolveDesignGroupParams,
+  seedLayerDesignRowsFromResolved
+} from './design-rows.js';
 import type { LayerOverrides, LayerParamGroup, SketchDesignRowsByGroup, SketchLayer, SketchParams, SketchType } from './types.js';
 
 export const LAYER_PARAM_GROUPS = [
@@ -213,4 +220,89 @@ export function resolveLayerParams(
 
 export function isLayerGroupOverridden(layer: SketchLayer, group: LayerParamGroup): boolean {
   return layer.overrides?.[group] ?? false;
+}
+
+/**
+ * Multi-layer inspector always edits `layers[i].designRows`. Legacy sketches often lack
+ * those rows (and keep inherit=true), which leaves design panels empty. Seed missing rows
+ * and enable overrides for groups that have rows.
+ */
+export function ensureMultiLayerDesignRows(
+  type: SketchType,
+  sketchParams: SketchParams,
+  layers: SketchLayer[],
+  sketchDesignRows: SketchDesignRowsByGroup
+): SketchLayer[] {
+  if (layers.length <= 1) {
+    return layers;
+  }
+
+  return layers.map((layer, index) => {
+    let next = layer;
+
+    if (!layerHasDesignRows(next)) {
+      if (index === 0) {
+        next = migrateLayerFromSketchDesignRows(type, sketchParams, next, sketchDesignRows);
+      }
+
+      if (!layerHasDesignRows(next)) {
+        next = {
+          ...next,
+          designRows: seedLayerDesignRowsFromResolved(type, sketchParams, next, sketchDesignRows)
+        };
+      }
+    }
+
+    let overrides = next.overrides ?? createDefaultLayerOverrides(false);
+    let params = next.params ?? {};
+    let designRows = next.designRows;
+    let changed = next !== layer;
+
+    for (const group of LAYER_PARAM_GROUPS) {
+      const groupRows = designRows?.[group];
+      if (!groupRows?.length) {
+        if (!overrides[group]) {
+          continue;
+        }
+
+        const resolved = resolveLayerParams(
+          type,
+          sketchParams,
+          { ...next, overrides, params, designRows },
+          sketchDesignRows
+        );
+        designRows = mergeLayerDesignRowsGroup(designRows, group, [
+          createSeedDesignRow(group, type, resolved)
+        ]);
+        changed = true;
+        continue;
+      }
+
+      if (overrides[group]) {
+        continue;
+      }
+
+      const state = applyLayerGroupOverride(
+        type,
+        sketchParams,
+        { ...next, overrides, params, designRows },
+        group,
+        true
+      );
+      overrides = state.overrides ?? overrides;
+      params = state.params ?? params;
+      changed = true;
+    }
+
+    if (!changed) {
+      return layer;
+    }
+
+    return {
+      ...next,
+      overrides,
+      params,
+      designRows
+    };
+  });
 }

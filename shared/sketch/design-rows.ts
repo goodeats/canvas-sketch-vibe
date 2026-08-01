@@ -9,6 +9,10 @@ import type {
   SketchType
 } from './types.js';
 
+export function layerHasDesignRows(layer: SketchLayer): boolean {
+  return Object.values(layer.designRows ?? {}).some((rows) => Boolean(rows?.length));
+}
+
 export function createDesignRowId(): string {
   return `design-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
@@ -171,8 +175,7 @@ export function migrateLayerFromSketchDesignRows(
     return layer;
   }
 
-  const hasLayerRows = Object.values(layer.designRows ?? {}).some((rows) => rows?.length);
-  if (hasLayerRows) {
+  if (layerHasDesignRows(layer)) {
     return layer;
   }
 

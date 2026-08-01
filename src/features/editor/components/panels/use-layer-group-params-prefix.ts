@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 import { useFormContext } from 'react-hook-form';
 import {
   applyLayerGroupOverride,
+  createSeedDesignRow,
+  mergeLayerDesignRowsGroup,
   resolveActiveLayerIndex,
   resolveLayerParams,
   type LayerParamGroup
@@ -67,13 +69,30 @@ export function useToggleLayerGroupOverride(group: LayerParamGroup) {
 
     const type = getValues('type');
     const sketchParams = getValues('params');
+    const sketchDesignRows = getValues('designRows');
     const nextLayerState = applyLayerGroupOverride(type, sketchParams, layer, group, nextOverridden);
+
+    let designRows = layer.designRows;
+    if (nextOverridden && !designRows?.[group]?.length) {
+      const sketchGroupRows = sketchDesignRows?.[group];
+      const fallback = resolveLayerParams(
+        type,
+        sketchParams,
+        { ...layer, ...nextLayerState },
+        sketchDesignRows
+      );
+      const seeded = sketchGroupRows?.length
+        ? structuredClone(sketchGroupRows)
+        : [createSeedDesignRow(group, type, fallback)];
+      designRows = mergeLayerDesignRowsGroup(designRows, group, seeded);
+    }
 
     setValue(
       `layers.${index}`,
       {
         ...layer,
-        ...nextLayerState
+        ...nextLayerState,
+        designRows
       },
       { shouldDirty: true, shouldTouch: true }
     );

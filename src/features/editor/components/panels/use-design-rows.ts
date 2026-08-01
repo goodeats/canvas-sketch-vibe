@@ -102,16 +102,23 @@ export function useDesignRows(group: LayerParamGroup) {
         layerCount > 1 && sketchGroupRows?.length
           ? structuredClone(sketchGroupRows)
           : [createSeedDesignRow(group, type, fallback)];
-      const mergedDesignRows = mergeLayerDesignRowsGroup(currentLayer.designRows, group, seeded);
 
-      let nextLayer = { ...currentLayer, designRows: mergedDesignRows };
+      // Write only this group's rows so parallel panel effects cannot clobber each other.
+      setValue(rowsPath, seeded, { shouldDirty: false });
 
       if (layerCount > 1 && !currentLayer.overrides?.[group]) {
-        const overrideState = applyLayerGroupOverride(type, draft.params, nextLayer, group, true);
-        nextLayer = { ...nextLayer, ...overrideState, designRows: mergedDesignRows };
+        const withRows = {
+          ...currentLayer,
+          designRows: mergeLayerDesignRowsGroup(currentLayer.designRows, group, seeded)
+        };
+        const overrideState = applyLayerGroupOverride(type, draft.params, withRows, group, true);
+        if (overrideState.overrides) {
+          setValue(`layers.${layerIdx}.overrides`, overrideState.overrides, { shouldDirty: false });
+        }
+        if (overrideState.params) {
+          setValue(`layers.${layerIdx}.params`, overrideState.params, { shouldDirty: false });
+        }
       }
-
-      setValue(`layers.${layerIdx}`, nextLayer, { shouldDirty: false });
       return;
     }
 

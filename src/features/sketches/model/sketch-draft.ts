@@ -1,5 +1,6 @@
 import {
   buildSketchDraft,
+  ensureMultiLayerDesignRows,
   getDefaultSketchParams,
   mergeExportSettings,
   normalizeSketchLayers,
@@ -28,6 +29,13 @@ export function buildDraftFromSketch(sketch: SketchDocument): SketchDraft {
     sketch.layers,
     sketch.activeLayerId
   );
+  const designRows = sketch.designRows ?? seedSketchDesignRows(sketch.type, normalized.params);
+  const layers = ensureMultiLayerDesignRows(
+    sketch.type,
+    normalized.params,
+    normalized.layers,
+    designRows
+  );
 
   return {
     name: sketch.name,
@@ -36,8 +44,8 @@ export function buildDraftFromSketch(sketch: SketchDocument): SketchDraft {
     editorMode: sketch.editorMode,
     script: sketch.script,
     params: normalized.params,
-    designRows: sketch.designRows ?? seedSketchDesignRows(sketch.type, normalized.params),
-    layers: normalized.layers,
+    designRows,
+    layers,
     activeLayerId: normalized.activeLayerId,
     export: mergeExportSettings(sketch.export)
   };
