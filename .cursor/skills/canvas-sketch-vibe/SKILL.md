@@ -65,9 +65,11 @@ Deep dive: [architecture.md](architecture.md). API details: [api.md](api.md).
 - Style: **radix-nova** (`components.json`). Add primitives via shadcn CLI, not hand-rolled copies.
 - Import paths: `@/components/ui/*`, `@/lib/utils`, `@/hooks/*`.
 - Workspace-specific UI lives in `src/registry/radix-nova/blocks/sketch-workspace/components/`.
+- Inspector shells live in `src/components/sidebar/` (registry item: `design-inspector`). New panels use A/B/C kinds — see Storybook `Sidebar/Overview/Panel Kinds` and `port-pppaaattt-design-controls` skill.
 - Sketch composition: route modules (`src/routes/new.tsx`, etc.) pass mode into `SketchWorkspace`; keep business logic in `src/features/`.
 - Prefer existing primitives (`Button`, `Dialog`, `Card`, `RadioGroup`, `Sidebar`) before new patterns.
 - After adding a UI primitive: run `npm run typecheck`, verify in dev, update `docs/user-guide.md` if user-facing.
+- After changing registry items: run `npm run registry:build`.
 
 ## Art direction: image → equilateral triangles
 

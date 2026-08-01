@@ -160,6 +160,7 @@ Rules:
 - Do **not** invent a fourth layout (stacked labeled forms, full-width CTAs in the body, etc.).
 - Wire forms in `src/features/editor/components/panels/`; presentation shells live in `src/components/sidebar/`.
 - Legacy `design-types/*DesignPanel` helpers are Storybook/demo leftovers where still present — new work uses `DesignRowChrome`.
+- Scaffolding catalog: shadcn registry item `design-inspector` (`npm run registry:build` → `public/r/design-inspector.json`).
 
 ## Additional resources
 

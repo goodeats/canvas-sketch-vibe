@@ -51,7 +51,14 @@ IDs normalize to kebab-case filenames: `triangle-field-v1.json`.
 
 ## Registry blocks
 
-`src/registry/radix-nova/blocks/sketch-workspace/` contains composable workspace UI exported for shadcn registry. Sketch route composition lives in `src/features/sketches/components/sketch-workspace.tsx`.
+Built with `npm run registry:build` → `public/r/`.
+
+| Item | Source | Role |
+|------|--------|------|
+| `sketch-workspace` | `src/registry/radix-nova/blocks/sketch-workspace/` | App chrome (sidebar shell, preview, dialogs) |
+| `design-inspector` | `src/components/sidebar/` shells + `blocks/design-inspector/recipe.md` | Inspector A/B/C panel grammar for scaffolding |
+
+Sketch route composition lives in `src/features/sketches/components/sketch-workspace.tsx`. Inspector forms stay in `src/features/editor/components/panels/`.
 
 ## Reference material
 

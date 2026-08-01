@@ -44,6 +44,68 @@
         }
       ],
       "categories": ["application", "workspace"]
+    },
+    {
+      "name": "design-inspector",
+      "type": "registry:block",
+      "title": "Design Inspector",
+      "description": "Settled inspector shells for sketch-level, design-type, and entity-list panels — DesignRowChrome, ListDesignPanel, and row field atoms. Internal scaffolding; wire forms in features/editor.",
+      "registryDependencies": [
+        "button",
+        "popover",
+        "select"
+      ],
+      "dependencies": [
+        "lucide-react"
+      ],
+      "files": [
+        {
+          "path": "src/registry/radix-nova/blocks/design-inspector/recipe.md",
+          "type": "registry:file",
+          "target": "docs/design-inspector-recipe.md"
+        },
+        {
+          "path": "src/components/sidebar/inspector-row-surface.ts",
+          "type": "registry:lib",
+          "target": "components/sidebar/inspector-row-surface.ts"
+        },
+        {
+          "path": "src/components/sidebar/shell/sidebar-panel-stack.tsx",
+          "type": "registry:component",
+          "target": "components/sidebar/shell/sidebar-panel-stack.tsx"
+        },
+        {
+          "path": "src/components/sidebar/shell/sidebar-panel-body.tsx",
+          "type": "registry:component",
+          "target": "components/sidebar/shell/sidebar-panel-body.tsx"
+        },
+        {
+          "path": "src/components/sidebar/shell/sidebar-panel.tsx",
+          "type": "registry:component",
+          "target": "components/sidebar/shell/sidebar-panel.tsx"
+        },
+        {
+          "path": "src/components/sidebar/shell/design-variant-row.tsx",
+          "type": "registry:component",
+          "target": "components/sidebar/shell/design-variant-row.tsx"
+        },
+        {
+          "path": "src/components/sidebar/shell/design-row-chrome.tsx",
+          "type": "registry:component",
+          "target": "components/sidebar/shell/design-row-chrome.tsx"
+        },
+        {
+          "path": "src/components/sidebar/shell/sidebar-design-row.tsx",
+          "type": "registry:component",
+          "target": "components/sidebar/shell/sidebar-design-row.tsx"
+        },
+        {
+          "path": "src/components/sidebar/fields/design-row-fields.tsx",
+          "type": "registry:component",
+          "target": "components/sidebar/fields/design-row-fields.tsx"
+        }
+      ],
+      "categories": ["application", "inspector"]
     }
   ]
 }
