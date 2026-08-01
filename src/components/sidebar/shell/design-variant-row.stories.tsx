@@ -222,9 +222,10 @@ export const StrokeDefinedColor: Story = {
             />
           )
         }
-        trailing={
-          isDefined ? (
-            <DesignRowPopover title="Stroke">
+        reserveTrailingSlot
+        trailing={(
+          <DesignRowPopover title="Stroke" inline>
+            {isDefined ? (
               <SidebarSelectField
                 id="stroke-basis-pop"
                 label="Basis"
@@ -232,9 +233,11 @@ export const StrokeDefinedColor: Story = {
                 onValueChange={setBasis}
                 options={STROKE_BASIS_OPTIONS}
               />
-            </DesignRowPopover>
-          ) : undefined
-        }
+            ) : (
+              <p className="text-xs text-muted-foreground">Stroke color follows the selected basis.</p>
+            )}
+          </DesignRowPopover>
+        )}
       />
     );
   }

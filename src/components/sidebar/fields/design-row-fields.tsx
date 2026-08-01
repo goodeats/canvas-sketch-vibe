@@ -91,13 +91,16 @@ export interface DesignRowColorValueProps {
   value: string;
   onValueChange: (value: string) => void;
   showHex?: boolean;
+  /** Short label before the swatch (e.g. Top / Bottom). */
+  prefix?: string;
 }
 
 export function DesignRowColorValue({
   id,
   value,
   onValueChange,
-  showHex = true
+  showHex = true,
+  prefix
 }: DesignRowColorValueProps) {
   const [hexDraft, setHexDraft] = useState(() => formatSketchColorForInput(value, 'hex'));
   const [focused, setFocused] = useState(false);
@@ -120,6 +123,9 @@ export function DesignRowColorValue({
 
   return (
     <div className={cn(INSPECTOR_ROW_H, 'flex min-w-0 flex-1 items-center gap-1.5 px-2')}>
+      {prefix ? (
+        <span className="shrink-0 text-xs text-muted-foreground">{prefix}</span>
+      ) : null}
       <label
         htmlFor={`${id}-swatch`}
         className="relative size-4 shrink-0 cursor-pointer overflow-hidden rounded-sm ring-1 ring-white/15"
@@ -136,7 +142,7 @@ export function DesignRowColorValue({
       {showHex ? (
         <input
           id={id}
-          aria-label="Color hex value"
+          aria-label={prefix ? `${prefix} color hex` : 'Color hex value'}
           className={cn(inspectorRowInputClass, 'min-w-0 flex-1 font-mono uppercase tracking-wide')}
           value={hexDraft}
           spellCheck={false}

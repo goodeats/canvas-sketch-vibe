@@ -151,24 +151,24 @@ function StrokeDesignRow({ context }: DesignRowContentProps) {
           />
         )
       }
-      popover={
-        definedColor || pixelNeedsImage ? (
-          <DesignRowPopover title={title}>
-            {definedColor ? (
-              <SidebarSelectField
-                id={`sidebar-stroke-basis-pop-${context.row.id}`}
-                label="Basis"
-                value={p.strokeBasis.value}
-                onValueChange={p.strokeBasis.onChange}
-                options={basisOptions}
-              />
-            ) : null}
-            {pixelNeedsImage ? (
-              <p className="text-xs text-destructive">Upload a source image on the Image panel to use pixel stroke.</p>
-            ) : null}
-          </DesignRowPopover>
-        ) : undefined
-      }
+      popover={(
+        <DesignRowPopover title={title}>
+          {definedColor ? (
+            <SidebarSelectField
+              id={`sidebar-stroke-basis-pop-${context.row.id}`}
+              label="Basis"
+              value={p.strokeBasis.value}
+              onValueChange={p.strokeBasis.onChange}
+              options={basisOptions}
+            />
+          ) : (
+            <p className="text-xs text-muted-foreground">Stroke color follows the selected basis.</p>
+          )}
+          {pixelNeedsImage ? (
+            <p className="text-xs text-destructive">Upload a source image on the Image panel to use pixel stroke.</p>
+          ) : null}
+        </DesignRowPopover>
+      )}
     />
   );
 }

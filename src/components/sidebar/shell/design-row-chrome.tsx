@@ -41,13 +41,15 @@ export function DesignRowChrome({
   popover?: ReactNode;
 }) {
   const multi = context.rowCount > 1;
+  const settings = withPopoverPlacement(popover, !multi);
 
   if (!multi) {
     return (
       <DesignVariantFieldGroup
         primary={primary}
         secondary={secondary}
-        trailing={withPopoverPlacement(popover, true)}
+        trailing={settings}
+        reserveTrailingSlot
       />
     );
   }
@@ -64,7 +66,7 @@ export function DesignRowChrome({
       onVisibleChange={context.onVisibleChange}
       onDelete={context.onDelete}
       canDelete={context.canDelete}
-      settings={withPopoverPlacement(popover, false)}
+      settings={settings}
       reserveSettingsSlot
     >
       <DesignVariantFieldGroup primary={primary} secondary={secondary} />

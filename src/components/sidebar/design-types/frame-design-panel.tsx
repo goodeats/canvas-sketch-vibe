@@ -20,6 +20,7 @@ export function FrameDesignPanel({
   return (
     <SidebarPanel title="Frame" popover={exportPopover}>
       <DesignVariantFieldGroup
+        className="w-full min-w-0"
         primary={(
           <DesignRowNumberValue
             id="sidebar-frame-width"

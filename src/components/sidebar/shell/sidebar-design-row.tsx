@@ -150,16 +150,29 @@ export function ListDesignPanel({
   headerActions,
   popover
 }: ListDesignPanelProps) {
+  const hasHeaderChrome = Boolean(inheritToggle || headerActions || popover);
+
   return (
-    <div className="border-b border-border/50 last:border-b-0">
+    <div className="group/panel border-b border-border/50 last:border-b-0">
       <div className="flex h-8 items-center gap-1.5 px-2.5">
         <span className="min-w-0 flex-1 truncate text-xs font-medium">{title}</span>
-        {inheritToggle}
-        {headerActions}
-        {popover}
+        {hasHeaderChrome ? (
+          <div
+            className={cn(
+              'flex shrink-0 items-center gap-0.5',
+              'opacity-45 transition-opacity',
+              'group-hover/panel:opacity-100 group-focus-within/panel:opacity-100',
+              'has-[[data-state=open]]:opacity-100'
+            )}
+          >
+            {inheritToggle}
+            {headerActions}
+            {popover}
+          </div>
+        ) : null}
       </div>
-      <div className="flex flex-col gap-0.5 px-2 pb-1.5">{children}</div>
-      {footer ? <div className="px-2.5 pb-2">{footer}</div> : null}
+      <div className="flex flex-col gap-0.5 px-2 pb-2.5">{children}</div>
+      {footer ? <div className="px-2.5 pb-2.5">{footer}</div> : null}
     </div>
   );
 }

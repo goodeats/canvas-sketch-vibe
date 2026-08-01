@@ -146,6 +146,8 @@ export interface DesignVariantFieldGroupProps {
   secondary?: ReactNode;
   /** Trailing slot inside the pill (single-variant gear). */
   trailing?: ReactNode;
+  /** Keep trailing gear width even when empty so rows align. */
+  reserveTrailingSlot?: boolean;
   className?: string;
 }
 
@@ -154,8 +156,11 @@ export function DesignVariantFieldGroup({
   primary,
   secondary,
   trailing,
+  reserveTrailingSlot = false,
   className
 }: DesignVariantFieldGroupProps) {
+  const showTrailing = reserveTrailingSlot || Boolean(trailing);
+
   return (
     <div className={cn(inspectorRowPillClass, className)}>
       <div className="flex min-w-0 flex-1 items-center">{primary}</div>
@@ -165,10 +170,10 @@ export function DesignVariantFieldGroup({
           <div className="flex min-w-0 flex-1 items-center">{secondary}</div>
         </>
       ) : null}
-      {trailing ? (
+      {showTrailing ? (
         <>
           <div className={inspectorRowDividerClass} aria-hidden />
-          <div className="flex shrink-0 items-center">{trailing}</div>
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center">{trailing ?? null}</div>
         </>
       ) : null}
     </div>

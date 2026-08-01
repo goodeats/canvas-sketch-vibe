@@ -16,7 +16,7 @@ export interface SidebarPanelBodyProps {
 
 export function SidebarPanelBody({ layout = 'inline', children, className }: SidebarPanelBodyProps) {
   return (
-    <div className={cn('px-2.5 pb-2', BODY_LAYOUT_CLASS[layout], className)}>
+    <div className={cn('px-2.5 pb-2.5', BODY_LAYOUT_CLASS[layout], className)}>
       {children}
     </div>
   );

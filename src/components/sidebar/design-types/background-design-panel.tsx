@@ -1,6 +1,7 @@
+import { DesignRowColorValue } from '../fields/design-row-fields';
 import { SidebarColorField } from '../fields/sidebar-color-field';
 import { SidebarNumberField } from '../fields/sidebar-number-field';
-import { SidebarPanelRow } from '../shell/sidebar-panel-body';
+import { DesignVariantFieldGroup } from '../shell/design-variant-row';
 import { SidebarPanel, SidebarPanelPopover } from '../shell/sidebar-panel';
 
 export interface BackgroundDesignPanelProps {
@@ -106,22 +107,25 @@ export function BackgroundDesignPanel({
         </SidebarPanelPopover>
       )}
     >
-      <SidebarPanelRow>
-        <SidebarColorField
-          id="sidebar-bg-top"
-          label="Top"
-          value={backgroundTop}
-          onValueChange={onBackgroundTopChange}
-          compact
-        />
-        <SidebarColorField
-          id="sidebar-bg-bottom"
-          label="Bottom"
-          value={backgroundBottom}
-          onValueChange={onBackgroundBottomChange}
-          compact
-        />
-      </SidebarPanelRow>
+      <DesignVariantFieldGroup
+        className="w-full min-w-0"
+        primary={(
+          <DesignRowColorValue
+            id="sidebar-bg-top"
+            prefix="Top"
+            value={backgroundTop}
+            onValueChange={onBackgroundTopChange}
+          />
+        )}
+        secondary={(
+          <DesignRowColorValue
+            id="sidebar-bg-bottom"
+            prefix="Bottom"
+            value={backgroundBottom}
+            onValueChange={onBackgroundBottomChange}
+          />
+        )}
+      />
     </SidebarPanel>
   );
 }

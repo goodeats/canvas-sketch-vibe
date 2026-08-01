@@ -130,9 +130,36 @@ Phase E — Board ✅
 1. Read reference schema + draw service for that type.
 2. Add fields to `SketchParams` + Zod + defaults (merge for legacy JSON).
 3. Resolve at triangle generation time (not just UI).
-4. Add panel row: inline primary + popover secondary.
+4. Add panel row using the inspector UI recipe below.
 5. Unit test resolver with 2–3 basis modes.
 6. Update `docs/user-guide.md` if user-facing.
+
+## Inspector UI recipe (required)
+
+Every inspector section is one of three kinds — see Storybook `Sidebar/Overview/Panel Kinds`:
+
+| Kind | Shell | Examples |
+|------|--------|----------|
+| **A · Sketch-level** | `SidebarPanel` + `DesignVariantFieldGroup` | Frame, Template, Background |
+| **B · Design type** | `ListDesignPanel` + `DesignRowChrome` | Layout, Size, Palette, Fill, Stroke, Line, Rotate |
+| **C · Entity list** | `SidebarPanel` + `DesignVariantRow` | Layers, Image rows |
+
+For **B** (and compact **A** rows), decide these slots before writing UI:
+
+| Slot | Rule | Examples |
+|------|------|----------|
+| **Primary** | Value tweaked most — always visible | count, min size, basis, hex |
+| **Secondary** | Optional companion cell | max size, opacity %, degrees |
+| **Popover** | Basis / format / advanced — never inline labels | layout style, size basis |
+| **Header actions** | Only Link (inherit) + Plus (add variant) | no third icon type |
+
+Rules:
+
+- Always reserve the gear slot (`DesignRowChrome` / `reserveTrailingSlot`).
+- Header Link/Plus stay quiet until panel hover (shell handles this).
+- Do **not** invent a fourth layout (stacked labeled forms, full-width CTAs in the body, etc.).
+- Wire forms in `src/features/editor/components/panels/`; presentation shells live in `src/components/sidebar/`.
+- Legacy `design-types/*DesignPanel` helpers are Storybook/demo leftovers where still present — new work uses `DesignRowChrome`.
 
 ## Additional resources
 
