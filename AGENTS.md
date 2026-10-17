@@ -21,6 +21,8 @@ npm run check:structure  # kebab-case filenames + headless import boundary
 3. Docs and skills that describe the changed area were updated in the same change.
 4. One logical change per commit.
 
+Tests: E2E over unit. Unit tests are fine while developing and can be deleted once E2E covers the behavior. Technical choices follow `docs/tech-decisions.md` (confidence rubric: > 75% decide, 50–75% suggest, < 50% trade-offs).
+
 ## Load only what the task needs
 
 Skills live in `.cursor/skills/<name>/SKILL.md`. Read the ones that match. Don't preload the rest.
@@ -36,6 +38,7 @@ Skills live in `.cursor/skills/<name>/SKILL.md`. Read the ones that match. Don't
 | Image upload, assets, pixel sampling | `image-upload` |
 | Porting controls from the original project | `port-pppaaattt-design-controls` |
 | Opening a PR / after merge | `create-pr` / `post-merge-cleanup` |
+| Choosing a library, reviewing the stack | `tech-stack-review` + `docs/tech-decisions.md` |
 | Product direction review | `product-review` |
 | Stress-testing a plan with the user | `grilling` |
 

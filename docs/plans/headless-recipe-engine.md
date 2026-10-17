@@ -185,11 +185,7 @@ Follow `.cursor/rules/file-naming.mdc` (kebab-case) and run `npm run typecheck`.
 
 ## Open questions
 
-- Package location: `packages/triangle-core/` vs a top-level `core/` directory; workspace tooling (npm workspaces?).
-- `node:sqlite` vs `better-sqlite3` (depends on the Node version used here).
-- Where the `.sqlite` file lives by default and whether it's git-ignored.
-- Seed format (string vs integer) and PRNG choice (e.g. mulberry32/sfc32 via a string hash).
-- Size/line units: keep percent + basis from the original, or normalize to 0–1 of canvas.
+Technical questions are tracked in [`docs/tech-decisions.md`](../tech-decisions.md). Resolved 2026-10-17: package location (T-01), SQLite driver (T-10), DB file (T-13), seeds and PRNG (T-04, T-05), units (T-12). Still open there: S-01–S-05, X-01–X-02.
 
 ## Decision log
 
