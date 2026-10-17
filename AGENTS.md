@@ -1,0 +1,71 @@
+# AGENTS.md
+
+Canvas Sketch Vibe makes generative triangle art from code. Today it's a local React + Express editor over `sketches/*.json` with a Three.js preview. The direction is a **headless recipe engine**: JSON recipe in, scene JSON and SVG/PNG out, stored in SQLite, driven by CLI/MCP, with a thin UI, built **alongside** the current app as a spike. Read [`docs/plans/headless-recipe-engine.md`](docs/plans/headless-recipe-engine.md) before working on that.
+
+The user wants to think high-level. Work autonomously, verify your own work, and report outcomes with evidence.
+
+## Commands
+
+```bash
+npm install
+npm run dev              # Vite client + Express server
+npm run verify           # required before done: check:structure + typecheck + test:unit
+npm run test:e2e         # Playwright (UI changes)
+npm run check:structure  # kebab-case filenames + headless import boundary
+```
+
+## Definition of done
+
+1. `npm run verify` passes.
+2. The real artifact was checked: route opened, endpoint hit, or image rendered and looked at. See the `verify` skill.
+3. Docs and skills that describe the changed area were updated in the same change.
+4. One logical change per commit.
+
+## Load only what the task needs
+
+Skills live in `.cursor/skills/<name>/SKILL.md`. Read the ones that match. Don't preload the rest.
+
+| Task | Read |
+| ---- | ---- |
+| Orient, or anything in the current editor/preview | `canvas-sketch-vibe` |
+| Any multi-step task or design choice | `engineering-principles` |
+| Proving work, fixing a failing check | `verify` |
+| Recipe/scene shape, generation randomness, SQLite tables, MCP/CLI contracts | `versioning` + the plan doc |
+| New sketch type (legacy editor) | `add-sketch-type` |
+| New route, page, API endpoint, external service | `add-route-page-api` |
+| Image upload, assets, pixel sampling | `image-upload` |
+| Porting controls from the original project | `port-pppaaattt-design-controls` |
+| Opening a PR / after merge | `create-pr` / `post-merge-cleanup` |
+| Product direction review | `product-review` |
+| Stress-testing a plan with the user | `grilling` |
+
+## Subagents
+
+Delegate when it keeps the main context small or lets work run in parallel. The parent stays responsible for the result.
+
+| Situation | Subagent |
+| --------- | -------- |
+| Reading `reference/` (large vendored trees) or wide codebase searches | `explore` (say quick/medium/thorough). Ask for a summary with file paths, not file dumps |
+| Checking UI behavior: preview, inspector, `/lab` grid | `computerUse`. Ask for screenshots of the specific states |
+| 2–3 competing designs or art approaches | `best-of-n-runner`, one worktree each. Compare rendered output |
+| Independent slices of a sweep (e.g. migrate N fixtures) | Parallel `generalPurpose`, one slice each |
+| A failing CI check | `ci-investigator` |
+| Fresh-eyes review of a non-trivial diff | `generalPurpose` with the diff and the relevant skill checklists |
+
+When delegating:
+- Name the exact skill files the subagent must read, and nothing else.
+- Give it the verification command it must run and report.
+- Don't trust a self-report. Re-run the key check in the parent before declaring done.
+
+## Hard rules
+
+- Kebab-case filenames under `src/`, `shared/`, `server/`, `packages/` (enforced by `check:structure`).
+- `shared/`, `server/`, `packages/` are headless: no `three`, React, or `@/`/`@features/` imports (enforced).
+- Never edit a frozen recipe schema, an applied DB migration, or old fixtures. Version instead (`versioning` skill).
+- Never loosen or delete a failing check to get green.
+- Leave `reference/` untouched (read-only inspiration).
+- Spike scope: don't make drastic changes to the current editor while building the engine.
+
+## Keeping this file useful
+
+If you hit a mistake an earlier agent also made, encode it (type → `check:structure` → test → skill text, in that order) and add it to the enforcement table in the `verify` skill. Keep this file short. Detail belongs in skills.

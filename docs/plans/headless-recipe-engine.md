@@ -6,6 +6,8 @@ Rethink of how canvas-sketch-vibe makes art: a **headless, JSON-in / JSON-out tr
 
 **How to use this doc:** read [Decisions](#decisions), then [First slice](#first-slice-progress-checklist). Check boxes as you go and append to [Decision log](#decision-log) when something changes. Unresolved items live in [Open questions](#open-questions).
 
+**Agent guidance:** [`AGENTS.md`](../../AGENTS.md) routes tasks to skills. For this plan: `versioning` (when to bump schema/engine/scene/DB/tool versions), `verify` (proof + self-heal loop), and `engineering-principles` (pstack principles mapped to this repo).
+
 ---
 
 ## Why
@@ -194,3 +196,4 @@ Follow `.cursor/rules/file-naming.mdc` (kebab-case) and run `npm run typecheck`.
 | Date | Decision |
 | ---- | -------- |
 | 2026-10-17 | Initial plan (D1–D8) from planning conversation. Spike alongside existing app; one layer first; SQLite with JSON blob; `schemaVersion` + migrations + permanent fixtures; random by default with saved seed per roll; 3D deferred. |
+| 2026-10-17 | Agent workflow: root `AGENTS.md` as a short routing index; `versioning`, `verify`, `engineering-principles` skills (pstack subset); `npm run verify` and `check:structure` (kebab-case + headless import boundary) as the definition-of-done gate. Six distinct "version" terms: `schemaVersion`, `engineVersion` (semver), `sceneVersion`, DB migration, tool contract, revision. |
