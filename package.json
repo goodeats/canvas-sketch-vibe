@@ -10,12 +10,14 @@
     "build": "vite build",
     "preview": "vite preview",
     "registry:build": "shadcn build",
-    "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.server.json",
+    "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.server.json && tsc --noEmit -p packages/triangle-core/tsconfig.json",
     "test:e2e": "node node_modules/@playwright/test/cli.js test",
     "test:unit": "tsx --test shared/sketch/**/*.test.ts shared/generation/**/*.test.ts src/features/**/*.test.ts",
+    "test:core": "npm run test --workspace packages/triangle-core",
+    "triangle": "tsx packages/triangle-core/src/cli.ts",
     "check:structure": "node scripts/check-structure.mjs",
     "stack:report": "node scripts/stack-report.mjs",
-    "verify": "npm run check:structure && npm run typecheck && npm run test:unit",
+    "verify": "npm run check:structure && npm run typecheck && npm run test:unit && npm run test:core",
     "sync:default-new-sketch": "tsx scripts/sync-default-new-sketch.ts",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
@@ -81,5 +83,8 @@
     "typescript": "^5.9.2",
     "vite": "^8.0.0",
     "vitest": "^4.1.7"
-  }
+  },
+  "workspaces": [
+    "packages/*"
+  ]
 }

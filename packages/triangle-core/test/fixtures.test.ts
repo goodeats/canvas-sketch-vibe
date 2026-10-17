@@ -1,0 +1,60 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { generate, parseRecipe, renderSvg } from '../src/index.js';
+
+const fixturesRoot = join(import.meta.dirname, '..', 'fixtures', 'recipes');
+const fixtures = readdirSync(fixturesRoot)
+  .filter((dir) => /^v\d+$/.test(dir))
+  .flatMap((version) =>
+    readdirSync(join(fixturesRoot, version))
+      .filter((file) => file.endsWith('.json'))
+      .map((file) => ({ version, name: basename(file, '.json'), path: join(fixturesRoot, version, file) })),
+  );
+
+const goldenSeed = 'golden';
+
+describe('recipe fixtures (every schema version, forever)', () => {
+  it('has fixtures to check', () => {
+    expect(fixtures.length).toBeGreaterThan(0);
+  });
+
+  for (const fixture of fixtures) {
+    describe(`${fixture.version}/${fixture.name}`, () => {
+      const recipe = parseRecipe(JSON.parse(readFileSync(fixture.path, 'utf8')));
+
+      it('renders the golden SVG for a fixed seed', async () => {
+        const svg = renderSvg(generate(recipe, goldenSeed));
+        await expect(svg).toMatchFileSnapshot(join('__goldens__', fixture.version, `${fixture.name}.svg`));
+      });
+
+      it('reproduces the same roll for the same seed and a new arrangement for a new seed', () => {
+        const first = generate(recipe, 'same');
+        expect(generate(recipe, 'same')).toEqual(first);
+        if (recipe.layers[0]!.designs.layout.style === 'random') {
+          expect(generate(recipe, 'other').items).not.toEqual(first.items);
+        }
+      });
+    });
+  }
+});
+
+describe('random streams are independent per design', () => {
+  const recipe = parseRecipe(JSON.parse(readFileSync(join(fixturesRoot, 'v1', 'green-field.json'), 'utf8')));
+  const designs = recipe.layers[0]!.designs;
+  const variant = (overrides: Partial<typeof designs>) =>
+    generate({ ...recipe, layers: [{ ...recipe.layers[0]!, designs: { ...designs, ...overrides } }] }, 'keep');
+  const base = generate(recipe, 'keep');
+  const composition = (scene: typeof base) => scene.items.map(({ x, y, rotation }) => ({ x, y, rotation }));
+
+  it('changing fill and stroke keeps positions and rotations', () => {
+    const recolored = variant({ fill: { basis: 'random' }, stroke: { basis: 'palette-random' }, palette: ['#000000', '#ffffff'] });
+    expect(composition(recolored)).toEqual(composition(base));
+    expect(recolored.items.map((item) => item.fill)).not.toEqual(base.items.map((item) => item.fill));
+  });
+
+  it('changing size keeps positions', () => {
+    const resized = variant({ size: { ...designs.size, min: 10, max: 20 } });
+    expect(composition(resized)).toEqual(composition(base));
+  });
+});

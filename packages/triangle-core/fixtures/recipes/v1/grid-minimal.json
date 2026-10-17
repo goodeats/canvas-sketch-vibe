@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "canvas": { "width": 400, "height": 500, "background": "#1b2a4a" },
+  "layers": [
+    {
+      "designs": {
+        "layout": { "style": "grid", "rows": 6, "columns": 5 },
+        "size": { "min": 12, "max": 12 },
+        "palette": ["#ff3b5c", "#ffd166"],
+        "fill": { "basis": "palette-loop" },
+        "rotate": { "basis": "values-loop", "values": ["N", "E", "S", "W"] }
+      }
+    }
+  ]
+}

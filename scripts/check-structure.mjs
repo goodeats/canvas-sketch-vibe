@@ -75,7 +75,8 @@ for (const top of headlessRoots) {
 
 const unitTestFile = /\.test\.tsx?$/;
 
-for (const top of ['src', 'shared', 'server', 'packages']) {
+// The legacy `test:unit` runner is node:test; packages/ use Vitest (docs/tech-decisions.md T-09, S-02).
+for (const top of ['src', 'shared', 'server']) {
   for (const file of walk(join(root, top))) {
     if (!unitTestFile.test(file)) continue;
     const rel = relative(root, file);

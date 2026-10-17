@@ -1,0 +1,93 @@
+import { execFile } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+const run = promisify(execFile);
+const packageRoot = join(import.meta.dirname, '..');
+const cli = join(packageRoot, 'src', 'cli.ts');
+const tsx = join(packageRoot, '..', '..', 'node_modules', '.bin', 'tsx');
+const greenField = join(packageRoot, 'fixtures', 'recipes', 'v1', 'green-field.json');
+
+async function triangle(...args: string[]) {
+  try {
+    const { stdout, stderr } = await run(tsx, [cli, ...args], { cwd: packageRoot });
+    return { code: 0, stdout, stderr };
+  } catch (error) {
+    const failed = error as { code: number; stdout: string; stderr: string };
+    return { code: failed.code, stdout: failed.stdout, stderr: failed.stderr };
+  }
+}
+
+function pngSize(file: string): { width: number; height: number } {
+  const bytes = readFileSync(file);
+  expect(bytes.subarray(1, 4).toString('ascii')).toBe('PNG');
+  return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+}
+
+const lines = (stdout: string) => stdout.trim().split('\n').map((line) => JSON.parse(line));
+
+describe('triangle CLI', () => {
+  let out: string;
+  beforeEach(() => {
+    out = mkdtempSync(join(tmpdir(), 'triangle-e2e-'));
+  });
+
+  it('rolls a recipe into SVG + PNG files at the canvas size', async () => {
+    const result = await triangle('roll', greenField, '--seed', 'e2e', '--out', out, '--scene');
+    expect(result.code).toBe(0);
+    const [roll] = lines(result.stdout);
+    expect(roll).toMatchObject({ seed: 'e2e', items: 2500, engineVersion: '1.0.0' });
+    expect(readFileSync(roll.svg, 'utf8')).toContain('<svg');
+    expect(pngSize(roll.png)).toEqual({ width: 1080, height: 1080 });
+    expect(JSON.parse(readFileSync(roll.scene, 'utf8')).items).toHaveLength(2500);
+  });
+
+  it('reproduces a roll byte-for-byte from its seed', async () => {
+    const first = lines((await triangle('roll', greenField, '-s', 'again', '-o', join(out, 'a'), '-f', 'svg')).stdout)[0];
+    const second = lines((await triangle('roll', greenField, '-s', 'again', '-o', join(out, 'b'), '-f', 'svg')).stdout)[0];
+    expect(readFileSync(second.svg, 'utf8')).toBe(readFileSync(first.svg, 'utf8'));
+  });
+
+  it('gives every roll in a batch a fresh seed', async () => {
+    const result = await triangle('roll', greenField, '--count', '3', '--out', out, '--format', 'svg');
+    expect(result.code).toBe(0);
+    const seeds = lines(result.stdout).map((roll) => roll.seed);
+    expect(new Set(seeds).size).toBe(3);
+  });
+
+  it('scales the PNG with --width', async () => {
+    const [roll] = lines((await triangle('roll', greenField, '-s', 'small', '-o', out, '-f', 'png', '-w', '300')).stdout);
+    expect(pngSize(roll.png)).toEqual({ width: 300, height: 300 });
+  });
+
+  it('validates a good recipe', async () => {
+    const result = await triangle('validate', greenField);
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual({ ok: true, schemaVersion: 1, name: 'green-field' });
+  });
+
+  it('rejects a bad recipe with the path of each problem', async () => {
+    const bad = join(out, 'bad.json');
+    const recipe = JSON.parse(readFileSync(greenField, 'utf8'));
+    recipe.layers[0].designs.fill = { basis: 'defined' };
+    recipe.layers[0].designs.sizee = {};
+    writeFileSync(bad, JSON.stringify(recipe));
+
+    const result = await triangle('validate', bad);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('invalid recipe');
+    expect(result.stderr).toContain('layers[0].designs.fill.color');
+    expect(result.stderr).toContain('sizee');
+  });
+
+  it('refuses recipes from a newer engine', async () => {
+    const future = join(out, 'future.json');
+    writeFileSync(future, JSON.stringify({ ...JSON.parse(readFileSync(greenField, 'utf8')), schemaVersion: 99 }));
+    const result = await triangle('validate', future);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('upgrade the engine');
+  });
+});
