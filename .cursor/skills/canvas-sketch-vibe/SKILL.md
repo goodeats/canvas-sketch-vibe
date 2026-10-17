@@ -88,6 +88,10 @@ Implementation map:
 
 Roadmap: `docs/plans/image-sampling-roadmap.md` (Phases 0–7 complete). Upload backlog: `.cursor/skills/image-upload/roadmap.md`.
 
+## Direction: headless recipe engine (spike)
+
+Planned rethink: pure JSON recipe → scene engine, SQLite storage, MCP + CLI, thin UI, built **alongside** the current app. Decisions, lessons from `reference/epic-pppaaattt.xyz`, inspiration images, and the first-slice checklist live in [`docs/plans/headless-recipe-engine.md`](../../../docs/plans/headless-recipe-engine.md). Read it before working on recipes, versioning, storage, MCP, or headless rendering, and append to its decision log when direction changes.
+
 ## Meta-maintenance duty
 
 When making non-trivial changes, ask: **what else should move with this?**

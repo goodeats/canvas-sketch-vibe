@@ -1,0 +1,196 @@
+# Headless Recipe Engine (spike plan)
+
+Rethink of how canvas-sketch-vibe makes art: a **headless, JSON-in / JSON-out triangle engine** with SQLite storage, an MCP server, and a thin UI. This doc captures the decisions from the planning conversation (Oct 2026) so any agent can pick the work up async.
+
+**Scope:** spike. Add alongside the existing app; do **not** make drastic changes to the current editor, preview, or `sketches/*.json` flow.
+
+**How to use this doc:** read [Decisions](#decisions), then [First slice](#first-slice-progress-checklist). Check boxes as you go and append to [Decision log](#decision-log) when something changes. Unresolved items live in [Open questions](#open-questions).
+
+---
+
+## Why
+
+- The UI (inspector, design rows, overrides) is the hardest part to get right and the main source of friction. The creative power should live in a **recipe**, not in form chrome.
+- The current model stores the same values three ways (`params`, `designRows`, `layers[].overrides`) and mixes in 3D-only fields (`fogNear`, `ambientLight`, `depthMin`). See `sketches/examples/default-new-sketch.json`.
+- Generation lives in `src/features/preview/runtime/` and imports `three`, so only the browser can produce a piece.
+- Schema drift during development has repeatedly **broken earlier draft recipes**. Major pain point.
+- The target output is flat 2D art: see [Inspiration](#inspiration).
+
+## Inspiration
+
+Instagram grids of the owner's past work (saved in `docs/plans/assets/headless-recipe-engine/`):
+
+| File | What it shows |
+| ---- | ------------- |
+| `ig-grid-random-fields.jpg` | **Primary v1 target.** Single-layer random fields: thousands of filled triangles with a stroke, palette-random fill, random rotation. Several fade small→large top→bottom (size by y). |
+| `ig-grid-layered-stroke.jpg` | Stroke-only and mixed fill/stroke layers, nested/concentric triangles, transparency/haze, grid layouts. |
+| `ig-grid-patterns.jpg` | Grid patterns, chevrons/zigzag paths, and one image-sampled (pixel color) photo mosaic. |
+
+**First acceptance target:** recreate the top-left piece of `ig-grid-random-fields.jpg` (green background, pink/white palette-random fill, white stroke, random positions/rotation) and get convincing new variations on each refresh.
+
+## Lessons from the original project
+
+The original is `reference/epic-pppaaattt.xyz` (Remix + Prisma + SQLite). This repo was an attempt to rebuild it; the headless approach is meant to be easier to stick with than a frontend-heavy rebuild.
+
+- **Pipeline** (`app/services/canvas/draw.service.ts`): load assets → background → build layers → draw layers → watermark. For each item `0..count`, independently pick position, size, fill, stroke, line, rotate, template (`layer/build/build-draw-layers.layer.items.service.ts`), then draw to a 2D canvas.
+- **Design vocabulary** (keep it): `layout`, `template`, `size`, `palette`, `fill`, `stroke`, `line`, `rotate`. Each has a `basis`:
+  - fill/stroke: `defined`, `random`, `palette-selected`, `palette-random`, `palette-loop`, `palette-loop-reverse`, `pixel` (`app/schema/fill.ts`, `stroke.ts`)
+  - rotate: `defined`, `random`, compass `N..NW`, `visible-random`, `visible-loop`, `visible-loop-reverse` (`app/schema/rotate.ts`)
+  - layout: `random` (count) or `grid` (rows × columns) (`app/schema/layout.ts`)
+  - size/line: `format` percent|pixel, `basis` width|height|canvas-width|canvas-height (line also `size`)
+- **Randomness** was unseeded `Math.random()` (`app/utils/random.utils.ts`): refresh = new arrangement, but a great roll could never be recovered.
+- **Size** was a single value, not a range.
+- **Inheritance**: layers inherited artwork-version designs and overrode per type (`app/services/artwork/version/generator/build.layers.service.ts`).
+- **Storage** started as one table per design type; the June 2024 migrations added an `attributes` JSON string to `Design` and moved values into it (`prisma/data-migrations/populate-design-attributes-by-type.ts`). It was already drifting toward JSON blobs.
+- **Too much ceremony**: artwork branches, merge requests, linked-list ordering, and a heavy UI around a simple core. Don't repeat that.
+
+---
+
+## Decisions
+
+### D1. Architecture: pure engine, everything else is a wrapper
+
+- `generate(recipe, seed) → scene` is pure TypeScript: no `three`, no DOM.
+- Renderers consume the scene: **SVG** (string, vector, print-crisp, diffable) and **PNG** (from SVG via resvg). Three.js becomes an optional future renderer, not the source of truth.
+- Surfaces are thin wrappers over the same functions: **CLI**, **HTTP API**, **MCP server**, and a minimal **UI**. Headless-first.
+- Image sampling (pixel basis) moves server-side (decode with sharp, sample a color grid) so headless runs need no canvas. Not in v1.
+
+### D2. Randomness: random by default, seed saved per roll
+
+Randomness within allowed ranges is **the point** (refresh 10,000 triangles → same feel, all-new positions/colors/sizes). Determinism is only for keeping a roll:
+
+- Each refresh draws a **fresh random seed**; the seed is saved with the result.
+- Same recipe + seed + engine version → same output. Lets you re-render a favorite at print size, or tweak palette while keeping composition.
+- **Separate seeded streams per layer and design type** (e.g. `seed:layer0:position`, `seed:layer0:fill`) so enabling random stroke doesn't reshuffle positions.
+
+### D3. Recipe v1: one canvas, one layer, design vocabulary from the original
+
+Name the drawing attributes **designs** (original vocabulary). A recipe is a **canvas** plus **layers**; each layer has a set of designs.
+
+```json
+{
+  "schemaVersion": 1,
+  "canvas": { "width": 1080, "height": 1350, "background": "#2e7d32" },
+  "layers": [
+    {
+      "name": "field",
+      "designs": {
+        "template": { "shape": "triangle" },
+        "layout":   { "style": "random", "count": 10000 },
+        "size":     { "min": 0.5, "max": 3, "format": "percent", "basis": "canvas-width" },
+        "palette":  ["#2e7d32", "#f08080", "#ffffff"],
+        "fill":     { "basis": "palette-random" },
+        "stroke":   { "basis": "defined", "color": "#ffffff" },
+        "line":     { "width": 0.08, "format": "percent", "basis": "size" },
+        "rotate":   { "basis": "random", "min": 0, "max": 360 }
+      }
+    }
+  ]
+}
+```
+
+- `layers` is an **array from day one** but v1 validation allows exactly one. Multi-layer later needs no migration.
+- **Ranges** (`min`/`max`) are the main upgrade over the original's single-value size.
+- Bases carry over by name from the original so old ideas map straight across.
+- Scene output item shape: `{ shape, x, y, size, rotation, fill, stroke, lineWidth }`.
+
+### D4. Storage: SQLite, JSON blob as source of truth
+
+- One portable `.sqlite` file, images included as BLOBs. Use `node:sqlite` or `better-sqlite3` (not Prisma).
+- **Rule:** anything derivable from the recipe stays in the JSON. Columns are either metadata (name, starred, timestamps) or **generated** from the blob via `json_extract`.
+- **History is linear revisions only.** No branches or merge requests.
+- **Rolls** model the actual workflow: an IG grid is a set of starred rolls (revision + seed).
+- `recipe export` writes plain JSON for git/sharing.
+
+```sql
+CREATE TABLE recipes (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  created_at TEXT, updated_at TEXT
+);
+
+CREATE TABLE recipe_revisions (
+  id TEXT PRIMARY KEY,
+  recipe_id TEXT REFERENCES recipes(id),
+  revision INTEGER NOT NULL,
+  recipe_json TEXT NOT NULL,
+  schema_version INTEGER GENERATED ALWAYS AS (json_extract(recipe_json, '$.schemaVersion')) STORED,
+  width INTEGER GENERATED ALWAYS AS (json_extract(recipe_json, '$.canvas.width')) VIRTUAL,
+  created_at TEXT
+);
+
+CREATE TABLE rolls (
+  id TEXT PRIMARY KEY,
+  revision_id TEXT REFERENCES recipe_revisions(id),
+  seed TEXT NOT NULL,
+  engine_version TEXT NOT NULL,
+  starred INTEGER DEFAULT 0,
+  png BLOB,
+  created_at TEXT
+);
+
+CREATE TABLE assets (id TEXT PRIMARY KEY, name TEXT, mime TEXT, bytes BLOB);
+```
+
+### D5. Versioning: old drafts must never break
+
+- Every recipe carries `schemaVersion`. Core ships migrations as pure functions (`v1 → v2 → …`); reads always migrate up to current.
+- **Stored revisions are never rewritten in place.** Saving after a migration creates a new revision.
+- **Permanent fixtures:** a folder of recipes from every schema version; a test asserts each still validates and renders. Breaking an old draft fails the build.
+- Each roll records `engine_version`. Old recipes always load; byte-identical re-render of an old seed is only promised within the same engine version (the stored PNG covers the rest).
+
+### D6. 3D is months out: leave room, don't build it
+
+- Renderers are separate from generation, so a Three.js renderer can consume the same scene.
+- 3D arrives via a **schema migration**: a `depth` design type defaulting to `z: 0`, `template.shape` gaining e.g. `"tetrahedron"`. A v1 recipe in the 3D renderer is a flat plane. This doubles as the first real test of D5.
+
+### D7. UI: a viewer, not an editor
+
+- Recipe JSON pane + live SVG preview with inline schema errors (forms, if ever, generated from the schema).
+- **Contact sheet** of rolls/variations (like the IG grids); click to star/promote.
+- Later: compare two recipes (visual + JSON diff).
+
+### D8. MCP tools (initial)
+
+- `validate_recipe`: schema errors a model can act on
+- `roll` / `generate`: recipe (+ optional seed) → scene JSON + seed
+- `render`: returns a PNG so the model can see what it made
+- `variations(recipe, n, mutate)`: n seeded variations as recipes + thumbnails
+- `list_presets`
+
+---
+
+## First slice (progress checklist)
+
+- [ ] `packages/triangle-core/`: v1 Zod schema, seeded random with per-design streams, `generate(recipe, seed) → scene` (one layer; `random` + `grid` layouts; bases above)
+- [ ] `render-svg` + PNG via resvg
+- [ ] Fixture folder `fixtures/recipes/v1/` + "all fixtures validate and render" test
+- [ ] SQLite store (tables in D4) + CLI: `recipe new`, `roll <recipe> [--seed]`, `star`, `export`
+- [ ] `server/mcp/` with `roll` and `render` tools (`@modelcontextprotocol/sdk`)
+- [ ] Minimal `/lab` route showing latest rolls in a grid
+- [ ] Acceptance: recreate the top-left piece of `ig-grid-random-fields.jpg` + convincing new variations on refresh
+
+Follow `.cursor/rules/file-naming.mdc` (kebab-case) and run `npm run typecheck`.
+
+## Later (not v1)
+
+- Multi-layer (lift the one-layer validation; per-layer inheritance like the original)
+- `size.basis: "position-y"` with a curve (top-small/bottom-large fades in `ig-grid-random-fields.jpg`)
+- Pixel basis / image sampling server-side (photo mosaic in `ig-grid-patterns.jpg`)
+- Nested/inset repeats, chevron/path shapes, per-layer opacity and blend (`ig-grid-layered-stroke.jpg`, `ig-grid-patterns.jpg`)
+- Importer from existing `sketches/*.json` (`sketch-document-to-recipe.ts`)
+- Three.js renderer + `depth` design (D6)
+
+## Open questions
+
+- Package location: `packages/triangle-core/` vs a top-level `core/` directory; workspace tooling (npm workspaces?).
+- `node:sqlite` vs `better-sqlite3` (depends on the Node version used here).
+- Where the `.sqlite` file lives by default and whether it's git-ignored.
+- Seed format (string vs integer) and PRNG choice (e.g. mulberry32/sfc32 via a string hash).
+- Size/line units: keep percent + basis from the original, or normalize to 0–1 of canvas.
+
+## Decision log
+
+| Date | Decision |
+| ---- | -------- |
+| 2026-10-17 | Initial plan (D1–D8) from planning conversation. Spike alongside existing app; one layer first; SQLite with JSON blob; `schemaVersion` + migrations + permanent fixtures; random by default with saved seed per roll; 3D deferred. |
