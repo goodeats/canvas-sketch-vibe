@@ -4,12 +4,24 @@ Canvas Sketch Vibe makes generative triangle art from code. Today it's a local R
 
 The user wants to think high-level. Work autonomously, verify your own work, and report outcomes with evidence.
 
+## Working agreement: decide by confidence
+
+Applies to every decision (technical, design, product, process), not only library choices. Research first, then rate how sure you are that the option is the best one for this repo now:
+
+| Confidence | Do this |
+| ---------- | ------- |
+| **> 75%** | Just do it. No question to the user. List it under "Decided" with a one-line reason. |
+| **50–75%** | State your suggestion and why, plus what holds you back. Don't do anything irreversible. If work can't wait, proceed on the suggestion and say so. |
+| **< 50%** | Lay out the trade-offs (a short table) and your lean. The user decides. |
+
+Report in that order with percentages: **Decided** (bullets), **Suggested** (bullets), **Trade-offs**, then the recommended next step. Lasting technical decisions also go in [`docs/tech-decisions.md`](docs/tech-decisions.md) with stable IDs; other lasting decisions go in the relevant plan's decision log.
+
 ## Commands
 
 ```bash
 npm install
 npm run dev              # Vite client + Express server
-npm run verify           # required before done: check:structure + typecheck + test:unit
+npm run verify           # required before done: check:structure + typecheck + test:unit + test:core
 npm run test:e2e         # Playwright (UI changes)
 npm run check:structure  # kebab-case filenames + headless import boundary
 npm run test:core        # recipe engine: CLI E2E + fixture goldens (Vitest)
