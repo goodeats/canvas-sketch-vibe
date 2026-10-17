@@ -1,0 +1,104 @@
+#!/usr/bin/env node
+// Structural lint for rules that agents kept re-learning from prose.
+// Each check prints the rule, the offending path, and how to fix it.
+
+import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+
+const root = process.cwd();
+const sourceExtensions = /\.(ts|tsx|mts|mjs|js|css)$/;
+const kebabFilename = /^[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+(-[a-z0-9]+)*)*$/;
+// src/routes uses route-module names: `$.tsx`, `_index.tsx`, `prompts.$promptId.tsx`.
+const routeFilename = /^(\$|_index|[a-z0-9]+(-[a-z0-9]+)*)(\.(\$[A-Za-z0-9]+|_index|[a-z0-9]+(-[a-z0-9]+)*))*$/;
+
+const namedRoots = ['src', 'shared', 'server', 'packages'];
+const headlessRoots = ['shared', 'server', 'packages'];
+const headlessForbiddenImports = [
+  { pattern: /^three(\/|$)/, reason: 'Three.js is a renderer; keep it in src/features/preview' },
+  { pattern: /^react(-dom)?(\/|$)/, reason: 'React is UI; headless code must run in Node' },
+  { pattern: /^@\//, reason: '`@/` is the client alias; headless code cannot depend on src/' },
+  { pattern: /^@features\//, reason: '`@features/` is client code; headless code cannot depend on it' },
+];
+
+const failures = [];
+
+function walk(dir) {
+  if (!existsSync(dir)) return [];
+  const out = [];
+  for (const entry of readdirSync(dir)) {
+    if (entry === 'node_modules' || entry === 'dist' || entry.startsWith('.')) continue;
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) out.push(...walk(full));
+    else if (sourceExtensions.test(entry)) out.push(full);
+  }
+  return out;
+}
+
+function stem(filename) {
+  return filename.replace(sourceExtensions, '').replace(/\.d$/, '');
+}
+
+for (const top of namedRoots) {
+  for (const file of walk(join(root, top))) {
+    const rel = relative(root, file);
+    const name = stem(rel.split(sep).pop());
+    const isRoute = rel.startsWith(`src${sep}routes${sep}`);
+    if (!(isRoute ? routeFilename : kebabFilename).test(name)) {
+      failures.push({
+        rule: 'kebab-case filenames (.cursor/rules/file-naming.mdc)',
+        path: rel,
+        fix: 'rename the file to kebab-case and update imports; exports keep their PascalCase/camelCase names',
+      });
+    }
+  }
+}
+
+const importSpecifier = /(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g;
+
+for (const top of headlessRoots) {
+  for (const file of walk(join(root, top))) {
+    const rel = relative(root, file);
+    const source = readFileSync(file, 'utf8');
+    for (const match of source.matchAll(importSpecifier)) {
+      const spec = match[1] ?? match[2];
+      const hit = headlessForbiddenImports.find(({ pattern }) => pattern.test(spec));
+      if (hit) {
+        failures.push({
+          rule: `headless boundary: ${top}/ must not import '${spec}'`,
+          path: rel,
+          fix: hit.reason,
+        });
+      }
+    }
+  }
+}
+
+const unitTestFile = /\.test\.tsx?$/;
+
+for (const top of ['src', 'shared', 'server', 'packages']) {
+  for (const file of walk(join(root, top))) {
+    if (!unitTestFile.test(file)) continue;
+    const rel = relative(root, file);
+    const source = readFileSync(file, 'utf8');
+    for (const match of source.matchAll(importSpecifier)) {
+      const spec = match[1] ?? match[2];
+      if (spec === 'vitest' || spec.startsWith('vitest/')) {
+        failures.push({
+          rule: "unit tests run on node:test (`npm run test:unit`), not vitest",
+          path: rel,
+          fix: "import { describe, it, test } from 'node:test' and assert from 'node:assert/strict'",
+        });
+      }
+    }
+  }
+}
+
+if (failures.length > 0) {
+  console.error(`check-structure: ${failures.length} problem(s)\n`);
+  for (const { rule, path, fix } of failures) {
+    console.error(`  ${path}\n    rule: ${rule}\n    fix:  ${fix}\n`);
+  }
+  process.exit(1);
+}
+
+console.log('check-structure: ok');

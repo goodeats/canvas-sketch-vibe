@@ -13,6 +13,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.server.json",
     "test:e2e": "node node_modules/@playwright/test/cli.js test",
     "test:unit": "tsx --test shared/sketch/**/*.test.ts shared/generation/**/*.test.ts src/features/**/*.test.ts",
+    "check:structure": "node scripts/check-structure.mjs",
+    "verify": "npm run check:structure && npm run typecheck && npm run test:unit",
     "sync:default-new-sketch": "tsx scripts/sync-default-new-sketch.ts",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
