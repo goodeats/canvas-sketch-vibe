@@ -107,6 +107,16 @@ Committed SVGs for fixture scenes. If a renderer change alters goldens while sce
 
 The current editor's `SketchDocument` has no version field and is out of scope for this scheme. Its golden is `sketches/examples/default-new-sketch.json` (see the `canvas-sketch-vibe` skill). Bring old sketches forward with a one-way importer to a recipe, not by versioning `SketchDocument`.
 
+## Where things live (`packages/triangle-core/`)
+
+| Concern | Path |
+| ------- | ---- |
+| Version constants | `src/version.ts` |
+| Frozen schemas | `src/recipe/schema-v{n}.ts` |
+| Migration chain (boundary) | `migrations` map in `src/recipe/parse-recipe.ts` |
+| Fixtures, every version | `fixtures/recipes/v{n}/*.json` |
+| Golden SVGs (seed `golden`) | `test/__goldens__/v{n}/*.svg`; regenerate with `npx vitest run -u` only for a deliberate bump |
+
 ## Before declaring done
 
 - [ ] Routing table checked; every applicable version bumped, or a written reason why not

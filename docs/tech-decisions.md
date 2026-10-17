@@ -181,3 +181,4 @@ Lean: store PNG + recipe revision + seed + engine version (plan D4); store scene
 | Date | Reviewer | Changes |
 | ---- | -------- | ------- |
 | 2026-10-17 | agent | Initial decisions T-01–T-15, suggestions S-01–S-04, trade-offs X-01–X-02, watchlist. |
+| 2026-10-17 | agent | Added S-05 from the first `stack:report` run. Implemented T-01–T-09 and T-12 in `packages/triangle-core` (`pure-rand` 8.4, `@resvg/resvg-js` 2.6.2, `commander` 15). Shared `zod` resolved to 4.6.7 (minor; legacy `verify` passes). |

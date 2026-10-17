@@ -12,6 +12,9 @@ npm run dev              # Vite client + Express server
 npm run verify           # required before done: check:structure + typecheck + test:unit
 npm run test:e2e         # Playwright (UI changes)
 npm run check:structure  # kebab-case filenames + headless import boundary
+npm run test:core        # recipe engine: CLI E2E + fixture goldens (Vitest)
+npm run triangle -- roll packages/triangle-core/fixtures/recipes/v1/green-field.json -n 3 -o rolls
+npm run stack:report     # dependency versions, latest, downloads
 ```
 
 ## Definition of done

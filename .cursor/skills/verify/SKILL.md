@@ -14,7 +14,7 @@ description: >-
 ## Baseline (every code change)
 
 ```bash
-npm run verify   # check:structure → typecheck → test:unit
+npm run verify   # check:structure → typecheck → test:unit → test:core
 ```
 
 `check:structure` (`scripts/check-structure.mjs`) enforces kebab-case filenames and the headless boundary: `shared/`, `server/`, and `packages/` must not import `three`, React, or client aliases. Each failure prints a `fix:` line. Follow it.
@@ -26,7 +26,7 @@ npm run verify   # check:structure → typecheck → test:unit
 | `shared/sketch/` model, defaults | `npm run test:unit`. If `/new` defaults changed: `npm run sync:default-new-sketch` and commit the golden |
 | Preview, inspector, routes (`src/`) | `npm run dev`, open the route, screenshot it. Run the matching spec in `e2e/` (`npm run test:e2e -- e2e/<spec>.spec.ts`) |
 | Server routes (`server/`) | `npm run dev:server`, then `curl` the endpoint and show the JSON |
-| Recipe engine (`packages/triangle-core/`, once it exists) | Fixture test (all versions), golden scenes, **render a PNG and look at it** (open the image file) |
+| Recipe engine (`packages/triangle-core/`) | `npm run test:core` (CLI E2E + fixture sweep + golden SVGs in `test/__goldens__/`). Then **render a PNG and look at it**: `npm run triangle -- roll packages/triangle-core/fixtures/recipes/v1/<name>.json -n 3 -o rolls` and open the PNGs. A golden changed? Follow the `versioning` skill: regenerate with `npx vitest run -u` in the package only for a deliberate engine bump or a named bug fix |
 | Versioned anything | `versioning` skill checklist |
 | Docs/skills only | Links and paths resolve (`ls` them); no code check needed |
 
@@ -56,7 +56,8 @@ Record new checks in the table below.
 | ---- | ----------- |
 | Kebab-case filenames in `src/`, `shared/`, `server/`, `packages/` | `check:structure` |
 | `shared/`, `server/`, `packages/` stay headless (no `three`/React/client aliases) | `check:structure` |
-| `*.test.ts` use `node:test`, not vitest (the `test:unit` runner) | `check:structure` |
+| `*.test.ts` in `src/`, `shared/`, `server/` use `node:test` (legacy `test:unit`); `packages/` use Vitest | `check:structure` |
+| Same recipe + seed → same output; old recipes keep rendering | `packages/triangle-core/test/fixtures.test.ts` goldens |
 | `/new` default sketch golden stays in sync | `default-new-sketch.test.ts` |
 | Old recipes keep loading | Fixture test (planned, `versioning` skill) |
 
