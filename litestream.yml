@@ -1,0 +1,17 @@
+# Continuous replication of the recipe store to Tigris (Fly's S3-compatible storage).
+# `fly storage create` sets BUCKET_NAME, AWS_ENDPOINT_URL_S3, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY.
+# Each app (staging, production) gets its own bucket, so replicas never share a path.
+snapshot:
+  interval: 1h
+  retention: 168h
+
+dbs:
+  - path: ${ART_DB_PATH}
+    restore-if-db-not-exists: true
+    busy-timeout: 5s
+    replica:
+      type: s3
+      bucket: ${BUCKET_NAME}
+      path: art.sqlite
+      endpoint: ${AWS_ENDPOINT_URL_S3}
+      region: auto
