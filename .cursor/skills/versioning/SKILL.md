@@ -22,7 +22,7 @@ Name the one you mean. Never say just "version".
 | `schemaVersion` | Shape and meaning of a **recipe** | Integer inside every recipe JSON |
 | `engineVersion` | What `generate(recipe, seed)` produces | Semver constant in the core package; saved on each roll |
 | `sceneVersion` | Shape of the **scene** (generated output) | Integer inside every scene JSON |
-| DB migration | SQLite tables and generated columns | Numbered migration files + `PRAGMA user_version` |
+| DB migration | SQLite tables and generated columns | Drizzle migrations in `packages/triangle-core/migrations/`, tracked in `__drizzle_migrations` |
 | Tool contract | MCP / HTTP / CLI inputs and outputs | Tool schemas and descriptions |
 | **Revision** | Content history of one recipe (not a version) | `recipe_revisions.revision` |
 
@@ -84,11 +84,17 @@ Bump when a scene field is renamed or removed, or its unit or meaning changes (d
 
 **Think about:** the `.sqlite` file is portable. It gets copied between machines and may be several migrations behind.
 
-- One numbered file per change (`0001-init.sql`, `0002-...`), applied in order, tracked with `PRAGMA user_version`.
-- Never edit an applied migration. Migrations must be idempotent (`IF NOT EXISTS`, guarded by `user_version`).
-- Copy the file to `*.bak-v{n}` before migrating.
+Drizzle (tech-decisions T-16). Tables are defined in `src/store/schema.ts`; migrations are generated SQL in `migrations/` and applied by `openStore()`.
+
+How:
+1. Edit `src/store/schema.ts`.
+2. `npm run db:generate -w @canvas-sketch-vibe/triangle-core -- --name <kebab-name>`. Read the generated SQL; commit it with the schema change.
+3. Never edit or delete a committed migration (or `migrations/meta/`). Fix mistakes with a new migration.
+4. SQLite can't add a `STORED` generated column to an existing table; new generated columns on existing tables must be `VIRTUAL` (or rebuild the table in the migration).
+
+- `openStore()` copies an existing file to `<file>.bak-<timestamp>` before applying pending migrations.
 - DB migrations change **tables**, never recipe blobs. Blob changes are schema migrations (above).
-- Proof: build a fresh DB from zero **and** upgrade a checked-in older fixture DB; both end at the same `user_version` and pass the fixture test.
+- Proof: `test/store.e2e.test.ts` builds a fresh DB and asserts every table's columns match `schema.ts` (forgot `db:generate` → fails). When the second migration lands, also check in a DB file built at the first migration and test that it upgrades with its data intact.
 
 ## Tool contracts (MCP / HTTP / CLI)
 
@@ -115,6 +121,7 @@ The current editor's `SketchDocument` has no version field and is out of scope f
 | Frozen schemas | `src/recipe/schema-v{n}.ts` |
 | Migration chain (boundary) | `migrations` map in `src/recipe/parse-recipe.ts` |
 | Fixtures, every version | `fixtures/recipes/v{n}/*.json` |
+| DB tables / migrations | `src/store/schema.ts` / `migrations/` |
 | Golden SVGs (seed `golden`) | `test/__goldens__/v{n}/*.svg`; regenerate with `npx vitest run -u` only for a deliberate bump |
 
 ## Before declaring done

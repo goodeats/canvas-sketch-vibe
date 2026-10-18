@@ -116,7 +116,8 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 - Already in the repo and community standards; no reason to churn.
 
 ### T-16 Drizzle ORM + drizzle-kit for storage (was S-01)
-- **Decision:** Drizzle (~28M/wk) for typed queries and generated migrations over `better-sqlite3`, using SQLite generated columns (`generatedAlwaysAs`) for attributes pulled out of the stored recipe JSON. Implemented with the storage slice.
+- **Decision:** Drizzle (~28M/wk) for typed queries and generated migrations over `better-sqlite3`, using SQLite generated columns (`generatedAlwaysAs`) for attributes pulled out of the stored recipe JSON.
+- **Implemented (2026-10-18):** `drizzle-orm` 0.45 + `drizzle-kit` 0.31 (stable line; 1.0 is beta), `better-sqlite3` 13 (prebuilt binaries ship in the package, so its `node-gyp` install script stays blocked by npm 11). Schema in `src/store/schema.ts`, SQL in `migrations/`, `npm run db:generate -w @canvas-sketch-vibe/triangle-core -- --name <kebab>`. A store E2E test fails when `schema.ts` and the migrations disagree.
 - **Watch:** Drizzle 1.0 (in beta) changes the migration folder format; applied migrations are never edited (see `versioning` skill).
 
 ### T-17 One test runner: Vitest (was S-02)
@@ -192,3 +193,4 @@ Lean: store PNG + recipe revision + seed + engine version (plan D4); store scene
 | 2026-10-17 | agent | Initial decisions T-01–T-15, suggestions S-01–S-04, trade-offs X-01–X-02, watchlist. |
 | 2026-10-17 | agent | Added S-05 from the first `stack:report` run. Implemented T-01–T-09 and T-12 in `packages/triangle-core` (`pure-rand` 8.4, `@resvg/resvg-js` 2.6.2, `commander` 15). Shared `zod` resolved to 4.6.7 (minor; legacy `verify` passes). |
 | 2026-10-17 | owner + agent | Owner accepted S-01–S-05 → T-16–T-20. Implemented T-17–T-20 (Node 24, Storybook 10.6, Vitest 5, TS 7 + TS 6 alias, Vitest-only tests, Biome). T-16 lands with storage. T-09 updated to Vitest 5. Added S-06 (Cloud Agent Node 24). |
+| 2026-10-18 | agent | Implemented T-16 (store slice): drizzle-orm 0.45.4, drizzle-kit 0.31.11, better-sqlite3 13.0.3. X-02 unchanged (no scene JSON stored yet). |

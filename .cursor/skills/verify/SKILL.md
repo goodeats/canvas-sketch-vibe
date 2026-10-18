@@ -30,6 +30,7 @@ npm run verify   # check:structure → lint → typecheck → test:unit → test
 | Components with stories, Storybook/Vite config | `npm run test:stories` and `npm run build-storybook` |
 | Server routes (`server/`) | `npm run dev:server`, then `curl` the endpoint and show the JSON |
 | Recipe engine (`packages/triangle-core/`) | `npm run test:core` (CLI E2E + fixture sweep + golden SVGs in `test/__goldens__/`). Then **render a PNG and look at it**: `npm run triangle -- roll packages/triangle-core/fixtures/recipes/v1/<name>.json -n 3 -o rolls` and open the PNGs. A golden changed? Follow the `versioning` skill: regenerate with `npx vitest run -u` in the package only for a deliberate engine bump or a named bug fix |
+| Recipe store (`packages/triangle-core/src/store/`) | `npm run test:core` (store E2E incl. schema-vs-migration drift). Then try it on a scratch DB: `npm run triangle -- --db /tmp/t.sqlite roll <fixture> --save -n 2 -f none` and `rolls` |
 | Versioned anything | `versioning` skill checklist |
 | Docs/skills only | Links and paths resolve (`ls` them); no code check needed |
 

@@ -1,0 +1,59 @@
+import { sql } from 'drizzle-orm';
+import { blob, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+
+// Changing anything here needs a migration: `npm run db:generate -w @canvas-sketch-vibe/triangle-core -- --name <kebab-name>`.
+// The recipe JSON is the source of truth; columns are metadata or generated from it (plan D4).
+
+export const recipes = sqliteTable('recipes', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull().unique(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+});
+
+export const recipeRevisions = sqliteTable(
+  'recipe_revisions',
+  {
+    id: text('id').primaryKey(),
+    recipeId: text('recipe_id')
+      .notNull()
+      .references(() => recipes.id),
+    revision: integer('revision').notNull(),
+    recipeJson: text('recipe_json').notNull(),
+    schemaVersion: integer('schema_version').generatedAlwaysAs(
+      sql`json_extract(recipe_json, '$.schemaVersion')`,
+      {
+        mode: 'stored'
+      }
+    ),
+    canvasWidth: integer('canvas_width').generatedAlwaysAs(sql`json_extract(recipe_json, '$.canvas.width')`, {
+      mode: 'virtual'
+    }),
+    canvasHeight: integer('canvas_height').generatedAlwaysAs(
+      sql`json_extract(recipe_json, '$.canvas.height')`,
+      {
+        mode: 'virtual'
+      }
+    ),
+    createdAt: text('created_at').notNull()
+  },
+  (table) => [uniqueIndex('recipe_revisions_recipe_revision').on(table.recipeId, table.revision)]
+);
+
+export const rolls = sqliteTable(
+  'rolls',
+  {
+    id: text('id').primaryKey(),
+    revisionId: text('revision_id')
+      .notNull()
+      .references(() => recipeRevisions.id),
+    seed: text('seed').notNull(),
+    engineVersion: text('engine_version').notNull(),
+    itemCount: integer('item_count').notNull(),
+    starred: integer('starred', { mode: 'boolean' }).notNull().default(false),
+    png: blob('png', { mode: 'buffer' }).notNull(),
+    pngWidth: integer('png_width').notNull(),
+    createdAt: text('created_at').notNull()
+  },
+  (table) => [index('rolls_revision').on(table.revisionId), index('rolls_starred').on(table.starred)]
+);
