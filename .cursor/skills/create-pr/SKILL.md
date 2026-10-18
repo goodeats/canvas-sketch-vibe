@@ -7,7 +7,7 @@ description: >-
 
 # Create Pull Request
 
-**Default base:** `main` (not `master`). Use `gh` for all GitHub steps.
+**Base:** always `dev` ([`docs/shipping.md`](../../../docs/shipping.md)). Never another feature branch: a stacked PR is closed when its base branch is deleted. `main` only takes release PRs from `dev` (title `Release: …`, merge commit). The `branch flow` check fails any other base/head pair.
 
 ## Before writing the PR
 
@@ -16,11 +16,12 @@ Run in parallel:
 ```bash
 git status
 git branch -vv
-git log main..HEAD --oneline
-git diff main...HEAD --stat
+git fetch origin dev
+git log origin/dev..HEAD --oneline
+git diff origin/dev...HEAD --stat
 ```
 
-Read **every** commit in `main..HEAD`, not only the latest. The summary must cover the full branch delta.
+Read **every** commit in `origin/dev..HEAD`, not only the latest. The summary must cover the full branch delta.
 
 Skim the diff for:
 - User-facing behavior (routes, inspector panels, preview/export)
@@ -45,7 +46,7 @@ Avoid: `Update files` or a laundry list of paths.
 - [Key technical hook if non-obvious — optional second bullet]
 
 ## Test plan
-- [ ] `npm run typecheck`
+- [ ] `npm run verify` (CI runs it too; the PR can't merge red)
 - [ ] [Route or flow to click through]
 - [ ] [Preview/export or API check if relevant]
 ```
@@ -63,7 +64,7 @@ git push -u origin HEAD
 Create:
 
 ```bash
-gh pr create --base main --title "..." --body "$(cat <<'EOF'
+gh pr create --base dev --title "..." --body "$(cat <<'EOF'
 ## Summary
 ...
 
