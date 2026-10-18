@@ -78,6 +78,8 @@ export function openStore(path: string = process.env.ART_DB_PATH ?? DEFAULT_DB_P
   }
   const sqlite = new Database(file);
   sqlite.pragma('foreign_keys = ON');
+  // Hosted deploys replicate with Litestream, which briefly holds write locks while it checkpoints.
+  sqlite.pragma('busy_timeout = 5000');
   const db = drizzle(sqlite, { schema });
   migrate(db, { migrationsFolder });
   return new RecipeStore(db, sqlite);
