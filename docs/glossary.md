@@ -56,7 +56,7 @@ The engine was built alongside the editor as a spike. The editor still works but
 
 | Term | Means | In code |
 | ---- | ----- | ------- |
-| **store** | The SQLite file holding recipes, revisions, and rolls. Default `data/art.sqlite`; override with `--db` or `ART_DB_PATH`. Copy it to move everything. | `openStore()`, `RecipeStore` |
+| **store** | The SQLite file holding recipes, revisions, and rolls. Default `data/art.sqlite`; override with `--db` or `ART_DB_PATH`. Copy it to move everything; `npm run backup` snapshots it. | `openStore()`, `RecipeStore` |
 | **save** | Store a recipe under its `name`. Saving changed JSON adds a revision; saving identical JSON does nothing. | `saveRecipe()`; `save` / `save_recipe` |
 | **revision** | One saved state of a recipe, numbered 1, 2, 3… History is a straight line: no branches. Never edited after saving. | `recipe_revisions` |
 | **starred** | A roll you marked as a keeper. Your "grid" is the starred rolls. | `rolls.starred`; `star` / `star_roll` |
