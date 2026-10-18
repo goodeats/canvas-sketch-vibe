@@ -38,18 +38,19 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-06 | SVG output | Local template-string renderer (no library) | 85% | Need text, gradients, or filters |
 | T-07 | PNG output | `@resvg/resvg-js` (SVG → PNG) | 78% | resvg-js 2.7 stable ships, or rasterizing 100k+ items is too slow |
 | T-08 | CLI | `commander` | 85% | — |
-| T-09 | Engine tests | Vitest 4: CLI E2E (spawn the real CLI) + golden SVGs via `toMatchFileSnapshot` + fixture sweep | 80% | S-02 decided |
-| T-10 | SQLite driver | `better-sqlite3` | 80% | `node:sqlite` leaves release candidate and Node 24 is pinned (S-03) |
+| T-09 | Engine tests | Vitest 5: CLI E2E (spawn the real CLI) + golden SVGs via `toMatchFileSnapshot` + fixture sweep | 80% | — |
+| T-10 | SQLite driver | `better-sqlite3` | 80% | `node:sqlite` leaves release candidate (Node 24 is pinned, T-18) |
 | T-11 | MCP | `@modelcontextprotocol/sdk` (official), stdio transport first | 90% | Remote/HTTP access needed |
 | T-12 | Units | Original percent + basis vocabulary; v1 size basis `canvas-width` / `canvas-height` | 80% | Containers or margins arrive |
 | T-13 | DB file | `data/art.sqlite`, git-ignored, `ART_DB_PATH` override | 80% | Multi-machine sync needed |
 | T-14 | UI E2E | Playwright (already in repo) | 90% | — |
 | T-15 | HTTP | Keep Express 5; mount engine routes on it | 80% | Server is rewritten |
-| S-01 | DB query + migrations | Drizzle ORM + drizzle-kit | 70% | Decide when storage is built |
-| S-02 | One test runner | Move legacy `test:unit` from `node:test` to Vitest | 65% | Owner call |
-| S-03 | Node version | Pin Node 24 LTS (`.nvmrc` + `engines`) | 70% | Owner call; environment change |
-| S-04 | Lint + format | Biome 2 | 60% | Owner call |
-| S-05 | Major upgrades | TypeScript 5.9 → 7, Vitest 4 → 5 | 60% | Owner call; after the engine slice lands |
+| T-16 | DB query + migrations (was S-01) | Drizzle ORM + drizzle-kit | owner | Drizzle 1.0 stable changes the migration format |
+| T-17 | One test runner (was S-02) | Vitest everywhere; legacy tests in a node `unit` project | owner | — |
+| T-18 | Node version (was S-03) | Node 24 LTS (`.nvmrc`, `engines`, npm 11 `allowScripts`) | owner | Node 26 becomes LTS |
+| T-19 | Lint + format (was S-04) | Biome 2 (`npm run lint`, part of `verify`) | owner | Need type-aware rules Biome lacks (e.g. `no-floating-promises`) |
+| T-20 | Major upgrades (was S-05) | TypeScript 7 `tsc` + TS 6 API alias; Vitest 5; Storybook 10.6 | owner | Tools ship TS 7 API support (drop the TS 6 alias) |
+| S-06 | Cloud agent Node 24 | Make Cloud Agent VMs run Node 24 by default | 55% | Owner call; environment change |
 | X-01 | Live preview in `/lab` | Inline SVG vs Canvas 2D vs Three.js | 45% | Building `/lab` |
 | X-02 | Store scenes? | Store scene JSON per roll vs regenerate from recipe + seed + engine | 45% | Building storage |
 
@@ -94,8 +95,8 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 
 ### T-09 Engine tests: Vitest, E2E first
 - **Decision:** the engine's main tests are **E2E**: spawn the real CLI on fixture recipes and check the output files. A **fixture sweep** proves every recipe of every schema version still parses and generates. **Golden SVGs** use `toMatchFileSnapshot` so an output change shows up as a reviewable file diff. Unit tests only during development; delete them once E2E covers the behavior.
-- **Why:** Vitest is the community-standard TS test runner and already installed (`^4.1.7`). File snapshots are mature in Vitest; `node:test` snapshots are still experimental.
-- **Note:** the legacy app's `test:unit` stays on `node:test` until S-02 is decided; `check:structure` enforces the split.
+- **Why:** Vitest is the community-standard TS test runner and already installed. File snapshots are mature in Vitest; `node:test` snapshots are still experimental.
+- **Note:** since T-17 the whole repo uses Vitest; `check:structure` rejects `node:test` imports.
 
 ### T-10 SQLite driver: better-sqlite3
 - **Why:** mature, maintained (13.x, Aug 2026), ~11M/wk, synchronous API (right for a local file), prebuilt binaries. `node:sqlite` is still Release Candidate (Stability 1.2) on Node 24.15+, prints an experimental warning on our Node 22.14, and has open defects.
@@ -114,32 +115,40 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 ### T-14 Playwright, T-15 Express
 - Already in the repo and community standards; no reason to churn.
 
+### T-16 Drizzle ORM + drizzle-kit for storage (was S-01)
+- **Decision:** Drizzle (~28M/wk) for typed queries and generated migrations over `better-sqlite3`, using SQLite generated columns (`generatedAlwaysAs`) for attributes pulled out of the stored recipe JSON. Implemented with the storage slice.
+- **Watch:** Drizzle 1.0 (in beta) changes the migration folder format; applied migrations are never edited (see `versioning` skill).
+
+### T-17 One test runner: Vitest (was S-02)
+- **Decision:** the 47 legacy test files import `describe`/`it`/`test` from `vitest` and keep `node:assert/strict`, so the swap was import-only. A `unit` project (node environment) in `vite.config.ts` covers `src/`, `shared/`, `server/`; `npm run test:unit` runs it. `check:structure` rejects `node:test` imports.
+- **Found on the way:** the old `tsx --test` globs skipped `shared/templates/*.test.ts`; those 29 tests now run (172 → 201) and pass.
+
+### T-18 Node 24 LTS (was S-03)
+- **Decision:** `.nvmrc` = `24`, `"engines": { "node": ">=24" }`. npm 11 blocks dependency install scripts by default, so `package.json` `allowScripts` names the two that need them (`esbuild`, `msw`). Native modules (`@resvg/resvg-js`, later `better-sqlite3`) use prebuilt binaries and need no scripts.
+- **Note:** Cloud Agent VMs still put Node 22 first on `PATH`; see S-06.
+
+### T-19 Biome 2 for lint + format (was S-04)
+- **Decision:** `@biomejs/biome` 2.5 (pinned exact, as Biome recommends). `npm run lint` = `biome ci .` and is part of `verify`; `npm run lint:fix` = `biome check --write .`. Style matches the existing code: 2 spaces, single quotes, semicolons, no trailing commas, line width 110 (the width with the least churn when measured against 80/100/120/140).
+- **Scope:** `src`, `shared`, `server`, `packages`, `scripts`, `.storybook`, root `*.ts`. Engine fixtures and goldens are excluded (frozen). Vendored shadcn `src/components/ui` is format-only.
+- **Legacy relaxations:** in `src/`, `useExhaustiveDependencies`, `useSemanticElements`, `useKeyWithClickEvents`, `noArrayIndexKey` are warnings, because fixing them changes React behavior in code the spike may retire. `noImplicitAnyLet` is off repo-wide (TS strict types evolving `let` already). New code should not add warnings.
+- **Blame:** the bulk format commit is listed in `.git-blame-ignore-revs` (`git config blame.ignoreRevsFile .git-blame-ignore-revs`).
+- **Alternatives:** ESLint 9 + typescript-eslint has full type-aware rules and the biggest plugin ecosystem; Oxlint is fastest but lint-only. Revisit if a type-aware rule becomes necessary.
+- **Sources (2026-10-17):** pkgpulse Biome vs ESLint vs Oxlint 2026; biomejs.dev comparison.
+
+### T-20 Major upgrades: TypeScript 7, Vitest 5, Storybook 10.6 (was S-05)
+- **TypeScript:** TS 7 (native compiler) has no JavaScript compiler API yet, which `react-docgen-typescript` (Storybook docs) and other tools need. Following Microsoft's side-by-side guidance, `typescript` is an npm alias of `@typescript/typescript6` (API consumers get TS 6) and `@typescript/native` is TS 7, which provides the `tsc` binary used by `npm run typecheck`. `tsc6` is available to compare. TS 7 removed `baseUrl`; `paths` were already relative, so it was deleted.
+- **Vitest 5 + Storybook 10.6:** Storybook 10.6's Vitest addon supports Vitest 5. Upgraded with `npx storybook@10.6.2 upgrade` (migrated `.storybook/main.ts` to `getAbsolutePath`). Fixing the story test run surfaced a real bug: the Vite dev proxy for `/sketches/assets` captured source imports of example images (`?import`); it now bypasses those.
+- **Verified:** `verify`, `build`, `build-storybook`, `test:stories` (87), server smoke.
+- **Revisit:** when Storybook/docgen support the TS 7 API, drop the TS 6 alias.
+
 ---
 
 ## Suggested (waiting on owner)
 
-### S-01 Drizzle ORM + drizzle-kit for storage (70%)
-- **Recommendation:** Drizzle (~28M/wk) for typed queries and generated migrations over `better-sqlite3`. It supports SQLite generated columns (`generatedAlwaysAs`).
-- **Hesitation:** Drizzle 1.0 is in beta and changes the migrations format; four tables could also be plain SQL files plus `PRAGMA user_version` (the `versioning` skill describes both).
-- **Default if no input:** Drizzle, decided when storage work starts.
-
-### S-02 One test runner: move legacy tests to Vitest (65%)
-- **Recommendation:** convert the 170 `node:test` tests to Vitest (mostly `assert.equal` → `expect`), remove the `node:test` rule from `check:structure`, and have one `test` script.
-- **Hesitation:** churn in legacy code the spike might retire; two runners work fine for now.
-
-### S-03 Pin Node 24 LTS (70%)
-- **Recommendation:** add `.nvmrc` = `24` and `"engines": { "node": ">=24" }`. Node 24 is Active LTS; 22 is in maintenance until April 2027. This also unlocks `node:sqlite` as a future option.
-- **Hesitation:** the Cloud Agent environment currently runs 22.14; changing it needs an environment rebuild.
-
-### S-04 Biome 2 for lint + format (60%)
-- **Recommendation:** Biome (~18M/wk): one fast tool for lint, format, and import sorting; the repo has no linter today, so there's no migration.
-- **Trade-off:** ESLint 9 + typescript-eslint (~134M/wk) has full type-aware rules and the largest plugin ecosystem (React Hooks, a11y, `import/no-cycle`). Biome covers about 75% of typed linting. Oxlint is fastest but lint-only and still maturing on type-aware rules.
-- **Sources (2026-10-17):** pkgpulse Biome vs ESLint vs Oxlint 2026; biomejs.dev comparison.
-
-### S-05 Major upgrades: TypeScript 7, Vitest 5 (60%)
-- **Found by:** `node scripts/stack-report.mjs` (2026-10-17): `typescript` latest 7.0.2 (2026-07-08), repo `^5.9.2`; `vitest` latest 5.0.5 (2026-10-15), repo `^4.1.7`.
-- **Recommendation:** upgrade each on its own branch after the engine slice, run `npm run verify` + `npm run test:e2e`, and check Vite, Storybook, and `@vitest/browser-playwright` compatibility first.
-- **Hesitation:** Vitest 5 is two days old; Storybook's Vitest addon may lag. TS 7 changes the compiler implementation, so editor and plugin compatibility needs checking.
+### S-06 Cloud Agent VMs on Node 24 (55%)
+- **Problem:** the repo needs Node 24 (T-18), but on Cloud Agent VMs `/exec-daemon/node` (22.14) comes first on `PATH`. Agents currently prefix `PATH` with nvm's Node 24 (`export PATH=$HOME/.nvm/versions/node/v24.22.0/bin:$PATH`).
+- **Recommendation:** save an environment install step that installs Node 24 via nvm and puts it first on `PATH` for agent shells, then rebuild the environment.
+- **Hesitation:** the environment is personal and managed in the dashboard (no `.cursor/environment.json` in the repo, no builds yet), so the change happens outside git and affects every agent run.
 
 ---
 
@@ -170,9 +179,9 @@ Lean: store PNG + recipe revision + seed + engine version (plan D4); store scene
 | ---- | -------------- | ----- |
 | `node:sqlite` stable | Zero-dependency SQLite (T-10) | Node release notes |
 | `@resvg/resvg-js` 2.7 stable | PNG renderer health (T-07) | GitHub releases |
-| Drizzle 1.0 | Migration format (S-01) | Drizzle blog/releases |
-| TypeScript 7 (native `tsgo`, shipped July 2026) | ~10× faster typecheck; repo is on 5.9 | TS release notes, Vite/Vitest compatibility |
-| Oxlint type-aware rules (via tsgo) | Could change S-04 | OXC releases |
+| Drizzle 1.0 | Migration format (T-16) | Drizzle blog/releases |
+| TypeScript 7 JS API | Drop the `@typescript/typescript6` alias (T-20) | TS release notes, react-docgen-typescript |
+| Oxlint type-aware rules (via tsgo) | Could change T-19 | OXC releases |
 | `simplex-noise`, `ulam-prng` | Noise and position-based bases (size by y, fades) | npm downloads, releases |
 | `@napi-rs/canvas` | Fallback rasterizer / Canvas 2D in Node | npm, releases |
 
@@ -182,3 +191,4 @@ Lean: store PNG + recipe revision + seed + engine version (plan D4); store scene
 | ---- | -------- | ------- |
 | 2026-10-17 | agent | Initial decisions T-01–T-15, suggestions S-01–S-04, trade-offs X-01–X-02, watchlist. |
 | 2026-10-17 | agent | Added S-05 from the first `stack:report` run. Implemented T-01–T-09 and T-12 in `packages/triangle-core` (`pure-rand` 8.4, `@resvg/resvg-js` 2.6.2, `commander` 15). Shared `zod` resolved to 4.6.7 (minor; legacy `verify` passes). |
+| 2026-10-17 | owner + agent | Owner accepted S-01–S-05 → T-16–T-20. Implemented T-17–T-20 (Node 24, Storybook 10.6, Vitest 5, TS 7 + TS 6 alias, Vitest-only tests, Biome). T-16 lands with storage. T-09 updated to Vitest 5. Added S-06 (Cloud Agent Node 24). |

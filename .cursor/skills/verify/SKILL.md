@@ -14,10 +14,12 @@ description: >-
 ## Baseline (every code change)
 
 ```bash
-npm run verify   # check:structure → typecheck → test:unit → test:core
+npm run verify   # check:structure → lint → typecheck → test:unit → test:core
 ```
 
 `check:structure` (`scripts/check-structure.mjs`) enforces kebab-case filenames and the headless boundary: `shared/`, `server/`, and `packages/` must not import `three`, React, or client aliases. Each failure prints a `fix:` line. Follow it.
+
+`lint` is Biome (`biome ci .`). Formatting failures: run `npm run lint:fix`. Lint errors: fix the code; don't add `biome-ignore` or relax `biome.json` to get green. Don't add new warnings either (legacy `src/` warnings are tolerated, not a pattern to copy). `typecheck` runs TypeScript 7's `tsc`; `tsc6` exists only to compare when TS 7 behaves unexpectedly.
 
 ## Feature map: what proves each area
 
@@ -25,6 +27,7 @@ npm run verify   # check:structure → typecheck → test:unit → test:core
 | ----------- | ------------------ |
 | `shared/sketch/` model, defaults | `npm run test:unit`. If `/new` defaults changed: `npm run sync:default-new-sketch` and commit the golden |
 | Preview, inspector, routes (`src/`) | `npm run dev`, open the route, screenshot it. Run the matching spec in `e2e/` (`npm run test:e2e -- e2e/<spec>.spec.ts`) |
+| Components with stories, Storybook/Vite config | `npm run test:stories` and `npm run build-storybook` |
 | Server routes (`server/`) | `npm run dev:server`, then `curl` the endpoint and show the JSON |
 | Recipe engine (`packages/triangle-core/`) | `npm run test:core` (CLI E2E + fixture sweep + golden SVGs in `test/__goldens__/`). Then **render a PNG and look at it**: `npm run triangle -- roll packages/triangle-core/fixtures/recipes/v1/<name>.json -n 3 -o rolls` and open the PNGs. A golden changed? Follow the `versioning` skill: regenerate with `npx vitest run -u` in the package only for a deliberate engine bump or a named bug fix |
 | Versioned anything | `versioning` skill checklist |
@@ -56,7 +59,8 @@ Record new checks in the table below.
 | ---- | ----------- |
 | Kebab-case filenames in `src/`, `shared/`, `server/`, `packages/` | `check:structure` |
 | `shared/`, `server/`, `packages/` stay headless (no `three`/React/client aliases) | `check:structure` |
-| `*.test.ts` in `src/`, `shared/`, `server/` use `node:test` (legacy `test:unit`); `packages/` use Vitest | `check:structure` |
+| Tests use Vitest, never `node:test` (one runner repo-wide) | `check:structure` |
+| Formatting and lint rules (Biome, `biome.json`) | `lint` |
 | Same recipe + seed → same output; old recipes keep rendering | `packages/triangle-core/test/fixtures.test.ts` goldens |
 | `/new` default sketch golden stays in sync | `default-new-sketch.test.ts` |
 | Old recipes keep loading | Fixture test (planned, `versioning` skill) |

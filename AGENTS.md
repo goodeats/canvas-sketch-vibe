@@ -19,11 +19,14 @@ Report in that order with percentages: **Decided** (bullets), **Suggested** (bul
 ## Commands
 
 ```bash
+nvm use                  # Node 24 (.nvmrc); on Cloud Agent VMs prefix PATH with nvm's v24 bin
 npm install
 npm run dev              # Vite client + Express server
-npm run verify           # required before done: check:structure + typecheck + test:unit + test:core
+npm run verify           # required before done: check:structure + lint + typecheck + test:unit + test:core
+npm run lint:fix         # Biome format + safe fixes (lint = `biome ci .`)
 npm run test:e2e         # Playwright (UI changes)
-npm run check:structure  # kebab-case filenames + headless import boundary
+npm run test:stories     # Storybook stories in Chromium (component changes)
+npm run check:structure  # kebab-case filenames + headless import boundary + Vitest-only tests
 npm run test:core        # recipe engine: CLI E2E + fixture goldens (Vitest)
 npm run triangle -- roll packages/triangle-core/fixtures/recipes/v1/green-field.json -n 3 -o rolls
 npm run stack:report     # dependency versions, latest, downloads
