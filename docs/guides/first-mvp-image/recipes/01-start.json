@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "name": "first-piece",
+  "description": "Started from the green-field preset",
+  "canvas": {
+    "width": 1080,
+    "height": 1080,
+    "background": "#2e7d32"
+  },
+  "layers": [
+    {
+      "name": "field",
+      "designs": {
+        "layout": {
+          "style": "random",
+          "count": 2500
+        },
+        "size": {
+          "min": 1.5,
+          "max": 5,
+          "format": "percent",
+          "basis": "canvas-width"
+        },
+        "palette": [
+          "#2e7d32",
+          "#2e7d32",
+          "#2e7d32",
+          "#e9877f"
+        ],
+        "fill": {
+          "basis": "palette-random"
+        },
+        "stroke": {
+          "basis": "defined",
+          "color": "#ffffff"
+        },
+        "line": {
+          "width": 5,
+          "format": "percent",
+          "basis": "size"
+        },
+        "rotate": {
+          "basis": "random"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "name": "first-piece",
+  "description": "Fewer, bigger triangles",
+  "canvas": {
+    "width": 1080,
+    "height": 1080,
+    "background": "#1b2a4a"
+  },
+  "layers": [
+    {
+      "name": "field",
+      "designs": {
+        "layout": {
+          "style": "random",
+          "count": 700
+        },
+        "size": {
+          "min": 4,
+          "max": 11,
+          "format": "percent",
+          "basis": "canvas-width"
+        },
+        "palette": [
+          "#1b2a4a",
+          "#1b2a4a",
+          "#f4a6c1",
+          "#ffd6e0"
+        ],
+        "fill": {
+          "basis": "palette-random"
+        },
+        "stroke": {
+          "basis": "defined",
+          "color": "#ffffff"
+        },
+        "line": {
+          "width": 5,
+          "format": "percent",
+          "basis": "size"
+        },
+        "rotate": {
+          "basis": "random"
+        }
+      }
+    }
+  ]
+}

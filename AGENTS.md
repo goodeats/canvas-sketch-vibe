@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Canvas Sketch Vibe makes generative triangle art from code. Today it's a local React + Express editor over `sketches/*.json` with a Three.js preview. The direction is a **headless recipe engine**: JSON recipe in, scene JSON and SVG/PNG out, stored in SQLite, driven by CLI/MCP, with a thin UI, built **alongside** the current app as a spike. Read [`docs/plans/headless-recipe-engine.md`](docs/plans/headless-recipe-engine.md) before working on that.
+Canvas Sketch Vibe makes generative triangle art from code. Today it's a local React + Express editor over `sketches/*.json` with a Three.js preview. The direction is a **headless recipe engine**: JSON recipe in, scene JSON and SVG/PNG out, stored in SQLite, driven by CLI/MCP, with a thin UI, built **alongside** the current app as a spike. Read [`docs/plans/headless-recipe-engine.md`](docs/plans/headless-recipe-engine.md) before working on that. Terms (recipe, roll, seed, revision, the six kinds of version) are defined once in [`docs/glossary.md`](docs/glossary.md). Use them as defined.
 
 The user wants to think high-level. Work autonomously, verify your own work, and report outcomes with evidence.
 
@@ -32,6 +32,7 @@ npm run triangle -- roll packages/triangle-core/fixtures/recipes/v1/green-field.
 npm run triangle -- roll <file|stored-name> --save   # store rolls in data/art.sqlite (--db / ART_DB_PATH)
 npm run triangle -- rolls --starred                  # also: save, recipes, star, export, export-roll
 npm run mcp              # triangle MCP server on stdio (Cursor: .cursor/mcp.json); test:mcp = its E2E
+npm run guide:render -- <guide>   # re-render a docs/guides/<guide> article's images from its manifest
 npm run stack:report     # dependency versions, latest, downloads
 ```
 
@@ -50,10 +51,12 @@ Skills live in `.cursor/skills/<name>/SKILL.md`. Read the ones that match. Don't
 
 | Task | Read |
 | ---- | ---- |
+| "How does this work?", back after a break, naming a field/command/tool/table | `glossary` + `docs/glossary.md` |
 | Orient, or anything in the current editor/preview | `canvas-sketch-vibe` |
 | Any multi-step task or design choice | `engineering-principles` |
 | Proving work, fixing a failing check | `verify` |
 | Making or tweaking a piece with the owner (rolls, stars, exports) | `make-art` |
+| Tutorials, blog posts, walkthroughs in `docs/guides/` | `write-guide` |
 | Recipe/scene shape, generation randomness, SQLite tables, MCP/CLI contracts | `versioning` + the plan doc |
 | New sketch type (legacy editor) | `add-sketch-type` |
 | New route, page, API endpoint, external service | `add-route-page-api` |

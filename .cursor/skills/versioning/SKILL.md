@@ -72,6 +72,8 @@ Random streams are keyed per layer and design (`seed:layer0:position`, `seed:lay
 
 Proof: golden scenes (fixture recipe + fixed seed → scene JSON). A changed golden is either a bug or a deliberate **major** bump, with regenerated goldens in the same commit and the reason in the commit message.
 
+A major bump also changes the images in `docs/guides/`: re-render them (`npm run guide:render`) and re-read the prose (`write-guide` skill). The guides test fails until you do.
+
 Stored roll PNGs are never regenerated on upgrade. They are the record of what that engine produced.
 
 ## Scene `sceneVersion`
