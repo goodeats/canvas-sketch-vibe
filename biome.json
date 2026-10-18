@@ -16,7 +16,8 @@
       "*.ts",
       "!!**/dist",
       "!packages/**/fixtures",
-      "!packages/**/__goldens__"
+      "!packages/**/__goldens__",
+      "!packages/**/migrations"
     ]
   },
   "formatter": {

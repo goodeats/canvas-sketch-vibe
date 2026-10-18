@@ -1,0 +1,258 @@
+import { randomUUID } from 'node:crypto';
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import Database from 'better-sqlite3';
+import { and, desc, eq, or, sql } from 'drizzle-orm';
+import { type BetterSQLite3Database, drizzle } from 'drizzle-orm/better-sqlite3';
+import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
+import { parseRecipe, type Recipe } from '../recipe/parse-recipe.js';
+import * as schema from './schema.js';
+import { recipeRevisions, recipes, rolls } from './schema.js';
+
+const migrationsFolder = resolve(import.meta.dirname, '..', '..', 'migrations');
+
+export const DEFAULT_DB_PATH = 'data/art.sqlite';
+
+export class StoreError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'StoreError';
+  }
+}
+
+export interface StoredRevision {
+  recipeId: string;
+  name: string;
+  revisionId: string;
+  revision: number;
+  /** The JSON exactly as saved; may be an older schemaVersion. */
+  json: unknown;
+  /** Migrated to the current schema with defaults applied. */
+  recipe: Recipe;
+}
+
+export interface RollRow {
+  id: string;
+  recipe: string;
+  revision: number;
+  seed: string;
+  engineVersion: string;
+  itemCount: number;
+  starred: boolean;
+  pngWidth: number;
+  createdAt: string;
+}
+
+const now = () => new Date().toISOString();
+
+function pendingMigrations(path: string): number {
+  const journal = JSON.parse(readFileSync(resolve(migrationsFolder, 'meta', '_journal.json'), 'utf8')) as {
+    entries: unknown[];
+  };
+  const db = new Database(path, { readonly: true });
+  try {
+    const table = db
+      .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '__drizzle_migrations'")
+      .get();
+    const applied = table
+      ? (db.prepare('SELECT count(*) AS n FROM __drizzle_migrations').get() as { n: number }).n
+      : 0;
+    return journal.entries.length - applied;
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * Opens (creating if needed) the portable SQLite file and applies pending migrations.
+ * An existing file is copied to `<file>.bak-<timestamp>` before any migration touches it.
+ */
+export function openStore(path: string = process.env.ART_DB_PATH ?? DEFAULT_DB_PATH): RecipeStore {
+  const file = path === ':memory:' ? path : resolve(path);
+  if (file !== ':memory:') {
+    if (existsSync(file) && pendingMigrations(file) > 0) {
+      copyFileSync(file, `${file}.bak-${now().replace(/[:.]/g, '-')}`);
+    }
+    mkdirSync(dirname(file), { recursive: true });
+  }
+  const sqlite = new Database(file);
+  sqlite.pragma('foreign_keys = ON');
+  const db = drizzle(sqlite, { schema });
+  migrate(db, { migrationsFolder });
+  return new RecipeStore(db, sqlite);
+}
+
+export class RecipeStore {
+  constructor(
+    private readonly db: BetterSQLite3Database<typeof schema>,
+    private readonly sqlite: Database.Database
+  ) {}
+
+  close(): void {
+    this.sqlite.close();
+  }
+
+  /**
+   * Validates and saves a recipe under its name. Saving identical JSON returns the latest revision
+   * unchanged; anything else appends a new revision. Revisions are never rewritten.
+   */
+  saveRecipe(
+    input: unknown,
+    options: { name?: string } = {}
+  ): { revision: StoredRevision; created: boolean } {
+    const recipe = parseRecipe(input);
+    const name = options.name ?? recipe.name;
+    if (!name) throw new StoreError('recipe needs a name: set "name" in the JSON or pass one when saving');
+
+    return this.db.transaction((tx) => {
+      const existing = tx.select().from(recipes).where(eq(recipes.name, name)).get();
+      const timestamp = now();
+      const recipeId = existing?.id ?? randomUUID();
+      if (!existing) {
+        tx.insert(recipes).values({ id: recipeId, name, createdAt: timestamp, updatedAt: timestamp }).run();
+      }
+
+      const latest = tx
+        .select()
+        .from(recipeRevisions)
+        .where(eq(recipeRevisions.recipeId, recipeId))
+        .orderBy(desc(recipeRevisions.revision))
+        .get();
+      if (latest && isDeepStrictEqual(JSON.parse(latest.recipeJson), input)) {
+        return { revision: this.toStored(name, latest), created: false };
+      }
+
+      const row = {
+        id: randomUUID(),
+        recipeId,
+        revision: (latest?.revision ?? 0) + 1,
+        recipeJson: JSON.stringify(input),
+        createdAt: timestamp
+      };
+      tx.insert(recipeRevisions).values(row).run();
+      tx.update(recipes).set({ updatedAt: timestamp }).where(eq(recipes.id, recipeId)).run();
+      return {
+        revision: { recipeId, name, revisionId: row.id, revision: row.revision, json: input, recipe },
+        created: true
+      };
+    });
+  }
+
+  /** Looks a recipe up by name or id; latest revision unless one is given. */
+  getRevision(ref: string, revision?: number): StoredRevision {
+    const recipe = this.db
+      .select()
+      .from(recipes)
+      .where(or(eq(recipes.name, ref), eq(recipes.id, ref)))
+      .get();
+    if (!recipe) throw new StoreError(`no stored recipe named or with id "${ref}"`);
+
+    const row = this.db
+      .select()
+      .from(recipeRevisions)
+      .where(
+        revision === undefined
+          ? eq(recipeRevisions.recipeId, recipe.id)
+          : and(eq(recipeRevisions.recipeId, recipe.id), eq(recipeRevisions.revision, revision))
+      )
+      .orderBy(desc(recipeRevisions.revision))
+      .get();
+    if (!row) throw new StoreError(`recipe "${recipe.name}" has no revision ${revision ?? ''}`.trim());
+    return this.toStored(recipe.name, row);
+  }
+
+  listRecipes() {
+    return this.db
+      .select({
+        id: recipes.id,
+        name: recipes.name,
+        revision: sql<number>`max(${recipeRevisions.revision})`,
+        updatedAt: recipes.updatedAt
+      })
+      .from(recipes)
+      .innerJoin(recipeRevisions, eq(recipeRevisions.recipeId, recipes.id))
+      .groupBy(recipes.id)
+      .orderBy(desc(recipes.updatedAt))
+      .all();
+  }
+
+  addRoll(input: {
+    revisionId: string;
+    seed: string;
+    engineVersion: string;
+    itemCount: number;
+    png: Buffer;
+    pngWidth: number;
+  }): RollRow {
+    const id = randomUUID();
+    this.db
+      .insert(rolls)
+      .values({ id, ...input, createdAt: now() })
+      .run();
+    return this.getRollRow(id);
+  }
+
+  listRolls(options: { recipe?: string; starred?: boolean; limit?: number } = {}): RollRow[] {
+    const filters = [
+      options.recipe === undefined
+        ? undefined
+        : or(eq(recipes.name, options.recipe), eq(recipes.id, options.recipe)),
+      options.starred === undefined ? undefined : eq(rolls.starred, options.starred)
+    ];
+    return this.rollQuery()
+      .where(and(...filters))
+      .orderBy(desc(rolls.createdAt))
+      .limit(options.limit ?? 50)
+      .all();
+  }
+
+  setStarred(rollId: string, starred: boolean): RollRow {
+    const result = this.db.update(rolls).set({ starred }).where(eq(rolls.id, rollId)).run();
+    if (result.changes === 0) throw new StoreError(`no roll with id "${rollId}"`);
+    return this.getRollRow(rollId);
+  }
+
+  getRollPng(rollId: string): { roll: RollRow; png: Buffer } {
+    const row = this.db.select({ png: rolls.png }).from(rolls).where(eq(rolls.id, rollId)).get();
+    if (!row) throw new StoreError(`no roll with id "${rollId}"`);
+    return { roll: this.getRollRow(rollId), png: row.png };
+  }
+
+  private getRollRow(rollId: string): RollRow {
+    const row = this.rollQuery().where(eq(rolls.id, rollId)).get();
+    if (!row) throw new StoreError(`no roll with id "${rollId}"`);
+    return row;
+  }
+
+  private rollQuery() {
+    return this.db
+      .select({
+        id: rolls.id,
+        recipe: recipes.name,
+        revision: recipeRevisions.revision,
+        seed: rolls.seed,
+        engineVersion: rolls.engineVersion,
+        itemCount: rolls.itemCount,
+        starred: rolls.starred,
+        pngWidth: rolls.pngWidth,
+        createdAt: rolls.createdAt
+      })
+      .from(rolls)
+      .innerJoin(recipeRevisions, eq(rolls.revisionId, recipeRevisions.id))
+      .innerJoin(recipes, eq(recipeRevisions.recipeId, recipes.id))
+      .$dynamic();
+  }
+
+  private toStored(name: string, row: typeof recipeRevisions.$inferSelect): StoredRevision {
+    const json: unknown = JSON.parse(row.recipeJson);
+    return {
+      recipeId: row.recipeId,
+      name,
+      revisionId: row.id,
+      revision: row.revision,
+      json,
+      recipe: parseRecipe(json)
+    };
+  }
+}

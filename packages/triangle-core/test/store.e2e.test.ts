@@ -1,0 +1,128 @@
+import { execFile } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import Database from 'better-sqlite3';
+import { getTableConfig } from 'drizzle-orm/sqlite-core';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { recipeRevisions, recipes, rolls } from '../src/store/schema.js';
+
+const run = promisify(execFile);
+const packageRoot = join(import.meta.dirname, '..');
+const cli = join(packageRoot, 'src', 'cli.ts');
+const tsx = join(packageRoot, '..', '..', 'node_modules', '.bin', 'tsx');
+const greenField = join(packageRoot, 'fixtures', 'recipes', 'v1', 'green-field.json');
+const greenFieldJson = JSON.parse(readFileSync(greenField, 'utf8'));
+
+describe('recipe store via the CLI', () => {
+  let dir: string;
+  let dbPath: string;
+
+  async function triangle(...args: string[]) {
+    try {
+      const { stdout, stderr } = await run(tsx, [cli, '--db', dbPath, ...args], { cwd: dir });
+      const lines = () =>
+        stdout.trim()
+          ? stdout
+              .trim()
+              .split('\n')
+              .map((line) => JSON.parse(line))
+          : [];
+      return {
+        code: 0,
+        stdout,
+        stderr,
+        get lines() {
+          return lines();
+        }
+      };
+    } catch (error) {
+      const failed = error as { code: number; stdout: string; stderr: string };
+      return { code: failed.code, stdout: failed.stdout, stderr: failed.stderr, lines: [] };
+    }
+  }
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'triangle-store-'));
+    dbPath = join(dir, 'data', 'art.sqlite');
+  });
+
+  it('saves revisions only when the recipe changes, and exports each exactly as saved', async () => {
+    expect((await triangle('save', greenField)).lines[0]).toMatchObject({
+      name: 'green-field',
+      revision: 1,
+      created: true
+    });
+    expect((await triangle('save', greenField)).lines[0]).toMatchObject({ revision: 1, created: false });
+
+    const edited = structuredClone(greenFieldJson);
+    edited.layers[0].designs.layout.count = 100;
+    const editedFile = join(dir, 'edited.json');
+    writeFileSync(editedFile, JSON.stringify(edited));
+    expect((await triangle('save', editedFile)).lines[0]).toMatchObject({ revision: 2, created: true });
+
+    expect(JSON.parse((await triangle('export', 'green-field', '-r', '1')).stdout)).toEqual(greenFieldJson);
+    expect(JSON.parse((await triangle('export', 'green-field')).stdout)).toEqual(edited);
+    expect((await triangle('recipes')).lines).toMatchObject([{ name: 'green-field', revision: 2 }]);
+  });
+
+  it('stores rolls, stars them, and the stored PNG reproduces from its seed', async () => {
+    const rolled = await triangle('roll', greenField, '--save', '-n', '2', '-f', 'none', '-w', '200');
+    expect(rolled.code).toBe(0);
+    expect(rolled.lines).toHaveLength(2);
+    expect(rolled.lines[0]).toMatchObject({ recipe: 'green-field', revision: 1, engineVersion: '1.0.0' });
+    expect(existsSync(join(dir, 'rolls'))).toBe(false);
+
+    const [first] = rolled.lines;
+    expect((await triangle('star', first.rollId)).lines[0]).toMatchObject({
+      id: first.rollId,
+      starred: true
+    });
+    expect((await triangle('rolls', 'green-field', '--starred')).lines.map((r) => r.id)).toEqual([
+      first.rollId
+    ]);
+    expect((await triangle('rolls')).lines).toHaveLength(2);
+
+    const exported = (await triangle('export-roll', first.rollId, '-o', 'out')).lines[0];
+    const rerolled = (await triangle('roll', 'green-field', '-s', first.seed, '-f', 'png', '-w', '200'))
+      .lines[0];
+    expect(readFileSync(rerolled.png).equals(readFileSync(exported.path))).toBe(true);
+  });
+
+  it('rejects an invalid recipe without storing anything', async () => {
+    const bad = join(dir, 'bad.json');
+    writeFileSync(bad, JSON.stringify({ ...greenFieldJson, canvas: { width: 0 } }));
+    const result = await triangle('save', bad);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('invalid recipe');
+    expect((await triangle('recipes')).lines).toEqual([]);
+  });
+
+  it('reports unknown stored recipes and rolls plainly', async () => {
+    expect((await triangle('roll', 'nope')).stderr).toContain('no stored recipe named or with id "nope"');
+    expect((await triangle('star', 'missing')).stderr).toContain('no roll with id "missing"');
+  });
+
+  it('migrates a fresh file to match schema.ts, and reopening needs no backup', async () => {
+    await triangle('recipes');
+    await triangle('recipes');
+    expect(readdirSync(join(dir, 'data'))).toEqual(['art.sqlite']);
+
+    const sqlite = new Database(dbPath, { readonly: true });
+    for (const table of [recipes, recipeRevisions, rolls]) {
+      const { name, columns } = getTableConfig(table);
+      const actual = (
+        sqlite.prepare(`SELECT name FROM pragma_table_xinfo('${name}')`).all() as { name: string }[]
+      )
+        .map((c) => c.name)
+        .sort();
+      expect(actual, `${name}: schema.ts and migrations/ disagree; run db:generate`).toEqual(
+        columns.map((c) => c.name).sort()
+      );
+    }
+    const revision = sqlite.prepare('SELECT count(*) AS n FROM recipe_revisions').get() as { n: number };
+    expect(revision.n).toBe(0);
+    sqlite.close();
+  });
+});
