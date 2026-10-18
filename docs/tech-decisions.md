@@ -50,7 +50,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-18 | Node version (was S-03) | Node 24 LTS (`.nvmrc`, `engines`, npm 11 `allowScripts`) | owner | Node 26 becomes LTS |
 | T-19 | Lint + format (was S-04) | Biome 2 (`npm run lint`, part of `verify`) | owner | Need type-aware rules Biome lacks (e.g. `no-floating-promises`) |
 | T-20 | Major upgrades (was S-05) | TypeScript 7 `tsc` + TS 6 API alias; Vitest 5; Storybook 10.6 | owner | Tools ship TS 7 API support (drop the TS 6 alias) |
-| T-21 | CI + branch flow | GitHub Actions `verify + build` and `branch flow` on every PR; feature → `dev` → `main`; rulesets in `.github/rulesets/` | 90% | Hosting deploys land, or CI time hurts |
+| T-21 | CI + branch flow | GitHub Actions `verify + build` and `branch flow` on every PR; feature → `dev` → `main`; rulesets in `.github/rulesets/` (parked: GitHub Free) | 90% | Repo goes public or Pro, or CI time hurts |
 | S-06 | Cloud agent Node 24 | Make Cloud Agent VMs run Node 24 by default | 55% | Owner call; environment change |
 | S-07 | Contact sheet | `/lab` route in the existing app first; MCP App later | 60% | Owner call; next UI slice |
 | X-01 | Live preview in `/lab` | Inline SVG vs Canvas 2D vs Three.js | 45% | Building `/lab` |
@@ -151,7 +151,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 ### T-21 CI and branch flow
 - **Decision:** `.github/workflows/ci.yml` runs `npm ci` → `npm run verify` → `npm run build` (Node from `.nvmrc`, runner pinned to `ubuntu-24.04`) on every PR. `.github/workflows/branch-flow.yml` fails a PR unless it targets `dev`, or targets `main` from `dev`. Rulesets (`.github/rulesets/dev.json`, `main.json`) require both checks, block deletion and force pushes, and allow only merge commits into `main`. Dependabot opens weekly grouped minor/patch PRs into `dev`. Process: [`shipping.md`](shipping.md).
 - **Why:** stacked PRs were closed when their base branch was deleted (#15 lost its work that way), and nothing stopped a red merge. `dev` → staging and `main` → production mirrors the Epic Stack flow the owner already uses.
-- **Hesitation:** rulesets need GitHub Pro or a public repo; until then the checks run and show red but don't block.
+- **Hesitation:** rulesets need GitHub Pro or a public repo. **Parked (2026-10-18, owner):** the repo stays private on Free, so `.github/rulesets/` is kept for later but isn't applied. The checks run and show red but don't block. The free substitutes are in [`shipping.md`](shipping.md#on-github-free): `dev` as the default branch, merging only green PRs, and deploy-time gates.
 
 ---
 
