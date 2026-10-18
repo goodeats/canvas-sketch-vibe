@@ -21,6 +21,19 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      # Rulesets need a paid plan on private repos, so production enforces "main only from dev" here.
+      - name: main only takes commits from dev
+        if: github.ref_name == 'main'
+        run: |
+          git fetch origin dev
+          head=$(git rev-parse HEAD)
+          if git merge-base --is-ancestor "$head" origin/dev; then exit 0; fi
+          if [ "$(git rev-list --parents -n 1 "$head" | wc -w)" -eq 3 ] \
+            && git merge-base --is-ancestor "$head^2" origin/dev; then exit 0; fi
+          echo "::error::$head on main is not dev or a merge of dev. Production deploys only from release PRs (dev -> main, merge commit)."
+          exit 1
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
@@ -34,9 +47,6 @@ jobs:
     needs: verify
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    environment:
-      name: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
-      url: https://${{ github.ref_name == 'main' && 'canvas-sketch-vibe' || 'canvas-sketch-vibe-staging' }}.fly.dev
     env:
       APP: ${{ github.ref_name == 'main' && 'canvas-sketch-vibe' || 'canvas-sketch-vibe-staging' }}
       FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
