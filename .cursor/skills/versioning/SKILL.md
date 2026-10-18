@@ -104,6 +104,8 @@ How:
 - Additive optional params are free.
 - Breaking a shape: change it, update **every caller in the repo** (skills, scripts, fixtures, UI) in the same PR, and record it in the decision log. There are no external consumers, so no long deprecation.
 - The tool description is part of the contract. Update it with the shape.
+- MCP recipe inputs advertise the current schema's JSON Schema but pass the raw JSON to `parseRecipe` (see `recipeInput` in `create-server.ts`). When a new `schemaVersion` lands, advertise the new schema; older recipes still parse because migration happens in `parseRecipe`.
+- The **MCP protocol revision** (currently `2026-07-28`, via `@modelcontextprotocol/server` v2) is not our tool contract. Upgrade the SDK in its own commit; `test:mcp` pins the revision and also checks legacy-handshake clients.
 
 ## Renderer goldens
 
@@ -122,6 +124,7 @@ The current editor's `SketchDocument` has no version field and is out of scope f
 | Migration chain (boundary) | `migrations` map in `src/recipe/parse-recipe.ts` |
 | Fixtures, every version | `fixtures/recipes/v{n}/*.json` |
 | DB tables / migrations | `src/store/schema.ts` / `migrations/` |
+| Tool contracts | CLI: `src/cli.ts`; MCP: `packages/triangle-mcp/src/create-server.ts` (names, schemas, descriptions); callers: `make-art` skill, `docs/recipes.md`, tests |
 | Golden SVGs (seed `golden`) | `test/__goldens__/v{n}/*.svg`; regenerate with `npx vitest run -u` only for a deliberate bump |
 
 ## Before declaring done

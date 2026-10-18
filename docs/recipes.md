@@ -1,0 +1,80 @@
+# Making art with recipes
+
+A **recipe** is JSON that describes a triangle piece: the canvas plus one layer of design rules with ranges. Every **roll** re-randomizes positions, sizes, colors, and rotations inside those ranges. A roll's **seed** reproduces it exactly (same engine version). Keep the rolls you like by saving and starring them.
+
+Plan and reasoning: [`plans/headless-recipe-engine.md`](plans/headless-recipe-engine.md).
+
+## Setup (once)
+
+```bash
+nvm use          # Node 24
+npm install
+```
+
+Everything is stored in `data/art.sqlite` (git-ignored). Copy that one file to back up or move everything: recipes, revisions, and roll PNGs.
+
+## In Cursor (MCP)
+
+The repo ships `.cursor/mcp.json`, so the **triangle** server appears under Customize → MCP. Enable it, then ask in chat, for example:
+
+- "Show me the triangle presets, then roll green-field 4 times."
+- "Make it pink on navy with fewer, bigger triangles. Roll 4."
+- "Save that recipe as `navy-pink` and save 6 rolls." → "Star the second and fifth."
+- "Show my starred rolls." / "Give me roll `<id>` at 3000px."
+
+Tools: `list_presets`, `validate_recipe`, `roll`, `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`. Previews come back as images in chat (512px by default). Saved rolls are stored at full canvas size.
+
+Other MCP clients: run `npm run mcp` (stdio). It speaks MCP protocol `2026-07-28` and still serves clients on the older `initialize` handshake. Set `ART_DB_PATH` to choose the database file.
+
+## From the terminal (CLI)
+
+```bash
+npm run triangle -- roll packages/triangle-core/fixtures/recipes/v1/green-field.json -n 4   # files in rolls/
+npm run triangle -- save my-piece.json                    # new revision only if it changed
+npm run triangle -- roll my-piece --save -n 6 -f none     # roll a stored recipe, keep the rolls
+npm run triangle -- rolls my-piece                        # list (JSON lines)
+npm run triangle -- star <rollId>
+npm run triangle -- export-roll <rollId> -w 4000 -o out   # print size, re-rendered from the seed
+npm run triangle -- export my-piece -r 1                  # recipe JSON exactly as saved
+```
+
+`npm run triangle -- --help` lists every command and option. Add `--db <file>` to use another database.
+
+## Recipe reference (schemaVersion 1)
+
+```json
+{
+  "schemaVersion": 1,
+  "name": "green-field",
+  "canvas": { "width": 1080, "height": 1080, "background": "#2e7d32" },
+  "layers": [
+    {
+      "designs": {
+        "layout": { "style": "random", "count": 2500 },
+        "size": { "min": 1.5, "max": 5, "format": "percent", "basis": "canvas-width" },
+        "palette": ["#2e7d32", "#2e7d32", "#2e7d32", "#e9877f"],
+        "fill": { "basis": "palette-random" },
+        "stroke": { "basis": "defined", "color": "#ffffff" },
+        "line": { "width": 5, "format": "percent", "basis": "size" },
+        "rotate": { "basis": "random" }
+      }
+    }
+  ]
+}
+```
+
+| Field | Options | Notes |
+| ----- | ------- | ----- |
+| `canvas` | `width`, `height` (px), `background` (`#rrggbb`) | |
+| `layers` | exactly 1 in v1 | optional `name` |
+| `layout` | `{ style: "random", count }` or `{ style: "grid", rows, columns }` | grid spans edge to edge |
+| `size` | `min`, `max`; `format` `percent` (default) or `pixel`; `basis` `canvas-width` (default) or `canvas-height` | side length of the triangle; random between min and max |
+| `palette` | list of `#rrggbb` | repeat a color to weight it |
+| `fill`, `stroke` | `basis`: `none`, `defined` (+`color`), `random`, `palette-selected` (first color), `palette-random`, `palette-loop`, `palette-loop-reverse` | `stroke` defaults to `none` |
+| `line` | `width`; `format` `pixel` (default) or `percent`; `basis` `size` (default), `canvas-width`, `canvas-height` | stroke width; triangles shrink so outlines fit |
+| `rotate` | `defined` (+`value`), `random` (`min`=0, `max`=360), `values-random` / `values-loop` / `values-loop-reverse` (+`values`) | degrees clockwise from pointing up, or `N`, `NE`, … `NW` |
+| `template` | `{ "shape": "triangle" }` (default) | |
+
+Unknown keys are rejected, so typos surface immediately (`validate_recipe` or `npm run triangle -- validate <file>` names the exact path).
+
+Presets to start from live in `packages/triangle-core/fixtures/recipes/v1/` (`list_presets` over MCP).

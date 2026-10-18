@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "triangle": {
+      "type": "stdio",
+      "command": "${workspaceFolder}/node_modules/.bin/tsx",
+      "args": ["${workspaceFolder}/packages/triangle-mcp/src/server.ts"],
+      "env": {
+        "ART_DB_PATH": "${workspaceFolder}/data/art.sqlite"
+      }
+    }
+  }
+}

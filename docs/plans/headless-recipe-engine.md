@@ -169,9 +169,18 @@ CREATE TABLE assets (id TEXT PRIMARY KEY, name TEXT, mime TEXT, bytes BLOB);
 - [x] Fixture folder `fixtures/recipes/v1/` + "all fixtures validate and render" test (golden SVGs in `test/__goldens__/`)
 - [x] CLI `roll <recipe> [--seed] [--count] [--format] [--width] [--scene]` and `validate` (`npm run triangle -- …`)
 - [x] SQLite store (tables in D4) + CLI: `save`, `roll --save` / `roll <stored name>`, `recipes`, `rolls`, `star`/`unstar`, `export`, `export-roll` (`assets` table deferred until images arrive)
-- [ ] `server/mcp/` with `roll` and `render` tools (`@modelcontextprotocol/sdk`)
+- [x] MCP server `packages/triangle-mcp/` (protocol `2026-07-28`, SDK v2 `serveStdio`): `list_presets`, `validate_recipe`, `roll` (returns PNGs; `render` folded in), `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`; project `.cursor/mcp.json`. `variations` deferred
 - [ ] Minimal `/lab` route showing latest rolls in a grid
 - [x] Acceptance: recreate the top-left piece of `ig-grid-random-fields.jpg` + convincing new variations on refresh (`fixtures/recipes/v1/green-field.json`; owner to confirm the look)
+
+## Ship checklist (owner can use it day to day)
+
+- [x] Make art from Cursor chat (MCP) and the terminal (CLI); usage guide [`docs/recipes.md`](../recipes.md); agent skill `make-art`
+- [x] Keep work: revisions, saved rolls at full size, stars, print-size export (`export-roll -w`, `get_roll_image width`)
+- [ ] Merge the PR stack into `main` in order: plan/engine → stack upgrades → store → MCP
+- [ ] Owner smoke test on their machine: `nvm use && npm install`, enable **triangle** in Cursor → Customize → MCP, run the `docs/recipes.md` chat examples; confirm the green-field look (acceptance)
+- [ ] Browse/star rolls visually outside chat (contact sheet): `/lab` route or an MCP App (X-01)
+- [ ] Optional: Cloud Agents run Node 24 by default (S-06) so cloud agents can use the MCP server too
 
 **Engine layout** (`packages/triangle-core/src/`): `version.ts` (engine/scene/schema versions), `recipe/schema-v1.ts` (frozen v1 schema), `recipe/parse-recipe.ts` (boundary parser + migration chain), `random.ts` (seeded streams), `generate.ts`, `render/render-svg.ts`, `render/render-png.ts` (Node-only, `/png` subpath), `store/` (Node-only `/store` subpath: Drizzle `schema.ts`, `recipe-store.ts`; generated SQL in `../migrations/`), `cli.ts`.
 
@@ -198,3 +207,4 @@ Technical questions are tracked in [`docs/tech-decisions.md`](../tech-decisions.
 | 2026-10-17 | Agent workflow: root `AGENTS.md` as a short routing index; `versioning`, `verify`, `engineering-principles` skills (pstack subset); `npm run verify` and `check:structure` (kebab-case + headless import boundary) as the definition-of-done gate. Six distinct "version" terms: `schemaVersion`, `engineVersion` (semver), `sceneVersion`, DB migration, tool contract, revision. |
 | 2026-10-17 | Engine slice built (engine 1.0.0, schema 1, scene 1). Technical choices recorded in `docs/tech-decisions.md`. v1 design names: rotate list bases are `values-random` / `values-loop` / `values-loop-reverse` (original's `visible-*` named a UI concept); fill/stroke `none` is a basis; stroke shrinks size like the original. |
 | 2026-10-18 | Store slice (DB migration `0000_init`). Store lives in `triangle-core` as a Node-only `/store` subpath (same pattern as `/png`) so the CLI and later MCP share one entry point; the pure engine (`.`) has no DB code. Recipes are keyed by unique `name`; `save` appends a revision only when the JSON differs (deep equal) and stores the JSON **as given**, migrating on read. Rolls store the PNG (at `--width` or canvas width), seed, engine version, item count; no scene JSON (X-02 lean). Default rollback journal (not WAL) so the `.sqlite` stays a single portable file. Plan's `recipe new` became `save` (upsert). |
+| 2026-10-18 | MCP slice. Targets the current spec revision `2026-07-28` (stateless, no `initialize`, `server/discover`) with the official v2 TypeScript SDK; legacy clients are still served. Own package `packages/triangle-mcp` so the engine stays free of MCP deps. `render` folded into `roll` (every roll returns PNG previews); stored rolls are full canvas size, previews default to 512px. Recipe inputs advertise the full JSON Schema but are validated by `parseRecipe` and stored exactly as given. `variations` deferred. |

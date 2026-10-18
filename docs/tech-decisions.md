@@ -40,7 +40,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-08 | CLI | `commander` | 85% | — |
 | T-09 | Engine tests | Vitest 5: CLI E2E (spawn the real CLI) + golden SVGs via `toMatchFileSnapshot` + fixture sweep | 80% | — |
 | T-10 | SQLite driver | `better-sqlite3` | 80% | `node:sqlite` leaves release candidate (Node 24 is pinned, T-18) |
-| T-11 | MCP | `@modelcontextprotocol/sdk` (official), stdio transport first | 90% | Remote/HTTP access needed |
+| T-11 | MCP | Official TypeScript SDK **v2** (`@modelcontextprotocol/server`), spec `2026-07-28`, stdio first | 90% | Remote/HTTP access needed; next spec revision |
 | T-12 | Units | Original percent + basis vocabulary; v1 size basis `canvas-width` / `canvas-height` | 80% | Containers or margins arrive |
 | T-13 | DB file | `data/art.sqlite`, git-ignored, `ART_DB_PATH` override | 80% | Multi-machine sync needed |
 | T-14 | UI E2E | Playwright (already in repo) | 90% | — |
@@ -51,6 +51,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-19 | Lint + format (was S-04) | Biome 2 (`npm run lint`, part of `verify`) | owner | Need type-aware rules Biome lacks (e.g. `no-floating-promises`) |
 | T-20 | Major upgrades (was S-05) | TypeScript 7 `tsc` + TS 6 API alias; Vitest 5; Storybook 10.6 | owner | Tools ship TS 7 API support (drop the TS 6 alias) |
 | S-06 | Cloud agent Node 24 | Make Cloud Agent VMs run Node 24 by default | 55% | Owner call; environment change |
+| S-07 | Contact sheet | `/lab` route in the existing app first; MCP App later | 60% | Owner call; next UI slice |
 | X-01 | Live preview in `/lab` | Inline SVG vs Canvas 2D vs Three.js | 45% | Building `/lab` |
 | X-02 | Store scenes? | Store scene JSON per roll vs regenerate from recipe + seed + engine | 45% | Building storage |
 
@@ -103,7 +104,11 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 - **Sources (2026-10-17):** photostructure node-sqlite library comparison; nodejs/node#57445; mako.ai SQLite guide.
 
 ### T-11 MCP: official SDK
-- **Decision:** `@modelcontextprotocol/sdk` (1.32.x, ~65M/wk), stdio transport for local agent use. Tool input schemas come from the Zod recipe schema.
+- **Decision:** the official TypeScript SDK v2, `@modelcontextprotocol/server` 2.3 (~7.6M/wk, the SDK's stable line), in `packages/triangle-mcp`. It implements the current spec revision **2026-07-28** (stateless: no `initialize`, per-request `_meta` envelope, mandatory `server/discover`) and, through `serveStdio`, still serves 2025-era clients that open with `initialize`. Most hosts still speak 2025-11-25, so dropping legacy would lock them out.
+- **Not v1:** `@modelcontextprotocol/sdk` 1.32 (~39M/wk) tops out at 2025-11-25; v2 replaces it.
+- **Schemas:** tool inputs are Zod. Recipe arguments are `z.unknown()` carrying the recipe's JSON Schema as metadata, so models see the full shape while `parseRecipe` does the validation (any supported `schemaVersion`, readable errors) and the store saves the JSON as given. Results carry `structuredContent` + `outputSchema`; images are PNG content blocks.
+- **Proof:** `test:mcp` spawns the real server and connects a client pinned to `2026-07-28` (pinning fails if the server can't speak it) and a default legacy client. MCP Inspector 2.11 CLI also lists and calls the tools.
+- **Sources (2026-10-18):** modelcontextprotocol.io/specification/versioning ("current protocol version is 2026-07-28") and the 2026-07-28 changelog; ts.sdk.modelcontextprotocol.io/v2 (protocol versions, tools, errors, stdio, testing); npm registry.
 
 ### T-12 Units: keep the original vocabulary
 - **Decision:** `size: { min, max, format: 'percent' | 'pixel', basis: 'canvas-width' | 'canvas-height' }`, `line: { width, format, basis: 'size' | 'canvas-width' | 'canvas-height' }`. `size` is the triangle's side length (circumradius = size / √3), matching the original. When a stroke is drawn, the size shrinks by `lineWidth/2 + 2 × miter overhang` so outlines fit, matching the original.
@@ -153,6 +158,11 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 
 ---
 
+### S-07 Contact sheet: `/lab` route first, MCP App later (60%)
+- **Need:** browse saved rolls as a grid, star/unstar, open one large, copy its seed or id. Chat images work but scroll away.
+- **Recommendation:** a `/lab` route in the existing Vite app, with Express endpoints over the store (`GET /api/lab/rolls`, roll PNG, `POST` star). Works in any browser and reuses the app shell. Later, wrap the same view as an **MCP App** (Cursor supports the Apps extension) so the grid can appear inline in chat.
+- **Hesitation:** an MCP App alone would skip a web route entirely and keep everything in chat, but it ties viewing to hosts that support the extension, and that extension is newer than the core spec.
+
 ## Trade-offs (owner decides)
 
 ### X-01 Live preview renderer for `/lab` (45%)
@@ -185,6 +195,8 @@ Lean: store PNG + recipe revision + seed + engine version (plan D4); store scene
 | Oxlint type-aware rules (via tsgo) | Could change T-19 | OXC releases |
 | `simplex-noise`, `ulam-prng` | Noise and position-based bases (size by y, fades) | npm downloads, releases |
 | `@napi-rs/canvas` | Fallback rasterizer / Canvas 2D in Node | npm, releases |
+| `npm audit` dev-only leftovers | `braces` DoS (no fixed release) via `shadcn` CLI; old `esbuild` via `drizzle-kit`'s `@esbuild-kit`. Both dev CLIs; the offered fixes are downgrades | `npm audit`; drizzle-kit 1.0 drops `@esbuild-kit` |
+| MCP spec / SDK | Next revision after `2026-07-28`; SDK v2 minors | modelcontextprotocol.io changelog, SDK releases |
 
 ## Review log
 
@@ -194,3 +206,4 @@ Lean: store PNG + recipe revision + seed + engine version (plan D4); store scene
 | 2026-10-17 | agent | Added S-05 from the first `stack:report` run. Implemented T-01–T-09 and T-12 in `packages/triangle-core` (`pure-rand` 8.4, `@resvg/resvg-js` 2.6.2, `commander` 15). Shared `zod` resolved to 4.6.7 (minor; legacy `verify` passes). |
 | 2026-10-17 | owner + agent | Owner accepted S-01–S-05 → T-16–T-20. Implemented T-17–T-20 (Node 24, Storybook 10.6, Vitest 5, TS 7 + TS 6 alias, Vitest-only tests, Biome). T-16 lands with storage. T-09 updated to Vitest 5. Added S-06 (Cloud Agent Node 24). |
 | 2026-10-18 | agent | Implemented T-16 (store slice): drizzle-orm 0.45.4, drizzle-kit 0.31.11, better-sqlite3 13.0.3. X-02 unchanged (no scene JSON stored yet). |
+| 2026-10-18 | agent | T-11 revised: MCP SDK v1 → v2 (`@modelcontextprotocol/server` 2.3.1) to target spec 2026-07-28; legacy clients still served. Added S-07 (contact sheet). `npm audit fix` applied (semver-compatible); dev-only leftovers on the watchlist. |

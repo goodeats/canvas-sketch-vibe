@@ -4,6 +4,17 @@ This repo is a local React + TypeScript sketch manager for Three.js experiments.
 
 Sketches are stored as real JSON files in `sketches/`, and the UI lets you create, browse, duplicate, rename, edit, and delete them while previewing the result live. The original upstream `canvas-sketch` clone is still available in `reference/canvas-sketch/` for examples and documentation.
 
+## Make art (headless recipe engine)
+
+The newer, headless path: JSON recipe in, layered triangles out as PNG/SVG, stored in a portable SQLite file, driven from Cursor chat (MCP) or the CLI. Start with [`docs/recipes.md`](docs/recipes.md).
+
+```sh
+nvm use && npm install
+npm run triangle -- roll packages/triangle-core/fixtures/recipes/v1/green-field.json -n 4
+```
+
+In Cursor, enable the **triangle** MCP server (configured in `.cursor/mcp.json`) and ask for rolls in chat.
+
 ## Stack
 
 - `vite` for the frontend dev server and build

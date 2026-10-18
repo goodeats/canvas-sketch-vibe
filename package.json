@@ -10,7 +10,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "registry:build": "shadcn build",
-    "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.server.json && tsc --noEmit -p packages/triangle-core/tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.server.json && tsc --noEmit -p packages/triangle-core/tsconfig.json && tsc --noEmit -p packages/triangle-mcp/tsconfig.json",
     "test:e2e": "node node_modules/@playwright/test/cli.js test",
     "test:unit": "vitest run --project unit",
     "test:core": "npm run test --workspace packages/triangle-core",
@@ -18,13 +18,15 @@
     "triangle": "tsx packages/triangle-core/src/cli.ts",
     "check:structure": "node scripts/check-structure.mjs",
     "stack:report": "node scripts/stack-report.mjs",
-    "verify": "npm run check:structure && npm run lint && npm run typecheck && npm run test:unit && npm run test:core",
+    "verify": "npm run check:structure && npm run lint && npm run typecheck && npm run test:unit && npm run test:core && npm run test:mcp",
     "sync:default-new-sketch": "tsx scripts/sync-default-new-sketch.ts",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "postinstall": "node scripts/patch-radix-ui-exports.mjs",
     "lint": "biome ci .",
-    "lint:fix": "biome check --write ."
+    "lint:fix": "biome check --write .",
+    "test:mcp": "npm run test --workspace packages/triangle-mcp",
+    "mcp": "tsx packages/triangle-mcp/src/server.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.2.8",
