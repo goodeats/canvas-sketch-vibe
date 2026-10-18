@@ -1,0 +1,310 @@
+import {
+  CURRENT_SCHEMA_VERSION,
+  ENGINE_VERSION,
+  generate,
+  newSeed,
+  parseRecipe,
+  RecipeError,
+  recipeV1,
+  renderSvg
+} from '@canvas-sketch-vibe/triangle-core';
+import { renderPng } from '@canvas-sketch-vibe/triangle-core/png';
+import { listPresets } from '@canvas-sketch-vibe/triangle-core/presets';
+import { openStore, type RecipeStore } from '@canvas-sketch-vibe/triangle-core/store';
+import { McpServer } from '@modelcontextprotocol/server';
+import { z } from 'zod';
+
+export const SERVER_NAME = 'triangle';
+
+type ImageBlock = { type: 'image'; data: string; mimeType: 'image/png' };
+const image = (png: Buffer): ImageBlock => ({
+  type: 'image',
+  data: png.toString('base64'),
+  mimeType: 'image/png'
+});
+
+function result<T extends object>(structured: T, images: ImageBlock[] = []) {
+  return {
+    content: [{ type: 'text' as const, text: JSON.stringify(structured) }, ...images],
+    structuredContent: structured
+  };
+}
+
+function withRecipeErrors<A, R>(handler: (args: A) => R): (args: A) => R {
+  return (args) => {
+    try {
+      return handler(args);
+    } catch (error) {
+      if (error instanceof RecipeError) throw new Error(`invalid recipe:\n${error.message}`);
+      throw error;
+    }
+  };
+}
+
+// Advertise the full recipe JSON Schema to the model but pass the JSON through untouched: parseRecipe
+// validates it (any supported schemaVersion, readable errors) and the store saves it exactly as given.
+const { $schema: _, ...recipeJsonSchema } = z.toJSONSchema(recipeV1, { io: 'input' });
+const recipeInput = z.unknown().meta({
+  ...recipeJsonSchema,
+  description: `Triangle recipe JSON (schemaVersion ${CURRENT_SCHEMA_VERSION}). Start from list_presets. Every roll re-randomizes positions, sizes, colors, and rotations within the ranges the recipe allows.`
+});
+const storedName = z.string().min(1).describe('Name (or id) of a stored recipe; see list_recipes');
+const previewWidth = z
+  .number()
+  .int()
+  .min(64)
+  .max(4096)
+  .describe('PNG width in pixels (height keeps the canvas aspect ratio)');
+
+const rollRow = z.object({
+  id: z.string(),
+  recipe: z.string(),
+  revision: z.number(),
+  seed: z.string(),
+  engineVersion: z.string(),
+  itemCount: z.number(),
+  starred: z.boolean(),
+  pngWidth: z.number(),
+  createdAt: z.string()
+});
+
+export interface CreateServerOptions {
+  /** SQLite file; defaults to $ART_DB_PATH or data/art.sqlite. Opened on first use. */
+  dbPath?: string;
+}
+
+/** One server instance per connection; the store is opened lazily and closed with the server. */
+export function createServer(options: CreateServerOptions = {}): McpServer {
+  const server = new McpServer({ name: SERVER_NAME, version: ENGINE_VERSION });
+
+  let store: RecipeStore | undefined;
+  const db = () => {
+    store ??= openStore(options.dbPath);
+    return store;
+  };
+  server.server.onclose = () => store?.close();
+
+  /** Inline recipes are only written to the store when `save` is set. */
+  const resolveRecipe = (input: { recipe?: unknown; name?: string; save: boolean }) => {
+    if ((input.recipe === undefined) === (input.name === undefined)) {
+      throw new Error('pass exactly one of "recipe" (inline JSON) or "name" (a stored recipe)');
+    }
+    if (input.name !== undefined || input.save) {
+      const stored =
+        input.name !== undefined ? db().getRevision(input.name) : db().saveRecipe(input.recipe).revision;
+      return { recipe: stored.recipe, stored };
+    }
+    return { recipe: parseRecipe(input.recipe), stored: undefined };
+  };
+
+  server.registerTool(
+    'list_presets',
+    {
+      title: 'List preset recipes',
+      description:
+        'Starting-point recipes to copy and modify. Returns each preset name, description, and full recipe JSON.',
+      annotations: { readOnlyHint: true, idempotentHint: true },
+      outputSchema: z.object({
+        presets: z.array(
+          z.object({ name: z.string(), description: z.string().nullable(), recipe: z.unknown() })
+        )
+      })
+    },
+    () => result({ presets: listPresets() })
+  );
+
+  server.registerTool(
+    'validate_recipe',
+    {
+      title: 'Validate a recipe',
+      description:
+        'Check a recipe against the schema without rendering. Errors name the exact path to fix (e.g. layers[0].designs.fill.color).',
+      inputSchema: z.object({ recipe: z.unknown().describe('Recipe JSON to check') }),
+      annotations: { readOnlyHint: true, idempotentHint: true },
+      outputSchema: z.object({ ok: z.literal(true), schemaVersion: z.number(), name: z.string().nullable() })
+    },
+    withRecipeErrors(({ recipe }) => {
+      const parsed = parseRecipe(recipe);
+      return result({ ok: true as const, schemaVersion: parsed.schemaVersion, name: parsed.name ?? null });
+    })
+  );
+
+  server.registerTool(
+    'roll',
+    {
+      title: 'Roll a recipe',
+      description: [
+        'Generate and render rolls of a recipe and return each as a PNG you can look at.',
+        'Pass an inline "recipe" or the "name" of a stored one. Each roll gets a fresh random seed unless "seed" is given (same recipe + seed + engineVersion = same image).',
+        'With save=true the recipe is saved as a revision (inline recipes need a "name" field) and each roll is stored so it can be starred and exported later.'
+      ].join(' '),
+      inputSchema: z.object({
+        recipe: recipeInput.optional(),
+        name: storedName.optional(),
+        seed: z.string().min(1).optional().describe('Reproduce one specific roll'),
+        count: z.number().int().min(1).max(8).default(1).describe('Number of rolls with fresh seeds'),
+        width: previewWidth.default(512),
+        save: z
+          .boolean()
+          .default(false)
+          .describe('Store the recipe revision and the rolls in the local database')
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+      outputSchema: z.object({
+        rolls: z.array(
+          z.object({
+            seed: z.string(),
+            items: z.number(),
+            engineVersion: z.string(),
+            rollId: z.string().optional(),
+            recipe: z.string().optional(),
+            revision: z.number().optional()
+          })
+        )
+      })
+    },
+    withRecipeErrors((args) => {
+      if (args.seed !== undefined && args.count > 1)
+        throw new Error('"seed" reproduces one roll; drop "count" or "seed"');
+      const { recipe, stored: revision } = resolveRecipe(args);
+      const stored = args.save ? revision : undefined;
+
+      const rolls = [];
+      const images = [];
+      for (let index = 0; index < args.count; index += 1) {
+        const seed = args.seed ?? newSeed();
+        const scene = generate(recipe, seed);
+        const png = renderPng(renderSvg(scene), { width: args.width });
+        images.push(image(png));
+        const saved = stored
+          ? {
+              rollId: db().addRoll({
+                revisionId: stored.revisionId,
+                seed,
+                engineVersion: scene.engineVersion,
+                itemCount: scene.items.length,
+                png,
+                pngWidth: args.width
+              }).id,
+              recipe: stored.name,
+              revision: stored.revision
+            }
+          : {};
+        rolls.push({ seed, items: scene.items.length, engineVersion: scene.engineVersion, ...saved });
+      }
+      return result({ rolls }, images);
+    })
+  );
+
+  server.registerTool(
+    'save_recipe',
+    {
+      title: 'Save a recipe',
+      description:
+        'Save a recipe as a new revision under its name. Saving identical JSON is a no-op (created=false). Revisions are never overwritten.',
+      inputSchema: z.object({
+        recipe: recipeInput,
+        name: z.string().min(1).optional().describe('Stored name; defaults to the recipe "name" field')
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+      outputSchema: z.object({
+        name: z.string(),
+        recipeId: z.string(),
+        revision: z.number(),
+        created: z.boolean()
+      })
+    },
+    withRecipeErrors(({ recipe, name }) => {
+      const { revision, created } = db().saveRecipe(recipe, { name });
+      return result({
+        name: revision.name,
+        recipeId: revision.recipeId,
+        revision: revision.revision,
+        created
+      });
+    })
+  );
+
+  server.registerTool(
+    'list_recipes',
+    {
+      title: 'List stored recipes',
+      description: 'Stored recipes, most recently updated first, with their latest revision number.',
+      annotations: { readOnlyHint: true, idempotentHint: true },
+      outputSchema: z.object({
+        recipes: z.array(
+          z.object({ id: z.string(), name: z.string(), revision: z.number(), updatedAt: z.string() })
+        )
+      })
+    },
+    () => result({ recipes: db().listRecipes() })
+  );
+
+  server.registerTool(
+    'get_recipe',
+    {
+      title: 'Get a stored recipe',
+      description: 'Return a stored recipe revision exactly as saved (latest unless "revision" is given).',
+      inputSchema: z.object({ name: storedName, revision: z.number().int().min(1).optional() }),
+      annotations: { readOnlyHint: true, idempotentHint: true },
+      outputSchema: z.object({ name: z.string(), revision: z.number(), recipe: z.unknown() })
+    },
+    withRecipeErrors(({ name, revision }) => {
+      const stored = db().getRevision(name, revision);
+      return result({ name: stored.name, revision: stored.revision, recipe: stored.json });
+    })
+  );
+
+  server.registerTool(
+    'list_rolls',
+    {
+      title: 'List stored rolls',
+      description: 'Stored rolls, newest first. Filter by recipe and/or starred.',
+      inputSchema: z.object({
+        name: storedName.optional(),
+        starred: z.boolean().optional(),
+        limit: z.number().int().min(1).max(200).default(20)
+      }),
+      annotations: { readOnlyHint: true, idempotentHint: true },
+      outputSchema: z.object({ rolls: z.array(rollRow) })
+    },
+    ({ name, starred, limit }) => result({ rolls: db().listRolls({ recipe: name, starred, limit }) })
+  );
+
+  server.registerTool(
+    'star_roll',
+    {
+      title: 'Star or unstar a roll',
+      description: 'Mark a stored roll as a keeper (starred=true) or remove the mark.',
+      inputSchema: z.object({ rollId: z.string().min(1), starred: z.boolean().default(true) }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+      outputSchema: rollRow
+    },
+    ({ rollId, starred }) => result(db().setStarred(rollId, starred))
+  );
+
+  server.registerTool(
+    'get_roll_image',
+    {
+      title: 'Show a stored roll',
+      description:
+        'Return the PNG stored with a roll. Pass "width" to re-render at another size from its recipe revision and seed (only when the roll was made by this engine version).',
+      inputSchema: z.object({ rollId: z.string().min(1), width: previewWidth.optional() }),
+      annotations: { readOnlyHint: true, idempotentHint: true },
+      outputSchema: rollRow
+    },
+    withRecipeErrors(({ rollId, width }) => {
+      const { roll, png } = db().getRollPng(rollId);
+      if (width === undefined || width === roll.pngWidth) return result(roll, [image(png)]);
+      if (roll.engineVersion !== ENGINE_VERSION) {
+        throw new Error(
+          `roll was made by engine ${roll.engineVersion}; this engine (${ENGINE_VERSION}) may not reproduce it. Omit "width" for the stored PNG.`
+        );
+      }
+      const { recipe } = db().getRevision(roll.recipe, roll.revision);
+      return result(roll, [image(renderPng(renderSvg(generate(recipe, roll.seed)), { width }))]);
+    })
+  );
+
+  return server;
+}
