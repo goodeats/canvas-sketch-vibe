@@ -108,9 +108,10 @@ describe('triangle MCP server over stdio', () => {
     expect(starred.map((row) => row.id)).toEqual([roll.rollId]);
 
     const stored = await call('get_roll_image', { rollId: roll.rollId });
-    const storedPng = stored.content.find((block) => block.type === 'image');
-    const again = await call('roll', { name: 'green-field', seed: roll.seed, width: 200 });
-    expect(again.content.find((block) => block.type === 'image')?.data).toBe(storedPng?.data);
+    const storedPng = stored.content.find((block) => block.type === 'image') as Content;
+    expect(pngWidth(storedPng)).toBe(1080);
+    const again = await call('roll', { name: 'green-field', seed: roll.seed, width: 1080 });
+    expect(again.content.find((block) => block.type === 'image')?.data).toBe(storedPng.data);
 
     const large = await call('get_roll_image', { rollId: roll.rollId, width: 600 });
     expect(pngWidth(large.content.find((block) => block.type === 'image') as Content)).toBe(600);

@@ -136,7 +136,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
       description: [
         'Generate and render rolls of a recipe and return each as a PNG you can look at.',
         'Pass an inline "recipe" or the "name" of a stored one. Each roll gets a fresh random seed unless "seed" is given (same recipe + seed + engineVersion = same image).',
-        'With save=true the recipe is saved as a revision (inline recipes need a "name" field) and each roll is stored so it can be starred and exported later.'
+        'With save=true the recipe is saved as a revision (inline recipes need a "name" field) and each roll is stored at full canvas size so it can be starred and exported later; "width" only sizes the preview.'
       ].join(' '),
       inputSchema: z.object({
         recipe: recipeInput.optional(),
@@ -174,7 +174,8 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
       for (let index = 0; index < args.count; index += 1) {
         const seed = args.seed ?? newSeed();
         const scene = generate(recipe, seed);
-        const png = renderPng(renderSvg(scene), { width: args.width });
+        const svg = renderSvg(scene);
+        const png = renderPng(svg, { width: args.width });
         images.push(image(png));
         const saved = stored
           ? {
@@ -183,8 +184,8 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
                 seed,
                 engineVersion: scene.engineVersion,
                 itemCount: scene.items.length,
-                png,
-                pngWidth: args.width
+                png: args.width === recipe.canvas.width ? png : renderPng(svg),
+                pngWidth: recipe.canvas.width
               }).id,
               recipe: stored.name,
               revision: stored.revision

@@ -216,15 +216,32 @@ program
 
 program
   .command('export-roll')
-  .description('write the stored PNG of a roll')
+  .description('write the stored PNG of a roll, or re-render it at another width')
   .argument('<rollId>')
   .option('-o, --out <dir>', 'output directory', 'rolls')
-  .action((rollId: string, options: { out: string }) => {
-    const { roll, png } = db().getRollPng(rollId);
+  .option(
+    '-w, --width <px>',
+    're-render at this width from the revision + seed (same engine version only)',
+    positiveInt
+  )
+  .action((rollId: string, options: { out: string; width?: number }) => {
+    const stored = db().getRollPng(rollId);
+    const { roll } = stored;
+    let png = stored.png;
+    if (options.width !== undefined && options.width !== roll.pngWidth) {
+      if (roll.engineVersion !== ENGINE_VERSION) {
+        throw new Error(
+          `roll was made by engine ${roll.engineVersion}; this engine (${ENGINE_VERSION}) may not reproduce it. Drop --width for the stored PNG.`
+        );
+      }
+      const { recipe } = db().getRevision(roll.recipe, roll.revision);
+      png = renderPng(renderSvg(generate(recipe, roll.seed)), { width: options.width });
+    }
     mkdirSync(resolve(options.out), { recursive: true });
-    const path = resolve(options.out, `${roll.recipe}-r${roll.revision}-${roll.seed}.png`);
+    const width = options.width ?? roll.pngWidth;
+    const path = resolve(options.out, `${roll.recipe}-r${roll.revision}-${roll.seed}-${width}.png`);
     writeFileSync(path, png);
-    print({ ...roll, path });
+    print({ ...roll, path, width });
   });
 
 try {

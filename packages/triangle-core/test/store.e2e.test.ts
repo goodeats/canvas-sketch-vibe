@@ -88,6 +88,10 @@ describe('recipe store via the CLI', () => {
     const rerolled = (await triangle('roll', 'green-field', '-s', first.seed, '-f', 'png', '-w', '200'))
       .lines[0];
     expect(readFileSync(rerolled.png).equals(readFileSync(exported.path))).toBe(true);
+
+    const large = (await triangle('export-roll', first.rollId, '-o', 'out', '-w', '2000')).lines[0];
+    expect(large.width).toBe(2000);
+    expect(readFileSync(large.path).readUInt32BE(16)).toBe(2000);
   });
 
   it('rejects an invalid recipe without storing anything', async () => {
