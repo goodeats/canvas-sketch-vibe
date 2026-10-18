@@ -32,6 +32,7 @@ npm run triangle -- roll packages/triangle-core/fixtures/recipes/v1/green-field.
 npm run triangle -- roll <file|stored-name> --save   # store rolls in data/art.sqlite (--db / ART_DB_PATH)
 npm run triangle -- rolls --starred                  # also: save, recipes, star, export, export-roll
 npm run mcp              # triangle MCP server on stdio (Cursor: .cursor/mcp.json); test:mcp = its E2E
+npm run guide:render -- <guide>   # re-render a docs/guides/<guide> article's images from its manifest
 npm run stack:report     # dependency versions, latest, downloads
 ```
 
@@ -54,6 +55,7 @@ Skills live in `.cursor/skills/<name>/SKILL.md`. Read the ones that match. Don't
 | Any multi-step task or design choice | `engineering-principles` |
 | Proving work, fixing a failing check | `verify` |
 | Making or tweaking a piece with the owner (rolls, stars, exports) | `make-art` |
+| Tutorials, blog posts, walkthroughs in `docs/guides/` | `write-guide` |
 | Recipe/scene shape, generation randomness, SQLite tables, MCP/CLI contracts | `versioning` + the plan doc |
 | New sketch type (legacy editor) | `add-sketch-type` |
 | New route, page, API endpoint, external service | `add-route-page-api` |

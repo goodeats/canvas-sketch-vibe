@@ -33,6 +33,7 @@ npm run verify   # check:structure → lint → typecheck → test:unit → test
 | Recipe store (`packages/triangle-core/src/store/`) | `npm run test:core` (store E2E incl. schema-vs-migration drift). Then try it on a scratch DB: `npm run triangle -- --db /tmp/t.sqlite roll <fixture> --save -n 2 -f none` and `rolls` |
 | MCP server (`packages/triangle-mcp/`) | `npm run test:mcp` (spawns the real stdio server; a client pinned to protocol `2026-07-28` plus a legacy-handshake client). For a third-party check: `ART_DB_PATH=/tmp/t.sqlite npx @modelcontextprotocol/inspector --cli node_modules/.bin/tsx packages/triangle-mcp/src/server.ts --method tools/list` |
 | Versioned anything | `versioning` skill checklist |
+| Guides (`docs/guides/`) | `npm run test:core` (guides test), run the article's commands against a scratch DB, and look at the images (`write-guide` skill) |
 | Docs/skills only | Links and paths resolve (`ls` them); no code check needed |
 
 For art output, "looks right" is a real check. Render the image and open it. Compare it with the target in `docs/plans/assets/headless-recipe-engine/` when one applies.
@@ -63,6 +64,7 @@ Record new checks in the table below.
 | `shared/`, `server/`, `packages/` stay headless (no `three`/React/client aliases) | `check:structure` |
 | Tests use Vitest, never `node:test` (one runner repo-wide) | `check:structure` |
 | Formatting and lint rules (Biome, `biome.json`) | `lint` |
+| Guide images match the engine version; recipes parse; article shows every image | `packages/triangle-core/test/guides.test.ts` |
 | Same recipe + seed → same output; old recipes keep rendering | `packages/triangle-core/test/fixtures.test.ts` goldens |
 | `/new` default sketch golden stays in sync | `default-new-sketch.test.ts` |
 | Old recipes keep loading | Fixture test (planned, `versioning` skill) |
