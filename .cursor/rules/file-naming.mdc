@@ -34,3 +34,5 @@ All new and renamed modules under `src/`, `shared/`, and `server/` use **kebab-c
 1. Create the file with a kebab-case name.
 2. Update imports to the kebab path (`@/`, `@features/`, `@shared/`, relative).
 3. Run `npm run typecheck`.
+
+Enforced by `npm run check:structure` (`scripts/check-structure.mjs`), which also allows the route-module names in `src/routes/` (`$.tsx`, `_index.tsx`, `prompts.$promptId.tsx`).

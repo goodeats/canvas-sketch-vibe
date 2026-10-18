@@ -1,0 +1,66 @@
+---
+name: verify
+description: >-
+  Prove a change in canvas-sketch-vibe works before declaring done, and self-heal failures:
+  which command or artifact proves each area (model, preview, server, recipe engine, docs),
+  the fix-and-retry loop, when to stop, and how to encode a repeated mistake as a check.
+  Use after any code change, when a check fails, or when an agent's claim of success needs proof.
+---
+
+# Verify and self-heal
+
+"It compiles" is not done. Done means the **real artifact** was checked, and the reply says what was run and what came back.
+
+## Baseline (every code change)
+
+```bash
+npm run verify   # check:structure → typecheck → test:unit → test:core
+```
+
+`check:structure` (`scripts/check-structure.mjs`) enforces kebab-case filenames and the headless boundary: `shared/`, `server/`, and `packages/` must not import `three`, React, or client aliases. Each failure prints a `fix:` line. Follow it.
+
+## Feature map: what proves each area
+
+| You changed | Also prove it with |
+| ----------- | ------------------ |
+| `shared/sketch/` model, defaults | `npm run test:unit`. If `/new` defaults changed: `npm run sync:default-new-sketch` and commit the golden |
+| Preview, inspector, routes (`src/`) | `npm run dev`, open the route, screenshot it. Run the matching spec in `e2e/` (`npm run test:e2e -- e2e/<spec>.spec.ts`) |
+| Server routes (`server/`) | `npm run dev:server`, then `curl` the endpoint and show the JSON |
+| Recipe engine (`packages/triangle-core/`) | `npm run test:core` (CLI E2E + fixture sweep + golden SVGs in `test/__goldens__/`). Then **render a PNG and look at it**: `npm run triangle -- roll packages/triangle-core/fixtures/recipes/v1/<name>.json -n 3 -o rolls` and open the PNGs. A golden changed? Follow the `versioning` skill: regenerate with `npx vitest run -u` in the package only for a deliberate engine bump or a named bug fix |
+| Versioned anything | `versioning` skill checklist |
+| Docs/skills only | Links and paths resolve (`ls` them); no code check needed |
+
+For art output, "looks right" is a real check. Render the image and open it. Compare it with the target in `docs/plans/assets/headless-recipe-engine/` when one applies.
+
+## Self-heal loop
+
+1. **Run** the checks above. Capture the failing output.
+2. **Trace to the root cause.** Reproduce the failure, find the first place it goes wrong, and fix it there. Don't add a guard unless the state it handles is legitimate.
+3. **Rerun** the same check. Only that check's result counts as evidence.
+4. **Two failed fixes on the same premise?** Stop patching. Write the shared assumption down ("the schema default is applied before migration") and test it directly before trying another fix.
+5. **Three attempts without progress:** stop and report what was tried, the evidence, and the premise you now doubt. Don't loop indefinitely, and don't weaken or skip the check to get green.
+6. **Never** delete or loosen a failing test, golden, or fixture to pass, unless the `versioning` skill says a regeneration is deliberate.
+
+## Encode repeated mistakes in structure
+
+When the same mistake shows up twice (in your own run or in the logs of earlier agents), fix it at the highest level that works, in this order:
+
+1. **Architecture or types**: make the bad state unrepresentable (Zod schema, discriminated union).
+2. **Lint or script**: add a check to `scripts/check-structure.mjs` with a clear `fix:` line.
+3. **Test**: a fixture or golden that fails on the mistake.
+4. **Docs/skill text**: last resort. Keep it short and put it in the narrowest skill.
+
+Record new checks in the table below.
+
+| Rule | Enforced by |
+| ---- | ----------- |
+| Kebab-case filenames in `src/`, `shared/`, `server/`, `packages/` | `check:structure` |
+| `shared/`, `server/`, `packages/` stay headless (no `three`/React/client aliases) | `check:structure` |
+| `*.test.ts` in `src/`, `shared/`, `server/` use `node:test` (legacy `test:unit`); `packages/` use Vitest | `check:structure` |
+| Same recipe + seed → same output; old recipes keep rendering | `packages/triangle-core/test/fixtures.test.ts` goldens |
+| `/new` default sketch golden stays in sync | `default-new-sketch.test.ts` |
+| Old recipes keep loading | Fixture test (planned, `versioning` skill) |
+
+## Reporting
+
+End the reply with what was verified: the commands, pass/fail, and paths to any screenshots or rendered images. If something couldn't be verified (no browser, missing deps), say so plainly. Don't imply it passed.

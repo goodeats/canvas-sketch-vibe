@@ -88,6 +88,10 @@ Implementation map:
 
 Roadmap: `docs/plans/image-sampling-roadmap.md` (Phases 0–7 complete). Upload backlog: `.cursor/skills/image-upload/roadmap.md`.
 
+## Direction: headless recipe engine (spike)
+
+Planned rethink: pure JSON recipe → scene engine, SQLite storage, MCP + CLI, thin UI, built **alongside** the current app. Decisions, lessons from `reference/epic-pppaaattt.xyz`, inspiration images, and the first-slice checklist live in [`docs/plans/headless-recipe-engine.md`](../../../docs/plans/headless-recipe-engine.md). Read it before working on recipes, versioning, storage, MCP, or headless rendering, and append to its decision log when direction changes. Task routing, subagent use, and the done gate live in root `AGENTS.md`. Version bumps follow the `versioning` skill.
+
 ## Meta-maintenance duty
 
 When making non-trivial changes, ask: **what else should move with this?**
@@ -110,7 +114,8 @@ Propose doc/skill updates in the same PR or session — do not leave silent drif
 
 ```bash
 npm run dev          # client + server
-npm run typecheck    # required before calling work done
+npm run verify       # required before calling work done (structure + typecheck + unit)
+npm run typecheck
 npm run test:e2e     # Playwright
 npm run sync:default-new-sketch  # refresh golden /new JSON from buildSketchDraft
 npm run registry:build  # shadcn registry

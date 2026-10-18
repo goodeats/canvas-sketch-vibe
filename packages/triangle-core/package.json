@@ -1,0 +1,22 @@
+{
+  "name": "@canvas-sketch-vibe/triangle-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Headless triangle recipe engine: recipe JSON in, scene JSON + SVG/PNG out.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./png": "./src/render/render-png.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "cli": "tsx src/cli.ts"
+  },
+  "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "commander": "^15.0.0",
+    "pure-rand": "^8.4.2",
+    "zod": "^4.6.7"
+  }
+}
