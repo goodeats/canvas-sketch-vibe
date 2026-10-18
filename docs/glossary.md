@@ -1,0 +1,137 @@
+# Glossary: how this works, in its own words
+
+Read this first after time away. The top section is the whole system in a minute. The rest is a lookup table: each term means one thing across code, docs, CLI, MCP, and chat. Agents keep it that way with the `glossary` skill.
+
+## The one-minute version
+
+You write a **recipe**: a JSON file that describes a piece without placing a single triangle ("700 triangles, 4–11% of the width, navy and pink, pointing up or down"). You **roll** it: the engine picks a random **seed**, makes every random choice from that seed, and gives you a **scene** (the exact list of triangles), drawn as SVG or PNG. Roll again and you get a new arrangement with the same feel. Keep the good ones: **save** the recipe (each change becomes a new **revision**), save the rolls, **star** your favorite, and **export** it at any size. The same recipe and seed always rebuild the same piece, so a starred roll can be re-rendered at print size later.
+
+```text
+recipe JSON ──roll (seed)──▶ scene ──render──▶ SVG / PNG
+     │                         │
+   save                     save roll ──▶ star ──▶ export
+     ▼                         ▼
+ revision 1, 2, 3…       rolls (seed + PNG) in data/art.sqlite
+```
+
+You drive it from **Cursor chat** (the `triangle` MCP server) or the **terminal** (`npm run triangle -- …`). Both call the same engine in `packages/triangle-core/`.
+
+## Two apps live in this repo
+
+| | Recipe engine (current direction) | Sketch editor (legacy) |
+| - | - | - |
+| What | Headless: recipe in, image out | React editor with a Three.js preview |
+| Where | `packages/triangle-core/`, `packages/triangle-mcp/` | `src/`, `shared/`, `server/`, `sketches/` |
+| Main noun | **recipe** | **sketch** |
+| Stored in | `data/art.sqlite` | `sketches/*.json` |
+| Use it | `docs/guides/first-mvp-image/` | `npm run dev`, `docs/user-guide.md` |
+
+The engine was built alongside the editor as a spike. The editor still works but isn't where new work goes. The two share design ideas (layout, fill, rotate, …), not code.
+
+## Making art
+
+| Term | Means | In code |
+| ---- | ----- | ------- |
+| **recipe** | JSON describing a piece by rules and ranges, not by positions. The thing you edit. | `recipeV1` in `src/recipe/schema-v1.ts`; `parseRecipe()` |
+| **canvas** | Recipe's `width`, `height` (pixels), and `background` color. | `recipe.canvas` |
+| **layer** | One set of designs drawn over the canvas. v1 allows exactly one; `layers` is already an array for later. | `recipe.layers[]` |
+| **design** | One aspect of how a layer's triangles are drawn. A layer has eight: `template`, `layout`, `size`, `palette`, `fill`, `stroke`, `line`, `rotate`. | `layer.designs` |
+| **basis** | Which rule a design uses, e.g. fill `palette-random` vs `defined`. Names come from the original project. | `basis` field |
+| `template` | The shape. Only `triangle` (equilateral) today. | `designs.template.shape` |
+| `layout` | Where triangles go: `random` (a `count` scattered) or `grid` (`rows` × `columns`). | `designs.layout.style` |
+| `size` | Side length range `min`–`max`, in `percent` of `canvas-width`/`canvas-height`, or `pixel`. | `designs.size` |
+| `palette` | The list of colors that `palette-*` bases pick from. Repeat a color to weight it. | `designs.palette` |
+| `fill`, `stroke` | Color inside and outline color. Bases: `none`, `defined`, `random`, `palette-selected` (first color), `palette-random`, `palette-loop`, `palette-loop-reverse`. | `designs.fill`, `designs.stroke` |
+| `line` | Outline width, in `pixel` or `percent` of `size`/`canvas-width`/`canvas-height`. | `designs.line` |
+| `rotate` | Angle, in degrees clockwise from pointing up, or a compass point (`N`, `NE`, `E`, `SE`, `S`, `SW`, `W`, `NW`). Bases: `defined`, `random` (`min`–`max`), `values-random`, `values-loop`, `values-loop-reverse`. | `designs.rotate` |
+| **seed** | A string that fixes every random choice in a roll. Random by default; saved so a roll can be rebuilt. | `generate(recipe, seed)` |
+| **stream** | One seeded random sequence per layer and design (`seed:layer0:fill`), so changing fill randomness never moves positions. | `createStream()` in `src/random.ts` |
+| **roll** | One run of a recipe with one seed, and its image. Saved rolls keep the seed, engine version, and full-size PNG. | `roll` command/tool; `rolls` table |
+| **scene** | The engine's output: canvas plus a list of **items**, one per triangle, with exact `x`, `y`, `size`, `rotation`, `fill`, `stroke`, `lineWidth`. | `Scene`, `SceneItem` in `src/scene.ts` |
+| **render** | Draw a scene as SVG (`renderSvg`) or PNG (`renderPng`, via resvg). Rendering never makes random choices. | `src/render/` |
+| **generate** | The pure function `recipe + seed → scene`. "Roll" is the user-facing word for generate + render. | `src/generate.ts` |
+| **preset** | A ready-made recipe to start from (`green-field`, `grid-minimal`). | `listPresets()`; `fixtures/recipes/v1/` |
+
+## Keeping art
+
+| Term | Means | In code |
+| ---- | ----- | ------- |
+| **store** | The SQLite file holding recipes, revisions, and rolls. Default `data/art.sqlite`; override with `--db` or `ART_DB_PATH`. Copy it to move everything. | `openStore()`, `RecipeStore` |
+| **save** | Store a recipe under its `name`. Saving changed JSON adds a revision; saving identical JSON does nothing. | `saveRecipe()`; `save` / `save_recipe` |
+| **revision** | One saved state of a recipe, numbered 1, 2, 3… History is a straight line: no branches. Never edited after saving. | `recipe_revisions` |
+| **starred** | A roll you marked as a keeper. Your "grid" is the starred rolls. | `rolls.starred`; `star` / `star_roll` |
+| **export** | Write a stored recipe as JSON (`export`) or a roll as PNG at any width (`export-roll`, `get_roll_image`). | CLI / MCP |
+
+## Versions: six different things
+
+Never say just "version". Full rules: `versioning` skill.
+
+| Term | Tracks | Changes when |
+| ---- | ------ | ------------ |
+| `schemaVersion` | Recipe shape. Inside every recipe (currently `1`). | A recipe field is renamed, removed, or changes meaning. Old recipes are migrated on read, never rewritten. |
+| `engineVersion` | What a recipe + seed produces (semver, currently `1.0.0`). Saved on every roll. | Major: the same seed now draws something different. |
+| `sceneVersion` | Scene shape (currently `1`). | A scene field is renamed or changes unit. |
+| DB migration | SQLite tables. | A table, column, or index changes (Drizzle, `packages/triangle-core/migrations/`). |
+| tool contract | CLI / MCP inputs and outputs. | A command or tool's arguments or results change shape. |
+| revision | A recipe's content history (above). Not a version of the software. | You save a changed recipe. |
+
+## Ways in
+
+| Term | Means |
+| ---- | ----- |
+| **CLI** | `npm run triangle -- <command>`. Commands: `validate`, `save`, `roll`, `recipes`, `rolls`, `star`, `unstar`, `export`, `export-roll`. Source: `packages/triangle-core/src/cli.ts`. |
+| **MCP server** | `triangle`, configured in `.cursor/mcp.json`, so Cursor chat can make art. Tools: `list_presets`, `validate_recipe`, `roll`, `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`. Source: `packages/triangle-mcp/src/create-server.ts`. |
+| **guide** | A walkthrough in `docs/guides/<name>/` whose images are real rolls from a manifest (`guide.json`). Re-render with `npm run guide:render`. |
+
+## Proving it works
+
+| Term | Means |
+| ---- | ----- |
+| **verify** | `npm run verify`: structure check, lint, typecheck, and all test suites. Required before work is done. |
+| **fixture** | A recipe kept forever per `schemaVersion` (`fixtures/recipes/v{n}/`) to prove old recipes still load. Never edited or deleted. |
+| **golden** | A committed SVG of a fixture rolled with seed `golden` (`test/__goldens__/`). A changed golden is a bug or an engine major bump. |
+
+## Say this, not that
+
+| Say | Not | Why |
+| --- | --- | --- |
+| recipe | sketch, artwork, draft, config | "Sketch" is the legacy editor's document. |
+| revision | version, branch, draft | "Version" already means six things; history has no branches. |
+| roll | variation, render, generation, output | A roll is recipe + seed. Rendering is only the drawing step. |
+| seed | random state, id | |
+| design | attribute, property, setting | Original project's word, and the recipe key. |
+| basis | mode, type, strategy | The recipe key. |
+| starred | favorite, pinned, liked | Matches the column and command. |
+| `values-random` (engine) | `visible-random` | The original project and legacy editor say `visible-*`. Recipes use `values-*`. |
+
+## How names are spelled
+
+| Where | Style | Example |
+| ----- | ----- | ------- |
+| Recipe and scene JSON keys | camelCase | `schemaVersion`, `lineWidth` |
+| Enum values (bases, formats) | kebab-case | `palette-loop-reverse`, `canvas-width` |
+| SQLite tables and columns | snake_case | `recipe_revisions.engine_version` |
+| MCP tool names | snake_case verb_noun | `star_roll` |
+| CLI commands and flags | kebab-case | `export-roll --width` |
+| Files under `src/`, `shared/`, `server/`, `packages/` | kebab-case | `recipe-store.ts` |
+| TypeScript exports | PascalCase types, camelCase functions | `RecipeStore`, `openStore` |
+
+## Legacy editor terms
+
+Only needed when working in `src/`, `shared/`, or `server/`. Details: `canvas-sketch-vibe` skill.
+
+| Term | Means |
+| ---- | ----- |
+| **sketch** | A `SketchDocument` saved as `sketches/{id}.json`. No version field. |
+| **sketch type** | A built-in generator, e.g. `triangleField`, `imageTriangleMosaic` (`shared/sketch/constants.ts`). |
+| `editorMode` | `form` (inspector fields), `script` (custom code), or `json` (raw document). |
+| Focus / Board | The two preview views: one sketch large, or every saved sketch on a pan/zoom board. |
+| `sourceImages` | Images attached to a layer; the `pixel` basis samples colors from them. Not in the engine yet. |
+| `/new` default | `sketches/examples/default-new-sketch.json`, kept in sync with `npm run sync:default-new-sketch`. |
+
+## Back in after a break
+
+1. `nvm use && npm install && npm run verify`
+2. Read [`docs/guides/first-mvp-image/`](guides/first-mvp-image/README.md) and make one image.
+3. Check open work: the checklist in [`docs/plans/headless-recipe-engine.md`](plans/headless-recipe-engine.md), the watchlist in [`docs/tech-decisions.md`](tech-decisions.md), and `git log --oneline -15`.
+4. Working with an agent: point it at `AGENTS.md`. It routes to the right skill.
