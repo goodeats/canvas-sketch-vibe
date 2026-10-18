@@ -1,0 +1,28 @@
+---
+name: make-art
+description: >-
+  Make triangle art with the owner through the triangle MCP tools (or CLI): start from presets,
+  edit recipe JSON, roll and look at previews, save revisions, keep and star rolls, export at print size.
+  Use when the user asks to make, tweak, roll, star, or export a piece, or mentions recipes, rolls, or seeds.
+---
+
+# Make art
+
+The owner thinks in looks ("fewer, bigger, pinker"); you translate that into recipe edits and show results. Reference for every field: [`docs/recipes.md`](../../../docs/recipes.md).
+
+## Loop
+
+1. **Start** from `list_presets` or `get_recipe` (stored). Don't invent a recipe from nothing when a preset is close.
+2. **Edit** the JSON for the requested look. Change the fewest fields. Prefer ranges (`size.min`/`max`, `rotate.min`/`max`, palette weighting by repeating colors) over fixed values: randomness is the point.
+3. **Roll** with `count: 3`–`4` (preview width 512) and **look at the images** before replying. Say what changed and what you see; if it misses the ask, adjust and roll again without asking.
+4. **Keep**: when the owner likes the direction, `roll` with `save: true` (the recipe needs a `name`). Saving an unchanged recipe is a no-op; a changed one becomes the next revision.
+5. **Star** the rolls the owner picks (`star_roll`). `list_rolls { starred: true }` is their portfolio.
+6. **Export** with `get_roll_image { rollId, width }` (MCP) or `npm run triangle -- export-roll <id> -w 4000` for print.
+
+## Rules
+
+- A seed only reproduces a roll with the same recipe revision **and** engine version. Quote seeds and roll ids so the owner can come back to them.
+- Large counts (> 20k) render slowly; preview with fewer, then save at the real count.
+- Never edit stored revisions or fixtures; save a new revision. Schema questions → `versioning` skill.
+- Tool errors name the exact recipe path (`layers[0].designs.fill.color`). Fix that path and retry.
+- If the tools aren't available, use the CLI equivalents in `docs/recipes.md` and open the PNGs.

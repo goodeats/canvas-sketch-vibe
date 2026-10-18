@@ -22,7 +22,7 @@ Report in that order with percentages: **Decided** (bullets), **Suggested** (bul
 nvm use                  # Node 24 (.nvmrc); on Cloud Agent VMs prefix PATH with nvm's v24 bin
 npm install
 npm run dev              # Vite client + Express server
-npm run verify           # required before done: check:structure + lint + typecheck + test:unit + test:core
+npm run verify           # required before done: check:structure + lint + typecheck + test:unit + test:core + test:mcp
 npm run lint:fix         # Biome format + safe fixes (lint = `biome ci .`)
 npm run test:e2e         # Playwright (UI changes)
 npm run test:stories     # Storybook stories in Chromium (component changes)
@@ -31,6 +31,7 @@ npm run test:core        # recipe engine: CLI E2E + fixture goldens (Vitest)
 npm run triangle -- roll packages/triangle-core/fixtures/recipes/v1/green-field.json -n 3 -o rolls
 npm run triangle -- roll <file|stored-name> --save   # store rolls in data/art.sqlite (--db / ART_DB_PATH)
 npm run triangle -- rolls --starred                  # also: save, recipes, star, export, export-roll
+npm run mcp              # triangle MCP server on stdio (Cursor: .cursor/mcp.json); test:mcp = its E2E
 npm run stack:report     # dependency versions, latest, downloads
 ```
 
@@ -52,6 +53,7 @@ Skills live in `.cursor/skills/<name>/SKILL.md`. Read the ones that match. Don't
 | Orient, or anything in the current editor/preview | `canvas-sketch-vibe` |
 | Any multi-step task or design choice | `engineering-principles` |
 | Proving work, fixing a failing check | `verify` |
+| Making or tweaking a piece with the owner (rolls, stars, exports) | `make-art` |
 | Recipe/scene shape, generation randomness, SQLite tables, MCP/CLI contracts | `versioning` + the plan doc |
 | New sketch type (legacy editor) | `add-sketch-type` |
 | New route, page, API endpoint, external service | `add-route-page-api` |
