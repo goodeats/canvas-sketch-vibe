@@ -50,10 +50,16 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-18 | Node version (was S-03) | Node 24 LTS (`.nvmrc`, `engines`, npm 11 `allowScripts`) | owner | Node 26 becomes LTS |
 | T-19 | Lint + format (was S-04) | Biome 2 (`npm run lint`, part of `verify`) | owner | Need type-aware rules Biome lacks (e.g. `no-floating-promises`) |
 | T-20 | Major upgrades (was S-05) | TypeScript 7 `tsc` + TS 6 API alias; Vitest 5; Storybook 10.6 | owner | Tools ship TS 7 API support (drop the TS 6 alias) |
+| T-21 | CI | GitHub Actions: `npm ci` → `verify` → `build` on every PR and push to `main` | 90% | Deploy workflows land (S-09), or CI time hurts |
+| T-22 | Local backup | `npm run backup`: SQLite online backup of the store + legacy `sketches/my`/assets to `ART_BACKUP_DIR` | 80% | Hosted store becomes the source of truth (X-03) |
 | S-06 | Cloud agent Node 24 | Make Cloud Agent VMs run Node 24 by default | 55% | Owner call; environment change |
 | S-07 | Contact sheet | `/lab` route in the existing app first; MCP App later | 60% | Owner call; next UI slice |
+| S-08 | Hosting | Cloudflare Workers (static assets + API) + D1 + R2, behind Cloudflare Access | 70% | Owner call; [deployment plan](plans/deployment.md) |
+| S-09 | Environments + release | Staging auto-deploys on merge to `main`; production = approved promote of the same commit; PR previews as staging version aliases | 70% | Owner call; lands with S-08 |
+| S-10 | Worker HTTP framework | Hono for the Worker API (T-15 Express stays for the local legacy server) | 65% | Owner call; lands with S-08 |
 | X-01 | Live preview in `/lab` | Inline SVG vs Canvas 2D vs Three.js | 45% | Building `/lab` |
 | X-02 | Store scenes? | Store scene JSON per roll vs regenerate from recipe + seed + engine | 45% | Building storage |
+| X-03 | Where saved art lives once hosted | Hosted store is the source of truth vs local-first with push sync | 45% | Building CLI/MCP remote mode (deployment plan slice 5) |
 
 ---
 
@@ -147,6 +153,16 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 - **Verified:** `verify`, `build`, `build-storybook`, `test:stories` (87), server smoke.
 - **Revisit:** when Storybook/docgen support the TS 7 API, drop the TS 6 alias.
 
+### T-21 CI: GitHub Actions running `verify` + `build`
+- **Decision:** `.github/workflows/ci.yml` runs `npm ci`, `npm run verify`, `npm run build` on Node from `.nvmrc`, for every PR and every push to `main`. A newer push cancels the older run on the same ref.
+- **Why:** the repo is on GitHub, and `verify` is already the definition of done; CI makes it a merge gate instead of a habit. Playwright and Storybook browser tests stay out of the required check for now (Chromium install time); add them as a separate job once UI changes need them.
+- **Owner step:** require the `verify + build` check on `main` (branch protection).
+
+### T-22 Local backup: `npm run backup`
+- **Decision:** `scripts/backup-art.mjs` writes `<ART_BACKUP_DIR>/<timestamp>/` (default `data/backups`) with `art.sqlite` taken through SQLite's online backup API (`better-sqlite3` `db.backup`), so it is consistent even while the CLI or MCP server writes. It also copies the legacy editor's git-ignored `sketches/my/` and uploaded `sketches/assets/<id>/`.
+- **Why:** saving art starts before hosting exists, and every saved file was git-ignored with no copy. A plain `cp` of a SQLite file mid-write can capture a torn page; the backup API cannot. Pointing `ART_BACKUP_DIR` at a synced folder gives an off-machine copy with no new account.
+- **Verified (2026-10-18):** snapshot of a 3-roll DB lists the same rolls, and `export-roll` from the snapshot is byte-identical to the original PNG.
+
 ---
 
 ## Suggested (waiting on owner)
@@ -162,6 +178,28 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 - **Need:** browse saved rolls as a grid, star/unstar, open one large, copy its seed or id. Chat images work but scroll away.
 - **Recommendation:** a `/lab` route in the existing Vite app, with Express endpoints over the store (`GET /api/lab/rolls`, roll PNG, `POST` star). Works in any browser and reuses the app shell. Later, wrap the same view as an **MCP App** (Cursor supports the Apps extension) so the grid can appear inline in chat.
 - **Hesitation:** an MCP App alone would skip a web route entirely and keep everything in chat, but it ties viewing to hosts that support the extension, and that extension is newer than the core spec.
+
+### S-08 Hosting: Cloudflare Workers + D1 + R2 behind Access (70%)
+- **Recommendation:** one Worker serves the Vite build as static assets and `/api/*`; D1 holds recipes, revisions, and roll rows (same Drizzle schema); R2 holds roll PNGs and uploads; Cloudflare Access guards every hostname (owner login, service token for CLI/MCP/CI). Workers Paid ($5/month). Plan and evidence: [`plans/deployment.md`](plans/deployment.md).
+- **Measured (2026-10-18):** `0000_init.sql` applies unchanged to local D1, generated columns included. `@resvg/resvg-wasm` 2.6.2 renders PNGs byte-identical to `@resvg/resvg-js` 2.6.2 (2,500 and 10,000 items), 2–3× slower (334/730 ms vs 123/363 ms), which is over the Free plan's 10 ms CPU and fine on Paid.
+- **Hesitation:** it's a real port: async store with a D1 + R2 backend (D1 has no interactive transactions; rows cap at 2 MB, so PNGs move to R2), resvg-wasm, and a Worker API. Print-size rasters exceed the 128 MB isolate memory and stay in the local CLI.
+- **Alternatives:**
+
+| Option | For | Against |
+| ------ | --- | ------- |
+| **Workers + D1 + R2** (lean) | Owner's preference; per-PR preview URLs, instant rollback, D1 Time Travel (30 days), R2 zero egress, Access built in, ~$5/month | Port work above |
+| Fly.io (Node + volume) + Litestream → R2, Cloudflare DNS/Access in front | Runs today's Express + `better-sqlite3` + native resvg unchanged | One machine and volume per env to operate; Litestream to run; not Cloudflare hosting |
+| Cloudflare Containers running the Node server | Unchanged code on Cloudflare | Container disk is ephemeral, so the SQLite file still needs D1/R2; no Version URLs for Durable Object-backed Workers |
+
+- **Sources (2026-10-18):** developers.cloudflare.com D1 limits, Workers limits, Pages → Workers migration guide, Version URLs; npm downloads: `wrangler` ~17.3M/wk (4.151), `@resvg/resvg-wasm` ~2.4M/wk, `@cloudflare/vitest-pool-workers` ~1.7M/wk.
+
+### S-09 Environments and release flow (70%)
+- **Recommendation:** two Wrangler environments with separate D1/R2 (`art-staging`, `art-production`). Merge to `main` → apply migrations to staging → deploy staging → smoke check. Production is a manual promote of the **same commit** through a GitHub `production` environment with a required reviewer. PRs upload a staging version with `--preview-alias pr-<n>` (no migrations). Deploys run in GitHub Actions (`cloudflare/wrangler-action`) so CI gates them and migrations run before code.
+- **Hesitation:** Workers Builds (Cloudflare's Git integration) has less YAML, but it runs outside the GitHub check that gates merges, and migrations would need a second place. PR previews share staging data.
+
+### S-10 Worker HTTP framework: Hono (65%)
+- **Recommendation:** Hono 4 (~44.8M/wk) for the Worker API: built on the fetch API, first-class on Workers, typed routes. T-15 (Express) stays for the local legacy server.
+- **Hesitation:** two HTTP frameworks in one repo until the legacy server is retired or ported.
 
 ## Trade-offs (owner decides)
 
@@ -182,6 +220,14 @@ Lean: inline SVG first, add Canvas 2D only if counts make it slow.
 
 Lean: store PNG + recipe revision + seed + engine version (plan D4); store scene JSON only for starred rolls.
 
+### X-03 Where saved art lives once hosted (45%)
+| Option | For | Against |
+| ------ | --- | ------- |
+| Hosted store is the source of truth; CLI/MCP save through `ART_API_URL` | One library for local Cursor, cloud agents, and `/lab`; D1 Time Travel covers every save | Needs network; local renders upload PNGs |
+| Local-first `art.sqlite`, `triangle push` to hosted | Works offline; no change to today's flow | Two copies drift; cloud agents still lose unsaved work |
+
+Lean: hosted as the source of truth once slice 5 lands, with the local file kept for offline work and imported with `triangle push`.
+
 ---
 
 ## Watchlist
@@ -195,6 +241,7 @@ Lean: store PNG + recipe revision + seed + engine version (plan D4); store scene
 | Oxlint type-aware rules (via tsgo) | Could change T-19 | OXC releases |
 | `simplex-noise`, `ulam-prng` | Noise and position-based bases (size by y, fades) | npm downloads, releases |
 | `@napi-rs/canvas` | Fallback rasterizer / Canvas 2D in Node | npm, releases |
+| `@resvg/resvg-wasm` parity with `resvg-js` | Hosted rolls must match local ones (S-08) | Same-version pairs; slice-1 byte-compare test |
 | `npm audit` dev-only leftovers | `braces` DoS (no fixed release) via `shadcn` CLI; old `esbuild` via `drizzle-kit`'s `@esbuild-kit`. Both dev CLIs; the offered fixes are downgrades | `npm audit`; drizzle-kit 1.0 drops `@esbuild-kit` |
 | MCP spec / SDK | Next revision after `2026-07-28`; SDK v2 minors | modelcontextprotocol.io changelog, SDK releases |
 
@@ -207,3 +254,4 @@ Lean: store PNG + recipe revision + seed + engine version (plan D4); store scene
 | 2026-10-17 | owner + agent | Owner accepted S-01–S-05 → T-16–T-20. Implemented T-17–T-20 (Node 24, Storybook 10.6, Vitest 5, TS 7 + TS 6 alias, Vitest-only tests, Biome). T-16 lands with storage. T-09 updated to Vitest 5. Added S-06 (Cloud Agent Node 24). |
 | 2026-10-18 | agent | Implemented T-16 (store slice): drizzle-orm 0.45.4, drizzle-kit 0.31.11, better-sqlite3 13.0.3. X-02 unchanged (no scene JSON stored yet). |
 | 2026-10-18 | agent | T-11 revised: MCP SDK v1 → v2 (`@modelcontextprotocol/server` 2.3.1) to target spec 2026-07-28; legacy clients still served. Added S-07 (contact sheet). `npm audit fix` applied (semver-compatible); dev-only leftovers on the watchlist. |
+| 2026-10-18 | agent | Deployment plan: implemented T-21 (CI) and T-22 (`npm run backup`). Added S-08 (Cloudflare Workers + D1 + R2 + Access), S-09 (staging/production release flow), S-10 (Hono), X-03 (hosted vs local source of truth); T-13's "multi-machine sync" trigger is now tracked by X-03. Measured D1 schema compatibility and resvg-wasm PNG parity. |

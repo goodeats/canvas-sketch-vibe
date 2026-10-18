@@ -181,6 +181,8 @@ CREATE TABLE assets (id TEXT PRIMARY KEY, name TEXT, mime TEXT, bytes BLOB);
 - [ ] Owner smoke test on their machine: `nvm use && npm install`, enable **triangle** in Cursor → Customize → MCP, run the `docs/recipes.md` chat examples; confirm the green-field look (acceptance)
 - [ ] Browse/star rolls visually outside chat (contact sheet): `/lab` route or an MCP App (X-01)
 - [ ] Optional: Cloud Agents run Node 24 by default (S-06) so cloud agents can use the MCP server too
+- [x] CI on every PR (T-21) and `npm run backup` (T-22)
+- [ ] Hosted staging + production on Cloudflare: [`deployment.md`](deployment.md) (S-08–S-10)
 
 **Engine layout** (`packages/triangle-core/src/`): `version.ts` (engine/scene/schema versions), `recipe/schema-v1.ts` (frozen v1 schema), `recipe/parse-recipe.ts` (boundary parser + migration chain), `random.ts` (seeded streams), `generate.ts`, `render/render-svg.ts`, `render/render-png.ts` (Node-only, `/png` subpath), `store/` (Node-only `/store` subpath: Drizzle `schema.ts`, `recipe-store.ts`; generated SQL in `../migrations/`), `cli.ts`.
 

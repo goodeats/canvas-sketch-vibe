@@ -33,6 +33,7 @@ npm run triangle -- roll <file|stored-name> --save   # store rolls in data/art.s
 npm run triangle -- rolls --starred                  # also: save, recipes, star, export, export-roll
 npm run mcp              # triangle MCP server on stdio (Cursor: .cursor/mcp.json); test:mcp = its E2E
 npm run guide:render -- <guide>   # re-render a docs/guides/<guide> article's images from its manifest
+npm run backup           # snapshot art.sqlite + legacy sketches/assets to $ART_BACKUP_DIR (default data/backups)
 npm run stack:report     # dependency versions, latest, downloads
 ```
 
@@ -63,6 +64,7 @@ Skills live in `.cursor/skills/<name>/SKILL.md`. Read the ones that match. Don't
 | Image upload, assets, pixel sampling | `image-upload` |
 | Porting controls from the original project | `port-pppaaattt-design-controls` |
 | Opening a PR / after merge | `create-pr` / `post-merge-cleanup` |
+| CI, hosting, staging/production, backups | [`docs/plans/deployment.md`](docs/plans/deployment.md) |
 | Choosing a library, reviewing the stack | `tech-stack-review` + `docs/tech-decisions.md` |
 | Product direction review | `product-review` |
 | Stress-testing a plan with the user | `grilling` |

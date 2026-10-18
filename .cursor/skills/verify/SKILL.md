@@ -60,6 +60,7 @@ Record new checks in the table below.
 
 | Rule | Enforced by |
 | ---- | ----------- |
+| `verify` + `build` pass before merge | CI (`.github/workflows/ci.yml`) on every PR and `main` push |
 | Kebab-case filenames in `src/`, `shared/`, `server/`, `packages/` | `check:structure` |
 | `shared/`, `server/`, `packages/` stay headless (no `three`/React/client aliases) | `check:structure` |
 | Tests use Vitest, never `node:test` (one runner repo-wide) | `check:structure` |
