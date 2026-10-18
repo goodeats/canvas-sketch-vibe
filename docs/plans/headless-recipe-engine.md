@@ -168,12 +168,12 @@ CREATE TABLE assets (id TEXT PRIMARY KEY, name TEXT, mime TEXT, bytes BLOB);
 - [x] `render-svg` + PNG via resvg
 - [x] Fixture folder `fixtures/recipes/v1/` + "all fixtures validate and render" test (golden SVGs in `test/__goldens__/`)
 - [x] CLI `roll <recipe> [--seed] [--count] [--format] [--width] [--scene]` and `validate` (`npm run triangle -- …`)
-- [ ] SQLite store (tables in D4) + CLI: `recipe new`, `star`, `export`, rolls saved to the DB
+- [x] SQLite store (tables in D4) + CLI: `save`, `roll --save` / `roll <stored name>`, `recipes`, `rolls`, `star`/`unstar`, `export`, `export-roll` (`assets` table deferred until images arrive)
 - [ ] `server/mcp/` with `roll` and `render` tools (`@modelcontextprotocol/sdk`)
 - [ ] Minimal `/lab` route showing latest rolls in a grid
 - [x] Acceptance: recreate the top-left piece of `ig-grid-random-fields.jpg` + convincing new variations on refresh (`fixtures/recipes/v1/green-field.json`; owner to confirm the look)
 
-**Engine layout** (`packages/triangle-core/src/`): `version.ts` (engine/scene/schema versions), `recipe/schema-v1.ts` (frozen v1 schema), `recipe/parse-recipe.ts` (boundary parser + migration chain), `random.ts` (seeded streams), `generate.ts`, `render/render-svg.ts`, `render/render-png.ts` (Node-only, `/png` subpath), `cli.ts`.
+**Engine layout** (`packages/triangle-core/src/`): `version.ts` (engine/scene/schema versions), `recipe/schema-v1.ts` (frozen v1 schema), `recipe/parse-recipe.ts` (boundary parser + migration chain), `random.ts` (seeded streams), `generate.ts`, `render/render-svg.ts`, `render/render-png.ts` (Node-only, `/png` subpath), `store/` (Node-only `/store` subpath: Drizzle `schema.ts`, `recipe-store.ts`; generated SQL in `../migrations/`), `cli.ts`.
 
 Follow `.cursor/rules/file-naming.mdc` (kebab-case) and run `npm run typecheck`.
 
@@ -197,3 +197,4 @@ Technical questions are tracked in [`docs/tech-decisions.md`](../tech-decisions.
 | 2026-10-17 | Initial plan (D1–D8) from planning conversation. Spike alongside existing app; one layer first; SQLite with JSON blob; `schemaVersion` + migrations + permanent fixtures; random by default with saved seed per roll; 3D deferred. |
 | 2026-10-17 | Agent workflow: root `AGENTS.md` as a short routing index; `versioning`, `verify`, `engineering-principles` skills (pstack subset); `npm run verify` and `check:structure` (kebab-case + headless import boundary) as the definition-of-done gate. Six distinct "version" terms: `schemaVersion`, `engineVersion` (semver), `sceneVersion`, DB migration, tool contract, revision. |
 | 2026-10-17 | Engine slice built (engine 1.0.0, schema 1, scene 1). Technical choices recorded in `docs/tech-decisions.md`. v1 design names: rotate list bases are `values-random` / `values-loop` / `values-loop-reverse` (original's `visible-*` named a UI concept); fill/stroke `none` is a basis; stroke shrinks size like the original. |
+| 2026-10-18 | Store slice (DB migration `0000_init`). Store lives in `triangle-core` as a Node-only `/store` subpath (same pattern as `/png`) so the CLI and later MCP share one entry point; the pure engine (`.`) has no DB code. Recipes are keyed by unique `name`; `save` appends a revision only when the JSON differs (deep equal) and stores the JSON **as given**, migrating on read. Rolls store the PNG (at `--width` or canvas width), seed, engine version, item count; no scene JSON (X-02 lean). Default rollback journal (not WAL) so the `.sqlite` stays a single portable file. Plan's `recipe new` became `save` (upsert). |

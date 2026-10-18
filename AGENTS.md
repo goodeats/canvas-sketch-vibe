@@ -29,6 +29,8 @@ npm run test:stories     # Storybook stories in Chromium (component changes)
 npm run check:structure  # kebab-case filenames + headless import boundary + Vitest-only tests
 npm run test:core        # recipe engine: CLI E2E + fixture goldens (Vitest)
 npm run triangle -- roll packages/triangle-core/fixtures/recipes/v1/green-field.json -n 3 -o rolls
+npm run triangle -- roll <file|stored-name> --save   # store rolls in data/art.sqlite (--db / ART_DB_PATH)
+npm run triangle -- rolls --starred                  # also: save, recipes, star, export, export-roll
 npm run stack:report     # dependency versions, latest, downloads
 ```
 
