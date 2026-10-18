@@ -65,6 +65,7 @@ Skills live in `.cursor/skills/<name>/SKILL.md`. Read the ones that match. Don't
 | Opening a PR / after merge | `create-pr` / `post-merge-cleanup` |
 | Choosing a library, reviewing the stack | `tech-stack-review` + `docs/tech-decisions.md` |
 | Product direction review | `product-review` |
+| Hosting, deploys, backups on Fly | `docs/plans/deployment.md` |
 | Stress-testing a plan with the user | `grilling` |
 
 ## Subagents
