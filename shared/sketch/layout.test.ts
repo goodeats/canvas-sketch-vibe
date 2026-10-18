@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { DEFAULT_TEMPLATE_SKETCH_PARAM } from './defaults.js';
 import { resolveGridPosition, resolveTriangleCount } from './layout.js';
 import { paletteFromColors } from './palette.js';
-import { DEFAULT_TEMPLATE_SKETCH_PARAM } from './defaults.js';
 import type { SketchParams } from './types.js';
 
 const baseParams = {
@@ -60,17 +60,32 @@ test('resolveTriangleCount uses rows times columns for grid layout', () => {
 });
 
 test('resolveGridPosition places corners on canvas edges', () => {
-  const topLeft = resolveGridPosition(0, { ...baseParams, layoutStyle: 'grid', layoutRows: 2, layoutColumns: 2 });
+  const topLeft = resolveGridPosition(0, {
+    ...baseParams,
+    layoutStyle: 'grid',
+    layoutRows: 2,
+    layoutColumns: 2
+  });
   assert.equal(topLeft.x, -540);
   assert.equal(topLeft.y, 960);
 
-  const bottomRight = resolveGridPosition(3, { ...baseParams, layoutStyle: 'grid', layoutRows: 2, layoutColumns: 2 });
+  const bottomRight = resolveGridPosition(3, {
+    ...baseParams,
+    layoutStyle: 'grid',
+    layoutRows: 2,
+    layoutColumns: 2
+  });
   assert.equal(bottomRight.x, 540);
   assert.equal(bottomRight.y, -960);
 });
 
 test('resolveGridPosition centers a single cell', () => {
-  const center = resolveGridPosition(0, { ...baseParams, layoutStyle: 'grid', layoutRows: 1, layoutColumns: 1 });
+  const center = resolveGridPosition(0, {
+    ...baseParams,
+    layoutStyle: 'grid',
+    layoutRows: 1,
+    layoutColumns: 1
+  });
   assert.equal(center.x, 0);
   assert.equal(center.y, 0);
 });

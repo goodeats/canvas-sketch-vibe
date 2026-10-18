@@ -9,7 +9,7 @@ const fixtures = readdirSync(fixturesRoot)
   .flatMap((version) =>
     readdirSync(join(fixturesRoot, version))
       .filter((file) => file.endsWith('.json'))
-      .map((file) => ({ version, name: basename(file, '.json'), path: join(fixturesRoot, version, file) })),
+      .map((file) => ({ version, name: basename(file, '.json'), path: join(fixturesRoot, version, file) }))
   );
 
 const goldenSeed = 'golden';
@@ -43,12 +43,19 @@ describe('random streams are independent per design', () => {
   const recipe = parseRecipe(JSON.parse(readFileSync(join(fixturesRoot, 'v1', 'green-field.json'), 'utf8')));
   const designs = recipe.layers[0]!.designs;
   const variant = (overrides: Partial<typeof designs>) =>
-    generate({ ...recipe, layers: [{ ...recipe.layers[0]!, designs: { ...designs, ...overrides } }] }, 'keep');
+    generate(
+      { ...recipe, layers: [{ ...recipe.layers[0]!, designs: { ...designs, ...overrides } }] },
+      'keep'
+    );
   const base = generate(recipe, 'keep');
   const composition = (scene: typeof base) => scene.items.map(({ x, y, rotation }) => ({ x, y, rotation }));
 
   it('changing fill and stroke keeps positions and rotations', () => {
-    const recolored = variant({ fill: { basis: 'random' }, stroke: { basis: 'palette-random' }, palette: ['#000000', '#ffffff'] });
+    const recolored = variant({
+      fill: { basis: 'random' },
+      stroke: { basis: 'palette-random' },
+      palette: ['#000000', '#ffffff']
+    });
     expect(composition(recolored)).toEqual(composition(base));
     expect(recolored.items.map((item) => item.fill)).not.toEqual(base.items.map((item) => item.fill));
   });

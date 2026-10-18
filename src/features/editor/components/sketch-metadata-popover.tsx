@@ -1,17 +1,10 @@
+import type { SketchDraft, SketchEditorMode, SketchType } from '@shared/sketch';
+import { sketchTypes } from '@shared/sketch';
 import { SettingsIcon } from 'lucide-react';
 import { Controller, useFormContext } from 'react-hook-form';
-import { sketchTypes } from '@shared/sketch';
-import type { SketchDraft, SketchEditorMode, SketchType } from '@shared/sketch';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select';
 import {
   Popover,
   PopoverContent,
@@ -20,6 +13,7 @@ import {
   PopoverTitle,
   PopoverTrigger
 } from '@/components/ui/popover';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { updateEditorMode, updateType } from '../model/draft-updates';
@@ -47,9 +41,7 @@ export function SketchMetadataPopover({
       <PopoverContent align="end" className="w-80">
         <PopoverHeader>
           <PopoverTitle>Sketch metadata</PopoverTitle>
-          <PopoverDescription>
-            Name, description, scene preset, and authoring mode.
-          </PopoverDescription>
+          <PopoverDescription>Name, description, scene preset, and authoring mode.</PopoverDescription>
         </PopoverHeader>
 
         <div className="space-y-4">
@@ -78,12 +70,7 @@ export function SketchMetadataPopover({
             render={({ field }) => (
               <div className="grid gap-2">
                 <Label htmlFor="sketch-description">Description</Label>
-                <Textarea
-                  id="sketch-description"
-                  rows={3}
-                  value={field.value}
-                  onChange={field.onChange}
-                />
+                <Textarea id="sketch-description" rows={3} value={field.value} onChange={field.onChange} />
               </div>
             )}
           />
@@ -135,9 +122,15 @@ export function SketchMetadataPopover({
                   }}
                 >
                   <TabsList className="w-full">
-                    <TabsTrigger value="form" className="flex-1">Form</TabsTrigger>
-                    <TabsTrigger value="script" className="flex-1">Script</TabsTrigger>
-                    <TabsTrigger value="json" className="flex-1">JSON</TabsTrigger>
+                    <TabsTrigger value="form" className="flex-1">
+                      Form
+                    </TabsTrigger>
+                    <TabsTrigger value="script" className="flex-1">
+                      Script
+                    </TabsTrigger>
+                    <TabsTrigger value="json" className="flex-1">
+                      JSON
+                    </TabsTrigger>
                   </TabsList>
                 </Tabs>
               )}

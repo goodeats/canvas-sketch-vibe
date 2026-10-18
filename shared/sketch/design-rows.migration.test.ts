@@ -12,12 +12,7 @@ test('migrateLayerFromSketchDesignRows copies sketch design rows onto layer 0', 
   const layer0 = draft.layers[0]!;
   assert.equal(layer0.designRows?.layout, undefined);
 
-  const migrated = migrateLayerFromSketchDesignRows(
-    draft.type,
-    draft.params,
-    layer0,
-    draft.designRows
-  );
+  const migrated = migrateLayerFromSketchDesignRows(draft.type, draft.params, layer0, draft.designRows);
 
   assert.equal(migrated.designRows?.layout?.[0]?.params.triangleCount, 5000);
 });
@@ -31,12 +26,9 @@ test('migrateLayerFromSketchDesignRows is a no-op when layer already has design 
     }
   };
 
-  const migrated = migrateLayerFromSketchDesignRows(
-    draft.type,
-    draft.params,
-    layer0,
-    { layout: [createDesignRow({ triangleCount: 5000 }, true)] }
-  );
+  const migrated = migrateLayerFromSketchDesignRows(draft.type, draft.params, layer0, {
+    layout: [createDesignRow({ triangleCount: 5000 }, true)]
+  });
 
   assert.equal(migrated.designRows?.layout?.[0]?.params.triangleCount, 8);
 });

@@ -1,10 +1,10 @@
-import type { ReactNode } from 'react';
 import type { LayoutStyle, PlacementMode } from '@shared/sketch';
 import { visibleLayoutFields } from '@shared/sketch';
+import type { ReactNode } from 'react';
 import { SidebarNumberField } from '../fields/sidebar-number-field';
 import { SidebarSelectField } from '../fields/sidebar-select-field';
-import { SidebarPanelRow } from '../shell/sidebar-panel-body';
 import { SidebarPanel, SidebarPanelPopover } from '../shell/sidebar-panel';
+import { SidebarPanelRow } from '../shell/sidebar-panel-body';
 import { LAYOUT_STYLE_OPTIONS, PLACEMENT_MODE_OPTIONS } from './basis-options';
 
 export interface LayoutDesignPanelProps {
@@ -44,7 +44,7 @@ export function LayoutDesignPanel({
     <SidebarPanel
       title="Layout"
       inheritToggle={inheritToggle}
-      popover={(
+      popover={
         <SidebarPanelPopover title="Layout">
           <SidebarSelectField
             id="sidebar-layout-style"
@@ -70,7 +70,7 @@ export function LayoutDesignPanel({
             inputProps={{ type: 'number', min: 1 }}
           />
         </SidebarPanelPopover>
-      )}
+      }
     >
       {isGrid ? (
         <SidebarPanelRow className="w-full gap-2">

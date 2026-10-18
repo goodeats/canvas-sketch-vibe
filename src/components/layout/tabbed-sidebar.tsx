@@ -16,22 +16,13 @@ interface TabbedSidebarProps {
   children: ReactNode;
 }
 
-export function TabbedSidebar({
-  tabs,
-  defaultValue,
-  header,
-  className,
-  children
-}: TabbedSidebarProps) {
+export function TabbedSidebar({ tabs, defaultValue, header, className, children }: TabbedSidebarProps) {
   const initialTab = defaultValue ?? tabs[0]?.value;
 
   return (
     <div className={cn('flex h-full min-h-0 flex-col gap-4', className)}>
       {header}
-      <Tabs
-        defaultValue={initialTab}
-        className="flex min-h-0 flex-1 flex-col gap-3"
-      >
+      <Tabs defaultValue={initialTab} className="flex min-h-0 flex-1 flex-col gap-3">
         <TabsList className="w-full shrink-0">
           {tabs.map((tab) => (
             <TabsTrigger key={tab.value} value={tab.value} className="flex-1 px-2">

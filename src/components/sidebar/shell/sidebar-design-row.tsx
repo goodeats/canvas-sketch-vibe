@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
 import { EyeIcon, EyeOffIcon, PlusIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 export type SidebarDesignRowLayout = 'inline' | 'stacked';
@@ -68,12 +68,13 @@ export function SidebarDesignRow({
 }: SidebarDesignRowProps) {
   const isHidden = visible === false;
   const showHeader = Boolean(leading || label || actions || popover);
-  const actionCluster = actions || popover ? (
-    <div className="flex shrink-0 items-center">
-      {actions}
-      {popover}
-    </div>
-  ) : null;
+  const actionCluster =
+    actions || popover ? (
+      <div className="flex shrink-0 items-center">
+        {actions}
+        {popover}
+      </div>
+    ) : null;
 
   const eyeToggle = onVisibleChange ? (
     <Button
@@ -112,17 +113,16 @@ export function SidebarDesignRow({
               {leading}
               {eyeToggle}
               {label ? (
-                <span className="min-w-0 truncate text-[11px] font-medium text-muted-foreground">{label}</span>
+                <span className="min-w-0 truncate text-[11px] font-medium text-muted-foreground">
+                  {label}
+                </span>
               ) : null}
               <div className="min-w-0 flex-1" />
               {actionCluster}
             </div>
           ) : null}
           <div
-            className={cn(
-              'min-w-0 px-2 pb-2',
-              showHeader ? 'border-t border-border/30 pt-1.5' : 'pt-1.5'
-            )}
+            className={cn('min-w-0 px-2 pb-2', showHeader ? 'border-t border-border/30 pt-1.5' : 'pt-1.5')}
           >
             {inline}
           </div>

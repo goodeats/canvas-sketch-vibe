@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
-import { resolveFullSketchFrame, resolveFrameSketchBounds, resolveLayerFrameBasisDimensions, resolveLayerFramePixels } from './frame.js';
+import {
+  resolveFrameSketchBounds,
+  resolveFullSketchFrame,
+  resolveLayerFrameBasisDimensions,
+  resolveLayerFramePixels
+} from './frame.js';
 
 describe('frame', () => {
   it('resolveFullSketchFrame returns full canvas box', () => {
@@ -13,10 +18,12 @@ describe('frame', () => {
   });
 
   it('resolveLayerFramePixels defaults to 100% frame', () => {
-    assert.deepEqual(
-      resolveLayerFramePixels({ canvasWidth: 1080, canvasHeight: 1920 }, {}),
-      { x: 0, y: 0, width: 1080, height: 1920 }
-    );
+    assert.deepEqual(resolveLayerFramePixels({ canvasWidth: 1080, canvasHeight: 1920 }, {}), {
+      x: 0,
+      y: 0,
+      width: 1080,
+      height: 1920
+    });
   });
 
   it('resolveLayerFramePixels converts percent to pixels', () => {
@@ -40,10 +47,10 @@ describe('frame', () => {
   });
 
   it('resolveLayerFrameBasisDimensions falls back to canvas when frame omitted', () => {
-    assert.deepEqual(
-      resolveLayerFrameBasisDimensions({ canvasWidth: 1080, canvasHeight: 1920 }),
-      { width: 1080, height: 1920 }
-    );
+    assert.deepEqual(resolveLayerFrameBasisDimensions({ canvasWidth: 1080, canvasHeight: 1920 }), {
+      width: 1080,
+      height: 1920
+    });
   });
 
   it('resolveLayerFrameBasisDimensions uses provided layer frame edges', () => {

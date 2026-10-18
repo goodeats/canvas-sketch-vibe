@@ -1,14 +1,14 @@
-import { useState } from 'react';
-import { PlusIcon } from 'lucide-react';
 import {
   addPaletteColor,
   movePaletteColor,
+  type PaletteColor,
   removePaletteColor,
   reorderPaletteColor,
   updatePaletteEntry,
-  visiblePaletteColors,
-  type PaletteColor
+  visiblePaletteColors
 } from '@shared/sketch';
+import { PlusIcon } from 'lucide-react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { PaletteColorRow } from './palette-color-row';
@@ -101,6 +101,9 @@ export function PaletteColorList({ palette, onPaletteChange, className }: Palett
   );
 }
 
-export function paletteAddColorAction(onPaletteChange: (palette: PaletteColor[]) => void, palette: PaletteColor[]) {
+export function paletteAddColorAction(
+  onPaletteChange: (palette: PaletteColor[]) => void,
+  palette: PaletteColor[]
+) {
   return () => onPaletteChange(addPaletteColor(palette));
 }

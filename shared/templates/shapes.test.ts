@@ -5,13 +5,13 @@ import { flattenTemplatePathPoints } from './execute-path.js';
 import {
   buildDiamondSquareDrawSteps,
   buildDiamondTopSemicircleSteps,
-  diamondSquareHalfDiagonal,
   buildPolygonDrawSteps,
   buildRoundedTriangleDrawSteps,
   buildScallopFlowerDrawSteps,
   buildShieldDrawSteps,
   buildStarDrawSteps,
   buildTeardropDrawSteps,
+  diamondSquareHalfDiagonal,
   starInnerFactor
 } from './shapes.js';
 
@@ -70,7 +70,10 @@ test('absolute bezier shapes close', () => {
     const points = flattenTemplatePathPoints({ ...baseDoc, inset: 0.5, steps });
     assert.ok(points.length >= 3, `${label} should produce a path`);
     assert.equal(points.at(-1)?.x, points[0]?.x, `${label} should close`);
-    assert.ok(steps.some((step) => step.type === 'bezierTo'), `${label} uses beziers`);
+    assert.ok(
+      steps.some((step) => step.type === 'bezierTo'),
+      `${label} uses beziers`
+    );
   }
 });
 

@@ -1,8 +1,12 @@
+import { type SketchDocument, type SketchDraft, type SketchListItem, sketchTypes } from '@shared/sketch';
 import { useMemo } from 'react';
 import { useFormContext } from 'react-hook-form';
-import { sketchTypes, type SketchDocument, type SketchDraft, type SketchListItem } from '@shared/sketch';
+import {
+  DESIGN_PANEL_REGISTRY,
+  type DesignPanelRenderContext,
+  renderDesignPanel
+} from './design-panel-registry';
 import { DesignPanelStack } from './inspector-panel';
-import { DESIGN_PANEL_REGISTRY, renderDesignPanel, type DesignPanelRenderContext } from './design-panel-registry';
 import { LayersPanel } from './layers-panel';
 import { useLayerGroupParamsPrefix } from './use-layer-group-params-prefix';
 

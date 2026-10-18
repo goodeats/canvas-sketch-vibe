@@ -1,17 +1,14 @@
+import { mockSelectedSketch, noopHandlers, toolbarDefaults } from '@features/editor/stories/fixtures';
+import type { SketchDraft } from '@shared/sketch';
+import { buildSketchDraft } from '@shared/sketch';
 import type { Meta, StoryObj } from '@storybook/react';
 import type { ReactNode } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
-import { buildSketchDraft } from '@shared/sketch';
-import type { SketchDraft } from '@shared/sketch';
 import { SidebarProvider } from '@/components/ui/sidebar';
-import { mockSelectedSketch, noopHandlers, toolbarDefaults } from '@features/editor/stories/fixtures';
 import { SketchDocumentMenu } from './sketch-document-menu';
 import { SketchSaveCluster } from './sketch-save-cluster';
 import { SketchWorkspaceToolbar } from './sketch-workspace-toolbar';
-import {
-  WorkspaceToolbarActionsProvider,
-  WorkspaceToolbarActionsSlot
-} from './workspace-toolbar-context';
+import { WorkspaceToolbarActionsProvider, WorkspaceToolbarActionsSlot } from './workspace-toolbar-context';
 
 function EditorFormProvider({ children }: { children: ReactNode }) {
   const form = useForm<SketchDraft>({

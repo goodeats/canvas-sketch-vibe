@@ -1,20 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
-import { DEFAULT_IMAGE_GENERATION_MODEL_ID } from '@shared/generation';
-import { WorkspaceModeSelect } from '@/components/layout/workspace-mode-toggle';
-import {
-  PromptInspectorHeader,
-  PromptPreviewPanel
-} from '@/registry/radix-nova/blocks/sketch-workspace/components/prompt-workspace-chrome';
-import { SketchSidebarPanel } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-sidebar-panel';
-import { SketchWorkspaceShell } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-workspace-shell';
-import type { PromptGenerateStatus } from '@/registry/radix-nova/blocks/sketch-workspace/components/prompt-generate-cluster';
 import { PromptGenerationPanel } from '@features/generation/components/prompt-generation-panel';
-import {
-  PromptLibraryGrid,
-  PromptLibraryPreview
-} from '@features/generation/components/prompt-library-grid';
+import { PromptLibraryGrid, PromptLibraryPreview } from '@features/generation/components/prompt-library-grid';
 import { PromptLibrarySidebar } from '@features/generation/components/prompt-library-sidebar';
 import { PromptWorkspaceActions } from '@features/generation/components/prompt-workspace-actions';
 import { RenamePromptDialog } from '@features/generation/components/rename-prompt-dialog';
@@ -27,6 +12,18 @@ import {
   useUpdatePromptLibraryItem
 } from '@features/generation/hooks/use-generation';
 import type { PromptWorkspaceMode } from '@features/generation/model/prompt-workspace-mode';
+import { DEFAULT_IMAGE_GENERATION_MODEL_ID } from '@shared/generation';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
+import { WorkspaceModeSelect } from '@/components/layout/workspace-mode-toggle';
+import type { PromptGenerateStatus } from '@/registry/radix-nova/blocks/sketch-workspace/components/prompt-generate-cluster';
+import {
+  PromptInspectorHeader,
+  PromptPreviewPanel
+} from '@/registry/radix-nova/blocks/sketch-workspace/components/prompt-workspace-chrome';
+import { SketchSidebarPanel } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-sidebar-panel';
+import { SketchWorkspaceShell } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-workspace-shell';
 
 export interface PromptWorkspaceProps {
   mode: PromptWorkspaceMode;
@@ -150,8 +147,7 @@ export function PromptWorkspace({ mode, promptId }: PromptWorkspaceProps) {
   const documentTitle = selectedItem?.name ?? 'Prompt library';
   const previewDescription =
     selectedItem?.prompt ??
-    (prompt.trim() ||
-      'Generated images appear here after you run a prompt from the Generate panel.');
+    (prompt.trim() || 'Generated images appear here after you run a prompt from the Generate panel.');
 
   const inspectorSummary = selectedItem
     ? `${selectedItem.modelId}${selectedItem.starred ? ' · Starred' : ''}`
@@ -168,10 +164,8 @@ export function PromptWorkspace({ mode, promptId }: PromptWorkspaceProps) {
         modelLabel={selectedItem?.modelId ?? selectedModel?.label}
         providerLabel={selectedItem?.providerId ?? selectedModel?.providerId}
         filename={selectedItem?.filename}
-        dimensions={
-          selectedItem ? `${selectedItem.width}×${selectedItem.height}` : undefined
-        }
-        sidebar={(
+        dimensions={selectedItem ? `${selectedItem.width}×${selectedItem.height}` : undefined}
+        sidebar={
           <SketchSidebarPanel>
             <div className="flex h-full min-h-0 flex-col gap-5">
               <WorkspaceModeSelect />
@@ -188,8 +182,8 @@ export function PromptWorkspace({ mode, promptId }: PromptWorkspaceProps) {
               </div>
             </div>
           </SketchSidebarPanel>
-        )}
-        preview={(
+        }
+        preview={
           <PromptPreviewPanel description={previewDescription}>
             {mode === 'detail' ? (
               <PromptLibraryPreview item={selectedItem} />
@@ -197,13 +191,10 @@ export function PromptWorkspace({ mode, promptId }: PromptWorkspaceProps) {
               <PromptLibraryGrid items={items} selectedPromptId={selectedPromptId} />
             )}
           </PromptPreviewPanel>
-        )}
-        inspector={(
+        }
+        inspector={
           <div className="space-y-4">
-            <PromptInspectorHeader
-              summary={inspectorSummary}
-              filename={selectedItem?.filename}
-            />
+            <PromptInspectorHeader summary={inspectorSummary} filename={selectedItem?.filename} />
             <PromptWorkspaceActions
               status={generateStatus}
               canGenerate={canGenerate}
@@ -232,7 +223,7 @@ export function PromptWorkspace({ mode, promptId }: PromptWorkspaceProps) {
               showGenerateButton={false}
             />
           </div>
-        )}
+        }
       />
 
       {selectedItem ? (

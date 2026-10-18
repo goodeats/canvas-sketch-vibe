@@ -1,18 +1,15 @@
 import { ModeToggle } from '@/components/mode-toggle';
 import { Separator } from '@/components/ui/separator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
-import { PromptWorkspaceDetailsMenu } from './prompt-workspace-details-menu';
 import type { PromptWorkspaceDetailsMenuProps } from './prompt-workspace-details-menu';
+import { PromptWorkspaceDetailsMenu } from './prompt-workspace-details-menu';
 import { useWorkspaceToolbarActionsMount } from './workspace-toolbar-context';
 
 export interface PromptWorkspaceToolbarProps extends PromptWorkspaceDetailsMenuProps {
   documentTitle: string;
 }
 
-export function PromptWorkspaceToolbar({
-  documentTitle,
-  ...details
-}: PromptWorkspaceToolbarProps) {
+export function PromptWorkspaceToolbar({ documentTitle, ...details }: PromptWorkspaceToolbarProps) {
   const setHeaderActionsMount = useWorkspaceToolbarActionsMount();
 
   return (

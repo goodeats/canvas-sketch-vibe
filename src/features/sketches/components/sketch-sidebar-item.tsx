@@ -1,12 +1,8 @@
-import { Link } from 'react-router-dom';
 import { resolvePrimaryPaletteColor, type SketchListItem } from '@shared/sketch';
+import { Link } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger
-} from '@/components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import {
   formatSketchListDate,
@@ -24,9 +20,7 @@ function SketchName({ sketch }: { sketch: SketchListItem }) {
   const tooltip = getSketchListTooltip(sketch);
 
   if (!tooltip) {
-    return (
-      <span className="truncate font-medium leading-none">{sketch.name}</span>
-    );
+    return <span className="truncate font-medium leading-none">{sketch.name}</span>;
   }
 
   return (
@@ -75,10 +69,7 @@ export function SketchSidebarItem({ sketch, isActive }: SketchSidebarItemProps) 
                 <SketchName sketch={sketch} />
               </div>
               {editorLabel ? (
-                <Badge
-                  variant="secondary"
-                  className="h-5 shrink-0 px-1.5 text-[10px] uppercase"
-                >
+                <Badge variant="secondary" className="h-5 shrink-0 px-1.5 text-[10px] uppercase">
                   {editorLabel}
                 </Badge>
               ) : null}

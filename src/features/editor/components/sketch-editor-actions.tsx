@@ -1,9 +1,9 @@
 import { ActionMenu } from '@/components/ui/action-menu';
 import { Button } from '@/components/ui/button';
 import {
+  type EditorActionRenderContext,
   resolveEditorMenuItems,
-  resolveEditorPrimaryAction,
-  type EditorActionRenderContext
+  resolveEditorPrimaryAction
 } from './editor-action-registry';
 
 interface SketchEditorActionsProps {
@@ -18,12 +18,7 @@ export function SketchEditorActions({ ctx }: SketchEditorActionsProps) {
     <div className="flex flex-wrap items-center justify-end gap-2">
       <ActionMenu items={menuItems} />
       {primaryAction ? (
-        <Button
-          type="button"
-          size="sm"
-          disabled={primaryAction.disabled}
-          onClick={primaryAction.onClick}
-        >
+        <Button type="button" size="sm" disabled={primaryAction.disabled} onClick={primaryAction.onClick}>
           {primaryAction.label}
         </Button>
       ) : null}

@@ -1,5 +1,5 @@
-import { Controller, useFormContext } from 'react-hook-form';
 import type { SketchDraft } from '@shared/sketch';
+import { Controller, useFormContext } from 'react-hook-form';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -43,7 +43,9 @@ export function SketchScriptFields() {
         <Card>
           <CardHeader>
             <CardTitle>Script Contract</CardTitle>
-            <CardDescription>Use the helpers below to generate deterministic or exploratory variants.</CardDescription>
+            <CardDescription>
+              Use the helpers below to generate deterministic or exploratory variants.
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex flex-wrap gap-2">
@@ -62,9 +64,9 @@ export function SketchScriptFields() {
                 averaged when they differ.
               </p>
               <p>
-                Layer image fields (`sourceImages`, `frameX`, `frameY`, `frameWidth`, `frameHeight`, `imageFit`,
-                `imageHideInOutput`) live on each entry in `layers[]`, not inside `params`. Set fill or stroke
-                basis to `pixel` to sample colors from the uploaded image.
+                Layer image fields (`sourceImages`, `frameX`, `frameY`, `frameWidth`, `frameHeight`,
+                `imageFit`, `imageHideInOutput`) live on each entry in `layers[]`, not inside `params`. Set
+                fill or stroke basis to `pixel` to sample colors from the uploaded image.
               </p>
             </div>
           </CardContent>

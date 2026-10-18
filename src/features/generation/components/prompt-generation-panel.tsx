@@ -1,16 +1,10 @@
-import type { ReactNode } from 'react';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select';
-import { Button } from '@/components/ui/button';
-import { Loader2Icon, SparklesIcon } from 'lucide-react';
 import type { GenerationCreditsResponse, ImageGenerationModelSummary } from '@shared/generation';
+import { Loader2Icon, SparklesIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import { HuggingFaceCreditsIndicator } from './hugging-face-credits-indicator';
 
 interface GenerationProviderAlertProps {
@@ -32,9 +26,7 @@ export function GenerationProviderAlert({ show }: GenerationProviderAlertProps) 
         HF_TOKEN
       </code>{' '}
       to a{' '}
-      <code className="rounded bg-amber-950/10 px-1 font-mono text-[0.85em] dark:bg-amber-50/10">
-        .env
-      </code>{' '}
+      <code className="rounded bg-amber-950/10 px-1 font-mono text-[0.85em] dark:bg-amber-50/10">.env</code>{' '}
       file in the project root, then restart the dev server.
     </div>
   );
@@ -111,11 +103,7 @@ export function PromptGenerationPanel({
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="generation-model">Model</Label>
-        <Select
-          value={modelId}
-          onValueChange={onModelIdChange}
-          disabled={isCatalogLoading || isGenerating}
-        >
+        <Select value={modelId} onValueChange={onModelIdChange} disabled={isCatalogLoading || isGenerating}>
           <SelectTrigger id="generation-model" className="w-full">
             <SelectValue placeholder="Choose a model" />
           </SelectTrigger>

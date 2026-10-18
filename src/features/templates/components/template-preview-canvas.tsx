@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
-import type { TemplateDocument } from '@shared/templates';
 import { executeTemplateDrawSteps } from '@features/templates/runtime/execute-template-draw';
+import type { TemplateDocument } from '@shared/templates';
+import { useEffect, useRef } from 'react';
 
 /** Square canvas — 1:1 aspect avoids stretched equilateral triangles. */
 export const TEMPLATE_PREVIEW_CANVAS_SIZE = 480;

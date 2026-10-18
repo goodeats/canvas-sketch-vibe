@@ -23,12 +23,7 @@ export interface BuildSampleImageDataInput {
 }
 
 /** Clamp sample coordinates to valid ImageData indices (pppaaattt edge behavior). */
-export function clampSampleCoords(
-  x: number,
-  y: number,
-  width: number,
-  height: number
-): SampleCoords {
+export function clampSampleCoords(x: number, y: number, width: number, height: number): SampleCoords {
   let clampedX = x;
   let clampedY = y;
 

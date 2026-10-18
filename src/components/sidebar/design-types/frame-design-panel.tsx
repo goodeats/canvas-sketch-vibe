@@ -20,7 +20,7 @@ export function FrameDesignPanel({
   return (
     <SidebarPanel title="Frame" popover={exportPopover}>
       <DesignVariantFieldGroup
-        primary={(
+        primary={
           <DesignRowNumberValue
             id="sidebar-frame-width"
             value={canvasWidth}
@@ -29,8 +29,8 @@ export function FrameDesignPanel({
             className="min-w-0 flex-1"
             inputProps={{ min: 100, step: 1, 'aria-label': 'Width' }}
           />
-        )}
-        secondary={(
+        }
+        secondary={
           <DesignRowNumberValue
             id="sidebar-frame-height"
             value={canvasHeight}
@@ -39,7 +39,7 @@ export function FrameDesignPanel({
             className="min-w-0 flex-1"
             inputProps={{ min: 100, step: 1, 'aria-label': 'Height' }}
           />
-        )}
+        }
       />
     </SidebarPanel>
   );

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { DEFAULT_TEMPLATE_SKETCH_PARAM } from './defaults.js';
 import { paletteFromColors } from './palette.js';
 import { resolveSizeInPixels, resolveSizeRangeInPixels } from './size.js';
-import { DEFAULT_TEMPLATE_SKETCH_PARAM } from './defaults.js';
 import type { SketchParams } from './types.js';
 
 const baseParams = {
@@ -49,10 +49,7 @@ const baseParams = {
 } satisfies SketchParams;
 
 test('resolveSizeInPixels returns pixel values unchanged', () => {
-  assert.equal(
-    resolveSizeInPixels(48, { ...baseParams, sizeFormat: 'pixel', sizeMin: 48, sizeMax: 96 }),
-    48
-  );
+  assert.equal(resolveSizeInPixels(48, { ...baseParams, sizeFormat: 'pixel', sizeMin: 48, sizeMax: 96 }), 48);
 });
 
 test('resolveSizeInPixels converts percent of canvas height', () => {
@@ -60,10 +57,7 @@ test('resolveSizeInPixels converts percent of canvas height', () => {
 });
 
 test('resolveSizeInPixels converts percent of canvas width', () => {
-  assert.equal(
-    resolveSizeInPixels(10, { ...baseParams, sizeBasis: 'canvasWidth' }),
-    108
-  );
+  assert.equal(resolveSizeInPixels(10, { ...baseParams, sizeBasis: 'canvasWidth' }), 108);
 });
 
 test('resolveSizeRangeInPixels converts min and max', () => {
@@ -74,18 +68,12 @@ test('resolveSizeRangeInPixels converts min and max', () => {
 
 test('resolveSizeInPixels uses layer frame height for height basis', () => {
   const layerFrame = { width: 540, height: 960 };
-  assert.equal(
-    resolveSizeInPixels(5, { ...baseParams, sizeBasis: 'height' }, layerFrame),
-    48
-  );
+  assert.equal(resolveSizeInPixels(5, { ...baseParams, sizeBasis: 'height' }, layerFrame), 48);
 });
 
 test('resolveSizeInPixels uses layer frame width for width basis', () => {
   const layerFrame = { width: 540, height: 960 };
-  assert.equal(
-    resolveSizeInPixels(10, { ...baseParams, sizeBasis: 'width' }, layerFrame),
-    54
-  );
+  assert.equal(resolveSizeInPixels(10, { ...baseParams, sizeBasis: 'width' }, layerFrame), 54);
 });
 
 test('resolveSizeInPixels keeps canvas basis independent of layer frame', () => {

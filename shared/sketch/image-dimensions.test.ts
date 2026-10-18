@@ -6,10 +6,7 @@ import { test } from 'vitest';
 import { readImageDimensions, readPngDimensions } from './image-dimensions.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const posterPath = path.resolve(
-  __dirname,
-  '../../sketches/assets/example-image-mosaic/poster.png'
-);
+const posterPath = path.resolve(__dirname, '../../sketches/assets/example-image-mosaic/poster.png');
 
 test('readPngDimensions reads committed poster asset', () => {
   const buffer = readFileSync(posterPath);

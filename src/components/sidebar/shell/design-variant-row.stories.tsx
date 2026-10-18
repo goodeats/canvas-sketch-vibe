@@ -1,18 +1,18 @@
-import { useState } from 'react';
-import type { Meta, StoryObj } from '@storybook/react';
 import type { FillBasis, StrokeBasis } from '@shared/sketch';
-import { SidebarNumberField } from '../fields/sidebar-number-field';
-import { SidebarSelectField } from '../fields/sidebar-select-field';
+import type { Meta, StoryObj } from '@storybook/react';
+import { useState } from 'react';
+import { FILL_BASIS_OPTIONS, STROKE_BASIS_OPTIONS } from '../design-types/basis-options';
 import {
   DesignRowColorValue,
   DesignRowNumberValue,
   DesignRowPopover,
   DesignRowSelect
 } from '../fields/design-row-fields';
-import { FILL_BASIS_OPTIONS, STROKE_BASIS_OPTIONS } from '../design-types/basis-options';
+import { SidebarNumberField } from '../fields/sidebar-number-field';
+import { SidebarSelectField } from '../fields/sidebar-select-field';
+import { DesignVariantFieldGroup, DesignVariantRow } from '../shell/design-variant-row';
 import { ListDesignPanel, ListDesignPanelAddButton } from '../shell/sidebar-design-row';
 import { SidebarPanelPopover } from '../shell/sidebar-panel';
-import { DesignVariantFieldGroup, DesignVariantRow } from '../shell/design-variant-row';
 import { SidebarPanelStack } from '../shell/sidebar-panel-stack';
 import { panelStackDecorator } from '../stories/decorators';
 
@@ -207,11 +207,7 @@ export const StrokeDefinedColor: Story = {
       <DesignVariantFieldGroup
         primary={
           isDefined ? (
-            <DesignRowColorValue
-              id="stroke-color"
-              value={color}
-              onValueChange={setColor}
-            />
+            <DesignRowColorValue id="stroke-color" value={color} onValueChange={setColor} />
           ) : (
             <DesignRowSelect
               id="stroke-basis"
@@ -278,14 +274,14 @@ export const MultiVariantList: Story = {
       <SidebarPanelStack>
         <ListDesignPanel
           title="Fill"
-          popover={(
+          popover={
             <SidebarPanelPopover title="Fill">
               <p className="text-xs text-muted-foreground">
                 List panel shell: + adds rows; gear, eye, and trash appear on each variant.
               </p>
             </SidebarPanelPopover>
-          )}
-          headerActions={(
+          }
+          headerActions={
             <ListDesignPanelAddButton
               label="Add fill variant"
               onClick={() =>
@@ -302,7 +298,7 @@ export const MultiVariantList: Story = {
                 ])
               }
             />
-          )}
+          }
         >
           <div className="space-y-0.5">
             {rows.map((row, index) => (
@@ -332,7 +328,7 @@ export const SizeRow: Story = {
 
     return (
       <DesignVariantFieldGroup
-        primary={(
+        primary={
           <DesignRowNumberValue
             id="size-min"
             value={min}
@@ -341,8 +337,8 @@ export const SizeRow: Story = {
             className="w-12"
             inputProps={{ min: 0.01, max: 100, step: 0.1 }}
           />
-        )}
-        secondary={(
+        }
+        secondary={
           <DesignRowNumberValue
             id="size-max"
             value={max}
@@ -351,12 +347,12 @@ export const SizeRow: Story = {
             className="w-12"
             inputProps={{ min: 0.01, max: 100, step: 0.1 }}
           />
-        )}
-        trailing={(
+        }
+        trailing={
           <DesignRowPopover title="Size">
             <p className="text-xs text-muted-foreground">Format, basis, spread…</p>
           </DesignRowPopover>
-        )}
+        }
       />
     );
   }

@@ -1,5 +1,5 @@
-import { Controller, useFormContext } from 'react-hook-form';
 import type { SketchDraft } from '@shared/sketch';
+import { Controller, useFormContext } from 'react-hook-form';
 import { RotationListField } from '@/components/sidebar';
 import type { ParamsPath } from './use-param-binding';
 

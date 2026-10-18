@@ -2,14 +2,15 @@
 // Structural lint for rules that agents kept re-learning from prose.
 // Each check prints the rule, the offending path, and how to fix it.
 
-import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 const root = process.cwd();
 const sourceExtensions = /\.(ts|tsx|mts|mjs|js|css)$/;
 const kebabFilename = /^[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+(-[a-z0-9]+)*)*$/;
 // src/routes uses route-module names: `$.tsx`, `_index.tsx`, `prompts.$promptId.tsx`.
-const routeFilename = /^(\$|_index|[a-z0-9]+(-[a-z0-9]+)*)(\.(\$[A-Za-z0-9]+|_index|[a-z0-9]+(-[a-z0-9]+)*))*$/;
+const routeFilename =
+  /^(\$|_index|[a-z0-9]+(-[a-z0-9]+)*)(\.(\$[A-Za-z0-9]+|_index|[a-z0-9]+(-[a-z0-9]+)*))*$/;
 
 const namedRoots = ['src', 'shared', 'server', 'packages'];
 const headlessRoots = ['shared', 'server', 'packages'];
@@ -17,7 +18,7 @@ const headlessForbiddenImports = [
   { pattern: /^three(\/|$)/, reason: 'Three.js is a renderer; keep it in src/features/preview' },
   { pattern: /^react(-dom)?(\/|$)/, reason: 'React is UI; headless code must run in Node' },
   { pattern: /^@\//, reason: '`@/` is the client alias; headless code cannot depend on src/' },
-  { pattern: /^@features\//, reason: '`@features/` is client code; headless code cannot depend on it' },
+  { pattern: /^@features\//, reason: '`@features/` is client code; headless code cannot depend on it' }
 ];
 
 const failures = [];
@@ -47,7 +48,7 @@ for (const top of namedRoots) {
       failures.push({
         rule: 'kebab-case filenames (.cursor/rules/file-naming.mdc)',
         path: rel,
-        fix: 'rename the file to kebab-case and update imports; exports keep their PascalCase/camelCase names',
+        fix: 'rename the file to kebab-case and update imports; exports keep their PascalCase/camelCase names'
       });
     }
   }
@@ -66,7 +67,7 @@ for (const top of headlessRoots) {
         failures.push({
           rule: `headless boundary: ${top}/ must not import '${spec}'`,
           path: rel,
-          fix: hit.reason,
+          fix: hit.reason
         });
       }
     }
@@ -87,7 +88,7 @@ for (const top of namedRoots) {
         failures.push({
           rule: 'tests run on Vitest (`npm run test:unit` / `test:core`), not node:test',
           path: rel,
-          fix: "import { describe, it, test } from 'vitest'; keep assert from 'node:assert/strict'",
+          fix: "import { describe, it, test } from 'vitest'; keep assert from 'node:assert/strict'"
         });
       }
     }

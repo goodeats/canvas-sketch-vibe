@@ -9,8 +9,8 @@ import {
 } from '@shared/sketch';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { DesignRowNumberValue } from './design-row-fields';
 import { DesignVariantFieldGroup } from '../shell/design-variant-row';
+import { DesignRowNumberValue } from './design-row-fields';
 
 export interface LayerFrameFieldsProps {
   frameX: number;
@@ -42,13 +42,19 @@ export function LayerFrameFields({
       <div className="flex items-center justify-between gap-2">
         <Label className="text-xs text-muted-foreground">Layer frame (% of canvas)</Label>
         {onReset ? (
-          <Button type="button" variant="ghost" size="sm" className="h-6 shrink-0 px-2 text-[11px]" onClick={onReset}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-6 shrink-0 px-2 text-[11px]"
+            onClick={onReset}
+          >
             Reset to full
           </Button>
         ) : null}
       </div>
       <DesignVariantFieldGroup
-        primary={(
+        primary={
           <DesignRowNumberValue
             id={`${idPrefix}-x`}
             value={frameX}
@@ -58,8 +64,8 @@ export function LayerFrameFields({
             className="min-w-0 flex-1"
             inputProps={{ step: 1, 'aria-label': 'Frame X' }}
           />
-        )}
-        secondary={(
+        }
+        secondary={
           <DesignRowNumberValue
             id={`${idPrefix}-y`}
             value={frameY}
@@ -69,10 +75,10 @@ export function LayerFrameFields({
             className="min-w-0 flex-1"
             inputProps={{ step: 1, 'aria-label': 'Frame Y' }}
           />
-        )}
+        }
       />
       <DesignVariantFieldGroup
-        primary={(
+        primary={
           <DesignRowNumberValue
             id={`${idPrefix}-width`}
             value={frameWidth}
@@ -82,8 +88,8 @@ export function LayerFrameFields({
             className="min-w-0 flex-1"
             inputProps={{ min: LAYER_FRAME_SIZE_MIN, step: 1, 'aria-label': 'Frame width' }}
           />
-        )}
-        secondary={(
+        }
+        secondary={
           <DesignRowNumberValue
             id={`${idPrefix}-height`}
             value={frameHeight}
@@ -93,7 +99,7 @@ export function LayerFrameFields({
             className="min-w-0 flex-1"
             inputProps={{ min: LAYER_FRAME_SIZE_MIN, step: 1, 'aria-label': 'Frame height' }}
           />
-        )}
+        }
       />
     </div>
   );

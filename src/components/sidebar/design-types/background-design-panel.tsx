@@ -1,7 +1,7 @@
 import { SidebarColorField } from '../fields/sidebar-color-field';
 import { SidebarNumberField } from '../fields/sidebar-number-field';
-import { SidebarPanelRow } from '../shell/sidebar-panel-body';
 import { SidebarPanel, SidebarPanelPopover } from '../shell/sidebar-panel';
+import { SidebarPanelRow } from '../shell/sidebar-panel-body';
 
 export interface BackgroundDesignPanelProps {
   backgroundTop: string;
@@ -49,7 +49,7 @@ export function BackgroundDesignPanel({
   return (
     <SidebarPanel
       title="Background"
-      popover={(
+      popover={
         <SidebarPanelPopover title="Background">
           <SidebarColorField
             id="sidebar-bg-accent"
@@ -104,7 +104,7 @@ export function BackgroundDesignPanel({
             </>
           ) : null}
         </SidebarPanelPopover>
-      )}
+      }
     >
       <SidebarPanelRow>
         <SidebarColorField

@@ -17,11 +17,7 @@ export function SidebarInheritToggle({ inherited, onToggle }: SidebarInheritTogg
           ? 'Inheriting sketch defaults (click to override on this layer)'
           : 'Using layer-specific values (click to inherit sketch defaults)'
       }
-      title={
-        inherited
-          ? 'Inherit — follows sketch defaults'
-          : 'Override — this layer has its own values'
-      }
+      title={inherited ? 'Inherit — follows sketch defaults' : 'Override — this layer has its own values'}
       onClick={() => onToggle(!inherited)}
     >
       {inherited ? <Link2Icon className="size-3.5" /> : <Unlink2Icon className="size-3.5" />}

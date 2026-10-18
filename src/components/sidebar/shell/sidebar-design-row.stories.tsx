@@ -1,14 +1,14 @@
-import { useState } from 'react';
+import type { FillBasis } from '@shared/sketch';
 import type { Meta, StoryObj } from '@storybook/react';
 import { CopyIcon, Trash2Icon } from 'lucide-react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { SidebarNumberField } from '../fields/sidebar-number-field';
-import { SidebarPanelPopover } from '../shell/sidebar-panel';
-import { SidebarPanelStack } from '../shell/sidebar-panel-stack';
-import { ListDesignPanel, ListDesignPanelAddButton, SidebarDesignRow } from '../shell/sidebar-design-row';
 import { BasisSelectInline } from '../design-types/basis-design-panel';
 import { FILL_BASIS_OPTIONS } from '../design-types/basis-options';
-import type { FillBasis } from '@shared/sketch';
+import { SidebarNumberField } from '../fields/sidebar-number-field';
+import { ListDesignPanel, ListDesignPanelAddButton, SidebarDesignRow } from '../shell/sidebar-design-row';
+import { SidebarPanelPopover } from '../shell/sidebar-panel';
+import { SidebarPanelStack } from '../shell/sidebar-panel-stack';
 import { panelStackDecorator } from '../stories/decorators';
 
 const meta = {
@@ -58,7 +58,7 @@ export const MultiVariantCard: Story = {
         visible={visible}
         onVisibleChange={setVisible}
         isActiveForRender
-        inline={(
+        inline={
           <BasisSelectInline
             title="Fill"
             basis={fillBasis}
@@ -66,8 +66,8 @@ export const MultiVariantCard: Story = {
             basisOptions={FILL_BASIS_OPTIONS}
             fullWidth
           />
-        )}
-        popover={(
+        }
+        popover={
           <SidebarPanelPopover title="Fill 1">
             <SidebarNumberField
               id="fill-opacity"
@@ -77,8 +77,8 @@ export const MultiVariantCard: Story = {
               inputProps={{ type: 'number', step: '0.01', min: 0, max: 1 }}
             />
           </SidebarPanelPopover>
-        )}
-        actions={(
+        }
+        actions={
           <>
             <Button type="button" variant="ghost" size="icon-sm" className="size-6" aria-label="Duplicate">
               <CopyIcon className="size-3.5" />
@@ -87,7 +87,7 @@ export const MultiVariantCard: Story = {
               <Trash2Icon className="size-3.5" />
             </Button>
           </>
-        )}
+        }
       />
     );
   }
@@ -105,12 +105,14 @@ export const ListPanel: Story = {
       <SidebarPanelStack>
         <ListDesignPanel
           title="Fill"
-          popover={(
+          popover={
             <SidebarPanelPopover title="Fill">
-              <p className="text-xs text-muted-foreground">Add variants with +. Each row has eye, trash, and gear.</p>
+              <p className="text-xs text-muted-foreground">
+                Add variants with +. Each row has eye, trash, and gear.
+              </p>
             </SidebarPanelPopover>
-          )}
-          headerActions={(
+          }
+          headerActions={
             <ListDesignPanelAddButton
               label="Add fill variant"
               onClick={() =>
@@ -120,7 +122,7 @@ export const ListPanel: Story = {
                 ])
               }
             />
-          )}
+          }
         >
           {rows.map((row, index) => (
             <SidebarDesignRow
@@ -128,18 +130,22 @@ export const ListPanel: Story = {
               layout="stacked"
               label={`Fill ${index + 1}`}
               visible={row.visible}
-              onVisibleChange={(visible) => setRows(rows.map((item) => (item.id === row.id ? { ...item, visible } : item)))}
+              onVisibleChange={(visible) =>
+                setRows(rows.map((item) => (item.id === row.id ? { ...item, visible } : item)))
+              }
               isActiveForRender={index === 0 && row.visible}
-              inline={(
+              inline={
                 <BasisSelectInline
                   title="Fill"
                   basis={row.basis}
-                  onBasisChange={(basis) => setRows(rows.map((item) => (item.id === row.id ? { ...item, basis } : item)))}
+                  onBasisChange={(basis) =>
+                    setRows(rows.map((item) => (item.id === row.id ? { ...item, basis } : item)))
+                  }
                   basisOptions={FILL_BASIS_OPTIONS}
                   fullWidth
                 />
-              )}
-              popover={(
+              }
+              popover={
                 <SidebarPanelPopover title={`Fill ${index + 1}`}>
                   <SidebarNumberField
                     id={`fill-opacity-${row.id}`}
@@ -149,8 +155,8 @@ export const ListPanel: Story = {
                     inputProps={{ type: 'number', step: '0.01', min: 0, max: 1 }}
                   />
                 </SidebarPanelPopover>
-              )}
-              actions={(
+              }
+              actions={
                 <Button
                   type="button"
                   variant="ghost"
@@ -162,7 +168,7 @@ export const ListPanel: Story = {
                 >
                   <Trash2Icon className="size-3.5" />
                 </Button>
-              )}
+              }
             />
           ))}
         </ListDesignPanel>

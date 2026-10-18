@@ -1,15 +1,14 @@
-import { useState } from 'react';
 import {
-  paletteFromColors,
   type FillBasis,
   type LayoutStyle,
   type PlacementMode,
+  paletteFromColors,
   type RotateBasis,
   type RotationEntry,
   type SizeFormat,
   type StrokeBasis
 } from '@shared/sketch';
-import { SidebarInheritToggle } from '../fields/sidebar-inherit-toggle';
+import { useState } from 'react';
 import { BackgroundDesignPanel } from '../design-types/background-design-panel';
 import { FillDesignPanel } from '../design-types/fill-design-panel';
 import { FrameDesignPanel } from '../design-types/frame-design-panel';
@@ -19,6 +18,7 @@ import { PaletteDesignPanel } from '../design-types/palette-design-panel';
 import { RotateDesignPanel } from '../design-types/rotate-design-panel';
 import { SizeDesignPanel } from '../design-types/size-design-panel';
 import { StrokeDesignPanel } from '../design-types/stroke-design-panel';
+import { SidebarInheritToggle } from '../fields/sidebar-inherit-toggle';
 import { SidebarPanelStack } from '../shell/sidebar-panel-stack';
 
 export interface DesignSidebarStackDemoProps {

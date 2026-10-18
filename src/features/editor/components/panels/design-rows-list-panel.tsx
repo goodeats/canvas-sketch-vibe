@@ -1,7 +1,7 @@
-import type { ComponentType, ReactNode } from 'react';
 import type { LayerParamGroup } from '@shared/sketch';
+import type { ComponentType, ReactNode } from 'react';
 import { DesignRowChrome, ListDesignPanel, ListDesignPanelAddButton } from '@/components/sidebar';
-import { useDesignRows, type DesignRowContext } from './use-design-rows';
+import { type DesignRowContext, useDesignRows } from './use-design-rows';
 
 export interface DesignRowContentProps {
   context: DesignRowContext;
@@ -23,19 +23,15 @@ export function DesignRowsListPanel({ group, title, inheritToggle, RowComponent 
     <ListDesignPanel
       title={title}
       inheritToggle={inheritToggle}
-      headerActions={(
+      headerActions={
         <ListDesignPanelAddButton
           label={`Add ${title.toLowerCase()} variant`}
           onClick={addRow}
           disabled={!isReady}
         />
-      )}
+      }
     >
-      {isReady
-        ? rowContexts.map((context) => (
-            <RowComponent key={context.row.id} context={context} />
-          ))
-        : null}
+      {isReady ? rowContexts.map((context) => <RowComponent key={context.row.id} context={context} />) : null}
     </ListDesignPanel>
   );
 }

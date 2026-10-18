@@ -1,5 +1,3 @@
-import { useEffect, useState } from 'react';
-import { ChevronsDownUpIcon } from 'lucide-react';
 import type {
   BezierShapeDetection,
   CircumcircleWalkDetection,
@@ -15,6 +13,8 @@ import {
   isCircumcirclePolygonSteps,
   moveTemplateDrawStep
 } from '@shared/templates';
+import { ChevronsDownUpIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import {
   DesignRowChrome,
   DesignRowNumberValue,
@@ -99,9 +99,7 @@ function TemplateStepRow({
     onMouseEnter: onHighlight,
     onMouseLeave: onClearHighlight
   };
-  const rowClassName = cn(
-    highlighted && 'rounded-md bg-primary/10 ring-1 ring-primary/30'
-  );
+  const rowClassName = cn(highlighted && 'rounded-md bg-primary/10 ring-1 ring-primary/30');
 
   const primary = (
     <DesignRowSelect
@@ -318,10 +316,7 @@ export function TemplateStepsPanel({
     steps[index] = step;
     const nextLayer = { ...layer, steps };
 
-    if (
-      circumcircleWalk?.kind === 'polygon' &&
-      !isCircumcirclePolygonSteps(steps, layer.sides)
-    ) {
+    if (circumcircleWalk?.kind === 'polygon' && !isCircumcirclePolygonSteps(steps, layer.sides)) {
       setExpanded(true);
     }
 
@@ -365,7 +360,7 @@ export function TemplateStepsPanel({
   return (
     <ListDesignPanel
       title={panelTitle}
-      headerActions={(
+      headerActions={
         <>
           {collapsibleModel ? (
             <Button
@@ -382,7 +377,7 @@ export function TemplateStepsPanel({
           ) : null}
           <ListDesignPanelAddButton label="Add draw step" onClick={() => addStep('lineTo')} />
         </>
-      )}
+      }
       footer={
         collapsed ? (
           <p className="px-0.5 text-[11px] leading-snug text-muted-foreground">
@@ -410,12 +405,12 @@ export function TemplateStepsPanel({
     >
       {collapsed && collapsibleModel ? (
         <DesignVariantFieldGroup
-          primary={(
+          primary={
             <span className="truncate px-2 text-xs tabular-nums text-muted-foreground">
               {collapsedSummary}
             </span>
-          )}
-          trailing={(
+          }
+          trailing={
             <DesignRowPopover title="Path">
               {circumcircleWalk ? (
                 <p className="text-xs leading-relaxed text-muted-foreground">
@@ -428,7 +423,7 @@ export function TemplateStepsPanel({
                 </p>
               )}
             </DesignRowPopover>
-          )}
+          }
         />
       ) : (
         <div className="space-y-0.5">

@@ -1,17 +1,17 @@
 import {
   buildColorGrid,
   createSeededRandom,
+  type PixelSampleBuffer,
   resolveLayerFramePixels,
   resolveLayerParams,
   resolveSizeRangeInPixels,
   resolveTriangleCount,
   resolveTriangleSeed,
   resolveVisibleLayers,
-  sketchTypes,
-  type PixelSampleBuffer,
   type ScriptTriangleSpec,
   type SketchDocument,
-  type SketchParams
+  type SketchParams,
+  sketchTypes
 } from '@shared/sketch';
 import { resolveSketch } from '../model/resolve-sketch';
 import {
@@ -70,9 +70,7 @@ function generateTriangles(
       : undefined;
 
     return Array.from({ length: triangleCount }, (_, localIndex) => {
-      const random = createSeededRandom(
-        resolveTriangleSeed(resolvedSketch.id, layer.id, triangleIndex)
-      );
+      const random = createSeededRandom(resolveTriangleSeed(resolvedSketch.id, layer.id, triangleIndex));
       const depth = randomRange(drawParams.depthMin, drawParams.depthMax, random);
       const depthScale = sketchTypes[resolvedSketch.type].layered
         ? 0.7 + ((depth - drawParams.depthMin) / (drawParams.depthMax - drawParams.depthMin || 1)) * 0.55
@@ -120,12 +118,7 @@ export async function resolveTriangleSpecsAsync(sketch: SketchDocument): Promise
   const layerParamsById = new Map(
     layers.map((layer) => [
       layer.id,
-      resolveLayerParams(
-        resolved.sketch.type,
-        resolved.sketch.params,
-        layer,
-        resolved.sketch.designRows
-      )
+      resolveLayerParams(resolved.sketch.type, resolved.sketch.params, layer, resolved.sketch.designRows)
     ])
   );
 

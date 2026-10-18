@@ -1,15 +1,5 @@
-import {
-  buildDefaultScript,
-  buildSketchTypeState,
-  normalizePalette
-} from '@shared/sketch';
-import type {
-  PlacementMode,
-  SketchDraft,
-  SketchEditorMode,
-  SketchParams,
-  SketchType
-} from '@shared/sketch';
+import type { PlacementMode, SketchDraft, SketchEditorMode, SketchParams, SketchType } from '@shared/sketch';
+import { buildDefaultScript, buildSketchTypeState, normalizePalette } from '@shared/sketch';
 
 type NumericParamKey = {
   [Key in keyof SketchParams]: SketchParams[Key] extends number ? Key : never;
@@ -35,11 +25,7 @@ export function updateEditorMode(draft: SketchDraft, editorMode: SketchEditorMod
   };
 }
 
-export function updateNumberParam(
-  draft: SketchDraft,
-  key: NumericParamKey,
-  value: string
-): SketchDraft {
+export function updateNumberParam(draft: SketchDraft, key: NumericParamKey, value: string): SketchDraft {
   return {
     ...draft,
     params: {
@@ -49,11 +35,7 @@ export function updateNumberParam(
   };
 }
 
-export function updateStringParam(
-  draft: SketchDraft,
-  key: StringParamKey,
-  value: string
-): SketchDraft {
+export function updateStringParam(draft: SketchDraft, key: StringParamKey, value: string): SketchDraft {
   return {
     ...draft,
     params: {

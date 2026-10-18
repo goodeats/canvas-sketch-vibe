@@ -1,7 +1,9 @@
-import { useRef, useState } from 'react';
-import { useFormContext } from 'react-hook-form';
-import { ImageIcon, Loader2Icon, PlusIcon } from 'lucide-react';
-import { toast } from 'sonner';
+import { StarredPromptImportPopover } from '@features/generation/components/starred-prompt-import-popover';
+import { deleteSketchAsset, uploadSketchAsset } from '@features/sketches/api/sketch-client';
+import {
+  buildLayerSourceImageUpload,
+  prepareSketchImageForUpload
+} from '@features/sketches/lib/prepare-sketch-image-upload';
 import {
   addLayerSourceImage,
   DEFAULT_FRAME_HEIGHT,
@@ -9,14 +11,20 @@ import {
   DEFAULT_FRAME_X,
   DEFAULT_FRAME_Y,
   DEFAULT_IMAGE_FIT,
+  formatSketchImageBytes,
+  type LayerSourceImage,
   removeLayerSourceImage,
   reorderLayerSourceImage,
   resolveLayerSourceImages,
-  updateLayerSourceImage,
-  type LayerSourceImage,
+  resolveSketchAssetFilename,
   type SketchDraft,
-  type SketchListItem
+  type SketchListItem,
+  updateLayerSourceImage
 } from '@shared/sketch';
+import { ImageIcon, Loader2Icon, PlusIcon } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { useFormContext } from 'react-hook-form';
+import { toast } from 'sonner';
 import {
   DesignRowSelect,
   DesignVariantFieldGroup,
@@ -26,17 +34,10 @@ import {
   PALETTE_EDITOR_POPOVER_CLASS
 } from '@/components/sidebar';
 import { Button } from '@/components/ui/button';
-import { uploadSketchAsset, deleteSketchAsset } from '@features/sketches/api/sketch-client';
-import {
-  buildLayerSourceImageUpload,
-  prepareSketchImageForUpload
-} from '@features/sketches/lib/prepare-sketch-image-upload';
-import { formatSketchImageBytes, resolveSketchAssetFilename } from '@shared/sketch';
-import { StarredPromptImportPopover } from '@features/generation/components/starred-prompt-import-popover';
 import { InspectorPanelPopover } from './inspector-panel';
 import { LayerSourceImageRow } from './layer-source-image-row';
-import { ensureLayerGroupOverride, useLayerGroupParamsPrefix } from './use-layer-group-params-prefix';
 import { useLayerFieldBinding } from './use-layer-field-binding';
+import { ensureLayerGroupOverride, useLayerGroupParamsPrefix } from './use-layer-group-params-prefix';
 import { useParamBinding } from './use-param-binding';
 
 interface LayerImagePanelProps {
@@ -184,7 +185,7 @@ export function LayerImagePanel({ persistedSketch }: LayerImagePanelProps) {
   return (
     <ListDesignPanel
       title="Image"
-      headerActions={(
+      headerActions={
         <>
           {settingsPopover}
           <StarredPromptImportPopover
@@ -217,12 +218,12 @@ export function LayerImagePanel({ persistedSketch }: LayerImagePanelProps) {
             )}
           </Button>
         </>
-      )}
+      }
       footer={
         hasImages ? (
           <div className="space-y-2">
             <DesignVariantFieldGroup
-              primary={(
+              primary={
                 <DesignRowSelect
                   id="layer-image-fit-inline"
                   value={fitValue}
@@ -230,7 +231,7 @@ export function LayerImagePanel({ persistedSketch }: LayerImagePanelProps) {
                   options={IMAGE_FIT_OPTIONS}
                   placeholder="Image fit"
                 />
-              )}
+              }
             />
             <p className="px-0.5 text-[11px] text-muted-foreground">
               Images composite bottom → top. Reorder to change what paints on top.

@@ -31,7 +31,7 @@ export function createStream(seed: string, layerIndex: number, name: StreamName)
     float,
     range: (min, max) => min + float() * (max - min),
     int: (min, max) => min + Math.floor(float() * (max - min + 1)),
-    pick: (items) => items[Math.floor(float() * items.length)] as (typeof items)[number],
+    pick: (items) => items[Math.floor(float() * items.length)] as (typeof items)[number]
   };
 }
 

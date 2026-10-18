@@ -1,6 +1,6 @@
 import { compassDirections } from './constants.js';
-import type { CompassDirection, RotateBasis, RotationEntry, SketchParams } from './types.js';
 import type { RandomFn } from './random.js';
+import type { CompassDirection, RotateBasis, RotationEntry, SketchParams } from './types.js';
 
 const PI = Math.PI;
 
@@ -119,21 +119,25 @@ export function resolveTriangleRotationZ(
 }
 
 export function isRotateBasis(value: unknown): value is RotateBasis {
-  return typeof value === 'string' && value in {
-    defined: true,
-    random: true,
-    N: true,
-    NE: true,
-    E: true,
-    SE: true,
-    S: true,
-    SW: true,
-    W: true,
-    NW: true,
-    visibleRandom: true,
-    visibleLoop: true,
-    visibleLoopReverse: true
-  };
+  return (
+    typeof value === 'string' &&
+    value in
+      {
+        defined: true,
+        random: true,
+        N: true,
+        NE: true,
+        E: true,
+        SE: true,
+        S: true,
+        SW: true,
+        W: true,
+        NW: true,
+        visibleRandom: true,
+        visibleLoop: true,
+        visibleLoopReverse: true
+      }
+  );
 }
 
 export function isArrayRotateBasis(basis: RotateBasis): boolean {

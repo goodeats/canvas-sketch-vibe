@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { FormProvider, useForm } from 'react-hook-form';
-import type { Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { toast } from 'sonner';
-import { sketchDraftSchema, validatePixelSamplingLayers } from '@shared/sketch';
 import type { SketchDocument, SketchDraft, SketchListItem } from '@shared/sketch';
+import { sketchDraftSchema, validatePixelSamplingLayers } from '@shared/sketch';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import type { Resolver } from 'react-hook-form';
+import { FormProvider, useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 import type { EditorActionHandlers } from './editor-action-registry';
 import { SketchEditorToolbar } from './sketch-editor-toolbar';
 import { SketchFormFields } from './sketch-form-fields';
@@ -56,29 +56,25 @@ export function SketchEditor({
   const editorMode = form.watch('editorMode');
   const isPersisted = Boolean(selectedSketch);
   const isDirty = form.formState.isDirty;
-  const isSubmitDisabled =
-    isSaving ||
-    isCreating ||
-    (isPersisted && !form.formState.isValid);
+  const isSubmitDisabled = isSaving || isCreating || (isPersisted && !form.formState.isValid);
 
-  const persistDraft = useCallback(
-    (values: SketchDraft, persist: (draft: SketchDraft) => void) => {
-      const samplingErrors = validatePixelSamplingLayers(values);
-      if (samplingErrors.length > 0) {
-        throw new Error(samplingErrors.join(' '));
-      }
+  const persistDraft = useCallback((values: SketchDraft, persist: (draft: SketchDraft) => void) => {
+    const samplingErrors = validatePixelSamplingLayers(values);
+    if (samplingErrors.length > 0) {
+      throw new Error(samplingErrors.join(' '));
+    }
 
-      persist(values);
-    },
-    []
-  );
+    persist(values);
+  }, []);
 
   const submitDraft = useCallback(
     (persist: (draft: SketchDraft) => void) => () => {
-      void form.handleSubmit((values) => persistDraft(values, persist))().catch((error: unknown) => {
-        const message = error instanceof Error ? error.message : 'Save failed.';
-        toast.error(message);
-      });
+      void form
+        .handleSubmit((values) => persistDraft(values, persist))()
+        .catch((error: unknown) => {
+          const message = error instanceof Error ? error.message : 'Save failed.';
+          toast.error(message);
+        });
     },
     [form, persistDraft]
   );

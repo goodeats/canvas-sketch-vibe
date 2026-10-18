@@ -1,4 +1,4 @@
-import { paperSizePresets, type PaperSizeUnit } from './paper-sizes.js';
+import { type PaperSizeUnit, paperSizePresets } from './paper-sizes.js';
 
 export type ExportUnit = 'px' | PaperSizeUnit;
 export type ExportDimensionMode = 'frame' | 'preset' | 'custom';
@@ -58,9 +58,7 @@ export function mergeExportSettings(incoming?: Partial<SketchExportSettings>): S
     orientation: isExportOrientation(incoming.orientation)
       ? incoming.orientation
       : DEFAULT_EXPORT_SETTINGS.orientation,
-    encoding: isExportEncoding(incoming.encoding)
-      ? incoming.encoding
-      : DEFAULT_EXPORT_SETTINGS.encoding,
+    encoding: isExportEncoding(incoming.encoding) ? incoming.encoding : DEFAULT_EXPORT_SETTINGS.encoding,
     preset:
       typeof incoming.preset === 'string' && incoming.preset.trim()
         ? incoming.preset
@@ -152,11 +150,7 @@ function resolveTrimDimensions(settings: SketchExportSettings): {
   };
 }
 
-function applyOrientation(
-  width: number,
-  height: number,
-  orientation: ExportOrientation
-): [number, number] {
+function applyOrientation(width: number, height: number, orientation: ExportOrientation): [number, number] {
   const landscape = orientation === 'landscape';
   const isLandscape = width >= height;
 
@@ -189,7 +183,7 @@ export function resolveExportPixelSize(
   }
 
   const trim = resolveTrimDimensions(settings);
-  let [trimWidth, trimHeight] = applyOrientation(trim.width, trim.height, settings.orientation);
+  const [trimWidth, trimHeight] = applyOrientation(trim.width, trim.height, settings.orientation);
   const units = trim.units;
   const bleed = Math.max(0, settings.bleed);
   const width = trimWidth + bleed * 2;

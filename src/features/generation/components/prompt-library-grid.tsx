@@ -1,7 +1,7 @@
-import { Link } from 'react-router-dom';
-import { StarIcon } from 'lucide-react';
 import type { PromptLibraryItem } from '@shared/generation';
 import { promptLibraryAssetUrl } from '@shared/generation';
+import { StarIcon } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
@@ -43,9 +43,7 @@ export function PromptLibraryGrid({ items, selectedPromptId }: PromptLibraryGrid
             <div className="space-y-1 border-t border-border/60 bg-card/95 p-2">
               <div className="flex items-center gap-1">
                 <p className="truncate text-xs font-medium">{item.name}</p>
-                {item.starred ? (
-                  <StarIcon className="size-3 shrink-0 fill-amber-400 text-amber-400" />
-                ) : null}
+                {item.starred ? <StarIcon className="size-3 shrink-0 fill-amber-400 text-amber-400" /> : null}
               </div>
               <p className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">{item.prompt}</p>
             </div>

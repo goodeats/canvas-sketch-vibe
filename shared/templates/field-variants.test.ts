@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { createTemplateLayer } from './layers.js';
 import {
   addTemplateFieldEntry,
   applyTemplateFieldEntries,
   listTemplateFieldEntries,
   removeTemplateFieldEntry
 } from './field-variants.js';
+import { createTemplateLayer } from './layers.js';
 
 test('listTemplateFieldEntries synthesizes a row from scalar fields', () => {
   const layer = createTemplateLayer('Test', {

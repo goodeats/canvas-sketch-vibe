@@ -1,21 +1,19 @@
 import {
   DEFAULT_IMAGE_GENERATION_MODEL_ID,
+  type GenerationCreditsResponse,
   HF_FREE_MONTHLY_CREDITS_USD,
   IMAGE_GENERATION_MODELS,
-  type GenerationCreditsResponse,
   type ImageGenerationCatalogResponse,
   type ImageGenerationModelSummary
 } from '@shared/generation';
 import posterPreviewUrl from '../../../../sketches/assets/example-image-mosaic/poster.png';
 
-export const mockGenerationModels: ImageGenerationModelSummary[] = IMAGE_GENERATION_MODELS.map(
-  (model) => ({
-    id: model.id,
-    label: model.label,
-    providerId: model.providerId,
-    isDefault: Boolean(model.isDefault)
-  })
-);
+export const mockGenerationModels: ImageGenerationModelSummary[] = IMAGE_GENERATION_MODELS.map((model) => ({
+  id: model.id,
+  label: model.label,
+  providerId: model.providerId,
+  isDefault: Boolean(model.isDefault)
+}));
 
 export const mockGenerationCatalogConfigured: ImageGenerationCatalogResponse = {
   models: mockGenerationModels,
@@ -69,8 +67,7 @@ export const mockGenerationCreditsPermissionRequired: GenerationCreditsResponse 
   fetchedAt: '2026-06-07T12:00:00.000Z'
 };
 
-export const mockGenerationPrompt =
-  'A geometric mosaic of warm sunset colors over a calm lake';
+export const mockGenerationPrompt = 'A geometric mosaic of warm sunset colors over a calm lake';
 
 export const mockGenerationPreviewMeta = {
   width: 1024,

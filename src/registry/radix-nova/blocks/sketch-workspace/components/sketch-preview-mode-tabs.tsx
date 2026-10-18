@@ -1,7 +1,7 @@
-import { FocusIcon, LayoutGridIcon } from 'lucide-react';
 import type { PreviewMode } from '@features/preview/hooks/use-preview-mode';
-import { cn } from '@/lib/utils';
+import { FocusIcon, LayoutGridIcon } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { cn } from '@/lib/utils';
 
 interface SketchPreviewModeTabsProps {
   previewMode: PreviewMode;

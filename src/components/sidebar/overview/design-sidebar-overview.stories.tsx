@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { DesignSidebarStackDemo } from '../stories/design-sidebar-stack-demo';
 import { sidebarDecorator } from '../stories/decorators';
+import { DesignSidebarStackDemo } from '../stories/design-sidebar-stack-demo';
 
 const meta = {
   title: 'Sidebar/Overview/Design Sidebar',

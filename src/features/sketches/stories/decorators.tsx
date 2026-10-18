@@ -11,11 +11,7 @@ const storySidebarStyle = {
 /** Left sketch list: matches app shell (SidebarProvider + panel chrome). */
 export const sketchSidebarDecorator: Decorator = (Story) => (
   <MemoryRouter>
-    <SidebarProvider
-      defaultOpen
-      className="dark text-foreground"
-      style={storySidebarStyle}
-    >
+    <SidebarProvider defaultOpen className="dark text-foreground" style={storySidebarStyle}>
       <div className="h-[min(720px,90vh)] w-(--sidebar-width) overflow-hidden rounded-xl border border-border/70 bg-sidebar shadow-lg">
         <SketchSidebarPanel>
           <Story />

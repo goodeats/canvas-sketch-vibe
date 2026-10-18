@@ -1,14 +1,20 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 import {
-  clampSampleCoords,
   buildColorGrid,
+  clampSampleCoords,
+  type PixelSampleBuffer,
   sampleToHex,
-  sketchToSampleCoords,
-  type PixelSampleBuffer
+  sketchToSampleCoords
 } from './image-sample.js';
 
-function solidColorImageData(width: number, height: number, r: number, g: number, b: number): PixelSampleBuffer {
+function solidColorImageData(
+  width: number,
+  height: number,
+  r: number,
+  g: number,
+  b: number
+): PixelSampleBuffer {
   const data = new Uint8ClampedArray(width * height * 4);
   for (let i = 0; i < width * height; i++) {
     const offset = i * 4;
@@ -33,18 +39,9 @@ describe('imageSample', () => {
 
   it('sketchToSampleCoords converts centered Y-up to top-left Y-down', () => {
     const frame = { x: 0, y: 0, width: 1080, height: 1920 };
-    assert.deepEqual(
-      sketchToSampleCoords(0, 0, frame, 1080, 1920),
-      { x: 540, y: 960 }
-    );
-    assert.deepEqual(
-      sketchToSampleCoords(-540, 960, frame, 1080, 1920),
-      { x: 0, y: 0 }
-    );
-    assert.deepEqual(
-      sketchToSampleCoords(540, -960, frame, 1080, 1920),
-      { x: 1080, y: 1920 }
-    );
+    assert.deepEqual(sketchToSampleCoords(0, 0, frame, 1080, 1920), { x: 540, y: 960 });
+    assert.deepEqual(sketchToSampleCoords(-540, 960, frame, 1080, 1920), { x: 0, y: 0 });
+    assert.deepEqual(sketchToSampleCoords(540, -960, frame, 1080, 1920), { x: 1080, y: 1920 });
   });
 
   it('sketchToSampleCoords offsets by partial frame', () => {

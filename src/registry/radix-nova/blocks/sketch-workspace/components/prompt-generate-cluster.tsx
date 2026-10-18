@@ -30,9 +30,7 @@ export function PromptGenerateCluster({
 }: PromptGenerateClusterProps) {
   return (
     <div className="flex items-center gap-2">
-      <Badge variant={status === 'ready' ? 'secondary' : 'outline'}>
-        {formatStatusLabel(status)}
-      </Badge>
+      <Badge variant={status === 'ready' ? 'secondary' : 'outline'}>{formatStatusLabel(status)}</Badge>
       <Button type="button" size="sm" disabled={!canGenerate || isGenerating} onClick={onGenerate}>
         {isGenerating ? (
           <>

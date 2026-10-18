@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -7,7 +8,6 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
@@ -39,7 +39,9 @@ export function RenameSketchDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Rename sketch</DialogTitle>
-          <DialogDescription>Update the sketch title and sync the underlying filename/id if needed.</DialogDescription>
+          <DialogDescription>
+            Update the sketch title and sync the underlying filename/id if needed.
+          </DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-2">
@@ -58,7 +60,9 @@ export function RenameSketchDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
           <Button onClick={() => void onSubmit(name)} disabled={isSubmitting || !name.trim()}>
             {isSubmitting ? 'Renaming...' : 'Rename Sketch'}
           </Button>

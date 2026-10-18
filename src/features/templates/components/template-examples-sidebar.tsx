@@ -1,5 +1,5 @@
-import { Link } from 'react-router-dom';
 import type { TemplateExample } from '@shared/templates';
+import { Link } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
@@ -10,10 +10,7 @@ interface TemplateExamplesSidebarProps {
   selectedExampleId?: string;
 }
 
-export function TemplateExamplesSidebar({
-  examples,
-  selectedExampleId
-}: TemplateExamplesSidebarProps) {
+export function TemplateExamplesSidebar({ examples, selectedExampleId }: TemplateExamplesSidebarProps) {
   if (examples.length === 0) {
     return (
       <Card className="border-dashed border-border/70 bg-muted/15">

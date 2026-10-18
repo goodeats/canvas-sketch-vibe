@@ -1,3 +1,10 @@
+import type {
+  CreateSketchInput,
+  SketchDocument,
+  SketchDraft,
+  SketchListItem,
+  UpdateSketchInput
+} from '@shared/sketch';
 import {
   buildSketchDraft,
   ensureMultiLayerDesignRows,
@@ -5,13 +12,6 @@ import {
   mergeExportSettings,
   normalizeSketchLayers,
   seedSketchDesignRows
-} from '@shared/sketch';
-import type {
-  CreateSketchInput,
-  SketchDocument,
-  SketchDraft,
-  SketchListItem,
-  UpdateSketchInput
 } from '@shared/sketch';
 
 export function createEmptyDraft(sketchCount = 1) {
@@ -23,19 +23,9 @@ export function buildDraftFromSketch(sketch: SketchDocument): SketchDraft {
     ...getDefaultSketchParams(sketch.type),
     ...sketch.params
   };
-  const normalized = normalizeSketchLayers(
-    sketch.type,
-    params,
-    sketch.layers,
-    sketch.activeLayerId
-  );
+  const normalized = normalizeSketchLayers(sketch.type, params, sketch.layers, sketch.activeLayerId);
   const designRows = sketch.designRows ?? seedSketchDesignRows(sketch.type, normalized.params);
-  const layers = ensureMultiLayerDesignRows(
-    sketch.type,
-    normalized.params,
-    normalized.layers,
-    designRows
-  );
+  const layers = ensureMultiLayerDesignRows(sketch.type, normalized.params, normalized.layers, designRows);
 
   return {
     name: sketch.name,
@@ -51,7 +41,10 @@ export function buildDraftFromSketch(sketch: SketchDocument): SketchDraft {
   };
 }
 
-export function buildPreviewSketch(draft: SketchDraft, selectedSketch: SketchListItem | null): SketchDocument {
+export function buildPreviewSketch(
+  draft: SketchDraft,
+  selectedSketch: SketchListItem | null
+): SketchDocument {
   const base = selectedSketch
     ? (() => {
         const { category: _category, ...sketch } = selectedSketch;

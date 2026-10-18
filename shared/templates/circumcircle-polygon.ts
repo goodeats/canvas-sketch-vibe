@@ -66,7 +66,9 @@ export function describeInsetEdge(sides: number, inset: number): 'flat' | 'outwa
 }
 
 /** Resolve the layer inset from explicit value, bow offset, or flat default. */
-export function resolveCircumcircleInset(config: Pick<CircumcircleWalkConfig, 'sides' | 'inset' | 'bow'>): number {
+export function resolveCircumcircleInset(
+  config: Pick<CircumcircleWalkConfig, 'sides' | 'inset' | 'bow'>
+): number {
   if (config.inset !== undefined) {
     return clampTemplateInset(config.inset);
   }
@@ -105,10 +107,7 @@ export function buildCircumcirclePolygonDocument(
 }
 
 /** When sides changes, keep the same inset offset relative to flat edges. */
-export function retargetCircumcircleSides(
-  shape: TemplateLayerShape,
-  nextSides: number
-): TemplateLayerShape {
+export function retargetCircumcircleSides(shape: TemplateLayerShape, nextSides: number): TemplateLayerShape {
   const sides = Math.max(3, Math.min(24, Math.round(nextSides)));
   const offset = roundTemplateInset(shape.inset - polygonFlatInset(shape.sides));
 
@@ -132,12 +131,12 @@ function stepsMatchReference(steps: TemplateDrawStep[], expected: TemplateDrawSt
       step.visible === ref.visible &&
       (step.type !== 'rotate' || step.angleRad === ref.angleRad) &&
       (step.type !== 'lineTo' ||
-        step.x === ref.x &&
-        (step.yFactor === ref.yFactor ||
-          (step.yFactor === 'inset' && ref.yFactor === 'inset') ||
-          (typeof step.yFactor === 'number' &&
-            typeof ref.yFactor === 'number' &&
-            roundTemplateInset(step.yFactor) === roundTemplateInset(ref.yFactor))))
+        (step.x === ref.x &&
+          (step.yFactor === ref.yFactor ||
+            (step.yFactor === 'inset' && ref.yFactor === 'inset') ||
+            (typeof step.yFactor === 'number' &&
+              typeof ref.yFactor === 'number' &&
+              roundTemplateInset(step.yFactor) === roundTemplateInset(ref.yFactor)))))
     );
   });
 }
@@ -174,10 +173,7 @@ export function detectCircumcircleWalk(shape: TemplateLayerShape): CircumcircleW
   return null;
 }
 
-export function formatCircumcircleWalkSummary(
-  detection: CircumcircleWalkDetection,
-  inset: number
-): string {
+export function formatCircumcircleWalkSummary(detection: CircumcircleWalkDetection, inset: number): string {
   const insetLabel = roundTemplateInset(inset).toFixed(2);
 
   if (detection.kind === 'star') {

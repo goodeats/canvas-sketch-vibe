@@ -1,6 +1,6 @@
+import type { SketchDraft } from '@shared/sketch';
 import type { ReactNode } from 'react';
 import { Controller, useFormContext } from 'react-hook-form';
-import type { SketchDraft } from '@shared/sketch';
 import { PaletteDesignPanel } from '@/components/sidebar';
 import type { ParamsPath } from './use-param-binding';
 

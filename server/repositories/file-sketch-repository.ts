@@ -1,12 +1,12 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import type { SketchCategory, SketchDocument, SketchListItem } from '../../shared/sketch.js';
 import {
   parsePersistedSketchDocument,
   SKETCH_EXAMPLES_DIR,
   SKETCH_MY_DIR,
   sortSketchesByUpdatedAt
 } from '../../shared/sketch.js';
-import type { SketchCategory, SketchDocument, SketchListItem } from '../../shared/sketch.js';
 import { ValidationError } from '../errors.js';
 
 const sketchesRoot = path.resolve(process.cwd(), 'sketches');
@@ -31,10 +31,7 @@ function parseSketchDocument(value: unknown): SketchDocument {
   }
 }
 
-async function readSketchFile(
-  filePath: string,
-  category: SketchCategory
-): Promise<SketchListItem> {
+async function readSketchFile(filePath: string, category: SketchCategory): Promise<SketchListItem> {
   const raw = await fs.readFile(filePath, 'utf8');
   return {
     ...parseSketchDocument(JSON.parse(raw) as unknown),
@@ -42,10 +39,7 @@ async function readSketchFile(
   };
 }
 
-async function listSketchesInDir(
-  directory: string,
-  category: SketchCategory
-): Promise<SketchListItem[]> {
+async function listSketchesInDir(directory: string, category: SketchCategory): Promise<SketchListItem[]> {
   let entries;
   try {
     entries = await fs.readdir(directory, { withFileTypes: true });
@@ -59,9 +53,7 @@ async function listSketchesInDir(
 
   const sketchFiles = entries.filter((entry) => entry.isFile() && entry.name.endsWith('.json'));
 
-  return Promise.all(
-    sketchFiles.map((entry) => readSketchFile(path.join(directory, entry.name), category))
-  );
+  return Promise.all(sketchFiles.map((entry) => readSketchFile(path.join(directory, entry.name), category)));
 }
 
 export const fileSketchRepository = {

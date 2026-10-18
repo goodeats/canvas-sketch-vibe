@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
 import type { FillBasis } from '@shared/sketch';
 import { visibleFillFields } from '@shared/sketch';
+import type { ReactNode } from 'react';
 import { SidebarColorField } from '../fields/sidebar-color-field';
 import { SidebarNumberField } from '../fields/sidebar-number-field';
 import { BasisDesignPanel, BasisSelectInline } from './basis-design-panel';
@@ -38,8 +38,15 @@ export function FillDesignPanel({
       onBasisChange={onFillBasisChange}
       basisOptions={FILL_BASIS_OPTIONS}
       inheritToggle={inheritToggle}
-      inline={<BasisSelectInline title="Fill" basis={fillBasis} onBasisChange={onFillBasisChange} basisOptions={FILL_BASIS_OPTIONS} />}
-      popoverContent={(
+      inline={
+        <BasisSelectInline
+          title="Fill"
+          basis={fillBasis}
+          onBasisChange={onFillBasisChange}
+          basisOptions={FILL_BASIS_OPTIONS}
+        />
+      }
+      popoverContent={
         <>
           {definedColor ? (
             <SidebarColorField
@@ -64,7 +71,7 @@ export function FillDesignPanel({
             inputProps={{ type: 'number', step: '0.01', min: 0, max: 1 }}
           />
         </>
-      )}
+      }
     />
   );
 }

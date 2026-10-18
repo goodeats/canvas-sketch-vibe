@@ -3,7 +3,7 @@
 // declared range, latest version, last publish date, weekly downloads, and whether a major is behind.
 // Usage: node scripts/stack-report.mjs [--only name1,name2]
 
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = process.cwd();
@@ -41,7 +41,7 @@ async function lookup(dep) {
   try {
     const [meta, downloads] = await Promise.all([
       fetch(`https://registry.npmjs.org/${dep.name.replace('/', '%2F')}`).then((r) => r.json()),
-      fetch(`https://api.npmjs.org/downloads/point/last-week/${dep.name}`).then((r) => r.json()),
+      fetch(`https://api.npmjs.org/downloads/point/last-week/${dep.name}`).then((r) => r.json())
     ]);
     const latest = meta['dist-tags']?.latest;
     return {
@@ -49,7 +49,7 @@ async function lookup(dep) {
       latest,
       published: meta.time?.[latest]?.slice(0, 10) ?? '?',
       weekly: downloads.downloads ?? 0,
-      majorBehind: latest ? major(latest) > major(dep.range) : false,
+      majorBehind: latest ? major(latest) > major(dep.range) : false
     };
   } catch (error) {
     return { ...dep, latest: '?', published: '?', weekly: 0, majorBehind: false, error: String(error) };
@@ -68,6 +68,6 @@ console.log('| Package | Where | Declared | Latest | Published | Weekly download
 console.log('| ------- | ----- | -------- | ------ | --------- | ---------------- | ------------ |');
 for (const r of results) {
   console.log(
-    `| ${r.name}${r.dev ? ' (dev)' : ''} | ${r.where} | ${r.range} | ${r.latest} | ${r.published} | ${r.weekly.toLocaleString('en-US')} | ${r.majorBehind ? '**yes**' : ''} |`,
+    `| ${r.name}${r.dev ? ' (dev)' : ''} | ${r.where} | ${r.range} | ${r.latest} | ${r.published} | ${r.weekly.toLocaleString('en-US')} | ${r.majorBehind ? '**yes**' : ''} |`
   );
 }

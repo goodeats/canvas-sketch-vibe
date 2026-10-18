@@ -6,9 +6,7 @@ const providers: Record<ImageGenerationProviderId, ImageGenerationProvider> = {
   huggingface: huggingFaceImageGenerationProvider
 };
 
-export function getImageGenerationProvider(
-  providerId: ImageGenerationProviderId
-): ImageGenerationProvider {
+export function getImageGenerationProvider(providerId: ImageGenerationProviderId): ImageGenerationProvider {
   return providers[providerId];
 }
 

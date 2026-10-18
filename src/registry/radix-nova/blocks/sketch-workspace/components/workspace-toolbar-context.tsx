@@ -1,9 +1,9 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-const WorkspaceToolbarActionsMountContext = createContext<
-  ((element: HTMLElement | null) => void) | null
->(null);
+const WorkspaceToolbarActionsMountContext = createContext<((element: HTMLElement | null) => void) | null>(
+  null
+);
 const WorkspaceToolbarActionsSlotContext = createContext<HTMLElement | null>(null);
 
 const WorkspaceInspectorMobileActionsMountContext = createContext<

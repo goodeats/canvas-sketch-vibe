@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CURRENT_SCHEMA_VERSION } from '../version.js';
-import { recipeV1, type RecipeV1 } from './schema-v1.js';
+import { type RecipeV1, recipeV1 } from './schema-v1.js';
 
 export type Recipe = RecipeV1;
 export type RecipeLayer = Recipe['layers'][number];
@@ -30,7 +30,7 @@ function readSchemaVersion(input: unknown): number {
   }
   if (version > CURRENT_SCHEMA_VERSION) {
     throw new RecipeError(
-      `recipe uses schemaVersion ${version}, but this engine supports up to ${CURRENT_SCHEMA_VERSION}; upgrade the engine`,
+      `recipe uses schemaVersion ${version}, but this engine supports up to ${CURRENT_SCHEMA_VERSION}; upgrade the engine`
     );
   }
   return version;

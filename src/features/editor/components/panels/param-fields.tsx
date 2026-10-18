@@ -1,7 +1,6 @@
+import type { SketchDraft, SketchParams } from '@shared/sketch';
 import type { ComponentProps } from 'react';
 import { Controller, useFormContext } from 'react-hook-form';
-import type { SketchDraft, SketchParams } from '@shared/sketch';
-import type { Input } from '@/components/ui/input';
 import type { SidebarSelectOption, SidebarSelectOptionGroup } from '@/components/sidebar';
 import {
   SidebarColorField,
@@ -9,6 +8,7 @@ import {
   SidebarPercentField,
   SidebarSelectField
 } from '@/components/sidebar';
+import type { Input } from '@/components/ui/input';
 import type { ParamsPath } from './use-param-binding';
 
 type NumericParamKey = {
@@ -134,7 +134,9 @@ export function ParamSelectField<K extends SelectParamKey>({
   placeholder
 }: ParamFieldBaseProps & {
   name: K;
-  options: SidebarSelectOption<SketchParams[K] & string>[] | SidebarSelectOptionGroup<SketchParams[K] & string>[];
+  options:
+    | SidebarSelectOption<SketchParams[K] & string>[]
+    | SidebarSelectOptionGroup<SketchParams[K] & string>[];
   placeholder?: string;
 }) {
   const { control } = useFormContext<SketchDraft>();

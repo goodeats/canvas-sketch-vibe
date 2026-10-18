@@ -42,9 +42,7 @@ describe('sourceImages', () => {
 
   it('visibleLayerSourceImages filters hidden entries', () => {
     const images = addLayerSourceImage([], { path: 'a.png', width: 1, height: 1 });
-    const hidden = images.map((entry, index) =>
-      index === 0 ? { ...entry, visible: false } : entry
-    );
+    const hidden = images.map((entry, index) => (index === 0 ? { ...entry, visible: false } : entry));
 
     assert.equal(visibleLayerSourceImages(hidden).length, 0);
     assert.equal(resolveLayerSourceImages({ sourceImages: hidden }).length, 1);

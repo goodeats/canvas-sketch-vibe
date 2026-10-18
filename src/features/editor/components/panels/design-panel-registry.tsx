@@ -1,19 +1,19 @@
-import type { ComponentType, ReactNode } from 'react';
 import type { LayerParamGroup, SketchDocument, SketchListItem } from '@shared/sketch';
-import { LayerImagePanel } from './layer-image-panel';
-import { LayerOverrideToggle } from './layer-override-toggle';
-import { TemplateDesignPanelForm } from './template-design-panel';
-import { PaletteDesignPanelForm } from './design-panel-forms';
+import type { ComponentType, ReactNode } from 'react';
 import {
   BackgroundDesignPanelForm,
   FillDesignPanelForm,
   FrameDesignPanelForm,
   LayoutDesignPanelForm,
   LineDesignPanelForm,
+  PaletteDesignPanelForm,
   RotateDesignPanelForm,
   SizeDesignPanelForm,
   StrokeDesignPanelForm
 } from './design-panel-forms';
+import { LayerImagePanel } from './layer-image-panel';
+import { LayerOverrideToggle } from './layer-override-toggle';
+import { TemplateDesignPanelForm } from './template-design-panel';
 import type { ParamsPath } from './use-param-binding';
 
 export interface DesignPanelRenderContext {

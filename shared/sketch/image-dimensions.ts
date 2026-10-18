@@ -41,7 +41,11 @@ export function readJpegDimensions(buffer: Buffer): { width: number; height: num
 }
 
 export function readWebpDimensions(buffer: Buffer): { width: number; height: number } {
-  if (buffer.length < 30 || buffer.toString('ascii', 0, 4) !== 'RIFF' || buffer.toString('ascii', 8, 12) !== 'WEBP') {
+  if (
+    buffer.length < 30 ||
+    buffer.toString('ascii', 0, 4) !== 'RIFF' ||
+    buffer.toString('ascii', 8, 12) !== 'WEBP'
+  ) {
     throw new Error('Invalid WebP image.');
   }
 
@@ -73,10 +77,7 @@ export function readWebpDimensions(buffer: Buffer): { width: number; height: num
 }
 
 /** Read intrinsic pixel size from an encoded image buffer. */
-export function readImageDimensions(
-  buffer: Buffer,
-  mimeType: string
-): { width: number; height: number } {
+export function readImageDimensions(buffer: Buffer, mimeType: string): { width: number; height: number } {
   switch (mimeType) {
     case 'image/png':
       return readPngDimensions(buffer);

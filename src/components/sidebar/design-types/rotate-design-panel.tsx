@@ -1,12 +1,12 @@
-import type { ReactNode } from 'react';
-import { PlusIcon, XIcon } from 'lucide-react';
 import {
   COMPASS_DIRECTION_LIST,
   formatRotationEntry,
-  visibleRotateFields,
   type RotateBasis,
-  type RotationEntry
+  type RotationEntry,
+  visibleRotateFields
 } from '@shared/sketch';
+import { PlusIcon, XIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -179,7 +179,9 @@ export function RotateDesignPanel({
           />
         ) : null}
       </SidebarPanelRow>
-      {rotationsList ? <RotationListField compact rotations={rotations} onRotationsChange={onRotationsChange} /> : null}
+      {rotationsList ? (
+        <RotationListField compact rotations={rotations} onRotationsChange={onRotationsChange} />
+      ) : null}
     </>
   );
 
@@ -192,7 +194,7 @@ export function RotateDesignPanel({
       inheritToggle={inheritToggle}
       bodyLayout="stack"
       inline={inline}
-      popoverContent={(
+      popoverContent={
         <>
           <BasisSelectInline
             title="Rotate"
@@ -245,7 +247,7 @@ export function RotateDesignPanel({
             onValueChange={onDepthMaxChange}
           />
         </>
-      )}
+      }
     />
   );
 }

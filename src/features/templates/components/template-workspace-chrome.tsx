@@ -12,9 +12,7 @@ export function TemplateInspectorHeader({ summary, exampleName }: TemplateInspec
     <div className="space-y-3 border-b border-border/50 pb-3">
       <div className="space-y-0.5">
         <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Generate</p>
-        {exampleName ? (
-          <p className="truncate text-xs text-muted-foreground">{exampleName}</p>
-        ) : null}
+        {exampleName ? <p className="truncate text-xs text-muted-foreground">{exampleName}</p> : null}
         <p className="truncate text-xs text-muted-foreground" title={summary}>
           {summary}
         </p>

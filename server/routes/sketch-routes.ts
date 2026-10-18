@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { getErrorMessage, getErrorStatus } from '../errors.js';
+import { imageGenerationService } from '../services/image-generation-service.js';
 import { sketchAssetService } from '../services/sketch-asset-service.js';
 import { sketchService } from '../services/sketch-service.js';
-import { imageGenerationService } from '../services/image-generation-service.js';
 
 export const sketchRoutes = Router();
 

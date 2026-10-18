@@ -1,21 +1,25 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { useFormContext } from 'react-hook-form';
 import {
+  applyLayerGroupOverride,
   createDesignRow,
-  duplicateDesignRow,
   createSeedDesignRow,
+  duplicateDesignRow,
+  type LayerParamGroup,
   mergeLayerDesignRowsGroup,
   mergeSketchParams,
   pickLayerParamGroup,
   reorderDesignRows,
   resolveActiveDesignRow,
   resolveLayerParams,
-  type LayerParamGroup,
   type SketchDesignRow,
   type SketchDraft
 } from '@shared/sketch';
-import { applyLayerGroupOverride } from '@shared/sketch';
-import { ensureLayerGroupOverride, useActiveLayerIndex, useLayerGroupOverridden } from './use-layer-group-params-prefix';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useFormContext } from 'react-hook-form';
+import {
+  ensureLayerGroupOverride,
+  useActiveLayerIndex,
+  useLayerGroupOverridden
+} from './use-layer-group-params-prefix';
 
 export type DesignRowsPath = 'designRows' | `layers.${number}.designRows`;
 export type DesignRowParamsPath =
@@ -123,10 +127,9 @@ export function useDesignRows(group: LayerParamGroup) {
     }
 
     const fallback = mergeSketchParams(type, draft.params);
-    const seeded =
-      sketchGroupRows?.length
-        ? structuredClone(sketchGroupRows)
-        : [createSeedDesignRow(group, type, fallback)];
+    const seeded = sketchGroupRows?.length
+      ? structuredClone(sketchGroupRows)
+      : [createSeedDesignRow(group, type, fallback)];
 
     setValue(rowsPath, seeded, { shouldDirty: false });
   }, [designRowsPath, getValues, group, layerCount, layerIndex, rowsPath, setValue, storedRows?.length]);
@@ -148,9 +151,7 @@ export function useDesignRows(group: LayerParamGroup) {
   const addRow = useCallback(() => {
     const currentRows = getValues(rowsPath) ?? [];
     const source = resolveActiveDesignRow(currentRows) ?? currentRows[currentRows.length - 1];
-    const seedParams = source
-      ? source.params
-      : pickLayerParamGroup(fallbackParams, group);
+    const seedParams = source ? source.params : pickLayerParamGroup(fallbackParams, group);
     const nextRow = createDesignRow(seedParams);
     setRows([...currentRows, nextRow]);
     setSelectedRowId(nextRow.id);

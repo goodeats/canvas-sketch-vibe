@@ -9,19 +9,19 @@ export const compassDirection = z.enum(['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'N
 export const rotation = z.union([z.number(), compassDirection]);
 
 const templateDesign = z.strictObject({
-  shape: z.literal('triangle'),
+  shape: z.literal('triangle')
 });
 
 const layoutDesign = z.discriminatedUnion('style', [
   z.strictObject({
     style: z.literal('random'),
-    count: z.int().min(1).max(200_000),
+    count: z.int().min(1).max(200_000)
   }),
   z.strictObject({
     style: z.literal('grid'),
     rows: z.int().min(2).max(1000),
-    columns: z.int().min(2).max(1000),
-  }),
+    columns: z.int().min(2).max(1000)
+  })
 ]);
 
 const sizeDesign = z
@@ -29,7 +29,7 @@ const sizeDesign = z
     min: z.number().positive(),
     max: z.number().positive(),
     format: z.enum(['percent', 'pixel']).default('percent'),
-    basis: z.enum(['canvas-width', 'canvas-height']).default('canvas-width'),
+    basis: z.enum(['canvas-width', 'canvas-height']).default('canvas-width')
   })
   .refine((size) => size.max >= size.min, { message: 'max must be >= min', path: ['max'] });
 
@@ -40,13 +40,13 @@ const colorDesign = z.discriminatedUnion('basis', [
   z.strictObject({ basis: z.literal('palette-selected') }),
   z.strictObject({ basis: z.literal('palette-random') }),
   z.strictObject({ basis: z.literal('palette-loop') }),
-  z.strictObject({ basis: z.literal('palette-loop-reverse') }),
+  z.strictObject({ basis: z.literal('palette-loop-reverse') })
 ]);
 
 const lineDesign = z.strictObject({
   width: z.number().min(0),
   format: z.enum(['percent', 'pixel']).default('pixel'),
-  basis: z.enum(['size', 'canvas-width', 'canvas-height']).default('size'),
+  basis: z.enum(['size', 'canvas-width', 'canvas-height']).default('size')
 });
 
 const rotationValues = z.array(rotation).min(1);
@@ -56,11 +56,11 @@ const rotateDesign = z.discriminatedUnion('basis', [
   z.strictObject({
     basis: z.literal('random'),
     min: z.number().default(0),
-    max: z.number().default(360),
+    max: z.number().default(360)
   }),
   z.strictObject({ basis: z.literal('values-random'), values: rotationValues }),
   z.strictObject({ basis: z.literal('values-loop'), values: rotationValues }),
-  z.strictObject({ basis: z.literal('values-loop-reverse'), values: rotationValues }),
+  z.strictObject({ basis: z.literal('values-loop-reverse'), values: rotationValues })
 ]);
 
 const designs = z.strictObject({
@@ -71,12 +71,12 @@ const designs = z.strictObject({
   fill: colorDesign,
   stroke: colorDesign.default({ basis: 'none' }),
   line: lineDesign.default({ width: 1, format: 'pixel', basis: 'size' }),
-  rotate: rotateDesign.default({ basis: 'defined', value: 0 }),
+  rotate: rotateDesign.default({ basis: 'defined', value: 0 })
 });
 
 const layer = z.strictObject({
   name: z.string().min(1).optional(),
-  designs,
+  designs
 });
 
 export const recipeV1 = z.strictObject({
@@ -86,9 +86,9 @@ export const recipeV1 = z.strictObject({
   canvas: z.strictObject({
     width: z.int().min(1).max(20_000),
     height: z.int().min(1).max(20_000),
-    background: hexColor,
+    background: hexColor
   }),
-  layers: z.array(layer).length(1, 'schemaVersion 1 supports exactly one layer'),
+  layers: z.array(layer).length(1, 'schemaVersion 1 supports exactly one layer')
 });
 
 export type RecipeV1Input = z.input<typeof recipeV1>;

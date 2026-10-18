@@ -3,15 +3,15 @@ import {
   DEFAULT_IMAGE_GENERATION_MODEL_ID,
   IMAGE_GENERATION_MODELS,
   IMAGE_GENERATION_PROVIDERS,
-  MAX_IMAGE_GENERATION_PROMPT_LENGTH,
-  type ImageGenerationProviderId
+  type ImageGenerationProviderId,
+  MAX_IMAGE_GENERATION_PROMPT_LENGTH
 } from './constants.js';
 import type {
-  GenerateImageRequest,
-  GenerateImageResponse,
-  ImageGenerationCatalogResponse
-} from './types.js';
-import type { PromptLibraryItem, PromptLibraryListResponse, UpdatePromptLibraryItemInput } from './prompt-library.js';
+  PromptLibraryItem,
+  PromptLibraryListResponse,
+  UpdatePromptLibraryItemInput
+} from './prompt-library.js';
+import type { GenerateImageRequest, GenerateImageResponse, ImageGenerationCatalogResponse } from './types.js';
 
 const modelIdValues = IMAGE_GENERATION_MODELS.map((model) => model.id) as [string, ...string[]];
 const providerIdValues = Object.keys(IMAGE_GENERATION_PROVIDERS) as [
@@ -24,7 +24,10 @@ export const generateImageRequestSchema = z.object({
     .string()
     .trim()
     .min(1, 'Enter a prompt.')
-    .max(MAX_IMAGE_GENERATION_PROMPT_LENGTH, `Prompt must be ${MAX_IMAGE_GENERATION_PROMPT_LENGTH} characters or fewer.`),
+    .max(
+      MAX_IMAGE_GENERATION_PROMPT_LENGTH,
+      `Prompt must be ${MAX_IMAGE_GENERATION_PROMPT_LENGTH} characters or fewer.`
+    ),
   modelId: z.enum(modelIdValues).default(DEFAULT_IMAGE_GENERATION_MODEL_ID)
 }) satisfies z.ZodType<GenerateImageRequest>;
 

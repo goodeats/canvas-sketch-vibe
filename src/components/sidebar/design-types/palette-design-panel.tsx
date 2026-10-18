@@ -1,5 +1,5 @@
+import { type PaletteColor, sketchColorToCss, visiblePaletteColors } from '@shared/sketch';
 import type { ReactNode } from 'react';
-import { sketchColorToCss, visiblePaletteColors, type PaletteColor } from '@shared/sketch';
 import {
   PaletteColorList,
   PaletteHeaderAddButton,
@@ -21,9 +21,7 @@ export function PaletteDesignPanel({ palette, onPaletteChange, inheritToggle }: 
       title="Palette"
       bodyLayout="stack"
       inheritToggle={inheritToggle}
-      headerActions={(
-        <PaletteHeaderAddButton onClick={paletteAddColorAction(onPaletteChange, palette)} />
-      )}
+      headerActions={<PaletteHeaderAddButton onClick={paletteAddColorAction(onPaletteChange, palette)} />}
     >
       <div className="flex w-full flex-col gap-2">
         <div className="flex flex-wrap items-center gap-1.5">

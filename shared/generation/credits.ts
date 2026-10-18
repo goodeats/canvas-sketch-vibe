@@ -7,8 +7,7 @@ export const HF_PRO_MONTHLY_CREDITS_USD = 2;
 export const HF_BILLING_SETTINGS_URL = 'https://huggingface.co/settings/billing';
 export const HF_INFERENCE_PROVIDERS_SETTINGS_URL =
   'https://huggingface.co/settings/inference-providers/overview';
-export const HF_CREDITS_PRICING_DOCS_URL =
-  'https://huggingface.co/docs/inference-providers/pricing';
+export const HF_CREDITS_PRICING_DOCS_URL = 'https://huggingface.co/docs/inference-providers/pricing';
 
 /**
  * Pre-select both permissions needed by this app when creating a fine-grained token.
@@ -17,11 +16,7 @@ export const HF_CREDITS_PRICING_DOCS_URL =
 export const HF_FINE_GRAINED_TOKEN_URL =
   'https://huggingface.co/settings/tokens/new?tokenType=fineGrained&userPermissions=billing.read,inference.serverless.write';
 
-export type GenerationCreditsStatus =
-  | 'available'
-  | 'permission_required'
-  | 'not_configured'
-  | 'unavailable';
+export type GenerationCreditsStatus = 'available' | 'permission_required' | 'not_configured' | 'unavailable';
 
 export interface GenerationCreditsAccount {
   username: string;
@@ -127,9 +122,7 @@ export function buildCreditsSummary(input: {
   const usedUsd = roundUsd(microUsdToUsd(sumInferenceUsageMicroUsd(input.usage)));
   const remainingUsd = roundUsd(Math.max(0, monthlyAllowanceUsd - usedUsd));
   const percentUsed =
-    monthlyAllowanceUsd > 0
-      ? Math.min(100, Math.round((usedUsd / monthlyAllowanceUsd) * 100))
-      : undefined;
+    monthlyAllowanceUsd > 0 ? Math.min(100, Math.round((usedUsd / monthlyAllowanceUsd) * 100)) : undefined;
 
   const period =
     input.usage.period?.periodStart && input.usage.period?.periodEnd

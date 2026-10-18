@@ -1,13 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { SidebarMenu } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { SketchSidebarItem } from './sketch-sidebar-item';
 import { sketchSidebarDecorator } from '../stories/decorators';
-import {
-  mockStarterSketch,
-  mockUserSketch,
-  mockUserSketchNoDescription
-} from '../stories/fixtures';
+import { mockStarterSketch, mockUserSketch, mockUserSketchNoDescription } from '../stories/fixtures';
+import { SketchSidebarItem } from './sketch-sidebar-item';
 
 const meta = {
   title: 'Sketches/List Item',

@@ -1,3 +1,4 @@
+import type { SketchDraft, SketchParams, SketchType } from '@shared/sketch';
 import {
   layoutStyles,
   placementModes,
@@ -5,7 +6,6 @@ import {
   resolveLayerParams,
   sketchTypes
 } from '@shared/sketch';
-import type { SketchDraft, SketchParams, SketchType } from '@shared/sketch';
 
 export function resolveSketchSceneSummary(
   sketch: Pick<SketchDraft, 'type' | 'params' | 'designRows'> & {

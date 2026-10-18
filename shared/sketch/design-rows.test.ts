@@ -77,10 +77,7 @@ test('resolveLayerParams applies layer design rows for overridden groups', () =>
 });
 
 test('reorderDesignRows swaps adjacent entries', () => {
-  const rows = [
-    createDesignRow({ fillBasis: 'defined' }),
-    createDesignRow({ fillBasis: 'random' })
-  ];
+  const rows = [createDesignRow({ fillBasis: 'defined' }), createDesignRow({ fillBasis: 'random' })];
 
   const next = reorderDesignRows(rows, 1, 'up');
 

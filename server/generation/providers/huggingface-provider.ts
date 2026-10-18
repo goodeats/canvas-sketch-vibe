@@ -120,11 +120,7 @@ export class HuggingFaceImageGenerationProvider implements ImageGenerationProvid
       }
 
       if (error instanceof Error && error.name === 'AbortError') {
-        throw new ProviderError(
-          'Image generation timed out. Try a faster model or try again.',
-          504,
-          this.id
-        );
+        throw new ProviderError('Image generation timed out. Try a faster model or try again.', 504, this.id);
       }
 
       throw new ProviderError(

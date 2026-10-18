@@ -16,7 +16,11 @@ export function sanitizeSketchAssetBasename(filename: string): string {
     return 'image';
   }
 
-  base = base.replace(/[^\w.\-() ]+/g, '-').replace(/\s+/g, '-').replace(/-+/g, '-').trim();
+  base = base
+    .replace(/[^\w.\-() ]+/g, '-')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .trim();
   return base.slice(0, 120) || 'image';
 }
 

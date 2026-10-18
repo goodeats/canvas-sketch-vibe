@@ -11,9 +11,7 @@ function NotFoundMessage({ pathname }: { pathname: string }) {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">We can&apos;t find this page:</h1>
-        <pre className="text-muted-foreground whitespace-pre-wrap break-all text-base">
-          {pathname}
-        </pre>
+        <pre className="text-muted-foreground whitespace-pre-wrap break-all text-base">{pathname}</pre>
       </div>
       <Link to="/" className="underline">
         Back to home
@@ -28,7 +26,7 @@ export function SplatErrorBoundary() {
   return (
     <GeneralErrorBoundary
       statusHandlers={{
-        404: () => <NotFoundMessage pathname={location.pathname} />,
+        404: () => <NotFoundMessage pathname={location.pathname} />
       }}
     />
   );

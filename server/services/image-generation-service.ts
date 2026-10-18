@@ -1,17 +1,22 @@
 import { ZodError } from 'zod';
-import type { SketchAssetUploadResult } from '../../shared/sketch/assets.js';
 import {
-  parseGenerateImageRequest,
-  parseUpdatePromptLibraryItemInput,
   type GenerateImageResponse,
   type GenerationCreditsResponse,
   type ImageGenerationCatalogResponse,
   type PromptLibraryItem,
   type PromptLibraryListResponse,
+  parseGenerateImageRequest,
+  parseUpdatePromptLibraryItemInput,
   type UpdatePromptLibraryItemInput
 } from '../../shared/generation/index.js';
-import { ValidationError, NotFoundError } from '../errors.js';
-import { getImageGenerationProviderLabel, getImageGenerationModel, listImageGenerationModels } from '../generation/config.js';
+import type { SketchAssetUploadResult } from '../../shared/sketch/assets.js';
+import { readImageDimensions } from '../../shared/sketch/image-dimensions.js';
+import { NotFoundError, ValidationError } from '../errors.js';
+import {
+  getImageGenerationModel,
+  getImageGenerationProviderLabel,
+  listImageGenerationModels
+} from '../generation/config.js';
 import { fetchHuggingFaceCredits } from '../generation/providers/huggingface-credits.js';
 import { getImageGenerationProvider, listImageGenerationProviders } from '../generation/providers/index.js';
 import {
@@ -24,7 +29,6 @@ import {
 } from '../repositories/file-prompt-library-repository.js';
 import { writeSketchAsset } from '../repositories/file-sketch-asset-repository.js';
 import { sketchService } from './sketch-service.js';
-import { readImageDimensions } from '../../shared/sketch/image-dimensions.js';
 
 function formatValidationError(error: ZodError): string {
   return error.issues[0]?.message ?? 'Invalid request.';

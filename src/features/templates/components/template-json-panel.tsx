@@ -1,6 +1,6 @@
-import { useState } from 'react';
 import type { TemplateDocument } from '@shared/templates';
 import { normalizeTemplateDocument } from '@shared/templates';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -35,7 +35,10 @@ export function TemplateJsonPanel({ document, onApply }: TemplateJsonPanelProps)
   return (
     <div className="space-y-2 rounded-lg border border-border/60 bg-muted/10 p-3">
       <div className="flex items-center justify-between gap-2">
-        <Label htmlFor="template-json" className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <Label
+          htmlFor="template-json"
+          className="text-xs font-medium uppercase tracking-wide text-muted-foreground"
+        >
           Agent JSON
         </Label>
         <Button

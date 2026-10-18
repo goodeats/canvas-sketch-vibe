@@ -1,6 +1,6 @@
 import { paletteColorsForRender } from './palette.js';
-import type { FillBasis, SketchParams } from './types.js';
 import type { RandomFn } from './random.js';
+import type { FillBasis, SketchParams } from './types.js';
 
 export interface TriangleColorOptions {
   /** Pre-sampled hex when fillBasis/strokeBasis is `pixel` (from offscreen ImageData). */
@@ -58,13 +58,17 @@ export function resolveTriangleFillColor(
 }
 
 export function isFillBasis(value: unknown): value is FillBasis {
-  return typeof value === 'string' && value in {
-    defined: true,
-    random: true,
-    paletteSelected: true,
-    paletteRandom: true,
-    paletteLoop: true,
-    paletteLoopReverse: true,
-    pixel: true
-  };
+  return (
+    typeof value === 'string' &&
+    value in
+      {
+        defined: true,
+        random: true,
+        paletteSelected: true,
+        paletteRandom: true,
+        paletteLoop: true,
+        paletteLoopReverse: true,
+        pixel: true
+      }
+  );
 }

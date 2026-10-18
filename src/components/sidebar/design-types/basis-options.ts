@@ -1,24 +1,24 @@
 import {
-  fillBases,
-  imageFits,
-  layoutStyles,
-  lineBases,
-  lineFormats,
-  placementModes,
-  rotateBases,
-  sizeBases,
-  sizeFormats,
-  strokeBases,
   type FillBasis,
+  fillBases,
   type ImageFit,
+  imageFits,
   type LayoutStyle,
   type LineBasis,
   type LineFormat,
+  layoutStyles,
+  lineBases,
+  lineFormats,
   type PlacementMode,
+  placementModes,
   type RotateBasis,
+  rotateBases,
   type SizeBasis,
   type SizeFormat,
-  type StrokeBasis
+  type StrokeBasis,
+  sizeBases,
+  sizeFormats,
+  strokeBases
 } from '@shared/sketch';
 import type { SidebarSelectOption, SidebarSelectOptionGroup } from '../fields/sidebar-select-field';
 

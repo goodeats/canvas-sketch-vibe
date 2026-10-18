@@ -1,24 +1,24 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { resolveNextSketchSequence } from '@shared/sketch';
-import { toast } from 'sonner';
-import { Card, CardContent } from '@/components/ui/card';
-import { resolveSketchSceneSummary } from '@features/editor/components/sketch-scene-summary';
 import { SketchEditor } from '@features/editor/components/sketch-editor';
+import { resolveSketchSceneSummary } from '@features/editor/components/sketch-scene-summary';
 import { FocusCanvasView } from '@features/preview/components/focus-canvas-view';
 import { SketchBoardView } from '@features/preview/components/sketch-board-view';
 import { usePreviewMode } from '@features/preview/hooks/use-preview-mode';
-import { WorkspaceModeSelect } from '@/components/layout/workspace-mode-toggle';
 import { SketchSidebar } from '@features/sketches/components/sketch-sidebar';
 import { useSketchActions } from '@features/sketches/hooks/use-sketch-actions';
 import { useSketchDraft } from '@features/sketches/hooks/use-sketch-draft';
 import { useSketchList } from '@features/sketches/hooks/use-sketch-list';
 import type { SketchWorkspaceMode } from '@features/sketches/model/sketch-workspace-mode';
+import { resolveNextSketchSequence } from '@shared/sketch';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
+import { WorkspaceModeSelect } from '@/components/layout/workspace-mode-toggle';
+import { Card, CardContent } from '@/components/ui/card';
 import { ConfirmDeleteDialog } from '@/registry/radix-nova/blocks/sketch-workspace/components/confirm-delete-dialog';
 import { DuplicateSketchDialog } from '@/registry/radix-nova/blocks/sketch-workspace/components/duplicate-sketch-dialog';
 import { RenameSketchDialog } from '@/registry/radix-nova/blocks/sketch-workspace/components/rename-sketch-dialog';
-import { SketchPreviewPanel } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-preview-panel';
 import { SketchInspectorHeader } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-inspector-header';
+import { SketchPreviewPanel } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-preview-panel';
 import { SketchSidebarPanel } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-sidebar-panel';
 import { SketchWorkspaceShell } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-workspace-shell';
 
@@ -31,12 +31,9 @@ export interface SketchWorkspaceProps {
 export function SketchWorkspace({ mode, sketchId }: SketchWorkspaceProps) {
   const navigate = useNavigate();
 
-  const {
-    sketches,
-    selectedSketch,
-    isLoading,
-    error
-  } = useSketchList(mode === 'edit' ? sketchId : undefined);
+  const { sketches, selectedSketch, isLoading, error } = useSketchList(
+    mode === 'edit' ? sketchId : undefined
+  );
 
   useEffect(() => {
     if (mode === 'edit' && !isLoading && sketchId && sketches.length > 0 && !selectedSketch) {
@@ -44,18 +41,9 @@ export function SketchWorkspace({ mode, sketchId }: SketchWorkspaceProps) {
     }
   }, [isLoading, mode, navigate, selectedSketch, sketchId, sketches.length]);
 
-  const nextSketchCount = useMemo(
-    () => resolveNextSketchSequence(sketches),
-    [sketches]
-  );
+  const nextSketchCount = useMemo(() => resolveNextSketchSequence(sketches), [sketches]);
 
-  const {
-    draft,
-    setDraft,
-    previewSketch,
-    resetDraft,
-    startNewSketch
-  } = useSketchDraft({
+  const { draft, setDraft, previewSketch, resetDraft, startNewSketch } = useSketchDraft({
     mode,
     selectedSketch,
     sketchId: mode === 'edit' ? sketchId : undefined,
@@ -87,16 +75,10 @@ export function SketchWorkspace({ mode, sketchId }: SketchWorkspaceProps) {
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [previewMode, setPreviewMode] = usePreviewMode();
 
-  const sceneSummary = useMemo(
-    () => resolveSketchSceneSummary(previewSketch),
-    [previewSketch]
-  );
+  const sceneSummary = useMemo(() => resolveSketchSceneSummary(previewSketch), [previewSketch]);
 
   const duplicateSourceName = selectedSketch?.name ?? draft.name ?? 'Untitled Sketch';
-  const duplicateName = useMemo(
-    () => `${duplicateSourceName} Copy`,
-    [duplicateSourceName]
-  );
+  const duplicateName = useMemo(() => `${duplicateSourceName} Copy`, [duplicateSourceName]);
 
   const handleCreateNew = () => {
     startNewSketch();
@@ -124,7 +106,7 @@ export function SketchWorkspace({ mode, sketchId }: SketchWorkspaceProps) {
         sceneSummary={sceneSummary}
         sketchType={previewSketch.type}
         selectedSketchId={selectedSketch?.id}
-        sidebar={(
+        sidebar={
           <SketchSidebarPanel>
             <div className="flex h-full min-h-0 flex-col gap-5">
               <WorkspaceModeSelect />
@@ -138,14 +120,14 @@ export function SketchWorkspace({ mode, sketchId }: SketchWorkspaceProps) {
               </div>
             </div>
           </SketchSidebarPanel>
-        )}
-        preview={(
+        }
+        preview={
           <SketchPreviewPanel
             sketchDescription={previewSketch.description}
             mode={previewMode}
             onModeChange={setPreviewMode}
             focusView={<FocusCanvasView sketch={previewSketch} />}
-            boardView={(
+            boardView={
               <SketchBoardView
                 sketches={sketches}
                 selectedSketchId={selectedSketch?.id}
@@ -155,10 +137,10 @@ export function SketchWorkspace({ mode, sketchId }: SketchWorkspaceProps) {
                   setPreviewMode('focus');
                 }}
               />
-            )}
+            }
           />
-        )}
-        inspector={(
+        }
+        inspector={
           <div className="space-y-4">
             <SketchInspectorHeader
               sceneSummary={sceneSummary}
@@ -186,7 +168,7 @@ export function SketchWorkspace({ mode, sketchId }: SketchWorkspaceProps) {
               onReset={resetDraft}
             />
           </div>
-        )}
+        }
       />
 
       {selectedSketch ? (

@@ -1,13 +1,13 @@
-import * as THREE from 'three';
+import type { ScriptTriangleSpec, SketchDocument } from '@shared/sketch';
 import { resolvePrimaryPaletteColor, resolveSketchColorForMaterial, sketchTypes } from '@shared/sketch';
-import type { SketchDocument, ScriptTriangleSpec } from '@shared/sketch';
+import * as THREE from 'three';
 import { resolveSketch } from '../model/resolve-sketch';
+import { resolveTriangleSpecs } from './resolve-triangle-specs';
 import {
   createStrokeTriangleGeometry,
   createTriangleGeometryForTemplate,
   resolveTriangleSize
 } from './triangle-generation';
-import { resolveTriangleSpecs } from './resolve-triangle-specs';
 
 type Cleanup = () => void;
 
@@ -51,7 +51,6 @@ function disposeGroupMeshes(group: THREE.Group): void {
         object.material.dispose();
       }
     }
-
   });
 }
 

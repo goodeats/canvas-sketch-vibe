@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
+import { useState } from 'react';
 import { SidebarColorField } from '../fields/sidebar-color-field';
 import { SidebarInheritToggle } from '../fields/sidebar-inherit-toggle';
 import { SidebarNumberField } from '../fields/sidebar-number-field';
@@ -72,7 +72,7 @@ export const PercentFieldWithPopoverSlider: Story = {
       <SidebarPanel
         title="Size"
         bodyLayout="stack"
-        popover={(
+        popover={
           <SidebarPanelPopover title="Size">
             <SidebarPercentSlider
               id="demo-size-min"
@@ -93,7 +93,7 @@ export const PercentFieldWithPopoverSlider: Story = {
               step={0.1}
             />
           </SidebarPanelPopover>
-        )}
+        }
       >
         <SidebarPanelRow className="w-full gap-2">
           <SidebarPercentField

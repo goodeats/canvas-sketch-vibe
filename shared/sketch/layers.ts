@@ -1,14 +1,22 @@
+import { resolveLayerFramePixels } from './frame.js';
 import {
   createDefaultLayerOverrides,
   deriveLayerOverrides,
   stripNonOverriddenParams
 } from './layer-overrides.js';
-import { resolveLayerFramePixels } from './frame.js';
 import { normalizeLayerSourceImagesOnLayer } from './source-images.js';
+import type {
+  LayerOverrides,
+  SketchDesignRowsByGroup,
+  SketchDocument,
+  SketchDraft,
+  SketchLayer,
+  SketchParams,
+  SketchType
+} from './types.js';
 import { mergeSketchParams } from './utils.js';
-import type { LayerOverrides, SketchDocument, SketchDraft, SketchDesignRowsByGroup, SketchLayer, SketchParams, SketchType } from './types.js';
 
-export { resolveLayerParams, deriveLayerOverrides } from './layer-overrides.js';
+export { deriveLayerOverrides, resolveLayerParams } from './layer-overrides.js';
 
 /** Top-level layer fields — always per-layer, not part of params override groups. */
 export const LAYER_SCOPED_FIELDS = [
@@ -78,11 +86,8 @@ export function normalizeSketchLayers(
   const masterParams = mergeSketchParams(type, params);
 
   if (layers && layers.length > 0) {
-    const normalizedLayers = layers.map((layer) =>
-      normalizeSketchLayer(type, masterParams, layer)
-    );
-    const activeLayer =
-      normalizedLayers.find((layer) => layer.id === activeLayerId) ?? normalizedLayers[0];
+    const normalizedLayers = layers.map((layer) => normalizeSketchLayer(type, masterParams, layer));
+    const activeLayer = normalizedLayers.find((layer) => layer.id === activeLayerId) ?? normalizedLayers[0];
 
     return {
       layers: normalizedLayers,
@@ -99,7 +104,9 @@ export function normalizeSketchLayers(
   };
 }
 
-export function resolveVisibleLayers(sketch: Pick<SketchDocument, 'layers' | 'params' | 'type'>): SketchLayer[] {
+export function resolveVisibleLayers(
+  sketch: Pick<SketchDocument, 'layers' | 'params' | 'type'>
+): SketchLayer[] {
   const { layers } = sketch;
 
   if (layers && layers.length > 0) {

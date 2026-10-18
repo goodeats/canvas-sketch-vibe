@@ -10,24 +10,10 @@ export interface SidebarFieldProps {
   children: ReactNode;
 }
 
-export function SidebarField({
-  label,
-  htmlFor,
-  compact = false,
-  className,
-  children
-}: SidebarFieldProps) {
+export function SidebarField({ label, htmlFor, compact = false, className, children }: SidebarFieldProps) {
   return (
-    <div
-      className={cn(
-        compact ? 'flex min-w-0 items-center gap-1.5' : 'grid gap-2',
-        className
-      )}
-    >
-      <Label
-        htmlFor={htmlFor}
-        className={compact ? 'shrink-0 text-xs text-muted-foreground' : undefined}
-      >
+    <div className={cn(compact ? 'flex min-w-0 items-center gap-1.5' : 'grid gap-2', className)}>
+      <Label htmlFor={htmlFor} className={compact ? 'shrink-0 text-xs text-muted-foreground' : undefined}>
         {label}
       </Label>
       {children}

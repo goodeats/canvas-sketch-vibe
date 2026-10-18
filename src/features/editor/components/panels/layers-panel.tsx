@@ -1,5 +1,4 @@
-import { PlusIcon } from 'lucide-react';
-import { Controller, useFormContext } from 'react-hook-form';
+import type { SketchDraft } from '@shared/sketch';
 import {
   applyLayerGroupOverride,
   createDefaultLayerOverrides,
@@ -9,10 +8,11 @@ import {
   reorderSketchLayers,
   seedLayerDesignRowsFromResolved
 } from '@shared/sketch';
-import type { SketchDraft } from '@shared/sketch';
-import { Button } from '@/components/ui/button';
+import { PlusIcon } from 'lucide-react';
+import { Controller, useFormContext } from 'react-hook-form';
 import { DesignVariantFieldGroup, DesignVariantRow } from '@/components/sidebar';
 import { INSPECTOR_ROW_H, inspectorRowInputClass } from '@/components/sidebar/inspector-row-surface';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { InspectorPanel } from './inspector-panel';
 
@@ -111,9 +111,8 @@ export function LayersPanel() {
     }
 
     const nextLayers = currentLayers.filter((layer) => layer.id !== layerId);
-    const nextActiveLayerId = layerId === currentValues.activeLayerId
-      ? nextLayers[0].id
-      : currentValues.activeLayerId;
+    const nextActiveLayerId =
+      layerId === currentValues.activeLayerId ? nextLayers[0].id : currentValues.activeLayerId;
 
     reset(
       {
@@ -171,7 +170,7 @@ export function LayersPanel() {
                 >
                   <DesignVariantFieldGroup
                     className={cn(isActive && 'border-primary/40')}
-                    primary={(
+                    primary={
                       <Controller
                         name={`layers.${index}.name`}
                         control={control}
@@ -189,7 +188,7 @@ export function LayersPanel() {
                           />
                         )}
                       />
-                    )}
+                    }
                   />
                 </DesignVariantRow>
               )}
@@ -197,7 +196,13 @@ export function LayersPanel() {
           );
         })}
 
-        <Button type="button" variant="outline" size="sm" className="mt-0.5 h-7 w-fit text-xs" onClick={addLayer}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="mt-0.5 h-7 w-fit text-xs"
+          onClick={addLayer}
+        >
           <PlusIcon data-icon="inline-start" />
           Add layer
         </Button>

@@ -11,9 +11,6 @@ describe('sketch assets', () => {
   });
 
   it('resolveSketchAssetFilename rejects other sketch ids', () => {
-    assert.equal(
-      resolveSketchAssetFilename('other-sketch/poster.jpg', 'example-image-stack'),
-      null
-    );
+    assert.equal(resolveSketchAssetFilename('other-sketch/poster.jpg', 'example-image-stack'), null);
   });
 });

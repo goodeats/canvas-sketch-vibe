@@ -1,8 +1,8 @@
+import type { SketchDraft } from '@shared/sketch';
+import { buildSketchDraft } from '@shared/sketch';
 import type { Decorator } from '@storybook/react';
 import type { ReactNode } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
-import { buildSketchDraft } from '@shared/sketch';
-import type { SketchDraft } from '@shared/sketch';
 
 function EditorFormProvider({ children }: { children: ReactNode }) {
   const form = useForm<SketchDraft>({

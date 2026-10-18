@@ -1,9 +1,14 @@
+import { buildDraftFromSketch } from '@features/sketches/model/sketch-draft';
+import {
+  formatSketchSourceJson,
+  parseSketchSourceJson,
+  type SketchDocument,
+  type SketchDraft
+} from '@shared/sketch';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFormContext } from 'react-hook-form';
-import { formatSketchSourceJson, parseSketchSourceJson, type SketchDocument, type SketchDraft } from '@shared/sketch';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
-import { buildDraftFromSketch } from '@features/sketches/model/sketch-draft';
 
 const APPLY_DEBOUNCE_MS = 300;
 
@@ -63,8 +68,8 @@ export function SketchJsonFields({ previewSketch }: SketchJsonFieldsProps) {
       <CardHeader>
         <CardTitle>Sketch JSON</CardTitle>
         <CardDescription>
-          Edit the full sketch document. Values are validated and normalized the same way as loading a
-          file from `sketches/`.
+          Edit the full sketch document. Values are validated and normalized the same way as loading a file
+          from `sketches/`.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">

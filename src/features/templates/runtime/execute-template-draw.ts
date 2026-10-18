@@ -1,6 +1,10 @@
 import type { TemplateDocument, TemplateLayerDrawParams, TemplatePathSegment } from '@shared/templates';
 import { applyTemplatePathSteps, traceTemplateStepSegments } from '@shared/templates/execute-path';
-import { getVisibleTemplateLayers, normalizeTemplateDocument, templateLayerDrawParams } from '@shared/templates/layers';
+import {
+  getVisibleTemplateLayers,
+  normalizeTemplateDocument,
+  templateLayerDrawParams
+} from '@shared/templates/layers';
 
 export { getTemplateDrawRadius } from '@shared/templates/draw-radius';
 
@@ -20,14 +24,7 @@ function strokeTemplateSegment(
 
   if (segment.kind === 'bezier') {
     ctx.moveTo(segment.from.x, segment.from.y);
-    ctx.bezierCurveTo(
-      segment.cp1.x,
-      segment.cp1.y,
-      segment.cp2.x,
-      segment.cp2.y,
-      segment.to.x,
-      segment.to.y
-    );
+    ctx.bezierCurveTo(segment.cp1.x, segment.cp1.y, segment.cp2.x, segment.cp2.y, segment.to.x, segment.to.y);
   } else {
     ctx.moveTo(segment.from.x, segment.from.y);
     ctx.lineTo(segment.to.x, segment.to.y);

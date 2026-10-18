@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { getDefaultSketchParams } from './defaults.js';
 import { createDefaultLayerOverrides, resolveLayerParams } from './layer-overrides.js';
-import { createSketchLayer, normalizeSketchLayers, reorderSketchLayers, resolveLayerPlacementFrame, resolveVisibleLayers } from './layers.js';
+import {
+  createSketchLayer,
+  normalizeSketchLayers,
+  reorderSketchLayers,
+  resolveLayerPlacementFrame,
+  resolveVisibleLayers
+} from './layers.js';
 import { paletteFromColors } from './palette.js';
 import { parsePersistedSketchDocument } from './schemas.js';
 
@@ -56,7 +62,10 @@ test('resolveVisibleLayers preserves layer order for compositing', () => {
     layers: [layer1, layer2]
   });
 
-  assert.deepEqual(visible.map((layer) => layer.name), ['Back', 'Front']);
+  assert.deepEqual(
+    visible.map((layer) => layer.name),
+    ['Back', 'Front']
+  );
 });
 
 test('reorderSketchLayers swaps adjacent layers', () => {
@@ -67,10 +76,16 @@ test('reorderSketchLayers swaps adjacent layers', () => {
   ];
 
   const movedDown = reorderSketchLayers(layers, 0, 'down');
-  assert.deepEqual(movedDown.map((layer) => layer.name), ['Layer 2', 'Layer 1', 'Layer 3']);
+  assert.deepEqual(
+    movedDown.map((layer) => layer.name),
+    ['Layer 2', 'Layer 1', 'Layer 3']
+  );
 
   const movedUp = reorderSketchLayers(movedDown, 2, 'up');
-  assert.deepEqual(movedUp.map((layer) => layer.name), ['Layer 2', 'Layer 3', 'Layer 1']);
+  assert.deepEqual(
+    movedUp.map((layer) => layer.name),
+    ['Layer 2', 'Layer 3', 'Layer 1']
+  );
 });
 
 test('parsePersistedSketchDocument round-trips multi-layer sketches', () => {
@@ -113,8 +128,14 @@ test('parsePersistedSketchDocument merges stroke and line defaults into saved la
       triangleCount: 12
     }
   });
-  const { strokeBasis: _strokeBasis, strokeColor: _strokeColor, lineWidth: _lineWidth, lineFormat: _lineFormat, lineBasis: _lineBasis, ...legacyLayerParams } =
-    layer.params;
+  const {
+    strokeBasis: _strokeBasis,
+    strokeColor: _strokeColor,
+    lineWidth: _lineWidth,
+    lineFormat: _lineFormat,
+    lineBasis: _lineBasis,
+    ...legacyLayerParams
+  } = layer.params;
 
   const parsed = parsePersistedSketchDocument({
     id: 'legacy-layers',
@@ -128,14 +149,8 @@ test('parsePersistedSketchDocument merges stroke and line defaults into saved la
   assert.equal(parsed.layers?.[0]?.params.strokeBasis, undefined);
   assert.equal(parsed.layers?.[0]?.overrides?.layout, true);
   assert.equal(parsed.layers?.[0]?.overrides?.stroke, true);
-  assert.equal(
-    resolveLayerParams('triangleField', parsed.params, parsed.layers![0]).strokeBasis,
-    'defined'
-  );
-  assert.equal(
-    resolveLayerParams('triangleField', parsed.params, parsed.layers![0]).lineWidth,
-    0
-  );
+  assert.equal(resolveLayerParams('triangleField', parsed.params, parsed.layers![0]).strokeBasis, 'defined');
+  assert.equal(resolveLayerParams('triangleField', parsed.params, parsed.layers![0]).lineWidth, 0);
   assert.equal(parsed.layers?.[0]?.params.triangleCount, 12);
 });
 

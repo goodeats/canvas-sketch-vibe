@@ -1,7 +1,9 @@
-import type { LayerSourceImage, SketchLayer, SketchSourceImage } from './types.js';
 import { formatSketchImageBytes } from './sketch-asset-filename.js';
+import type { LayerSourceImage, SketchLayer, SketchSourceImage } from './types.js';
 
-export function layerSourceImageDisplayName(entry: Pick<LayerSourceImage, 'originalFileName' | 'path'>): string {
+export function layerSourceImageDisplayName(
+  entry: Pick<LayerSourceImage, 'originalFileName' | 'path'>
+): string {
   const original = entry.originalFileName?.trim();
   if (original) {
     return original;
@@ -70,7 +72,10 @@ export function normalizeLayerSourceImageEntry(value: unknown, index: number): L
       typeof record.originalBytes === 'number' && Number.isFinite(record.originalBytes)
         ? record.originalBytes
         : undefined,
-    sizeBytes: typeof record.sizeBytes === 'number' && Number.isFinite(record.sizeBytes) ? record.sizeBytes : undefined,
+    sizeBytes:
+      typeof record.sizeBytes === 'number' && Number.isFinite(record.sizeBytes)
+        ? record.sizeBytes
+        : undefined,
     compressed: typeof record.compressed === 'boolean' ? record.compressed : undefined,
     uploadedAt: typeof record.uploadedAt === 'string' ? record.uploadedAt : undefined,
     visible: record.visible !== false,
@@ -83,7 +88,9 @@ export function resolveLayerSourceImages(
   layer: Pick<SketchLayer, 'sourceImage' | 'sourceImages'>
 ): LayerSourceImage[] {
   if (layer.sourceImages && layer.sourceImages.length > 0) {
-    return layer.sourceImages.map((entry, index) => normalizeLayerSourceImageEntry(entry, index)).filter(Boolean) as LayerSourceImage[];
+    return layer.sourceImages
+      .map((entry, index) => normalizeLayerSourceImageEntry(entry, index))
+      .filter(Boolean) as LayerSourceImage[];
   }
 
   if (layer.sourceImage?.path) {
@@ -101,7 +108,9 @@ export function layerHasSourceImages(layer: Pick<SketchLayer, 'sourceImage' | 's
   return resolveLayerSourceImages(layer).some((entry) => entry.path);
 }
 
-export function layerHasVisibleSourceImages(layer: Pick<SketchLayer, 'sourceImage' | 'sourceImages'>): boolean {
+export function layerHasVisibleSourceImages(
+  layer: Pick<SketchLayer, 'sourceImage' | 'sourceImages'>
+): boolean {
   return visibleLayerSourceImages(resolveLayerSourceImages(layer)).length > 0;
 }
 
@@ -139,7 +148,10 @@ export function updateLayerSourceImage(
   return images.map((entry) => (entry.id === id ? { ...entry, ...patch } : entry));
 }
 
-export function addLayerSourceImage(images: LayerSourceImage[], upload: SketchSourceImage): LayerSourceImage[] {
+export function addLayerSourceImage(
+  images: LayerSourceImage[],
+  upload: SketchSourceImage
+): LayerSourceImage[] {
   return [...images, createLayerSourceImageFromUpload(upload)];
 }
 

@@ -7,12 +7,7 @@ export function isSizeFormat(value: unknown): value is SizeFormat {
 }
 
 export function isSizeBasis(value: unknown): value is SizeBasis {
-  return (
-    value === 'canvasWidth' ||
-    value === 'canvasHeight' ||
-    value === 'width' ||
-    value === 'height'
-  );
+  return value === 'canvasWidth' || value === 'canvasHeight' || value === 'width' || value === 'height';
 }
 
 /** Resolve the basis edge length used for percent → pixel conversion. */

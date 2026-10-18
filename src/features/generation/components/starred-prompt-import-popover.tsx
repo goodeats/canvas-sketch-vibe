@@ -1,19 +1,12 @@
-import { StarIcon } from 'lucide-react';
-import { toast } from 'sonner';
-import {
-  addLayerSourceImage,
-  type LayerSourceImage
-} from '@shared/sketch';
-import { promptLibraryAssetUrl } from '@shared/generation';
-import { Button } from '@/components/ui/button';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger
-} from '@/components/ui/popover';
 import { importPromptLibraryItemToSketch } from '@features/generation/api/generation-client';
 import { usePromptLibrary } from '@features/generation/hooks/use-generation';
 import { buildLayerSourceImageUpload } from '@features/sketches/lib/prepare-sketch-image-upload';
+import { promptLibraryAssetUrl } from '@shared/generation';
+import { addLayerSourceImage, type LayerSourceImage } from '@shared/sketch';
+import { StarIcon } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 interface StarredPromptImportPopoverProps {
   sketchId: string | undefined;

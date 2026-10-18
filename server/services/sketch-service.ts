@@ -1,17 +1,14 @@
+import type { SketchDocument, SketchListItem } from '../../shared/sketch.js';
 import {
   buildDefaultScript,
   mergeExportSettings,
   mergeSketchParams,
+  normalizeSketchId,
   normalizeSketchLayers,
   parseCreateSketchInput,
   parseDuplicateSketchInput,
   parseRenameSketchInput,
-  parseUpdateSketchInput,
-  normalizeSketchId
-} from '../../shared/sketch.js';
-import type {
-  SketchDocument,
-  SketchListItem
+  parseUpdateSketchInput
 } from '../../shared/sketch.js';
 import { NotFoundError, ValidationError } from '../errors.js';
 import { fileSketchRepository } from '../repositories/file-sketch-repository.js';
@@ -19,9 +16,7 @@ import { fileSketchRepository } from '../repositories/file-sketch-repository.js'
 async function getUniqueSketchId(name: string, excludeId?: string): Promise<string> {
   const baseId = normalizeSketchId(name) || 'untitled-sketch';
   const existing = new Set(
-    (await fileSketchRepository.listSketches())
-      .map((sketch) => sketch.id)
-      .filter((id) => id !== excludeId)
+    (await fileSketchRepository.listSketches()).map((sketch) => sketch.id).filter((id) => id !== excludeId)
   );
 
   if (!existing.has(baseId)) {
@@ -66,9 +61,10 @@ export const sketchService = {
       description: input.description.trim(),
       type: input.type,
       editorMode: input.editorMode ?? 'form',
-      script: typeof input.script === 'string' && input.script.trim()
-        ? input.script
-        : buildDefaultScript(input.type),
+      script:
+        typeof input.script === 'string' && input.script.trim()
+          ? input.script
+          : buildDefaultScript(input.type),
       createdAt: now,
       updatedAt: now,
       params: normalized.params,
@@ -96,12 +92,7 @@ export const sketchService = {
     const name = input.name.trim();
 
     const params = mergeSketchParams(input.type, input.params);
-    const normalized = normalizeSketchLayers(
-      input.type,
-      params,
-      input.layers,
-      input.activeLayerId
-    );
+    const normalized = normalizeSketchLayers(input.type, params, input.layers, input.activeLayerId);
 
     const nextSketch: SketchDocument = {
       ...existing,

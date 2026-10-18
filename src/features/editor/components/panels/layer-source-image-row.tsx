@@ -1,4 +1,4 @@
-import { sketchAssetUrl, layerSourceImageDisplayName, type LayerSourceImage } from '@shared/sketch';
+import { type LayerSourceImage, layerSourceImageDisplayName, sketchAssetUrl } from '@shared/sketch';
 import {
   DesignRowPopover,
   DesignVariantFieldGroup,
@@ -78,13 +78,8 @@ export function LayerSourceImageRow({
       reserveSettingsSlot
     >
       <DesignVariantFieldGroup
-        primary={(
-          <div
-            className={cn(
-              'flex min-w-0 flex-1 items-center gap-2 px-2',
-              !entry.visible && 'opacity-50'
-            )}
-          >
+        primary={
+          <div className={cn('flex min-w-0 flex-1 items-center gap-2 px-2', !entry.visible && 'opacity-50')}>
             <img
               src={previewUrl}
               alt=""
@@ -101,7 +96,7 @@ export function LayerSourceImageRow({
               </p>
             </div>
           </div>
-        )}
+        }
       />
     </DesignVariantRow>
   );

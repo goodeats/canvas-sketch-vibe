@@ -1,5 +1,18 @@
+import type {
+  compassDirections,
+  fillBases,
+  imageFits,
+  layoutStyles,
+  lineBases,
+  lineFormats,
+  placementModes,
+  rotateBases,
+  sizeBases,
+  sizeFormats,
+  sketchTypes,
+  strokeBases
+} from './constants.js';
 import type { SketchExportSettings } from './export.js';
-import type { compassDirections, fillBases, imageFits, layoutStyles, lineBases, lineFormats, placementModes, rotateBases, sizeBases, sizeFormats, sketchTypes, strokeBases } from './constants.js';
 
 export type { SketchExportSettings } from './export.js';
 
@@ -51,14 +64,7 @@ export type SketchType = keyof typeof sketchTypes;
 export type SketchEditorMode = 'form' | 'script' | 'json';
 export type SketchCategory = 'example' | 'user';
 
-export type LayerParamGroup =
-  | 'layout'
-  | 'palette'
-  | 'size'
-  | 'fill'
-  | 'stroke'
-  | 'line'
-  | 'rotate';
+export type LayerParamGroup = 'layout' | 'palette' | 'size' | 'fill' | 'stroke' | 'line' | 'rotate';
 
 export type LayerOverrides = Record<LayerParamGroup, boolean>;
 

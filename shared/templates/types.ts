@@ -1,13 +1,7 @@
 /** Shape kinds for the template generator. More shapes (hexagon, etc.) will extend this union. */
 export type TemplateShapeKind = 'triangle';
 
-export type TemplateDrawCommandType =
-  | 'lineTo'
-  | 'rotate'
-  | 'closePath'
-  | 'moveTo'
-  | 'lineToAbs'
-  | 'bezierTo';
+export type TemplateDrawCommandType = 'lineTo' | 'rotate' | 'closePath' | 'moveTo' | 'lineToAbs' | 'bezierTo';
 
 export interface TemplateDrawStep {
   id: string;
@@ -78,10 +72,7 @@ export interface TemplateDocument {
 /** @deprecated Legacy single-shape JSON — migrated via normalizeTemplateDocument. */
 export interface LegacyTemplateDocument extends TemplateLayerShape {}
 
-export type TemplateLayerDrawParams = Pick<
-  TemplateLayer,
-  'size' | 'inset' | 'rotationDeg' | 'steps'
->;
+export type TemplateLayerDrawParams = Pick<TemplateLayer, 'size' | 'inset' | 'rotationDeg' | 'steps'>;
 
 export interface TemplateExample {
   id: string;

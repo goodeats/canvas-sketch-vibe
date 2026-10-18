@@ -1,10 +1,9 @@
-import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { SidebarField } from './sidebar-field';
 
-const COMPACT_INPUT_CLASS =
-  'h-8 min-w-[4.5rem] w-[5.5rem] max-w-full tabular-nums';
+const COMPACT_INPUT_CLASS = 'h-8 min-w-[4.5rem] w-[5.5rem] max-w-full tabular-nums';
 
 export function clampPercent(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) {

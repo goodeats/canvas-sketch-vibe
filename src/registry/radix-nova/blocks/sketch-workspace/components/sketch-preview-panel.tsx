@@ -1,7 +1,7 @@
+import type { PreviewMode } from '@features/preview/hooks/use-preview-mode';
 import type { ReactNode } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
-import type { PreviewMode } from '@features/preview/hooks/use-preview-mode';
 import { SketchPreviewModeTabs } from './sketch-preview-mode-tabs';
 
 interface SketchPreviewPanelProps {
@@ -33,11 +33,7 @@ export function SketchPreviewPanel({
           <p className="min-w-0 truncate text-xs text-muted-foreground" title={description}>
             {description}
           </p>
-          <SketchPreviewModeTabs
-            previewMode={mode}
-            onPreviewModeChange={onModeChange}
-            touchFriendly
-          />
+          <SketchPreviewModeTabs previewMode={mode} onPreviewModeChange={onModeChange} touchFriendly />
         </div>
         <CardContent className="flex min-h-0 flex-1 flex-col gap-3 pt-3">
           <TabsContent

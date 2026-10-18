@@ -1,7 +1,6 @@
-import type { FieldPath } from 'react-hook-form';
 import type { LayerParamGroup, SketchDraft } from '@shared/sketch';
 import { LAYER_PARAM_GROUPS } from '@shared/sketch';
-import type { UseFormGetValues, UseFormSetValue } from 'react-hook-form';
+import type { FieldPath, UseFormGetValues, UseFormSetValue } from 'react-hook-form';
 import { ensureLayerGroupOverride } from './use-layer-group-params-prefix';
 
 const LAYER_DESIGN_ROW_PATH_RE = /^layers\.(\d+)\.designRows\.(\w+)\.\d+\.params/;
