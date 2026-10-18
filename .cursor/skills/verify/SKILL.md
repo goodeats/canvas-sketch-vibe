@@ -65,6 +65,7 @@ Record new checks in the table below.
 | Tests use Vitest, never `node:test` (one runner repo-wide) | `check:structure` |
 | Formatting and lint rules (Biome, `biome.json`) | `lint` |
 | Guide images match the engine version; recipes parse; article shows every image | `packages/triangle-core/test/guides.test.ts` |
+| Glossary defines every recipe design, basis/enum value, CLI command, and MCP tool | `packages/triangle-core/test/glossary.test.ts` |
 | Same recipe + seed → same output; old recipes keep rendering | `packages/triangle-core/test/fixtures.test.ts` goldens |
 | `/new` default sketch golden stays in sync | `default-new-sketch.test.ts` |
 | Old recipes keep loading | Fixture test (planned, `versioning` skill) |

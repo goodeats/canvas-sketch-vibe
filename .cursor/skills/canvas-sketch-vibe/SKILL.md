@@ -16,6 +16,7 @@ Local React + TypeScript app for browsing, editing, and previewing generative ar
 Run at the start of a session (especially after weeks away):
 
 ```
+- [ ] Read docs/glossary.md (one-minute version; which app am I in?)
 - [ ] npm install (if deps may have changed)
 - [ ] npm run typecheck
 - [ ] npm run dev — confirm Vite + Express both start
