@@ -307,7 +307,7 @@ a {
 
 .code-editor {
   min-height: 24rem;
-  font-family: "SFMono-Regular", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: "SFMono-Regular", ui-monospace, Menlo, monospace;
   font-size: 0.9rem;
   line-height: 1.45;
 }

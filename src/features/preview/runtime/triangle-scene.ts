@@ -46,7 +46,7 @@ function disposeGroupMeshes(group: THREE.Group): void {
     if (object instanceof THREE.Mesh) {
       object.geometry.dispose();
       if (Array.isArray(object.material)) {
-        object.material.forEach((material: THREE.Material) => material.dispose());
+        for (const material of object.material) material.dispose();
       } else {
         object.material.dispose();
       }

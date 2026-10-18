@@ -64,9 +64,18 @@ program
         const base = join(outDir, `${name}-${seed}`);
         const written: Record<string, string> = {};
 
-        if (options.format !== 'png') writeFileSync((written.svg = `${base}.svg`), svg);
-        if (options.format !== 'svg') writeFileSync((written.png = `${base}.png`), renderPng(svg, { width: options.width }));
-        if (options.scene) writeFileSync((written.scene = `${base}.scene.json`), JSON.stringify(scene));
+        if (options.format !== 'png') {
+          written.svg = `${base}.svg`;
+          writeFileSync(written.svg, svg);
+        }
+        if (options.format !== 'svg') {
+          written.png = `${base}.png`;
+          writeFileSync(written.png, renderPng(svg, { width: options.width }));
+        }
+        if (options.scene) {
+          written.scene = `${base}.scene.json`;
+          writeFileSync(written.scene, JSON.stringify(scene));
+        }
 
         console.log(JSON.stringify({ seed, items: scene.items.length, engineVersion: scene.engineVersion, ...written }));
       }

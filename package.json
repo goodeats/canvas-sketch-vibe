@@ -18,11 +18,13 @@
     "triangle": "tsx packages/triangle-core/src/cli.ts",
     "check:structure": "node scripts/check-structure.mjs",
     "stack:report": "node scripts/stack-report.mjs",
-    "verify": "npm run check:structure && npm run typecheck && npm run test:unit && npm run test:core",
+    "verify": "npm run check:structure && npm run lint && npm run typecheck && npm run test:unit && npm run test:core",
     "sync:default-new-sketch": "tsx scripts/sync-default-new-sketch.ts",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
-    "postinstall": "node scripts/patch-radix-ui-exports.mjs"
+    "postinstall": "node scripts/patch-radix-ui-exports.mjs",
+    "lint": "biome ci .",
+    "lint:fix": "biome check --write ."
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.2.8",
@@ -61,6 +63,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.5.15",
     "@chromatic-com/storybook": "^5.5.1",
     "@playwright/test": "^1.59.1",
     "@storybook/addon-a11y": "^10.6.2",
