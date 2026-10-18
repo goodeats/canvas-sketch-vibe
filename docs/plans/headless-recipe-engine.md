@@ -188,7 +188,7 @@ Follow `.cursor/rules/file-naming.mdc` (kebab-case) and run `npm run typecheck`.
 
 ## Open questions
 
-Technical questions are tracked in [`docs/tech-decisions.md`](../tech-decisions.md). Resolved 2026-10-17: package location (T-01), SQLite driver (T-10), DB file (T-13), seeds and PRNG (T-04, T-05), units (T-12). Still open there: S-01–S-05, X-01–X-02.
+Technical questions are tracked in [`docs/tech-decisions.md`](../tech-decisions.md). Resolved 2026-10-17: package location (T-01), SQLite driver (T-10), DB file (T-13), seeds and PRNG (T-04, T-05), units (T-12). Accepted by the owner: storage via Drizzle (T-16), Vitest-only tests, Node 24, Biome, TS 7 (T-17–T-20). Still open there: S-06 (Cloud Agent Node 24), X-01–X-02.
 
 ## Decision log
 

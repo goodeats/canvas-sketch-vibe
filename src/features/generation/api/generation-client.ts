@@ -1,3 +1,4 @@
+import { requestJson } from '@features/sketches/api/http';
 import type {
   GenerateImageRequest,
   GenerateImageResponse,
@@ -8,7 +9,6 @@ import type {
   UpdatePromptLibraryItemInput
 } from '@shared/generation';
 import type { SketchAssetUploadResult } from '@shared/sketch';
-import { requestJson } from '@features/sketches/api/http';
 
 const JSON_HEADERS = {
   'Content-Type': 'application/json'
@@ -68,10 +68,7 @@ export function generatedImageToBlobUrl(image: GenerateImageResponse['image']): 
   return URL.createObjectURL(blob);
 }
 
-export function buildGeneratedImageFilename(
-  meta: GenerateImageResponse['meta'],
-  mimeType: string
-): string {
+export function buildGeneratedImageFilename(meta: GenerateImageResponse['meta'], mimeType: string): string {
   const extension = mimeType === 'image/jpeg' ? 'jpg' : mimeType === 'image/webp' ? 'webp' : 'png';
   const slug = meta.prompt
     .toLowerCase()

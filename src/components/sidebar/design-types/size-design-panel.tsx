@@ -1,11 +1,11 @@
-import type { ReactNode } from 'react';
 import type { SizeBasis, SizeFormat } from '@shared/sketch';
 import { visibleSizeFields } from '@shared/sketch';
+import type { ReactNode } from 'react';
 import { SidebarNumberField } from '../fields/sidebar-number-field';
 import { SidebarPercentField, SidebarPercentSlider } from '../fields/sidebar-percent-field';
 import { SidebarPanelRow } from '../shell/sidebar-panel-body';
-import { FormatBasisDesignPanel } from './format-basis-design-panel';
 import { SIZE_BASIS_OPTIONS, SIZE_FORMAT_OPTIONS } from './basis-options';
+import { FormatBasisDesignPanel } from './format-basis-design-panel';
 
 export interface SizeDesignPanelProps {
   sizeFormat: SizeFormat;
@@ -46,7 +46,7 @@ export function SizeDesignPanel({
       onBasisChange={onSizeBasisChange}
       basisOptions={SIZE_BASIS_OPTIONS}
       inheritToggle={inheritToggle}
-      popoverExtra={(
+      popoverExtra={
         <>
           {isPercent ? (
             <>
@@ -78,7 +78,7 @@ export function SizeDesignPanel({
             inputProps={{ type: 'number', step: '0.01', min: 0.1 }}
           />
         </>
-      )}
+      }
       inline={
         isPercent ? (
           <SidebarPanelRow className="w-full gap-2">

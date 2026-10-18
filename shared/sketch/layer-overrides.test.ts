@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { getDefaultSketchParams } from './defaults.js';
 import {
   createDefaultLayerOverrides,
@@ -7,9 +7,9 @@ import {
   resolveLayerParams,
   seedLayerGroupFromSketch
 } from './layer-overrides.js';
+import { createSketchLayer } from './layers.js';
 import { paletteFromColors } from './palette.js';
 import { mergeSketchParams } from './utils.js';
-import { createSketchLayer } from './layers.js';
 
 test('resolveLayerParams uses sketch defaults when layer inherits all groups', () => {
   const sketchParams = getDefaultSketchParams('triangleField');

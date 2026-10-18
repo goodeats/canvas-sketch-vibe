@@ -1,6 +1,11 @@
-import type { CSSProperties } from 'react';
+import {
+  resolvePrimaryPaletteColor,
+  type SketchListItem,
+  sketchColorToCss,
+  visiblePaletteColors
+} from '@shared/sketch';
 import { EyeIcon } from 'lucide-react';
-import { resolvePrimaryPaletteColor, sketchColorToCss, visiblePaletteColors, type SketchListItem } from '@shared/sketch';
+import type { CSSProperties } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
@@ -20,12 +25,7 @@ function buildThumbnailStyle(sketch: SketchListItem): CSSProperties {
   };
 }
 
-export function SketchBoardTile({
-  sketch,
-  isSelected,
-  onSelect,
-  onOpenInFocus
-}: SketchBoardTileProps) {
+export function SketchBoardTile({ sketch, isSelected, onSelect, onOpenInFocus }: SketchBoardTileProps) {
   const palette = visiblePaletteColors(sketch.params.palette).slice(0, 5);
 
   return (

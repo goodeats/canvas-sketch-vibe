@@ -1,5 +1,5 @@
-import type { TemplateDrawStep } from './types.js';
 import { offsetFromEdge, type PathPoint } from './path-point.js';
+import type { TemplateDrawStep } from './types.js';
 
 /** Inner/outer radius ratio for a regular n-point star (circumcircle walk). */
 export function starInnerFactor(points: number): number {
@@ -151,20 +151,8 @@ export function buildShieldDrawSteps(): TemplateDrawStep[] {
 
   pushMoveTo(steps, 'sh-move-bl', { x: -0.58, y: 0.48 });
   pushLineToAbs(steps, 'sh-line-br', { x: 0.58, y: 0.48 });
-  pushBezierTo(
-    steps,
-    'sh-curve-right',
-    { x: 0.58, y: -0.15 },
-    { x: 0.28, y: -0.92 },
-    { x: 0, y: -1.05 }
-  );
-  pushBezierTo(
-    steps,
-    'sh-curve-left',
-    { x: -0.28, y: -0.92 },
-    { x: -0.58, y: -0.15 },
-    { x: -0.58, y: 0.48 }
-  );
+  pushBezierTo(steps, 'sh-curve-right', { x: 0.58, y: -0.15 }, { x: 0.28, y: -0.92 }, { x: 0, y: -1.05 });
+  pushBezierTo(steps, 'sh-curve-left', { x: -0.28, y: -0.92 }, { x: -0.58, y: -0.15 }, { x: -0.58, y: 0.48 });
   steps.push({ id: 'sh-close', type: 'closePath', visible: true });
   return steps;
 }
@@ -301,14 +289,7 @@ export function buildDiamondTopSemicircleSteps(side = Math.SQRT2): TemplateDrawS
   const steps: TemplateDrawStep[] = [];
 
   pushMoveTo(steps, 'top-arc-move-left', { x: -h, y: 0 });
-  appendSemicircleArc(
-    steps,
-    'top-arc',
-    { x: -h, y: 0 },
-    { x: h, y: 0 },
-    0,
-    -1
-  );
+  appendSemicircleArc(steps, 'top-arc', { x: -h, y: 0 }, { x: h, y: 0 }, 0, -1);
   return steps;
 }
 

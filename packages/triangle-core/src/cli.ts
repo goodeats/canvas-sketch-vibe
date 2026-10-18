@@ -1,7 +1,15 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { Command, InvalidArgumentError, Option } from 'commander';
-import { generate, newSeed, parseRecipe, RecipeError, renderSvg, ENGINE_VERSION, type Recipe } from './index.js';
+import {
+  ENGINE_VERSION,
+  generate,
+  newSeed,
+  parseRecipe,
+  type Recipe,
+  RecipeError,
+  renderSvg
+} from './index.js';
 import { renderPng } from './render/render-png.js';
 
 function readRecipe(file: string): Recipe {
@@ -41,13 +49,22 @@ program
   .option('-s, --seed <seed>', 'seed to reproduce a roll (default: random)')
   .option('-n, --count <n>', 'number of rolls with fresh seeds', positiveInt, 1)
   .option('-o, --out <dir>', 'output directory', 'rolls')
-  .addOption(new Option('-f, --format <format>', 'files to write').choices(['svg', 'png', 'both']).default('both'))
+  .addOption(
+    new Option('-f, --format <format>', 'files to write').choices(['svg', 'png', 'both']).default('both')
+  )
   .option('-w, --width <px>', 'PNG width in pixels (default: canvas width)', positiveInt)
   .option('--scene', 'also write the scene JSON')
   .action(
     (
       file: string,
-      options: { seed?: string; count: number; out: string; format: 'svg' | 'png' | 'both'; width?: number; scene?: boolean },
+      options: {
+        seed?: string;
+        count: number;
+        out: string;
+        format: 'svg' | 'png' | 'both';
+        width?: number;
+        scene?: boolean;
+      }
     ) => {
       if (options.seed !== undefined && options.count > 1) {
         throw new InvalidArgumentError('--seed reproduces one roll; drop --count or --seed');
@@ -64,18 +81,31 @@ program
         const base = join(outDir, `${name}-${seed}`);
         const written: Record<string, string> = {};
 
-        if (options.format !== 'png') writeFileSync((written.svg = `${base}.svg`), svg);
-        if (options.format !== 'svg') writeFileSync((written.png = `${base}.png`), renderPng(svg, { width: options.width }));
-        if (options.scene) writeFileSync((written.scene = `${base}.scene.json`), JSON.stringify(scene));
+        if (options.format !== 'png') {
+          written.svg = `${base}.svg`;
+          writeFileSync(written.svg, svg);
+        }
+        if (options.format !== 'svg') {
+          written.png = `${base}.png`;
+          writeFileSync(written.png, renderPng(svg, { width: options.width }));
+        }
+        if (options.scene) {
+          written.scene = `${base}.scene.json`;
+          writeFileSync(written.scene, JSON.stringify(scene));
+        }
 
-        console.log(JSON.stringify({ seed, items: scene.items.length, engineVersion: scene.engineVersion, ...written }));
+        console.log(
+          JSON.stringify({ seed, items: scene.items.length, engineVersion: scene.engineVersion, ...written })
+        );
       }
-    },
+    }
   );
 
 try {
   await program.parseAsync();
 } catch (error) {
-  console.error(error instanceof RecipeError ? `invalid recipe:\n${error.message}` : (error as Error).message);
+  console.error(
+    error instanceof RecipeError ? `invalid recipe:\n${error.message}` : (error as Error).message
+  );
   process.exitCode = 1;
 }

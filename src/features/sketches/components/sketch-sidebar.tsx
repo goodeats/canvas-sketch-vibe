@@ -1,6 +1,6 @@
-import { useMemo, type ReactNode } from 'react';
 import type { SketchListItem } from '@shared/sketch';
 import { isExampleSketch, sortSketchesByUpdatedAt } from '@shared/sketch';
+import { type ReactNode, useMemo } from 'react';
 import { TabbedSidebar, TabbedSidebarPanel } from '@/components/layout/tabbed-sidebar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -44,23 +44,14 @@ function SketchList({
     <TooltipProvider delayDuration={500}>
       <SidebarMenu>
         {sketches.map((sketch) => (
-          <SketchSidebarItem
-            key={sketch.id}
-            sketch={sketch}
-            isActive={sketch.id === selectedSketchId}
-          />
+          <SketchSidebarItem key={sketch.id} sketch={sketch} isActive={sketch.id === selectedSketchId} />
         ))}
       </SidebarMenu>
     </TooltipProvider>
   );
 }
 
-export function SketchSidebar({
-  sketches,
-  selectedSketchId,
-  isLoading,
-  onCreateNew
-}: SketchSidebarProps) {
+export function SketchSidebar({ sketches, selectedSketchId, isLoading, onCreateNew }: SketchSidebarProps) {
   const { starterSketches, userSketches } = useMemo(() => {
     const starter: SketchListItem[] = [];
     const user: SketchListItem[] = [];

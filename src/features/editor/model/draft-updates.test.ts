@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 import {
   buildSketchDraft,
   buildSketchTypeState,
@@ -7,6 +6,7 @@ import {
   getDefaultSketchParams,
   resolveLayerParams
 } from '@shared/sketch';
+import { test } from 'vitest';
 import { updateType } from './draft-updates.js';
 
 test('buildSketchTypeState seeds designRows from type defaults', () => {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 import { buildSketchDraft, createDesignRow, resolveLayerParams } from '@shared/sketch';
 import { applyLayerGroupOverride } from '@shared/sketch/layer-overrides.js';
+import { test } from 'vitest';
 import { ensureLayerGroupOverride } from './use-layer-group-params-prefix.js';
 
 test('multi-layer layout edits use per-layer design rows after ensure override', () => {
@@ -10,7 +10,7 @@ test('multi-layer layout edits use per-layer design rows after ensure override',
   const layer2DesignRows = {
     layout: [createDesignRow({ triangleCount: 2200 }, true)]
   };
-  let layer2 = {
+  const layer2 = {
     ...layer2Base,
     id: 'layer-2',
     name: 'Layer 2',

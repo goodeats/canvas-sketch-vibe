@@ -1,11 +1,11 @@
-import type { ReactNode } from 'react';
 import type { LineBasis, LineFormat } from '@shared/sketch';
 import { visibleLineFields } from '@shared/sketch';
+import type { ReactNode } from 'react';
 import { SidebarNumberField } from '../fields/sidebar-number-field';
 import { SidebarPercentField, SidebarPercentSlider } from '../fields/sidebar-percent-field';
 import { SidebarPanelRow } from '../shell/sidebar-panel-body';
-import { FormatBasisDesignPanel } from './format-basis-design-panel';
 import { LINE_BASIS_OPTIONS, LINE_FORMAT_OPTIONS } from './basis-options';
+import { FormatBasisDesignPanel } from './format-basis-design-panel';
 
 export interface LineDesignPanelProps {
   lineFormat: LineFormat;
@@ -38,7 +38,7 @@ export function LineDesignPanel({
       onBasisChange={onLineBasisChange}
       basisOptions={LINE_BASIS_OPTIONS}
       inheritToggle={inheritToggle}
-      popoverExtra={(
+      popoverExtra={
         <>
           {isPercent ? (
             <SidebarPercentSlider
@@ -55,7 +55,7 @@ export function LineDesignPanel({
             Set width to 0 to hide outlines. Width is a percent of the chosen basis length.
           </p>
         </>
-      )}
+      }
       inline={
         isPercent ? (
           <SidebarPanelRow className="w-full">

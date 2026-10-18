@@ -1,3 +1,7 @@
+import {
+  type EditorActionRenderContext,
+  resolveEditorMenuItems
+} from '@features/editor/components/editor-action-registry';
 import { ChevronDownIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -7,10 +11,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
-import {
-  resolveEditorMenuItems,
-  type EditorActionRenderContext
-} from '@features/editor/components/editor-action-registry';
 
 interface SketchDocumentMenuProps {
   ctx: EditorActionRenderContext;

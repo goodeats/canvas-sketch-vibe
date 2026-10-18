@@ -1,14 +1,14 @@
-import { useMemo } from 'react';
-import { useFormContext } from 'react-hook-form';
+import type { SketchDraft, SketchParams } from '@shared/sketch';
 import {
   applyLayerGroupOverride,
   createSeedDesignRow,
+  type LayerParamGroup,
   mergeLayerDesignRowsGroup,
   resolveActiveLayerIndex,
-  resolveLayerParams,
-  type LayerParamGroup
+  resolveLayerParams
 } from '@shared/sketch';
-import type { SketchDraft, SketchParams } from '@shared/sketch';
+import { useMemo } from 'react';
+import { useFormContext } from 'react-hook-form';
 
 type ParamsPath = 'params' | `layers.${number}.params`;
 
@@ -102,7 +102,11 @@ export function useToggleLayerGroupOverride(group: LayerParamGroup) {
 /** Multi-layer sketches store design rows per layer; enable override so preview matches inspector edits. */
 export function ensureLayerGroupOverride(
   getValues: () => SketchDraft,
-  setValue: (name: `layers.${number}`, value: SketchDraft['layers'][number], options?: { shouldDirty?: boolean }) => void,
+  setValue: (
+    name: `layers.${number}`,
+    value: SketchDraft['layers'][number],
+    options?: { shouldDirty?: boolean }
+  ) => void,
   layerIndex: number,
   group: LayerParamGroup,
   options?: { shouldDirty?: boolean }

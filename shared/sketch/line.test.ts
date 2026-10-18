@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
+import { DEFAULT_TEMPLATE_SKETCH_PARAM } from './defaults.js';
 import { resolveLineWidthInPixels } from './line.js';
 import { paletteFromColors } from './palette.js';
-import { DEFAULT_TEMPLATE_SKETCH_PARAM } from './defaults.js';
 import type { SketchParams } from './types.js';
 
 const baseParams = {
@@ -60,10 +60,7 @@ test('resolveLineWidthInPixels converts percent of triangle size', () => {
 });
 
 test('resolveLineWidthInPixels uses pixel width directly', () => {
-  assert.equal(
-    resolveLineWidthInPixels({ ...baseParams, lineWidth: 2, lineFormat: 'pixel' }, 100),
-    2
-  );
+  assert.equal(resolveLineWidthInPixels({ ...baseParams, lineWidth: 2, lineFormat: 'pixel' }, 100), 2);
 });
 
 test('resolveLineWidthInPixels converts percent of canvas height', () => {

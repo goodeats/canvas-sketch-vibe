@@ -69,10 +69,9 @@ async function fetchWhoAmI(apiKey: string): Promise<HuggingFaceWhoAmI> {
   return (await response.json()) as HuggingFaceWhoAmI;
 }
 
-async function fetchBillingUsage(apiKey: string): Promise<
-  | { ok: true; payload: HuggingFaceBillingUsagePayload }
-  | { ok: false; status: number }
-> {
+async function fetchBillingUsage(
+  apiKey: string
+): Promise<{ ok: true; payload: HuggingFaceBillingUsagePayload } | { ok: false; status: number }> {
   const response = await fetch(HF_BILLING_USAGE_URL, {
     headers: { Authorization: `Bearer ${apiKey}` }
   });
@@ -104,10 +103,7 @@ export async function fetchHuggingFaceCredits(): Promise<GenerationCreditsRespon
   }
 
   try {
-    const [whoAmI, billingResult] = await Promise.all([
-      fetchWhoAmI(apiKey),
-      fetchBillingUsage(apiKey)
-    ]);
+    const [whoAmI, billingResult] = await Promise.all([fetchWhoAmI(apiKey), fetchBillingUsage(apiKey)]);
 
     const account = {
       username: whoAmI.name ?? 'unknown',

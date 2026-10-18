@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { createSeededRandom, hashStringToSeed, randomInRange, resolveTriangleSeed } from './random.js';
 
 test('createSeededRandom is deterministic for the same seed', () => {

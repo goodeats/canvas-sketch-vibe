@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 import { createDefaultLayerOverrides, createSketchLayer, getDefaultSketchParams } from '@shared/sketch';
+import { test } from 'vitest';
 import { buildDraftFromSketch } from './sketch-draft.js';
 
 test('buildDraftFromSketch seeds multi-layer design rows for legacy sketches', () => {

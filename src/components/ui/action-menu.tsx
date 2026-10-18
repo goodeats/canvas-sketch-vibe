@@ -1,5 +1,5 @@
-import { Fragment } from 'react';
 import { ChevronDownIcon } from 'lucide-react';
+import { Fragment } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -26,12 +26,7 @@ export interface ActionMenuProps {
   label?: string;
 }
 
-export function ActionMenu({
-  align = 'end',
-  disabled,
-  items,
-  label = 'Actions'
-}: ActionMenuProps) {
+export function ActionMenu({ align = 'end', disabled, items, label = 'Actions' }: ActionMenuProps) {
   const visibleItems = items.filter((item) => !item.hidden);
 
   if (visibleItems.length === 0) {
@@ -50,11 +45,7 @@ export function ActionMenu({
         {visibleItems.map((item) => (
           <Fragment key={item.id}>
             {item.separatorBefore ? <DropdownMenuSeparator /> : null}
-            <DropdownMenuItem
-              disabled={item.disabled}
-              variant={item.variant}
-              onSelect={item.onSelect}
-            >
+            <DropdownMenuItem disabled={item.disabled} variant={item.variant} onSelect={item.onSelect}>
               {item.label}
             </DropdownMenuItem>
           </Fragment>

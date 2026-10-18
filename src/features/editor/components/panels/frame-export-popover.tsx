@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
-import { Controller, useFormContext } from 'react-hook-form';
+import { downloadSketchExport } from '@features/preview/export/canvas2d-export';
+import { buildPreviewSketch } from '@features/sketches/model/sketch-draft';
+import type { SketchListItem } from '@shared/sketch';
 import {
   formatExportPixelDimensions,
   mergeExportSettings,
@@ -9,20 +10,13 @@ import {
   type SketchDraft
 } from '@shared/sketch';
 import { DownloadIcon } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Controller, useFormContext } from 'react-hook-form';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select';
-import { buildPreviewSketch } from '@features/sketches/model/sketch-draft';
-import type { SketchListItem } from '@shared/sketch';
-import { downloadSketchExport } from '@features/preview/export/canvas2d-export';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { InspectorPanelPopover } from './inspector-panel';
 
 interface FrameExportPopoverProps {

@@ -1,5 +1,5 @@
-import { useFormContext } from 'react-hook-form';
 import type { SketchDraft, SketchListItem } from '@shared/sketch';
+import { useFormContext } from 'react-hook-form';
 import { Badge } from '@/components/ui/badge';
 import { useResolvedActiveLayerParams } from './panels/use-layer-group-params-prefix';
 import { SketchMetadataPopover } from './sketch-metadata-popover';
@@ -27,11 +27,7 @@ export function SketchEditorHeader({ displayName, selectedSketch }: SketchEditor
         </Badge>
         <SketchMetadataPopover />
       </div>
-      <Badge
-        variant="secondary"
-        className="max-w-full truncate font-normal"
-        title={sceneSummary}
-      >
+      <Badge variant="secondary" className="max-w-full truncate font-normal" title={sceneSummary}>
         {sceneSummary}
       </Badge>
     </div>

@@ -1,6 +1,6 @@
 import type { FramePixels } from './frame.js';
-import { resolveFullSketchFrame, resolveFrameSketchBounds } from './frame.js';
-import { randomInRange, type RandomFn } from './random.js';
+import { resolveFrameSketchBounds, resolveFullSketchFrame } from './frame.js';
+import { type RandomFn, randomInRange } from './random.js';
 import type { LayoutStyle, SketchParams } from './types.js';
 
 export function isLayoutStyle(value: unknown): value is LayoutStyle {
@@ -91,9 +91,8 @@ export function resolveBurstPosition(
   const bounds = resolveFrameSketchBounds(frame, params.canvasWidth, params.canvasHeight);
   const centerX = (bounds.minX + bounds.maxX) / 2;
   const centerY = (bounds.minY + bounds.maxY) / 2;
-  const maxRadius =
-    Math.min(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY) * 0.45 * params.spread;
-  const radius = Math.pow(random(), 0.5) * maxRadius;
+  const maxRadius = Math.min(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY) * 0.45 * params.spread;
+  const radius = random() ** 0.5 * maxRadius;
   const angle = randomInRange(random, 0, Math.PI * 2);
 
   return {

@@ -4,7 +4,7 @@ import { Resvg } from '@resvg/resvg-js';
 export function renderPng(svg: string, options: { width?: number } = {}): Buffer {
   const resvg = new Resvg(svg, {
     fitTo: options.width ? { mode: 'width', value: options.width } : { mode: 'original' },
-    font: { loadSystemFonts: false },
+    font: { loadSystemFonts: false }
   });
   return resvg.render().asPng();
 }

@@ -96,9 +96,7 @@ export function createDefaultTemplateDocument(): TemplateDocument {
 }
 
 export function getActiveTemplateLayer(document: TemplateDocument): TemplateLayer | undefined {
-  return (
-    document.layers.find((layer) => layer.id === document.activeLayerId) ?? document.layers[0]
-  );
+  return document.layers.find((layer) => layer.id === document.activeLayerId) ?? document.layers[0];
 }
 
 export function getVisibleTemplateLayers(document: TemplateDocument): TemplateLayer[] {
@@ -160,14 +158,18 @@ export function addTemplateLayer(
   shape?: TemplateLayerShape
 ): TemplateDocument {
   const active = getActiveTemplateLayer(document);
-  const baseShape = shape ?? (active ? cloneTemplateLayerShape(active) : {
-    kind: 'triangle' as const,
-    size: 120,
-    inset: 0.5,
-    sides: 3,
-    rotationDeg: 0,
-    steps: []
-  });
+  const baseShape =
+    shape ??
+    (active
+      ? cloneTemplateLayerShape(active)
+      : {
+          kind: 'triangle' as const,
+          size: 120,
+          inset: 0.5,
+          sides: 3,
+          rotationDeg: 0,
+          steps: []
+        });
   const layer = createTemplateLayer(name ?? `Layer ${document.layers.length + 1}`, baseShape);
 
   return {

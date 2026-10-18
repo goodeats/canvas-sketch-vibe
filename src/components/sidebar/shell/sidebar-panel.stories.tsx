@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react';
+import { ROTATE_BASIS_GROUPS } from '../design-types/basis-options';
 import { SidebarNumberField } from '../fields/sidebar-number-field';
 import { SidebarPercentField, SidebarPercentSlider } from '../fields/sidebar-percent-field';
 import { SidebarSelectField } from '../fields/sidebar-select-field';
-import { ROTATE_BASIS_GROUPS } from '../design-types/basis-options';
 import { SidebarPanel, SidebarPanelPopover } from '../shell/sidebar-panel';
 import { SidebarPanelRow } from '../shell/sidebar-panel-body';
 import { SidebarPanelStack } from '../shell/sidebar-panel-stack';

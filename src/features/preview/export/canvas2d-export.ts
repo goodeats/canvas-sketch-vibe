@@ -1,13 +1,13 @@
+import type { ScriptTriangleSpec } from '@shared/sketch';
 import {
   convertDistance,
   getEquilateralCircumradius,
   mergeExportSettings,
-  resolveExportPixelSize,
   type ResolvedExportSize,
+  resolveExportPixelSize,
   type SketchDocument,
   type SketchExportSettings
 } from '@shared/sketch';
-import type { ScriptTriangleSpec } from '@shared/sketch';
 import { resolveTemplateDocumentForSketch } from '@shared/sketch/template-selection';
 import { getVisibleTemplateLayers, templateLayerDrawParams } from '@shared/templates/layers';
 import { traceTemplatePathPoints } from '@shared/templates/trace-path';
@@ -176,12 +176,17 @@ export function extensionForEncoding(encoding: SketchExportSettings['encoding'])
   }
 }
 
-export function buildExportFilename(
-  sketchName: string,
-  settings: SketchExportSettings
-): string {
-  const safePrefix = settings.filePrefix.trim().replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'sketch';
-  const safeName = sketchName.trim().replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'untitled';
+export function buildExportFilename(sketchName: string, settings: SketchExportSettings): string {
+  const safePrefix =
+    settings.filePrefix
+      .trim()
+      .replace(/[^\w.-]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'sketch';
+  const safeName =
+    sketchName
+      .trim()
+      .replace(/[^\w.-]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'untitled';
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   return `${safePrefix}-${safeName}-${stamp}${extensionForEncoding(settings.encoding)}`;
 }

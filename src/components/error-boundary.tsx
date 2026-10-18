@@ -1,10 +1,5 @@
 import type { ReactElement } from 'react';
-import {
-  isRouteErrorResponse,
-  useParams,
-  useRouteError,
-  type ErrorResponse,
-} from 'react-router-dom';
+import { type ErrorResponse, isRouteErrorResponse, useParams, useRouteError } from 'react-router-dom';
 
 type StatusHandler = (info: {
   error: ErrorResponse;
@@ -24,7 +19,7 @@ export function GeneralErrorBoundary({
     </p>
   ),
   statusHandlers,
-  unexpectedErrorHandler = (error) => <p>{getErrorMessage(error)}</p>,
+  unexpectedErrorHandler = (error) => <p>{getErrorMessage(error)}</p>
 }: {
   defaultStatusHandler?: StatusHandler;
   statusHandlers?: Record<number, StatusHandler>;

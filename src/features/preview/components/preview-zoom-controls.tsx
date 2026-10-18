@@ -1,6 +1,6 @@
+import { MaximizeIcon, ZoomInIcon, ZoomOutIcon } from 'lucide-react';
 import type { RefObject } from 'react';
 import type { ReactZoomPanPinchRef } from 'react-zoom-pan-pinch';
-import { MaximizeIcon, ZoomInIcon, ZoomOutIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 interface PreviewZoomControlsProps {

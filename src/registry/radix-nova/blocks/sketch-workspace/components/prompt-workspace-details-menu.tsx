@@ -31,9 +31,7 @@ export function PromptWorkspaceDetailsMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72">
-        {promptText ? (
-          <p className="px-2 py-1.5 text-xs text-muted-foreground">{promptText}</p>
-        ) : null}
+        {promptText ? <p className="px-2 py-1.5 text-xs text-muted-foreground">{promptText}</p> : null}
         {modelLabel ? <DropdownMenuItem disabled>{modelLabel}</DropdownMenuItem> : null}
         {providerLabel ? <DropdownMenuItem disabled>{providerLabel}</DropdownMenuItem> : null}
         {dimensions ? <DropdownMenuItem disabled>{dimensions}</DropdownMenuItem> : null}

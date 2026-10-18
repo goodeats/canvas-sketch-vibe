@@ -9,7 +9,11 @@ export function paletteFromColors(colors: string[]): PaletteColor[] {
   return normalizePalette(colors, []);
 }
 
-export function createPaletteColor(color = '#ffffff', visible = true, id = createPaletteColorId()): PaletteColor {
+export function createPaletteColor(
+  color = '#ffffff',
+  visible = true,
+  id = createPaletteColorId()
+): PaletteColor {
   return { id, color, visible };
 }
 
@@ -76,12 +80,20 @@ export function removePaletteColor(palette: PaletteColor[], id: string): Palette
   return palette.filter((entry) => entry.id !== id);
 }
 
-export function reorderPaletteColor(palette: PaletteColor[], index: number, direction: -1 | 1): PaletteColor[] {
+export function reorderPaletteColor(
+  palette: PaletteColor[],
+  index: number,
+  direction: -1 | 1
+): PaletteColor[] {
   return movePaletteColor(palette, index, index + direction);
 }
 
 /** Move a palette entry from `fromIndex` to `toIndex` (insert semantics). */
-export function movePaletteColor(palette: PaletteColor[], fromIndex: number, toIndex: number): PaletteColor[] {
+export function movePaletteColor(
+  palette: PaletteColor[],
+  fromIndex: number,
+  toIndex: number
+): PaletteColor[] {
   if (
     fromIndex < 0 ||
     fromIndex >= palette.length ||

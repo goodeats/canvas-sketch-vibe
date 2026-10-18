@@ -33,8 +33,7 @@ export const IMAGE_GENERATION_MODELS: ImageGenerationModelConfig[] = [
 ];
 
 export const DEFAULT_IMAGE_GENERATION_MODEL_ID =
-  IMAGE_GENERATION_MODELS.find((model) => model.isDefault)?.id ??
-  IMAGE_GENERATION_MODELS[0].id;
+  IMAGE_GENERATION_MODELS.find((model) => model.isDefault)?.id ?? IMAGE_GENERATION_MODELS[0].id;
 
 export const MAX_IMAGE_GENERATION_PROMPT_LENGTH = 1000;
 

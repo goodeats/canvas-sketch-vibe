@@ -3,8 +3,8 @@ import {
   getTemplateExampleById,
   normalizeTemplateDocument,
   scaleTemplateDocumentLayers,
-  TRIANGLE_TEMPLATE_EXAMPLES,
-  type TemplateDocument
+  type TemplateDocument,
+  TRIANGLE_TEMPLATE_EXAMPLES
 } from '../templates/index.js';
 
 export const DEFAULT_TEMPLATE_EXAMPLE_ID = 'equilateral';

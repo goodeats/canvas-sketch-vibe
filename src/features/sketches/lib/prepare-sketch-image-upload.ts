@@ -1,4 +1,3 @@
-import imageCompression from 'browser-image-compression';
 import type { SketchSourceImage } from '@shared/sketch';
 import {
   buildSketchAssetFilename,
@@ -6,6 +5,7 @@ import {
   MAX_SKETCH_ASSET_COMPRESS_DIMENSION,
   MAX_SKETCH_ASSET_MB
 } from '@shared/sketch';
+import imageCompression from 'browser-image-compression';
 
 export interface PrepareSketchImageUploadResult {
   file: File;

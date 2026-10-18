@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { buildSketchDraft } from './defaults.js';
 import { createSketchLayer } from './layers.js';
 import { validatePixelSamplingLayers } from './validation.js';

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { flattenTemplatePathPoints } from './execute-path.js';
+import { test } from 'vitest';
 import {
   buildCircumcirclePolygonDocument,
   buildCircumcirclePolygonShape,
@@ -11,6 +10,7 @@ import {
   retargetCircumcircleSides,
   roundTemplateInset
 } from './circumcircle-polygon.js';
+import { flattenTemplatePathPoints } from './execute-path.js';
 import { templateLayerDrawParams } from './layers.js';
 
 test('polygonFlatInset matches cos(pi/sides)', () => {

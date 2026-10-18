@@ -1,7 +1,7 @@
-import { Link } from 'react-router-dom';
-import { ExternalLinkIcon } from 'lucide-react';
-import { TRIANGLE_TEMPLATE_EXAMPLES } from '@shared/templates';
 import { resolveTemplateExampleId } from '@shared/sketch/template-selection';
+import { TRIANGLE_TEMPLATE_EXAMPLES } from '@shared/templates';
+import { ExternalLinkIcon } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { SidebarPanel, SidebarSelectField } from '@/components/sidebar';
 import { Button } from '@/components/ui/button';
 import { useParamBinding } from './use-param-binding';

@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
 import type { StrokeBasis } from '@shared/sketch';
 import { visibleStrokeFields } from '@shared/sketch';
+import type { ReactNode } from 'react';
 import { SidebarColorField } from '../fields/sidebar-color-field';
 import { BasisDesignPanel, BasisSelectInline } from './basis-design-panel';
 import { STROKE_BASIS_OPTIONS } from './basis-options';
@@ -29,14 +29,14 @@ export function StrokeDesignPanel({
       onBasisChange={onStrokeBasisChange}
       basisOptions={STROKE_BASIS_OPTIONS}
       inheritToggle={inheritToggle}
-      inline={(
+      inline={
         <BasisSelectInline
           title="Stroke"
           basis={strokeBasis}
           onBasisChange={onStrokeBasisChange}
           basisOptions={STROKE_BASIS_OPTIONS}
         />
-      )}
+      }
       popoverContent={
         definedColor ? (
           <SidebarColorField

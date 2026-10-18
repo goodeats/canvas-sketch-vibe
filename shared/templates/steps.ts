@@ -1,5 +1,6 @@
-import type { TemplateDrawCommandType, TemplateDrawStep } from './types.js';
 import { buildPolygonDrawSteps } from './shapes.js';
+import type { TemplateDrawCommandType, TemplateDrawStep } from './types.js';
+
 export {
   buildPretzelStage0DrawSteps,
   buildPretzelStage1DrawSteps,

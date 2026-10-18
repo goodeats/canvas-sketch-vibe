@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { buildSketchDraft } from './defaults.js';
 import { createDesignRow, seedSketchDesignRows } from './design-rows.js';
 import { createDefaultLayerOverrides, ensureMultiLayerDesignRows } from './layer-overrides.js';

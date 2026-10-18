@@ -1,17 +1,8 @@
-import { ExternalLinkIcon, InfoIcon } from 'lucide-react';
 import type { GenerationCreditsResponse } from '@shared/generation';
+import { ExternalLinkIcon, InfoIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger
-} from '@/components/ui/popover';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger
-} from '@/components/ui/tooltip';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 function formatUsd(value: number | undefined): string {
   if (value === undefined) {
@@ -83,9 +74,7 @@ export function HuggingFaceCreditsIndicator({
   const percent = usagePercent(credits);
   const periodLabel = formatPeriod(credits.period?.start, credits.period?.end);
   const isLow =
-    credits.status === 'available' &&
-    credits.percentUsed !== undefined &&
-    credits.percentUsed >= 80;
+    credits.status === 'available' && credits.percentUsed !== undefined && credits.percentUsed >= 80;
 
   const badge = (
     <button
@@ -120,7 +109,7 @@ export function HuggingFaceCreditsIndicator({
           <TooltipContent side="bottom">
             {credits.status === 'available'
               ? `${formatUsd(credits.usedUsd)} used of ${formatUsd(credits.monthlyAllowanceUsd)} this period`
-              : credits.message ?? 'Open for Hugging Face credit details'}
+              : (credits.message ?? 'Open for Hugging Face credit details')}
           </TooltipContent>
         </Tooltip>
 
@@ -179,9 +168,7 @@ export function HuggingFaceCreditsIndicator({
               )}
             </div>
           ) : (
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {credits.message}
-            </p>
+            <p className="text-xs leading-relaxed text-muted-foreground">{credits.message}</p>
           )}
 
           <div className="flex flex-wrap gap-2">

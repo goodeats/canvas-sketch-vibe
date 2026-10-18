@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { detectBezierShape, isTeardropDrawSteps, buildTeardropDrawSteps } from './bezier-shapes.js';
+import { test } from 'vitest';
+import { buildTeardropDrawSteps, detectBezierShape, isTeardropDrawSteps } from './bezier-shapes.js';
 
 test('detectBezierShape recognizes teardrop only', () => {
   const steps = buildTeardropDrawSteps();

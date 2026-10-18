@@ -1,5 +1,5 @@
-import type { ActionMenuItem } from '@/components/ui/action-menu';
 import type { SketchListItem } from '@shared/sketch';
+import type { ActionMenuItem } from '@/components/ui/action-menu';
 
 export interface EditorActionHandlers {
   onCreate: () => void;
@@ -112,8 +112,9 @@ export function resolveEditorMenuItems(ctx: EditorActionRenderContext): ActionMe
 }
 
 export function resolveEditorPrimaryAction(ctx: EditorActionRenderContext) {
-  const definition = EDITOR_PRIMARY_ACTION_REGISTRY.filter((entry) => entry.visible?.(ctx) ?? true)
-    .sort(sortByOrder)[0];
+  const definition = EDITOR_PRIMARY_ACTION_REGISTRY.filter((entry) => entry.visible?.(ctx) ?? true).sort(
+    sortByOrder
+  )[0];
 
   if (!definition) {
     return null;

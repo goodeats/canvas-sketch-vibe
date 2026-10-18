@@ -1,6 +1,6 @@
-import { useFormContext } from 'react-hook-form';
-import { resolveActiveLayerIndex } from '@shared/sketch';
 import type { SketchDraft } from '@shared/sketch';
+import { resolveActiveLayerIndex } from '@shared/sketch';
+import { useFormContext } from 'react-hook-form';
 
 export function useLayerParamsPath(): `params` | `layers.${number}.params` {
   const { watch } = useFormContext<SketchDraft>();

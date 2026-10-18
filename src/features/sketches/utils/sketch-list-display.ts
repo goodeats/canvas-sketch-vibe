@@ -1,5 +1,5 @@
-import { sketchTypes } from '@shared/sketch';
 import type { SketchListItem } from '@shared/sketch';
+import { sketchTypes } from '@shared/sketch';
 
 export function getSketchListDescription(sketch: SketchListItem): string {
   const trimmed = sketch.description.trim();

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { getDefaultSketchParams } from './defaults.js';
 import {
   createDesignRow,
@@ -77,10 +77,7 @@ test('resolveLayerParams applies layer design rows for overridden groups', () =>
 });
 
 test('reorderDesignRows swaps adjacent entries', () => {
-  const rows = [
-    createDesignRow({ fillBasis: 'defined' }),
-    createDesignRow({ fillBasis: 'random' })
-  ];
+  const rows = [createDesignRow({ fillBasis: 'defined' }), createDesignRow({ fillBasis: 'random' })];
 
   const next = reorderDesignRows(rows, 1, 'up');
 

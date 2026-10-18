@@ -1,41 +1,41 @@
-import type { ReactNode } from 'react';
 import type { SketchListItem } from '@shared/sketch';
 import {
   designGroupLabel,
   sketchColorToCss,
-  visiblePaletteColors,
   visibleFillFields,
   visibleLayoutFields,
+  visiblePaletteColors,
   visibleRotateFields,
   visibleSizeFields,
   visibleStrokeFields
 } from '@shared/sketch';
+import type { ReactNode } from 'react';
 import {
   BackgroundDesignPanel,
   DesignRowColorValue,
-  PALETTE_EDITOR_POPOVER_CLASS,
-  PaletteColorList,
-  PaletteHeaderAddButton,
-  paletteAddColorAction,
   DesignRowNumberValue,
   DesignRowPopover,
   DesignRowSelect,
-  fillBasisOptionsForLayer,
   FrameDesignPanel,
+  fillBasisOptionsForLayer,
   LAYOUT_STYLE_OPTIONS,
   LINE_BASIS_OPTIONS,
   LINE_FORMAT_OPTIONS,
+  PALETTE_EDITOR_POPOVER_CLASS,
+  PaletteColorList,
+  PaletteHeaderAddButton,
   PLACEMENT_MODE_OPTIONS,
+  paletteAddColorAction,
   ROTATE_BASIS_GROUPS,
   RotationListField,
   SIZE_BASIS_OPTIONS,
   SIZE_FORMAT_OPTIONS,
-  strokeBasisOptionsForLayer,
   SidebarNumberField,
   SidebarPercentSlider,
-  SidebarSelectField
+  SidebarSelectField,
+  strokeBasisOptionsForLayer
 } from '@/components/sidebar';
-import { DesignRowChrome, DesignRowsListPanel, type DesignRowContentProps } from './design-rows-list-panel';
+import { DesignRowChrome, type DesignRowContentProps, DesignRowsListPanel } from './design-rows-list-panel';
 import { FrameExportPopover } from './frame-export-popover';
 import { useActiveLayerHasSourceImage } from './use-layer-field-binding';
 import { useParamBindings } from './use-param-binding';
@@ -85,7 +85,7 @@ function FillDesignRow({ context }: DesignRowContentProps) {
           />
         ) : undefined
       }
-      popover={(
+      popover={
         <DesignRowPopover title={title}>
           {definedColor ? (
             <SidebarSelectField
@@ -97,7 +97,9 @@ function FillDesignRow({ context }: DesignRowContentProps) {
             />
           ) : null}
           {pixelNeedsImage ? (
-            <p className="text-xs text-destructive">Upload a source image on the Image panel to use pixel fill.</p>
+            <p className="text-xs text-destructive">
+              Upload a source image on the Image panel to use pixel fill.
+            </p>
           ) : null}
           {opacityRange ? (
             <>
@@ -118,7 +120,7 @@ function FillDesignRow({ context }: DesignRowContentProps) {
             </>
           ) : null}
         </DesignRowPopover>
-      )}
+      }
     />
   );
 }
@@ -164,7 +166,9 @@ function StrokeDesignRow({ context }: DesignRowContentProps) {
               />
             ) : null}
             {pixelNeedsImage ? (
-              <p className="text-xs text-destructive">Upload a source image on the Image panel to use pixel stroke.</p>
+              <p className="text-xs text-destructive">
+                Upload a source image on the Image panel to use pixel stroke.
+              </p>
             ) : null}
           </DesignRowPopover>
         ) : undefined
@@ -178,14 +182,12 @@ function SizeDesignRow({ context }: DesignRowContentProps) {
   const { isPercent, unit } = visibleSizeFields({ sizeFormat: p.sizeFormat.value });
   const title = designGroupLabel('size', context.rowIndex);
   const suffix = isPercent ? '%' : undefined;
-  const inputProps = isPercent
-    ? { min: 0.01, max: 100, step: 0.1 }
-    : { min: 1, step: 1 };
+  const inputProps = isPercent ? { min: 0.01, max: 100, step: 0.1 } : { min: 1, step: 1 };
 
   return (
     <DesignRowChrome
       context={context}
-      primary={(
+      primary={
         <DesignRowNumberValue
           id={`sidebar-size-min-${context.row.id}`}
           value={p.sizeMin.value}
@@ -193,8 +195,8 @@ function SizeDesignRow({ context }: DesignRowContentProps) {
           suffix={suffix}
           inputProps={inputProps}
         />
-      )}
-      secondary={(
+      }
+      secondary={
         <DesignRowNumberValue
           id={`sidebar-size-max-${context.row.id}`}
           value={p.sizeMax.value}
@@ -202,8 +204,8 @@ function SizeDesignRow({ context }: DesignRowContentProps) {
           suffix={suffix}
           inputProps={inputProps}
         />
-      )}
-      popover={(
+      }
+      popover={
         <DesignRowPopover title={title}>
           <SidebarSelectField
             id={`sidebar-size-format-${context.row.id}`}
@@ -249,7 +251,7 @@ function SizeDesignRow({ context }: DesignRowContentProps) {
             inputProps={{ type: 'number', step: '0.01', min: 0.1 }}
           />
         </DesignRowPopover>
-      )}
+      }
     />
   );
 }
@@ -261,7 +263,7 @@ function LineDesignRow({ context }: DesignRowContentProps) {
   return (
     <DesignRowChrome
       context={context}
-      primary={(
+      primary={
         <DesignRowNumberValue
           id={`sidebar-line-width-${context.row.id}`}
           value={p.lineWidth.value}
@@ -269,8 +271,8 @@ function LineDesignRow({ context }: DesignRowContentProps) {
           suffix="%"
           inputProps={{ min: 0, step: 0.1 }}
         />
-      )}
-      popover={(
+      }
+      popover={
         <DesignRowPopover title={title}>
           <SidebarSelectField
             id={`sidebar-line-format-${context.row.id}`}
@@ -287,7 +289,7 @@ function LineDesignRow({ context }: DesignRowContentProps) {
             options={LINE_BASIS_OPTIONS}
           />
         </DesignRowPopover>
-      )}
+      }
     />
   );
 }
@@ -329,7 +331,7 @@ function RotateDesignRow({ context }: DesignRowContentProps) {
     <>
       <DesignRowChrome
         context={context}
-        primary={(
+        primary={
           <DesignRowSelect
             id={`sidebar-rotate-basis-${context.row.id}`}
             value={p.rotateBasis.value}
@@ -337,9 +339,9 @@ function RotateDesignRow({ context }: DesignRowContentProps) {
             options={ROTATE_BASIS_GROUPS}
             placeholder="Rotate basis"
           />
-        )}
+        }
         secondary={secondary}
-        popover={(
+        popover={
           <DesignRowPopover title={title}>
             <SidebarNumberField
               id={`sidebar-rotate-tilt-${context.row.id}`}
@@ -361,10 +363,14 @@ function RotateDesignRow({ context }: DesignRowContentProps) {
               onValueChange={p.depthMax.onChange}
             />
           </DesignRowPopover>
-        )}
+        }
       />
       {rotationsList ? (
-        <RotationListField compact rotations={p.rotations.value ?? []} onRotationsChange={p.rotations.onChange} />
+        <RotationListField
+          compact
+          rotations={p.rotations.value ?? []}
+          onRotationsChange={p.rotations.onChange}
+        />
       ) : null}
     </>
   );
@@ -413,7 +419,7 @@ function LayoutDesignRow({ context }: DesignRowContentProps) {
           />
         ) : undefined
       }
-      popover={(
+      popover={
         <DesignRowPopover title={title}>
           <SidebarSelectField
             id={`sidebar-layout-style-${context.row.id}`}
@@ -437,7 +443,7 @@ function LayoutDesignRow({ context }: DesignRowContentProps) {
             inputProps={{ type: 'number', min: 1 }}
           />
         </DesignRowPopover>
-      )}
+      }
     />
   );
 }
@@ -450,59 +456,103 @@ function PaletteDesignRow({ context }: DesignRowContentProps) {
   return (
     <DesignRowChrome
       context={context}
-      primary={(
+      primary={
         <div className="flex h-7 min-w-0 flex-1 items-center gap-1 px-1.5">
-          {visiblePaletteColors(palette).slice(0, 6).map((entry) => (
-            <span
-              key={entry.id}
-              aria-hidden
-              className="size-3.5 shrink-0 rounded-full ring-1 ring-white/15"
-              style={{ backgroundColor: sketchColorToCss(entry.color) }}
-            />
-          ))}
+          {visiblePaletteColors(palette)
+            .slice(0, 6)
+            .map((entry) => (
+              <span
+                key={entry.id}
+                aria-hidden
+                className="size-3.5 shrink-0 rounded-full ring-1 ring-white/15"
+                style={{ backgroundColor: sketchColorToCss(entry.color) }}
+              />
+            ))}
           <span className="truncate text-[11px] text-muted-foreground tabular-nums">
             {visiblePaletteColors(palette).length}/{palette.length}
           </span>
         </div>
-      )}
-      popover={(
+      }
+      popover={
         <DesignRowPopover
           title={title}
           className={PALETTE_EDITOR_POPOVER_CLASS}
           bodyClassName="space-y-2"
-          headerActions={(
+          headerActions={
             <PaletteHeaderAddButton onClick={paletteAddColorAction(p.palette.onChange, palette)} />
-          )}
+          }
         >
           <PaletteColorList palette={palette} onPaletteChange={p.palette.onChange} />
         </DesignRowPopover>
-      )}
+      }
     />
   );
 }
 
 export function FillDesignPanelForm({ inheritToggle }: LayerDesignPanelFormProps) {
-  return <DesignRowsListPanel group="fill" title="Fill" inheritToggle={inheritToggle} RowComponent={FillDesignRow} />;
+  return (
+    <DesignRowsListPanel
+      group="fill"
+      title="Fill"
+      inheritToggle={inheritToggle}
+      RowComponent={FillDesignRow}
+    />
+  );
 }
 
 export function StrokeDesignPanelForm({ inheritToggle }: LayerDesignPanelFormProps) {
-  return <DesignRowsListPanel group="stroke" title="Stroke" inheritToggle={inheritToggle} RowComponent={StrokeDesignRow} />;
+  return (
+    <DesignRowsListPanel
+      group="stroke"
+      title="Stroke"
+      inheritToggle={inheritToggle}
+      RowComponent={StrokeDesignRow}
+    />
+  );
 }
 
 export function SizeDesignPanelForm({ inheritToggle }: LayerDesignPanelFormProps) {
-  return <DesignRowsListPanel group="size" title="Size" inheritToggle={inheritToggle} RowComponent={SizeDesignRow} />;
+  return (
+    <DesignRowsListPanel
+      group="size"
+      title="Size"
+      inheritToggle={inheritToggle}
+      RowComponent={SizeDesignRow}
+    />
+  );
 }
 
 export function LineDesignPanelForm({ inheritToggle }: LayerDesignPanelFormProps) {
-  return <DesignRowsListPanel group="line" title="Line" inheritToggle={inheritToggle} RowComponent={LineDesignRow} />;
+  return (
+    <DesignRowsListPanel
+      group="line"
+      title="Line"
+      inheritToggle={inheritToggle}
+      RowComponent={LineDesignRow}
+    />
+  );
 }
 
 export function RotateDesignPanelForm({ inheritToggle }: LayerDesignPanelFormProps) {
-  return <DesignRowsListPanel group="rotate" title="Rotate" inheritToggle={inheritToggle} RowComponent={RotateDesignRow} />;
+  return (
+    <DesignRowsListPanel
+      group="rotate"
+      title="Rotate"
+      inheritToggle={inheritToggle}
+      RowComponent={RotateDesignRow}
+    />
+  );
 }
 
 export function LayoutDesignPanelForm({ inheritToggle }: LayerDesignPanelFormProps) {
-  return <DesignRowsListPanel group="layout" title="Layout" inheritToggle={inheritToggle} RowComponent={LayoutDesignRow} />;
+  return (
+    <DesignRowsListPanel
+      group="layout"
+      title="Layout"
+      inheritToggle={inheritToggle}
+      RowComponent={LayoutDesignRow}
+    />
+  );
 }
 
 export function FrameDesignPanelForm({ persistedSketch }: { persistedSketch: SketchListItem | null }) {
@@ -559,5 +609,12 @@ export function BackgroundDesignPanelForm({ isLayered }: { isLayered: boolean })
 }
 
 export function PaletteDesignPanelForm({ inheritToggle }: LayerDesignPanelFormProps) {
-  return <DesignRowsListPanel group="palette" title="Palette" inheritToggle={inheritToggle} RowComponent={PaletteDesignRow} />;
+  return (
+    <DesignRowsListPanel
+      group="palette"
+      title="Palette"
+      inheritToggle={inheritToggle}
+      RowComponent={PaletteDesignRow}
+    />
+  );
 }

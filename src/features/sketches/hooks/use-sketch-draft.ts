@@ -1,12 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { Dispatch, SetStateAction } from 'react';
-import type { NavigateFunction } from 'react-router-dom';
 import type { SketchDocument, SketchDraft, SketchListItem } from '@shared/sketch';
-import {
-  buildDraftFromSketch,
-  buildPreviewSketch,
-  createEmptyDraft
-} from '../model/sketch-draft';
+import type { Dispatch, SetStateAction } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { NavigateFunction } from 'react-router-dom';
+import { buildDraftFromSketch, buildPreviewSketch, createEmptyDraft } from '../model/sketch-draft';
 import type { SketchWorkspaceMode } from '../model/sketch-workspace-mode';
 
 interface UseSketchDraftOptions {
@@ -37,9 +33,7 @@ export function useSketchDraft({
   navigate
 }: UseSketchDraftOptions): UseSketchDraftResult {
   const [draft, setDraft] = useState<SketchDraft>(() => createEmptyDraft(sketchCount));
-  const selectedSketchSyncKey = selectedSketch
-    ? `${selectedSketch.id}:${selectedSketch.updatedAt}`
-    : null;
+  const selectedSketchSyncKey = selectedSketch ? `${selectedSketch.id}:${selectedSketch.updatedAt}` : null;
 
   useEffect(() => {
     if (selectedSketch && (!sketchId || selectedSketch.id === sketchId)) {
@@ -66,11 +60,7 @@ export function useSketchDraft({
   );
 
   const resetDraft = useCallback(() => {
-    setDraft(
-      selectedSketch
-        ? buildDraftFromSketch(selectedSketch)
-        : createEmptyDraft(sketchCount)
-    );
+    setDraft(selectedSketch ? buildDraftFromSketch(selectedSketch) : createEmptyDraft(sketchCount));
   }, [selectedSketch, sketchCount]);
 
   const startNewSketch = useCallback(() => {

@@ -6,7 +6,7 @@ import {
   readImageDimensions,
   type SketchAssetUploadResult
 } from '../../shared/sketch.js';
-import { ValidationError, NotFoundError } from '../errors.js';
+import { NotFoundError, ValidationError } from '../errors.js';
 import {
   buildSketchAssetRelativePath,
   deleteSketchAsset,

@@ -1,7 +1,4 @@
-import * as THREE from 'three';
 import type { FramePixels, RandomFn, ScriptTriangleSpec, SketchParams } from '@shared/sketch';
-import { resolveTemplateDocumentForSketch } from '@shared/sketch/template-selection';
-import { createTemplateGeometry } from './template-geometry';
 import {
   getEquilateralCircumradius,
   getEquilateralTriangleVertices,
@@ -16,6 +13,9 @@ import {
   resolveTriangleRotationZ,
   resolveTriangleStrokeColor
 } from '@shared/sketch';
+import { resolveTemplateDocumentForSketch } from '@shared/sketch/template-selection';
+import * as THREE from 'three';
+import { createTemplateGeometry } from './template-geometry';
 
 export { getEquilateralCircumradius } from '@shared/sketch';
 
@@ -29,10 +29,7 @@ export function resolveTriangleSize(triangle: ScriptTriangleSpec): number {
 
 export function createTriangleGeometry(size: number): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute(
-    'position',
-    new THREE.BufferAttribute(getEquilateralTriangleVertices(size), 3)
-  );
+  geometry.setAttribute('position', new THREE.BufferAttribute(getEquilateralTriangleVertices(size), 3));
   geometry.computeVertexNormals();
   return geometry;
 }
@@ -82,12 +79,13 @@ export function buildGeneratedTriangle(
     ({ x, y } = resolveScatterPosition(params, frame, random));
   }
 
-  const tilt = params.tiltRange > 0
-    ? {
-        rotationX: THREE.MathUtils.degToRad(randomRange(-params.tiltRange, params.tiltRange, random)),
-        rotationY: THREE.MathUtils.degToRad(randomRange(-params.tiltRange, params.tiltRange, random))
-      }
-    : { rotationX: 0, rotationY: 0 };
+  const tilt =
+    params.tiltRange > 0
+      ? {
+          rotationX: THREE.MathUtils.degToRad(randomRange(-params.tiltRange, params.tiltRange, random)),
+          rotationY: THREE.MathUtils.degToRad(randomRange(-params.tiltRange, params.tiltRange, random))
+        }
+      : { rotationX: 0, rotationY: 0 };
   const lineWidth = resolveLineWidthInPixels(params, size, frame);
   const strokeColor = lineWidth > 0 ? resolveTriangleStrokeColor(index, params, random) : undefined;
 

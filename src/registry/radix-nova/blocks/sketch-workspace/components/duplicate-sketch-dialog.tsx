@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -7,7 +8,6 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
@@ -39,7 +39,9 @@ export function DuplicateSketchDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Duplicate sketch</DialogTitle>
-          <DialogDescription>Create a new JSON sketch file based on the currently selected sketch.</DialogDescription>
+          <DialogDescription>
+            Create a new JSON sketch file based on the currently selected sketch.
+          </DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-2">
@@ -58,7 +60,9 @@ export function DuplicateSketchDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
           <Button onClick={() => void onSubmit(name)} disabled={isSubmitting || !name.trim()}>
             {isSubmitting ? 'Duplicating...' : 'Duplicate Sketch'}
           </Button>

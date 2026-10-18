@@ -1,16 +1,3 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import {
-  DEFAULT_TRIANGLE_TEMPLATE_DOCUMENT,
-  TRIANGLE_TEMPLATE_EXAMPLES,
-  getActiveTemplateLayer,
-  getTemplateExampleById,
-  normalizeTemplateDocument,
-  type TemplateDocument
-} from '@shared/templates';
-import { WorkspaceModeSelect } from '@/components/layout/workspace-mode-toggle';
-import { SketchSidebarPanel } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-sidebar-panel';
-import { SketchWorkspaceShell } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-workspace-shell';
 import { TemplateDocumentPanel } from '@features/templates/components/template-document-panel';
 import { TemplateExamplesSidebar } from '@features/templates/components/template-examples-sidebar';
 import { TemplateJsonPanel } from '@features/templates/components/template-json-panel';
@@ -20,6 +7,19 @@ import {
   TemplatePreviewPanel
 } from '@features/templates/components/template-workspace-chrome';
 import type { TemplateWorkspaceMode } from '@features/templates/model/template-workspace-mode';
+import {
+  DEFAULT_TRIANGLE_TEMPLATE_DOCUMENT,
+  getActiveTemplateLayer,
+  getTemplateExampleById,
+  normalizeTemplateDocument,
+  type TemplateDocument,
+  TRIANGLE_TEMPLATE_EXAMPLES
+} from '@shared/templates';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { WorkspaceModeSelect } from '@/components/layout/workspace-mode-toggle';
+import { SketchSidebarPanel } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-sidebar-panel';
+import { SketchWorkspaceShell } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-workspace-shell';
 
 const DEFAULT_PREVIEW_WIDTH_PERCENT = 50;
 
@@ -43,7 +43,12 @@ export function TemplateWorkspace({ mode, templateId }: TemplateWorkspaceProps) 
   const [highlightedStepIndex, setHighlightedStepIndex] = useState<number | null>(null);
 
   useEffect(() => {
-    if (mode === 'detail' && selectedTemplateId && TRIANGLE_TEMPLATE_EXAMPLES.length > 0 && !selectedExample) {
+    if (
+      mode === 'detail' &&
+      selectedTemplateId &&
+      TRIANGLE_TEMPLATE_EXAMPLES.length > 0 &&
+      !selectedExample
+    ) {
       navigate('/templates', { replace: true });
     }
   }, [mode, navigate, selectedExample, selectedTemplateId]);
@@ -61,9 +66,10 @@ export function TemplateWorkspace({ mode, templateId }: TemplateWorkspaceProps) 
     'Pick a shape example, edit draw steps on the right, or paste agent JSON.';
 
   const activeLayer = getActiveTemplateLayer(document);
-  const inspectorSummary = selectedExample && activeLayer
-    ? `${document.layers.length} layer${document.layers.length === 1 ? '' : 's'} · ${activeLayer.name} · size ${activeLayer.size} · ${activeLayer.steps.length} steps`
-    : 'Select an example or build a draw-step sequence';
+  const inspectorSummary =
+    selectedExample && activeLayer
+      ? `${document.layers.length} layer${document.layers.length === 1 ? '' : 's'} · ${activeLayer.name} · size ${activeLayer.size} · ${activeLayer.steps.length} steps`
+      : 'Select an example or build a draw-step sequence';
 
   return (
     <SketchWorkspaceShell
@@ -71,7 +77,7 @@ export function TemplateWorkspace({ mode, templateId }: TemplateWorkspaceProps) 
       headerTitle={documentTitle}
       headerSubtitle="Polygon, star, and bezier path templates"
       previewColumnPercent={previewWidthPercent}
-      sidebar={(
+      sidebar={
         <SketchSidebarPanel>
           <div className="flex h-full min-h-0 flex-col gap-5">
             <WorkspaceModeSelect />
@@ -83,8 +89,8 @@ export function TemplateWorkspace({ mode, templateId }: TemplateWorkspaceProps) 
             </div>
           </div>
         </SketchSidebarPanel>
-      )}
-      preview={(
+      }
+      preview={
         <TemplatePreviewPanel
           description={previewDescription}
           previewWidthPercent={previewWidthPercent}
@@ -96,13 +102,10 @@ export function TemplateWorkspace({ mode, templateId }: TemplateWorkspaceProps) 
             highlightedStepIndex={highlightedStepIndex}
           />
         </TemplatePreviewPanel>
-      )}
-      inspector={(
+      }
+      inspector={
         <div className="space-y-4">
-          <TemplateInspectorHeader
-            summary={inspectorSummary}
-            exampleName={selectedExample?.name}
-          />
+          <TemplateInspectorHeader summary={inspectorSummary} exampleName={selectedExample?.name} />
           <TemplateDocumentPanel
             document={document}
             onChange={setDocument}
@@ -111,7 +114,7 @@ export function TemplateWorkspace({ mode, templateId }: TemplateWorkspaceProps) 
           />
           <TemplateJsonPanel document={document} onApply={setDocument} />
         </div>
-      )}
+      }
     />
   );
 }

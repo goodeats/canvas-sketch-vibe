@@ -31,6 +31,6 @@ export function renderSvg(scene: Scene): string {
     ...scene.items.map(renderItem),
     `</g>`,
     `</svg>`,
-    '',
+    ''
   ].join('\n');
 }

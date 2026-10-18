@@ -1,14 +1,14 @@
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
-import { RootErrorBoundary, RootLayout } from '@/routes/root';
 import { IndexRoute } from '@/routes/_index';
+import { SplatErrorBoundary, SplatRoute, splatLoader } from '@/routes/$';
+import { generateLoader } from '@/routes/generate';
 import { NewSketchRoute } from '@/routes/new';
-import { SketchDetailRoute } from '@/routes/sketches.$sketchId';
 import { PromptsIndexRoute } from '@/routes/prompts._index';
 import { PromptDetailRoute } from '@/routes/prompts.$promptId';
+import { RootErrorBoundary, RootLayout } from '@/routes/root';
+import { SketchDetailRoute } from '@/routes/sketches.$sketchId';
 import { TemplatesIndexRoute } from '@/routes/templates._index';
 import { TemplateDetailRoute } from '@/routes/templates.$templateId';
-import { generateLoader } from '@/routes/generate';
-import { SplatErrorBoundary, SplatRoute, splatLoader } from '@/routes/$';
 
 /**
  * Data-router config (createBrowserRouter).
@@ -34,10 +34,10 @@ export const router = createBrowserRouter([
         path: '*',
         loader: splatLoader,
         Component: SplatRoute,
-        ErrorBoundary: SplatErrorBoundary,
-      },
-    ],
-  },
+        ErrorBoundary: SplatErrorBoundary
+      }
+    ]
+  }
 ]);
 
 export function AppRoutes() {

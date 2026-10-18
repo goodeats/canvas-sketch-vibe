@@ -1,10 +1,23 @@
 import { DEFAULT_CANVAS_DIMENSIONS } from './constants.js';
 import { seedSketchDesignRows } from './design-rows.js';
-import { normalizePalette } from './palette.js';
 import { DEFAULT_EXPORT_SETTINGS } from './export.js';
 import { createSketchLayer } from './layers.js';
-import type { FillBasis, LayoutStyle, LineBasis, LineFormat, RotationEntry, SketchDraft, SketchParams, SketchType, SizeBasis, SizeFormat, RotateBasis, StrokeBasis } from './types.js';
+import { normalizePalette } from './palette.js';
 import { DEFAULT_TEMPLATE_EXAMPLE_ID } from './template-selection.js';
+import type {
+  FillBasis,
+  LayoutStyle,
+  LineBasis,
+  LineFormat,
+  RotateBasis,
+  RotationEntry,
+  SizeBasis,
+  SizeFormat,
+  SketchDraft,
+  SketchParams,
+  SketchType,
+  StrokeBasis
+} from './types.js';
 
 export const DEFAULT_FILL_BASIS: FillBasis = 'paletteLoop';
 export const DEFAULT_STROKE_BASIS: StrokeBasis = 'defined';
@@ -305,10 +318,9 @@ export function buildDefaultScript(type: SketchType): string {
 }
 
 /** Params, design rows, script, and a single default layer for a sketch type (scene preset reset). */
-export function buildSketchTypeState(type: SketchType): Pick<
-  SketchDraft,
-  'type' | 'script' | 'params' | 'designRows' | 'layers' | 'activeLayerId'
-> {
+export function buildSketchTypeState(
+  type: SketchType
+): Pick<SketchDraft, 'type' | 'script' | 'params' | 'designRows' | 'layers' | 'activeLayerId'> {
   const params = getDefaultSketchParams(type);
   const layer = createSketchLayer('Layer 1', type);
 
@@ -323,10 +335,7 @@ export function buildSketchTypeState(type: SketchType): Pick<
 }
 
 /** New-sketch draft for `/new` and createEmptyDraft(). Keeps sketches/examples/default-new-sketch.json in sync via sync:default-new-sketch. */
-export function buildSketchDraft(
-  type?: SketchType,
-  options?: BuildSketchDraftOptions
-): SketchDraft {
+export function buildSketchDraft(type?: SketchType, options?: BuildSketchDraftOptions): SketchDraft {
   const sketchType = type ?? 'triangleField';
   const metadata = buildDefaultSketchMetadata({
     sketchCount: options?.sketchCount ?? 1,

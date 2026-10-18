@@ -1,19 +1,18 @@
-import { useState } from 'react';
-import type { Meta, StoryObj } from '@storybook/react';
 import {
-  paletteFromColors,
   type FillBasis,
   type LayoutStyle,
   type LineBasis,
   type LineFormat,
   type PlacementMode,
+  paletteFromColors,
   type RotateBasis,
   type RotationEntry,
   type SizeBasis,
   type SizeFormat,
   type StrokeBasis
 } from '@shared/sketch';
-import { SidebarInheritToggle } from '../fields/sidebar-inherit-toggle';
+import type { Meta, StoryObj } from '@storybook/react';
+import { useState } from 'react';
 import { BackgroundDesignPanel } from '../design-types/background-design-panel';
 import { FillDesignPanel } from '../design-types/fill-design-panel';
 import { FrameDesignPanel } from '../design-types/frame-design-panel';
@@ -23,8 +22,9 @@ import { PaletteDesignPanel } from '../design-types/palette-design-panel';
 import { RotateDesignPanel } from '../design-types/rotate-design-panel';
 import { SizeDesignPanel } from '../design-types/size-design-panel';
 import { StrokeDesignPanel } from '../design-types/stroke-design-panel';
-import { DesignSidebarStackDemo } from '../stories/design-sidebar-stack-demo';
+import { SidebarInheritToggle } from '../fields/sidebar-inherit-toggle';
 import { panelStackDecorator } from '../stories/decorators';
+import { DesignSidebarStackDemo } from '../stories/design-sidebar-stack-demo';
 
 const meta = {
   title: 'Sidebar/Design Types',
@@ -45,7 +45,13 @@ function InheritToggleDemo() {
 export const Palette: Story = {
   render: function Render() {
     const [palette, setPalette] = useState(paletteFromColors(['#ff6b35', '#004e89', '#f7f2ea', '#1a936f']));
-    return <PaletteDesignPanel palette={palette} onPaletteChange={setPalette} inheritToggle={<InheritToggleDemo />} />;
+    return (
+      <PaletteDesignPanel
+        palette={palette}
+        onPaletteChange={setPalette}
+        inheritToggle={<InheritToggleDemo />}
+      />
+    );
   }
 };
 

@@ -1,4 +1,3 @@
-import { mergeSketchParams } from './utils.js';
 import {
   createSeedDesignRow,
   layerHasDesignRows,
@@ -7,7 +6,15 @@ import {
   resolveDesignGroupParams,
   seedLayerDesignRowsFromResolved
 } from './design-rows.js';
-import type { LayerOverrides, LayerParamGroup, SketchDesignRowsByGroup, SketchLayer, SketchParams, SketchType } from './types.js';
+import type {
+  LayerOverrides,
+  LayerParamGroup,
+  SketchDesignRowsByGroup,
+  SketchLayer,
+  SketchParams,
+  SketchType
+} from './types.js';
+import { mergeSketchParams } from './utils.js';
 
 export const LAYER_PARAM_GROUPS = [
   'layout',
@@ -98,11 +105,7 @@ export function stripNonOverriddenParams(
   return result;
 }
 
-function groupValuesEqual(
-  master: SketchParams,
-  layer: SketchParams,
-  group: LayerParamGroup
-): boolean {
+function groupValuesEqual(master: SketchParams, layer: SketchParams, group: LayerParamGroup): boolean {
   return LAYER_PARAM_GROUP_KEYS[group].every((key) => {
     const masterValue = master[key];
     const layerValue = layer[key];

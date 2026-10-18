@@ -63,9 +63,7 @@ export function TemplateDocumentPanel({
     const nextSides = Math.max(3, Math.min(24, Math.round(layer.sides)));
 
     if (circumcircleWalk?.kind === 'polygon') {
-      onChange(
-        updateActiveTemplateLayer(document, retargetCircumcircleSides(layer, nextSides))
-      );
+      onChange(updateActiveTemplateLayer(document, retargetCircumcircleSides(layer, nextSides)));
       return;
     }
 
@@ -171,9 +169,7 @@ export function TemplateDocumentPanel({
           field="inset"
           layer={activeLayer}
           onLayerChange={handleInsetLayerChange}
-          footer={(
-            <p className="px-0.5 text-[11px] leading-snug text-muted-foreground">{insetHelper}</p>
-          )}
+          footer={<p className="px-0.5 text-[11px] leading-snug text-muted-foreground">{insetHelper}</p>}
           renderPrimary={(entry, onValueChange) => (
             <DesignRowNumberValue
               id={`template-inset-${entry.id}`}
@@ -231,9 +227,7 @@ export function TemplateDocumentPanel({
               label="Degrees"
               value={entry.value}
               onValueChange={(value) =>
-                handleLayerChange(
-                  updateTemplateFieldEntry(activeLayer, 'rotationDeg', entry.id, { value })
-                )
+                handleLayerChange(updateTemplateFieldEntry(activeLayer, 'rotationDeg', entry.id, { value }))
               }
               inputProps={{ min: -180, max: 180, step: 1 }}
             />

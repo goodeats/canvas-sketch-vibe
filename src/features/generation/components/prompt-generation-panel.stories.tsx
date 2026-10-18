@@ -1,6 +1,6 @@
+import { DEFAULT_IMAGE_GENERATION_MODEL_ID } from '@shared/generation';
 import type { Meta, StoryObj } from '@storybook/react';
 import { useState } from 'react';
-import { PromptGenerationPanel } from './prompt-generation-panel';
 import { imageGenerationDecorator } from '../stories/decorators';
 import {
   generationNoopHandlers,
@@ -10,7 +10,7 @@ import {
   mockGenerationModels,
   mockGenerationPrompt
 } from '../stories/fixtures';
-import { DEFAULT_IMAGE_GENERATION_MODEL_ID } from '@shared/generation';
+import { PromptGenerationPanel } from './prompt-generation-panel';
 
 const meta = {
   title: 'Generation/Prompt Generation Panel',

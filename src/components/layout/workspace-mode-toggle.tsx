@@ -1,13 +1,7 @@
-import { useLocation, useNavigate } from 'react-router-dom';
 import type { LucideIcon } from 'lucide-react';
 import { FileImageIcon, ShapesIcon, SparklesIcon } from 'lucide-react';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 
 export type WorkspaceMode = 'sketches' | 'prompts' | 'templates';
@@ -46,14 +40,13 @@ export function WorkspaceModeSelect({ className }: WorkspaceModeSelectProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const mode = resolveWorkspaceMode(location.pathname);
-  const activeOption = WORKSPACE_MODE_OPTIONS.find((option) => option.id === mode) ?? WORKSPACE_MODE_OPTIONS[0];
+  const activeOption =
+    WORKSPACE_MODE_OPTIONS.find((option) => option.id === mode) ?? WORKSPACE_MODE_OPTIONS[0];
   const ActiveIcon = activeOption.icon;
 
   return (
     <div className={cn('space-y-2', className)}>
-      <p className="px-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-        Workspace
-      </p>
+      <p className="px-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Workspace</p>
       <div className="rounded-full border border-border/70 bg-muted/25 p-1 shadow-sm">
         <Select
           value={mode}

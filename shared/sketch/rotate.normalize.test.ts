@@ -1,10 +1,6 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import {
-  formatRotationEntry,
-  normalizeRotationEntry,
-  resolveRotationEntryRadians
-} from './rotate.js';
+import { test } from 'vitest';
+import { formatRotationEntry, normalizeRotationEntry, resolveRotationEntryRadians } from './rotate.js';
 
 test('normalizeRotationEntry accepts compass strings and numbers', () => {
   assert.equal(normalizeRotationEntry('NE'), 'NE');

@@ -1,10 +1,10 @@
-import { useMemo, useRef } from 'react';
-import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch';
-import type { ReactZoomPanPinchRef } from 'react-zoom-pan-pinch';
 import type { SketchListItem } from '@shared/sketch';
+import { useMemo, useRef } from 'react';
+import type { ReactZoomPanPinchRef } from 'react-zoom-pan-pinch';
+import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch';
+import { resolveBoardGridColumns } from '../utils/board-layout';
 import { PreviewZoomControls } from './preview-zoom-controls';
 import { SketchBoardTile } from './sketch-board-tile';
-import { resolveBoardGridColumns } from '../utils/board-layout';
 
 const BOARD_TILE_WIDTH_PX = 160;
 const BOARD_GRID_GAP_PX = 24;
@@ -24,10 +24,7 @@ export function SketchBoardView({
   onOpenInFocus
 }: SketchBoardViewProps) {
   const transformRef = useRef<ReactZoomPanPinchRef | null>(null);
-  const gridColumns = useMemo(
-    () => resolveBoardGridColumns(sketches.length),
-    [sketches.length]
-  );
+  const gridColumns = useMemo(() => resolveBoardGridColumns(sketches.length), [sketches.length]);
 
   if (sketches.length === 0) {
     return (
@@ -52,10 +49,7 @@ export function SketchBoardView({
         doubleClick={{ mode: 'reset' }}
         panning={{ velocityDisabled: true }}
       >
-        <TransformComponent
-          wrapperClass="!h-full !w-full"
-          contentClass="!h-max !w-max"
-        >
+        <TransformComponent wrapperClass="!h-full !w-full" contentClass="!h-max !w-max">
           <div
             className="bg-[radial-gradient(circle_at_center,transparent_0%,transparent_55%,hsl(var(--muted)/0.35)_100%)]"
             style={{ padding: BOARD_CANVAS_PADDING_PX }}

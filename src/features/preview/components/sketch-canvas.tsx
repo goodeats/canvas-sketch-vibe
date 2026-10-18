@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
 import type { ScriptTriangleSpec, SketchDocument } from '@shared/sketch';
+import type { CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { resolveSketch } from '../model/resolve-sketch';
 import { resolveTriangleSpecsAsync } from '../runtime/resolve-triangle-specs';
 import { mountSketch } from '../runtime/triangle-scene';
@@ -94,15 +94,29 @@ export function SketchCanvas({ sketch, debounceMs = PREVIEW_DEBOUNCE_MS }: Sketc
         disposeMountedSketch();
       }
     };
-  }, [debounceMs, resolution.error, resolution.sketch, resolvedTriangles, sketch, sketchSnapshot, triangleError]);
+  }, [
+    debounceMs,
+    resolution.error,
+    resolution.sketch,
+    resolvedTriangles,
+    sketch,
+    sketchSnapshot,
+    triangleError
+  ]);
 
-  useEffect(() => () => {
-    cleanupRef.current?.();
-  }, []);
+  useEffect(
+    () => () => {
+      cleanupRef.current?.();
+    },
+    []
+  );
 
-  const backgroundStyle = useMemo<CSSProperties>(() => ({
-    background: `radial-gradient(circle at top, ${resolution.sketch.params.backgroundTop} 0%, transparent 42%), linear-gradient(180deg, ${resolution.sketch.params.backgroundTop} 0%, ${resolution.sketch.params.backgroundBottom} 100%)`
-  }), [resolution.sketch]);
+  const backgroundStyle = useMemo<CSSProperties>(
+    () => ({
+      background: `radial-gradient(circle at top, ${resolution.sketch.params.backgroundTop} 0%, transparent 42%), linear-gradient(180deg, ${resolution.sketch.params.backgroundTop} 0%, ${resolution.sketch.params.backgroundBottom} 100%)`
+    }),
+    [resolution.sketch]
+  );
 
   const { canvasWidth, canvasHeight } = resolution.sketch.params;
 

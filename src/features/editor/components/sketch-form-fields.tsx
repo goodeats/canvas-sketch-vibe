@@ -9,7 +9,5 @@ interface SketchFormFieldsProps {
 }
 
 export function SketchFormFields({ previewSketch, persistedSketch }: SketchFormFieldsProps) {
-  return (
-    <DesignPanels previewSketch={previewSketch} persistedSketch={persistedSketch} />
-  );
+  return <DesignPanels previewSketch={previewSketch} persistedSketch={persistedSketch} />;
 }

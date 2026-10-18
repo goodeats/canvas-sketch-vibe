@@ -21,10 +21,7 @@ export function listTemplateFieldEntries(
   return [{ id: createTemplateFieldEntryId(`${layer.id}-${field}`), value: layer[field], visible: true }];
 }
 
-function resolveScalarFromEntries(
-  entries: TemplateScalarFieldEntry[],
-  fallback: number
-): number {
+function resolveScalarFromEntries(entries: TemplateScalarFieldEntry[], fallback: number): number {
   const active = entries.find((entry) => entry.visible) ?? entries[0];
   return active?.value ?? fallback;
 }

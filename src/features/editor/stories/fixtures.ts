@@ -1,5 +1,5 @@
-import { buildSketchDraft } from '@shared/sketch';
 import type { SketchListItem } from '@shared/sketch';
+import { buildSketchDraft } from '@shared/sketch';
 import type { EditorActionHandlers } from '../components/editor-action-registry';
 
 export const noopHandlers: EditorActionHandlers = {

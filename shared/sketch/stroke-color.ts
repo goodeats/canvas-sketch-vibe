@@ -1,7 +1,7 @@
-import { paletteColorsForRender } from './palette.js';
-import type { SketchParams, StrokeBasis } from './types.js';
-import type { RandomFn } from './random.js';
 import type { TriangleColorOptions } from './fill-color.js';
+import { paletteColorsForRender } from './palette.js';
+import type { RandomFn } from './random.js';
+import type { SketchParams, StrokeBasis } from './types.js';
 
 function randomHexColor(random: RandomFn): string {
   const value = Math.floor(random() * 0xffffff);
@@ -54,13 +54,17 @@ export function resolveTriangleStrokeColor(
 }
 
 export function isStrokeBasis(value: unknown): value is StrokeBasis {
-  return typeof value === 'string' && value in {
-    defined: true,
-    random: true,
-    paletteSelected: true,
-    paletteRandom: true,
-    paletteLoop: true,
-    paletteLoopReverse: true,
-    pixel: true
-  };
+  return (
+    typeof value === 'string' &&
+    value in
+      {
+        defined: true,
+        random: true,
+        paletteSelected: true,
+        paletteRandom: true,
+        paletteLoop: true,
+        paletteLoopReverse: true,
+        pixel: true
+      }
+  );
 }

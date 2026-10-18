@@ -10,17 +10,17 @@ export interface ParsedColor {
 
 const HEX_SHORT = /^#([0-9a-fA-F]{3,4})$/;
 const HEX_LONG = /^#([0-9a-fA-F]{6,8})$/;
-const RGB =
-  /^rgba?\(\s*([\d.]+%?)\s*,\s*([\d.]+%?)\s*,\s*([\d.]+%?)(?:\s*,\s*([\d.]+%?))?\s*\)$/i;
-const HSL =
-  /^hsla?\(\s*([\d.]+)\s*,\s*([\d.]+%?)\s*,\s*([\d.]+%?)(?:\s*,\s*([\d.]+%?))?\s*\)$/i;
+const RGB = /^rgba?\(\s*([\d.]+%?)\s*,\s*([\d.]+%?)\s*,\s*([\d.]+%?)(?:\s*,\s*([\d.]+%?))?\s*\)$/i;
+const HSL = /^hsla?\(\s*([\d.]+)\s*,\s*([\d.]+%?)\s*,\s*([\d.]+%?)(?:\s*,\s*([\d.]+%?))?\s*\)$/i;
 
 function expandHexDigit(pair: string): string {
   return pair.length === 1 ? pair + pair : pair;
 }
 
 function parseHexChannel(value: string): number | null {
-  const normalized = value.endsWith('%') ? Math.round((Number(value.replace('%', '')) / 100) * 255) : Number(value);
+  const normalized = value.endsWith('%')
+    ? Math.round((Number(value.replace('%', '')) / 100) * 255)
+    : Number(value);
   if (!Number.isFinite(normalized) || normalized < 0 || normalized > 255) {
     return null;
   }
@@ -35,7 +35,11 @@ function parseAlphaChannel(value: string | undefined, fallback = 1): number {
   if (!Number.isFinite(normalized)) {
     return fallback;
   }
-  return value.endsWith('%') ? clamp01(normalized) : normalized > 1 ? clamp01(normalized / 255) : clamp01(normalized);
+  return value.endsWith('%')
+    ? clamp01(normalized)
+    : normalized > 1
+      ? clamp01(normalized / 255)
+      : clamp01(normalized);
 }
 
 function clamp01(value: number): number {
@@ -196,7 +200,10 @@ export function parseSketchColorInput(value: string, format: ColorInputFormat): 
 }
 
 export function normalizeSketchColor(value: string): string | null {
-  const parsed = parseSketchColorInput(value, 'hex') ?? parseSketchColorInput(value, 'rgb') ?? parseSketchColorInput(value, 'hsl');
+  const parsed =
+    parseSketchColorInput(value, 'hex') ??
+    parseSketchColorInput(value, 'rgb') ??
+    parseSketchColorInput(value, 'hsl');
   if (!parsed) {
     return null;
   }

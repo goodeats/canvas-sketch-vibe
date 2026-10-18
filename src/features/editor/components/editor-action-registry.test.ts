@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { describe, test } from 'node:test';
+import { describe, test } from 'vitest';
 import type { ActionMenuItem } from '@/components/ui/action-menu';
 import {
-  resolveEditorMenuItems,
-  resolveEditorPrimaryAction,
   type EditorActionHandlers,
-  type EditorActionRenderContext
+  type EditorActionRenderContext,
+  resolveEditorMenuItems,
+  resolveEditorPrimaryAction
 } from './editor-action-registry.js';
 
 const handlers: EditorActionHandlers = {

@@ -6,7 +6,10 @@ import { buildSketchDraft } from '../shared/sketch/defaults.js';
 
 const REF_DATE = new Date('2026-05-30T12:00:00.000Z');
 const STABLE_LAYER_ID = 'layer-default-new-sketch';
-const OUTPUT_PATH = join(dirname(fileURLToPath(import.meta.url)), '../sketches/examples/default-new-sketch.json');
+const OUTPUT_PATH = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '../sketches/examples/default-new-sketch.json'
+);
 
 const draft = buildSketchDraft('triangleField', { sketchCount: 1, date: REF_DATE });
 const layer = draft.layers[0];

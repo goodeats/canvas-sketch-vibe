@@ -1,12 +1,12 @@
-import type { TemplateDrawStep } from './types.js';
 import {
   addPoint,
   lerpPoint,
   offsetFromEdge,
   outwardNormal,
-  scalePoint,
-  type PathPoint
+  type PathPoint,
+  scalePoint
 } from './path-point.js';
+import type { TemplateDrawStep } from './types.js';
 
 export interface PretzelLobeTuning {
   edgeAlong: number;

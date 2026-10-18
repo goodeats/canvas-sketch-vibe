@@ -1,5 +1,17 @@
 import { z } from 'zod';
-import { fillBases, imageFits, layoutStyles, lineBases, lineFormats, placementModes, rotateBases, sizeBases, sizeFormats, sketchTypes, strokeBases } from './constants.js';
+import {
+  fillBases,
+  imageFits,
+  layoutStyles,
+  lineBases,
+  lineFormats,
+  placementModes,
+  rotateBases,
+  sizeBases,
+  sizeFormats,
+  sketchTypes,
+  strokeBases
+} from './constants.js';
 import { buildDefaultScript } from './defaults.js';
 import { mergeExportSettings } from './export.js';
 import {
@@ -11,11 +23,13 @@ import {
 import { normalizeSketchLayers } from './layers.js';
 import { normalizePalette } from './palette.js';
 import { resolveTemplateExampleId } from './template-selection.js';
-import { mergeSketchParams, normalizeSketchId } from './utils.js';
 import type {
   CompassDirection,
   CreateSketchInput,
   DuplicateSketchInput,
+  ImageFit,
+  LayerOverrides,
+  LayerSourceImage,
   RenameSketchInput,
   ScriptTriangleSpec,
   SketchDocument,
@@ -25,24 +39,40 @@ import type {
   SketchLayer,
   SketchParams,
   SketchScriptResult,
-  SketchType,
-  UpdateSketchInput,
-  LayerOverrides,
-  ImageFit,
-  LayerSourceImage,
   SketchSourceImage,
-  SketchSourceImageMetadata
+  SketchSourceImageMetadata,
+  SketchType,
+  UpdateSketchInput
 } from './types.js';
+import { mergeSketchParams, normalizeSketchId } from './utils.js';
 
-const placementModeValues = Object.keys(placementModes) as [SketchParams['placementMode'], ...SketchParams['placementMode'][]];
-const layoutStyleValues = Object.keys(layoutStyles) as [SketchParams['layoutStyle'], ...SketchParams['layoutStyle'][]];
+const placementModeValues = Object.keys(placementModes) as [
+  SketchParams['placementMode'],
+  ...SketchParams['placementMode'][]
+];
+const layoutStyleValues = Object.keys(layoutStyles) as [
+  SketchParams['layoutStyle'],
+  ...SketchParams['layoutStyle'][]
+];
 const fillBasisValues = Object.keys(fillBases) as [SketchParams['fillBasis'], ...SketchParams['fillBasis'][]];
-const strokeBasisValues = Object.keys(strokeBases) as [SketchParams['strokeBasis'], ...SketchParams['strokeBasis'][]];
-const sizeFormatValues = Object.keys(sizeFormats) as [SketchParams['sizeFormat'], ...SketchParams['sizeFormat'][]];
-const lineFormatValues = Object.keys(lineFormats) as [SketchParams['lineFormat'], ...SketchParams['lineFormat'][]];
+const strokeBasisValues = Object.keys(strokeBases) as [
+  SketchParams['strokeBasis'],
+  ...SketchParams['strokeBasis'][]
+];
+const sizeFormatValues = Object.keys(sizeFormats) as [
+  SketchParams['sizeFormat'],
+  ...SketchParams['sizeFormat'][]
+];
+const lineFormatValues = Object.keys(lineFormats) as [
+  SketchParams['lineFormat'],
+  ...SketchParams['lineFormat'][]
+];
 const sizeBasisValues = Object.keys(sizeBases) as [SketchParams['sizeBasis'], ...SketchParams['sizeBasis'][]];
 const lineBasisValues = Object.keys(lineBases) as [SketchParams['lineBasis'], ...SketchParams['lineBasis'][]];
-const rotateBasisValues = Object.keys(rotateBases) as [SketchParams['rotateBasis'], ...SketchParams['rotateBasis'][]];
+const rotateBasisValues = Object.keys(rotateBases) as [
+  SketchParams['rotateBasis'],
+  ...SketchParams['rotateBasis'][]
+];
 const compassDirectionValues = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as [
   CompassDirection,
   ...CompassDirection[]
@@ -320,21 +350,23 @@ const persistedSketchLayerSchema = z.object({
   ...layerFrameSchema
 });
 
-const persistedSketchFileSchema = z.object({
-  id: z.string().optional(),
-  name: z.string().optional(),
-  description: z.string().optional(),
-  type: sketchTypeSchema,
-  editorMode: sketchEditorModeSchema.optional(),
-  script: z.string().optional(),
-  createdAt: z.string().optional(),
-  updatedAt: z.string().optional(),
-  params: partialSketchParamsSchema.optional(),
-  designRows: sketchDesignRowsByGroupSchema.optional(),
-  layers: z.array(persistedSketchLayerSchema).optional(),
-  activeLayerId: z.string().optional(),
-  export: sketchExportSettingsSchema.partial().optional()
-}).passthrough();
+const persistedSketchFileSchema = z
+  .object({
+    id: z.string().optional(),
+    name: z.string().optional(),
+    description: z.string().optional(),
+    type: sketchTypeSchema,
+    editorMode: sketchEditorModeSchema.optional(),
+    script: z.string().optional(),
+    createdAt: z.string().optional(),
+    updatedAt: z.string().optional(),
+    params: partialSketchParamsSchema.optional(),
+    designRows: sketchDesignRowsByGroupSchema.optional(),
+    layers: z.array(persistedSketchLayerSchema).optional(),
+    activeLayerId: z.string().optional(),
+    export: sketchExportSettingsSchema.partial().optional()
+  })
+  .passthrough();
 
 function firstErrorMessage(error: z.ZodError, fallback: string): string {
   return error.issues[0]?.message ?? fallback;
@@ -405,12 +437,7 @@ export function parsePersistedSketchDocument(value: unknown): SketchDocument {
   }
 
   const params = mergeSketchParams(raw.type, raw.params);
-  const normalized = normalizeSketchLayers(
-    raw.type,
-    params,
-    raw.layers,
-    raw.activeLayerId
-  );
+  const normalized = normalizeSketchLayers(raw.type, params, raw.layers, raw.activeLayerId);
 
   const documentCandidate: SketchDocument = {
     id: normalizedId,
@@ -418,9 +445,7 @@ export function parsePersistedSketchDocument(value: unknown): SketchDocument {
     description: raw.description ?? '',
     type: raw.type,
     editorMode: raw.editorMode ?? 'form',
-    script: typeof raw.script === 'string' && raw.script.trim()
-      ? raw.script
-      : buildDefaultScript(raw.type),
+    script: typeof raw.script === 'string' && raw.script.trim() ? raw.script : buildDefaultScript(raw.type),
     createdAt: raw.createdAt ?? new Date().toISOString(),
     updatedAt: raw.updatedAt ?? new Date().toISOString(),
     params: normalized.params,

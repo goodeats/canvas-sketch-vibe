@@ -1,11 +1,19 @@
-import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
-import { SettingsIcon } from 'lucide-react';
 import {
   formatSketchColorForInput,
   normalizeSketchColor,
   parseSketchColorInput,
   sketchColorToCss
 } from '@shared/sketch';
+import { SettingsIcon } from 'lucide-react';
+import { type ComponentProps, type ReactNode, useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import {
+  Popover,
+  PopoverContent,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger
+} from '@/components/ui/popover';
 import {
   Select,
   SelectContent,
@@ -15,14 +23,6 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select';
-import { Button } from '@/components/ui/button';
-import {
-  Popover,
-  PopoverContent,
-  PopoverHeader,
-  PopoverTitle,
-  PopoverTrigger
-} from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 import {
   INSPECTOR_ROW_H,
@@ -93,12 +93,7 @@ export interface DesignRowColorValueProps {
   showHex?: boolean;
 }
 
-export function DesignRowColorValue({
-  id,
-  value,
-  onValueChange,
-  showHex = true
-}: DesignRowColorValueProps) {
+export function DesignRowColorValue({ id, value, onValueChange, showHex = true }: DesignRowColorValueProps) {
   const [hexDraft, setHexDraft] = useState(() => formatSketchColorForInput(value, 'hex'));
   const [focused, setFocused] = useState(false);
 
@@ -128,7 +123,11 @@ export function DesignRowColorValue({
         <input
           id={`${id}-swatch`}
           type="color"
-          value={parseSketchColorInput(value, 'hex') ? `#${formatSketchColorForInput(value, 'hex').toLowerCase()}` : value}
+          value={
+            parseSketchColorInput(value, 'hex')
+              ? `#${formatSketchColorForInput(value, 'hex').toLowerCase()}`
+              : value
+          }
           onChange={(event) => onValueChange(normalizeSketchColor(event.target.value) ?? event.target.value)}
           className="absolute inset-0 size-full cursor-pointer opacity-0"
         />
@@ -178,9 +177,7 @@ export function DesignRowNumberValue({
 }: DesignRowNumberValueProps) {
   return (
     <div className={cn(INSPECTOR_ROW_H, 'flex min-w-0 flex-1 items-center gap-1 px-2', className)}>
-      {prefix ? (
-        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{prefix}</span>
-      ) : null}
+      {prefix ? <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{prefix}</span> : null}
       <input
         id={id}
         type="number"
@@ -189,9 +186,7 @@ export function DesignRowNumberValue({
         className={cn(inspectorRowInputClass, 'min-w-[2ch] flex-1 text-right tabular-nums')}
         {...inputProps}
       />
-      {suffix ? (
-        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{suffix}</span>
-      ) : null}
+      {suffix ? <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{suffix}</span> : null}
     </div>
   );
 }
@@ -232,7 +227,9 @@ export function DesignRowPopover({
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className={className ?? 'w-60'}>
-        <PopoverHeader className={headerActions ? 'flex flex-row items-center justify-between gap-2' : undefined}>
+        <PopoverHeader
+          className={headerActions ? 'flex flex-row items-center justify-between gap-2' : undefined}
+        >
           <PopoverTitle>{title}</PopoverTitle>
           {headerActions}
         </PopoverHeader>

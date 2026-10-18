@@ -1,20 +1,20 @@
 import {
-  DEFAULT_IMAGE_FIT,
   buildSampleImageData,
-  resolveImageDrawRect,
+  DEFAULT_IMAGE_FIT,
   layerHasVisibleSourceImages,
+  type PixelSampleBuffer,
+  resolveImageDrawRect,
   resolveLayerFramePixels,
   resolveLayerSourceImages,
   resolveTriangleFillColor,
   resolveTriangleStrokeColor,
+  type SketchDocument,
+  type SketchLayer,
+  type SketchParams,
   sampleToHex,
   sketchAssetUrl,
   sketchToSampleCoords,
-  visibleLayerSourceImages,
-  type PixelSampleBuffer,
-  type SketchDocument,
-  type SketchLayer,
-  type SketchParams
+  visibleLayerSourceImages
 } from '@shared/sketch';
 import { loadSketchImage } from './load-sketch-image';
 
@@ -76,13 +76,7 @@ export function resolvePixelHexAtSketchPosition(
   sampleBuffer: PixelSampleBuffer
 ): string {
   const frame = resolveLayerFramePixels(params, layer);
-  const { x, y } = sketchToSampleCoords(
-    sketchX,
-    sketchY,
-    frame,
-    params.canvasWidth,
-    params.canvasHeight
-  );
+  const { x, y } = sketchToSampleCoords(sketchX, sketchY, frame, params.canvasWidth, params.canvasHeight);
 
   return sampleToHex(sampleBuffer, Math.round(x), Math.round(y));
 }

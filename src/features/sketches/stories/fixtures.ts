@@ -1,5 +1,5 @@
-import { buildSketchDraft } from '@shared/sketch';
 import type { SketchListItem } from '@shared/sketch';
+import { buildSketchDraft } from '@shared/sketch';
 
 function toListItem(
   overrides: Partial<SketchListItem> & Pick<SketchListItem, 'id' | 'name' | 'category' | 'updatedAt'>

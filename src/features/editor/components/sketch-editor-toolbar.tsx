@@ -1,13 +1,13 @@
-import { useMemo, useState } from 'react';
 import type { SketchListItem } from '@shared/sketch';
+import { useMemo, useState } from 'react';
 import { SketchDocumentMenu } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-document-menu';
 import { SketchSaveCluster } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-save-cluster';
 import {
   WorkspaceInspectorMobileActionsSlot,
   WorkspaceToolbarActionsSlot
 } from '@/registry/radix-nova/blocks/sketch-workspace/components/workspace-toolbar-context';
-import { SketchMetadataPopover } from './sketch-metadata-popover';
 import type { EditorActionHandlers } from './editor-action-registry';
+import { SketchMetadataPopover } from './sketch-metadata-popover';
 
 interface SketchEditorToolbarProps {
   handlers: EditorActionHandlers;
@@ -45,16 +45,7 @@ export function SketchEditorToolbar({
       isSubmitDisabled,
       selectedSketch
     }),
-    [
-      handlers,
-      isCreating,
-      isDuplicating,
-      isPersisted,
-      isRenaming,
-      isSaving,
-      isSubmitDisabled,
-      selectedSketch
-    ]
+    [handlers, isCreating, isDuplicating, isPersisted, isRenaming, isSaving, isSubmitDisabled, selectedSketch]
   );
 
   const headerActions = (
@@ -75,11 +66,7 @@ export function SketchEditorToolbar({
     <>
       <WorkspaceToolbarActionsSlot>{headerActions}</WorkspaceToolbarActionsSlot>
       <WorkspaceInspectorMobileActionsSlot>{mobileActions}</WorkspaceInspectorMobileActionsSlot>
-      <SketchMetadataPopover
-        open={metadataOpen}
-        onOpenChange={setMetadataOpen}
-        showTrigger={false}
-      />
+      <SketchMetadataPopover open={metadataOpen} onOpenChange={setMetadataOpen} showTrigger={false} />
     </>
   );
 }

@@ -1,6 +1,6 @@
-import { useCallback } from 'react';
-import { useFormContext, useWatch, type FieldPath } from 'react-hook-form';
 import { layerHasVisibleSourceImages, type SketchDraft, type SketchLayer } from '@shared/sketch';
+import { useCallback } from 'react';
+import { type FieldPath, useFormContext, useWatch } from 'react-hook-form';
 import { useActiveLayerIndex } from './use-layer-group-params-prefix';
 
 type LayerFieldKey = keyof Pick<

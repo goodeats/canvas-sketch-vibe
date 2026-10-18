@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { PreviewMode } from '@features/preview/hooks/use-preview-mode';
 import {
   ChevronDownIcon,
   FocusIcon,
@@ -7,6 +7,7 @@ import {
   PanelsTopLeftIcon,
   SettingsIcon
 } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { ModeToggle } from '@/components/mode-toggle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -20,7 +21,6 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import type { PreviewMode } from '@features/preview/hooks/use-preview-mode';
 import { cn } from '@/lib/utils';
 import type { ToolbarExplorationContext } from './toolbar-exploration-fixtures';
 import { formatFilename, formatSaveStatus } from './toolbar-exploration-fixtures';
@@ -150,7 +150,9 @@ function CanvasMock({ children }: { children?: ReactNode }) {
   return (
     <div className="flex min-h-[220px] flex-1 flex-col rounded-lg border border-border/70 bg-card/80">
       {children}
-      <div className="flex flex-1 items-center justify-center text-xs text-muted-foreground">Canvas preview</div>
+      <div className="flex flex-1 items-center justify-center text-xs text-muted-foreground">
+        Canvas preview
+      </div>
     </div>
   );
 }
@@ -182,9 +184,15 @@ export function ToolbarExplorationBaseline({ ctx }: { ctx: ToolbarExplorationCon
           {ctx.sceneSummary}
         </Badge>
       </div>
-      <PreviewModeTabs previewMode={ctx.previewMode} onPreviewModeChange={ctx.onPreviewModeChange} className="order-last w-full sm:order-none sm:w-auto md:ml-auto lg:ml-0" />
+      <PreviewModeTabs
+        previewMode={ctx.previewMode}
+        onPreviewModeChange={ctx.onPreviewModeChange}
+        className="order-last w-full sm:order-none sm:w-auto md:ml-auto lg:ml-0"
+      />
       <div className="flex min-w-0 items-center gap-2 sm:ml-auto">
-        <Badge variant="outline" className="hidden truncate sm:inline-flex">{ctx.sketchType}</Badge>
+        <Badge variant="outline" className="hidden truncate sm:inline-flex">
+          {ctx.sketchType}
+        </Badge>
         <Badge variant="outline" className="max-w-[8rem] truncate sm:max-w-none">
           {formatFilename(ctx.selectedSketchId)}
         </Badge>
@@ -208,9 +216,15 @@ export function ToolbarExplorationWT001({ ctx }: { ctx: ToolbarExplorationContex
         <p className="min-w-0 truncate text-sm font-medium lg:text-base lg:font-semibold">{ctx.sketchName}</p>
         <span className="hidden truncate text-xs text-muted-foreground md:inline">{ctx.sceneSummary}</span>
       </div>
-      <PreviewModeTabs previewMode={ctx.previewMode} onPreviewModeChange={ctx.onPreviewModeChange} className="shrink-0" />
+      <PreviewModeTabs
+        previewMode={ctx.previewMode}
+        onPreviewModeChange={ctx.onPreviewModeChange}
+        className="shrink-0"
+      />
       <div className="flex shrink-0 items-center gap-2">
-        <Badge variant="outline" className="hidden 2xl:inline-flex">{formatFilename(ctx.selectedSketchId)}</Badge>
+        <Badge variant="outline" className="hidden 2xl:inline-flex">
+          {formatFilename(ctx.selectedSketchId)}
+        </Badge>
         <div className="xl:hidden">
           <MetadataOverflow ctx={ctx} />
         </div>
@@ -256,12 +270,19 @@ export function ToolbarExplorationWT003({ ctx }: { ctx: ToolbarExplorationContex
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-baseline gap-2">
           <p className="truncate text-base font-semibold">{ctx.sketchName}</p>
-          <p className="hidden truncate text-xs text-muted-foreground md:inline" title={ctx.sketchDescription}>
+          <p
+            className="hidden truncate text-xs text-muted-foreground md:inline"
+            title={ctx.sketchDescription}
+          >
             {ctx.sketchDescription}
           </p>
         </div>
       </div>
-      <PreviewModeTabs previewMode={ctx.previewMode} onPreviewModeChange={ctx.onPreviewModeChange} className="hidden sm:block" />
+      <PreviewModeTabs
+        previewMode={ctx.previewMode}
+        onPreviewModeChange={ctx.onPreviewModeChange}
+        className="hidden sm:block"
+      />
       <SaveCluster ctx={ctx} />
       <ModeToggle />
     </header>
@@ -276,7 +297,13 @@ export function ToolbarExplorationWT004({ ctx }: { ctx: ToolbarExplorationContex
         <SidebarTrigger />
         <p className="min-w-0 flex-1 truncate text-sm font-semibold">{ctx.sketchName}</p>
         <SaveCluster ctx={ctx} />
-        <Button type="button" variant="outline" size="icon" className="min-h-11 min-w-11" aria-label="More options">
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="min-h-11 min-w-11"
+          aria-label="More options"
+        >
           <MoreHorizontalIcon />
         </Button>
         <ModeToggle />
@@ -300,15 +327,23 @@ export function ToolbarExplorationWT005({ ctx }: { ctx: ToolbarExplorationContex
     <div className="divide-y divide-border/50">
       {(['button', 'status'] as const).map((variant) => (
         <div key={variant} className="flex items-center gap-2 px-3 py-2">
-          <Badge variant="outline" className="shrink-0 uppercase">{variant}</Badge>
+          <Badge variant="outline" className="shrink-0 uppercase">
+            {variant}
+          </Badge>
           <p className="min-w-0 flex-1 truncate text-sm font-medium">{ctx.sketchName}</p>
           <SaveCluster ctx={ctx} variant={variant} />
         </div>
       ))}
       <div className="flex items-center gap-2 px-3 py-2">
-        <Badge variant="outline" className="shrink-0 uppercase">inspector</Badge>
-        <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">Save lives in inspector column only</p>
-        <Button type="button" size="sm">Save Changes</Button>
+        <Badge variant="outline" className="shrink-0 uppercase">
+          inspector
+        </Badge>
+        <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+          Save lives in inspector column only
+        </p>
+        <Button type="button" size="sm">
+          Save Changes
+        </Button>
       </div>
     </div>
   );
@@ -411,7 +446,11 @@ export function ToolbarExplorationWT011({ ctx }: { ctx: ToolbarExplorationContex
     <header className="flex items-center gap-2 border-b border-border/50 px-3 py-2">
       <SidebarTrigger />
       <p className="min-w-0 flex-1 truncate text-base font-semibold">{ctx.sketchName}</p>
-      <PreviewModeTabs previewMode={ctx.previewMode} onPreviewModeChange={ctx.onPreviewModeChange} className="hidden sm:block" />
+      <PreviewModeTabs
+        previewMode={ctx.previewMode}
+        onPreviewModeChange={ctx.onPreviewModeChange}
+        className="hidden sm:block"
+      />
       <SketchFileMenu />
       <SaveCluster ctx={ctx} />
       <ModeToggle />
@@ -424,7 +463,9 @@ export function ToolbarExplorationWT012({ ctx }: { ctx: ToolbarExplorationContex
   return (
     <header className="flex items-center gap-2 border-b border-border/50 px-3 py-2">
       <SidebarTrigger />
-      <p className="hidden min-w-0 truncate text-sm font-semibold sm:block sm:max-w-[12rem]">{ctx.sketchName}</p>
+      <p className="hidden min-w-0 truncate text-sm font-semibold sm:block sm:max-w-[12rem]">
+        {ctx.sketchName}
+      </p>
       <div className="hidden flex-1 justify-center lg:flex">
         <div className="flex items-center gap-1 rounded-full border border-dashed border-border/60 px-3 py-1 text-xs text-muted-foreground">
           <span>100%</span>

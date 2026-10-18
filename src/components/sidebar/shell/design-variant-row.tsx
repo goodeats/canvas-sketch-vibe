@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
 import { ChevronDownIcon, ChevronUpIcon, EyeIcon, EyeOffIcon, Trash2Icon } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import {
   INSPECTOR_ROW_H,
   inspectorRowActionClass,
@@ -10,7 +11,6 @@ import {
   inspectorRowPillClass,
   inspectorRowReorderClass
 } from '../inspector-row-surface';
-import { cn } from '@/lib/utils';
 
 export interface DesignVariantRowReorderProps {
   canMoveUp?: boolean;
@@ -92,20 +92,13 @@ export function DesignVariantRow({
 
   return (
     <div
-      className={cn(
-        INSPECTOR_ROW_H,
-        'flex min-w-0 items-center gap-1',
-        isHidden && 'opacity-45',
-        className
-      )}
+      className={cn(INSPECTOR_ROW_H, 'flex min-w-0 items-center gap-1', isHidden && 'opacity-45', className)}
     >
       {showReorder ? <ReorderButtons {...reorder} /> : null}
       <div className="min-w-0 flex-1">{children}</div>
       {showVariantActions || showSettingsSlot ? (
         <div className={cn(inspectorRowActionsRailClass, actionsRailClassName)}>
-          {showSettingsSlot ? (
-            <div className={inspectorRowActionSlotClass}>{settings ?? null}</div>
-          ) : null}
+          {showSettingsSlot ? <div className={inspectorRowActionSlotClass}>{settings ?? null}</div> : null}
           {showVariantActions ? (
             <>
               {onVisibleChange ? (

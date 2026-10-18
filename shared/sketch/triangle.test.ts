@@ -1,10 +1,6 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import {
-  distance2D,
-  getEquilateralCircumradius,
-  getEquilateralTriangleVertices
-} from './triangle.js';
+import { test } from 'vitest';
+import { distance2D, getEquilateralCircumradius, getEquilateralTriangleVertices } from './triangle.js';
 
 test('getEquilateralCircumradius matches side length over sqrt(3)', () => {
   assert.equal(getEquilateralCircumradius(90), 90 / Math.sqrt(3));

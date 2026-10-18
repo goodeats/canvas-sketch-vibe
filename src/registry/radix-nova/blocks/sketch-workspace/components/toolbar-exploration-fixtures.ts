@@ -13,7 +13,8 @@ export interface ToolbarExplorationContext {
 
 export const defaultExplorationContext: ToolbarExplorationContext = {
   sketchName: 'Example Image Stack',
-  sketchDescription: 'Two composited source images on one layer — reorder or toggle visibility to see sampling change.',
+  sketchDescription:
+    'Two composited source images on one layer — reorder or toggle visibility to see sampling change.',
   sceneSummary: 'Image triangle mosaic · Grid · Random',
   sketchType: 'imageTriangleMosaic',
   selectedSketchId: 'example-image-stack',

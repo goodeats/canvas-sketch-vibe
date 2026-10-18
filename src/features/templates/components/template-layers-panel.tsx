@@ -41,17 +41,14 @@ export function TemplateLayersPanel({ document, onChange }: TemplateLayersPanelP
   return (
     <ListDesignPanel
       title="Layers"
-      footer={(
+      footer={
         <p className="px-0.5 text-[11px] leading-snug text-muted-foreground">
           Layers composite bottom → top. Select a layer to edit its shape, size, and draw path.
         </p>
-      )}
-      headerActions={(
-        <ListDesignPanelAddButton
-          label="Add layer"
-          onClick={() => onChange(addTemplateLayer(document))}
-        />
-      )}
+      }
+      headerActions={
+        <ListDesignPanelAddButton label="Add layer" onClick={() => onChange(addTemplateLayer(document))} />
+      }
     >
       <div className="space-y-0.5">
         {document.layers.map((layer, index) => {
@@ -75,7 +72,7 @@ export function TemplateLayersPanel({ document, onChange }: TemplateLayersPanelP
             >
               <DesignVariantFieldGroup
                 className={cn(isActive && 'border-primary/40')}
-                primary={(
+                primary={
                   <input
                     id={`template-layer-name-${layer.id}`}
                     className={cn(INSPECTOR_ROW_H, inspectorRowInputClass, 'min-w-0 flex-1 px-2')}
@@ -88,12 +85,12 @@ export function TemplateLayersPanel({ document, onChange }: TemplateLayersPanelP
                     }}
                     onChange={(event) => updateLayer(layer.id, { name: event.target.value })}
                   />
-                )}
-                secondary={(
+                }
+                secondary={
                   <span className="truncate px-2 text-xs tabular-nums text-muted-foreground">
                     {layer.sides}∠ · {layer.steps.length}
                   </span>
-                )}
+                }
               />
             </DesignVariantRow>
           );

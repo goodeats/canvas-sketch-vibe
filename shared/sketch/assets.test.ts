@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import { resolveSketchAssetFilename } from './assets.js';
 
 describe('sketch assets', () => {
@@ -11,9 +11,6 @@ describe('sketch assets', () => {
   });
 
   it('resolveSketchAssetFilename rejects other sketch ids', () => {
-    assert.equal(
-      resolveSketchAssetFilename('other-sketch/poster.jpg', 'example-image-stack'),
-      null
-    );
+    assert.equal(resolveSketchAssetFilename('other-sketch/poster.jpg', 'example-image-stack'), null);
   });
 });

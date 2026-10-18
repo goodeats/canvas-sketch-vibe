@@ -1,7 +1,7 @@
-import { useRef } from 'react';
-import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch';
-import type { ReactZoomPanPinchRef } from 'react-zoom-pan-pinch';
 import type { SketchDocument } from '@shared/sketch';
+import { useRef } from 'react';
+import type { ReactZoomPanPinchRef } from 'react-zoom-pan-pinch';
+import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch';
 import { PreviewZoomControls } from './preview-zoom-controls';
 import { SketchCanvas } from './sketch-canvas';
 
@@ -24,10 +24,7 @@ export function FocusCanvasView({ sketch }: FocusCanvasViewProps) {
         doubleClick={{ mode: 'reset' }}
         panning={{ velocityDisabled: true }}
       >
-        <TransformComponent
-          wrapperClass="!h-full !w-full"
-          contentClass="!h-full !w-full"
-        >
+        <TransformComponent wrapperClass="!h-full !w-full" contentClass="!h-full !w-full">
           <SketchCanvas sketch={sketch} />
         </TransformComponent>
       </TransformWrapper>

@@ -1,5 +1,5 @@
-import type { ColorDesign, Recipe, RecipeDesigns, RecipeLayer } from './recipe/parse-recipe.js';
 import { createStream, type RandomStream } from './random.js';
+import type { ColorDesign, Recipe, RecipeDesigns, RecipeLayer } from './recipe/parse-recipe.js';
 import type { Scene, SceneItem } from './scene.js';
 import { ENGINE_VERSION, SCENE_VERSION } from './version.js';
 
@@ -14,7 +14,7 @@ const compassDegrees: Record<Exclude<Rotation, number>, number> = {
   S: 180,
   SW: 225,
   W: 270,
-  NW: 315,
+  NW: 315
 };
 
 /** How far a miter corner of an equilateral triangle sticks out past the path, per unit of line width. */
@@ -27,7 +27,7 @@ export function generate(recipe: Recipe, seed: string): Scene {
     schemaVersion: recipe.schemaVersion,
     seed,
     canvas: { ...recipe.canvas },
-    items: recipe.layers.flatMap((layer, layerIndex) => generateLayer(recipe.canvas, layer, layerIndex, seed)),
+    items: recipe.layers.flatMap((layer, layerIndex) => generateLayer(recipe.canvas, layer, layerIndex, seed))
   };
 }
 
@@ -38,9 +38,10 @@ function generateLayer(canvas: Canvas, layer: RecipeLayer, layerIndex: number, s
     size: createStream(seed, layerIndex, 'size'),
     fill: createStream(seed, layerIndex, 'fill'),
     stroke: createStream(seed, layerIndex, 'stroke'),
-    rotate: createStream(seed, layerIndex, 'rotate'),
+    rotate: createStream(seed, layerIndex, 'rotate')
   };
-  const count = designs.layout.style === 'grid' ? designs.layout.rows * designs.layout.columns : designs.layout.count;
+  const count =
+    designs.layout.style === 'grid' ? designs.layout.rows * designs.layout.columns : designs.layout.count;
   const items: SceneItem[] = [];
 
   for (let index = 0; index < count; index += 1) {
@@ -59,7 +60,7 @@ function generateLayer(canvas: Canvas, layer: RecipeLayer, layerIndex: number, s
       rotation: resolveRotation(designs.rotate, index, streams.rotate),
       fill: resolveColor(designs.fill, designs.palette, index, streams.fill),
       stroke,
-      lineWidth,
+      lineWidth
     });
   }
 
@@ -70,7 +71,7 @@ function resolvePosition(
   layout: RecipeDesigns['layout'],
   canvas: Canvas,
   index: number,
-  random: RandomStream,
+  random: RandomStream
 ): { x: number; y: number } {
   if (layout.style === 'grid') {
     const stepX = canvas.width / (layout.columns - 1);
@@ -92,7 +93,12 @@ function resolveLineWidth(line: RecipeDesigns['line'], size: number, canvas: Can
   return (line.width / 100) * basisLength;
 }
 
-function resolveColor(design: ColorDesign, palette: string[], index: number, random: RandomStream): string | null {
+function resolveColor(
+  design: ColorDesign,
+  palette: string[],
+  index: number,
+  random: RandomStream
+): string | null {
   switch (design.basis) {
     case 'none':
       return null;

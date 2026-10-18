@@ -1,5 +1,4 @@
 import { LAYER_PARAM_GROUPS, pickLayerParamGroup, resolveLayerParams } from './layer-overrides.js';
-import { mergeSketchParams } from './utils.js';
 import type {
   LayerParamGroup,
   SketchDesignRow,
@@ -8,6 +7,7 @@ import type {
   SketchParams,
   SketchType
 } from './types.js';
+import { mergeSketchParams } from './utils.js';
 
 export function layerHasDesignRows(layer: SketchLayer): boolean {
   return Object.values(layer.designRows ?? {}).some((rows) => Boolean(rows?.length));
@@ -21,7 +21,11 @@ export function createSeedDesignRowId(group: LayerParamGroup, index: number): st
   return `seed-${group}-${index}`;
 }
 
-export function createDesignRow(params: Partial<SketchParams>, visible = true, id = createDesignRowId()): SketchDesignRow {
+export function createDesignRow(
+  params: Partial<SketchParams>,
+  visible = true,
+  id = createDesignRowId()
+): SketchDesignRow {
   return {
     id,
     visible,
@@ -62,7 +66,9 @@ export function seedLayerDesignRowsFromResolved(
   const designRows: SketchDesignRowsByGroup = {};
 
   for (const group of LAYER_PARAM_GROUPS) {
-    designRows[group] = [createDesignRow(pickLayerParamGroup(resolved, group), true, createSeedDesignRowId(group, 0))];
+    designRows[group] = [
+      createDesignRow(pickLayerParamGroup(resolved, group), true, createSeedDesignRowId(group, 0))
+    ];
   }
 
   return designRows;

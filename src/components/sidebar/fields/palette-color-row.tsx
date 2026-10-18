@@ -1,33 +1,29 @@
-import { useEffect, useId, useState, type DragEvent, type ReactNode } from 'react';
-import { ChevronDownIcon, ChevronUpIcon, EyeIcon, EyeOffIcon, GripVerticalIcon, Trash2Icon } from 'lucide-react';
 import {
+  type ColorInputFormat,
   formatSketchColorStorage,
+  type PaletteColor,
+  type ParsedColor,
   parseSketchColorFromChannels,
   parseSketchColorInput,
+  type SketchColorChannelDrafts,
   sketchColorAlphaPercent,
   sketchColorChannelDrafts,
-  sketchColorHex6,
-  type ColorInputFormat,
-  type ParsedColor,
-  type PaletteColor,
-  type SketchColorChannelDrafts
+  sketchColorHex6
 } from '@shared/sketch';
+import {
+  ChevronDownIcon,
+  ChevronUpIcon,
+  EyeIcon,
+  EyeOffIcon,
+  GripVerticalIcon,
+  Trash2Icon
+} from 'lucide-react';
+import { type DragEvent, type ReactNode, useEffect, useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-  InputGroupText
-} from '@/components/ui/input-group';
+import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '@/components/ui/input-group';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { inspectorRowActionClass, inspectorRowReorderClass } from '../inspector-row-surface';
@@ -245,10 +241,7 @@ export function PaletteColorRow({
       setChannels(sketchColorChannelDrafts(color));
       return;
     }
-    const next = commitParsedColor(
-      { ...parsed, a: clampOpacityPercent(alphaPercent) / 100 },
-      onColorChange
-    );
+    const next = commitParsedColor({ ...parsed, a: clampOpacityPercent(alphaPercent) / 100 }, onColorChange);
     setChannels(sketchColorChannelDrafts(next));
     setOpacityDraft(String(sketchColorAlphaPercent(next)));
   };
@@ -353,11 +346,7 @@ export function PaletteColorRow({
 
       <Select value={format} onValueChange={(value) => handleFormatChange(value as ColorInputFormat)}>
         <HintTooltip label={formatHint}>
-          <SelectTrigger
-            aria-label={`${rowLabel} format`}
-            size="sm"
-            className="h-8 w-full text-xs"
-          >
+          <SelectTrigger aria-label={`${rowLabel} format`} size="sm" className="h-8 w-full text-xs">
             <SelectValue />
           </SelectTrigger>
         </HintTooltip>
@@ -371,10 +360,7 @@ export function PaletteColorRow({
       </Select>
 
       <div
-        className={cn(
-          'min-w-0',
-          format === 'hex' ? 'grid grid-cols-1' : 'grid grid-cols-3 gap-1'
-        )}
+        className={cn('min-w-0', format === 'hex' ? 'grid grid-cols-1' : 'grid grid-cols-3 gap-1')}
         onFocusCapture={() => setChannelsFocused(true)}
         onBlurCapture={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {

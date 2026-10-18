@@ -1,13 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import type { ReactNode } from 'react';
 import { SidebarProvider } from '@/components/ui/sidebar';
-import { PromptGenerateCluster } from './prompt-generate-cluster';
 import { PromptDocumentMenu } from './prompt-document-menu';
+import { PromptGenerateCluster } from './prompt-generate-cluster';
 import { PromptWorkspaceToolbar } from './prompt-workspace-toolbar';
-import {
-  WorkspaceToolbarActionsProvider,
-  WorkspaceToolbarActionsSlot
-} from './workspace-toolbar-context';
+import { WorkspaceToolbarActionsProvider, WorkspaceToolbarActionsSlot } from './workspace-toolbar-context';
 
 function StoryFrame({ children }: { children: ReactNode }) {
   return (
@@ -50,12 +47,7 @@ export const WithSelection: Story = {
     <>
       <PromptWorkspaceToolbar {...args} />
       <WorkspaceToolbarActionsSlot>
-        <PromptGenerateCluster
-          status="ready"
-          canGenerate
-          isGenerating={false}
-          onGenerate={() => undefined}
-        />
+        <PromptGenerateCluster status="ready" canGenerate isGenerating={false} onGenerate={() => undefined} />
         <PromptDocumentMenu hasSelection isStarred />
       </WorkspaceToolbarActionsSlot>
     </>
@@ -75,12 +67,7 @@ export const Library: Story = {
     <>
       <PromptWorkspaceToolbar {...args} />
       <WorkspaceToolbarActionsSlot>
-        <PromptGenerateCluster
-          status="ready"
-          canGenerate
-          isGenerating={false}
-          onGenerate={() => undefined}
-        />
+        <PromptGenerateCluster status="ready" canGenerate isGenerating={false} onGenerate={() => undefined} />
         <PromptDocumentMenu hasSelection={false} />
       </WorkspaceToolbarActionsSlot>
     </>

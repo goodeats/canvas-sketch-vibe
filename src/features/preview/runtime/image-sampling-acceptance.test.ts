@@ -2,17 +2,17 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { test } from 'node:test';
 import {
   buildColorGrid,
   buildSketchDraft,
+  type PixelSampleBuffer,
   parsePersistedSketchDocument,
   resolveFrameSketchBounds,
   resolveLayerFramePixels,
-  type PixelSampleBuffer,
-  type SketchDocument
+  type SketchDocument,
+  validatePixelSamplingLayers
 } from '@shared/sketch';
-import { validatePixelSamplingLayers } from '@shared/sketch';
+import { test } from 'vitest';
 import { resolveTriangleSpecsWithSampleBuffers } from './resolve-triangle-specs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -72,18 +72,16 @@ test('7.3 half-frame example keeps grid triangles inside the layer frame', () =>
   const halfLayerId = halfSketch.layers?.[0]?.id;
   assert.ok(fullLayerId && halfLayerId);
 
-  const fullTriangles = resolveTriangleSpecsWithSampleBuffers(
-    fullSketch,
-    new Map([[fullLayerId, buffer]])
-  );
-  const halfTriangles = resolveTriangleSpecsWithSampleBuffers(
-    halfSketch,
-    new Map([[halfLayerId, buffer]])
-  );
+  const fullTriangles = resolveTriangleSpecsWithSampleBuffers(fullSketch, new Map([[fullLayerId, buffer]]));
+  const halfTriangles = resolveTriangleSpecsWithSampleBuffers(halfSketch, new Map([[halfLayerId, buffer]]));
 
   const halfLayer = halfSketch.layers![0]!;
   const halfFrame = resolveLayerFramePixels(halfSketch.params, halfLayer);
-  const bounds = resolveFrameSketchBounds(halfFrame, halfSketch.params.canvasWidth, halfSketch.params.canvasHeight);
+  const bounds = resolveFrameSketchBounds(
+    halfFrame,
+    halfSketch.params.canvasWidth,
+    halfSketch.params.canvasHeight
+  );
   const halfExtents = triangleExtents(halfTriangles);
 
   assert.ok(halfExtents.minX >= bounds.minX - 1);

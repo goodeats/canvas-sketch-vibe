@@ -49,7 +49,7 @@ export function FormatBasisDesignPanel<F extends string, B extends string>({
       title={title}
       bodyLayout="stack"
       inheritToggle={inheritToggle}
-      popover={(
+      popover={
         <SidebarPanelPopover title={title} className={popoverClassName}>
           <SidebarSelectField
             id={`sidebar-${slug}-format`}
@@ -69,7 +69,7 @@ export function FormatBasisDesignPanel<F extends string, B extends string>({
           />
           {popoverExtra}
         </SidebarPanelPopover>
-      )}
+      }
     >
       {inline}
     </SidebarPanel>

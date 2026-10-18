@@ -15,11 +15,7 @@ export interface SidebarPanelBodyProps {
 }
 
 export function SidebarPanelBody({ layout = 'inline', children, className }: SidebarPanelBodyProps) {
-  return (
-    <div className={cn('px-2.5 pb-2', BODY_LAYOUT_CLASS[layout], className)}>
-      {children}
-    </div>
-  );
+  return <div className={cn('px-2.5 pb-2', BODY_LAYOUT_CLASS[layout], className)}>{children}</div>;
 }
 
 export interface SidebarPanelRowProps {
@@ -29,9 +25,5 @@ export interface SidebarPanelRowProps {
 
 /** One logical control row — basis select plus suffix fields, or a pair of compact inputs. */
 export function SidebarPanelRow({ children, className }: SidebarPanelRowProps) {
-  return (
-    <div className={cn('flex min-w-0 flex-wrap items-center gap-1.5', className)}>
-      {children}
-    </div>
-  );
+  return <div className={cn('flex min-w-0 flex-wrap items-center gap-1.5', className)}>{children}</div>;
 }

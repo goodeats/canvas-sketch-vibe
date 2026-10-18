@@ -81,10 +81,7 @@ export function resolveFrameSketchBounds(
 /** Resolve layer frame percent fields to pixel rect on the sketch canvas (top-left, Y down). */
 export function resolveLayerFramePixels(
   params: Pick<SketchParams, 'canvasWidth' | 'canvasHeight'>,
-  layer: Pick<
-    SketchLayer,
-    'frameX' | 'frameY' | 'frameWidth' | 'frameHeight'
-  >
+  layer: Pick<SketchLayer, 'frameX' | 'frameY' | 'frameWidth' | 'frameHeight'>
 ): FramePixels {
   const { canvasWidth, canvasHeight } = params;
   const frameX = layer.frameX ?? DEFAULT_FRAME_X;

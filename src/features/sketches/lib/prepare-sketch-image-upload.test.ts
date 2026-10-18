@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
 import { MAX_SKETCH_ASSET_BYTES } from '@shared/sketch';
+import { describe, it } from 'vitest';
 import {
   normalizeOriginalFileName,
   shouldCompressSketchImage,

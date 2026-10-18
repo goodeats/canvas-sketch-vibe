@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import {
   buildDefaultSketchMetadata,
   formatSketchMetadataDate,
@@ -13,13 +13,10 @@ test('formatSketchMetadataDate uses local calendar date', () => {
 });
 
 test('buildDefaultSketchMetadata uses local date and sequence', () => {
-  assert.deepEqual(
-    buildDefaultSketchMetadata({ sketchCount: 6, date: may30_2026 }),
-    {
-      name: 'Sketch 2026-05-30 #6',
-      description: ''
-    }
-  );
+  assert.deepEqual(buildDefaultSketchMetadata({ sketchCount: 6, date: may30_2026 }), {
+    name: 'Sketch 2026-05-30 #6',
+    description: ''
+  });
 });
 
 test('resolveNextSketchSequence picks max auto-generated sequence for the date', () => {
@@ -34,8 +31,5 @@ test('resolveNextSketchSequence picks max auto-generated sequence for the date',
 });
 
 test('resolveNextSketchSequence starts at 1 when no names match the date', () => {
-  assert.equal(
-    resolveNextSketchSequence([{ name: 'Triangle Study' }], may30_2026),
-    1
-  );
+  assert.equal(resolveNextSketchSequence([{ name: 'Triangle Study' }], may30_2026), 1);
 });

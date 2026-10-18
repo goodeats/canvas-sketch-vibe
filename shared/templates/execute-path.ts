@@ -1,6 +1,6 @@
 import { getTemplateDrawRadius } from './draw-radius.js';
-import type { TemplateDrawStep, TemplateLayerDrawParams } from './types.js';
 import type { TemplatePathPoint } from './path-point.js';
+import type { TemplateDrawStep, TemplateLayerDrawParams } from './types.js';
 
 interface PolarMatrix {
   a: number;
@@ -33,7 +33,7 @@ function applyPolarMatrix(matrix: PolarMatrix, x: number, y: number): TemplatePa
 }
 
 function resolveLineToY(radius: number, inset: number, yFactor: TemplateDrawStep['yFactor']): number {
-  const multiplier = yFactor === 'inset' ? inset : yFactor ?? 1;
+  const multiplier = yFactor === 'inset' ? inset : (yFactor ?? 1);
   return -radius * multiplier;
 }
 
@@ -68,16 +68,8 @@ function sampleCubicBezier(
     const t = i / segments;
     const u = 1 - t;
     points.push({
-      x:
-        u * u * u * start.x +
-        3 * u * u * t * cp1.x +
-        3 * u * t * t * cp2.x +
-        t * t * t * end.x,
-      y:
-        u * u * u * start.y +
-        3 * u * u * t * cp1.y +
-        3 * u * t * t * cp2.y +
-        t * t * t * end.y
+      x: u * u * u * start.x + 3 * u * u * t * cp1.x + 3 * u * t * t * cp2.x + t * t * t * end.x,
+      y: u * u * u * start.y + 3 * u * u * t * cp1.y + 3 * u * t * t * cp2.y + t * t * t * end.y
     });
   }
 
@@ -116,20 +108,10 @@ interface TemplatePathContext {
   beginPath(): void;
   moveTo(x: number, y: number): void;
   lineTo(x: number, y: number): void;
-  bezierCurveTo(
-    cp1x: number,
-    cp1y: number,
-    cp2x: number,
-    cp2y: number,
-    x: number,
-    y: number
-  ): void;
+  bezierCurveTo(cp1x: number, cp1y: number, cp2x: number, cp2y: number, x: number, y: number): void;
   closePath(): void;
 }
-export function applyTemplatePathSteps(
-  ctx: TemplatePathContext,
-  document: TemplateLayerDrawParams
-): void {
+export function applyTemplatePathSteps(ctx: TemplatePathContext, document: TemplateLayerDrawParams): void {
   const radius = getTemplateDrawRadius(document.size);
   const rotationRad = (document.rotationDeg * Math.PI) / 180;
   let matrix = rotateMatrix(identityMatrix(), rotationRad);
@@ -247,9 +229,7 @@ export interface TemplateBezierSegment extends TemplatePathSegmentBase {
 export type TemplatePathSegment = TemplateLineSegment | TemplateBezierSegment;
 
 /** Map each drawable step to the segment it adds to the path. */
-export function traceTemplateStepSegments(
-  document: TemplateLayerDrawParams
-): TemplatePathSegment[] {
+export function traceTemplateStepSegments(document: TemplateLayerDrawParams): TemplatePathSegment[] {
   const radius = getTemplateDrawRadius(document.size);
   const rotationRad = (document.rotationDeg * Math.PI) / 180;
   let matrix = rotateMatrix(identityMatrix(), rotationRad);

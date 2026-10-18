@@ -2,16 +2,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { test } from 'node:test';
-import { parsePersistedSketchDocument } from '@shared/sketch';
 import type { PixelSampleBuffer } from '@shared/sketch';
+import { parsePersistedSketchDocument } from '@shared/sketch';
+import { test } from 'vitest';
 import { resolveTriangleSpecsWithSampleBuffers } from './resolve-triangle-specs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const exampleMosaicPath = path.resolve(
-  __dirname,
-  '../../../../sketches/examples/example-image-mosaic.json'
-);
+const exampleMosaicPath = path.resolve(__dirname, '../../../../sketches/examples/example-image-mosaic.json');
 
 function solidColorBuffer(width: number, height: number, r: number, g: number, b: number): PixelSampleBuffer {
   const data = new Uint8ClampedArray(width * height * 4);

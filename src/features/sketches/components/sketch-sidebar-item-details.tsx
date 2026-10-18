@@ -1,7 +1,6 @@
-import { MoreHorizontalIcon } from 'lucide-react';
-import { sketchTypes } from '@shared/sketch';
 import type { SketchListItem } from '@shared/sketch';
-import { getSketchStorageLabel } from '@shared/sketch';
+import { getSketchStorageLabel, sketchTypes } from '@shared/sketch';
+import { MoreHorizontalIcon } from 'lucide-react';
 import {
   Popover,
   PopoverContent,
@@ -53,15 +52,10 @@ export function SketchSidebarItemDetails({ sketch }: SketchSidebarItemDetailsPro
           <PopoverTitle className="truncate">{sketch.name}</PopoverTitle>
         </PopoverHeader>
         <div className="space-y-3">
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            {getSketchListDescription(sketch)}
-          </p>
+          <p className="text-xs leading-relaxed text-muted-foreground">{getSketchListDescription(sketch)}</p>
           <div className="space-y-2 border-t border-border/60 pt-3">
             <DetailRow label="Type" value={typeMeta?.label ?? sketch.type} />
-            <DetailRow
-              label="Size"
-              value={`${sketch.params.canvasWidth}×${sketch.params.canvasHeight}`}
-            />
+            <DetailRow label="Size" value={`${sketch.params.canvasWidth}×${sketch.params.canvasHeight}`} />
             <DetailRow label="Editor" value={editorLabel} />
             <DetailRow label="File" value={storagePath} />
             <DetailRow label="Updated" value={formatSketchUpdatedAt(sketch.updatedAt)} />

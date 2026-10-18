@@ -1,6 +1,10 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { buildSketchAssetFilename, dedupeSketchAssetFilename, normalizeSketchId } from '../../shared/sketch.js';
+import {
+  buildSketchAssetFilename,
+  dedupeSketchAssetFilename,
+  normalizeSketchId
+} from '../../shared/sketch.js';
 
 const assetsRoot = path.resolve(process.cwd(), 'sketches', 'assets');
 

@@ -1,4 +1,4 @@
-import { formatSketchImageBytes, layerSourceImageDisplayName, type LayerSourceImage } from '@shared/sketch';
+import { formatSketchImageBytes, type LayerSourceImage, layerSourceImageDisplayName } from '@shared/sketch';
 
 function formatUploadedAt(value: string | undefined): string | undefined {
   if (!value) {

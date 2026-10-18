@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
+import { DEFAULT_TEMPLATE_SKETCH_PARAM } from './defaults.js';
 import { resolveTriangleFillColor } from './fill-color.js';
 import { paletteFromColors } from './palette.js';
-import { DEFAULT_TEMPLATE_SKETCH_PARAM } from './defaults.js';
 import type { SketchParams } from './types.js';
 
 const baseParams = {
@@ -56,28 +56,16 @@ test('resolveTriangleFillColor loops palette by index', () => {
 });
 
 test('resolveTriangleFillColor uses defined fillColor', () => {
-  assert.equal(
-    resolveTriangleFillColor(0, { ...baseParams, fillBasis: 'defined' }),
-    '#abcdef'
-  );
+  assert.equal(resolveTriangleFillColor(0, { ...baseParams, fillBasis: 'defined' }), '#abcdef');
 });
 
 test('resolveTriangleFillColor reverses palette loop', () => {
-  assert.equal(
-    resolveTriangleFillColor(0, { ...baseParams, fillBasis: 'paletteLoopReverse' }),
-    '#0000ff'
-  );
-  assert.equal(
-    resolveTriangleFillColor(1, { ...baseParams, fillBasis: 'paletteLoopReverse' }),
-    '#00ff00'
-  );
+  assert.equal(resolveTriangleFillColor(0, { ...baseParams, fillBasis: 'paletteLoopReverse' }), '#0000ff');
+  assert.equal(resolveTriangleFillColor(1, { ...baseParams, fillBasis: 'paletteLoopReverse' }), '#00ff00');
 });
 
 test('resolveTriangleFillColor uses first palette for paletteSelected', () => {
-  assert.equal(
-    resolveTriangleFillColor(99, { ...baseParams, fillBasis: 'paletteSelected' }),
-    '#ff0000'
-  );
+  assert.equal(resolveTriangleFillColor(99, { ...baseParams, fillBasis: 'paletteSelected' }), '#ff0000');
 });
 
 test('resolveTriangleFillColor random basis returns hex color', () => {
@@ -93,8 +81,5 @@ test('resolveTriangleFillColor pixel basis uses sampled hex', () => {
 });
 
 test('resolveTriangleFillColor pixel basis falls back to fillColor', () => {
-  assert.equal(
-    resolveTriangleFillColor(0, { ...baseParams, fillBasis: 'pixel' }),
-    '#abcdef'
-  );
+  assert.equal(resolveTriangleFillColor(0, { ...baseParams, fillBasis: 'pixel' }), '#abcdef');
 });

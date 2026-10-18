@@ -1,13 +1,13 @@
-import type { ReactNode } from 'react';
 import type { TemplateLayer, TemplateScalarFieldEntry } from '@shared/templates';
 import {
   addTemplateFieldEntry,
   listTemplateFieldEntries,
   removeTemplateFieldEntry,
   reorderTemplateFieldEntries,
-  updateTemplateFieldEntry,
-  type TemplateScalarFieldKey
+  type TemplateScalarFieldKey,
+  updateTemplateFieldEntry
 } from '@shared/templates';
+import type { ReactNode } from 'react';
 import { DesignRowChrome, ListDesignPanel, ListDesignPanelAddButton } from '@/components/sidebar';
 
 export interface TemplateFieldListPanelProps {
@@ -17,10 +17,7 @@ export interface TemplateFieldListPanelProps {
   onLayerChange: (layer: TemplateLayer) => void;
   footer?: ReactNode;
   addLabel?: string;
-  renderPrimary: (
-    entry: TemplateScalarFieldEntry,
-    onValueChange: (value: number) => void
-  ) => ReactNode;
+  renderPrimary: (entry: TemplateScalarFieldEntry, onValueChange: (value: number) => void) => ReactNode;
   renderPopover: (entry: TemplateScalarFieldEntry, index: number) => ReactNode;
 }
 
@@ -37,19 +34,22 @@ export function TemplateFieldListPanel({
   const entries = listTemplateFieldEntries(layer, field);
   const rowCount = entries.length;
 
-  const updateEntry = (entryId: string, patch: Partial<Pick<TemplateScalarFieldEntry, 'value' | 'visible'>>) => {
+  const updateEntry = (
+    entryId: string,
+    patch: Partial<Pick<TemplateScalarFieldEntry, 'value' | 'visible'>>
+  ) => {
     onLayerChange(updateTemplateFieldEntry(layer, field, entryId, patch));
   };
 
   return (
     <ListDesignPanel
       title={title}
-      headerActions={(
+      headerActions={
         <ListDesignPanelAddButton
           label={addLabel ?? `Add ${title.toLowerCase()} variant`}
           onClick={() => onLayerChange(addTemplateFieldEntry(layer, field))}
         />
-      )}
+      }
       footer={footer}
     >
       <div className="space-y-0.5">
