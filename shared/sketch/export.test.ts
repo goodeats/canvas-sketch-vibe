@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { mergeExportSettings, resolveExportPixelSize } from './export.js';
 
 test('resolveExportPixelSize uses frame dimensions in frame mode', () => {

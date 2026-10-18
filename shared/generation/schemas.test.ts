@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { DEFAULT_IMAGE_GENERATION_MODEL_ID } from './constants.js';
 import { parseGenerateImageRequest } from './schemas.js';
 

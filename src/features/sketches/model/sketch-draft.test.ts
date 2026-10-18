@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { createDefaultLayerOverrides, createSketchLayer, getDefaultSketchParams } from '@shared/sketch';
 import { buildDraftFromSketch } from './sketch-draft.js';
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH } from './constants.js';
 import { parsePersistedSketchDocument } from './schemas.js';
 import { mergeSketchParams } from './utils.js';

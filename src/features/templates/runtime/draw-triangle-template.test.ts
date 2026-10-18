@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import {
   TEMPLATE_PREVIEW_LINE_WIDTH,
   TEMPLATE_PREVIEW_STROKE_COLOR,

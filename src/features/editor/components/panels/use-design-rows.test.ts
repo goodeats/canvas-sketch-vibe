@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { buildSketchDraft, createDesignRow, resolveLayerParams } from '@shared/sketch';
 import { applyLayerGroupOverride } from '@shared/sketch/layer-overrides.js';
 import { ensureLayerGroupOverride } from './use-layer-group-params-prefix.js';

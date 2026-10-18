@@ -75,19 +75,19 @@ for (const top of headlessRoots) {
 
 const unitTestFile = /\.test\.tsx?$/;
 
-// The legacy `test:unit` runner is node:test; packages/ use Vitest (docs/tech-decisions.md T-09, S-02).
-for (const top of ['src', 'shared', 'server']) {
+// One test runner repo-wide: Vitest (docs/tech-decisions.md T-09).
+for (const top of namedRoots) {
   for (const file of walk(join(root, top))) {
     if (!unitTestFile.test(file)) continue;
     const rel = relative(root, file);
     const source = readFileSync(file, 'utf8');
     for (const match of source.matchAll(importSpecifier)) {
       const spec = match[1] ?? match[2];
-      if (spec === 'vitest' || spec.startsWith('vitest/')) {
+      if (spec === 'node:test') {
         failures.push({
-          rule: "unit tests run on node:test (`npm run test:unit`), not vitest",
+          rule: 'tests run on Vitest (`npm run test:unit` / `test:core`), not node:test',
           path: rel,
-          fix: "import { describe, it, test } from 'node:test' and assert from 'node:assert/strict'",
+          fix: "import { describe, it, test } from 'vitest'; keep assert from 'node:assert/strict'",
         });
       }
     }

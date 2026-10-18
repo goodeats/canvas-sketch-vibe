@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { resolveTriangleRotationZ } from './rotate.js';
 import { paletteFromColors } from './palette.js';
 import { DEFAULT_TEMPLATE_SKETCH_PARAM } from './defaults.js';
