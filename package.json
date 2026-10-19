@@ -27,7 +27,8 @@
     "lint:fix": "biome check --write .",
     "test:mcp": "npm run test --workspace packages/triangle-mcp",
     "mcp": "tsx packages/triangle-mcp/src/server.ts",
-    "guide:render": "node scripts/render-guide.mjs"
+    "guide:render": "node scripts/render-guide.mjs",
+    "backup": "node scripts/backup-art.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.2.8",
