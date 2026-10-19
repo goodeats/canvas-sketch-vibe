@@ -11,7 +11,7 @@ nvm use          # Node 24
 npm install
 ```
 
-Everything is stored in `data/art.sqlite` (git-ignored). Copy that one file to back up or move everything: recipes, revisions, and roll PNGs.
+Everything is stored in `data/art.sqlite` (git-ignored): recipes, revisions, and roll PNGs. Back it up with `npm run backup`, which writes a consistent snapshot to `$ART_BACKUP_DIR/<timestamp>/` (default `data/backups`). Set `ART_BACKUP_DIR` to a synced folder (iCloud Drive, Dropbox) so the copy also lives off this machine. Restore by pointing `--db` or `ART_DB_PATH` at a snapshot's `art.sqlite`.
 
 ## In Cursor (MCP)
 

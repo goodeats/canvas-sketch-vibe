@@ -33,6 +33,7 @@ npm run triangle -- roll <file|stored-name> --save   # store rolls in data/art.s
 npm run triangle -- rolls --starred                  # also: save, recipes, star, export, export-roll
 npm run mcp              # triangle MCP server on stdio (Cursor: .cursor/mcp.json); test:mcp = its E2E
 npm run guide:render -- <guide>   # re-render a docs/guides/<guide> article's images from its manifest
+npm run backup           # snapshot art.sqlite + legacy sketches/assets to $ART_BACKUP_DIR (default data/backups)
 npm run stack:report     # dependency versions, latest, downloads
 ```
 
