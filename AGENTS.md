@@ -67,6 +67,7 @@ Skills live in `.cursor/skills/<name>/SKILL.md`. Read the ones that match. Don't
 | Choosing a library, reviewing the stack | `tech-stack-review` + `docs/tech-decisions.md` |
 | Product direction review | `product-review` |
 | Hosting, deploys, backups on Fly | `docs/plans/deployment.md` |
+| Merging PRs, watching deploys, agent secrets | `docs/agent-access.md` |
 | Stress-testing a plan with the user | `grilling` |
 
 ## Subagents
@@ -96,6 +97,7 @@ When delegating:
 - Leave `reference/` untouched (read-only inspiration).
 - Spike scope: don't make drastic changes to the current editor while building the engine.
 - Branch from `dev` and open every PR **into `dev`**; never base a PR on another feature branch (it gets closed when that branch is deleted). `main` only takes release PRs from `dev`. Never delete `dev` or `main`. See [`docs/shipping.md`](docs/shipping.md); enforced by the `branch flow` check.
+- Owner's standing permission: agents may merge into `dev` once every check is green (no pending or skipped checks). Merge into `main` only when the task says to release, and only with a merge commit. Watch the deploy after every merge. Details: [`docs/agent-access.md`](docs/agent-access.md).
 
 ## Keeping this file useful
 
