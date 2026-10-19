@@ -63,7 +63,7 @@ Skills live in `.cursor/skills/<name>/SKILL.md`. Read the ones that match. Don't
 | New route, page, API endpoint, external service | `add-route-page-api` |
 | Image upload, assets, pixel sampling | `image-upload` |
 | Porting controls from the original project | `port-pppaaattt-design-controls` |
-| Opening a PR / after merge | `create-pr` / `post-merge-cleanup` |
+| Opening a PR / after merge / releasing to `main` | `create-pr` / `post-merge-cleanup` + `docs/shipping.md` |
 | Choosing a library, reviewing the stack | `tech-stack-review` + `docs/tech-decisions.md` |
 | Product direction review | `product-review` |
 | Stress-testing a plan with the user | `grilling` |
@@ -94,6 +94,7 @@ When delegating:
 - Never loosen or delete a failing check to get green.
 - Leave `reference/` untouched (read-only inspiration).
 - Spike scope: don't make drastic changes to the current editor while building the engine.
+- Branch from `dev` and open every PR **into `dev`**; never base a PR on another feature branch (it gets closed when that branch is deleted). `main` only takes release PRs from `dev`. Never delete `dev` or `main`. See [`docs/shipping.md`](docs/shipping.md); enforced by the `branch flow` check.
 
 ## Keeping this file useful
 
