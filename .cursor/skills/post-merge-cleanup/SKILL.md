@@ -1,15 +1,15 @@
 ---
 name: post-merge-cleanup
 description: >-
-  Switch to main and delete a merged feature branch after a GitHub PR merge. Use when the user
-  says post-merge cleanup, delete feature branch, switch to main after merge, or branch is merged.
+  Switch to dev and delete a merged feature branch after a GitHub PR merge. Use when the user
+  says post-merge cleanup, delete feature branch, switch to dev/main after merge, or branch is merged.
 ---
 
 # Post-Merge Cleanup
 
-Run after a PR is **merged on GitHub** and the user wants a clean local `main` without the feature branch.
+Run after a PR is **merged on GitHub** and the user wants a clean local `dev` without the feature branch.
 
-**Default branch:** `main` (not `master`).
+**Integration branch:** `dev`. Feature PRs merge into `dev`; `main` only takes release PRs from `dev` ([`docs/shipping.md`](../../../docs/shipping.md)).
 
 ## Checklist
 
@@ -31,11 +31,11 @@ Run after a PR is **merged on GitHub** and the user wants a clean local `main` w
 
    Remove or switch those worktrees before deleting the branch.
 
-4. **Update main**
+4. **Update dev**
 
    ```bash
-   git checkout main
-   git pull origin main
+   git checkout dev
+   git pull origin dev
    ```
 
 5. **Delete local feature branch**
@@ -52,36 +52,38 @@ Run after a PR is **merged on GitHub** and the user wants a clean local `main` w
    git fetch --prune
    ```
 
-7. **Optional — delete remote branch** if it still exists after merge:
+7. **Optional — delete remote branch** if it still exists after merge. First make sure no open PR targets it (deleting a PR's base branch **closes** that PR):
 
    ```bash
+   gh pr list --base <branch> --state open   # must be empty
    git push origin --delete <branch>
    ```
 
-   Skip if GitHub already removed it or the user did not ask.
+   Skip if GitHub already removed it, the user did not ask, or the list above is not empty (retarget those PRs to `dev` first).
 
-8. **Report** — branch deleted, current branch, latest commit on `main`, any worktrees still using the old branch.
+8. **Report** — branch deleted, current branch, latest commit on `dev`, any worktrees still using the old branch.
 
 ## Protected branches (never delete)
 
 - `main`
+- `dev`
 - `patndev`
 - Any branch the user names as protected
 
 ## Single-branch example
 
-PR #2 merged, currently on `cursor/5fe4f32d`:
+PR #2 merged into `dev`, currently on `cursor/5fe4f32d`:
 
 ```bash
-git checkout main
-git pull origin main
+git checkout dev
+git pull origin dev
 git branch -d cursor/5fe4f32d
 git fetch --prune
 ```
 
 ## Safety
 
-- Never force-push `main`.
+- Never force-push `main` or `dev`.
 - Never run `git reset --hard` without explicit user approval.
 - Prefer `-d` over `-D`; use `-D` only with merge confirmation.
 - Do not delete branches that have open PRs or unpushed commits the user may still want.
