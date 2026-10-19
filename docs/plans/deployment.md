@@ -72,8 +72,12 @@ These are the same steps as [Epic Stack's deployment guide](https://github.com/e
    - `BASIC_AUTH_USER` (optional; the default is `owner`).
    - `HF_TOKEN` (optional; used by the Prompts workspace).
 
-   Or from your own terminal: `fly secrets set BASIC_AUTH_PASSWORD=$(openssl rand -hex 16) --app <app>`. Save that password in your password manager.
-6. **Give GitHub one deploy token.** Create a token in Fly (dashboard → *Tokens*, or `fly tokens create org --name github-deploy --expiry 8760h`). Add it to the repo as *Settings → Secrets and variables → Actions → New repository secret* named `FLY_API_TOKEN`. It covers both apps, as in Epic Stack. Repository secrets are free on private repos; environment secrets are not.
+   Or from your own terminal: `fly secrets set --stage BASIC_AUTH_PASSWORD='<your password>' --app <app>`. Pick a password you'll remember, or save it in your password manager first. Setting the secret again replaces it (this is how to reset a forgotten password); the new value applies on the next deploy or machine restart.
+6. **Give GitHub one deploy token.** Create it and copy it in one step, so no line breaks get in:
+   ```bash
+   fly tokens create org --name github-deploy --expiry 8760h | tr -d '\n' | pbcopy   # macOS; or pipe to: gh secret set FLY_API_TOKEN
+   ```
+   Then go to *Settings → Secrets and variables → Actions → New repository secret*, name it `FLY_API_TOKEN`, and paste. It covers both apps, as in Epic Stack. Repository secrets are free on private repos; environment secrets are not. `invalid header field value for "Authorization"` in the deploy log means the pasted token was broken across lines.
 7. **First deploy.** Merge any PR into `dev`, or run *Actions → Deploy → Run workflow* on `dev`. Then open https://canvas-sketch-vibe-staging.fly.dev.
 
 Until steps 5–6 are done, the deploy job fails. Without `FLY_API_TOKEN` it can't deploy. Without `BASIC_AUTH_PASSWORD` the machine refuses to start, by design.
