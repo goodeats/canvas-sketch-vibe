@@ -1,0 +1,25 @@
+node_modules
+**/node_modules
+dist
+storybook-static
+playwright-report
+test-results
+.git
+.github
+.cursor
+.env
+.env.*
+*.log
+
+# Local data never ships in the image; hosted data lives on the Fly volume at /data
+data
+rolls
+prompts
+sketches/my
+sketches/assets/*
+!sketches/assets/example-*
+
+# Large reference material the server doesn't read
+reference
+docs/plans/assets
+docs/guides/**/images
