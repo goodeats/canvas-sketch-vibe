@@ -55,6 +55,13 @@ jobs:
       - uses: superfly/flyctl-actions/setup-flyctl@1.5
       - name: Deploy to Fly
         run: |
+          # Tokens copied out of a terminal often carry line breaks, which flyctl rejects as an invalid header.
+          FLY_API_TOKEN="$(printf '%s' "$FLY_API_TOKEN" | tr -d '\r\n')"
+          if [ -z "$FLY_API_TOKEN" ]; then
+            echo "::error::Repository secret FLY_API_TOKEN is missing (docs/plans/deployment.md, step 6)."
+            exit 1
+          fi
+          export FLY_API_TOKEN
           flyctl deploy --remote-only --app "$APP" \
             --build-arg COMMIT_SHA=${{ github.sha }} \
             --image-label ${{ github.sha }}
