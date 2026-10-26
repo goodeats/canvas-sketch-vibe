@@ -3,7 +3,7 @@
 Merges to `dev` deploy **staging**; release PRs `dev` → `main` deploy **production** ([`../shipping.md`](../shipping.md)). Both run the same image on Fly.io: the current Express server, the Vite build, the triangle CLI, and `data/art.sqlite`, unchanged, on a volume. Litestream streams the SQLite store to Tigris (Fly's S3-compatible storage) every second, so a lost machine or volume restores itself on the next boot.
 
 ```text
- browser ── HTTPS + Basic auth ──► Fly machine (1 per app, auto-stop)
+ browser ── HTTPS + PIN page ────► Fly machine (1 per app, auto-stop)
                                    ├─ node server/index.ts   (Express: API + dist/)
                                    ├─ litestream replicate   ──► Tigris bucket (per app)
                                    └─ /data volume: art.sqlite, sketches/my, sketches/assets, prompts
@@ -41,7 +41,7 @@ Fly's own health check (`/healthz`) gates the machine swap.
 ## What was verified (2026-10-18, Docker on the agent VM, rclone's S3 server standing in for Tigris)
 
 - The image builds (`node:24-bookworm-slim`, Litestream 0.5.17): 1.23 GB on disk, 263 MB compressed.
-- `/healthz` answers 200 without auth. With no or wrong credentials the app returns 401. With credentials, the SPA and `/api/sketches` work. Production refuses to start without `BASIC_AUTH_PASSWORD`. `server/app.test.ts` covers all of this.
+- `/healthz` answers 200 without auth. With no or wrong credentials the app returns 401. With credentials, the SPA and `/api/sketches` work. Production refuses to start without credentials configured. `server/app.test.ts` covers all of this. (Verified with the original Basic auth gate; the PIN page replaced it on 2026-10-26, see *Access*.)
 - Duplicating a sketch through the API writes `/data/sketches/my/hosted-test-copy.json` on the volume.
 - `triangle roll --save` inside the container creates `/data/art.sqlite`; Litestream picks it up and uploads LTX files.
 - **Disaster test:** stop the container (SIGTERM and SIGINT), **delete the volume**, boot a new container on an empty volume. Litestream restores the store, `PRAGMA integrity_check` returns `ok`, all rolls are listed, and a roll's PNG is **byte-identical** to the one exported before the wipe. A roll saved right before SIGINT survived.
@@ -67,12 +67,12 @@ These are the same steps as [Epic Stack's deployment guide](https://github.com/e
    fly storage create --app canvas-sketch-vibe --name canvas-sketch-vibe-store --yes
    fly storage create --app canvas-sketch-vibe-staging --name canvas-sketch-vibe-staging-store --yes
    ```
-5. **Set the app secrets yourself.** In the [Fly dashboard](https://fly.io/dashboard), open each app's *Secrets* page and add:
-   - `BASIC_AUTH_PASSWORD` (required), using a different password per app.
-   - `BASIC_AUTH_USER` (optional; the default is `owner`).
-   - `HF_TOKEN` (optional; used by the Prompts workspace).
+5. **Set the app secrets.** Set these in the [Fly dashboard](https://fly.io/dashboard), on each app's *Secrets* page, or from a terminal:
+   - `ACCESS_PIN` (required): **you** pick it, 4 to 8 digits, and should use a different one per app. It's what you type on the login page.
+   - `SESSION_SECRET` (required): a random value that nobody types. An agent may set it: `fly secrets set --stage SESSION_SECRET=$(openssl rand -hex 32) --app <app>`.
+   - `HF_TOKEN` (optional): used by the Prompts workspace.
 
-   Or from your own terminal: `fly secrets set --stage BASIC_AUTH_PASSWORD='<your password>' --app <app>`. Pick a password you'll remember, or save it in your password manager first. Setting the secret again replaces it (this is how to reset a forgotten password); the new value applies on the next deploy or machine restart.
+   From a terminal: `fly secrets set --stage ACCESS_PIN=<digits> --app <app>`. `--stage` applies it on the next deploy. Without `--stage` the machine restarts with it right away. Setting the PIN again replaces it (this is how to reset a forgotten one) and signs out every browser.
 6. **Give GitHub one deploy token.** Create it and copy it in one step, so no line breaks get in:
    ```bash
    fly tokens create org --name github-deploy --expiry 8760h | tr -d '\n' | pbcopy   # macOS; or pipe to: gh secret set FLY_API_TOKEN
@@ -80,7 +80,7 @@ These are the same steps as [Epic Stack's deployment guide](https://github.com/e
    Then go to *Settings → Secrets and variables → Actions → New repository secret*, name it `FLY_API_TOKEN`, and paste. It covers both apps, as in Epic Stack. Repository secrets are free on private repos; environment secrets are not. `invalid header field value for "Authorization"` in the deploy log means the pasted token was broken across lines.
 7. **First deploy.** Merge any PR into `dev`, or run *Actions → Deploy → Run workflow* on `dev`. Then open https://canvas-sketch-vibe-staging.fly.dev.
 
-Until steps 5–6 are done, the deploy job fails. Without `FLY_API_TOKEN` it can't deploy. Without `BASIC_AUTH_PASSWORD` the machine refuses to start, by design.
+Until steps 5–6 are done, the deploy job fails. Without `FLY_API_TOKEN` it can't deploy. Without `ACCESS_PIN` and `SESSION_SECRET`, the deploy job stops before touching the running machine. The server would refuse to start without them anyway, by design.
 
 ### Setup from a cloud agent
 
@@ -90,7 +90,7 @@ To let future agents run `fly` without the login link, add a Fly token as `FLY_A
 
 ## Day to day
 
-- **Use it:** open the staging or production URL and log in with that app's Basic auth user and password.
+- **Use it:** open the staging or production URL and enter that app's PIN. The session lasts 30 days per browser. To sign out, send `POST /logout`.
 - **Engine CLI on the hosted store:** run `fly ssh console --app canvas-sketch-vibe -C "sh -c 'cd /app && npm run triangle -- rolls --starred'"`. Wake the machine first by opening the URL; it auto-stops when idle. Hosted `/lab` and remote MCP are the next slices; until they land, saving art from Cursor writes to your local `data/art.sqlite`, so keep running `npm run backup`.
 - **Logs:** `fly logs --app <app>`. **Status:** `fly status --app <app>`.
 
@@ -108,7 +108,29 @@ To let future agents run `fly` without the login link, add a Fly token as `FLY_A
 - Litestream is asynchronous: a hard crash can lose up to about the last second of writes. A normal stop syncs first (`kill_timeout = 30`).
 - Each app replicates to its own bucket. Never point two apps at the same bucket and path (Litestream warns that this corrupts the replica).
 - The image keeps dev dependencies because the server and CLI run TypeScript through `tsx` (T-02). Slimming it down (prune, or bundle the server) is an optimization, not a blocker.
-- Basic auth is one shared login per app. Move to real sessions (or Cloudflare Access in front of a custom domain) if anyone else gets access.
+- The PIN is one shared secret per app, for one owner. See *Access* for what keeps a short PIN safe. Move to real accounts if anyone else gets access.
+
+## Access: the PIN page
+
+`server/middleware/pin-gate.ts` gates everything except `/healthz`:
+- **Pages** redirect to `/login?next=<path>`, a full page with one field per digit. It submits when the last digit is typed and works with password managers.
+- **The API** answers `401 {"error":"PIN required"}`.
+- **After the right PIN**, the server sets a signed, `HttpOnly`, `Secure`, `SameSite=Lax` cookie (`cookie-session`, keyed by `SESSION_SECRET`) that lasts 30 days. Changing `ACCESS_PIN` invalidates every cookie.
+
+A 4-digit PIN has 10,000 values, so lockouts do the real work (`express-rate-limit`, counting wrong PINs only):
+
+| Limit | Window | Scope |
+| ----- | ------ | ----- |
+| 5 wrong | 15 min | One client IP, as reported by Fly's proxy (`trust proxy` = 1 hop, so a client can't spoof it) |
+| 10 wrong | 1 hour | All clients together |
+| 30 wrong | 1 day | All clients together |
+
+The daily cap means guessing a 4-digit PIN takes months on average. The global caps also mean an attacker can lock you out. If that happens:
+- Change `ACCESS_PIN`, or restart the machine (`fly machine restart`); the counts live in memory.
+- Look for the attempts with `fly logs | grep pin-gate`.
+- For more margin, use 6 digits.
+
+Agents sign in the same way: `curl -c jar -d "pin=$STAGING_ACCESS_PIN" https://canvas-sketch-vibe-staging.fly.dev/login`, then `curl -b jar …`.
 
 ## Decision log
 
@@ -116,3 +138,4 @@ To let future agents run `fly` without the login link, add a Fly token as `FLY_A
 | ---- | -------- |
 | 2026-10-18 | First plan (closed PR #15) leaned Cloudflare Workers + D1 + R2. Revised the same day: the owner prefers Fly.io, so Fly + volume + Litestream → Tigris ships now with no port. Staging deploys from `dev`, production from `main`; Basic auth gate; `/healthz`. Cloudflare measurements kept for reference above. |
 | 2026-10-18 | Owner stays on GitHub Free. GitHub environments were dropped for one repo-level `FLY_API_TOKEN` (Epic Stack's setup). Production deploys now check that `main`'s commit came from `dev`. Setup steps renumbered to match Epic Stack. Secrets are set by the owner in the Fly and GitHub UIs, never through chat. |
+| 2026-10-26 | The owner found the Basic auth browser dialog too crude. It was replaced by a full-page PIN login (`ACCESS_PIN`, 4 to 8 digits) with a 30-day signed cookie and per-client and global lockouts. `SESSION_SECRET` is now required. The deploy checks both secrets exist before replacing the machine. `basic-auth` was removed. |
