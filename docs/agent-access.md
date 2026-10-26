@@ -32,6 +32,8 @@ On GitHub Free nothing blocks a direct push to `dev` or `main`, and this token c
 
 ### Fly token
 
+Cloud Agent VMs have `fly` and `flyctl` on the default PATH: the environment's install step runs the [Fly installer](https://fly.io/docs/flyctl/install/) and links the binary into `/usr/local/bin`. If `fly` is missing (an agent booted from an older build), run `curl -fsSL https://fly.io/install.sh | sh` and prefix PATH with `$HOME/.fly/bin`.
+
 An org token can touch every app in your Fly org. If this org holds other projects, put these two apps in their own org (`fly orgs create`), and create the token with `--org <that org>`.
 
 ## Rules for agents
