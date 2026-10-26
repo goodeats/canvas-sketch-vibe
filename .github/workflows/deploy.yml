@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       # Rulesets need a paid plan on private repos, so production enforces "main only from dev" here.
@@ -34,7 +34,7 @@ jobs:
             && git merge-base --is-ancestor "$head^2" origin/dev; then exit 0; fi
           echo "::error::$head on main is not dev or a merge of dev. Production deploys only from release PRs (dev -> main, merge commit)."
           exit 1
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -51,8 +51,8 @@ jobs:
       APP: ${{ github.ref_name == 'main' && 'canvas-sketch-vibe' || 'canvas-sketch-vibe-staging' }}
       FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: superfly/flyctl-actions/setup-flyctl@1.5
+      - uses: actions/checkout@v7
+      - uses: superfly/flyctl-actions/setup-flyctl@1.6
       - name: Deploy to Fly
         run: |
           # Tokens copied out of a terminal often carry line breaks, which flyctl rejects as an invalid header.
