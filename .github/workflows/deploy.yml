@@ -62,6 +62,14 @@ jobs:
             exit 1
           fi
           export FLY_API_TOKEN
+          # The server refuses to start without these; fail here so the running machine is never replaced.
+          names=$(flyctl secrets list --app "$APP" --json | jq -r '.[].name')
+          for secret in ACCESS_PIN SESSION_SECRET; do
+            if ! printf '%s\n' "$names" | grep -qx "$secret"; then
+              echo "::error::Fly app $APP is missing secret $secret (docs/plans/deployment.md, step 5)."
+              exit 1
+            fi
+          done
           flyctl deploy --remote-only --app "$APP" \
             --build-arg COMMIT_SHA=${{ github.sha }} \
             --image-label ${{ github.sha }}
