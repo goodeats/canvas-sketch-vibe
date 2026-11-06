@@ -57,6 +57,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | X-02 | Store scenes? | Store scene JSON per roll vs regenerate from recipe + seed + engine | 45% | Building storage |
 | T-22 | Hosting | Fly.io (staging + prod apps, 1 machine + `/data` volume each), Litestream 0.5 → Tigris for the SQLite file | 80% | Need more than one writer machine, or Litestream stops being maintained |
 | T-23 | Hosted access | Full-page PIN login (`ACCESS_PIN` + `SESSION_SECRET` required in production), `cookie-session` + `express-rate-limit`; `/healthz` open | owner | Anyone besides the owner needs an account, or remote MCP needs OAuth |
+| T-24 | Dependency updates | Dependabot PRs into `dev` merge themselves when CI is green and no package takes a breaking bump (`dependabot-automerge.yml`); `main` stays a human release | 85% | A merged update breaks staging twice, or the repo gets Pro (switch to native auto-merge + rulesets) |
 
 ---
 
@@ -140,6 +141,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 - **Decision:** `@biomejs/biome` 2.5 (pinned exact, as Biome recommends). `npm run lint` = `biome ci .` and is part of `verify`; `npm run lint:fix` = `biome check --write .`. Style matches the existing code: 2 spaces, single quotes, semicolons, no trailing commas, line width 110 (the width with the least churn when measured against 80/100/120/140).
 - **Scope:** `src`, `shared`, `server`, `packages`, `scripts`, `.storybook`, root `*.ts`. Engine fixtures and goldens are excluded (frozen). Vendored shadcn `src/components/ui` is format-only.
 - **Legacy relaxations:** in `src/`, `useExhaustiveDependencies`, `useSemanticElements`, `useKeyWithClickEvents`, `noArrayIndexKey` are warnings, because fixing them changes React behavior in code the spike may retire. `noImplicitAnyLet` is off repo-wide (TS strict types evolving `let` already). New code should not add warnings.
+- **Schema:** `biome.json` `$schema` points at `./node_modules/@biomejs/biome/configuration_schema.json`, not a versioned biomejs.dev URL, so a Biome bump doesn't add a version-mismatch diagnostic.
 - **Blame:** the bulk format commit is listed in `.git-blame-ignore-revs` (`git config blame.ignoreRevsFile .git-blame-ignore-revs`).
 - **Alternatives:** ESLint 9 + typescript-eslint has full type-aware rules and the biggest plugin ecosystem; Oxlint is fastest but lint-only. Revisit if a type-aware rule becomes necessary.
 - **Sources (2026-10-17):** pkgpulse Biome vs ESLint vs Oxlint 2026; biomejs.dev comparison.
@@ -151,7 +153,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 - **Revisit:** when Storybook/docgen support the TS 7 API, drop the TS 6 alias.
 
 ### T-21 CI and branch flow
-- **Decision:** `.github/workflows/ci.yml` runs `npm ci` → `npm run verify` → `npm run build` (Node from `.nvmrc`, runner pinned to `ubuntu-24.04`) on every PR. `.github/workflows/branch-flow.yml` fails a PR unless it targets `dev`, or targets `main` from `dev`. Rulesets (`.github/rulesets/dev.json`, `main.json`) require both checks, block deletion and force pushes, and allow only merge commits into `main`. Dependabot opens weekly grouped minor/patch PRs into `dev`. Process: [`shipping.md`](shipping.md).
+- **Decision:** `.github/workflows/ci.yml` runs `npm ci` → `npm run verify` → `npm run build` (Node from `.nvmrc`, runner pinned to `ubuntu-24.04`) on every PR. `.github/workflows/branch-flow.yml` fails a PR unless it targets `dev`, or targets `main` from `dev`. Rulesets (`.github/rulesets/dev.json`, `main.json`) require both checks, block deletion and force pushes, and allow only merge commits into `main`. Dependabot opens weekly grouped minor/patch PRs into `dev`, which merge themselves when green (T-24). Process: [`shipping.md`](shipping.md).
 - **Why:** stacked PRs were closed when their base branch was deleted (#15 lost its work that way), and nothing stopped a red merge. `dev` → staging and `main` → production mirrors the Epic Stack flow the owner already uses.
 - **Hesitation:** rulesets need GitHub Pro or a public repo. **Parked (2026-10-18, owner):** the repo stays private on Free, so `.github/rulesets/` is kept for later but isn't applied. The checks run and show red but don't block. The free substitutes are in [`shipping.md`](shipping.md#on-github-free): `dev` as the default branch, merging only green PRs, and deploy-time gates.
 
@@ -202,6 +204,17 @@ One owner, no accounts yet. The owner asked for a 4-digit PIN on a full page ins
 - refuses to start in production without `ACCESS_PIN` and `SESSION_SECRET`, so a deploy can't go out open.
 
 Accepted risk: a short PIN plus global caps lets an attacker lock the owner out until the PIN changes or the machine restarts (the counters are in memory). Replace this gate with real accounts or OAuth when anyone besides the owner, or a remote MCP client, needs access.
+
+### T-24 Dependabot automerge into dev (85%)
+Merging a green Dependabot PR by hand adds no information: the owner reads a changelog the tests already exercised. The risky part is a breaking bump, not a click. `.github/workflows/dependabot-automerge.yml` runs after `CI` completes (`workflow_run`, default-branch context, never checks out PR code) and calls `scripts/dependabot-automerge.sh`, which squash-merges only when all of these hold:
+- the PR is Dependabot's, targets `dev`, and every commit is a signed Dependabot commit (a human push, even "Update branch", opts that PR out);
+- only the root `package.json` / `package-lock.json` changed (GitHub Actions bumps edit the deploy path and `reference/` bumps are noise, so both stay manual);
+- `scripts/classify-lockfile-update.mjs` finds no breaking bump in the lockfile diff. It compares lockfiles, not Dependabot's `update-type`, because security updates and transitive bumps carry none. A 0.x minor (three, esbuild, `@types/three`) counts as breaking;
+- every check on the PR is `pass`, and the last staging deploy of `dev` is not red (a failed deploy stops the line until fixed forward).
+
+Why this is safe: blast radius is staging. `main` (production) only moves through a human release PR, the deploy re-runs `verify` + `build` on `dev` and smoke-checks `/healthz`, and a squash is one `git revert`. GitHub's native auto-merge and rulesets are unavailable on private Free repos, hence the workflow. A `GITHUB_TOKEN` merge doesn't trigger the push-based Deploy, so the script dispatches `deploy.yml` itself. Kill switch: repository variable `DEPENDABOT_AUTOMERGE=off`.
+- **Alternatives:** `dependabot/fetch-metadata` + label (third-party action, no `update-type` for security or transitive bumps, and a label step that shows as a skipped check on every human PR); a PAT merge (long-lived credential, and it would also start Deploy by itself, which we don't need); leaving it manual (the status quo, one click per PR).
+- **Hesitation:** `verify` has no browser E2E or stories, so a runtime-only UI regression from a minor bump can reach staging. Adding `test:e2e` to CI would close that; not done here.
 
 ---
 
