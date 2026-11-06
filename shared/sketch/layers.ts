@@ -130,7 +130,7 @@ export function resolveActiveLayerIndex(draft: Pick<SketchDraft, 'layers' | 'act
   }
 
   const index = draft.layers.findIndex((layer) => layer.id === draft.activeLayerId);
-  return index >= 0 ? index : 0;
+  return Math.max(index, 0);
 }
 
 export function reorderSketchLayers(
