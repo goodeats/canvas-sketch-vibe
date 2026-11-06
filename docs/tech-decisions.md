@@ -56,7 +56,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | X-01 | Live preview in `/lab` | Inline SVG vs Canvas 2D vs Three.js | 45% | Building `/lab` |
 | X-02 | Store scenes? | Store scene JSON per roll vs regenerate from recipe + seed + engine | 45% | Building storage |
 | T-22 | Hosting | Fly.io (staging + prod apps, 1 machine + `/data` volume each), Litestream 0.5 → Tigris for the SQLite file | 80% | Need more than one writer machine, or Litestream stops being maintained |
-| T-23 | Hosted access | HTTP Basic auth gate (`basic-auth`, `BASIC_AUTH_PASSWORD` required in production); `/healthz` open | 78% | Anyone besides the owner needs an account |
+| T-23 | Hosted access | Full-page PIN login (`ACCESS_PIN` + `SESSION_SECRET` required in production), `cookie-session` + `express-rate-limit`; `/healthz` open | owner | Anyone besides the owner needs an account, or remote MCP needs OAuth |
 | T-24 | Dependency updates | Dependabot PRs into `dev` merge themselves when CI is green and no package takes a breaking bump (`dependabot-automerge.yml`); `main` stays a human release | 85% | A merged update breaks staging twice, or the repo gets Pro (switch to native auto-merge + rulesets) |
 
 ---
@@ -195,6 +195,16 @@ Lean: store PNG + recipe revision + seed + engine version (plan D4); store scene
 ### T-22 Fly.io + Litestream → Tigris (80%)
 The store is synchronous better-sqlite3 on local disk and writes PNG bytes per roll, so it wants a real disk next to the process. Fly gives that (a volume) with the Epic Stack deploy shape the owner already knows. Cloudflare D1/Workers would need an async store and wasm resvg (2–3× slower, 10 ms CPU on the free plan). LiteFS is unsupported by Fly now and conflicts with auto-stop; Turso would also force an async store. Litestream streams WAL changes to Tigris and restores on an empty volume (`restore-if-db-not-exists`), verified in Docker with point-in-time restore. Plan: [`docs/plans/deployment.md`](plans/deployment.md).
 
+### T-23 PIN page gate (owner)
+One owner, no accounts yet. The owner asked for a 4-digit PIN on a full page instead of the Basic auth browser dialog (2026-10-26).
+
+`server/middleware/pin-gate.ts`:
+- uses `cookie-session` (Express team) for a signed 30-day cookie, and `express-rate-limit` for lockouts: 5 wrong per client per 15 min, 10 per hour and 30 per day across all clients;
+- compares the PIN through sha256 digests with `timingSafeEqual`;
+- refuses to start in production without `ACCESS_PIN` and `SESSION_SECRET`, so a deploy can't go out open.
+
+Accepted risk: a short PIN plus global caps lets an attacker lock the owner out until the PIN changes or the machine restarts (the counters are in memory). Replace this gate with real accounts or OAuth when anyone besides the owner, or a remote MCP client, needs access.
+
 ### T-24 Dependabot automerge into dev (85%)
 Merging a green Dependabot PR by hand adds no information: the owner reads a changelog the tests already exercised. The risky part is a breaking bump, not a click. `.github/workflows/dependabot-automerge.yml` runs after `CI` completes (`workflow_run`, default-branch context, never checks out PR code) and calls `scripts/dependabot-automerge.sh`, which squash-merges only when all of these hold:
 - the PR is Dependabot's, targets `dev`, and every commit is a signed Dependabot commit (a human push, even "Update branch", opts that PR out);
@@ -205,9 +215,6 @@ Merging a green Dependabot PR by hand adds no information: the owner reads a cha
 Why this is safe: blast radius is staging. `main` (production) only moves through a human release PR, the deploy re-runs `verify` + `build` on `dev` and smoke-checks `/healthz`, and a squash is one `git revert`. GitHub's native auto-merge and rulesets are unavailable on private Free repos, hence the workflow. A `GITHUB_TOKEN` merge doesn't trigger the push-based Deploy, so the script dispatches `deploy.yml` itself. Kill switch: repository variable `DEPENDABOT_AUTOMERGE=off`.
 - **Alternatives:** `dependabot/fetch-metadata` + label (third-party action, no `update-type` for security or transitive bumps, and a label step that shows as a skipped check on every human PR); a PAT merge (long-lived credential, and it would also start Deploy by itself, which we don't need); leaving it manual (the status quo, one click per PR).
 - **Hesitation:** `verify` has no browser E2E or stories, so a runtime-only UI regression from a minor bump can reach staging. Adding `test:e2e` to CI would close that; not done here.
-
-### T-23 Basic auth gate (78%)
-One owner, no accounts yet. `server/middleware/basic-auth-gate.ts` compares sha256 digests with `timingSafeEqual`; the server refuses to start with `NODE_ENV=production` and no password, so a deploy can't go out open. Replace with real auth when sharing beyond the owner.
 
 ---
 
@@ -235,3 +242,4 @@ One owner, no accounts yet. `server/middleware/basic-auth-gate.ts` compares sha2
 | 2026-10-18 | agent | Implemented T-16 (store slice): drizzle-orm 0.45.4, drizzle-kit 0.31.11, better-sqlite3 13.0.3. X-02 unchanged (no scene JSON stored yet). |
 | 2026-10-18 | agent | T-11 revised: MCP SDK v1 → v2 (`@modelcontextprotocol/server` 2.3.1) to target spec 2026-07-28; legacy clients still served. Added S-07 (contact sheet). `npm audit fix` applied (semver-compatible); dev-only leftovers on the watchlist. |
 | 2026-10-18 | agent | Added T-22 (Fly.io + Litestream 0.5.17 → Tigris; `busy_timeout = 5000` on the store) and T-23 (Basic auth gate, `basic-auth` 3). GitHub Free: one repo-level `FLY_API_TOKEN` (no environments), and the production deploy checks that `main` came from `dev`. |
+| 2026-10-26 | owner + agent | T-23 revised: the Basic auth dialog is replaced by a full-page PIN login (`cookie-session` 2.1, `express-rate-limit` 8.7); `basic-auth` removed. |
