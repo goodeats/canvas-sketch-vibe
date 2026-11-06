@@ -39,7 +39,7 @@ function parseMultipartUpload(request: IncomingMessage): Promise<ParsedUpload> {
     let limitReached = false;
 
     busboy.on('file', (_field, stream, info) => {
-      filename = info.filename;
+      filename = info.filename ?? '';
       mimeType = info.mimeType;
       const chunks: Buffer[] = [];
 
