@@ -32,6 +32,19 @@ The repo is private on GitHub Free, so GitHub can't block a merge. The checks st
 
 **Deleting branches:** never delete `dev` or `main`. Before deleting any branch, check nothing targets it: `gh pr list --base <branch>` must be empty.
 
+## Dependabot
+
+Dependabot PRs into `dev` need no clicks when they are boring. `.github/workflows/dependabot-automerge.yml` runs after `CI` finishes, and `scripts/dependabot-automerge.sh` squash-merges the PR then starts the staging deploy, if all of these hold (rationale: T-24 in [`tech-decisions.md`](tech-decisions.md)):
+
+- every check is green and the last `dev` deploy didn't fail;
+- every commit is a signed Dependabot commit, so a human push to the branch (even *Update branch*) leaves it for you;
+- only the root `package.json` and `package-lock.json` changed, so GitHub Actions bumps and `reference/` bumps stay manual;
+- no package takes a major bump, or a 0.x minor bump (`three`, `esbuild`, `@types/three`). Those you review.
+
+Production is unchanged: `dev` → `main` is still a release PR you or a release task opens.
+
+To see why a PR was or wasn't merged, open the *Dependabot automerge* run for its CI run; the reason is in the log. To dry-run locally: `GH_REPO=goodeats/canvas-sketch-vibe PR_NUMBER=<n> HEAD_SHA=<head sha> DRY_RUN=1 scripts/dependabot-automerge.sh`. To pause it, set the repository variable `DEPENDABOT_AUTOMERGE=off` (*Settings → Secrets and variables → Actions → Variables*). If a merged update breaks staging, `git revert` it on a branch into `dev`; the failed deploy also pauses further automerges until `dev` deploys green.
+
 ## On GitHub Free
 
 ### Settings to apply (free, in this order)
@@ -48,7 +61,7 @@ The repo is private on GitHub Free, so GitHub can't block a merge. The checks st
    - Untick *Allow GitHub Actions to create and approve pull requests*.
 4. **Security** (*Settings → Code security*):
    - Turn on Dependabot alerts ✓ and Dependabot security updates ✓; both are free on private repos.
-   - Version updates come from `.github/dependabot.yml` (weekly, grouped, into `dev`, majors excluded).
+   - Version updates come from `.github/dependabot.yml` (weekly, grouped, into `dev`, majors excluded). Green ones merge themselves; see *Dependabot* below.
    - The GitGuardian app already scans PRs for secrets.
 5. **Old PRs:** retarget [#8](https://github.com/goodeats/canvas-sketch-vibe/pull/8) to `dev`, or close it.
 6. **When hosting lands:** add the repository secret `FLY_API_TOKEN` (*Settings → Secrets and variables → Actions*). See [`plans/deployment.md`](plans/deployment.md).
