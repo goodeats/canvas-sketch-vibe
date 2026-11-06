@@ -140,6 +140,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 - **Decision:** `@biomejs/biome` 2.5 (pinned exact, as Biome recommends). `npm run lint` = `biome ci .` and is part of `verify`; `npm run lint:fix` = `biome check --write .`. Style matches the existing code: 2 spaces, single quotes, semicolons, no trailing commas, line width 110 (the width with the least churn when measured against 80/100/120/140).
 - **Scope:** `src`, `shared`, `server`, `packages`, `scripts`, `.storybook`, root `*.ts`. Engine fixtures and goldens are excluded (frozen). Vendored shadcn `src/components/ui` is format-only.
 - **Legacy relaxations:** in `src/`, `useExhaustiveDependencies`, `useSemanticElements`, `useKeyWithClickEvents`, `noArrayIndexKey` are warnings, because fixing them changes React behavior in code the spike may retire. `noImplicitAnyLet` is off repo-wide (TS strict types evolving `let` already). New code should not add warnings.
+- **Schema:** `biome.json` `$schema` points at `./node_modules/@biomejs/biome/configuration_schema.json`, not a versioned biomejs.dev URL, so a Biome bump doesn't add a version-mismatch diagnostic.
 - **Blame:** the bulk format commit is listed in `.git-blame-ignore-revs` (`git config blame.ignoreRevsFile .git-blame-ignore-revs`).
 - **Alternatives:** ESLint 9 + typescript-eslint has full type-aware rules and the biggest plugin ecosystem; Oxlint is fastest but lint-only. Revisit if a type-aware rule becomes necessary.
 - **Sources (2026-10-17):** pkgpulse Biome vs ESLint vs Oxlint 2026; biomejs.dev comparison.

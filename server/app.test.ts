@@ -71,3 +71,29 @@ describe('hosted server gate', () => {
     assert.equal(response.status, 200);
   });
 });
+
+describe('sketch asset upload', () => {
+  it('rejects a file part without a filename as a missing upload', async () => {
+    const base = await serve({});
+    const boundary = 'test-boundary';
+    // busboy treats an octet-stream part as a file even without a filename, and reports filename as undefined.
+    const body = [
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="file"',
+      'Content-Type: application/octet-stream',
+      '',
+      'not-an-image',
+      `--${boundary}--`,
+      ''
+    ].join('\r\n');
+
+    const response = await fetch(`${base}/api/sketches/default-new-sketch/assets`, {
+      method: 'POST',
+      headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+      body
+    });
+
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { message: 'Missing file upload.' });
+  });
+});
