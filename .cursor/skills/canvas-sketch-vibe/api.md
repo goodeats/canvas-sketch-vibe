@@ -96,4 +96,4 @@ Off locally unless GitHub env vars are set. Production requires them (`docs/plan
 
 Unauthenticated pages redirect to `/login?next=…`. Unauthenticated `/api/*` returns `401 {"error":"Sign in required","login":"/login"}`.
 
-Browser mutations (non-GET/HEAD/OPTIONS, including route actions and `/api` writes) are origin-checked: `Sec-Fetch-Site: cross-site` is rejected, and `Origin` (fallback `Referer`) must match `https://traingles.com`, `https://staging.traingles.com`, `APP_ORIGIN`, or local loopback. `POST /mcp` and `/healthz` are exempt. OAuth `redirect_uri` comes from `APP_ORIGIN` / Fly app name, never the `Host` header.
+Browser mutations (non-GET/HEAD/OPTIONS, including route actions and `/api` writes) are origin-checked: `Sec-Fetch-Site: cross-site` is rejected, and `Origin` (fallback `Referer`) must match **this deploy’s** canonical origin (`https://traingles.com`, `https://staging.traingles.com`, or local loopback). Staging is not trusted on production and vice versa. `POST /mcp` and `/healthz` are exempt. OAuth `redirect_uri` comes from `APP_ORIGIN` / Fly app name, never the `Host` header.

@@ -41,7 +41,7 @@ Script mode (`evaluate-sketch-script.ts`):
 
 - `server/index.ts` — process entry: loads `.env`, in development mounts Vite middleware + the React Router handler, in production serves `build/client` then the handler; `getLoadContext` passes `sketchService` / `imageGenerationService` into route loaders/actions; SIGINT/SIGTERM close Vite (dev), the MCP handler, then the HTTP server
 - `server/app.ts` — `createApp`: `GET /healthz` → MCP → origin guard → optional Vite-before-auth → GitHub OAuth gate → `/api` (JSON 404 for unknown paths) → `sketches/assets` → optional React Router handler. Tests call `createApp()` without the router.
-- `server/middleware/origin-guard.ts` — PAT-110: `Sec-Fetch-Site` + Origin/Referer allowlist on browser mutations; skips GET/HEAD/OPTIONS, `/mcp`, `/healthz`
+- `server/middleware/origin-guard.ts` — PAT-110: `Sec-Fetch-Site` + this deploy’s Origin/Referer (staging is not trusted on production); skips GET/HEAD/OPTIONS, `/mcp`, `/healthz`
 - `server/middleware/auth-gate.ts` — owner-only GitHub OAuth, SQLite sessions + oauth_attempts, SameSite=Lax cookies, honeypot, rate limits
 - `server/auth/` — GitHub OAuth client, login/403 pages, canonical origins, env config
 - `server/mcp-route.ts` — Streamable HTTP MCP (`POST /mcp`, Bearer `MCP_BEARER_TOKEN`) wrapping `packages/triangle-mcp`; streams the SDK body, exact Origin match, auth before parse

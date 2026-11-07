@@ -13,7 +13,7 @@ import {
   getGitHubUser
 } from '../auth/github.js';
 import { logAuth } from '../auth/log.js';
-import { callbackUrl } from '../auth/origins.js';
+import { callbackUrl, sanitizeLoggedOrigin } from '../auth/origins.js';
 import {
   authPageHeaders,
   HONEYPOT_FIELD,
@@ -55,7 +55,7 @@ function authMeta(request: Request) {
   return {
     method: request.method,
     path: request.path,
-    origin: request.get('origin'),
+    origin: sanitizeLoggedOrigin(request.get('origin')),
     host: request.get('host'),
     protocol: request.protocol,
     forwardedProto: request.get('x-forwarded-proto'),

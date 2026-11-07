@@ -4,8 +4,10 @@ import {
   canonicalAppOrigin,
   checkMutatingOrigin,
   PRODUCTION_ORIGIN,
+  parseExactOrigin,
   readOriginConfig,
-  STAGING_ORIGIN
+  STAGING_ORIGIN,
+  sanitizeLoggedOrigin
 } from './origins.js';
 
 describe('canonicalAppOrigin', () => {
@@ -28,44 +30,90 @@ describe('canonicalAppOrigin', () => {
   });
 });
 
+describe('sanitizeLoggedOrigin', () => {
+  it('keeps scheme+host and strips path and query', () => {
+    assert.equal(sanitizeLoggedOrigin(`${STAGING_ORIGIN}/login?next=/secret&token=abc`), STAGING_ORIGIN);
+    assert.equal(sanitizeLoggedOrigin(PRODUCTION_ORIGIN), PRODUCTION_ORIGIN);
+    assert.equal(sanitizeLoggedOrigin('null'), undefined);
+    assert.equal(sanitizeLoggedOrigin('not a url token=abc'), undefined);
+    assert.equal(sanitizeLoggedOrigin(undefined), undefined);
+  });
+});
+
+describe('parseExactOrigin', () => {
+  it('rejects null, lists, paths, and junk', () => {
+    assert.equal(parseExactOrigin(PRODUCTION_ORIGIN), PRODUCTION_ORIGIN);
+    assert.equal(parseExactOrigin('null'), undefined);
+    assert.equal(parseExactOrigin(`${PRODUCTION_ORIGIN}, ${STAGING_ORIGIN}`), undefined);
+    assert.equal(parseExactOrigin(`${PRODUCTION_ORIGIN} ${STAGING_ORIGIN}`), undefined);
+    assert.equal(parseExactOrigin(`${PRODUCTION_ORIGIN}/login`), undefined);
+    assert.equal(parseExactOrigin(`${PRODUCTION_ORIGIN}?next=/x`), undefined);
+    assert.equal(parseExactOrigin('::::'), undefined);
+  });
+});
+
 describe('checkMutatingOrigin', () => {
-  const hosted = readOriginConfig({ APP_ORIGIN: STAGING_ORIGIN }, true);
+  const prod = readOriginConfig({ APP_ORIGIN: PRODUCTION_ORIGIN }, true);
+  const staging = readOriginConfig({ APP_ORIGIN: STAGING_ORIGIN }, true);
   const local = readOriginConfig({}, false);
 
-  it('allows hosted origins and local loopback, and rejects everything else', () => {
-    assert.equal(checkMutatingOrigin({ origin: PRODUCTION_ORIGIN }, hosted).ok, true);
-    assert.equal(checkMutatingOrigin({ origin: STAGING_ORIGIN }, hosted).ok, true);
+  it('trusts only this deploy’s canonical origin', () => {
+    assert.equal(checkMutatingOrigin({ origin: PRODUCTION_ORIGIN }, prod).ok, true);
+    const stagingOnProd = checkMutatingOrigin({ origin: STAGING_ORIGIN }, prod);
+    assert.equal(stagingOnProd.ok, false);
+    if (!stagingOnProd.ok) assert.equal(stagingOnProd.reason, 'origin_mismatch');
+
+    assert.equal(checkMutatingOrigin({ origin: STAGING_ORIGIN }, staging).ok, true);
+    const prodOnStaging = checkMutatingOrigin({ origin: PRODUCTION_ORIGIN }, staging);
+    assert.equal(prodOnStaging.ok, false);
+    if (!prodOnStaging.ok) assert.equal(prodOnStaging.reason, 'origin_mismatch');
+
     assert.equal(checkMutatingOrigin({ origin: 'http://127.0.0.1:4173' }, local).ok, true);
     assert.equal(checkMutatingOrigin({ origin: 'http://localhost:5173' }, local).ok, true);
+    assert.equal(checkMutatingOrigin({ origin: PRODUCTION_ORIGIN }, local).ok, false);
+    assert.equal(checkMutatingOrigin({ origin: STAGING_ORIGIN }, local).ok, false);
 
-    const evil = checkMutatingOrigin({ origin: 'https://evil.example' }, hosted);
-    assert.equal(evil.ok, false);
-    if (!evil.ok) assert.equal(evil.reason, 'origin_mismatch');
-
-    const loopbackInProd = checkMutatingOrigin({ origin: 'http://127.0.0.1:5173' }, hosted);
+    const loopbackInProd = checkMutatingOrigin({ origin: 'http://127.0.0.1:5173' }, prod);
     assert.equal(loopbackInProd.ok, false);
     if (!loopbackInProd.ok) assert.equal(loopbackInProd.reason, 'origin_mismatch');
   });
 
-  it('rejects Sec-Fetch-Site: cross-site and Origin: null', () => {
-    const cross = checkMutatingOrigin({ origin: STAGING_ORIGIN, secFetchSite: 'cross-site' }, hosted);
+  it('rejects Sec-Fetch-Site: cross-site', () => {
+    const cross = checkMutatingOrigin({ origin: PRODUCTION_ORIGIN, secFetchSite: 'cross-site' }, prod);
     assert.equal(cross.ok, false);
     if (!cross.ok) assert.equal(cross.reason, 'cross_site');
-
-    const opaque = checkMutatingOrigin({ origin: 'null' }, hosted);
-    assert.equal(opaque.ok, false);
-    if (!opaque.ok) assert.equal(opaque.reason, 'origin_mismatch');
   });
 
-  it('falls back to Referer when Origin is missing', () => {
-    assert.equal(checkMutatingOrigin({ referer: `${STAGING_ORIGIN}/login?next=/` }, hosted).ok, true);
-    const evil = checkMutatingOrigin({ referer: 'https://evil.example/login' }, hosted);
+  it('rejects malformed, null, and multi-value Origin in production', () => {
+    for (const origin of [
+      'null',
+      '::::',
+      `${PRODUCTION_ORIGIN}, ${STAGING_ORIGIN}`,
+      `${PRODUCTION_ORIGIN}/login`,
+      `${PRODUCTION_ORIGIN}?next=/secret`
+    ]) {
+      const result = checkMutatingOrigin({ origin }, prod);
+      assert.equal(result.ok, false, origin);
+      if (!result.ok) assert.equal(result.reason, 'origin_invalid', origin);
+    }
+  });
+
+  it('falls back to Referer when Origin is missing, and does not fall back when Origin is invalid', () => {
+    assert.equal(checkMutatingOrigin({ referer: `${PRODUCTION_ORIGIN}/login?next=/` }, prod).ok, true);
+    const evil = checkMutatingOrigin({ referer: 'https://evil.example/login' }, prod);
     assert.equal(evil.ok, false);
     if (!evil.ok) assert.equal(evil.reason, 'origin_mismatch');
+
+    const nullPlusReferer = checkMutatingOrigin(
+      { origin: 'null', referer: `${PRODUCTION_ORIGIN}/login` },
+      prod
+    );
+    assert.equal(nullPlusReferer.ok, false);
+    if (!nullPlusReferer.ok) assert.equal(nullPlusReferer.reason, 'origin_invalid');
   });
 
   it('requires Origin or Referer in production and allows a missing origin locally', () => {
-    const missingProd = checkMutatingOrigin({}, hosted);
+    const missingProd = checkMutatingOrigin({}, prod);
     assert.equal(missingProd.ok, false);
     if (!missingProd.ok) assert.equal(missingProd.reason, 'origin_missing');
     assert.equal(checkMutatingOrigin({}, local).ok, true);

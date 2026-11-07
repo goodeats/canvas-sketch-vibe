@@ -1,6 +1,5 @@
 export const PRODUCTION_ORIGIN = 'https://traingles.com';
 export const STAGING_ORIGIN = 'https://staging.traingles.com';
-export const HOSTED_ORIGINS = [PRODUCTION_ORIGIN, STAGING_ORIGIN] as const;
 
 export type OriginConfig = {
   appOrigin: string;
@@ -8,7 +7,7 @@ export type OriginConfig = {
   isProduction: boolean;
 };
 
-export type OriginCheckReason = 'cross_site' | 'origin_mismatch' | 'origin_missing';
+export type OriginCheckReason = 'cross_site' | 'origin_mismatch' | 'origin_missing' | 'origin_invalid';
 
 export function parseOrigin(value: string): string | undefined {
   try {
@@ -17,6 +16,21 @@ export function parseOrigin(value: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** Origin header must be exactly one `scheme://host[:port]`. Path, query, null, and lists fail. */
+export function parseExactOrigin(value: string): string | undefined {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed === 'null' || /[\s,]/.test(trimmed)) return undefined;
+  const origin = parseOrigin(trimmed);
+  if (!origin || origin !== trimmed) return undefined;
+  return origin;
+}
+
+/** Scheme+host(+port). Strips path and query. Undefined when the value is not a URL. */
+export function sanitizeLoggedOrigin(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  return parseOrigin(value);
 }
 
 export function isLoopbackOrigin(origin: string): boolean {
@@ -46,7 +60,7 @@ export function readOriginConfig(env: NodeJS.ProcessEnv, isProduction: boolean):
   const appOrigin = canonicalAppOrigin(env, isProduction);
   return {
     appOrigin,
-    allowedOrigins: new Set<string>([...HOSTED_ORIGINS, appOrigin]),
+    allowedOrigins: new Set<string>([appOrigin]),
     isProduction
   };
 }
@@ -67,16 +81,17 @@ export function checkMutatingOrigin(
   const fetchSite = (headers.secFetchSite ?? '').toLowerCase();
   if (fetchSite === 'cross-site') return { ok: false, reason: 'cross_site' };
 
-  const originHeader = headers.origin?.trim();
-  if (originHeader === 'null') return { ok: false, reason: 'origin_mismatch' };
+  if (headers.origin !== undefined) {
+    const claimed = parseExactOrigin(headers.origin);
+    if (!claimed) return { ok: false, reason: 'origin_invalid' };
+    if (!originIsAllowed(claimed, config)) return { ok: false, reason: 'origin_mismatch' };
+    return { ok: true };
+  }
 
-  const claimed = originHeader
-    ? parseOrigin(originHeader)
-    : headers.referer?.trim()
-      ? parseOrigin(headers.referer)
-      : undefined;
-
-  if (claimed) {
+  const referer = headers.referer?.trim();
+  if (referer) {
+    const claimed = parseOrigin(referer);
+    if (!claimed) return { ok: false, reason: 'origin_invalid' };
     if (!originIsAllowed(claimed, config)) return { ok: false, reason: 'origin_mismatch' };
     return { ok: true };
   }

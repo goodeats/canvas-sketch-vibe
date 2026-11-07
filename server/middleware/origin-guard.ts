@@ -1,5 +1,5 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
-import { checkMutatingOrigin, type OriginConfig } from '../auth/origins.js';
+import { checkMutatingOrigin, type OriginConfig, sanitizeLoggedOrigin } from '../auth/origins.js';
 
 const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -8,6 +8,8 @@ function isExemptPath(path: string): boolean {
 }
 
 function logBlocked(request: Request, reason: string): void {
+  const origin = sanitizeLoggedOrigin(request.get('origin'));
+  const refererOrigin = sanitizeLoggedOrigin(request.get('referer'));
   console.warn(
     JSON.stringify({
       msg: 'origin-guard',
@@ -15,8 +17,8 @@ function logBlocked(request: Request, reason: string): void {
       reason,
       method: request.method,
       path: request.path,
-      origin: request.get('origin'),
-      referer: request.get('referer'),
+      ...(origin ? { origin } : {}),
+      ...(refererOrigin ? { refererOrigin } : {}),
       secFetchSite: request.get('sec-fetch-site')
     })
   );
