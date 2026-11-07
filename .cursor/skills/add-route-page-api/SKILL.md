@@ -99,6 +99,7 @@ Add a vendor = new provider file + register in `index.ts` + add models to `share
 - Vendor-specific request/response shapes leaking into client components.
 - Monolithic page component with no extractable view (hard to Storybook).
 - Forgetting to register the module in `app/routes.ts` or to mount Express-only paths in `server/app.ts`.
+- Adding an Express-owned path without listing it in `server/express-owned.ts` (Vite combined-server will swallow it in dev).
 - Committing wiring in a separate pass from feature code — ship route + mount + env in same PR when possible.
 
 ## File map (generation reference)

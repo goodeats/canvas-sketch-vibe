@@ -22,6 +22,10 @@ export default defineConfig({
       '@shared': path.resolve(dirname, './shared')
     }
   },
+  ssr: {
+    // Combined-server SSR must not bundle the Node SDK; Express already inits it via instrument.ts.
+    external: ['@sentry/node']
+  },
   test: {
     projects: [
       {

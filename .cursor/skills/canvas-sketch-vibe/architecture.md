@@ -14,7 +14,7 @@ src/features/
 └── sketches/        # List, draft state, CRUD hooks, HTTP client
 ```
 
-Client routing is React Router v7 framework mode. Explicit `app/routes.ts` lists the tree with `route()`, `layout()`, `index()`, and `prefix()` from `@react-router/dev/routes` (not flatRoutes). Pathless layouts: `_app` (signed-in pages) and `_auth` (slot for PAT-109 login). `app/root.tsx` is the HTML document; modules under `src/routes/` load data in server `loader`s and save via `action`s (`getLoadContext` passes `sketchService` / `imageGenerationService`). Workspace routes pass explicit mode plus loader data into feature workspaces — `SketchWorkspace` (`list` | `new` | `edit`), `PromptWorkspace` / `TemplateWorkspace` (`list` | `detail`) — and do not sniff the pathname. URLs are real paths (`/sketches/:sketchId`). Unknown paths throw a real HTTP 404 (splat + ErrorBoundary). Express still owns `/login`, `/auth/github`, `/logout`, `/healthz`, `/mcp`, and `/api/*`.
+Client routing is React Router v7 framework mode. Explicit `app/routes.ts` lists the tree with `route()`, `layout()`, `index()`, and `prefix()` from `@react-router/dev/routes` (not flatRoutes). Pathless layouts: `_app` (signed-in pages) and `_auth` (slot for PAT-109 login). `app/root.tsx` is the HTML document; modules under `src/routes/` load data in server `loader`s and save via `action`s (`getLoadContext` passes `sketchService` / `imageGenerationService`). Workspace routes pass explicit mode plus loader data into feature workspaces — `SketchWorkspace` (`list` | `new` | `edit`), `PromptWorkspace` / `TemplateWorkspace` (`list` | `detail`) — and do not sniff the pathname. URLs are real paths (`/sketches/:sketchId`). Unknown paths throw a real HTTP 404 (splat + ErrorBoundary). Express still owns `/login`, `/auth/github`, `/logout`, `/healthz`, `/sentry-config`, `/debug-sentry`, `/mcp`, and `/api/*`. Vite combined-server skips those paths so middleware does not swallow them.
 
 ## Sketch document model
 
@@ -39,8 +39,11 @@ Script mode (`evaluate-sketch-script.ts`):
 
 ## Server
 
-- `server/index.ts` — process entry: loads `.env`, in development mounts Vite middleware + the React Router handler, in production serves `build/client` then the handler; `getLoadContext` passes `sketchService` / `imageGenerationService` into route loaders/actions; SIGINT/SIGTERM close Vite (dev), the MCP handler, then the HTTP server
-- `server/app.ts` — `createApp`: `GET /healthz` → MCP → optional Vite-before-auth → GitHub OAuth gate → `/api` (JSON 404 for unknown paths) → `sketches/assets` → optional React Router handler. Tests call `createApp()` without the router.
+- `server/index.ts` — process entry: first import is `server/instrument.ts` (Sentry); loads `.env`; in development mounts Vite middleware (skipping Express-owned paths) + the React Router handler; in production serves `build/client` then the handler; `getLoadContext` passes `sketchService` / `imageGenerationService` into route loaders/actions; SIGINT/SIGTERM close Vite (dev), the MCP handler, then the HTTP server
+- `server/instrument.ts` — `Sentry.init` when `SENTRY_DSN` is set; no-op otherwise. Also loaded via `node --import` on Fly.
+- `app/entry.client.tsx` — `initBrowserSentry()` then `hydrateRoot` (not `createRoot`)
+- `app/entry.server.tsx` — SSR `handleRequest` + `handleError` captures loader/render exceptions
+- `server/app.ts` — `createApp`: `GET /healthz` → `/sentry-config` and optional `/debug-sentry` → MCP → optional Vite-before-auth → GitHub OAuth gate → `/api` (JSON 404 for unknown paths) → `sketches/assets` → optional React Router handler. Tests call `createApp()` without the router.
 - `server/middleware/auth-gate.ts` — owner-only GitHub OAuth, SQLite sessions, CSRF, rate limits
 - `server/auth/` — GitHub OAuth client, login/403 pages, env config
 - `server/mcp-route.ts` — Streamable HTTP MCP (`POST /mcp`, Bearer `MCP_BEARER_TOKEN`) wrapping `packages/triangle-mcp`; streams the SDK body, exact Origin match, auth before parse
