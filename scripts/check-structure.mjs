@@ -8,9 +8,9 @@ import { join, relative, sep } from 'node:path';
 const root = process.cwd();
 const sourceExtensions = /\.(ts|tsx|mts|mjs|js|css)$/;
 const kebabFilename = /^[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+(-[a-z0-9]+)*)*$/;
-// src/routes uses route-module names: `$.tsx`, `_index.tsx`, `prompts.$promptId.tsx`.
+// src/routes uses route-module names: `$.tsx`, `_index.tsx`, `_app.tsx`, `prompts.$promptId.tsx`.
 const routeFilename =
-  /^(\$|_index|[a-z0-9]+(-[a-z0-9]+)*)(\.(\$[A-Za-z0-9]+|_index|[a-z0-9]+(-[a-z0-9]+)*))*$/;
+  /^(\$|_index|_[a-z0-9]+(-[a-z0-9]+)*|[a-z0-9]+(-[a-z0-9]+)*)(\.(\$[A-Za-z0-9]+|_index|_[a-z0-9]+(-[a-z0-9]+)*|[a-z0-9]+(-[a-z0-9]+)*))*$/;
 
 const namedRoots = ['src', 'shared', 'server', 'packages', 'app'];
 const headlessRoots = ['shared', 'server', 'packages'];

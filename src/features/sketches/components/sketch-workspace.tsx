@@ -6,12 +6,11 @@ import { usePreviewMode } from '@features/preview/hooks/use-preview-mode';
 import { SketchSidebar } from '@features/sketches/components/sketch-sidebar';
 import { useSketchActions } from '@features/sketches/hooks/use-sketch-actions';
 import { useSketchDraft } from '@features/sketches/hooks/use-sketch-draft';
-import { useSketchList } from '@features/sketches/hooks/use-sketch-list';
 import type { SketchWorkspaceMode } from '@features/sketches/model/sketch-workspace-mode';
+import type { SketchListItem } from '@shared/sketch';
 import { resolveNextSketchSequence } from '@shared/sketch';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
 import { WorkspaceModeSelect } from '@/components/layout/workspace-mode-toggle';
 import { Card, CardContent } from '@/components/ui/card';
 import { ConfirmDeleteDialog } from '@/registry/radix-nova/blocks/sketch-workspace/components/confirm-delete-dialog';
@@ -24,33 +23,19 @@ import { SketchWorkspaceShell } from '@/registry/radix-nova/blocks/sketch-worksp
 
 export interface SketchWorkspaceProps {
   mode: SketchWorkspaceMode;
+  sketches: SketchListItem[];
   /** Required when `mode` is `edit`. */
-  sketchId?: string;
+  selectedSketch?: SketchListItem | null;
 }
 
-export function SketchWorkspace({ mode, sketchId }: SketchWorkspaceProps) {
+export function SketchWorkspace({ mode, sketches, selectedSketch = null }: SketchWorkspaceProps) {
   const navigate = useNavigate();
-
-  const { sketches, selectedSketch, isLoading, error } = useSketchList(
-    mode === 'edit' ? sketchId : undefined
-  );
-
-  useEffect(() => {
-    if (mode === 'edit' && !isLoading && sketchId && sketches.length > 0 && !selectedSketch) {
-      navigate('/', { replace: true });
-    }
-  }, [isLoading, mode, navigate, selectedSketch, sketchId, sketches.length]);
-
   const nextSketchCount = useMemo(() => resolveNextSketchSequence(sketches), [sketches]);
 
   const { draft, setDraft, previewSketch, resetDraft, startNewSketch } = useSketchDraft({
     mode,
     selectedSketch,
-    sketchId: mode === 'edit' ? sketchId : undefined,
-    isLoading,
-    sketches,
-    sketchCount: nextSketchCount,
-    navigate
+    sketchCount: nextSketchCount
   });
 
   const {
@@ -62,14 +47,10 @@ export function SketchWorkspace({ mode, sketchId }: SketchWorkspaceProps) {
     handleSave,
     handleDelete,
     handleDuplicate,
-    handleRename
-  } = useSketchActions({
-    selectedSketch,
-    navigate,
-    setDraft
-  });
+    handleRename,
+    actionError
+  } = useSketchActions();
 
-  const [actionError, setActionError] = useState<string | null>(null);
   const [isRenameOpen, setIsRenameOpen] = useState(false);
   const [isDuplicateOpen, setIsDuplicateOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
@@ -82,20 +63,7 @@ export function SketchWorkspace({ mode, sketchId }: SketchWorkspaceProps) {
 
   const handleCreateNew = () => {
     startNewSketch();
-    setActionError(null);
     navigate('/new');
-  };
-
-  const runAction = async (action: () => Promise<unknown>, successMessage: string) => {
-    try {
-      setActionError(null);
-      await action();
-      toast.success(successMessage);
-    } catch (actionError) {
-      const message = actionError instanceof Error ? actionError.message : 'Something went wrong.';
-      setActionError(message);
-      toast.error(message);
-    }
   };
 
   return (
@@ -114,7 +82,7 @@ export function SketchWorkspace({ mode, sketchId }: SketchWorkspaceProps) {
                 <SketchSidebar
                   sketches={sketches}
                   selectedSketchId={selectedSketch?.id}
-                  isLoading={isLoading}
+                  isLoading={false}
                   onCreateNew={handleCreateNew}
                 />
               </div>
@@ -146,9 +114,9 @@ export function SketchWorkspace({ mode, sketchId }: SketchWorkspaceProps) {
               sceneSummary={sceneSummary}
               filename={selectedSketch ? `${selectedSketch.id}.json` : 'Unsaved'}
             />
-            {error || actionError ? (
+            {actionError ? (
               <Card className="border-destructive/40 bg-destructive/10">
-                <CardContent className="pt-4 text-sm text-destructive">{actionError ?? error}</CardContent>
+                <CardContent className="pt-4 text-sm text-destructive">{actionError}</CardContent>
               </Card>
             ) : null}
             <SketchEditor
@@ -160,8 +128,8 @@ export function SketchWorkspace({ mode, sketchId }: SketchWorkspaceProps) {
               isDuplicating={isDuplicating}
               isRenaming={isRenaming}
               onDraftChange={setDraft}
-              onSave={(nextDraft) => void runAction(() => handleSave(nextDraft), 'Sketch saved.')}
-              onCreate={(nextDraft) => void runAction(() => handleCreate(nextDraft), 'Sketch created.')}
+              onSave={handleSave}
+              onCreate={handleCreate}
               onRequestDelete={() => setIsDeleteOpen(true)}
               onRequestDuplicate={() => setIsDuplicateOpen(true)}
               onRequestRename={() => setIsRenameOpen(true)}
@@ -177,16 +145,13 @@ export function SketchWorkspace({ mode, sketchId }: SketchWorkspaceProps) {
           defaultName={selectedSketch.name}
           isSubmitting={isRenaming}
           onOpenChange={setIsRenameOpen}
-          onSubmit={async (name) => {
+          onSubmit={(name) => {
             if (!name.trim() || name === selectedSketch.name) {
               setIsRenameOpen(false);
               return;
             }
-
-            await runAction(async () => {
-              await handleRename(name.trim());
-              setIsRenameOpen(false);
-            }, 'Sketch renamed.');
+            handleRename(name.trim());
+            setIsRenameOpen(false);
           }}
         />
       ) : null}
@@ -197,15 +162,12 @@ export function SketchWorkspace({ mode, sketchId }: SketchWorkspaceProps) {
           defaultName={duplicateName}
           isSubmitting={isDuplicating}
           onOpenChange={setIsDuplicateOpen}
-          onSubmit={async (name) => {
+          onSubmit={(name) => {
             if (!name.trim()) {
               return;
             }
-
-            await runAction(async () => {
-              await handleDuplicate(name.trim());
-              setIsDuplicateOpen(false);
-            }, 'Sketch duplicated.');
+            handleDuplicate(name.trim());
+            setIsDuplicateOpen(false);
           }}
         />
       ) : null}
@@ -216,11 +178,9 @@ export function SketchWorkspace({ mode, sketchId }: SketchWorkspaceProps) {
           sketchName={selectedSketch.name}
           sketchId={selectedSketch.id}
           onOpenChange={setIsDeleteOpen}
-          onConfirm={async () => {
-            await runAction(async () => {
-              await handleDelete();
-              setIsDeleteOpen(false);
-            }, 'Sketch deleted.');
+          onConfirm={() => {
+            handleDelete();
+            setIsDeleteOpen(false);
           }}
         />
       ) : null}

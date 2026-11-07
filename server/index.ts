@@ -4,6 +4,8 @@ import { config as loadEnv } from 'dotenv';
 import express, { type RequestHandler } from 'express';
 import type { ServerBuild } from 'react-router';
 import { createApp } from './app.js';
+import { imageGenerationService } from './services/image-generation-service.js';
+import { sketchService } from './services/sketch-service.js';
 
 loadEnv();
 
@@ -27,6 +29,10 @@ function skipExpressPaths(handler: RequestHandler): RequestHandler {
   };
 }
 
+function getLoadContext() {
+  return { sketchService, imageGenerationService };
+}
+
 async function listen() {
   const beforeAuth: RequestHandler[] = [];
   const afterRoutes: RequestHandler[] = [];
@@ -44,7 +50,8 @@ async function listen() {
     beforeAuth.push(skipExpressPaths(vite.middlewares as RequestHandler));
     afterRoutes.push(
       createRequestHandler({
-        build: () => vite.ssrLoadModule('virtual:react-router/server-build') as Promise<ServerBuild>
+        build: () => vite.ssrLoadModule('virtual:react-router/server-build') as Promise<ServerBuild>,
+        getLoadContext
       })
     );
   } else if (isProduction) {
@@ -57,7 +64,7 @@ async function listen() {
     clientAssets.use(express.static(clientDir, { maxAge: '1h', index: false }));
     afterRoutes.push(clientAssets);
     const build = (await import(pathToFileURL(serverBuildPath).href)) as ServerBuild;
-    afterRoutes.push(createRequestHandler({ build }));
+    afterRoutes.push(createRequestHandler({ build, getLoadContext }));
   }
 
   const app = createApp({ beforeAuth, afterRoutes });

@@ -1,10 +1,31 @@
 import { PromptWorkspace } from '@features/generation/components/prompt-workspace';
-import { useParams } from 'react-router-dom';
+import { type ActionFunctionArgs, type LoaderFunctionArgs, useLoaderData } from 'react-router';
+import { notFound } from './http-data.server';
+import { handlePromptAction } from './prompt-action.server';
+
+export async function loader({ context, params }: LoaderFunctionArgs) {
+  const promptId = params.promptId;
+  if (!promptId) {
+    notFound('Prompt not found.');
+  }
+
+  const catalog = context.imageGenerationService.getCatalog();
+  const library = await context.imageGenerationService.listLibrary();
+  const item = library.items.find((entry: { id: string }) => entry.id === promptId);
+  if (!item) {
+    notFound('Prompt not found.');
+  }
+
+  return { catalog, items: library.items, item };
+}
+
+export function action(args: ActionFunctionArgs) {
+  return handlePromptAction(args);
+}
 
 export function PromptDetailRoute() {
-  const { promptId } = useParams();
-
-  return <PromptWorkspace mode="detail" promptId={promptId} />;
+  const { catalog, items, item } = useLoaderData<typeof loader>();
+  return <PromptWorkspace mode="detail" promptId={item.id} catalog={catalog} items={items} />;
 }
 
 export default PromptDetailRoute;

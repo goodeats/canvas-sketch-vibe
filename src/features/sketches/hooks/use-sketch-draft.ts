@@ -1,18 +1,13 @@
 import type { SketchDocument, SketchDraft, SketchListItem } from '@shared/sketch';
 import type { Dispatch, SetStateAction } from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { NavigateFunction } from 'react-router-dom';
 import { buildDraftFromSketch, buildPreviewSketch, createEmptyDraft } from '../model/sketch-draft';
 import type { SketchWorkspaceMode } from '../model/sketch-workspace-mode';
 
 interface UseSketchDraftOptions {
   mode: SketchWorkspaceMode;
   selectedSketch: SketchListItem | null;
-  sketchId?: string;
-  isLoading: boolean;
-  sketches: SketchListItem[];
   sketchCount: number;
-  navigate: NavigateFunction;
 }
 
 interface UseSketchDraftResult {
@@ -26,17 +21,13 @@ interface UseSketchDraftResult {
 export function useSketchDraft({
   mode,
   selectedSketch,
-  sketchId,
-  isLoading,
-  sketches,
-  sketchCount,
-  navigate
+  sketchCount
 }: UseSketchDraftOptions): UseSketchDraftResult {
   const [draft, setDraft] = useState<SketchDraft>(() => createEmptyDraft(sketchCount));
   const selectedSketchSyncKey = selectedSketch ? `${selectedSketch.id}:${selectedSketch.updatedAt}` : null;
 
   useEffect(() => {
-    if (selectedSketch && (!sketchId || selectedSketch.id === sketchId)) {
+    if (selectedSketch) {
       setDraft(buildDraftFromSketch(selectedSketch));
       return;
     }
@@ -44,13 +35,7 @@ export function useSketchDraft({
     if (mode === 'new') {
       setDraft(createEmptyDraft(sketchCount));
     }
-  }, [mode, selectedSketchSyncKey, sketchCount, sketchId, selectedSketch]);
-
-  useEffect(() => {
-    if (!isLoading && mode === 'list' && sketches.length > 0) {
-      navigate(`/sketches/${sketches[0].id}`, { replace: true });
-    }
-  }, [isLoading, mode, navigate, sketches]);
+  }, [mode, selectedSketchSyncKey, sketchCount, selectedSketch]);
 
   const serializedDraft = useMemo(() => JSON.stringify(draft), [draft]);
 

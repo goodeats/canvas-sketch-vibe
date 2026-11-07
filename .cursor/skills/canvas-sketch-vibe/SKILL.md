@@ -38,7 +38,7 @@ If anything fails, fix boot/type errors before feature work.
 | Sketches | `src/features/sketches/` | API, draft hooks, `SketchWorkspace` (mode: list/new/edit) |
 | Generation | `src/features/generation/` | `PromptWorkspace`, HF proxy client (`/prompts`) |
 | Templates | `src/features/templates/` | `TemplateWorkspace`, draw-step preview |
-| Routes | `app/routes.ts` + `src/routes/` | Explicit React Router v7 config (`route`/`layout`/`index`/`prefix`); Express hosts the request handler |
+| Routes | `app/routes.ts` + `src/routes/` | Explicit React Router v7 config (`route`/`layout`/`index`/`prefix`); pathless `_app`/`_auth`; loaders/actions; Express hosts the handler |
 | Editor | `src/features/editor/` | Form + script inspector |
 | Preview | `src/features/preview/` | Three.js scene, script eval, Focus/Board views |
 | UI shell | `src/registry/radix-nova/blocks/sketch-workspace/` | Workspace layout blocks |
@@ -52,7 +52,7 @@ Deep dive: [architecture.md](architecture.md). API details: [api.md](api.md).
 1. User edits draft in inspector → `SketchDocument` in React state.
 2. Preview calls `resolveSketch()` → merges script results when `editorMode === 'script'`.
 3. `mountSketch()` in `triangle-scene.ts` builds Three.js meshes from params or explicit `triangles[]` (`src/features/preview/runtime/triangle-scene.ts`).
-4. Save → `PUT /api/sketches/:id` → `sketchStore` writes `sketches/{id}.json`.
+4. Save → route `action` (`intent=save`) → `sketchService.updateSketch` → `sketches/{id}.json`. `/api/sketches` remains for uploads until PAT-108.
 
 ## File naming
 
@@ -66,7 +66,7 @@ Deep dive: [architecture.md](architecture.md). API details: [api.md](api.md).
 - Style: **radix-nova** (`components.json`). Add primitives via shadcn CLI, not hand-rolled copies.
 - Import paths: `@/components/ui/*`, `@/lib/utils`, `@/hooks/*`.
 - Workspace-specific UI lives in `src/registry/radix-nova/blocks/sketch-workspace/components/`.
-- Sketch composition: route modules (`src/routes/new.tsx`, etc.) pass mode into `SketchWorkspace`; keep business logic in `src/features/`.
+- Sketch composition: route modules (`src/routes/new.tsx`, etc.) load sketches in a `loader`, save via `action`s, and pass mode + loader data into `SketchWorkspace`; keep business logic in `src/features/`.
 - Prefer existing primitives (`Button`, `Dialog`, `Card`, `RadioGroup`, `Sidebar`) before new patterns.
 - After adding a UI primitive: run `npm run typecheck`, verify in dev, update `docs/user-guide.md` if user-facing.
 
