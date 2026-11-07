@@ -223,10 +223,11 @@ One owner (`goodeats`). PAT-99 replaces the PIN page with GitHub OAuth, modeled 
 - **Revisit when:** PAT-108, PAT-109, or the contact sheet lands.
 - **Sources (2026-11-07):** PAT-107; Epic Stack pathless `_app`/`_auth` layouts.
 
+
 ### T-24 Dependabot automerge into dev (85%)
 Merging a green Dependabot PR by hand adds no information: the owner reads a changelog the tests already exercised. The risky part is a breaking bump, not a click. `.github/workflows/dependabot-automerge.yml` runs after `CI` completes (`workflow_run`, default-branch context, never checks out PR code) and calls `scripts/dependabot-automerge.sh`, which squash-merges only when all of these hold:
 - the PR is Dependabot's, targets `dev`, and every commit is a signed Dependabot commit (a human push, even "Update branch", opts that PR out);
-- only the root `package.json` / `package-lock.json` changed (GitHub Actions bumps edit the deploy path and `reference/` bumps are noise, so both stay manual);
+- only the root `package.json` / `package-lock.json` changed (GitHub Actions bumps edit the deploy path, so those stay manual);
 - `scripts/classify-lockfile-update.mjs` finds no breaking bump in the lockfile diff. It compares lockfiles, not Dependabot's `update-type`, because security updates and transitive bumps carry none. A 0.x minor (three, esbuild, `@types/three`) counts as breaking;
 - every check on the PR is `pass`, and the last staging deploy of `dev` is not red (a failed deploy stops the line until fixed forward).
 

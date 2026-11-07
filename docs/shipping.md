@@ -38,7 +38,7 @@ Dependabot PRs into `dev` need no clicks when they are boring. `.github/workflow
 
 - every check is green and the last `dev` deploy didn't fail;
 - every commit is a signed Dependabot commit, so a human push to the branch (even *Update branch*) leaves it for you;
-- only the root `package.json` and `package-lock.json` changed, so GitHub Actions bumps and `reference/` bumps stay manual;
+- only the root `package.json` and `package-lock.json` changed, so GitHub Actions bumps stay manual;
 - no package takes a major bump, or a 0.x minor bump (`three`, `esbuild`, `@types/three`). Those you review.
 
 Production is unchanged: `dev` → `main` is still a release PR you or a release task opens.

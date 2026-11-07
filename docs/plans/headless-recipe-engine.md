@@ -32,7 +32,7 @@ Instagram grids of the owner's past work (saved in `docs/plans/assets/headless-r
 
 ## Lessons from the original project
 
-The original is `reference/epic-pppaaattt.xyz` (Remix + Prisma + SQLite). This repo was an attempt to rebuild it; the headless approach is meant to be easier to stick with than a frontend-heavy rebuild.
+The original is [goodeats/epic-pppaaattt](https://github.com/goodeats/epic-pppaaattt) (Remix + Prisma + SQLite). This repo was an attempt to rebuild it; the headless approach is meant to be easier to stick with than a frontend-heavy rebuild. Remaining ideas (linked-list rows, watermark, print units) are in [`docs/reference-inspiration.md`](../reference-inspiration.md). Paths below are in that upstream repo.
 
 - **Pipeline** (`app/services/canvas/draw.service.ts`): load assets → background → build layers → draw layers → watermark. For each item `0..count`, independently pick position, size, fill, stroke, line, rotate, template (`layer/build/build-draw-layers.layer.items.service.ts`), then draw to a 2D canvas.
 - **Design vocabulary** (keep it): `layout`, `template`, `size`, `palette`, `fill`, `stroke`, `line`, `rotate`. Each has a `basis`:
@@ -210,3 +210,4 @@ Technical questions are tracked in [`docs/tech-decisions.md`](../tech-decisions.
 | 2026-10-18 | MCP slice. Targets the current spec revision `2026-07-28` (stateless, no `initialize`, `server/discover`) with the official v2 TypeScript SDK; legacy clients are still served. Own package `packages/triangle-mcp` so the engine stays free of MCP deps. `render` folded into `roll` (every roll returns PNG previews); stored rolls are full canvas size, previews default to 512px. Recipe inputs advertise the full JSON Schema but are validated by `parseRecipe` and stored exactly as given. `variations` deferred. |
 | 2026-11-07 | Hosted Streamable HTTP (PAT-80). `createMcpHandler(() => createServer({ dbPath: ART_DB_PATH }))` at `POST /mcp` on the Express app, in front of the browser auth gate. Static Bearer (`MCP_BEARER_TOKEN`); canonical Origin allowlist; fail closed if the secret is unset. Stdio + `.cursor/mcp.json` unchanged. |
 | 2026-11-07 | PAT-99: hosted browser gate is GitHub OAuth (allowlisted numeric user id). Auth tables (`users`, `connections`, `sessions`) live in `art.sqlite` via Drizzle migration `0001_auth-tables`. |
+| 2026-11-07 | PAT-98: stopped vendoring `reference/` (Dependabot was scanning lockfiles there). Inspiration notes: [`docs/reference-inspiration.md`](../reference-inspiration.md). |

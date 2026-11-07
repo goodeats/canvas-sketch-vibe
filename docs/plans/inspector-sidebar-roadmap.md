@@ -1,6 +1,6 @@
 # Inspector Sidebar Roadmap
 
-Checklist plan to align canvas-sketch-vibe's right sidebar with design-type control patterns from [epic-pppaaattt.xyz](../../.repos/epic-pppaaattt.xyz).
+Checklist plan to align canvas-sketch-vibe's right sidebar with design-type control patterns from [goodeats/epic-pppaaattt](https://github.com/goodeats/epic-pppaaattt). Remaining linked-list notes: [`docs/reference-inspiration.md`](../reference-inspiration.md).
 
 ## Current status (July 2026)
 

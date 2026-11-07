@@ -43,7 +43,6 @@ If anything fails, fix boot/type errors before feature work.
 | Preview | `src/features/preview/` | Three.js scene, script eval, Focus/Board views |
 | UI shell | `src/registry/radix-nova/blocks/sketch-workspace/` | Workspace layout blocks |
 | Primitives | `src/components/ui/` | shadcn/radix-nova components |
-| Reference | `reference/canvas-sketch/` | Upstream examples/docs (inspiration only) |
 
 Deep dive: [architecture.md](architecture.md). API details: [api.md](api.md).
 
@@ -59,7 +58,7 @@ Deep dive: [architecture.md](architecture.md). API details: [api.md](api.md).
 - **Filenames** under `src/`, `shared/`, and `server/` are **kebab-case** (`triangle-scene.ts`, `sketch-editor.tsx`).
 - **Exports** stay PascalCase / camelCase (`SketchEditor`, `useSketchDraft`).
 - Enforced for agents via `.cursor/rules/file-naming.mdc` (`alwaysApply`).
-- Do not rename JSON keys, sketch field names, or `reference/` trees to match.
+- Do not rename JSON keys or sketch field names to match.
 
 ## shadcn / UI conventions
 
@@ -91,7 +90,7 @@ Roadmap: `docs/plans/image-sampling-roadmap.md` (Phases 0–7 complete). Upload 
 
 ## Direction: headless recipe engine (spike)
 
-Planned rethink: pure JSON recipe → scene engine, SQLite storage, MCP + CLI, thin UI, built **alongside** the current app. Decisions, lessons from `reference/epic-pppaaattt.xyz`, inspiration images, and the first-slice checklist live in [`docs/plans/headless-recipe-engine.md`](../../../docs/plans/headless-recipe-engine.md). Read it before working on recipes, versioning, storage, MCP, or headless rendering, and append to its decision log when direction changes. Task routing, subagent use, and the done gate live in root `AGENTS.md`. Version bumps follow the `versioning` skill.
+Planned rethink: pure JSON recipe → scene engine, SQLite storage, MCP + CLI, thin UI, built **alongside** the current app. Decisions, lessons from [goodeats/epic-pppaaattt](https://github.com/goodeats/epic-pppaaattt), inspiration images, and the first-slice checklist live in [`docs/plans/headless-recipe-engine.md`](../../../docs/plans/headless-recipe-engine.md). Remaining upstream notes: [`docs/reference-inspiration.md`](../../../docs/reference-inspiration.md). Read the plan before working on recipes, versioning, storage, MCP, or headless rendering, and append to its decision log when direction changes. Task routing, subagent use, and the done gate live in root `AGENTS.md`. Version bumps follow the `versioning` skill.
 
 ## Meta-maintenance duty
 
