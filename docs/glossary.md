@@ -80,7 +80,7 @@ Never say just "version". Full rules: `versioning` skill.
 | Term | Means |
 | ---- | ----- |
 | **CLI** | `npm run triangle -- <command>`. Commands: `validate`, `save`, `roll`, `recipes`, `rolls`, `star`, `unstar`, `export`, `export-roll`. Source: `packages/triangle-core/src/cli.ts`. |
-| **MCP server** | `triangle`, configured in `.cursor/mcp.json`, so Cursor chat can make art. Tools: `list_presets`, `validate_recipe`, `roll`, `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`. Source: `packages/triangle-mcp/src/create-server.ts`. |
+| **MCP server** | `triangle`, configured in `.cursor/mcp.json` (stdio) or `POST /mcp` on the hosted app (Streamable HTTP, `Authorization: Bearer`). Tools: `list_presets`, `validate_recipe`, `roll`, `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`. Source: `packages/triangle-mcp/src/create-server.ts`. |
 | **guide** | A walkthrough in `docs/guides/<name>/` whose images are real rolls from a manifest (`guide.json`). Re-render with `npm run guide:render`. |
 
 ## Proving it works

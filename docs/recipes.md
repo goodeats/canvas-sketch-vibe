@@ -26,6 +26,31 @@ Tools: `list_presets`, `validate_recipe`, `roll`, `save_recipe`, `list_recipes`,
 
 Other MCP clients: run `npm run mcp` (stdio). It speaks MCP protocol `2026-07-28` and still serves clients on the older `initialize` handshake. Set `ART_DB_PATH` to choose the database file.
 
+## Remote MCP (hosted)
+
+The Fly app exposes the same triangle server over Streamable HTTP (protocol `2026-07-28`, POST-only, stateless) at `/mcp`. It shares `/data/art.sqlite` with the hosted CLI. The browser PIN does not apply; send a Bearer token instead.
+
+```json
+{
+  "mcpServers": {
+    "triangle-hosted": {
+      "url": "https://canvas-sketch-vibe-staging.fly.dev/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:MCP_TOKEN}"
+      }
+    }
+  }
+}
+```
+
+Set the matching Fly secret (once per app) and put the same value in your local `MCP_TOKEN` env:
+
+```bash
+fly secrets set MCP_BEARER_TOKEN=$(openssl rand -hex 32) --app canvas-sketch-vibe-staging
+```
+
+If `MCP_BEARER_TOKEN` is unset, `/mcp` answers `503` with `WWW-Authenticate: Bearer` and the rest of the app still boots. Missing or wrong tokens are `401` with the same challenge. Browser requests whose `Origin` is not this app (or a hostname in `MCP_ALLOWED_ORIGINS`) get `403`. Clients that send no `Origin` (Cursor, curl) are allowed.
+
 ## From the terminal (CLI)
 
 ```bash

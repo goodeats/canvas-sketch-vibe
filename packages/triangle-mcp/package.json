@@ -3,7 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "MCP server (stdio) for the triangle recipe engine.",
+  "description": "MCP server (stdio and Streamable HTTP) for the triangle recipe engine.",
+  "exports": {
+    ".": "./src/create-server.ts",
+    "./http": "./src/http.ts"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",

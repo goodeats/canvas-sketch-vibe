@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
+import { mountMcp } from './mcp-route.js';
 import { pinGate } from './middleware/pin-gate.js';
 import { generationRoutes } from './routes/generation-routes.js';
 import { sketchRoutes } from './routes/sketch-routes.js';
@@ -19,6 +20,9 @@ export function createApp() {
   app.get('/healthz', (_request, response) => {
     response.json({ ok: true, commit: process.env.COMMIT_SHA ?? 'dev' });
   });
+
+  // Remote MCP is Bearer-auth'd, not the browser PIN. Mount before pinGate so /mcp never redirects.
+  mountMcp(app);
 
   const pin = process.env.ACCESS_PIN;
   if (pin) {

@@ -13,7 +13,7 @@ nvm use && npm install
 npm run triangle -- roll packages/triangle-core/fixtures/recipes/v1/green-field.json -n 4
 ```
 
-In Cursor, enable the **triangle** MCP server (configured in `.cursor/mcp.json`) and ask for rolls in chat.
+In Cursor, enable the **triangle** MCP server (configured in `.cursor/mcp.json`) and ask for rolls in chat. On the hosted app, the same tools are at `POST /mcp` with `Authorization: Bearer <MCP_BEARER_TOKEN>` — see [`docs/recipes.md`](docs/recipes.md).
 
 ## Stack
 

@@ -40,7 +40,8 @@ Script mode (`evaluate-sketch-script.ts`):
 ## Server
 
 - `server/index.ts` — Express listen, loads `.env` via dotenv
-- `server/app.ts` — mounts `/api` routers, static assets
+- `server/app.ts` — mounts `/healthz`, `/mcp`, PIN gate, `/api` routers, static assets
+- `server/mcp-route.ts` — Streamable HTTP MCP (`POST /mcp`, Bearer `MCP_BEARER_TOKEN`) wrapping `packages/triangle-mcp`
 - `server/routes/sketch-routes.ts` — sketch CRUD + asset upload
 - `server/routes/generation-routes.ts` — image generation catalog + proxy
 - `server/services/` — business logic (`sketchService`, `imageGenerationService`, …)
