@@ -1,4 +1,6 @@
-// Frozen once released: change the recipe shape or its defaults via schema-v2 + a migration (`versioning` skill).
+// Additive optional fields and new basis values whose absence keeps old behavior stay in this file
+// (`versioning` skill). Renames, removals, or changed defaults go through schema-v2 + a migration.
+// Omitted-field defaults are frozen by fixtures/schemas/v1/applied-defaults.json.
 import { z } from 'zod';
 
 export const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'expected a #rrggbb color');
@@ -33,7 +35,7 @@ const sizeDesign = z
   })
   .refine((size) => size.max >= size.min, { message: 'max must be >= min', path: ['max'] });
 
-const colorDesign = z.discriminatedUnion('basis', [
+const sharedColorDesigns = [
   z.strictObject({ basis: z.literal('none') }),
   z.strictObject({ basis: z.literal('defined'), color: hexColor }),
   z.strictObject({ basis: z.literal('random') }),
@@ -41,6 +43,16 @@ const colorDesign = z.discriminatedUnion('basis', [
   z.strictObject({ basis: z.literal('palette-random') }),
   z.strictObject({ basis: z.literal('palette-loop') }),
   z.strictObject({ basis: z.literal('palette-loop-reverse') })
+] as const;
+
+const colorDesign = z.discriminatedUnion('basis', sharedColorDesigns);
+
+const fillDesign = z.discriminatedUnion('basis', [
+  ...sharedColorDesigns,
+  z.strictObject({
+    basis: z.literal('match-stroke'),
+    colors: z.array(hexColor).min(1)
+  })
 ]);
 
 const lineDesign = z.strictObject({
@@ -68,7 +80,7 @@ const designs = z.strictObject({
   layout: layoutDesign,
   size: sizeDesign,
   palette: z.array(hexColor).min(1),
-  fill: colorDesign,
+  fill: fillDesign,
   stroke: colorDesign.default({ basis: 'none' }),
   line: lineDesign.default({ width: 1, format: 'pixel', basis: 'size' }),
   rotate: rotateDesign.default({ basis: 'defined', value: 0 })

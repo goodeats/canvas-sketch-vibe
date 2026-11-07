@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "name": "schema-v1-defaults",
+  "canvas": { "width": 100, "height": 80, "background": "#000000" },
+  "layers": [
+    {
+      "designs": {
+        "layout": { "style": "grid", "rows": 2, "columns": 2 },
+        "size": { "min": 10, "max": 10 },
+        "palette": ["#ffffff"],
+        "fill": { "basis": "none" }
+      }
+    }
+  ]
+}

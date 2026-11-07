@@ -38,7 +38,9 @@ const tools = [
   'get_recipe',
   'list_rolls',
   'star_roll',
-  'get_roll_image'
+  'get_roll_image',
+  'upgrade_recipe',
+  'upgrade_roll'
 ];
 
 let app: App | undefined;

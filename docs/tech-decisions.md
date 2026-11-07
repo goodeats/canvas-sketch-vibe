@@ -54,7 +54,8 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | S-06 | Cloud agent Node 24 | Make Cloud Agent VMs run Node 24 by default | 55% | Owner call; environment change |
 | S-07 | Contact sheet | `/lab` route in the existing app first; MCP App later | 60% | Owner call; next UI slice |
 | X-01 | Live preview in `/lab` | Inline SVG vs Canvas 2D vs Three.js | 45% | Building `/lab` |
-| X-02 | Store scenes? | Store scene JSON per roll vs regenerate from recipe + seed + engine | 45% | Building storage |
+| T-28 | Resize after engine bumps | **Superseded by T-29.** Interim certified from→current pairs (PR #70). | 88% | — |
+| T-29 | Engine pinning (was X-02) | Exact engine SemVer on each revision and roll; retained implementations + dispatcher; missing version errors; opt-in upgrade. Scene JSON is not stored. | 90% | First engine that cannot ship in-tree |
 | T-22 | Hosting | Fly.io (staging + prod apps, 1 machine + `/data` volume each), Litestream 0.5 → Tigris for the SQLite file | 80% | Need more than one writer machine, or Litestream stops being maintained |
 | T-23 | Hosted access | GitHub OAuth restricted to `ALLOWED_GITHUB_USER_ID`, Epic-style `users`/`connections`/`sessions` in `art.sqlite`, signed httpOnly SameSite=Lax session cookie; origin guard on browser mutations; `/healthz` open; `/mcp` Bearer (`MCP_BEARER_TOKEN`) | 88% | Anyone besides the owner needs an account, or remote MCP needs OAuth (PAT-82) |
 | T-24 | Dependency updates | Dependabot PRs into `dev` merge themselves when CI is green and no package takes a breaking bump (`dependabot-automerge.yml`); `main` stays a human release | 85% | A merged update breaks staging twice, or the repo gets Pro (switch to native auto-merge + rulesets) |
@@ -188,13 +189,17 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 
 Lean: inline SVG first, add Canvas 2D only if counts make it slow.
 
-### X-02 Store scene JSON per roll? (45%)
-| Option | For | Against |
-| ------ | --- | ------- |
-| Store scene JSON | Exact record, survives engine changes | ~1 MB per 10k items |
-| Regenerate from recipe + seed + engine version | Tiny rows | Needs the old engine version to reproduce exactly |
+### T-28 Certified engine pairs for resize (88%) — superseded by T-29
+Interim gate on PR #70 (PAT-83 Slice A): resize was allowed only for an exact engine match or an explicit certified pair with frozen scene/SVG goldens. Replaced by exact pinning (T-29). Do not revive `CERTIFIED_ENGINE_PAIRS` as a substitute for a missing implementation.
 
-Lean: store PNG + recipe revision + seed + engine version (plan D4); store scene JSON only for starred rolls.
+### T-29 Exact engine pinning with retained implementations (90%) (was X-02)
+**Decision:** Persist an exact engine SemVer on every saved revision and roll. Keep each released engine as a frozen file under `src/engines/` (generator + RNG stream construction + SVG renderer) and dispatch `generate(recipe, seed, engineVersion)` / `renderSvg(scene)` to those files. A missing pin throws `MissingEngineError` (resize: roll id, both versions, width, omit-width hint; MCP `isError: true`). Opt-in `upgrade` / `upgrade-roll` (MCP `upgrade_recipe` / `upgrade_roll`) create a new revision/roll at the target pin; originals are never rewritten. `schemaVersion` stays separate. Recipe JSON does not carry the pin. Scene JSON is not stored; historical scene/SVG/RNG goldens prove the retained implementation still runs. PNG is rasterizer fidelity (`@resvg/resvg-js` in the lockfile), not an engine freeze.
+
+**#70 is not deployed; #71 supersedes it** (#69 landed on `dev`; this PR is `0003_revision-engine-version` after `0002_oauth-attempts`). No host ever runs engine 1.1.0 without `recipe_revisions.engine_version`. Backfill: a pre-pinning revision is `1.0.0` only if it has no 1.1.0-only features (`match-stroke`) and every roll (if any) is `1.0.0`; `match-stroke` with every roll (if any) `1.1.0` is `1.1.0`; 1.1.0 rolls on a non-match-stroke revision, unanimous unavailable roll engines, or mixed evidence stay `unresolved` (never a silent 1.1.0 repin). Unanimous 1.1.0 rolls do not prove the revision originated on 1.1.0.
+
+**Why:** Pat's PAT-83 lock: old rolls must re-render after engine bumps using the engine that made them. Certified pairs (T-28) were permission to substitute a newer engine when output was proven identical — that is not allowed in the dispatcher. Per-major `generate@1` is too coarse (`1.0.0` vs `1.1.0`). Storing scene JSON (~1 MB / 10k items) can supplement later but does not replace exact-version dispatch.
+
+**Revisit when:** an engine cannot ship in-tree (size, license, or a version we must drop). Then consider storing scene JSON for those pins only.
 
 ### T-22 Fly.io + Litestream → Tigris (80%)
 The store is synchronous better-sqlite3 on local disk and writes PNG bytes per roll, so it wants a real disk next to the process. Fly gives that (a volume) with the Epic Stack deploy shape the owner already knows. Cloudflare D1/Workers would need an async store and wasm resvg (2–3× slower, 10 ms CPU on the free plan). LiteFS is unsupported by Fly now and conflicts with auto-stop; Turso would also force an async store. Litestream streams WAL changes to Tigris and restores on an empty volume (`restore-if-db-not-exists`), verified in Docker with point-in-time restore. Plan: [`docs/plans/deployment.md`](plans/deployment.md).
@@ -285,3 +290,5 @@ PAT-104. Exception capture for the hosted Express server and the React Router UI
 | 2026-11-07 | agent | T-27: Sentry SDK errors-only (`@sentry/node` + `@sentry/react`), runtime `/sentry-config`, staging `/debug-sentry`. Client init in `app/entry.client.tsx` after PAT-106. |
 | 2026-11-07 | agent | T-23 (PAT-110): Epic Stack 035 CSRF — SameSite=Lax + no mutating GET + origin allowlist middleware; OAuth state/PKCE in AuthStore; login honeypot; `redirect_uri` from canonical origin. |
 | 2026-11-07 | agent | T-23 HOLD: each deploy trusts only its own canonical origin; origin-guard logs sanitize scheme+host (never Referer/Origin query); malformed/`null`/multi-value Origin rejected in production. |
+| 2026-11-07 | agent | T-28 (PAT-83 Slice A, **interim**): certified engine pairs for resize until exact engine pinning with retained historical engines. X-02 narrowed to incompatible/major pairs only. Engine 1.1.0 (PAT-100 `match-stroke`). T-27 is Sentry on #66. |
+| 2026-11-07 | agent | T-29 (PAT-83, was X-02): exact engine SemVer pinning, retained implementations, dispatcher, missing-version errors, opt-in upgrade. T-28 superseded. Migration is `0003_revision-engine-version` after #69 `0002_oauth-attempts`. |

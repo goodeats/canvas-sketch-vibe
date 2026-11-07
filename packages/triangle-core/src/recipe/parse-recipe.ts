@@ -5,7 +5,8 @@ import { type RecipeV1, recipeV1 } from './schema-v1.js';
 export type Recipe = RecipeV1;
 export type RecipeLayer = Recipe['layers'][number];
 export type RecipeDesigns = RecipeLayer['designs'];
-export type ColorDesign = RecipeDesigns['fill'];
+export type FillDesign = RecipeDesigns['fill'];
+export type ColorDesign = RecipeDesigns['stroke'];
 
 export class RecipeError extends Error {
   readonly issues: z.core.$ZodIssue[];

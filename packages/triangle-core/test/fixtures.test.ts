@@ -64,4 +64,13 @@ describe('random streams are independent per design', () => {
     const resized = variant({ size: { ...designs.size, min: 10, max: 20 } });
     expect(composition(resized)).toEqual(composition(base));
   });
+
+  it('match-stroke fill keeps positions and rotations', () => {
+    const matched = variant({
+      fill: { basis: 'match-stroke', colors: ['#ffffff'] },
+      stroke: { basis: 'defined', color: '#ffffff' }
+    });
+    expect(composition(matched)).toEqual(composition(base));
+    expect(matched.items.every((item) => item.fill === '#ffffff' && item.stroke === '#ffffff')).toBe(true);
+  });
 });
