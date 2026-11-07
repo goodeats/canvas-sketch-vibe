@@ -62,6 +62,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-25 | Web framework | React Router v7 framework mode, explicit `app/routes.ts`, hosted by the existing Express server | 88% | RR v8 stable, or the UI is rewritten around `/lab` |
 | T-26 | UI routes | Pathless `_app`/`_auth` layouts; page loaders/actions call Express services via `getLoadContext`; real HTTP 404s | 86% | PAT-108 resource routes, PAT-109 auth modules, or `/lab` replaces `/` |
 | T-27 | Sentry SDK | `@sentry/node` + `@sentry/react` v11, errors only, DSN from `SENTRY_DSN` at runtime, no-op when unset | 88% | source maps; `@sentry/react-router` if loader/action tracing is wanted |
+| T-30 | PNG decode (pixel basis) | `pngjs` 7 (pure JS) for embedded recipe data URIs | 92% | Hosted `assets` / sharp, or jpeg/webp |
 
 ---
 
@@ -254,6 +255,11 @@ PAT-104. Exception capture for the hosted Express server and the React Router UI
 - **Alternatives:** Vite `VITE_SENTRY_DSN` at build (wrong for one image / two DSNs); `@sentry/react-router` (official RR framework SDK; extra tracing we do not want yet); default SDK tracing + Replay (noise and PII for a one-user app).
 - **Hesitation:** source maps are not uploaded yet (`SENTRY_AUTH_TOKEN`). Staging events will point at minified client frames until that slice. Server frames are TypeScript via `tsx` and are readable enough.
 
+### T-30 PNG decode: pngjs (92%)
+PAT-76 locked `pngjs` (pure JS, no native addon) for v1 pixel sampling of an embedded PNG data URI. Limits: ≤ 512 KB base64, ≤ 1024×1024 px. Sampling is nearest-neighbour at the triangle centre through `cover`/`contain`/`fill` (port of `resolveImageDrawRect`). JPEG/WebP, bilinear, and hosted `assets`/sharp stay later.
+
+**Why:** the locked spec; no native compile on Cloud Agent VMs; deterministic decode. **Alternatives:** `sharp` (native, deferred), `@napi-rs/canvas` (overkill). **Revisit when:** asset storage lands or pngjs is unmaintained.
+
 ---
 
 ## Watchlist
@@ -292,3 +298,4 @@ PAT-104. Exception capture for the hosted Express server and the React Router UI
 | 2026-11-07 | agent | T-23 HOLD: each deploy trusts only its own canonical origin; origin-guard logs sanitize scheme+host (never Referer/Origin query); malformed/`null`/multi-value Origin rejected in production. |
 | 2026-11-07 | agent | T-28 (PAT-83 Slice A, **interim**): certified engine pairs for resize until exact engine pinning with retained historical engines. X-02 narrowed to incompatible/major pairs only. Engine 1.1.0 (PAT-100 `match-stroke`). T-27 is Sentry on #66. |
 | 2026-11-07 | agent | T-29 (PAT-83, was X-02): exact engine SemVer pinning, retained implementations, dispatcher, missing-version errors, opt-in upgrade. T-28 superseded. Migration is `0003_revision-engine-version` after #69 `0002_oauth-attempts`. |
+| 2026-11-07 | agent | T-30 (PAT-76): `pngjs` 7 for engine 1.4.0 pixel-basis PNG data URIs. Rebased onto PAT-115 (#73, engine 1.3.0). |

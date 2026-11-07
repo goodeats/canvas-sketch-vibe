@@ -117,6 +117,8 @@ function resolveColor(
       return palette[index % palette.length]!;
     case 'palette-loop-reverse':
       return palette[palette.length - 1 - (index % palette.length)]!;
+    case 'pixel':
+      throw new Error(`engine ${ENGINE_V1_0_0} does not support color basis pixel`);
   }
 }
 

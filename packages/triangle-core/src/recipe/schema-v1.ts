@@ -42,7 +42,8 @@ const sharedColorDesigns = [
   z.strictObject({ basis: z.literal('palette-selected') }),
   z.strictObject({ basis: z.literal('palette-random') }),
   z.strictObject({ basis: z.literal('palette-loop') }),
-  z.strictObject({ basis: z.literal('palette-loop-reverse') })
+  z.strictObject({ basis: z.literal('palette-loop-reverse') }),
+  z.strictObject({ basis: z.literal('pixel') })
 ] as const;
 
 const colorDesign = z.discriminatedUnion('basis', sharedColorDesigns);
@@ -75,16 +76,47 @@ const rotateDesign = z.discriminatedUnion('basis', [
   z.strictObject({ basis: z.literal('values-loop-reverse'), values: rotationValues })
 ]);
 
-const designs = z.strictObject({
-  template: templateDesign.default({ shape: 'triangle' }),
-  layout: layoutDesign,
-  size: sizeDesign,
-  palette: z.array(hexColor).min(1),
-  fill: fillDesign,
-  stroke: colorDesign.default({ basis: 'none' }),
-  line: lineDesign.default({ width: 1, format: 'pixel', basis: 'size' }),
-  rotate: rotateDesign.default({ basis: 'defined', value: 0 })
+const PNG_DATA_URI_PREFIX = 'data:image/png;base64,';
+const MAX_PNG_BASE64_BYTES = 512 * 1024;
+
+const pngDataUri = z
+  .string()
+  .startsWith(PNG_DATA_URI_PREFIX, 'expected a PNG data URI (data:image/png;base64,...)')
+  .regex(/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/, 'PNG data URI must be standard base64')
+  .refine((uri) => uri.length - PNG_DATA_URI_PREFIX.length <= MAX_PNG_BASE64_BYTES, {
+    message: `PNG data URI base64 must be at most ${MAX_PNG_BASE64_BYTES} bytes`
+  });
+
+const imageDesign = z.strictObject({
+  source: z.strictObject({
+    type: z.literal('data-uri'),
+    uri: pngDataUri
+  }),
+  fit: z.enum(['cover', 'contain', 'fill']).default('cover')
 });
+
+const designs = z
+  .strictObject({
+    template: templateDesign.default({ shape: 'triangle' }),
+    layout: layoutDesign,
+    size: sizeDesign,
+    palette: z.array(hexColor).min(1),
+    fill: fillDesign,
+    stroke: colorDesign.default({ basis: 'none' }),
+    line: lineDesign.default({ width: 1, format: 'pixel', basis: 'size' }),
+    rotate: rotateDesign.default({ basis: 'defined', value: 0 }),
+    image: imageDesign.optional()
+  })
+  .superRefine((value, ctx) => {
+    const needsImage = value.fill.basis === 'pixel' || value.stroke.basis === 'pixel';
+    if (needsImage && value.image === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['image'],
+        message: 'fill or stroke basis "pixel" requires designs.image'
+      });
+    }
+  });
 
 export const layerBlend = z.enum(['normal', 'multiply', 'screen']);
 

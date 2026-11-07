@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { decodePngDataUri } from '../image/png-data-uri.js';
 import { CURRENT_SCHEMA_VERSION } from '../version.js';
 import { type RecipeV1, recipeV1 } from './schema-v1.js';
 
@@ -79,5 +80,23 @@ export function parseRecipe(input: unknown): Recipe {
   if (!result.success) {
     throw new RecipeError(z.prettifyError(result.error), result.error.issues);
   }
+
+  for (const [index, layer] of result.data.layers.entries()) {
+    const uri = layer.designs.image?.source.uri;
+    if (uri === undefined) continue;
+    try {
+      decodePngDataUri(uri);
+    } catch (error) {
+      const message = (error as Error).message;
+      throw new RecipeError(message, [
+        {
+          code: 'custom',
+          path: ['layers', index, 'designs', 'image', 'source', 'uri'],
+          message
+        } as z.core.$ZodIssue
+      ]);
+    }
+  }
+
   return result.data;
 }

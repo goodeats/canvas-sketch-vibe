@@ -13,6 +13,7 @@ const tsx = join(packageRoot, '..', '..', 'node_modules', '.bin', 'tsx');
 const greenField = join(packageRoot, 'fixtures', 'recipes', 'v1', 'green-field.json');
 const layeredStroke = join(packageRoot, 'fixtures', 'recipes', 'v1', 'layered-stroke.json');
 const offsetGrids = join(packageRoot, 'fixtures', 'recipes', 'v1', 'offset-grids.json');
+const posterGrid = join(packageRoot, 'fixtures', 'recipes', 'v1', 'poster-mosaic-grid.json');
 
 async function triangle(...args: string[]) {
   try {
@@ -113,6 +114,18 @@ describe('triangle CLI', () => {
     const [roll] = lines(result.stdout);
     expect(roll).toMatchObject({ seed: 'golden', items: 800, engineVersion: ENGINE_VERSION });
     const golden = readFileSync(join(packageRoot, 'test', '__goldens__', 'v1', 'layered-stroke.svg'), 'utf8');
+    expect(readFileSync(roll.svg, 'utf8')).toBe(golden);
+  });
+
+  it('rolls a pixel mosaic to the same SVG as the engine golden', async () => {
+    const result = await triangle('roll', posterGrid, '-s', 'golden', '-o', out, '-f', 'svg');
+    expect(result.code).toBe(0);
+    const [roll] = lines(result.stdout);
+    expect(roll).toMatchObject({ seed: 'golden', items: 576, engineVersion: ENGINE_VERSION });
+    const golden = readFileSync(
+      join(packageRoot, 'test', '__goldens__', 'v1', 'poster-mosaic-grid.svg'),
+      'utf8'
+    );
     expect(readFileSync(roll.svg, 'utf8')).toBe(golden);
   });
 

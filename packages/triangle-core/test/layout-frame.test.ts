@@ -332,14 +332,18 @@ describe('absent and default frames keep 1.2.0 output', () => {
   });
 });
 
-describe('layout-frame goldens (engine 1.3.0)', () => {
+describe('layout-frame goldens (current engine)', () => {
   for (const [name, recipe] of [
     ['offset-grids', offsetGrids],
     ['undersized-centered-grid', centeredGrid]
   ] as const) {
     it(`${name}: scene JSON, SVG, and PNG goldens for seed golden`, async () => {
       const scene = generate(recipe, goldenSeed);
-      expect(scene.engineVersion).toBe('1.3.0');
+      expect(scene.engineVersion).toBe(ENGINE_VERSION);
+      const pinned = generate(recipe, goldenSeed, '1.3.0');
+      const { engineVersion: _pinned, ...pinnedArtwork } = pinned;
+      const { engineVersion: _current, ...currentArtwork } = scene;
+      expect(currentArtwork).toEqual(pinnedArtwork);
       expect(generate(recipe, goldenSeed)).toEqual(scene);
       await expect(`${JSON.stringify(scene, null, 2)}\n`).toMatchFileSnapshot(
         join('__goldens__', 'v1', `${name}.scene.json`)

@@ -35,16 +35,17 @@ The engine was built alongside the editor as a spike. The editor still works but
 | **recipe** | JSON describing a piece by rules and ranges, not by positions. The thing you edit. | `recipeV1` in `src/recipe/schema-v1.ts`; `parseRecipe()` |
 | **canvas** | Recipe's `width`, `height` (pixels), and `background` color. | `recipe.canvas` |
 | **layer** | One set of designs drawn over the canvas. v1 allows 1–8 independent layers (no inheritance). Layers paint bottom to top. Optional `opacity` (0–1, default 1), `blend` (`normal`, `multiply`, `screen`, default `normal`), and `frame` (layout rectangle). Streams are keyed by layer index (`seed:layerN:*`); reordering layers changes those streams. Engine 1.2.0+ caps the sum of triangles across layers at 200,000; older pins keep historically valid grids. | `recipe.layers[]` |
-| **design** | One aspect of how a layer's triangles are drawn. A layer has eight: `template`, `layout`, `size`, `palette`, `fill`, `stroke`, `line`, `rotate`. | `layer.designs` |
+| **design** | One aspect of how a layer's triangles are drawn. A layer has eight: `template`, `layout`, `size`, `palette`, `fill`, `stroke`, `line`, `rotate`, plus optional `image` for the `pixel` color basis. | `layer.designs` |
 | **basis** | Which rule a design uses, e.g. fill `palette-random` vs `defined`. Names come from the original project. | `basis` field |
 | `template` | The shape. Only `triangle` (equilateral) today. | `designs.template.shape` |
 | `layout` | Where triangles go: `random` (a `count` scattered) or `grid` (`rows` × `columns`), inside the layer's **layout frame**. | `designs.layout.style` |
 | **layout frame** / `frame` | Optional per-layer rectangle the layout fills, in `percent` of the canvas (default) or `pixel`. Fields: `x`, `y`, `width`, `height`, `format`. Omitted `frame` fills the canvas at (0, 0). Negative and oversized frames are allowed; only the outer canvas clips. Size and line percent bases still use the canvas, not the frame. | `layers[].frame` |
 | `size` | Side length range `min`–`max`, in `percent` of `canvas-width`/`canvas-height`, or `pixel`. | `designs.size` |
 | `palette` | The list of colors that `palette-*` bases pick from. Repeat a color to weight it. | `designs.palette` |
-| `fill`, `stroke` | Color inside and outline color. Bases: `none`, `defined`, `random`, `palette-selected` (first color), `palette-random`, `palette-loop`, `palette-loop-reverse`. Fill-only: `match-stroke` (fill with the sampled stroke when that hex is in `colors`, else none). | `designs.fill`, `designs.stroke` |
+| `fill`, `stroke` | Color inside and outline color. Bases: `none`, `defined`, `random`, `palette-selected` (first color), `palette-random`, `palette-loop`, `palette-loop-reverse`, `pixel` (sample the layer image at the triangle centre). Fill-only: `match-stroke` (fill with the sampled stroke when that hex is in `colors`, else none). | `designs.fill`, `designs.stroke` |
 | `line` | Outline width, in `pixel` or `percent` of `size`/`canvas-width`/`canvas-height`. | `designs.line` |
 | `rotate` | Angle, in degrees clockwise from pointing up, or a compass point (`N`, `NE`, `E`, `SE`, `S`, `SW`, `W`, `NW`). Bases: `defined`, `random` (`min`–`max`), `values-random`, `values-loop`, `values-loop-reverse`. | `designs.rotate` |
+| `image` | Optional embedded PNG for the `pixel` basis. `source.type` is `data-uri`; `uri` is `data:image/png;base64,…`. `fit` is `cover` (default), `contain`, or `fill`. PNG only, ≤ 512 KB base64, ≤ 1024×1024 px. Missing or undecodable image is a hard error. | `designs.image` |
 | **seed** | A string that fixes every random choice in a roll. Random by default; saved so a roll can be rebuilt. | `generate(recipe, seed)` |
 | **stream** | One seeded random sequence per layer and design (`seed:layer0:fill`), so changing fill randomness never moves positions. Frozen per engine. | `createStream()` in `src/engines/rng-v{x}-{y}-{z}.ts` |
 | **roll** | One run of a recipe with one seed, and its image. Saved rolls keep the seed, pinned engine version, and full-size PNG. | `roll` command/tool; `rolls` table |
@@ -73,7 +74,7 @@ Never say just "version". Full rules: `versioning` skill.
 | Term | Tracks | Changes when |
 | ---- | ------ | ------------ |
 | `schemaVersion` | Recipe shape. Inside every recipe (currently `1`). | A recipe field is renamed, removed, or changes meaning. Old recipes are migrated on read, never rewritten. |
-| `engineVersion` | What a recipe + seed produces (semver, currently `1.3.0`). Pinned on every revision and roll. | Major: the same seed now draws something different. Existing pins never change. |
+| `engineVersion` | What a recipe + seed produces (semver, currently `1.4.0`). Pinned on every revision and roll. | Major: the same seed now draws something different. Existing pins never change. |
 | `sceneVersion` | Scene shape (currently `1`). | A scene field is renamed or changes unit. |
 | DB migration | SQLite tables. | A table, column, or index changes (Drizzle, `packages/triangle-core/migrations/`). |
 | tool contract | CLI / MCP inputs and outputs. | A command or tool's arguments or results change shape. |
@@ -134,7 +135,7 @@ Only needed when working in `src/`, `shared/`, or `server/`. Details: `canvas-sk
 | **sketch type** | A built-in generator, e.g. `triangleField`, `imageTriangleMosaic` (`shared/sketch/constants.ts`). |
 | `editorMode` | `form` (inspector fields), `script` (custom code), or `json` (raw document). |
 | Focus / Board | The two preview views: one sketch large, or every saved sketch on a pan/zoom board. |
-| `sourceImages` | Images attached to a layer; the `pixel` basis samples colors from them. Not in the engine yet. |
+| `sourceImages` | Images attached to a layer in the legacy editor. The engine's equivalent is `designs.image` (embedded PNG data URI). |
 | `/new` default | `sketches/examples/default-new-sketch.json`, kept in sync with `npm run sync:default-new-sketch`. |
 
 ## Back in after a break

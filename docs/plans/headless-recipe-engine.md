@@ -55,7 +55,7 @@ The original is [goodeats/epic-pppaaattt](https://github.com/goodeats/epic-pppaa
 - `generate(recipe, seed) → scene` is pure TypeScript: no `three`, no DOM.
 - Renderers consume the scene: **SVG** (string, vector, print-crisp, diffable) and **PNG** (from SVG via resvg). Three.js becomes an optional future renderer, not the source of truth.
 - Surfaces are thin wrappers over the same functions: **CLI**, **HTTP API**, **MCP server**, and a minimal **UI**. Headless-first.
-- Image sampling (pixel basis) moves server-side (decode with sharp, sample a color grid) so headless runs need no canvas. Not in v1.
+- Image sampling (`pixel` basis) is in engine 1.4.0: embedded PNG data URI, `pngjs` decode, cover/contain/fill, nearest centre sample. Hosted assets/`sharp` remain later.
 
 ### D2. Randomness: random by default, seed saved per roll
 
@@ -190,7 +190,7 @@ Follow `.cursor/rules/file-naming.mdc` (kebab-case) and run `npm run typecheck`.
 
 - Recipe-level shared designs that layers inherit and override
 - `size.basis: "position-y"` with a curve (top-small/bottom-large fades in `ig-grid-random-fields.jpg`)
-- Pixel basis / image sampling server-side (photo mosaic in `ig-grid-patterns.jpg`)
+- Hosted `assets` table / upload / MCP upload for images (engine 1.4.0 embeds a PNG data URI; photo mosaic look is in `poster-mosaic-*`)
 - Nested/inset repeats, chevron/path shapes (`ig-grid-layered-stroke.jpg`, `ig-grid-patterns.jpg`); per-layer clip/mask, more blend modes, frame-relative size/line bases (`frame-width` / `frame-height`)
 - Importer from existing `sketches/*.json` (`sketch-document-to-recipe.ts`)
 - Three.js renderer + `depth` design (D6)
@@ -216,3 +216,4 @@ Technical questions are tracked in [`docs/tech-decisions.md`](../tech-decisions.
 | 2026-11-07 | PAT-74: engine 1.2.0 minor. `schemaVersion` 1 stays; `layers` is 1–8 with optional `opacity` / `blend` (`normal` \| `multiply` \| `screen`). Scene `layers` metadata and SVG group wrappers are omitted for default single-layer recipes so existing goldens stay byte-identical. Item cap 200,000 is the sum across layers. Layout placement goes through `resolveLayerLayoutFrame` (today: full canvas at 0,0) so a later bounds/offset ticket does not rewrite `resolvePosition`. |
 | 2026-11-07 | PAT-74 hold: the 200k item-sum is an engine 1.2.0 / new-art budget (`assertItemBudget` on generate, validate, and save/upgrade onto 1.2.0+), not a `parseRecipe` schema refinement. Pinned 1.0.0 / 1.1.0 revisions still load, roll, and resize historically valid grids (up to 1000×1000). SVG 1.2.0 joins item markup in a loop so a cap-sized scene does not spread past V8's argument limit. |
 | 2026-11-07 | PAT-115: engine 1.3.0 minor. `schemaVersion` 1 stays; optional `layers[].frame` (`x`, `y`, `width`, `height`, `format` percent\|pixel). Omitted frame takes the 1.2.0 full-canvas path verbatim (existing goldens byte-identical). Explicit `{x:0,y:0,width:100,height:100}` matches omitted. Negative/oversized frames allowed; clipping is the outer canvas viewBox only. No scene `frame` field — item `x`/`y` already record placement. Tessellate (PAT-96) not landed; whichever merges second wires frame into that layout. |
+| 2026-11-07 | PAT-76: engine 1.4.0 minor, rebased onto PAT-115 (#73). Additive `designs.image` + fill/stroke `pixel` on `schemaVersion` 1. `pngjs` decode of an embedded PNG data URI; cover/contain/fill; nearest centre sample; no new RNG stream. Image fit maps over the full canvas, not the layout frame. Engine 1.4.0 keeps 1.3.0 frame resolution. Existing recipes + seeds stay byte-identical. |
