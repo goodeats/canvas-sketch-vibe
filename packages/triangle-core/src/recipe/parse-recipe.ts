@@ -18,6 +18,32 @@ export class RecipeError extends Error {
   }
 }
 
+/** Sum of triangles a recipe will generate. Enforced for engine 1.2.0+ / new art, not at parse time. */
+export const ITEM_BUDGET = 200_000;
+
+export function layoutItemCount(layout: RecipeDesigns['layout']): number {
+  return layout.style === 'grid' ? layout.rows * layout.columns : layout.count;
+}
+
+/** True for 1.2.0 and later. Historical 1.0.0 / 1.1.0 pins keep grids up to 1000×1000. */
+export function engineAppliesItemBudget(engineVersion: string): boolean {
+  const [major, minor] = engineVersion.split('.').map(Number);
+  return (major ?? 0) > 1 || ((major ?? 0) === 1 && (minor ?? 0) >= 2);
+}
+
+export function assertItemBudget(recipe: Recipe): void {
+  let total = 0;
+  for (const [index, layer] of recipe.layers.entries()) {
+    total += layoutItemCount(layer.designs.layout);
+    if (total > ITEM_BUDGET) {
+      const message = `item count across layers exceeds ${ITEM_BUDGET} at layer ${index}`;
+      throw new RecipeError(message, [
+        { code: 'custom', path: ['layers', index], message } as z.core.$ZodIssue
+      ]);
+    }
+  }
+}
+
 /** Migrations from version n to n + 1, applied in order before validating against the current schema. */
 const migrations: Record<number, (recipe: Record<string, unknown>) => Record<string, unknown>> = {};
 

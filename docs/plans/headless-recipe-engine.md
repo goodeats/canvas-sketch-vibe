@@ -91,7 +91,7 @@ Name the drawing attributes **designs** (original vocabulary). A recipe is a **c
 }
 ```
 
-- `layers` is an **array from day one** but v1 validation allows exactly one. Multi-layer later needs no migration.
+- `layers` is an **array from day one**. Engine 1.2.0 lifted the one-layer cap: 1–8 independent layers, optional per-layer `opacity` / `blend`, still `schemaVersion` 1.
 - **Ranges** (`min`/`max`) are the main upgrade over the original's single-value size.
 - Bases carry over by name from the original so old ideas map straight across.
 - Scene output item shape: `{ shape, x, y, size, rotation, fill, stroke, lineWidth }`.
@@ -188,10 +188,11 @@ Follow `.cursor/rules/file-naming.mdc` (kebab-case) and run `npm run typecheck`.
 
 ## Later (not v1)
 
-- Multi-layer (lift the one-layer validation; per-layer inheritance like the original)
+- Recipe-level shared designs that layers inherit and override
 - `size.basis: "position-y"` with a curve (top-small/bottom-large fades in `ig-grid-random-fields.jpg`)
 - Pixel basis / image sampling server-side (photo mosaic in `ig-grid-patterns.jpg`)
-- Nested/inset repeats, chevron/path shapes, per-layer opacity and blend (`ig-grid-layered-stroke.jpg`, `ig-grid-patterns.jpg`)
+- Nested/inset repeats, chevron/path shapes (`ig-grid-layered-stroke.jpg`, `ig-grid-patterns.jpg`); per-layer frames/boxes, clip/mask, more blend modes
+- Per-layer layout bounds (independent of canvas size) and x/y offsets so overlapping grids can sit slightly off-centre. Engine 1.2.0 already resolves the layout rectangle in one place (`resolveLayerLayoutFrame`); this is additive schema + that function.
 - Importer from existing `sketches/*.json` (`sketch-document-to-recipe.ts`)
 - Three.js renderer + `depth` design (D6)
 
@@ -213,3 +214,5 @@ Technical questions are tracked in [`docs/tech-decisions.md`](../tech-decisions.
 | 2026-11-07 | PAT-98: stopped vendoring `reference/` (Dependabot was scanning lockfiles there). Inspiration notes: [`docs/reference-inspiration.md`](../reference-inspiration.md). |
 | 2026-11-07 | PAT-83 Slice A (interim) + PAT-100: engine 1.1.0 adds fill `match-stroke` (no schemaVersion bump). Resize re-render uses explicit certified pairs (`1.0.0` → `1.1.0`) with frozen scene/SVG goldens; unverified pairs keep the stored PNG. Certified pairs do not close PAT-83 — exact engine pinning with retained historical engines is a follow-up. |
 | 2026-11-07 | PAT-83 full pinning (T-29): retained engines `1.0.0` and `1.1.0`, dispatcher, exact pin on revisions and rolls, missing-version errors, opt-in `upgrade` / `upgrade-roll`. Certified-pair gate removed. |
+| 2026-11-07 | PAT-74: engine 1.2.0 minor. `schemaVersion` 1 stays; `layers` is 1–8 with optional `opacity` / `blend` (`normal` \| `multiply` \| `screen`). Scene `layers` metadata and SVG group wrappers are omitted for default single-layer recipes so existing goldens stay byte-identical. Item cap 200,000 is the sum across layers. Layout placement goes through `resolveLayerLayoutFrame` (today: full canvas at 0,0) so a later bounds/offset ticket does not rewrite `resolvePosition`. |
+| 2026-11-07 | PAT-74 hold: the 200k item-sum is an engine 1.2.0 / new-art budget (`assertItemBudget` on generate, validate, and save/upgrade onto 1.2.0+), not a `parseRecipe` schema refinement. Pinned 1.0.0 / 1.1.0 revisions still load, roll, and resize historically valid grids (up to 1000×1000). SVG 1.2.0 joins item markup in a loop so a cap-sized scene does not spread past V8's argument limit. |

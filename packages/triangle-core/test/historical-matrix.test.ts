@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { generate, parseRecipe, renderSvg } from '../src/index.js';
+import { ENGINE_VERSION, generate, parseRecipe, renderSvg } from '../src/index.js';
 import type { Scene } from '../src/scene.js';
 import { historicalMatrixCases, seedsFor } from './historical-matrix-cases.js';
 
@@ -52,8 +52,8 @@ describe('historical engine 1.0.0 fixture matrix', () => {
       const scene = generate(parseRecipe(frozen.recipe), frozen.seed, '1.0.0');
       expect(scene).toEqual(frozen.scene);
       expect(renderSvg(scene)).toBe(frozen.svg);
-      const current = generate(parseRecipe(frozen.recipe), frozen.seed, '1.1.0');
-      expect(current.engineVersion).toBe('1.1.0');
+      const current = generate(parseRecipe(frozen.recipe), frozen.seed);
+      expect(current.engineVersion).toBe(ENGINE_VERSION);
       const { engineVersion: _pinned, ...pinnedArtwork } = scene;
       const { engineVersion: _current, ...currentArtwork } = current;
       expect(currentArtwork).toEqual(pinnedArtwork);

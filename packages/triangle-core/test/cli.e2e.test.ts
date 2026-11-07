@@ -11,6 +11,7 @@ const packageRoot = join(import.meta.dirname, '..');
 const cli = join(packageRoot, 'src', 'cli.ts');
 const tsx = join(packageRoot, '..', '..', 'node_modules', '.bin', 'tsx');
 const greenField = join(packageRoot, 'fixtures', 'recipes', 'v1', 'green-field.json');
+const layeredStroke = join(packageRoot, 'fixtures', 'recipes', 'v1', 'layered-stroke.json');
 
 async function triangle(...args: string[]) {
   try {
@@ -92,6 +93,46 @@ describe('triangle CLI', () => {
     expect(result.stderr).toContain('invalid recipe');
     expect(result.stderr).toContain('layers[0].designs.fill.color');
     expect(result.stderr).toContain('sizee');
+  });
+
+  it('rolls a multi-layer recipe to the same SVG as the engine golden', async () => {
+    const result = await triangle('roll', layeredStroke, '-s', 'golden', '-o', out, '-f', 'svg');
+    expect(result.code).toBe(0);
+    const [roll] = lines(result.stdout);
+    expect(roll).toMatchObject({ seed: 'golden', items: 800, engineVersion: ENGINE_VERSION });
+    const golden = readFileSync(join(packageRoot, 'test', '__goldens__', 'v1', 'layered-stroke.svg'), 'utf8');
+    expect(readFileSync(roll.svg, 'utf8')).toBe(golden);
+  });
+
+  it('rejects a current-engine item-budget overflow on validate', async () => {
+    const bad = join(out, 'over-budget.json');
+    const recipe = JSON.parse(readFileSync(greenField, 'utf8')) as {
+      layers: { designs: Record<string, unknown> }[];
+    };
+    const base = recipe.layers[0]?.designs;
+    if (!base) throw new Error('green-field has no layer');
+    recipe.layers = [
+      { designs: { ...base, layout: { style: 'random', count: 150_000 } } },
+      { designs: { ...base, layout: { style: 'random', count: 50_001 } } }
+    ];
+    writeFileSync(bad, JSON.stringify(recipe));
+    const result = await triangle('validate', bad);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('invalid recipe');
+    expect(result.stderr).toMatch(/layer 1/);
+    expect(result.stderr).toMatch(/200000/);
+  });
+
+  it('rejects more than 8 layers and names the layers path', async () => {
+    const bad = join(out, 'nine-layers.json');
+    const recipe = JSON.parse(readFileSync(greenField, 'utf8')) as {
+      layers: unknown[];
+    };
+    recipe.layers = Array.from({ length: 9 }, () => recipe.layers[0]);
+    writeFileSync(bad, JSON.stringify(recipe));
+    const result = await triangle('validate', bad);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('layers');
   });
 
   it('refuses recipes from a newer engine', async () => {

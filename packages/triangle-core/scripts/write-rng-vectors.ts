@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStream as createStreamV1_0_0, hashSeed as hashSeedV1_0_0 } from '../src/engines/rng-v1-0-0.js';
 import { createStream as createStreamV1_1_0, hashSeed as hashSeedV1_1_0 } from '../src/engines/rng-v1-1-0.js';
+import { createStream as createStreamV1_2_0, hashSeed as hashSeedV1_2_0 } from '../src/engines/rng-v1-2-0.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const streamNames = ['position', 'size', 'fill', 'stroke', 'rotate'] as const;
@@ -36,7 +37,8 @@ function vectors(
 
 for (const [file, data] of [
   ['1.0.0/rng-vectors.json', vectors('1.0.0', hashSeedV1_0_0, createStreamV1_0_0)],
-  ['1.1.0/rng-vectors.json', vectors('1.1.0', hashSeedV1_1_0, createStreamV1_1_0)]
+  ['1.1.0/rng-vectors.json', vectors('1.1.0', hashSeedV1_1_0, createStreamV1_1_0)],
+  ['1.2.0/rng-vectors.json', vectors('1.2.0', hashSeedV1_2_0, createStreamV1_2_0)]
 ] as const) {
   const path = join(here, '..', 'fixtures', 'engines', file);
   writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`);

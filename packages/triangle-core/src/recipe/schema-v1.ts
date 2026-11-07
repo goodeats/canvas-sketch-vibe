@@ -86,8 +86,12 @@ const designs = z.strictObject({
   rotate: rotateDesign.default({ basis: 'defined', value: 0 })
 });
 
+export const layerBlend = z.enum(['normal', 'multiply', 'screen']);
+
 const layer = z.strictObject({
   name: z.string().min(1).optional(),
+  opacity: z.number().finite().min(0).max(1).optional(),
+  blend: layerBlend.optional(),
   designs
 });
 
@@ -100,7 +104,7 @@ export const recipeV1 = z.strictObject({
     height: z.int().min(1).max(20_000),
     background: hexColor
   }),
-  layers: z.array(layer).length(1, 'schemaVersion 1 supports exactly one layer')
+  layers: z.array(layer).min(1).max(8, 'schemaVersion 1 supports at most 8 layers')
 });
 
 export type RecipeV1Input = z.input<typeof recipeV1>;

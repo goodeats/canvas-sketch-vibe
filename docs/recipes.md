@@ -1,6 +1,6 @@
 # Making art with recipes
 
-A **recipe** is JSON that describes a triangle piece: the canvas plus one layer of design rules with ranges. Every **roll** re-randomizes positions, sizes, colors, and rotations inside those ranges. A roll's **seed** reproduces it exactly with the same pinned engine. Keep the rolls you like by saving and starring them.
+A **recipe** is JSON that describes a triangle piece: the canvas plus one to eight layers of design rules with ranges. Every **roll** re-randomizes positions, sizes, colors, and rotations inside those ranges. A roll's **seed** reproduces it exactly with the same pinned engine. Keep the rolls you like by saving and starring them.
 
 New here? Follow the walkthrough first: [Your first MVP image](guides/first-mvp-image/README.md). Plan and reasoning: [`plans/headless-recipe-engine.md`](plans/headless-recipe-engine.md).
 
@@ -95,14 +95,48 @@ npm run triangle -- export my-piece -r 1                  # recipe JSON exactly 
 | Field | Options | Notes |
 | ----- | ------- | ----- |
 | `canvas` | `width`, `height` (px), `background` (`#rrggbb`) | |
-| `layers` | exactly 1 in v1 | optional `name` |
-| `layout` | `{ style: "random", count }` or `{ style: "grid", rows, columns }` | grid spans edge to edge |
+| `layers` | 1–8, each self-contained (no inheritance) | optional `name`; optional `opacity` (0–1, default 1); optional `blend` (`normal`, `multiply`, `screen`, default `normal`). Paint bottom to top. Streams are `seed:layerN:*` by **index**, so appending a layer never reshuffles earlier ones; reordering layers does. Engine 1.2.0 and later (new art, `validate`, save/upgrade onto those pins) cap the sum of triangles across layers at 200,000. Pinned 1.0.0 / 1.1.0 revisions still load, roll, and resize historically valid grids (up to 1000×1000). |
+| `layout` | `{ style: "random", count }` or `{ style: "grid", rows, columns }` | grid spans the layer's layout frame, which is the full canvas today. A later additive change will let a layer use its own bounds and x/y offset |
 | `size` | `min`, `max`; `format` `percent` (default) or `pixel`; `basis` `canvas-width` (default) or `canvas-height` | side length of the triangle; random between min and max |
 | `palette` | list of `#rrggbb` | repeat a color to weight it |
 | `fill`, `stroke` | `basis`: `none`, `defined` (+`color`), `random`, `palette-selected` (first color), `palette-random`, `palette-loop`, `palette-loop-reverse`; fill also `match-stroke` (+`colors`) | `stroke` defaults to `none`. `match-stroke` fills with the sampled outline when that hex is in `colors`, else `fill="none"` |
 | `line` | `width`; `format` `pixel` (default) or `percent`; `basis` `size` (default), `canvas-width`, `canvas-height` | stroke width; triangles shrink so outlines fit |
 | `rotate` | `defined` (+`value`), `random` (`min`=0, `max`=360), `values-random` / `values-loop` / `values-loop-reverse` (+`values`) | degrees clockwise from pointing up, or `N`, `NE`, … `NW` |
 | `template` | `{ "shape": "triangle" }` (default) | |
+
+Two-layer example (fill field, then a stroke haze). Streams stay `seed:layer0:*` / `seed:layer1:*`, so editing the top layer never moves the base:
+
+```json
+{
+  "schemaVersion": 1,
+  "name": "layered-stroke",
+  "canvas": { "width": 1080, "height": 1080, "background": "#e85d4c" },
+  "layers": [
+    {
+      "name": "fill",
+      "designs": {
+        "layout": { "style": "random", "count": 420 },
+        "size": { "min": 3, "max": 9 },
+        "palette": ["#e85d4c", "#1b2a4a", "#f4a261", "#2a9d8f"],
+        "fill": { "basis": "palette-random" }
+      }
+    },
+    {
+      "name": "stroke",
+      "opacity": 0.6,
+      "blend": "normal",
+      "designs": {
+        "layout": { "style": "random", "count": 380 },
+        "size": { "min": 4, "max": 11 },
+        "palette": ["#ffffff", "#1b2a4a"],
+        "fill": { "basis": "none" },
+        "stroke": { "basis": "palette-random" },
+        "line": { "width": 8, "format": "percent", "basis": "size" }
+      }
+    }
+  ]
+}
+```
 
 Unknown keys are rejected, so typos surface immediately (`validate_recipe` or `npm run triangle -- validate <file>` names the exact path).
 

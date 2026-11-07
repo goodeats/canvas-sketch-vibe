@@ -80,9 +80,11 @@ Stored roll PNGs are never regenerated on upgrade. They are the record of what t
 
 Every saved **revision** and **roll** stores an exact engine SemVer (`recipe_revisions.engine_version`, `rolls.engine_version`). That pin is distinct from recipe `schemaVersion`. A minor/patch bump or an unchanged schema never repins existing artwork.
 
-`packages/triangle-core/src/engines/` keeps a **frozen implementation per released SemVer**, including that version's RNG stream construction (`rng-v{x}-{y}-{z}.ts`) and SVG renderer (`svg-v{x}-{y}-{z}.ts`). `generate(recipe, seed, engineVersion?)` dispatches to that exact file (`src/engines.ts`). `renderSvg(scene)` dispatches on `scene.engineVersion`. Default generate pin is this build's `ENGINE_VERSION`. A frozen per-major generator alone is not enough — `1.0.0` and `1.1.0` are separate files. Historical engines must not import live `random.ts` or `src/render/`.
+`packages/triangle-core/src/engines/` keeps a **frozen implementation per released SemVer**, including that version's RNG stream construction (`rng-v{x}-{y}-{z}.ts`) and SVG renderer (`svg-v{x}-{y}-{z}.ts`). `generate(recipe, seed, engineVersion?)` dispatches to that exact file (`src/engines.ts`). `renderSvg(scene)` dispatches on `scene.engineVersion`. Default generate pin is this build's `ENGINE_VERSION`. A frozen per-major generator alone is not enough — `1.0.0`, `1.1.0`, and `1.2.0` are separate files. Historical engines must not import live `random.ts` or `src/render/`.
 
 PNG rasterization (`renderPng`, `@resvg/resvg-js`) is **not** frozen per engine. Historical identity is scene JSON + SVG text. PNG tests prove this lockfile's rasterizer applied to that SVG. Bumping resvg may change PNG bytes without an engine bump.
+
+The 200k total-triangle budget is engine policy for **1.2.0 and later** (`assertItemBudget` on generate, CLI/MCP validate, and save/upgrade onto those pins). `parseRecipe` stays cap-free so a historically valid 1000×1000 grid pinned to 1.0.0 or 1.1.0 still loads, rolls, and resizes. Do not put that sum in `recipeV1.superRefine` — `recipe-store` parses stored JSON through the current parser before dispatching on the pin.
 
 Recipe JSON is portable and does **not** contain `engineVersion`. The pin lives on the stored revision/roll. `export` then `save` on another host pins that host's current engine. `schemaVersion` defaults for omitted fields are frozen in `schema-v{n}.ts` and `fixtures/schemas/v{n}/applied-defaults.json`; changing them is a schema bump, not an engine bump.
 
