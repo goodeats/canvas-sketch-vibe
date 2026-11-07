@@ -25,6 +25,10 @@ export function createApp(options: CreateAppOptions = {}): App {
   const __dirname = path.dirname(__filename);
   const projectRoot = path.resolve(__dirname, '..');
   const isProduction = process.env.NODE_ENV === 'production';
+  // Fly terminates TLS and may prepend more than one X-Forwarded-* hop. Trust the proxy so
+  // req.secure / req.protocol / req.ip / req.hostname are the client's, not the Fly edge.
+  // Set before any middleware that reads those (cookies, Origin, rate limit).
+  if (isProduction) app.set('trust proxy', true);
 
   // Before auth so Fly health checks and deploy smoke tests need no credentials.
   app.get('/healthz', (_request, response) => {
@@ -41,8 +45,6 @@ export function createApp(options: CreateAppOptions = {}): App {
   const auth = readAuthConfig(process.env, isProduction);
   let store: RecipeStore | undefined;
   if (auth) {
-    // Fly's proxy terminates TLS; trusting one hop makes req.secure and req.ip reflect the real client.
-    if (isProduction) app.set('trust proxy', 1);
     store = openStore();
     app.use(
       authGate({

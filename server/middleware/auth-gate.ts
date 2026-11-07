@@ -13,7 +13,13 @@ import {
   generateState,
   getGitHubUser
 } from '../auth/github.js';
-import { authPageHeaders, renderForbiddenPage, renderLoginPage } from '../auth/pages.js';
+import { logAuth } from '../auth/log.js';
+import {
+  authPageHeaders,
+  renderForbiddenPage,
+  renderGithubRedirectPage,
+  renderLoginPage
+} from '../auth/pages.js';
 
 const minute = 60_000;
 export const SESSION_MS = 30 * 24 * 60 * minute;
@@ -57,6 +63,48 @@ function loginHtml(request: Request, next: string, message?: string, locked?: bo
   return renderLoginPage({ appName, next, csrf: ensureCsrf(request), message, locked });
 }
 
+function authMeta(request: Request) {
+  return {
+    method: request.method,
+    path: request.path,
+    origin: request.get('origin'),
+    host: request.get('host'),
+    protocol: request.protocol,
+    forwardedProto: request.get('x-forwarded-proto'),
+    forwardedHost: request.get('x-forwarded-host'),
+    flyClientIp: request.get('fly-client-ip'),
+    ip: request.ip,
+    secure: request.secure,
+    hasCookieHeader: Boolean(request.headers.cookie)
+  };
+}
+
+function oauthStartRejectReason(request: Request): 'origin_mismatch' | 'csrf_missing' | 'csrf_mismatch' {
+  if (!sameOriginPost(request)) return 'origin_mismatch';
+  const expected = request.session?.csrf;
+  const sent = readCsrf(request);
+  if (!expected || !sent) return 'csrf_missing';
+  return 'csrf_mismatch';
+}
+
+function oauthCallbackRejectReason(request: Request): string {
+  const queryError = typeof request.query.error === 'string' ? request.query.error : undefined;
+  if (queryError === 'access_denied') return 'github_access_denied';
+  if (queryError) return 'github_query_error';
+  const code = typeof request.query.code === 'string' ? request.query.code : '';
+  const state = typeof request.query.state === 'string' ? request.query.state : '';
+  if (!code) return 'missing_code';
+  if (!state) return 'missing_query_state';
+  const session = request.session;
+  if (!request.headers.cookie) return 'missing_cookie';
+  if (!session?.oauthState && !session?.oauthVerifier && !session?.csrf && !session?.sessionId) {
+    return 'cookie_unreadable';
+  }
+  if (!session?.oauthState || !session.oauthVerifier) return 'missing_oauth_state';
+  if (!equalDigest(state, session.oauthState)) return 'state_mismatch';
+  return 'unknown';
+}
+
 export function authGate(options: {
   store: RecipeStore;
   config: AuthConfig;
@@ -67,7 +115,7 @@ export function authGate(options: {
   const router = Router();
 
   const lockedOut = (request: Request, response: Response) => {
-    console.warn(`auth-gate: locked (${request.ip})`);
+    logAuth({ event: 'oauth_locked', reason: 'rate_limited', ...authMeta(request) });
     sendPage(
       response,
       429,
@@ -93,8 +141,10 @@ export function authGate(options: {
       keys: [config.sessionSecret],
       maxAge: SESSION_MS,
       httpOnly: true,
+      // Lax is required: GitHub's callback is a top-level GET from another site. Strict would drop the cookie.
       sameSite: 'lax',
-      secure: secureCookies
+      secure: secureCookies,
+      path: '/'
     })
   );
 
@@ -108,6 +158,25 @@ export function authGate(options: {
   });
 
   router.get('/auth/github', (request, response) => {
+    const code = typeof request.query.code === 'string' ? request.query.code : '';
+    const state = typeof request.query.state === 'string' ? request.query.state : '';
+    const queryError = typeof request.query.error === 'string' ? request.query.error : '';
+    if (code || state || queryError) {
+      logAuth({
+        event: 'misdirected_oauth_callback',
+        reason: 'code_on_authorize_path',
+        ...authMeta(request),
+        hasCode: Boolean(code),
+        hasQueryState: Boolean(state)
+      });
+      const params = new URLSearchParams();
+      for (const key of ['code', 'state', 'error', 'error_description'] as const) {
+        const value = request.query[key];
+        if (typeof value === 'string') params.set(key, value);
+      }
+      response.redirect(303, `/auth/github/callback?${params.toString()}`);
+      return;
+    }
     response.redirect(303, `/login?next=${encodeURIComponent(safeNext(request.query.next))}`);
   });
 
@@ -118,6 +187,13 @@ export function authGate(options: {
     (request, response) => {
       const next = safeNext(request.body?.next);
       if (!sameOriginPost(request) || !csrfOk(request)) {
+        logAuth({
+          event: 'oauth_start_rejected',
+          reason: oauthStartRejectReason(request),
+          ...authMeta(request),
+          hasCsrfSession: Boolean(request.session?.csrf),
+          hasCsrfBody: Boolean(readCsrf(request))
+        });
         sendPage(response, 403, loginHtml(request, next, 'Sign-in could not be verified. Try again.'));
         return;
       }
@@ -128,15 +204,19 @@ export function authGate(options: {
       request.session.oauthVerifier = pkce.verifier;
       request.session.oauthNext = next;
       const redirectUri = `${requestOrigin(request)}/auth/github/callback`;
-      response.redirect(
-        303,
-        createAuthorizationUrl({
-          clientId: config.clientId,
-          redirectUri,
-          state,
-          codeChallenge: pkce.challenge
-        }).toString()
-      );
+      const authorizeUrl = createAuthorizationUrl({
+        clientId: config.clientId,
+        redirectUri,
+        state,
+        codeChallenge: pkce.challenge
+      }).toString();
+      // 200 + meta refresh so Set-Cookie lands before the browser leaves for GitHub.
+      // A 303 Location to github.com can drop the in-flight oauthState cookie on some browsers.
+      response
+        .status(200)
+        .set({ ...authPageHeaders, Refresh: `0;url=${authorizeUrl}` })
+        .type('html')
+        .send(renderGithubRedirectPage({ appName, authorizeUrl }));
     }
   );
 
@@ -148,10 +228,21 @@ export function authGate(options: {
 
     const queryError = typeof request.query.error === 'string' ? request.query.error : undefined;
     if (queryError === 'access_denied') {
+      logAuth({
+        event: 'oauth_callback_rejected',
+        reason: 'github_access_denied',
+        ...authMeta(request)
+      });
       fail(401, 'GitHub sign-in was cancelled.');
       return;
     }
     if (queryError) {
+      logAuth({
+        event: 'oauth_callback_rejected',
+        reason: 'github_query_error',
+        githubError: queryError,
+        ...authMeta(request)
+      });
       fail(401, 'GitHub sign-in failed.');
       return;
     }
@@ -162,7 +253,15 @@ export function authGate(options: {
     const codeVerifier = request.session?.oauthVerifier;
     const next = safeNext(request.session?.oauthNext);
     if (!code || !state || !expectedState || !codeVerifier || !equalDigest(state, expectedState)) {
-      console.warn(`auth-gate: bad or missing OAuth state (${request.ip})`);
+      logAuth({
+        event: 'oauth_callback_rejected',
+        reason: oauthCallbackRejectReason(request),
+        ...authMeta(request),
+        hasCode: Boolean(code),
+        hasQueryState: Boolean(state),
+        hasOAuthState: Boolean(expectedState),
+        hasOAuthVerifier: Boolean(codeVerifier)
+      });
       fail(400, 'Sign-in could not be verified. Start again from the login page.');
       return;
     }
@@ -180,7 +279,11 @@ export function authGate(options: {
       clearOAuth(request);
 
       if (String(profile.id) !== config.allowedGitHubUserId) {
-        console.warn(`auth-gate: denied GitHub user ${profile.id} (${profile.login})`);
+        logAuth({
+          event: 'oauth_denied_user',
+          reason: 'user_not_allowlisted',
+          ...authMeta(request)
+        });
         sendPage(response, 403, renderForbiddenPage({ appName, login: '/login' }));
         return;
       }
@@ -194,11 +297,16 @@ export function authGate(options: {
       const session = store.auth.createSession(user.id, new Date(Date.now() + SESSION_MS));
       const csrf = ensureCsrf(request);
       request.session = { sessionId: session.id, csrf };
-      console.warn(`auth-gate: signed in ${profile.login}`);
+      logAuth({ event: 'oauth_signed_in', ...authMeta(request) });
       response.redirect(303, next);
     } catch (error) {
-      const reason = error instanceof GitHubOAuthError ? error.message : 'GitHub sign-in failed.';
-      console.warn(`auth-gate: GitHub exchange failed (${request.ip}): ${reason}`);
+      const githubError = error instanceof GitHubOAuthError ? error.message : 'unknown';
+      logAuth({
+        event: 'oauth_callback_rejected',
+        reason: error instanceof GitHubOAuthError ? 'github_exchange_failed' : 'github_exchange_unknown',
+        githubError,
+        ...authMeta(request)
+      });
       fail(401, 'GitHub sign-in failed.');
     }
   });
@@ -206,6 +314,13 @@ export function authGate(options: {
   const form = express.urlencoded({ extended: false, limit: '2kb' });
   const logoutHandler = (everywhere: boolean) => (request: Request, response: Response) => {
     if (!sameOriginPost(request) || !csrfOk(request)) {
+      logAuth({
+        event: 'logout_rejected',
+        reason: oauthStartRejectReason(request),
+        ...authMeta(request),
+        hasCsrfSession: Boolean(request.session?.csrf),
+        hasCsrfBody: Boolean(readCsrf(request))
+      });
       sendPage(response, 403, loginHtml(request, '/', 'Sign-out could not be verified.'));
       return;
     }
