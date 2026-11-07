@@ -5,7 +5,7 @@ alwaysApply: true
 
 # File naming (kebab-case)
 
-All new and renamed modules under `src/`, `shared/`, and `server/` use **kebab-case** filenames.
+All new and renamed modules under `src/`, `shared/`, `server/`, and `app/` use **kebab-case** filenames. React Router's required `app/root.tsx` and `app/routes.ts` already match.
 
 ## Rules
 
@@ -14,7 +14,6 @@ All new and renamed modules under `src/`, `shared/`, and `server/` use **kebab-c
 - Colocated tests/stories: `sketch-editor.test.ts`, `sketch-editor.stories.tsx`
 - Path aliases follow the file: `@features/editor/components/sketch-editor`
 - Do **not** rename symbols, JSON field keys, or CSS/HTML ids to match the filename
-- Leave `reference/` alone (upstream / vendored trees)
 - shadcn/`src/components/ui/*` already kebab — keep that pattern
 
 ## Examples
@@ -35,4 +34,4 @@ All new and renamed modules under `src/`, `shared/`, and `server/` use **kebab-c
 2. Update imports to the kebab path (`@/`, `@features/`, `@shared/`, relative).
 3. Run `npm run typecheck`.
 
-Enforced by `npm run check:structure` (`scripts/check-structure.mjs`), which also allows the route-module names in `src/routes/` (`$.tsx`, `_index.tsx`, `prompts.$promptId.tsx`).
+Enforced by `npm run check:structure` (`scripts/check-structure.mjs`), which also allows the route-module names in `src/routes/` and `app/routes/` (`$.tsx`, `_index.tsx`, `prompts.$promptId.tsx`).

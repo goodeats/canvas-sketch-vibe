@@ -1,118 +1,52 @@
-import type { SketchDraft, SketchListItem } from '@shared/sketch';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useCallback } from 'react';
-import type { NavigateFunction } from 'react-router-dom';
-import { sketchQueryKeys } from '../api/query-keys';
-import {
-  createSketch,
-  deleteSketch,
-  duplicateSketch,
-  fetchSketches,
-  renameSketch,
-  updateSketch
-} from '../api/sketch-client';
-import { createEmptyDraft, toCreateSketchInput, toUpdateSketchInput } from '../model/sketch-draft';
+import type { SketchDraft } from '@shared/sketch';
+import { useEffect } from 'react';
+import { useActionData, useNavigation, useSubmit } from 'react-router-dom';
+import { toast } from 'sonner';
+import { intentFormData } from '@/lib/intent-form';
+import { toCreateSketchInput, toUpdateSketchInput } from '../model/sketch-draft';
 
-interface UseSketchActionsOptions {
-  selectedSketch: SketchListItem | null;
-  navigate: NavigateFunction;
-  setDraft: (draft: SketchDraft) => void;
-}
+type SketchActionData = { ok: true; message?: string } | { ok: false; message: string };
 
-export function useSketchActions({ selectedSketch, navigate, setDraft }: UseSketchActionsOptions) {
-  const queryClient = useQueryClient();
+export function useSketchActions() {
+  const submit = useSubmit();
+  const navigation = useNavigation();
+  const actionData = useActionData() as SketchActionData | undefined;
+  const intent = navigation.formData?.get('intent');
+  const busy = navigation.state !== 'idle';
 
-  const createMutation = useMutation({
-    mutationFn: async (draft: SketchDraft) => createSketch(toCreateSketchInput(draft)),
-    onSuccess: async (created) => {
-      await queryClient.invalidateQueries({ queryKey: sketchQueryKeys.all });
-      navigate(`/sketches/${created.id}`);
-    }
-  });
-
-  const saveMutation = useMutation({
-    mutationFn: async (draft: SketchDraft) => {
-      if (!selectedSketch) {
-        return null;
-      }
-
-      return updateSketch(selectedSketch.id, toUpdateSketchInput(draft));
-    },
-    onSuccess: async (updated) => {
-      if (!updated) {
-        return;
-      }
-
-      await queryClient.invalidateQueries({ queryKey: sketchQueryKeys.all });
-      navigate(`/sketches/${updated.id}`, { replace: true });
-    }
-  });
-
-  const handleDelete = useCallback(async () => {
-    if (!selectedSketch) {
+  useEffect(() => {
+    if (!actionData) {
       return;
     }
-
-    await deleteSketch(selectedSketch.id);
-    await queryClient.invalidateQueries({ queryKey: sketchQueryKeys.all });
-    const nextSketches = await queryClient.fetchQuery({
-      queryKey: sketchQueryKeys.all,
-      queryFn: fetchSketches
-    });
-
-    if (nextSketches.length > 0) {
-      navigate(`/sketches/${nextSketches[0].id}`, { replace: true });
-    } else {
-      navigate('/', { replace: true });
-      setDraft(createEmptyDraft(1));
+    if (actionData.ok === false) {
+      toast.error(actionData.message);
+      return;
     }
-  }, [navigate, queryClient, selectedSketch, setDraft]);
-
-  const duplicateMutation = useMutation({
-    mutationFn: async (name: string) => {
-      if (!selectedSketch) {
-        return null;
-      }
-
-      return duplicateSketch(selectedSketch.id, { name });
-    },
-    onSuccess: async (duplicated) => {
-      if (!duplicated) {
-        return;
-      }
-
-      await queryClient.invalidateQueries({ queryKey: sketchQueryKeys.all });
-      navigate(`/sketches/${duplicated.id}`);
+    if (actionData.message) {
+      toast.success(actionData.message);
     }
-  });
-
-  const renameMutation = useMutation({
-    mutationFn: async (name: string) => {
-      if (!selectedSketch) {
-        return null;
-      }
-
-      return renameSketch(selectedSketch.id, { name });
-    },
-    onSuccess: async (renamed) => {
-      if (!renamed) {
-        return;
-      }
-
-      await queryClient.invalidateQueries({ queryKey: sketchQueryKeys.all });
-      navigate(`/sketches/${renamed.id}`, { replace: true });
-    }
-  });
+  }, [actionData]);
 
   return {
-    isSaving: saveMutation.isPending,
-    isCreating: createMutation.isPending,
-    isDuplicating: duplicateMutation.isPending,
-    isRenaming: renameMutation.isPending,
-    handleCreate: createMutation.mutateAsync,
-    handleSave: saveMutation.mutateAsync,
-    handleDelete,
-    handleDuplicate: duplicateMutation.mutateAsync,
-    handleRename: renameMutation.mutateAsync
+    isSaving: busy && intent === 'save',
+    isCreating: busy && intent === 'create',
+    isDuplicating: busy && intent === 'duplicate',
+    isRenaming: busy && intent === 'rename',
+    handleCreate: (draft: SketchDraft) => {
+      submit(intentFormData('create', toCreateSketchInput(draft)), { method: 'post' });
+    },
+    handleSave: (draft: SketchDraft) => {
+      submit(intentFormData('save', toUpdateSketchInput(draft)), { method: 'post' });
+    },
+    handleDelete: () => {
+      submit(intentFormData('delete'), { method: 'post' });
+    },
+    handleDuplicate: (name: string) => {
+      submit(intentFormData('duplicate', { name }), { method: 'post' });
+    },
+    handleRename: (name: string) => {
+      submit(intentFormData('rename', { name }), { method: 'post' });
+    },
+    actionError: actionData?.ok === false ? actionData.message : null
   };
 }

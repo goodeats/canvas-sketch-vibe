@@ -3,16 +3,14 @@ import { PromptLibraryGrid, PromptLibraryPreview } from '@features/generation/co
 import { PromptLibrarySidebar } from '@features/generation/components/prompt-library-sidebar';
 import { PromptWorkspaceActions } from '@features/generation/components/prompt-workspace-actions';
 import { RenamePromptDialog } from '@features/generation/components/rename-prompt-dialog';
-import {
-  useDeletePromptLibraryItem,
-  useGenerateImage,
-  useGenerationCatalog,
-  useGenerationCredits,
-  usePromptLibrary,
-  useUpdatePromptLibraryItem
-} from '@features/generation/hooks/use-generation';
+import { useGenerateImage, useGenerationCredits } from '@features/generation/hooks/use-generation';
+import { usePromptActions } from '@features/generation/hooks/use-prompt-actions';
 import type { PromptWorkspaceMode } from '@features/generation/model/prompt-workspace-mode';
-import { DEFAULT_IMAGE_GENERATION_MODEL_ID } from '@shared/generation';
+import {
+  DEFAULT_IMAGE_GENERATION_MODEL_ID,
+  type ImageGenerationCatalogResponse,
+  type PromptLibraryItem
+} from '@shared/generation';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -27,28 +25,26 @@ import { SketchWorkspaceShell } from '@/registry/radix-nova/blocks/sketch-worksp
 
 export interface PromptWorkspaceProps {
   mode: PromptWorkspaceMode;
+  catalog: ImageGenerationCatalogResponse;
+  items: PromptLibraryItem[];
   /** Required when `mode` is `detail`. */
   promptId?: string;
 }
 
-export function PromptWorkspace({ mode, promptId }: PromptWorkspaceProps) {
+export function PromptWorkspace({ mode, promptId, catalog, items }: PromptWorkspaceProps) {
   const navigate = useNavigate();
   const selectedPromptId = mode === 'detail' ? promptId : undefined;
 
-  const catalogQuery = useGenerationCatalog();
   const creditsQuery = useGenerationCredits();
-  const libraryQuery = usePromptLibrary();
   const generateMutation = useGenerateImage();
-  const updateMutation = useUpdatePromptLibraryItem();
-  const deleteMutation = useDeletePromptLibraryItem();
+  const { isUpdating, updatePrompt, deletePrompt } = usePromptActions();
 
   const [prompt, setPrompt] = useState('');
   const [modelId, setModelId] = useState(DEFAULT_IMAGE_GENERATION_MODEL_ID);
   const [isRenameOpen, setIsRenameOpen] = useState(false);
 
-  const models = catalogQuery.data?.models ?? [];
-  const items = libraryQuery.data?.items ?? [];
-  const huggingFaceProvider = catalogQuery.data?.providers.find((provider) => provider.id === 'huggingface');
+  const models = catalog.models;
+  const huggingFaceProvider = catalog.providers.find((provider) => provider.id === 'huggingface');
   const isProviderReady = Boolean(huggingFaceProvider?.configured);
   const defaultModelId = models.find((model) => model.isDefault)?.id ?? DEFAULT_IMAGE_GENERATION_MODEL_ID;
 
@@ -64,12 +60,6 @@ export function PromptWorkspace({ mode, promptId }: PromptWorkspaceProps) {
       setModelId(defaultModelId);
     }
   }, [defaultModelId, modelId, models]);
-
-  useEffect(() => {
-    if (mode === 'detail' && selectedPromptId && items.length > 0 && !selectedItem) {
-      navigate('/prompts', { replace: true });
-    }
-  }, [items.length, mode, navigate, selectedItem, selectedPromptId]);
 
   const handleGenerate = async () => {
     const trimmedPrompt = prompt.trim();
@@ -97,50 +87,27 @@ export function PromptWorkspace({ mode, promptId }: PromptWorkspaceProps) {
     }
   };
 
-  const handleToggleStar = async (item: { id: string; starred: boolean }) => {
-    try {
-      await updateMutation.mutateAsync({
-        id: item.id,
-        input: { starred: !item.starred }
-      });
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not update prompt.');
-    }
+  const handleToggleStar = (item: { id: string; starred: boolean }) => {
+    updatePrompt(item.id, { starred: !item.starred });
   };
 
   const handleRename = async (item: { id: string }, name: string) => {
-    try {
-      await updateMutation.mutateAsync({
-        id: item.id,
-        input: { name }
-      });
-      toast.success('Prompt renamed.');
-      setIsRenameOpen(false);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not rename prompt.');
-      throw error;
-    }
+    updatePrompt(item.id, { name });
+    toast.success('Prompt renamed.');
+    setIsRenameOpen(false);
   };
 
-  const handleDelete = async (item: { id: string }) => {
-    try {
-      await deleteMutation.mutateAsync(item.id);
-      if (selectedPromptId === item.id) {
-        navigate('/prompts');
-      }
-      toast.success('Prompt deleted.');
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not delete prompt.');
-    }
+  const handleDelete = (item: { id: string }) => {
+    deletePrompt(item.id);
+    toast.success('Prompt deleted.');
   };
 
-  const isUpdating = updateMutation.isPending || deleteMutation.isPending;
   const isGenerating = generateMutation.isPending;
-  const canGenerate = isProviderReady && !catalogQuery.isLoading && prompt.trim().length > 0;
+  const canGenerate = isProviderReady && prompt.trim().length > 0;
 
   const generateStatus: PromptGenerateStatus = isGenerating
     ? 'generating'
-    : !isProviderReady && !catalogQuery.isLoading
+    : !isProviderReady
       ? 'blocked'
       : 'ready';
 
@@ -173,7 +140,7 @@ export function PromptWorkspace({ mode, promptId }: PromptWorkspaceProps) {
                 <PromptLibrarySidebar
                   items={items}
                   selectedPromptId={selectedPromptId}
-                  isLoading={libraryQuery.isLoading}
+                  isLoading={false}
                   onToggleStar={handleToggleStar}
                   onRename={handleRename}
                   onDelete={handleDelete}
@@ -203,9 +170,9 @@ export function PromptWorkspace({ mode, promptId }: PromptWorkspaceProps) {
               hasSelection={Boolean(selectedItem)}
               isStarred={selectedItem?.starred}
               isUpdating={isUpdating}
-              onToggleStar={() => selectedItem && void handleToggleStar(selectedItem)}
+              onToggleStar={() => selectedItem && handleToggleStar(selectedItem)}
               onRename={() => setIsRenameOpen(true)}
-              onDelete={() => selectedItem && void handleDelete(selectedItem)}
+              onDelete={() => selectedItem && handleDelete(selectedItem)}
             />
             <PromptGenerationPanel
               prompt={prompt}
@@ -213,7 +180,7 @@ export function PromptWorkspace({ mode, promptId }: PromptWorkspaceProps) {
               modelId={modelId}
               onModelIdChange={setModelId}
               models={models}
-              isCatalogLoading={catalogQuery.isLoading}
+              isCatalogLoading={false}
               isProviderReady={isProviderReady}
               isGenerating={isGenerating}
               credits={creditsQuery.data}

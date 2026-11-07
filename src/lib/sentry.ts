@@ -1,7 +1,7 @@
 import * as Sentry from '@sentry/react';
 import type { PublicSentryConfig } from '@shared/sentry/config';
 import { scrubSentryEvent } from '@shared/sentry/scrub';
-import type { RootOptions } from 'react-dom/client';
+import type { HydrationOptions } from 'react-dom/client';
 
 async function loadPublicConfig(): Promise<PublicSentryConfig | null> {
   try {
@@ -36,7 +36,7 @@ export async function initBrowserSentry(): Promise<boolean> {
   return true;
 }
 
-export function sentryRootErrorHandlers(): RootOptions {
+export function sentryHydrateErrorHandlers(): HydrationOptions {
   return {
     onUncaughtError: Sentry.reactErrorHandler(),
     onCaughtError: Sentry.reactErrorHandler(),

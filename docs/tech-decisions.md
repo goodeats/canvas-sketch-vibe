@@ -58,7 +58,9 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-22 | Hosting | Fly.io (staging + prod apps, 1 machine + `/data` volume each), Litestream 0.5 → Tigris for the SQLite file | 80% | Need more than one writer machine, or Litestream stops being maintained |
 | T-23 | Hosted access | GitHub OAuth restricted to `ALLOWED_GITHUB_USER_ID`, Epic-style `users`/`connections`/`sessions` in `art.sqlite`, signed httpOnly session cookie; `/healthz` open; `/mcp` Bearer (`MCP_BEARER_TOKEN`) | 88% | Anyone besides the owner needs an account, or remote MCP needs OAuth (PAT-82) |
 | T-24 | Dependency updates | Dependabot PRs into `dev` merge themselves when CI is green and no package takes a breaking bump (`dependabot-automerge.yml`); `main` stays a human release | 85% | A merged update breaks staging twice, or the repo gets Pro (switch to native auto-merge + rulesets) |
-| T-27 | Sentry SDK | `@sentry/node` + `@sentry/react` v11, errors only, DSN from `SENTRY_DSN` at runtime, no-op when unset | 88% | PAT-106 (React Router framework mode) lands — then consider `@sentry/react-router`; source maps |
+| T-25 | Web framework | React Router v7 framework mode, explicit `app/routes.ts`, hosted by the existing Express server | 88% | RR v8 stable, or the UI is rewritten around `/lab` |
+| T-26 | UI routes | Pathless `_app`/`_auth` layouts; page loaders/actions call Express services via `getLoadContext`; real HTTP 404s | 86% | PAT-108 resource routes, PAT-109 auth modules, or `/lab` replaces `/` |
+| T-27 | Sentry SDK | `@sentry/node` + `@sentry/react` v11, errors only, DSN from `SENTRY_DSN` at runtime, no-op when unset | 88% | source maps; `@sentry/react-router` if loader/action tracing is wanted |
 
 ---
 
@@ -141,7 +143,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 
 ### T-19 Biome 2 for lint + format (was S-04)
 - **Decision:** `@biomejs/biome` 2.5 (pinned exact, as Biome recommends). `npm run lint` = `biome ci .` and is part of `verify`; `npm run lint:fix` = `biome check --write .`. Style matches the existing code: 2 spaces, single quotes, semicolons, no trailing commas, line width 110 (the width with the least churn when measured against 80/100/120/140).
-- **Scope:** `src`, `shared`, `server`, `packages`, `scripts`, `.storybook`, root `*.ts`. Engine fixtures and goldens are excluded (frozen). Vendored shadcn `src/components/ui` is format-only.
+- **Scope:** `src`, `app`, `shared`, `server`, `packages`, `scripts`, `.storybook`, root `*.ts`. Engine fixtures and goldens are excluded (frozen). Vendored shadcn `src/components/ui` is format-only.
 - **Legacy relaxations:** in `src/`, `useExhaustiveDependencies`, `useSemanticElements`, `useKeyWithClickEvents`, `noArrayIndexKey` are warnings, because fixing them changes React behavior in code the spike may retire. `noImplicitAnyLet` is off repo-wide (TS strict types evolving `let` already). New code should not add warnings.
 - **Schema:** `biome.json` `$schema` points at `./node_modules/@biomejs/biome/configuration_schema.json`, not a versioned biomejs.dev URL, so a Biome bump doesn't add a version-mismatch diagnostic.
 - **Blame:** the bulk format commit is listed in `.git-blame-ignore-revs` (`git config blame.ignoreRevsFile .git-blame-ignore-revs`).
@@ -208,10 +210,25 @@ One owner (`goodeats`). PAT-99 replaces the PIN page with GitHub OAuth, modeled 
 - `/healthz` public; `/mcp` still Bearer (`MCP_BEARER_TOKEN`). PAT-82 reuses this identity for MCP OAuth.
 - Public URLs are `https://traingles.com` (production) and `https://staging.traingles.com` (staging) — intentional spelling. Each GitHub OAuth app registers that environment's homepage and one callback, `https://<custom domain>/auth/github/callback`. GitHub allows up to 10 callback URLs; extra slots stay empty. Sign in at the custom domain; the server sends `redirect_uri` from the request Host.
 
+### T-25 React Router v7 framework mode on Express (88%)
+- **Decision:** Adopt React Router v7 **framework mode** with an explicit `app/routes.ts` using `route()`, `layout()`, `index()`, and `prefix()` from `@react-router/dev/routes` (not `@react-router/fs-routes` / flatRoutes). Express remains the process (`T-15`): `GET /healthz` → `POST /mcp` → GitHub OAuth gate (PAT-109 moves it) → `/api` → static assets → `createRequestHandler`. `ssr: true` so a server build exists for the handler, UI loaders/actions, and later resource routes (PAT-108). Dev is one process (`NODE_ENV=development`, port 5173) with Vite in middleware mode, so `/login` reaches Express. Production is `react-router build` → `build/client` + `build/server`, started with `NODE_ENV=production node --import tsx server/index.ts`. Unknown `/api/*` returns JSON 404, never HTML. The engine packages stay framework-independent.
+- **Why:** The SPA table in `src/app/app-routes.tsx` plus a Vite proxy could not see `/login` in local dev and served SPA HTML for unknown `/api` paths in prod. Framework mode is the Remix/Epic Stack default the owner already knows; explicit route config matches [Pat's preference](https://v2.remix.run/docs/discussion/routes). `@react-router/express` is the official adapter.
+- **Alternatives:** SPA mode (`ssr: false`) skips the server build, so resource routes and `createRequestHandler` HTML would not work. `flatRoutes()` conventions fight the existing Epic-ish `src/routes/` names. Bundling `server/app.ts` as the Vite SSR input would pull `better-sqlite3` into the bundle.
+- **Revisit when:** PAT-108 (`/api` resource routes) and PAT-109 (auth route modules) land; React Router v8.
+- **Sources (2026-11-07):** reactrouter.com framework conventions (`routes.ts`, custom Express server template); PAT-106.
+
+### T-26 UI pages as route modules with loaders/actions (86%)
+- **Decision:** Each UI page is a route module under the pathless `_app` layout. Loaders and actions call the existing Express services through `getLoadContext` (not a Vite-bundled `server/app.ts`, and not `fetch('/api')` for first paint or saves). Missing sketch/prompt/template ids and unknown paths throw HTTP 404. `/` redirects to the first sketch when one exists. `_auth` is registered as an empty pathless layout so PAT-109 can drop login/OAuth/logout into it without a URL change. Image generation POST, asset uploads, GitHub OAuth, `/healthz`, and `POST /mcp` stay on Express. `/lab` is still PAT-71 — this ticket does not add it or redirect `/` there.
+- **Why:** Epic Stack's loader/action model is the point of framework mode. Passing services via `getLoadContext` keeps better-sqlite3 and the auth gate out of the React Router server bundle (T-25). Usage is low, so CSRF (PAT-110) and `/api` resource routes (PAT-108) wait.
+- **Alternatives:** Loaders that `fetch` `/api` (extra hop, still ClientOnly-shaped); importing `sketchService` directly from route modules (bundles `server/` into Vite SSR); building `/lab` here (PAT-71).
+- **Revisit when:** PAT-108, PAT-109, or the contact sheet lands.
+- **Sources (2026-11-07):** PAT-107; Epic Stack pathless `_app`/`_auth` layouts.
+
+
 ### T-24 Dependabot automerge into dev (85%)
 Merging a green Dependabot PR by hand adds no information: the owner reads a changelog the tests already exercised. The risky part is a breaking bump, not a click. `.github/workflows/dependabot-automerge.yml` runs after `CI` completes (`workflow_run`, default-branch context, never checks out PR code) and calls `scripts/dependabot-automerge.sh`, which squash-merges only when all of these hold:
 - the PR is Dependabot's, targets `dev`, and every commit is a signed Dependabot commit (a human push, even "Update branch", opts that PR out);
-- only the root `package.json` / `package-lock.json` changed (GitHub Actions bumps edit the deploy path and `reference/` bumps are noise, so both stay manual);
+- only the root `package.json` / `package-lock.json` changed (GitHub Actions bumps edit the deploy path, so those stay manual);
 - `scripts/classify-lockfile-update.mjs` finds no breaking bump in the lockfile diff. It compares lockfiles, not Dependabot's `update-type`, because security updates and transitive bumps carry none. A 0.x minor (three, esbuild, `@types/three`) counts as breaking;
 - every check on the PR is `pass`, and the last staging deploy of `dev` is not red (a failed deploy stops the line until fixed forward).
 
@@ -220,14 +237,15 @@ Why this is safe: blast radius is staging. `main` (production) only moves throug
 - **Hesitation:** `verify` has no browser E2E or stories, so a runtime-only UI regression from a minor bump can reach staging. Adding `test:e2e` to CI would close that; not done here.
 
 ### T-27 Sentry SDK: errors only, runtime DSN (88%)
-PAT-104. Exception capture for the hosted Express server and the React SPA. Checked 2026-11-07 against Sentry JS SDK v11 (Express `expressIntegration`, no `setupExpressErrorHandler`; tracing off unless `tracesSampleRate` is set).
+PAT-104. Exception capture for the hosted Express server and the React Router UI. Checked 2026-11-07 against Sentry JS SDK v11 (Express `expressIntegration`, no `setupExpressErrorHandler`; tracing off unless `tracesSampleRate` is set). PAT-106's framework mode is in: client init is `app/entry.client.tsx` (`hydrateRoot`), SSR errors go through `app/entry.server.tsx` `handleError`.
 
 - One Fly secret `SENTRY_DSN` per app (projects `canvas-sketch-vibe-staging` / `canvas-sketch-vibe` in org `patn-dev`). The SDK reads `process.env.SENTRY_DSN` and does not init when it is empty, so local/CI stay quiet.
 - Environment from `SENTRY_ENVIRONMENT` or `FLY_APP_NAME` (`*-staging` → `staging`, otherwise on Fly → `production`). Release is `COMMIT_SHA`. `NODE_ENV=production` is true on both Fly apps, so it must not be the environment tag.
 - Browser DSN is served at runtime from `GET /sentry-config` (DSN is a public key). Vite build-time `VITE_*` would bake the wrong DSN into the shared Docker image.
+- Vite combined-server skips `/sentry-config` and `/debug-sentry` (with `/healthz`, `/mcp`, OAuth, `/api`) so middleware does not swallow Express routes.
 - Errors only: `tracesSampleRate: 0`, no Replay, no `mcpServerIntegration` content. `beforeSend` + `dataCollection` strip cookies, `Authorization`, OAuth `code`/`state`, `ACCESS_PIN`, and similar secrets.
 - Staging probe: `GET /debug-sentry` with `SENTRY_PROBE_TOKEN`, off in production. Ops: [`ops-sentry.md`](ops-sentry.md).
-- **Alternatives:** Vite `VITE_SENTRY_DSN` at build (wrong for one image / two DSNs); `@sentry/remix` from `reference/epic-pppaaattt.xyz` (Remix, and PAT-106 will move the client entry); default SDK tracing + Replay (noise and PII for a one-user app).
+- **Alternatives:** Vite `VITE_SENTRY_DSN` at build (wrong for one image / two DSNs); `@sentry/react-router` (official RR framework SDK; extra tracing we do not want yet); default SDK tracing + Replay (noise and PII for a one-user app).
 - **Hesitation:** source maps are not uploaded yet (`SENTRY_AUTH_TOKEN`). Staging events will point at minified client frames until that slice. Server frames are TypeScript via `tsx` and are readable enough.
 
 ---
@@ -261,4 +279,6 @@ PAT-104. Exception capture for the hosted Express server and the React SPA. Chec
 | 2026-11-07 | owner + agent | T-23 revised (PAT-99): PIN page replaced by GitHub OAuth restricted to `ALLOWED_GITHUB_USER_ID`. Epic-style auth tables in `art.sqlite`. |
 | 2026-11-07 | owner + agent | T-23: public host is `traingles.com` (intentional spelling). OAuth apps register only the custom-domain homepage and callback. GitHub allows up to 10 callbacks; we register one. |
 | 2026-11-07 | agent | T-11: stream MCP responses, exact origin match, auth before parse, `handler.close()` on shutdown (#57 spec review). |
-| 2026-11-07 | agent | T-27: Sentry SDK errors-only (`@sentry/node` + `@sentry/react`), runtime `/sentry-config`, staging `/debug-sentry`. |
+| 2026-11-07 | owner + agent | T-25 (PAT-106): React Router v7 framework mode, explicit `app/routes.ts`, Express host. |
+| 2026-11-07 | agent | T-26 (PAT-107): UI pages as route modules with loaders/actions, pathless `_app`/`_auth`, real HTTP 404s. `ClientOnly` removed. |
+| 2026-11-07 | agent | T-27: Sentry SDK errors-only (`@sentry/node` + `@sentry/react`), runtime `/sentry-config`, staging `/debug-sentry`. Client init in `app/entry.client.tsx` after PAT-106. |

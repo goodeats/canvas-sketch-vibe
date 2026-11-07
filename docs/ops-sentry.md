@@ -5,7 +5,7 @@ PAT-104, errors only. Grafana metrics/logs and the self-heal loop are separate. 
 ## What the SDK does
 
 - `@sentry/node` on Express, loaded from `server/instrument.ts` before the app (`scripts/start-fly.sh` uses `node --import tsx --import ./server/instrument.ts`).
-- `@sentry/react` in the SPA. The browser reads `{ dsn, environment, release }` from `GET /sentry-config` at runtime so the same Docker image can serve staging and production DSNs.
+- `@sentry/react` in `app/entry.client.tsx` (hydrate, not `createRoot`). The browser reads `{ dsn, environment, release }` from `GET /sentry-config` at runtime so the same Docker image can serve staging and production DSNs. SSR loader/render errors go through `app/entry.server.tsx` `handleError`.
 - `SENTRY_DSN` from `process.env` only. Unset (local, tests, CI) → init is skipped; the app behaves as before.
 - `environment`: `SENTRY_ENVIRONMENT` if set, else `staging` when `FLY_APP_NAME` ends in `-staging`, else `production` when `FLY_APP_NAME` is set, else `development`.
 - `release`: `COMMIT_SHA` when it is a real git SHA (the Docker build-arg). Placeholders `dev` / `unknown` are omitted.

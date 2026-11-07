@@ -66,7 +66,7 @@ Add a vendor = new provider file + register in `index.ts` + add models to `share
 2. **HTTP** — reuse `requestJson` / `parseJson` from `@features/sketches/api/http`.
 3. **Query keys** — `src/features/{feature}/api/query-keys.ts` for cache identity.
 4. **Workspace / view** — compose hooks + UI in `src/features/{feature}/components/`; pass an explicit route mode prop instead of sniffing `pathname`.
-5. **Route** — add an Epic-ish module under `src/routes/` that renders the workspace with mode (+ params) and register it in `src/app/app-routes.tsx` (`createBrowserRouter` — real paths like `/your-path`, not hash).
+5. **Route** — add an Epic-ish module under `src/routes/` with a server `loader` (call services via `context` from `getLoadContext`, not `/api` fetch) and `action`s for saves. Render the workspace with mode + loader data. Register it in `app/routes.ts` with `route()` / `index()` / `layout()` / `prefix()` from `@react-router/dev/routes` (real paths like `/your-path`, not hash). Signed-in pages go under the pathless `_app` layout; login pages will go under `_auth` (PAT-109). Export the page as `default`. Do not wrap the page in `ClientOnly`.
 6. **Discoverability** — link from sidebar or relevant panel if users need to find the page.
 
 ## Checklist — Storybook (recommended for pages)
@@ -98,7 +98,8 @@ Add a vendor = new provider file + register in `index.ts` + add models to `share
 - Calling external APIs directly from the browser (exposes keys, CORS pain).
 - Vendor-specific request/response shapes leaking into client components.
 - Monolithic page component with no extractable view (hard to Storybook).
-- Forgetting to mount routes in `server/app.ts` or `app-routes.tsx`.
+- Forgetting to register the module in `app/routes.ts` or to mount Express-only paths in `server/app.ts`.
+- Adding an Express-owned path without listing it in `server/express-owned.ts` (Vite combined-server will swallow it in dev).
 - Committing wiring in a separate pass from feature code — ship route + mount + env in same PR when possible.
 
 ## File map (generation reference)
@@ -114,4 +115,4 @@ Add a vendor = new provider file + register in `index.ts` + add models to `share
 | View + stories | `src/features/generation/components/image-generation-view.tsx` |
 | Workspace | `src/features/generation/components/prompt-workspace.tsx` |
 | Route module | `src/routes/prompts._index.tsx` / `prompts.$promptId.tsx` |
-| Router config | `src/app/app-routes.tsx` → `/prompts` (legacy `/generate` redirects) |
+| Router config | `app/routes.ts` → `/prompts` (legacy `/generate` redirects) |

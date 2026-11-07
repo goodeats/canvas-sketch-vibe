@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { afterEach, describe, it } from 'vitest';
+import { type App, createApp } from './app.js';
+
+const envKeys = [
+  'NODE_ENV',
+  'COMMIT_SHA',
+  'GITHUB_CLIENT_ID',
+  'GITHUB_CLIENT_SECRET',
+  'ALLOWED_GITHUB_USER_ID',
+  'SESSION_SECRET',
+  'ART_DB_PATH',
+  'MCP_BEARER_TOKEN',
+  'ACCESS_PIN'
+] as const;
+const savedEnv = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
+const githubEnv = {
+  GITHUB_CLIENT_ID: 'test-client-id',
+  GITHUB_CLIENT_SECRET: 'test-client-secret',
+  ALLOWED_GITHUB_USER_ID: '3760184',
+  SESSION_SECRET: 'test-session-secret'
+};
+
+let app: App | undefined;
+let server: Server | undefined;
+
+afterEach(async () => {
+  server?.close();
+  server = undefined;
+  app?.closeStore();
+  if (app) await app.closeMcp();
+  app = undefined;
+  for (const key of envKeys) {
+    if (savedEnv[key] === undefined) delete process.env[key];
+    else process.env[key] = savedEnv[key];
+  }
+});
+
+function setEnv(env: Partial<Record<(typeof envKeys)[number], string>>) {
+  for (const key of envKeys) delete process.env[key];
+  Object.assign(process.env, env);
+}
+
+async function serve(
+  env: Partial<Record<(typeof envKeys)[number], string>> = {},
+  options: Parameters<typeof createApp>[0] = {}
+): Promise<string> {
+  setEnv(env);
+  const created = createApp(options);
+  app = created;
+  server = await new Promise<Server>((resolve) => {
+    const listening = created.listen(0, () => resolve(listening));
+  });
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+}
+
+describe('host contracts (PAT-106)', () => {
+  it('GET /healthz is public and reports the commit', async () => {
+    const base = await serve({ ...githubEnv, COMMIT_SHA: 'abc123' });
+    const response = await fetch(`${base}/healthz`);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type')?.includes('application/json'), true);
+    assert.deepEqual(await response.json(), { ok: true, commit: 'abc123' });
+  });
+
+  it('POST /mcp without a Bearer token is 401 JSON, not a login redirect', async () => {
+    const base = await serve({ ...githubEnv, MCP_BEARER_TOKEN: 'mcp-test-token' });
+    const response = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream'
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' })
+    });
+    assert.equal(response.status, 401);
+    assert.equal(response.headers.get('www-authenticate'), 'Bearer');
+    assert.equal(response.headers.get('location'), null);
+    assert.deepEqual(await response.json(), { error: 'Unauthorized' });
+  });
+
+  it('unauthenticated HTML pages redirect to /login and GET /login is the GitHub page', async () => {
+    const base = await serve(githubEnv);
+
+    const home = await fetch(`${base}/`, {
+      redirect: 'manual',
+      headers: { accept: 'text/html' }
+    });
+    assert.equal(home.status, 303);
+    assert.equal(home.headers.get('location'), '/login?next=%2F');
+
+    const login = await fetch(`${base}/login?next=/`);
+    assert.equal(login.status, 200);
+    assert.equal(login.headers.get('content-type')?.includes('text/html'), true);
+    const html = await login.text();
+    assert.match(html, /Sign in with GitHub/);
+    assert.doesNotMatch(html, /<div id="app">/);
+    assert.doesNotMatch(html, /Canvas Sketch Vibe listening/);
+  });
+
+  it('unknown /api paths return JSON 404, not the React Router handler', async () => {
+    let routerHits = 0;
+    const base = await serve(
+      {},
+      {
+        afterRoutes: [
+          (_request, response) => {
+            routerHits += 1;
+            response.status(200).type('html').send('<html><body>rr</body></html>');
+          }
+        ]
+      }
+    );
+
+    const missing = await fetch(`${base}/api/does-not-exist`);
+    assert.equal(missing.status, 404);
+    assert.equal(missing.headers.get('content-type')?.includes('application/json'), true);
+    assert.deepEqual(await missing.json(), { message: 'Not found.' });
+    assert.equal(routerHits, 0);
+
+    const page = await fetch(`${base}/new`);
+    assert.equal(page.status, 200);
+    assert.equal(await page.text(), '<html><body>rr</body></html>');
+    assert.equal(routerHits, 1);
+  });
+});
