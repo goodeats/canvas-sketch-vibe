@@ -66,7 +66,7 @@ Add a vendor = new provider file + register in `index.ts` + add models to `share
 2. **HTTP** — reuse `requestJson` / `parseJson` from `@features/sketches/api/http`.
 3. **Query keys** — `src/features/{feature}/api/query-keys.ts` for cache identity.
 4. **Workspace / view** — compose hooks + UI in `src/features/{feature}/components/`; pass an explicit route mode prop instead of sniffing `pathname`.
-5. **Route** — add an Epic-ish module under `src/routes/` that renders the workspace with mode (+ params) and register it in `src/app/app-routes.tsx` (`createBrowserRouter` — real paths like `/your-path`, not hash).
+5. **Route** — add an Epic-ish module under `src/routes/` that renders the workspace with mode (+ params) and register it in `app/routes.ts` with `route()` / `index()` / `layout()` / `prefix()` from `@react-router/dev/routes` (real paths like `/your-path`, not hash). Export the page as `default`.
 6. **Discoverability** — link from sidebar or relevant panel if users need to find the page.
 
 ## Checklist — Storybook (recommended for pages)
@@ -98,7 +98,7 @@ Add a vendor = new provider file + register in `index.ts` + add models to `share
 - Calling external APIs directly from the browser (exposes keys, CORS pain).
 - Vendor-specific request/response shapes leaking into client components.
 - Monolithic page component with no extractable view (hard to Storybook).
-- Forgetting to mount routes in `server/app.ts` or `app-routes.tsx`.
+- Forgetting to register the module in `app/routes.ts` or to mount Express-only paths in `server/app.ts`.
 - Committing wiring in a separate pass from feature code — ship route + mount + env in same PR when possible.
 
 ## File map (generation reference)
@@ -114,4 +114,4 @@ Add a vendor = new provider file + register in `index.ts` + add models to `share
 | View + stories | `src/features/generation/components/image-generation-view.tsx` |
 | Workspace | `src/features/generation/components/prompt-workspace.tsx` |
 | Route module | `src/routes/prompts._index.tsx` / `prompts.$promptId.tsx` |
-| Router config | `src/app/app-routes.tsx` → `/prompts` (legacy `/generate` redirects) |
+| Router config | `app/routes.ts` → `/prompts` (legacy `/generate` redirects) |

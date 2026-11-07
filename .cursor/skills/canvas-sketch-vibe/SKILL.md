@@ -19,7 +19,7 @@ Run at the start of a session (especially after weeks away):
 - [ ] Read docs/glossary.md (one-minute version; which app am I in?)
 - [ ] npm install (if deps may have changed)
 - [ ] npm run typecheck
-- [ ] npm run dev — confirm Vite + Express both start
+- [ ] npm run dev — confirm Express listens on http://localhost:5173
 - [ ] Open http://localhost:5173 — pick a sketch, toggle Focus/Board preview
 - [ ] Skim git status and recent commits for drift
 - [ ] Read .cursor/skills/ — update skills if architecture changed
@@ -38,7 +38,7 @@ If anything fails, fix boot/type errors before feature work.
 | Sketches | `src/features/sketches/` | API, draft hooks, `SketchWorkspace` (mode: list/new/edit) |
 | Generation | `src/features/generation/` | `PromptWorkspace`, HF proxy client (`/prompts`) |
 | Templates | `src/features/templates/` | `TemplateWorkspace`, draw-step preview |
-| Routes | `src/routes/` + `src/app/app-routes.tsx` | Epic-ish route modules, `createBrowserRouter`, root + splat error boundaries |
+| Routes | `app/routes.ts` + `src/routes/` | Explicit React Router v7 config (`route`/`layout`/`index`/`prefix`); Express hosts the request handler |
 | Editor | `src/features/editor/` | Form + script inspector |
 | Preview | `src/features/preview/` | Three.js scene, script eval, Focus/Board views |
 | UI shell | `src/registry/radix-nova/blocks/sketch-workspace/` | Workspace layout blocks |
@@ -113,7 +113,7 @@ Propose doc/skill updates in the same PR or session — do not leave silent drif
 ## Commands
 
 ```bash
-npm run dev          # client + server
+npm run dev          # Express + Vite middleware + React Router (http://localhost:5173)
 npm run verify       # required before calling work done (structure + typecheck + unit)
 npm run typecheck
 npm run test:e2e     # Playwright

@@ -17,6 +17,7 @@ RUN npm ci --ignore-scripts && npm run postinstall
 
 FROM deps AS build
 COPY . .
+# react-router build → build/client (assets) + build/server (request handler)
 RUN npm run build
 
 FROM base AS runtime

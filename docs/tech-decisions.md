@@ -58,6 +58,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-22 | Hosting | Fly.io (staging + prod apps, 1 machine + `/data` volume each), Litestream 0.5 → Tigris for the SQLite file | 80% | Need more than one writer machine, or Litestream stops being maintained |
 | T-23 | Hosted access | GitHub OAuth restricted to `ALLOWED_GITHUB_USER_ID`, Epic-style `users`/`connections`/`sessions` in `art.sqlite`, signed httpOnly session cookie; `/healthz` open; `/mcp` Bearer (`MCP_BEARER_TOKEN`) | 88% | Anyone besides the owner needs an account, or remote MCP needs OAuth (PAT-82) |
 | T-24 | Dependency updates | Dependabot PRs into `dev` merge themselves when CI is green and no package takes a breaking bump (`dependabot-automerge.yml`); `main` stays a human release | 85% | A merged update breaks staging twice, or the repo gets Pro (switch to native auto-merge + rulesets) |
+| T-25 | Web framework | React Router v7 framework mode, explicit `app/routes.ts`, hosted by the existing Express server | 88% | RR v8 stable, or the UI is rewritten around `/lab` |
 
 ---
 
@@ -140,7 +141,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 
 ### T-19 Biome 2 for lint + format (was S-04)
 - **Decision:** `@biomejs/biome` 2.5 (pinned exact, as Biome recommends). `npm run lint` = `biome ci .` and is part of `verify`; `npm run lint:fix` = `biome check --write .`. Style matches the existing code: 2 spaces, single quotes, semicolons, no trailing commas, line width 110 (the width with the least churn when measured against 80/100/120/140).
-- **Scope:** `src`, `shared`, `server`, `packages`, `scripts`, `.storybook`, root `*.ts`. Engine fixtures and goldens are excluded (frozen). Vendored shadcn `src/components/ui` is format-only.
+- **Scope:** `src`, `app`, `shared`, `server`, `packages`, `scripts`, `.storybook`, root `*.ts`. Engine fixtures and goldens are excluded (frozen). Vendored shadcn `src/components/ui` is format-only.
 - **Legacy relaxations:** in `src/`, `useExhaustiveDependencies`, `useSemanticElements`, `useKeyWithClickEvents`, `noArrayIndexKey` are warnings, because fixing them changes React behavior in code the spike may retire. `noImplicitAnyLet` is off repo-wide (TS strict types evolving `let` already). New code should not add warnings.
 - **Schema:** `biome.json` `$schema` points at `./node_modules/@biomejs/biome/configuration_schema.json`, not a versioned biomejs.dev URL, so a Biome bump doesn't add a version-mismatch diagnostic.
 - **Blame:** the bulk format commit is listed in `.git-blame-ignore-revs` (`git config blame.ignoreRevsFile .git-blame-ignore-revs`).
@@ -207,6 +208,13 @@ One owner (`goodeats`). PAT-99 replaces the PIN page with GitHub OAuth, modeled 
 - `/healthz` public; `/mcp` still Bearer (`MCP_BEARER_TOKEN`). PAT-82 reuses this identity for MCP OAuth.
 - Public URLs are `https://traingles.com` (production) and `https://staging.traingles.com` (staging) — intentional spelling. Each GitHub OAuth app registers that environment's homepage and one callback, `https://<custom domain>/auth/github/callback`. GitHub allows up to 10 callback URLs; extra slots stay empty. Sign in at the custom domain; the server sends `redirect_uri` from the request Host.
 
+### T-25 React Router v7 framework mode on Express (88%)
+- **Decision:** Adopt React Router v7 **framework mode** with an explicit `app/routes.ts` using `route()`, `layout()`, `index()`, and `prefix()` from `@react-router/dev/routes` (not `@react-router/fs-routes` / flatRoutes). Express remains the process (`T-15`): `GET /healthz` → `POST /mcp` → GitHub OAuth gate (PAT-109 moves it) → `/api` → static assets → `createRequestHandler`. `ssr: true` so a server build exists for the handler and for later resource routes (PAT-108). Existing UI pages stay client-rendered behind `ClientOnly` in `app/root.tsx` until PAT-107 adds loaders. Dev is one process (`NODE_ENV=development`, port 5173) with Vite in middleware mode, so `/login` reaches Express. Production is `react-router build` → `build/client` + `build/server`, started with `NODE_ENV=production node --import tsx server/index.ts`. Unknown `/api/*` returns JSON 404, never HTML. The engine packages stay framework-independent.
+- **Why:** The SPA table in `src/app/app-routes.tsx` plus a Vite proxy could not see `/login` in local dev and served SPA HTML for unknown `/api` paths in prod. Framework mode is the Remix/Epic Stack default the owner already knows; explicit route config matches [Pat's preference](https://v2.remix.run/docs/discussion/routes). `@react-router/express` is the official adapter.
+- **Alternatives:** SPA mode (`ssr: false`) skips the server build, so resource routes and `createRequestHandler` HTML would not work. `flatRoutes()` conventions fight the existing Epic-ish `src/routes/` names. Bundling `server/app.ts` as the Vite SSR input would pull `better-sqlite3` into the bundle.
+- **Revisit when:** PAT-107 (loaders, real server 404s) and PAT-108 (`/api` resource routes) land; React Router v8.
+- **Sources (2026-11-07):** reactrouter.com framework conventions (`routes.ts`, custom Express server template); PAT-106.
+
 ### T-24 Dependabot automerge into dev (85%)
 Merging a green Dependabot PR by hand adds no information: the owner reads a changelog the tests already exercised. The risky part is a breaking bump, not a click. `.github/workflows/dependabot-automerge.yml` runs after `CI` completes (`workflow_run`, default-branch context, never checks out PR code) and calls `scripts/dependabot-automerge.sh`, which squash-merges only when all of these hold:
 - the PR is Dependabot's, targets `dev`, and every commit is a signed Dependabot commit (a human push, even "Update branch", opts that PR out);
@@ -249,3 +257,4 @@ Why this is safe: blast radius is staging. `main` (production) only moves throug
 | 2026-11-07 | owner + agent | T-23 revised (PAT-99): PIN page replaced by GitHub OAuth restricted to `ALLOWED_GITHUB_USER_ID`. Epic-style auth tables in `art.sqlite`. |
 | 2026-11-07 | owner + agent | T-23: public host is `traingles.com` (intentional spelling). OAuth apps register only the custom-domain homepage and callback. GitHub allows up to 10 callbacks; we register one. |
 | 2026-11-07 | agent | T-11: stream MCP responses, exact origin match, auth before parse, `handler.close()` on shutdown (#57 spec review). |
+| 2026-11-07 | owner + agent | T-25 (PAT-106): React Router v7 framework mode, explicit `app/routes.ts`, Express host. |

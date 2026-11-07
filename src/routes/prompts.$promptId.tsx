@@ -6,3 +6,5 @@ export function PromptDetailRoute() {
 
   return <PromptWorkspace mode="detail" promptId={promptId} />;
 }
+
+export default PromptDetailRoute;

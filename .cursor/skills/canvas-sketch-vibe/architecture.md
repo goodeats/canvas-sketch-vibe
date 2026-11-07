@@ -14,7 +14,7 @@ src/features/
 └── sketches/        # List, draft state, CRUD hooks, HTTP client
 ```
 
-Client routing uses `createBrowserRouter` + `RouterProvider` in `src/app/app-routes.tsx`, with a root layout `Outlet`, Epic-style splat 404 (`src/routes/$.tsx`), and Epic-ish modules under `src/routes/`. Workspace routes pass explicit mode into feature workspaces — `SketchWorkspace` (`list` | `new` | `edit`), `PromptWorkspace` / `TemplateWorkspace` (`list` | `detail`) — and do not sniff the pathname. URLs are real paths (`/sketches/:sketchId`), not hash routes.
+Client routing is React Router v7 framework mode. Explicit `app/routes.ts` lists the tree with `route()`, `layout()`, `index()`, and `prefix()` from `@react-router/dev/routes` (not flatRoutes). `app/root.tsx` is the HTML document; Epic-ish modules under `src/routes/` still render the workspaces. Workspace routes pass explicit mode into feature workspaces — `SketchWorkspace` (`list` | `new` | `edit`), `PromptWorkspace` / `TemplateWorkspace` (`list` | `detail`) — and do not sniff the pathname. URLs are real paths (`/sketches/:sketchId`), not hash routes. Existing pages stay client-rendered (`ClientOnly` around the outlet) until PAT-107.
 
 ## Sketch document model
 
@@ -39,8 +39,8 @@ Script mode (`evaluate-sketch-script.ts`):
 
 ## Server
 
-- `server/index.ts` — Express listen, loads `.env` via dotenv; SIGINT/SIGTERM close the MCP handler then the HTTP server
-- `server/app.ts` — mounts `/healthz`, `/mcp`, GitHub OAuth gate, `/api` routers, static assets
+- `server/index.ts` — process entry: loads `.env`, in development mounts Vite middleware + the React Router handler, in production serves `build/client` then the handler; SIGINT/SIGTERM close Vite (dev), the MCP handler, then the HTTP server
+- `server/app.ts` — `createApp`: `GET /healthz` → MCP → optional Vite-before-auth → GitHub OAuth gate → `/api` (JSON 404 for unknown paths) → `sketches/assets` → optional React Router handler. Tests call `createApp()` without the router.
 - `server/middleware/auth-gate.ts` — owner-only GitHub OAuth, SQLite sessions, CSRF, rate limits
 - `server/auth/` — GitHub OAuth client, login/403 pages, env config
 - `server/mcp-route.ts` — Streamable HTTP MCP (`POST /mcp`, Bearer `MCP_BEARER_TOKEN`) wrapping `packages/triangle-mcp`; streams the SDK body, exact Origin match, auth before parse
