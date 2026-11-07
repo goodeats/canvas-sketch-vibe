@@ -338,8 +338,20 @@ describe('recipe store via the CLI', () => {
     expect(matchStrokeRolled.lines[0]).toMatchObject({ engineVersion: '1.1.0' });
 
     const unrolled = await triangle('roll', 'pre-pin-uncertain-unrolled', '-s', 'a', '-f', 'none');
-    expect(unrolled.code).toBe(0);
-    expect(unrolled.lines[0]).toMatchObject({ engineVersion: '1.0.0' });
+    expect(unrolled.code).toBe(1);
+    expect(unrolled.stderr).toContain('unresolved');
+    expect(unrolled.stderr).not.toMatch(/guess|defaulted to 1\.0\.0/);
+
+    const generic11 = await triangle(
+      'roll',
+      'pre-pin-generic-unrolled-1.1.0-origin',
+      '-s',
+      'a',
+      '-f',
+      'none'
+    );
+    expect(generic11.code).toBe(1);
+    expect(generic11.stderr).toContain('unresolved');
 
     const mixed = await triangle('roll', 'pre-pin-mixed-rolls', '-s', 'old', '-f', 'none');
     expect(mixed.code).toBe(1);

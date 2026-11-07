@@ -1,5 +1,5 @@
 {
-  "description": "Recipe revisions as they existed on a #69-state DB (0000–0002_oauth-attempts), before recipe_revisions.engine_version. Rolls already recorded engineVersion. Used to prove 0003_revision-engine-version backfill. #70 is not deployed; #71 supersedes it. A row with no match-stroke and only 1.0.0 rolls (or no rolls) is 1.0.0. 1.1.0 rolls on a non-match-stroke revision, or rolls of an unavailable engine, stay unresolved.",
+  "description": "Recipe revisions as they existed on a #69-state DB (0000–0002_oauth-attempts), before recipe_revisions.engine_version. Rolls already recorded engineVersion. Used to prove 0003_revision-engine-version backfill. #70 is not deployed; #71 supersedes it. A row with no match-stroke and only 1.0.0 rolls is 1.0.0. Generic unrolled revisions (including 1.1.0 origin), 1.1.0 rolls on a non-match-stroke revision, or rolls of an unavailable engine, stay unresolved.",
   "revisions": [
     {
       "id": "rev-1.0.0-rolled",
@@ -75,7 +75,7 @@
       "id": "rev-uncertain-unrolled",
       "recipeId": "recipe-uncertain-unrolled",
       "name": "pre-pin-uncertain-unrolled",
-      "expect": "1.0.0",
+      "expect": "unresolved",
       "recipe": {
         "schemaVersion": 1,
         "name": "pre-pin-uncertain-unrolled",
@@ -87,6 +87,28 @@
               "size": { "min": 10, "max": 10, "format": "pixel" },
               "palette": ["#2e7d32"],
               "fill": { "basis": "palette-random" }
+            }
+          }
+        ]
+      },
+      "rolls": []
+    },
+    {
+      "id": "rev-generic-unrolled-1.1.0-origin",
+      "recipeId": "recipe-generic-unrolled-1.1.0-origin",
+      "name": "pre-pin-generic-unrolled-1.1.0-origin",
+      "expect": "unresolved",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "pre-pin-generic-unrolled-1.1.0-origin",
+        "canvas": { "width": 100, "height": 100, "background": "#1b2a4a" },
+        "layers": [
+          {
+            "designs": {
+              "layout": { "style": "grid", "rows": 2, "columns": 2 },
+              "size": { "min": 10, "max": 10, "format": "pixel" },
+              "palette": ["#ff3b5c"],
+              "fill": { "basis": "palette-loop" }
             }
           }
         ]

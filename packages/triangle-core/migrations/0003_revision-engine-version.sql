@@ -8,10 +8,10 @@
 --
 -- SQLite ADD COLUMN NOT NULL needs a DEFAULT for existing rows. 'unresolved' is that default.
 -- Then:
---   1.0.0 iff no match-stroke AND every roll (if any) is 1.0.0
+--   1.0.0 iff no match-stroke AND at least one 1.0.0 roll AND no non-1.0.0 rolls
 --   1.1.0 iff match-stroke AND every roll (if any) is 1.1.0
---   else unresolved (1.1.0 rolls on a non-match-stroke revision, unanimous unavailable
---   roll versions, mixed rolls, or match-stroke with non-1.1.0 rolls)
+--   else unresolved (generic unrolled, 1.1.0 rolls on a non-match-stroke revision,
+--   unanimous unavailable roll versions, mixed rolls, or match-stroke with non-1.1.0 rolls)
 
 ALTER TABLE `recipe_revisions` ADD `engine_version` text DEFAULT 'unresolved' NOT NULL;
 --> statement-breakpoint
@@ -21,6 +21,11 @@ WHERE `engine_version` = 'unresolved'
 AND NOT EXISTS (
 	SELECT 1 FROM json_each(`recipe_revisions`.`recipe_json`, '$.layers') AS `layer`
 	WHERE json_extract(`layer`.`value`, '$.designs.fill.basis') = 'match-stroke'
+)
+AND EXISTS (
+	SELECT 1 FROM `rolls`
+	WHERE `rolls`.`revision_id` = `recipe_revisions`.`id`
+	AND `rolls`.`engine_version` = '1.0.0'
 )
 AND NOT EXISTS (
 	SELECT 1 FROM `rolls`
