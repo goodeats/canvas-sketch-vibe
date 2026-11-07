@@ -1,0 +1,50 @@
+name: Dependabot automerge
+
+# Dependabot PRs into dev merge themselves once CI is green and the update isn't a breaking bump
+# (scripts/dependabot-automerge.sh holds the rules). Auto-merge needs a paid plan on private repos,
+# so this runs after CI finishes instead. Production is untouched: main only moves by a release PR.
+#
+# Runs on the default branch with a write token and never checks out the PR's code; it only reads
+# the PR's lockfile as data. Turn it off without a commit: repository variable DEPENDABOT_AUTOMERGE=off.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: dependabot-automerge
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    name: merge green Dependabot PR
+    if: >-
+      github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'pull_request'
+      && github.event.workflow_run.actor.login == 'dependabot[bot]'
+      && vars.DEPENDABOT_AUTOMERGE != 'off'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Merge if eligible
+        run: |
+          if [ -z "$PR_NUMBER" ]; then
+            echo "::notice::CI run has no pull request attached; nothing to merge"
+            exit 0
+          fi
+          scripts/dependabot-automerge.sh

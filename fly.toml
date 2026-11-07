@@ -1,0 +1,37 @@
+# Production app. Staging is the same config deployed with `--app canvas-sketch-vibe-staging`
+# (.github/workflows/deploy.yml). One machine per app: the SQLite store and sketch files live on its volume.
+app = "canvas-sketch-vibe"
+primary_region = "iad"
+kill_signal = "SIGINT"
+kill_timeout = 30
+
+[build]
+dockerfile = "Dockerfile"
+
+[env]
+NODE_ENV = "production"
+PORT = "8080"
+
+[mounts]
+source = "data"
+destination = "/data"
+initial_size = "1gb"
+snapshot_retention = 14
+
+[http_service]
+internal_port = 8080
+force_https = true
+auto_stop_machines = "stop"
+auto_start_machines = true
+min_machines_running = 0
+
+[[http_service.checks]]
+grace_period = "15s"
+interval = "30s"
+method = "GET"
+path = "/healthz"
+timeout = "5s"
+
+[[vm]]
+size = "shared-cpu-1x"
+memory = "1gb"

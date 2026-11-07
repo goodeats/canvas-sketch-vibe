@@ -11,7 +11,7 @@ nvm use          # Node 24
 npm install
 ```
 
-Everything is stored in `data/art.sqlite` (git-ignored). Copy that one file to back up or move everything: recipes, revisions, and roll PNGs.
+Everything is stored in `data/art.sqlite` (git-ignored): recipes, revisions, and roll PNGs. Back it up with `npm run backup`, which writes a consistent snapshot to `$ART_BACKUP_DIR/<timestamp>/` (default `data/backups`). Set `ART_BACKUP_DIR` to a synced folder (iCloud Drive, Dropbox) so the copy also lives off this machine. Restore by pointing `--db` or `ART_DB_PATH` at a snapshot's `art.sqlite`.
 
 ## In Cursor (MCP)
 
@@ -25,6 +25,31 @@ The repo ships `.cursor/mcp.json`, so the **triangle** server appears under Cust
 Tools: `list_presets`, `validate_recipe`, `roll`, `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`. Previews come back as images in chat (512px by default). Saved rolls are stored at full canvas size.
 
 Other MCP clients: run `npm run mcp` (stdio). It speaks MCP protocol `2026-07-28` and still serves clients on the older `initialize` handshake. Set `ART_DB_PATH` to choose the database file.
+
+## Remote MCP (hosted)
+
+The Fly app exposes the same triangle server over Streamable HTTP (protocol `2026-07-28`, POST-only, stateless) at `/mcp`. It shares `/data/art.sqlite` with the hosted CLI. The browser PIN does not apply; send a Bearer token instead.
+
+```json
+{
+  "mcpServers": {
+    "triangle-hosted": {
+      "url": "https://canvas-sketch-vibe-staging.fly.dev/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:MCP_TOKEN}"
+      }
+    }
+  }
+}
+```
+
+Set the matching Fly secret (once per app) and put the same value in your local `MCP_TOKEN` env:
+
+```bash
+fly secrets set MCP_BEARER_TOKEN=$(openssl rand -hex 32) --app canvas-sketch-vibe-staging
+```
+
+If `MCP_BEARER_TOKEN` is unset, `/mcp` answers `503` with `WWW-Authenticate: Bearer` and the rest of the app still boots. Missing or wrong tokens are `401` with the same challenge. Browser requests whose `Origin` is not this app's exact origin (scheme+host+port) or an origin in `MCP_ALLOWED_ORIGINS` get `403`. Clients that send no `Origin` (Cursor, curl) are allowed.
 
 ## From the terminal (CLI)
 

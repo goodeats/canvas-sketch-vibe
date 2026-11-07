@@ -56,7 +56,7 @@ The engine was built alongside the editor as a spike. The editor still works but
 
 | Term | Means | In code |
 | ---- | ----- | ------- |
-| **store** | The SQLite file holding recipes, revisions, and rolls. Default `data/art.sqlite`; override with `--db` or `ART_DB_PATH`. Copy it to move everything. | `openStore()`, `RecipeStore` |
+| **store** | The SQLite file holding recipes, revisions, and rolls. Default `data/art.sqlite`; override with `--db` or `ART_DB_PATH`. Copy it to move everything; `npm run backup` snapshots it. | `openStore()`, `RecipeStore` |
 | **save** | Store a recipe under its `name`. Saving changed JSON adds a revision; saving identical JSON does nothing. | `saveRecipe()`; `save` / `save_recipe` |
 | **revision** | One saved state of a recipe, numbered 1, 2, 3… History is a straight line: no branches. Never edited after saving. | `recipe_revisions` |
 | **starred** | A roll you marked as a keeper. Your "grid" is the starred rolls. | `rolls.starred`; `star` / `star_roll` |
@@ -80,7 +80,7 @@ Never say just "version". Full rules: `versioning` skill.
 | Term | Means |
 | ---- | ----- |
 | **CLI** | `npm run triangle -- <command>`. Commands: `validate`, `save`, `roll`, `recipes`, `rolls`, `star`, `unstar`, `export`, `export-roll`. Source: `packages/triangle-core/src/cli.ts`. |
-| **MCP server** | `triangle`, configured in `.cursor/mcp.json`, so Cursor chat can make art. Tools: `list_presets`, `validate_recipe`, `roll`, `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`. Source: `packages/triangle-mcp/src/create-server.ts`. |
+| **MCP server** | `triangle`, configured in `.cursor/mcp.json` (stdio) or `POST /mcp` on the hosted app (Streamable HTTP, `Authorization: Bearer`). Tools: `list_presets`, `validate_recipe`, `roll`, `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`. Source: `packages/triangle-mcp/src/create-server.ts`. |
 | **guide** | A walkthrough in `docs/guides/<name>/` whose images are real rolls from a manifest (`guide.json`). Re-render with `npm run guide:render`. |
 
 ## Proving it works

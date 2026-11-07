@@ -1,0 +1,85 @@
+name: Deploy
+
+# dev -> canvas-sketch-vibe-staging, main -> canvas-sketch-vibe (docs/plans/deployment.md).
+on:
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: verify + build
+    if: github.ref_name == 'dev' || github.ref_name == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # Rulesets need a paid plan on private repos, so production enforces "main only from dev" here.
+      - name: main only takes commits from dev
+        if: github.ref_name == 'main'
+        run: |
+          git fetch origin dev
+          head=$(git rev-parse HEAD)
+          if git merge-base --is-ancestor "$head" origin/dev; then exit 0; fi
+          if [ "$(git rev-list --parents -n 1 "$head" | wc -w)" -eq 3 ] \
+            && git merge-base --is-ancestor "$head^2" origin/dev; then exit 0; fi
+          echo "::error::$head on main is not dev or a merge of dev. Production deploys only from release PRs (dev -> main, merge commit)."
+          exit 1
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run verify
+      - run: npm run build
+
+  deploy:
+    name: deploy ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      APP: ${{ github.ref_name == 'main' && 'canvas-sketch-vibe' || 'canvas-sketch-vibe-staging' }}
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: superfly/flyctl-actions/setup-flyctl@1.6
+      - name: Deploy to Fly
+        run: |
+          # Tokens copied out of a terminal often carry line breaks, which flyctl rejects as an invalid header.
+          FLY_API_TOKEN="$(printf '%s' "$FLY_API_TOKEN" | tr -d '\r\n')"
+          if [ -z "$FLY_API_TOKEN" ]; then
+            echo "::error::Repository secret FLY_API_TOKEN is missing (docs/plans/deployment.md, step 6)."
+            exit 1
+          fi
+          export FLY_API_TOKEN
+          # The server refuses to start without these; fail here so the running machine is never replaced.
+          names=$(flyctl secrets list --app "$APP" --json | jq -r '.[].name')
+          for secret in ACCESS_PIN SESSION_SECRET; do
+            if ! printf '%s\n' "$names" | grep -qx "$secret"; then
+              echo "::error::Fly app $APP is missing secret $secret (docs/plans/deployment.md, step 5)."
+              exit 1
+            fi
+          done
+          flyctl deploy --remote-only --app "$APP" \
+            --build-arg COMMIT_SHA=${{ github.sha }} \
+            --image-label ${{ github.sha }}
+      - name: Smoke check (serving this commit)
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            body=$(curl -fsS "https://$APP.fly.dev/healthz" || true)
+            echo "attempt $attempt: $body"
+            case "$body" in *'"commit":"${{ github.sha }}"'*) exit 0 ;; esac
+            sleep 10
+          done
+          echo "::error::https://$APP.fly.dev/healthz is not serving ${{ github.sha }}"
+          exit 1

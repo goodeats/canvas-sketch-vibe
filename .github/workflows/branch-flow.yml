@@ -1,0 +1,35 @@
+name: Branch flow
+
+# feature branch -> dev -> main. Stacked PRs (based on another feature branch) are closed by GitHub
+# when that branch is deleted after its own merge, so every PR must target dev, and main only takes dev.
+on:
+  pull_request:
+    types: [opened, reopened, edited, synchronize]
+
+permissions: {}
+
+jobs:
+  branch-flow:
+    name: branch flow
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Check base and head branches
+        env:
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+        run: |
+          echo "PR: $HEAD -> $BASE"
+          if [ "$BASE" = "main" ] && [ "$HEAD" != "dev" ]; then
+            echo "::error::main only accepts PRs from dev. Retarget this PR to dev (Edit next to the title)."
+            exit 1
+          fi
+          if [ "$BASE" != "main" ] && [ "$BASE" != "dev" ]; then
+            echo "::error::PRs must target dev, not '$BASE'. A PR based on another feature branch is closed when that branch is deleted. Retarget to dev."
+            exit 1
+          fi
+          if [ "$BASE" = "dev" ] && [ "$HEAD" = "main" ]; then
+            echo "::error::Don't merge main back into dev with a PR; main only ever contains dev's history."
+            exit 1
+          fi
+          echo "ok"

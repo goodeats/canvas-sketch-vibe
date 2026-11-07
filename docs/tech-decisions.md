@@ -40,7 +40,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-08 | CLI | `commander` | 85% | — |
 | T-09 | Engine tests | Vitest 5: CLI E2E (spawn the real CLI) + golden SVGs via `toMatchFileSnapshot` + fixture sweep | 80% | — |
 | T-10 | SQLite driver | `better-sqlite3` | 80% | `node:sqlite` leaves release candidate (Node 24 is pinned, T-18) |
-| T-11 | MCP | Official TypeScript SDK **v2** (`@modelcontextprotocol/server`), spec `2026-07-28`, stdio first | 90% | Remote/HTTP access needed; next spec revision |
+| T-11 | MCP | Official TypeScript SDK **v2** (`@modelcontextprotocol/server`), spec `2026-07-28`, stdio + hosted Streamable HTTP | 90% | Next spec revision; OAuth 2.1 (PAT-82) |
 | T-12 | Units | Original percent + basis vocabulary; v1 size basis `canvas-width` / `canvas-height` | 80% | Containers or margins arrive |
 | T-13 | DB file | `data/art.sqlite`, git-ignored, `ART_DB_PATH` override | 80% | Multi-machine sync needed |
 | T-14 | UI E2E | Playwright (already in repo) | 90% | — |
@@ -50,10 +50,14 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-18 | Node version (was S-03) | Node 24 LTS (`.nvmrc`, `engines`, npm 11 `allowScripts`) | owner | Node 26 becomes LTS |
 | T-19 | Lint + format (was S-04) | Biome 2 (`npm run lint`, part of `verify`) | owner | Need type-aware rules Biome lacks (e.g. `no-floating-promises`) |
 | T-20 | Major upgrades (was S-05) | TypeScript 7 `tsc` + TS 6 API alias; Vitest 5; Storybook 10.6 | owner | Tools ship TS 7 API support (drop the TS 6 alias) |
+| T-21 | CI + branch flow | GitHub Actions `verify + build` and `branch flow` on every PR; feature → `dev` → `main`; rulesets in `.github/rulesets/` (parked: GitHub Free) | 90% | Repo goes public or Pro, or CI time hurts |
 | S-06 | Cloud agent Node 24 | Make Cloud Agent VMs run Node 24 by default | 55% | Owner call; environment change |
 | S-07 | Contact sheet | `/lab` route in the existing app first; MCP App later | 60% | Owner call; next UI slice |
 | X-01 | Live preview in `/lab` | Inline SVG vs Canvas 2D vs Three.js | 45% | Building `/lab` |
 | X-02 | Store scenes? | Store scene JSON per roll vs regenerate from recipe + seed + engine | 45% | Building storage |
+| T-22 | Hosting | Fly.io (staging + prod apps, 1 machine + `/data` volume each), Litestream 0.5 → Tigris for the SQLite file | 80% | Need more than one writer machine, or Litestream stops being maintained |
+| T-23 | Hosted access | Full-page PIN login (`ACCESS_PIN` + `SESSION_SECRET` required in production), `cookie-session` + `express-rate-limit`; `/healthz` open; `/mcp` Bearer (`MCP_BEARER_TOKEN`) | owner | Anyone besides the owner needs an account, or remote MCP needs OAuth (PAT-82) |
+| T-24 | Dependency updates | Dependabot PRs into `dev` merge themselves when CI is green and no package takes a breaking bump (`dependabot-automerge.yml`); `main` stays a human release | 85% | A merged update breaks staging twice, or the repo gets Pro (switch to native auto-merge + rulesets) |
 
 ---
 
@@ -105,10 +109,11 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 
 ### T-11 MCP: official SDK
 - **Decision:** the official TypeScript SDK v2, `@modelcontextprotocol/server` 2.3 (~7.6M/wk, the SDK's stable line), in `packages/triangle-mcp`. It implements the current spec revision **2026-07-28** (stateless: no `initialize`, per-request `_meta` envelope, mandatory `server/discover`) and, through `serveStdio`, still serves 2025-era clients that open with `initialize`. Most hosts still speak 2025-11-25, so dropping legacy would lock them out.
-- **Not v1:** `@modelcontextprotocol/sdk` 1.32 (~39M/wk) tops out at 2025-11-25; v2 replaces it.
+- **HTTP (2026-11-07, PAT-80):** the same `createServer` factory is served over Streamable HTTP by `createMcpHandler` at `POST /mcp` on the hosted Express app. Stateless (no MCP session table). Auth is a static Fly secret `MCP_BEARER_TOKEN` compared with `crypto.timingSafeEqual` (SHA-256 digests, length-safe). Unset token fails closed with 503; the app still boots. Origin allowlist: canonical exact origins (scheme+host+port) — same-origin plus `MCP_ALLOWED_ORIGINS`; missing `Origin` is allowed. Origin and Bearer run before the body is read. The SDK response is piped with backpressure; client disconnect becomes `Request.signal`. SIGINT/SIGTERM call `handler.close()`. Full OAuth 2.1 + RFC 9728 is PAT-82; `WWW-Authenticate: Bearer` leaves room for `resource_metadata`.
+- **Not v1:** `@modelcontextprotocol/sdk` 1.32 (~39M/wk) tops out at 2025-11-25; v2 replaces it. `@modelcontextprotocol/node` 2.1 peers `@modelcontextprotocol/server` ^2.4, so the Express mount pipes `handler.fetch` rather than taking a SDK upgrade in this slice.
 - **Schemas:** tool inputs are Zod. Recipe arguments are `z.unknown()` carrying the recipe's JSON Schema as metadata, so models see the full shape while `parseRecipe` does the validation (any supported `schemaVersion`, readable errors) and the store saves the JSON as given. Results carry `structuredContent` + `outputSchema`; images are PNG content blocks.
-- **Proof:** `test:mcp` spawns the real server and connects a client pinned to `2026-07-28` (pinning fails if the server can't speak it) and a default legacy client. MCP Inspector 2.11 CLI also lists and calls the tools.
-- **Sources (2026-10-18):** modelcontextprotocol.io/specification/versioning ("current protocol version is 2026-07-28") and the 2026-07-28 changelog; ts.sdk.modelcontextprotocol.io/v2 (protocol versions, tools, errors, stdio, testing); npm registry.
+- **Proof:** `test:mcp` spawns the real stdio server and connects a client pinned to `2026-07-28` and a default legacy client. `server/mcp-route.test.ts` (in `test:unit`) drives `createApp` over HTTP for initialize + `tools/list` + `list_presets`, 401/503/403 (including scheme/port mismatch), auth-before-parse, disconnect, and PIN-gate bypass.
+- **Sources (2026-10-18):** modelcontextprotocol.io/specification/versioning ("current protocol version is 2026-07-28") and the 2026-07-28 changelog; ts.sdk.modelcontextprotocol.io/v2 (protocol versions, tools, errors, stdio, testing, HTTP). Rechecked 2026-11-07 for `createMcpHandler`.
 
 ### T-12 Units: keep the original vocabulary
 - **Decision:** `size: { min, max, format: 'percent' | 'pixel', basis: 'canvas-width' | 'canvas-height' }`, `line: { width, format, basis: 'size' | 'canvas-width' | 'canvas-height' }`. `size` is the triangle's side length (circumradius = size / √3), matching the original. When a stroke is drawn, the size shrinks by `lineWidth/2 + 2 × miter overhang` so outlines fit, matching the original.
@@ -137,6 +142,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 - **Decision:** `@biomejs/biome` 2.5 (pinned exact, as Biome recommends). `npm run lint` = `biome ci .` and is part of `verify`; `npm run lint:fix` = `biome check --write .`. Style matches the existing code: 2 spaces, single quotes, semicolons, no trailing commas, line width 110 (the width with the least churn when measured against 80/100/120/140).
 - **Scope:** `src`, `shared`, `server`, `packages`, `scripts`, `.storybook`, root `*.ts`. Engine fixtures and goldens are excluded (frozen). Vendored shadcn `src/components/ui` is format-only.
 - **Legacy relaxations:** in `src/`, `useExhaustiveDependencies`, `useSemanticElements`, `useKeyWithClickEvents`, `noArrayIndexKey` are warnings, because fixing them changes React behavior in code the spike may retire. `noImplicitAnyLet` is off repo-wide (TS strict types evolving `let` already). New code should not add warnings.
+- **Schema:** `biome.json` `$schema` points at `./node_modules/@biomejs/biome/configuration_schema.json`, not a versioned biomejs.dev URL, so a Biome bump doesn't add a version-mismatch diagnostic.
 - **Blame:** the bulk format commit is listed in `.git-blame-ignore-revs` (`git config blame.ignoreRevsFile .git-blame-ignore-revs`).
 - **Alternatives:** ESLint 9 + typescript-eslint has full type-aware rules and the biggest plugin ecosystem; Oxlint is fastest but lint-only. Revisit if a type-aware rule becomes necessary.
 - **Sources (2026-10-17):** pkgpulse Biome vs ESLint vs Oxlint 2026; biomejs.dev comparison.
@@ -146,6 +152,11 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 - **Vitest 5 + Storybook 10.6:** Storybook 10.6's Vitest addon supports Vitest 5. Upgraded with `npx storybook@10.6.2 upgrade` (migrated `.storybook/main.ts` to `getAbsolutePath`). Fixing the story test run surfaced a real bug: the Vite dev proxy for `/sketches/assets` captured source imports of example images (`?import`); it now bypasses those.
 - **Verified:** `verify`, `build`, `build-storybook`, `test:stories` (87), server smoke.
 - **Revisit:** when Storybook/docgen support the TS 7 API, drop the TS 6 alias.
+
+### T-21 CI and branch flow
+- **Decision:** `.github/workflows/ci.yml` runs `npm ci` → `npm run verify` → `npm run build` (Node from `.nvmrc`, runner pinned to `ubuntu-24.04`) on every PR. `.github/workflows/branch-flow.yml` fails a PR unless it targets `dev`, or targets `main` from `dev`. Rulesets (`.github/rulesets/dev.json`, `main.json`) require both checks, block deletion and force pushes, and allow only merge commits into `main`. Dependabot opens weekly grouped minor/patch PRs into `dev`, which merge themselves when green (T-24). Process: [`shipping.md`](shipping.md).
+- **Why:** stacked PRs were closed when their base branch was deleted (#15 lost its work that way), and nothing stopped a red merge. `dev` → staging and `main` → production mirrors the Epic Stack flow the owner already uses.
+- **Hesitation:** rulesets need GitHub Pro or a public repo. **Parked (2026-10-18, owner):** the repo stays private on Free, so `.github/rulesets/` is kept for later but isn't applied. The checks run and show red but don't block. The free substitutes are in [`shipping.md`](shipping.md#on-github-free): `dev` as the default branch, merging only green PRs, and deploy-time gates.
 
 ---
 
@@ -182,6 +193,30 @@ Lean: inline SVG first, add Canvas 2D only if counts make it slow.
 
 Lean: store PNG + recipe revision + seed + engine version (plan D4); store scene JSON only for starred rolls.
 
+### T-22 Fly.io + Litestream → Tigris (80%)
+The store is synchronous better-sqlite3 on local disk and writes PNG bytes per roll, so it wants a real disk next to the process. Fly gives that (a volume) with the Epic Stack deploy shape the owner already knows. Cloudflare D1/Workers would need an async store and wasm resvg (2–3× slower, 10 ms CPU on the free plan). LiteFS is unsupported by Fly now and conflicts with auto-stop; Turso would also force an async store. Litestream streams WAL changes to Tigris and restores on an empty volume (`restore-if-db-not-exists`), verified in Docker with point-in-time restore. Plan: [`docs/plans/deployment.md`](plans/deployment.md).
+
+### T-23 PIN page gate (owner)
+One owner, no accounts yet. The owner asked for a 4-digit PIN on a full page instead of the Basic auth browser dialog (2026-10-26).
+
+`server/middleware/pin-gate.ts`:
+- uses `cookie-session` (Express team) for a signed 30-day cookie, and `express-rate-limit` for lockouts: 5 wrong per client per 15 min, 10 per hour and 30 per day across all clients;
+- compares the PIN through sha256 digests with `timingSafeEqual`;
+- refuses to start in production without `ACCESS_PIN` and `SESSION_SECRET`, so a deploy can't go out open.
+
+Accepted risk: a short PIN plus global caps lets an attacker lock the owner out until the PIN changes or the machine restarts (the counters are in memory). Replace this gate with real accounts when anyone besides the owner needs the browser UI. Remote MCP uses a separate Bearer secret (`MCP_BEARER_TOKEN`) on `/mcp`; OAuth 2.1 is PAT-82.
+
+### T-24 Dependabot automerge into dev (85%)
+Merging a green Dependabot PR by hand adds no information: the owner reads a changelog the tests already exercised. The risky part is a breaking bump, not a click. `.github/workflows/dependabot-automerge.yml` runs after `CI` completes (`workflow_run`, default-branch context, never checks out PR code) and calls `scripts/dependabot-automerge.sh`, which squash-merges only when all of these hold:
+- the PR is Dependabot's, targets `dev`, and every commit is a signed Dependabot commit (a human push, even "Update branch", opts that PR out);
+- only the root `package.json` / `package-lock.json` changed (GitHub Actions bumps edit the deploy path and `reference/` bumps are noise, so both stay manual);
+- `scripts/classify-lockfile-update.mjs` finds no breaking bump in the lockfile diff. It compares lockfiles, not Dependabot's `update-type`, because security updates and transitive bumps carry none. A 0.x minor (three, esbuild, `@types/three`) counts as breaking;
+- every check on the PR is `pass`, and the last staging deploy of `dev` is not red (a failed deploy stops the line until fixed forward).
+
+Why this is safe: blast radius is staging. `main` (production) only moves through a human release PR, the deploy re-runs `verify` + `build` on `dev` and smoke-checks `/healthz`, and a squash is one `git revert`. GitHub's native auto-merge and rulesets are unavailable on private Free repos, hence the workflow. A `GITHUB_TOKEN` merge doesn't trigger the push-based Deploy, so the script dispatches `deploy.yml` itself. Kill switch: repository variable `DEPENDABOT_AUTOMERGE=off`.
+- **Alternatives:** `dependabot/fetch-metadata` + label (third-party action, no `update-type` for security or transitive bumps, and a label step that shows as a skipped check on every human PR); a PAT merge (long-lived credential, and it would also start Deploy by itself, which we don't need); leaving it manual (the status quo, one click per PR).
+- **Hesitation:** `verify` has no browser E2E or stories, so a runtime-only UI regression from a minor bump can reach staging. Adding `test:e2e` to CI would close that; not done here.
+
 ---
 
 ## Watchlist
@@ -207,3 +242,7 @@ Lean: store PNG + recipe revision + seed + engine version (plan D4); store scene
 | 2026-10-17 | owner + agent | Owner accepted S-01–S-05 → T-16–T-20. Implemented T-17–T-20 (Node 24, Storybook 10.6, Vitest 5, TS 7 + TS 6 alias, Vitest-only tests, Biome). T-16 lands with storage. T-09 updated to Vitest 5. Added S-06 (Cloud Agent Node 24). |
 | 2026-10-18 | agent | Implemented T-16 (store slice): drizzle-orm 0.45.4, drizzle-kit 0.31.11, better-sqlite3 13.0.3. X-02 unchanged (no scene JSON stored yet). |
 | 2026-10-18 | agent | T-11 revised: MCP SDK v1 → v2 (`@modelcontextprotocol/server` 2.3.1) to target spec 2026-07-28; legacy clients still served. Added S-07 (contact sheet). `npm audit fix` applied (semver-compatible); dev-only leftovers on the watchlist. |
+| 2026-10-18 | agent | Added T-22 (Fly.io + Litestream 0.5.17 → Tigris; `busy_timeout = 5000` on the store) and T-23 (Basic auth gate, `basic-auth` 3). GitHub Free: one repo-level `FLY_API_TOKEN` (no environments), and the production deploy checks that `main` came from `dev`. |
+| 2026-10-26 | owner + agent | T-23 revised: the Basic auth dialog is replaced by a full-page PIN login (`cookie-session` 2.1, `express-rate-limit` 8.7); `basic-auth` removed. |
+| 2026-11-07 | agent | T-11 + T-23: hosted Streamable HTTP MCP at `POST /mcp` (PAT-80). Static Bearer; PIN gate does not apply to `/mcp`. |
+| 2026-11-07 | agent | T-11: stream MCP responses, exact origin match, auth before parse, `handler.close()` on shutdown (#57 spec review). |

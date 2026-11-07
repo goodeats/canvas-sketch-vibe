@@ -31,7 +31,7 @@ npm run verify   # check:structure → lint → typecheck → test:unit → test
 | Server routes (`server/`) | `npm run dev:server`, then `curl` the endpoint and show the JSON |
 | Recipe engine (`packages/triangle-core/`) | `npm run test:core` (CLI E2E + fixture sweep + golden SVGs in `test/__goldens__/`). Then **render a PNG and look at it**: `npm run triangle -- roll packages/triangle-core/fixtures/recipes/v1/<name>.json -n 3 -o rolls` and open the PNGs. A golden changed? Follow the `versioning` skill: regenerate with `npx vitest run -u` in the package only for a deliberate engine bump or a named bug fix |
 | Recipe store (`packages/triangle-core/src/store/`) | `npm run test:core` (store E2E incl. schema-vs-migration drift). Then try it on a scratch DB: `npm run triangle -- --db /tmp/t.sqlite roll <fixture> --save -n 2 -f none` and `rolls` |
-| MCP server (`packages/triangle-mcp/`) | `npm run test:mcp` (spawns the real stdio server; a client pinned to protocol `2026-07-28` plus a legacy-handshake client). For a third-party check: `ART_DB_PATH=/tmp/t.sqlite npx @modelcontextprotocol/inspector --cli node_modules/.bin/tsx packages/triangle-mcp/src/server.ts --method tools/list` |
+| MCP server (`packages/triangle-mcp/`) | `npm run test:mcp` (spawns the real stdio server; a client pinned to protocol `2026-07-28` plus a legacy-handshake client). Hosted Streamable HTTP: `npm run test:unit` (`server/mcp-route.test.ts` through `createApp`: initialize, auth-before-parse, exact Origin, disconnect). For a third-party check: `ART_DB_PATH=/tmp/t.sqlite npx @modelcontextprotocol/inspector --cli node_modules/.bin/tsx packages/triangle-mcp/src/server.ts --method tools/list` |
 | Versioned anything | `versioning` skill checklist |
 | Guides (`docs/guides/`) | `npm run test:core` (guides test), run the article's commands against a scratch DB, and look at the images (`write-guide` skill) |
 | Docs/skills only | Links and paths resolve (`ls` them); no code check needed |
@@ -60,6 +60,9 @@ Record new checks in the table below.
 
 | Rule | Enforced by |
 | ---- | ----------- |
+| `verify` + `build` pass before merge | CI (`.github/workflows/ci.yml`) shows red; the owner merges only green PRs. `.github/rulesets/` would block merges but is parked on GitHub Free (`docs/shipping.md`) |
+| Dependabot PRs merge only when green, non-breaking, root-lockfile-only | `scripts/dependabot-automerge.sh` + `scripts/classify-lockfile-update.mjs` (unit-tested), run by `.github/workflows/dependabot-automerge.yml` |
+| PRs target `dev`; `main` only from `dev` | `branch flow` check (`.github/workflows/branch-flow.yml`) |
 | Kebab-case filenames in `src/`, `shared/`, `server/`, `packages/` | `check:structure` |
 | `shared/`, `server/`, `packages/` stay headless (no `three`/React/client aliases) | `check:structure` |
 | Tests use Vitest, never `node:test` (one runner repo-wide) | `check:structure` |
