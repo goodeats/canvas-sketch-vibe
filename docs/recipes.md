@@ -1,6 +1,6 @@
 # Making art with recipes
 
-A **recipe** is JSON that describes a triangle piece: the canvas plus one layer of design rules with ranges. Every **roll** re-randomizes positions, sizes, colors, and rotations inside those ranges. A roll's **seed** reproduces it exactly (same engine version, or a certified engine pair). Keep the rolls you like by saving and starring them.
+A **recipe** is JSON that describes a triangle piece: the canvas plus one layer of design rules with ranges. Every **roll** re-randomizes positions, sizes, colors, and rotations inside those ranges. A roll's **seed** reproduces it exactly with the same pinned engine. Keep the rolls you like by saving and starring them.
 
 New here? Follow the walkthrough first: [Your first MVP image](guides/first-mvp-image/README.md). Plan and reasoning: [`plans/headless-recipe-engine.md`](plans/headless-recipe-engine.md).
 
@@ -22,7 +22,7 @@ The repo ships `.cursor/mcp.json`, so the **triangle** server appears under Cust
 - "Save that recipe as `navy-pink` and save 6 rolls." → "Star the second and fifth."
 - "Show my starred rolls." / "Give me roll `<id>` at 3000px."
 
-Tools: `list_presets`, `validate_recipe`, `roll`, `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`. Previews come back as images in chat (512px by default). Saved rolls are stored at full canvas size.
+Tools: `list_presets`, `validate_recipe`, `roll`, `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`, `upgrade_recipe`, `upgrade_roll`. Previews come back as images in chat (512px by default). Saved rolls are stored at full canvas size. Resize uses the roll's pinned engine; omit width if that engine is not retained.
 
 Other MCP clients: run `npm run mcp` (stdio). It speaks MCP protocol `2026-07-28` and still serves clients on the older `initialize` handshake. Set `ART_DB_PATH` to choose the database file.
 
@@ -59,7 +59,9 @@ npm run triangle -- save my-piece.json                    # new revision only if
 npm run triangle -- roll my-piece --save -n 6 -f none     # roll a stored recipe, keep the rolls
 npm run triangle -- rolls my-piece                        # list (JSON lines)
 npm run triangle -- star <rollId>
-npm run triangle -- export-roll <rollId> -w 4000 -o out   # print size; requires this engine or a certified pair
+npm run triangle -- export-roll <rollId> -w 4000 -o out   # print size; re-renders with the roll's pinned engine
+npm run triangle -- upgrade my-piece --to 1.1.0           # new revision at that engine; original unchanged
+npm run triangle -- upgrade-roll <rollId> --to 1.1.0      # new roll at that engine; original unchanged
 npm run triangle -- export my-piece -r 1                  # recipe JSON exactly as saved
 ```
 

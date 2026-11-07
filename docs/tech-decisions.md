@@ -54,8 +54,8 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | S-06 | Cloud agent Node 24 | Make Cloud Agent VMs run Node 24 by default | 55% | Owner call; environment change |
 | S-07 | Contact sheet | `/lab` route in the existing app first; MCP App later | 60% | Owner call; next UI slice |
 | X-01 | Live preview in `/lab` | Inline SVG vs Canvas 2D vs Three.js | 45% | Building `/lab` |
-| T-28 | Resize after engine bumps | **Interim:** certified from→current pairs with frozen scene/SVG goldens; no semver inference. Unverified pairs keep the stored PNG. | 88% | Exact engine-version pinning with retained historical engines (PAT-83 follow-up) |
-| X-02 | Store scenes? | Store scene JSON per roll vs frozen generators, for **incompatible** (major) pairs only | 45% | First major bump that cannot be certified |
+| T-28 | Resize after engine bumps | **Superseded by T-29.** Interim certified from→current pairs (PR #70). | 88% | — |
+| T-29 | Engine pinning (was X-02) | Exact engine SemVer on each revision and roll; retained implementations + dispatcher; missing version errors; opt-in upgrade. Scene JSON is not stored. | 90% | First engine that cannot ship in-tree |
 | T-22 | Hosting | Fly.io (staging + prod apps, 1 machine + `/data` volume each), Litestream 0.5 → Tigris for the SQLite file | 80% | Need more than one writer machine, or Litestream stops being maintained |
 | T-23 | Hosted access | GitHub OAuth restricted to `ALLOWED_GITHUB_USER_ID`, Epic-style `users`/`connections`/`sessions` in `art.sqlite`, signed httpOnly session cookie; `/healthz` open; `/mcp` Bearer (`MCP_BEARER_TOKEN`) | 88% | Anyone besides the owner needs an account, or remote MCP needs OAuth (PAT-82) |
 | T-24 | Dependency updates | Dependabot PRs into `dev` merge themselves when CI is green and no package takes a breaking bump (`dependabot-automerge.yml`); `main` stays a human release | 85% | A merged update breaks staging twice, or the repo gets Pro (switch to native auto-merge + rulesets) |
@@ -188,24 +188,15 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 
 Lean: inline SVG first, add Canvas 2D only if counts make it slow.
 
-### T-28 Certified engine pairs for resize (88%) — interim
-**Interim gate**, not PAT-83 done. Resize (`export-roll --width`, MCP `get_roll_image` width) re-generates from revision + seed only when `roll.engineVersion === ENGINE_VERSION` or the pair is listed in `CERTIFIED_ENGINE_PAIRS`. A pair is listed only with frozen scene JSON + SVG goldens under `fixtures/engine-compat/<from>/` that stay byte-identical under the current engine (artwork fields; `engineVersion` on the scene is the producing engine's stamp). Same-major semver is not a gate. Unverified pairs throw a clear error (MCP `isError: true` with rollId, both versions, requested width, recovery hint); omitted width still returns the stored PNG. PAT-83 Slice A / PAT-100.
+### T-28 Certified engine pairs for resize (88%) — superseded by T-29
+Interim gate on PR #70 (PAT-83 Slice A): resize was allowed only for an exact engine match or an explicit certified pair with frozen scene/SVG goldens. Replaced by exact pinning (T-29). Do not revive `CERTIFIED_ENGINE_PAIRS` as a substitute for a missing implementation.
 
-Pat's requirement for PAT-83 is **exact engine-version pinning with retained historical engines** so an old roll always dispatches to the engine that made it. Certified pairs are a stopgap for proven-identical minor bumps until that follow-up lands. Do not close PAT-83 on this PR.
+### T-29 Exact engine pinning with retained implementations (90%) (was X-02)
+**Decision:** Persist an exact engine SemVer on every saved revision and roll. Keep each released engine as a frozen file under `src/engines/` and dispatch `generate(recipe, seed, engineVersion)` to that file. A missing pin throws `MissingEngineError` (resize: roll id, both versions, width, omit-width hint; MCP `isError: true`). Opt-in `upgrade` / `upgrade-roll` (MCP `upgrade_recipe` / `upgrade_roll`) create a new revision/roll at the target pin; originals are never rewritten. `schemaVersion` stays separate. Scene JSON is not stored; historical scene/SVG goldens prove the retained implementation still runs.
 
-**Why now:** minor bumps add capability without changing existing recipe+seed output. Exact string equality would silently kill print-size export of every starred roll. Inferring from semver would allow an unverified 1.0.1-style pair.
+**Why:** Pat's PAT-83 lock: old rolls must re-render after engine bumps using the engine that made them. Certified pairs (T-28) were permission to substitute a newer engine when output was proven identical — that is not allowed in the dispatcher. Per-major `generate@1` is too coarse (`1.0.0` vs `1.1.0`). Storing scene JSON (~1 MB / 10k items) can supplement later but does not replace exact-version dispatch.
 
-**Alternatives (the actual PAT-83 destination):** retain frozen `generate@1` (and later majors) and pin each roll to that engine; or store scene JSON (X-02). Both are follow-up work.
-
-**Revisit when:** exact engine-version pinning with retained historical engines ships.
-
-### X-02 Store scene JSON per roll? (45%)
-| Option | For | Against |
-| ------ | --- | ------- |
-| Store scene JSON | Exact record, survives **incompatible** engine changes | ~1 MB per 10k items |
-| Frozen per-major generators | Tiny rows | More code to keep `generate@1` dispatching |
-
-Compatible minors (T-28) regenerate from recipe + seed. Scene storage / frozen generators remain the path for pairs that cannot be certified. Lean still: store PNG + revision + seed + engine version; do not store scene JSON yet.
+**Revisit when:** an engine cannot ship in-tree (size, license, or a version we must drop). Then consider storing scene JSON for those pins only.
 
 ### T-22 Fly.io + Litestream → Tigris (80%)
 The store is synchronous better-sqlite3 on local disk and writes PNG bytes per roll, so it wants a real disk next to the process. Fly gives that (a volume) with the Epic Stack deploy shape the owner already knows. Cloudflare D1/Workers would need an async store and wasm resvg (2–3× slower, 10 ms CPU on the free plan). LiteFS is unsupported by Fly now and conflicts with auto-stop; Turso would also force an async store. Litestream streams WAL changes to Tigris and restores on an empty volume (`restore-if-db-not-exists`), verified in Docker with point-in-time restore. Plan: [`docs/plans/deployment.md`](plans/deployment.md).
@@ -281,3 +272,4 @@ Why this is safe: blast radius is staging. `main` (production) only moves throug
 | 2026-11-07 | owner + agent | T-25 (PAT-106): React Router v7 framework mode, explicit `app/routes.ts`, Express host. |
 | 2026-11-07 | agent | T-26 (PAT-107): UI pages as route modules with loaders/actions, pathless `_app`/`_auth`, real HTTP 404s. `ClientOnly` removed. |
 | 2026-11-07 | agent | T-28 (PAT-83 Slice A, **interim**): certified engine pairs for resize until exact engine pinning with retained historical engines. X-02 narrowed to incompatible/major pairs only. Engine 1.1.0 (PAT-100 `match-stroke`). T-27 is Sentry on #66. |
+| 2026-11-07 | agent | T-29 (PAT-83, was X-02): exact engine SemVer pinning, retained implementations, dispatcher, missing-version errors, opt-in upgrade. T-28 superseded. |

@@ -1,0 +1,3767 @@
+{
+  "engineVersion": "1.0.0",
+  "cases": [
+    {
+      "id": "fill-none",
+      "seed": "golden",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "fill-none",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 24,
+                "max": 24,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "none"
+              },
+              "stroke": {
+                "basis": "defined",
+                "color": "#ffffff"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "defined",
+                "value": 0
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "golden",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": null,
+            "stroke": "#ffffff",
+            "lineWidth": 2
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": null,
+            "stroke": "#ffffff",
+            "lineWidth": 2
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": null,
+            "stroke": "#ffffff",
+            "lineWidth": 2
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": null,
+            "stroke": "#ffffff",
+            "lineWidth": 2
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"0,-11.95 10.35,5.97 -10.35,5.97\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2\"/>\n<polygon points=\"200,-11.95 210.35,5.97 189.65,5.97\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2\"/>\n<polygon points=\"0,188.05 10.35,205.97 -10.35,205.97\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2\"/>\n<polygon points=\"200,188.05 210.35,205.97 189.65,205.97\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "fill-defined",
+      "seed": "golden",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "fill-defined",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 24,
+                "max": 24,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "defined",
+                "color": "#ff3b5c"
+              },
+              "stroke": {
+                "basis": "none"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "defined",
+                "value": 0
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "golden",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"0,-13.86 12,6.93 -12,6.93\" fill=\"#ff3b5c\"/>\n<polygon points=\"200,-13.86 212,6.93 188,6.93\" fill=\"#ff3b5c\"/>\n<polygon points=\"0,186.14 12,206.93 -12,206.93\" fill=\"#ff3b5c\"/>\n<polygon points=\"200,186.14 212,206.93 188,206.93\" fill=\"#ff3b5c\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "fill-random",
+      "seed": "golden",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "fill-random",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 24,
+                "max": 24,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "random"
+              },
+              "stroke": {
+                "basis": "none"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "defined",
+                "value": 0
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "golden",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#1051fa",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#62fa0c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#0ee1e8",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#16b8a2",
+            "stroke": null,
+            "lineWidth": 0
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"0,-13.86 12,6.93 -12,6.93\" fill=\"#1051fa\"/>\n<polygon points=\"200,-13.86 212,6.93 188,6.93\" fill=\"#62fa0c\"/>\n<polygon points=\"0,186.14 12,206.93 -12,206.93\" fill=\"#0ee1e8\"/>\n<polygon points=\"200,186.14 212,206.93 188,206.93\" fill=\"#16b8a2\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "fill-random",
+      "seed": "alt",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "fill-random",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 24,
+                "max": 24,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "random"
+              },
+              "stroke": {
+                "basis": "none"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "defined",
+                "value": 0
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "alt",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#e3f634",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#9aa967",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#da323f",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#b292d8",
+            "stroke": null,
+            "lineWidth": 0
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"0,-13.86 12,6.93 -12,6.93\" fill=\"#e3f634\"/>\n<polygon points=\"200,-13.86 212,6.93 188,6.93\" fill=\"#9aa967\"/>\n<polygon points=\"0,186.14 12,206.93 -12,206.93\" fill=\"#da323f\"/>\n<polygon points=\"200,186.14 212,206.93 188,206.93\" fill=\"#b292d8\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "fill-palette-selected",
+      "seed": "golden",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "fill-palette-selected",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 24,
+                "max": 24,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "palette-selected"
+              },
+              "stroke": {
+                "basis": "none"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "defined",
+                "value": 0
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "golden",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"0,-13.86 12,6.93 -12,6.93\" fill=\"#ff3b5c\"/>\n<polygon points=\"200,-13.86 212,6.93 188,6.93\" fill=\"#ff3b5c\"/>\n<polygon points=\"0,186.14 12,206.93 -12,206.93\" fill=\"#ff3b5c\"/>\n<polygon points=\"200,186.14 212,206.93 188,206.93\" fill=\"#ff3b5c\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "fill-palette-random",
+      "seed": "golden",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "fill-palette-random",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 24,
+                "max": 24,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "palette-random"
+              },
+              "stroke": {
+                "basis": "none"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "defined",
+                "value": 0
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "golden",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ffd166",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"0,-13.86 12,6.93 -12,6.93\" fill=\"#ff3b5c\"/>\n<polygon points=\"200,-13.86 212,6.93 188,6.93\" fill=\"#ffd166\"/>\n<polygon points=\"0,186.14 12,206.93 -12,206.93\" fill=\"#ff3b5c\"/>\n<polygon points=\"200,186.14 212,206.93 188,206.93\" fill=\"#ff3b5c\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "fill-palette-random",
+      "seed": "alt",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "fill-palette-random",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 24,
+                "max": 24,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "palette-random"
+              },
+              "stroke": {
+                "basis": "none"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "defined",
+                "value": 0
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "alt",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#06d6a0",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ffd166",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#06d6a0",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#06d6a0",
+            "stroke": null,
+            "lineWidth": 0
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"0,-13.86 12,6.93 -12,6.93\" fill=\"#06d6a0\"/>\n<polygon points=\"200,-13.86 212,6.93 188,6.93\" fill=\"#ffd166\"/>\n<polygon points=\"0,186.14 12,206.93 -12,206.93\" fill=\"#06d6a0\"/>\n<polygon points=\"200,186.14 212,206.93 188,206.93\" fill=\"#06d6a0\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "fill-palette-loop",
+      "seed": "golden",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "fill-palette-loop",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 24,
+                "max": 24,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "palette-loop"
+              },
+              "stroke": {
+                "basis": "none"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "defined",
+                "value": 0
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "golden",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ffd166",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#06d6a0",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"0,-13.86 12,6.93 -12,6.93\" fill=\"#ff3b5c\"/>\n<polygon points=\"200,-13.86 212,6.93 188,6.93\" fill=\"#ffd166\"/>\n<polygon points=\"0,186.14 12,206.93 -12,206.93\" fill=\"#06d6a0\"/>\n<polygon points=\"200,186.14 212,206.93 188,206.93\" fill=\"#ff3b5c\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "fill-palette-loop-reverse",
+      "seed": "golden",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "fill-palette-loop-reverse",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 24,
+                "max": 24,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "palette-loop-reverse"
+              },
+              "stroke": {
+                "basis": "none"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "defined",
+                "value": 0
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "golden",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#06d6a0",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ffd166",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#06d6a0",
+            "stroke": null,
+            "lineWidth": 0
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"0,-13.86 12,6.93 -12,6.93\" fill=\"#06d6a0\"/>\n<polygon points=\"200,-13.86 212,6.93 188,6.93\" fill=\"#ffd166\"/>\n<polygon points=\"0,186.14 12,206.93 -12,206.93\" fill=\"#ff3b5c\"/>\n<polygon points=\"200,186.14 212,206.93 188,206.93\" fill=\"#06d6a0\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "stroke-defined",
+      "seed": "golden",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "stroke-defined",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 24,
+                "max": 24,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "defined",
+                "color": "#ff3b5c"
+              },
+              "stroke": {
+                "basis": "defined",
+                "color": "#ffffff"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "defined",
+                "value": 0
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "golden",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#ffffff",
+            "lineWidth": 2
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#ffffff",
+            "lineWidth": 2
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#ffffff",
+            "lineWidth": 2
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#ffffff",
+            "lineWidth": 2
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"0,-11.95 10.35,5.97 -10.35,5.97\" fill=\"#ff3b5c\" stroke=\"#ffffff\" stroke-width=\"2\"/>\n<polygon points=\"200,-11.95 210.35,5.97 189.65,5.97\" fill=\"#ff3b5c\" stroke=\"#ffffff\" stroke-width=\"2\"/>\n<polygon points=\"0,188.05 10.35,205.97 -10.35,205.97\" fill=\"#ff3b5c\" stroke=\"#ffffff\" stroke-width=\"2\"/>\n<polygon points=\"200,188.05 210.35,205.97 189.65,205.97\" fill=\"#ff3b5c\" stroke=\"#ffffff\" stroke-width=\"2\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "stroke-random",
+      "seed": "golden",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "stroke-random",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 24,
+                "max": 24,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "defined",
+                "color": "#ff3b5c"
+              },
+              "stroke": {
+                "basis": "random"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "defined",
+                "value": 0
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "golden",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#29f8bf",
+            "lineWidth": 2
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#e97a7c",
+            "lineWidth": 2
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#fa9cc9",
+            "lineWidth": 2
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#48e653",
+            "lineWidth": 2
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"0,-11.95 10.35,5.97 -10.35,5.97\" fill=\"#ff3b5c\" stroke=\"#29f8bf\" stroke-width=\"2\"/>\n<polygon points=\"200,-11.95 210.35,5.97 189.65,5.97\" fill=\"#ff3b5c\" stroke=\"#e97a7c\" stroke-width=\"2\"/>\n<polygon points=\"0,188.05 10.35,205.97 -10.35,205.97\" fill=\"#ff3b5c\" stroke=\"#fa9cc9\" stroke-width=\"2\"/>\n<polygon points=\"200,188.05 210.35,205.97 189.65,205.97\" fill=\"#ff3b5c\" stroke=\"#48e653\" stroke-width=\"2\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "stroke-random",
+      "seed": "alt",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "stroke-random",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 24,
+                "max": 24,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "defined",
+                "color": "#ff3b5c"
+              },
+              "stroke": {
+                "basis": "random"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "defined",
+                "value": 0
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "alt",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#2713ed",
+            "lineWidth": 2
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#fb9c5e",
+            "lineWidth": 2
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#39fe7e",
+            "lineWidth": 2
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#216332",
+            "lineWidth": 2
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"0,-11.95 10.35,5.97 -10.35,5.97\" fill=\"#ff3b5c\" stroke=\"#2713ed\" stroke-width=\"2\"/>\n<polygon points=\"200,-11.95 210.35,5.97 189.65,5.97\" fill=\"#ff3b5c\" stroke=\"#fb9c5e\" stroke-width=\"2\"/>\n<polygon points=\"0,188.05 10.35,205.97 -10.35,205.97\" fill=\"#ff3b5c\" stroke=\"#39fe7e\" stroke-width=\"2\"/>\n<polygon points=\"200,188.05 210.35,205.97 189.65,205.97\" fill=\"#ff3b5c\" stroke=\"#216332\" stroke-width=\"2\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "stroke-palette-selected",
+      "seed": "golden",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "stroke-palette-selected",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 24,
+                "max": 24,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "defined",
+                "color": "#ff3b5c"
+              },
+              "stroke": {
+                "basis": "palette-selected"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "defined",
+                "value": 0
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "golden",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#ff3b5c",
+            "lineWidth": 2
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#ff3b5c",
+            "lineWidth": 2
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#ff3b5c",
+            "lineWidth": 2
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#ff3b5c",
+            "lineWidth": 2
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"0,-11.95 10.35,5.97 -10.35,5.97\" fill=\"#ff3b5c\" stroke=\"#ff3b5c\" stroke-width=\"2\"/>\n<polygon points=\"200,-11.95 210.35,5.97 189.65,5.97\" fill=\"#ff3b5c\" stroke=\"#ff3b5c\" stroke-width=\"2\"/>\n<polygon points=\"0,188.05 10.35,205.97 -10.35,205.97\" fill=\"#ff3b5c\" stroke=\"#ff3b5c\" stroke-width=\"2\"/>\n<polygon points=\"200,188.05 210.35,205.97 189.65,205.97\" fill=\"#ff3b5c\" stroke=\"#ff3b5c\" stroke-width=\"2\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "stroke-palette-random",
+      "seed": "golden",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "stroke-palette-random",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 24,
+                "max": 24,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "defined",
+                "color": "#ff3b5c"
+              },
+              "stroke": {
+                "basis": "palette-random"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "defined",
+                "value": 0
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "golden",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#ff3b5c",
+            "lineWidth": 2
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#06d6a0",
+            "lineWidth": 2
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#06d6a0",
+            "lineWidth": 2
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#ff3b5c",
+            "lineWidth": 2
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"0,-11.95 10.35,5.97 -10.35,5.97\" fill=\"#ff3b5c\" stroke=\"#ff3b5c\" stroke-width=\"2\"/>\n<polygon points=\"200,-11.95 210.35,5.97 189.65,5.97\" fill=\"#ff3b5c\" stroke=\"#06d6a0\" stroke-width=\"2\"/>\n<polygon points=\"0,188.05 10.35,205.97 -10.35,205.97\" fill=\"#ff3b5c\" stroke=\"#06d6a0\" stroke-width=\"2\"/>\n<polygon points=\"200,188.05 210.35,205.97 189.65,205.97\" fill=\"#ff3b5c\" stroke=\"#ff3b5c\" stroke-width=\"2\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "stroke-palette-random",
+      "seed": "alt",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "stroke-palette-random",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 24,
+                "max": 24,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "defined",
+                "color": "#ff3b5c"
+              },
+              "stroke": {
+                "basis": "palette-random"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "defined",
+                "value": 0
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "alt",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#ff3b5c",
+            "lineWidth": 2
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#06d6a0",
+            "lineWidth": 2
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#ff3b5c",
+            "lineWidth": 2
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#ff3b5c",
+            "lineWidth": 2
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"0,-11.95 10.35,5.97 -10.35,5.97\" fill=\"#ff3b5c\" stroke=\"#ff3b5c\" stroke-width=\"2\"/>\n<polygon points=\"200,-11.95 210.35,5.97 189.65,5.97\" fill=\"#ff3b5c\" stroke=\"#06d6a0\" stroke-width=\"2\"/>\n<polygon points=\"0,188.05 10.35,205.97 -10.35,205.97\" fill=\"#ff3b5c\" stroke=\"#ff3b5c\" stroke-width=\"2\"/>\n<polygon points=\"200,188.05 210.35,205.97 189.65,205.97\" fill=\"#ff3b5c\" stroke=\"#ff3b5c\" stroke-width=\"2\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "stroke-palette-loop",
+      "seed": "golden",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "stroke-palette-loop",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 24,
+                "max": 24,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "defined",
+                "color": "#ff3b5c"
+              },
+              "stroke": {
+                "basis": "palette-loop"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "defined",
+                "value": 0
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "golden",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#ff3b5c",
+            "lineWidth": 2
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#ffd166",
+            "lineWidth": 2
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#06d6a0",
+            "lineWidth": 2
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#ff3b5c",
+            "lineWidth": 2
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"0,-11.95 10.35,5.97 -10.35,5.97\" fill=\"#ff3b5c\" stroke=\"#ff3b5c\" stroke-width=\"2\"/>\n<polygon points=\"200,-11.95 210.35,5.97 189.65,5.97\" fill=\"#ff3b5c\" stroke=\"#ffd166\" stroke-width=\"2\"/>\n<polygon points=\"0,188.05 10.35,205.97 -10.35,205.97\" fill=\"#ff3b5c\" stroke=\"#06d6a0\" stroke-width=\"2\"/>\n<polygon points=\"200,188.05 210.35,205.97 189.65,205.97\" fill=\"#ff3b5c\" stroke=\"#ff3b5c\" stroke-width=\"2\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "stroke-palette-loop-reverse",
+      "seed": "golden",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "stroke-palette-loop-reverse",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 24,
+                "max": 24,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "defined",
+                "color": "#ff3b5c"
+              },
+              "stroke": {
+                "basis": "palette-loop-reverse"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "defined",
+                "value": 0
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "golden",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#06d6a0",
+            "lineWidth": 2
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#ffd166",
+            "lineWidth": 2
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#ff3b5c",
+            "lineWidth": 2
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 20.690598923241495,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": "#06d6a0",
+            "lineWidth": 2
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"0,-11.95 10.35,5.97 -10.35,5.97\" fill=\"#ff3b5c\" stroke=\"#06d6a0\" stroke-width=\"2\"/>\n<polygon points=\"200,-11.95 210.35,5.97 189.65,5.97\" fill=\"#ff3b5c\" stroke=\"#ffd166\" stroke-width=\"2\"/>\n<polygon points=\"0,188.05 10.35,205.97 -10.35,205.97\" fill=\"#ff3b5c\" stroke=\"#ff3b5c\" stroke-width=\"2\"/>\n<polygon points=\"200,188.05 210.35,205.97 189.65,205.97\" fill=\"#ff3b5c\" stroke=\"#06d6a0\" stroke-width=\"2\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "rotate-defined-0",
+      "seed": "golden",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "rotate-defined-0",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 24,
+                "max": 24,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "defined",
+                "color": "#ff3b5c"
+              },
+              "stroke": {
+                "basis": "none"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "defined",
+                "value": 45
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "golden",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 24,
+            "rotation": 45,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 24,
+            "rotation": 45,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 24,
+            "rotation": 45,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 24,
+            "rotation": 45,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"9.8,-9.8 3.59,13.38 -13.38,-3.59\" fill=\"#ff3b5c\"/>\n<polygon points=\"209.8,-9.8 203.59,13.38 186.62,-3.59\" fill=\"#ff3b5c\"/>\n<polygon points=\"9.8,190.2 3.59,213.38 -13.38,196.41\" fill=\"#ff3b5c\"/>\n<polygon points=\"209.8,190.2 203.59,213.38 186.62,196.41\" fill=\"#ff3b5c\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "rotate-defined-1",
+      "seed": "golden",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "rotate-defined-1",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 24,
+                "max": 24,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "defined",
+                "color": "#ff3b5c"
+              },
+              "stroke": {
+                "basis": "none"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "defined",
+                "value": "NW"
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "golden",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 24,
+            "rotation": 315,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 24,
+            "rotation": 315,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 24,
+            "rotation": 315,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 24,
+            "rotation": 315,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"-9.8,-9.8 13.38,-3.59 -3.59,13.38\" fill=\"#ff3b5c\"/>\n<polygon points=\"190.2,-9.8 213.38,-3.59 196.41,13.38\" fill=\"#ff3b5c\"/>\n<polygon points=\"-9.8,190.2 13.38,196.41 -3.59,213.38\" fill=\"#ff3b5c\"/>\n<polygon points=\"190.2,190.2 213.38,196.41 196.41,213.38\" fill=\"#ff3b5c\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "rotate-random-2",
+      "seed": "golden",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "rotate-random-2",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 24,
+                "max": 24,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "defined",
+                "color": "#ff3b5c"
+              },
+              "stroke": {
+                "basis": "none"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "random",
+                "min": 10,
+                "max": 80
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "golden",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 24,
+            "rotation": 67.11439649777745,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 24,
+            "rotation": 26.213370408953043,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 24,
+            "rotation": 69.55044022428012,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 24,
+            "rotation": 32.27658181144704,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"12.77,-5.39 -1.72,13.75 -11.05,-8.36\" fill=\"#ff3b5c\"/>\n<polygon points=\"206.12,-12.43 207.71,11.52 186.17,0.92\" fill=\"#ff3b5c\"/>\n<polygon points=\"12.98,195.16 -2.3,213.66 -10.68,191.18\" fill=\"#ff3b5c\"/>\n<polygon points=\"207.4,188.28 206.45,212.27 186.15,199.45\" fill=\"#ff3b5c\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "rotate-random-2",
+      "seed": "alt",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "rotate-random-2",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 24,
+                "max": 24,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "defined",
+                "color": "#ff3b5c"
+              },
+              "stroke": {
+                "basis": "none"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "random",
+                "min": 10,
+                "max": 80
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "alt",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 24,
+            "rotation": 59.705022242533104,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 24,
+            "rotation": 43.53454429086597,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 24,
+            "rotation": 62.089645412950176,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 24,
+            "rotation": 10.571214105176404,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"11.96,-6.99 0.07,13.86 -12.04,-6.87\" fill=\"#ff3b5c\"/>\n<polygon points=\"209.54,-10.05 203.93,13.29 186.53,-3.24\" fill=\"#ff3b5c\"/>\n<polygon points=\"12.24,193.51 -0.51,213.85 -11.74,192.64\" fill=\"#ff3b5c\"/>\n<polygon points=\"202.54,186.38 210.53,209.01 186.93,204.61\" fill=\"#ff3b5c\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "rotate-values-random-3",
+      "seed": "golden",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "rotate-values-random-3",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 24,
+                "max": 24,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "defined",
+                "color": "#ff3b5c"
+              },
+              "stroke": {
+                "basis": "none"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "values-random",
+                "values": [
+                  0,
+                  90,
+                  "E"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "golden",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 24,
+            "rotation": 90,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 24,
+            "rotation": 90,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"13.86,0 -6.93,12 -6.93,-12\" fill=\"#ff3b5c\"/>\n<polygon points=\"200,-13.86 212,6.93 188,6.93\" fill=\"#ff3b5c\"/>\n<polygon points=\"13.86,200 -6.93,212 -6.93,188\" fill=\"#ff3b5c\"/>\n<polygon points=\"200,186.14 212,206.93 188,206.93\" fill=\"#ff3b5c\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "rotate-values-random-3",
+      "seed": "alt",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "rotate-values-random-3",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 24,
+                "max": 24,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "defined",
+                "color": "#ff3b5c"
+              },
+              "stroke": {
+                "basis": "none"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "values-random",
+                "values": [
+                  0,
+                  90,
+                  "E"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "alt",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 24,
+            "rotation": 90,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 24,
+            "rotation": 90,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 24,
+            "rotation": 90,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"13.86,0 -6.93,12 -6.93,-12\" fill=\"#ff3b5c\"/>\n<polygon points=\"213.86,0 193.07,12 193.07,-12\" fill=\"#ff3b5c\"/>\n<polygon points=\"13.86,200 -6.93,212 -6.93,188\" fill=\"#ff3b5c\"/>\n<polygon points=\"200,186.14 212,206.93 188,206.93\" fill=\"#ff3b5c\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "rotate-values-loop-4",
+      "seed": "golden",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "rotate-values-loop-4",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 24,
+                "max": 24,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "defined",
+                "color": "#ff3b5c"
+              },
+              "stroke": {
+                "basis": "none"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "values-loop",
+                "values": [
+                  "N",
+                  "E",
+                  "S",
+                  "W"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "golden",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 24,
+            "rotation": 90,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 24,
+            "rotation": 180,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 24,
+            "rotation": 270,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"0,-13.86 12,6.93 -12,6.93\" fill=\"#ff3b5c\"/>\n<polygon points=\"213.86,0 193.07,12 193.07,-12\" fill=\"#ff3b5c\"/>\n<polygon points=\"0,213.86 -12,193.07 12,193.07\" fill=\"#ff3b5c\"/>\n<polygon points=\"186.14,200 206.93,188 206.93,212\" fill=\"#ff3b5c\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "rotate-values-loop-reverse-5",
+      "seed": "golden",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "rotate-values-loop-reverse-5",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 24,
+                "max": 24,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "defined",
+                "color": "#ff3b5c"
+              },
+              "stroke": {
+                "basis": "none"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "values-loop-reverse",
+                "values": [
+                  "N",
+                  "E",
+                  "S",
+                  "W"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "golden",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 24,
+            "rotation": 270,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 24,
+            "rotation": 180,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 24,
+            "rotation": 90,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"-13.86,0 6.93,-12 6.93,12\" fill=\"#ff3b5c\"/>\n<polygon points=\"200,13.86 188,-6.93 212,-6.93\" fill=\"#ff3b5c\"/>\n<polygon points=\"13.86,200 -6.93,212 -6.93,188\" fill=\"#ff3b5c\"/>\n<polygon points=\"200,186.14 212,206.93 188,206.93\" fill=\"#ff3b5c\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "size-percent-canvas-width",
+      "seed": "golden",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "size-percent-canvas-width",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 8,
+                "max": 12,
+                "format": "percent",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "defined",
+                "color": "#ff3b5c"
+              },
+              "stroke": {
+                "basis": "none"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "defined",
+                "value": 0
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "golden",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 19.61402829168737,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 19.897319054950152,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 20.25821044605437,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 16.34318436943576,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"0,-11.32 9.81,5.66 -9.81,5.66\" fill=\"#ff3b5c\"/>\n<polygon points=\"200,-11.49 209.95,5.74 190.05,5.74\" fill=\"#ff3b5c\"/>\n<polygon points=\"0,188.3 10.13,205.85 -10.13,205.85\" fill=\"#ff3b5c\"/>\n<polygon points=\"200,190.56 208.17,204.72 191.83,204.72\" fill=\"#ff3b5c\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "size-percent-canvas-width",
+      "seed": "alt",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "size-percent-canvas-width",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 8,
+                "max": 12,
+                "format": "percent",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "defined",
+                "color": "#ff3b5c"
+              },
+              "stroke": {
+                "basis": "none"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "defined",
+                "value": 0
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "alt",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 19.85610421671423,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 22.204236278101707,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 17.69042780897948,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 17.738508113502256,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"0,-11.46 9.93,5.73 -9.93,5.73\" fill=\"#ff3b5c\"/>\n<polygon points=\"200,-12.82 211.1,6.41 188.9,6.41\" fill=\"#ff3b5c\"/>\n<polygon points=\"0,189.79 8.85,205.11 -8.85,205.11\" fill=\"#ff3b5c\"/>\n<polygon points=\"200,189.76 208.87,205.12 191.13,205.12\" fill=\"#ff3b5c\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "size-percent-canvas-height",
+      "seed": "golden",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "size-percent-canvas-height",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 10,
+                "max": 18,
+                "format": "percent",
+                "basis": "canvas-height"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "defined",
+                "color": "#ff3b5c"
+              },
+              "stroke": {
+                "basis": "none"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "defined",
+                "value": 0
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "golden",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 27.228056583374737,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 27.794638109900305,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 28.51642089210874,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 20.68636873887152,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"0,-15.72 13.61,7.86 -13.61,7.86\" fill=\"#ff3b5c\"/>\n<polygon points=\"200,-16.05 213.9,8.02 186.1,8.02\" fill=\"#ff3b5c\"/>\n<polygon points=\"0,183.54 14.26,208.23 -14.26,208.23\" fill=\"#ff3b5c\"/>\n<polygon points=\"200,188.06 210.34,205.97 189.66,205.97\" fill=\"#ff3b5c\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "size-percent-canvas-height",
+      "seed": "alt",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "size-percent-canvas-height",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 10,
+                "max": 18,
+                "format": "percent",
+                "basis": "canvas-height"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "defined",
+                "color": "#ff3b5c"
+              },
+              "stroke": {
+                "basis": "none"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "defined",
+                "value": 0
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "alt",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 27.712208433428454,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 32.408472556203414,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 23.380855617958954,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 23.47701622700451,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"0,-16 13.86,8 -13.86,8\" fill=\"#ff3b5c\"/>\n<polygon points=\"200,-18.71 216.2,9.36 183.8,9.36\" fill=\"#ff3b5c\"/>\n<polygon points=\"0,186.5 11.69,206.75 -11.69,206.75\" fill=\"#ff3b5c\"/>\n<polygon points=\"200,186.45 211.74,206.78 188.26,206.78\" fill=\"#ff3b5c\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "size-pixel",
+      "seed": "golden",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "size-pixel",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 16,
+                "max": 32,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "defined",
+                "color": "#ff3b5c"
+              },
+              "stroke": {
+                "basis": "none"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "defined",
+                "value": 0
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "golden",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 23.228056583374737,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 23.794638109900305,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 24.51642089210874,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 16.68636873887152,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"0,-13.41 11.61,6.71 -11.61,6.71\" fill=\"#ff3b5c\"/>\n<polygon points=\"200,-13.74 211.9,6.87 188.1,6.87\" fill=\"#ff3b5c\"/>\n<polygon points=\"0,185.85 12.26,207.08 -12.26,207.08\" fill=\"#ff3b5c\"/>\n<polygon points=\"200,190.37 208.34,204.82 191.66,204.82\" fill=\"#ff3b5c\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "size-pixel",
+      "seed": "alt",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "size-pixel",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 2,
+                "columns": 2
+              },
+              "size": {
+                "min": 16,
+                "max": 32,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "defined",
+                "color": "#ff3b5c"
+              },
+              "stroke": {
+                "basis": "none"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "defined",
+                "value": 0
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "alt",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 23.712208433428454,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 0,
+            "size": 28.408472556203414,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 200,
+            "size": 19.380855617958954,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 200,
+            "y": 200,
+            "size": 19.47701622700451,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"0,-13.69 11.86,6.85 -11.86,6.85\" fill=\"#ff3b5c\"/>\n<polygon points=\"200,-16.4 214.2,8.2 185.8,8.2\" fill=\"#ff3b5c\"/>\n<polygon points=\"0,188.81 9.69,205.59 -9.69,205.59\" fill=\"#ff3b5c\"/>\n<polygon points=\"200,188.75 209.74,205.62 190.26,205.62\" fill=\"#ff3b5c\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "layout-random",
+      "seed": "golden",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "layout-random",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "random",
+                "count": 5
+              },
+              "size": {
+                "min": 24,
+                "max": 24,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "defined",
+                "color": "#ff3b5c"
+              },
+              "stroke": {
+                "basis": "none"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "defined",
+                "value": 0
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "golden",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 110.46967759866222,
+            "y": 120.48336014609002,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 123.42461438379178,
+            "y": 181.40689046671937,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 137.5060281142089,
+            "y": 14.041628801972838,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 135.22781604484769,
+            "y": 166.44196048796525,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 148.3511656340606,
+            "y": 153.04209277963682,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"110.47,106.63 122.47,127.41 98.47,127.41\" fill=\"#ff3b5c\"/>\n<polygon points=\"123.42,167.55 135.42,188.34 111.42,188.34\" fill=\"#ff3b5c\"/>\n<polygon points=\"137.51,0.19 149.51,20.97 125.51,20.97\" fill=\"#ff3b5c\"/>\n<polygon points=\"135.23,152.59 147.23,173.37 123.23,173.37\" fill=\"#ff3b5c\"/>\n<polygon points=\"148.35,139.19 160.35,159.97 136.35,159.97\" fill=\"#ff3b5c\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "layout-random",
+      "seed": "alt",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "layout-random",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "random",
+                "count": 5
+              },
+              "size": {
+                "min": 24,
+                "max": 24,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "defined",
+                "color": "#ff3b5c"
+              },
+              "stroke": {
+                "basis": "none"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "defined",
+                "value": 0
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "alt",
+        "canvas": {
+          "width": 200,
+          "height": 200,
+          "background": "#1b2a4a"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 198.4992768758168,
+            "y": 59.47304535248232,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 65.07646216558705,
+            "y": 32.34744286278995,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 64.8784092529095,
+            "y": 134.87443514194825,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 95.50429021141042,
+            "y": 45.80719255669736,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 70.5868411243606,
+            "y": 43.78167491949765,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\">\n<rect width=\"200\" height=\"200\" fill=\"#1b2a4a\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"198.5,45.62 210.5,66.4 186.5,66.4\" fill=\"#ff3b5c\"/>\n<polygon points=\"65.08,18.49 77.08,39.28 53.08,39.28\" fill=\"#ff3b5c\"/>\n<polygon points=\"64.88,121.02 76.88,141.8 52.88,141.8\" fill=\"#ff3b5c\"/>\n<polygon points=\"95.5,31.95 107.5,52.74 83.5,52.74\" fill=\"#ff3b5c\"/>\n<polygon points=\"70.59,29.93 82.59,50.71 58.59,50.71\" fill=\"#ff3b5c\"/>\n</g>\n</svg>\n"
+    },
+    {
+      "id": "canvas-nonsquare",
+      "seed": "golden",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "canvas-nonsquare",
+        "canvas": {
+          "width": 160,
+          "height": 240,
+          "background": "#0b0b12"
+        },
+        "layers": [
+          {
+            "designs": {
+              "layout": {
+                "style": "grid",
+                "rows": 3,
+                "columns": 2
+              },
+              "size": {
+                "min": 24,
+                "max": 24,
+                "format": "pixel",
+                "basis": "canvas-width"
+              },
+              "palette": [
+                "#ff3b5c",
+                "#ffd166",
+                "#06d6a0"
+              ],
+              "fill": {
+                "basis": "defined",
+                "color": "#ff3b5c"
+              },
+              "stroke": {
+                "basis": "none"
+              },
+              "line": {
+                "width": 2,
+                "format": "pixel",
+                "basis": "size"
+              },
+              "rotate": {
+                "basis": "defined",
+                "value": 0
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "sceneVersion": 1,
+        "engineVersion": "1.0.0",
+        "schemaVersion": 1,
+        "seed": "golden",
+        "canvas": {
+          "width": 160,
+          "height": 240,
+          "background": "#0b0b12"
+        },
+        "items": [
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 0,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 160,
+            "y": 0,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 120,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 160,
+            "y": 120,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 0,
+            "y": 240,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          },
+          {
+            "shape": "triangle",
+            "layer": 0,
+            "x": 160,
+            "y": 240,
+            "size": 24,
+            "rotation": 0,
+            "fill": "#ff3b5c",
+            "stroke": null,
+            "lineWidth": 0
+          }
+        ]
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"240\" viewBox=\"0 0 160 240\">\n<rect width=\"160\" height=\"240\" fill=\"#0b0b12\"/>\n<g stroke-linejoin=\"miter\">\n<polygon points=\"0,-13.86 12,6.93 -12,6.93\" fill=\"#ff3b5c\"/>\n<polygon points=\"160,-13.86 172,6.93 148,6.93\" fill=\"#ff3b5c\"/>\n<polygon points=\"0,106.14 12,126.93 -12,126.93\" fill=\"#ff3b5c\"/>\n<polygon points=\"160,106.14 172,126.93 148,126.93\" fill=\"#ff3b5c\"/>\n<polygon points=\"0,226.14 12,246.93 -12,246.93\" fill=\"#ff3b5c\"/>\n<polygon points=\"160,226.14 172,246.93 148,246.93\" fill=\"#ff3b5c\"/>\n</g>\n</svg>\n"
+    }
+  ]
+}

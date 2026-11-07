@@ -1,8 +1,9 @@
 import {
-  assertCanRerenderRoll,
+  assertReleasedEngine,
   CURRENT_SCHEMA_VERSION,
   ENGINE_VERSION,
   generate,
+  generatePinned,
   MCP_RERENDER_RECOVERY_HINT,
   newSeed,
   parseRecipe,
@@ -94,9 +95,9 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     if (input.name !== undefined || input.save) {
       const stored =
         input.name !== undefined ? db().getRevision(input.name) : db().saveRecipe(input.recipe).revision;
-      return { recipe: stored.recipe, stored };
+      return { recipe: stored.recipe, stored, engineVersion: stored.engineVersion };
     }
-    return { recipe: parseRecipe(input.recipe), stored: undefined };
+    return { recipe: parseRecipe(input.recipe), stored: undefined, engineVersion: ENGINE_VERSION };
   };
 
   server.registerTool(
@@ -137,7 +138,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
       title: 'Roll a recipe',
       description: [
         'Generate and render rolls of a recipe and return each as a PNG you can look at.',
-        'Pass an inline "recipe" or the "name" of a stored one. Each roll gets a fresh random seed unless "seed" is given (same recipe + seed + engineVersion = same image).',
+        'Pass an inline "recipe" or the "name" of a stored one. Each roll gets a fresh random seed unless "seed" is given (same recipe + seed + pinned engineVersion = same image). Stored recipes generate with that revision\'s pinned engine; inline recipes use this engine.',
         'With save=true the recipe is saved as a revision (inline recipes need a "name" field) and each roll is stored at full canvas size so it can be starred and exported later; "width" only sizes the preview.'
       ].join(' '),
       inputSchema: z.object({
@@ -168,14 +169,14 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     withRecipeErrors((args) => {
       if (args.seed !== undefined && args.count > 1)
         throw new Error('"seed" reproduces one roll; drop "count" or "seed"');
-      const { recipe, stored: revision } = resolveRecipe(args);
+      const { recipe, stored: revision, engineVersion } = resolveRecipe(args);
       const stored = args.save ? revision : undefined;
 
       const rolls = [];
       const images = [];
       for (let index = 0; index < args.count; index += 1) {
         const seed = args.seed ?? newSeed();
-        const scene = generate(recipe, seed);
+        const scene = generate(recipe, seed, engineVersion);
         const svg = renderSvg(scene);
         const png = renderPng(svg, { width: args.width });
         images.push(image(png));
@@ -214,6 +215,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
         name: z.string(),
         recipeId: z.string(),
         revision: z.number(),
+        engineVersion: z.string(),
         created: z.boolean()
       })
     },
@@ -223,6 +225,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
         name: revision.name,
         recipeId: revision.recipeId,
         revision: revision.revision,
+        engineVersion: revision.engineVersion,
         created
       });
     })
@@ -247,14 +250,25 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     'get_recipe',
     {
       title: 'Get a stored recipe',
-      description: 'Return a stored recipe revision exactly as saved (latest unless "revision" is given).',
+      description:
+        'Return a stored recipe revision exactly as saved (latest unless "revision" is given), including its pinned engineVersion.',
       inputSchema: z.object({ name: storedName, revision: z.number().int().min(1).optional() }),
       annotations: { readOnlyHint: true, idempotentHint: true },
-      outputSchema: z.object({ name: z.string(), revision: z.number(), recipe: z.unknown() })
+      outputSchema: z.object({
+        name: z.string(),
+        revision: z.number(),
+        engineVersion: z.string(),
+        recipe: z.unknown()
+      })
     },
     withRecipeErrors(({ name, revision }) => {
       const stored = db().getRevision(name, revision);
-      return result({ name: stored.name, revision: stored.revision, recipe: stored.json });
+      return result({
+        name: stored.name,
+        revision: stored.revision,
+        engineVersion: stored.engineVersion,
+        recipe: stored.json
+      });
     })
   );
 
@@ -291,7 +305,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     {
       title: 'Show a stored roll',
       description:
-        'Return the PNG stored with a roll. Pass "width" to re-render at another size from its recipe revision and seed, only when the roll\'s engineVersion is this engine or an explicitly certified compatible pair. Unverified pairs fail (omit width to retrieve stored PNG).',
+        'Return the PNG stored with a roll. Pass "width" to re-render at another size from its recipe revision and seed using the roll\'s exact pinned engine. A missing engine fails with isError (omit width to retrieve stored PNG). This does not upgrade or rewrite the stored roll.',
       inputSchema: z.object({ rollId: z.string().min(1), width: previewWidth.optional() }),
       annotations: { readOnlyHint: true, idempotentHint: true },
       outputSchema: rollRow
@@ -299,14 +313,101 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     withRecipeErrors(({ rollId, width }) => {
       const { roll, png } = db().getRollPng(rollId);
       if (width === undefined || width === roll.pngWidth) return result(roll, [image(png)]);
-      assertCanRerenderRoll({
+      const { recipe } = db().getRevision(roll.recipe, roll.revision);
+      const scene = generatePinned(recipe, roll.seed, roll.engineVersion, {
         rollId,
-        storedEngine: roll.engineVersion,
         width,
         recoveryHint: MCP_RERENDER_RECOVERY_HINT
       });
-      const { recipe } = db().getRevision(roll.recipe, roll.revision);
-      return result(roll, [image(renderPng(renderSvg(generate(recipe, roll.seed)), { width }))]);
+      return result(roll, [image(renderPng(renderSvg(scene), { width }))]);
+    })
+  );
+
+  server.registerTool(
+    'upgrade_recipe',
+    {
+      title: 'Upgrade a recipe revision to another engine',
+      description:
+        'Copy a stored recipe revision onto a new revision pinned to a retained engine (default: this engine). The original revision is unchanged. Does not create rolls. schemaVersion is not changed.',
+      inputSchema: z.object({
+        name: storedName,
+        revision: z.number().int().min(1).optional(),
+        engineVersion: z.string().min(1).default(ENGINE_VERSION).describe('Target retained engine SemVer')
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+      outputSchema: z.object({
+        name: z.string(),
+        originalRevision: z.number(),
+        originalEngineVersion: z.string(),
+        revision: z.number(),
+        engineVersion: z.string(),
+        created: z.boolean()
+      })
+    },
+    withRecipeErrors(({ name, revision, engineVersion }) => {
+      assertReleasedEngine(engineVersion);
+      const upgraded = db().upgradeRevision(name, { revision, engineVersion });
+      return result({
+        name: upgraded.revision.name,
+        originalRevision: upgraded.original.revision,
+        originalEngineVersion: upgraded.original.engineVersion,
+        revision: upgraded.revision.revision,
+        engineVersion: upgraded.revision.engineVersion,
+        created: upgraded.created
+      });
+    })
+  );
+
+  server.registerTool(
+    'upgrade_roll',
+    {
+      title: 'Upgrade a roll to another engine',
+      description:
+        'Re-roll a stored roll with a retained engine into a new roll (default: this engine), creating a new revision when the source pin differs. The original revision, roll, seed, pin, and PNG are unchanged.',
+      inputSchema: z.object({
+        rollId: z.string().min(1),
+        engineVersion: z.string().min(1).default(ENGINE_VERSION).describe('Target retained engine SemVer')
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+      outputSchema: z.object({
+        originalRollId: z.string(),
+        originalRevision: z.number(),
+        originalEngineVersion: z.string(),
+        rollId: z.string(),
+        recipe: z.string(),
+        revision: z.number(),
+        engineVersion: z.string(),
+        createdRevision: z.boolean(),
+        seed: z.string()
+      })
+    },
+    withRecipeErrors(({ rollId, engineVersion }) => {
+      assertReleasedEngine(engineVersion);
+      const { roll: source } = db().getRollPng(rollId);
+      const sourceRevision = db().getRevision(source.recipe, source.revision);
+      const scene = generate(sourceRevision.recipe, source.seed, engineVersion);
+      const png = renderPng(renderSvg(scene));
+      const upgraded = db().upgradeRoll({
+        rollId,
+        engineVersion: scene.engineVersion,
+        itemCount: scene.items.length,
+        png,
+        pngWidth: sourceRevision.recipe.canvas.width
+      });
+      return result(
+        {
+          originalRollId: source.id,
+          originalRevision: source.revision,
+          originalEngineVersion: source.engineVersion,
+          rollId: upgraded.roll.id,
+          recipe: upgraded.roll.recipe,
+          revision: upgraded.revision.revision,
+          engineVersion: upgraded.roll.engineVersion,
+          createdRevision: upgraded.createdRevision,
+          seed: upgraded.roll.seed
+        },
+        [image(png)]
+      );
     })
   );
 

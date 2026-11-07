@@ -106,7 +106,9 @@ describe('triangle MCP server over stdio', () => {
       'get_recipe',
       'list_rolls',
       'star_roll',
-      'get_roll_image'
+      'get_roll_image',
+      'upgrade_recipe',
+      'upgrade_roll'
     ]);
     const roll = tools.find((tool) => tool.name === 'roll');
     const properties = roll?.inputSchema.properties as Record<string, { properties: object }> | undefined;
@@ -193,7 +195,7 @@ describe('triangle MCP server over stdio', () => {
     expect(png?.data).toBe(expected.toString('base64'));
   });
 
-  it('get_roll_image resizes certified 1.0.0 rolls and rejects unverified pairs with isError', async () => {
+  it('get_roll_image resizes a 1.0.0-pinned roll from the frozen golden scene and rejects missing engines with isError', async () => {
     const { call, dbPath } = await connect('modern');
     const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
     const recipe = presets.find((p) => p.name === 'grid-minimal')?.recipe;
@@ -245,7 +247,7 @@ describe('triangle MCP server over stdio', () => {
     expect(rollEngine(dbPath, roll.rollId)).toBe('1.0.1');
   });
 
-  it('legacy clients get the same unverified-pair isError recovery', async () => {
+  it('legacy clients get the same missing-engine isError recovery', async () => {
     const { call, dbPath } = await connect('legacy');
     const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
     const recipe = presets.find((p) => p.name === 'grid-minimal')?.recipe;
@@ -261,6 +263,53 @@ describe('triangle MCP server over stdio', () => {
     const stored = await call('get_roll_image', { rollId: roll.rollId });
     expect(stored.isError).toBeFalsy();
     expect(pngWidth(stored.content.find((block) => block.type === 'image') as Content)).toBe(400);
+  });
+
+  it('upgrade_recipe and upgrade_roll create new pins and leave originals unchanged', async () => {
+    const { call, dbPath } = await connect('modern');
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const recipe = presets.find((p) => p.name === 'grid-minimal')?.recipe;
+    expect((await call('save_recipe', { recipe, name: 'grid-minimal' })).isError).toBeFalsy();
+    const saved = await call('roll', { name: 'grid-minimal', save: true, seed: 'golden', width: 200 });
+    const [roll] = structured<{ rolls: Roll[] }>(saved).rolls;
+    if (!roll?.rollId) throw new Error('roll returned no rollId');
+    const original = await call('get_roll_image', { rollId: roll.rollId });
+    const originalPng = original.content.find((block) => block.type === 'image')?.data;
+
+    const upgradedRecipe = await call('upgrade_recipe', { name: 'grid-minimal', engineVersion: '1.0.0' });
+    expect(upgradedRecipe.isError).toBeFalsy();
+    expect(structured(upgradedRecipe)).toMatchObject({
+      originalRevision: 1,
+      originalEngineVersion: ENGINE_VERSION,
+      revision: 2,
+      engineVersion: '1.0.0',
+      created: true
+    });
+    const originalRecipe = await call('get_recipe', { name: 'grid-minimal', revision: 1 });
+    expect(structured(originalRecipe)).toMatchObject({ revision: 1, engineVersion: ENGINE_VERSION });
+
+    const upgradedRoll = await call('upgrade_roll', { rollId: roll.rollId, engineVersion: '1.0.0' });
+    expect(upgradedRoll.isError).toBeFalsy();
+    const upgraded = structured<{
+      originalRollId: string;
+      rollId: string;
+      engineVersion: string;
+      createdRevision: boolean;
+      seed: string;
+    }>(upgradedRoll);
+    expect(upgraded.originalRollId).toBe(roll.rollId);
+    expect(upgraded.rollId).not.toBe(roll.rollId);
+    expect(upgraded).toMatchObject({ engineVersion: '1.0.0', createdRevision: true, seed: 'golden' });
+    expect(upgradedRoll.content.some((block) => block.type === 'image')).toBe(true);
+
+    const stillOriginal = await call('get_roll_image', { rollId: roll.rollId });
+    expect(stillOriginal.content.find((block) => block.type === 'image')?.data).toBe(originalPng);
+    expect(rollEngine(dbPath, roll.rollId)).toBe(ENGINE_VERSION);
+
+    const missing = await call('upgrade_recipe', { name: 'grid-minimal', engineVersion: '9.9.9' });
+    expect(missing.isError).toBe(true);
+    expect(missing.content[0]?.text).toContain('9.9.9');
+    expect(missing.content[0]?.text).not.toContain('certified');
   });
 
   it('returns recipe errors the model can act on', async () => {

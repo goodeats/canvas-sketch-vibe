@@ -7,6 +7,7 @@ import { and, desc, eq, or, sql } from 'drizzle-orm';
 import { type BetterSQLite3Database, drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { parseRecipe, type Recipe } from '../recipe/parse-recipe.js';
+import { ENGINE_VERSION } from '../version.js';
 import { AuthStore } from './auth-store.js';
 import * as schema from './schema.js';
 import { recipeRevisions, recipes, rolls } from './schema.js';
@@ -27,6 +28,8 @@ export interface StoredRevision {
   name: string;
   revisionId: string;
   revision: number;
+  /** Exact engine SemVer this revision is pinned to. Distinct from recipe schemaVersion. */
+  engineVersion: string;
   /** The JSON exactly as saved; may be an older schemaVersion. */
   json: unknown;
   /** Migrated to the current schema with defaults applied. */
@@ -106,11 +109,12 @@ export class RecipeStore {
    */
   saveRecipe(
     input: unknown,
-    options: { name?: string } = {}
+    options: { name?: string; engineVersion?: string } = {}
   ): { revision: StoredRevision; created: boolean } {
     const recipe = parseRecipe(input);
     const name = options.name ?? recipe.name;
     if (!name) throw new StoreError('recipe needs a name: set "name" in the JSON or pass one when saving');
+    const engineVersion = options.engineVersion ?? ENGINE_VERSION;
 
     return this.db.transaction((tx) => {
       const existing = tx.select().from(recipes).where(eq(recipes.name, name)).get();
@@ -135,15 +139,114 @@ export class RecipeStore {
         recipeId,
         revision: (latest?.revision ?? 0) + 1,
         recipeJson: JSON.stringify(input),
+        engineVersion,
         createdAt: timestamp
       };
       tx.insert(recipeRevisions).values(row).run();
       tx.update(recipes).set({ updatedAt: timestamp }).where(eq(recipes.id, recipeId)).run();
       return {
-        revision: { recipeId, name, revisionId: row.id, revision: row.revision, json: input, recipe },
+        revision: {
+          recipeId,
+          name,
+          revisionId: row.id,
+          revision: row.revision,
+          engineVersion,
+          json: input,
+          recipe
+        },
         created: true
       };
     });
+  }
+
+  /**
+   * Copy a revision's JSON onto a new revision pinned to `engineVersion`.
+   * Same pin is a no-op. The original row is never rewritten.
+   */
+  upgradeRevision(
+    ref: string,
+    options: { revision?: number; engineVersion: string }
+  ): { original: StoredRevision; revision: StoredRevision; created: boolean } {
+    const original = this.getRevision(ref, options.revision);
+    if (original.engineVersion === options.engineVersion) {
+      return { original, revision: original, created: false };
+    }
+    const recipe = parseRecipe(original.json);
+    return this.db.transaction((tx) => {
+      const timestamp = now();
+      const latest = tx
+        .select()
+        .from(recipeRevisions)
+        .where(eq(recipeRevisions.recipeId, original.recipeId))
+        .orderBy(desc(recipeRevisions.revision))
+        .get();
+      const row = {
+        id: randomUUID(),
+        recipeId: original.recipeId,
+        revision: (latest?.revision ?? 0) + 1,
+        recipeJson: JSON.stringify(original.json),
+        engineVersion: options.engineVersion,
+        createdAt: timestamp
+      };
+      tx.insert(recipeRevisions).values(row).run();
+      tx.update(recipes).set({ updatedAt: timestamp }).where(eq(recipes.id, original.recipeId)).run();
+      return {
+        original,
+        created: true,
+        revision: {
+          recipeId: original.recipeId,
+          name: original.name,
+          revisionId: row.id,
+          revision: row.revision,
+          engineVersion: options.engineVersion,
+          json: original.json,
+          recipe
+        }
+      };
+    });
+  }
+
+  /**
+   * Save a new roll (and a new revision when the source pin differs) at `engineVersion`.
+   * Original revision, roll, seed, pin, and PNG bytes are left unchanged.
+   */
+  upgradeRoll(input: {
+    rollId: string;
+    engineVersion: string;
+    itemCount: number;
+    png: Buffer;
+    pngWidth: number;
+  }): {
+    original: RollRow;
+    originalRevision: StoredRevision;
+    revision: StoredRevision;
+    createdRevision: boolean;
+    roll: RollRow;
+  } {
+    const original = this.getRollRow(input.rollId);
+    const originalRevision = this.getRevision(original.recipe, original.revision);
+    const { revision, created } =
+      originalRevision.engineVersion === input.engineVersion
+        ? { revision: originalRevision, created: false }
+        : this.upgradeRevision(original.recipe, {
+            revision: original.revision,
+            engineVersion: input.engineVersion
+          });
+    const roll = this.addRoll({
+      revisionId: revision.revisionId,
+      seed: original.seed,
+      engineVersion: input.engineVersion,
+      itemCount: input.itemCount,
+      png: input.png,
+      pngWidth: input.pngWidth
+    });
+    return {
+      original,
+      originalRevision,
+      revision,
+      createdRevision: created,
+      roll
+    };
   }
 
   /** Looks a recipe up by name or id; latest revision unless one is given. */
@@ -258,6 +361,7 @@ export class RecipeStore {
       name,
       revisionId: row.id,
       revision: row.revision,
+      engineVersion: row.engineVersion,
       json,
       recipe: parseRecipe(json)
     };

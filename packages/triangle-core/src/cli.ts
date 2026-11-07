@@ -2,10 +2,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { Command, InvalidArgumentError, Option } from 'commander';
 import {
-  assertCanRerenderRoll,
+  assertReleasedEngine,
   CLI_RERENDER_RECOVERY_HINT,
   ENGINE_VERSION,
   generate,
+  generatePinned,
   newSeed,
   parseRecipe,
   type Recipe,
@@ -70,6 +71,7 @@ program
       recipeId: revision.recipeId,
       revision: revision.revision,
       schemaVersion: revision.recipe.schemaVersion,
+      engineVersion: revision.engineVersion,
       created
     });
   });
@@ -111,15 +113,20 @@ program
 
       let recipe: Recipe;
       let name: string;
-      let stored: { revisionId: string; revision: number } | undefined;
+      let stored: { revisionId: string; revision: number; engineVersion: string } | undefined;
+      let engineVersion = ENGINE_VERSION;
       if (existsSync(ref)) {
         const json = readJson(ref);
         recipe = parseRecipe(json);
         name = recipe.name ?? basename(ref, '.json');
-        if (options.save) stored = db().saveRecipe(json, { name }).revision;
+        if (options.save) {
+          stored = db().saveRecipe(json, { name }).revision;
+          engineVersion = stored.engineVersion;
+        }
       } else {
         const revision = db().getRevision(ref);
         ({ recipe, name } = revision);
+        engineVersion = revision.engineVersion;
         if (options.save) stored = revision;
       }
 
@@ -128,7 +135,7 @@ program
 
       for (let roll = 0; roll < options.count; roll += 1) {
         const seed = options.seed ?? newSeed();
-        const scene = generate(recipe, seed);
+        const scene = generate(recipe, seed, engineVersion);
         const svg = renderSvg(scene);
         const png =
           options.format === 'png' || options.format === 'both' || options.save
@@ -217,13 +224,71 @@ program
   });
 
 program
+  .command('upgrade')
+  .description(
+    'pin a copy of a stored recipe revision to a retained engine (default: this engine); the original revision is unchanged'
+  )
+  .argument('<recipe>', 'stored recipe name or id')
+  .option('-r, --revision <n>', 'revision to copy (default: latest)', positiveInt)
+  .option('--to <engineVersion>', 'target retained engine SemVer', ENGINE_VERSION)
+  .action((ref: string, options: { revision?: number; to: string }) => {
+    assertReleasedEngine(options.to);
+    const { original, revision, created } = db().upgradeRevision(ref, {
+      revision: options.revision,
+      engineVersion: options.to
+    });
+    print({
+      name: revision.name,
+      originalRevision: original.revision,
+      originalEngineVersion: original.engineVersion,
+      revision: revision.revision,
+      engineVersion: revision.engineVersion,
+      created
+    });
+  });
+
+program
+  .command('upgrade-roll')
+  .description(
+    're-roll a stored roll with a retained engine into a new roll (default: this engine); the original roll is unchanged'
+  )
+  .argument('<rollId>')
+  .option('--to <engineVersion>', 'target retained engine SemVer', ENGINE_VERSION)
+  .action((rollId: string, options: { to: string }) => {
+    assertReleasedEngine(options.to);
+    const { roll: source, png: originalPng } = db().getRollPng(rollId);
+    const sourceRevision = db().getRevision(source.recipe, source.revision);
+    const scene = generate(sourceRevision.recipe, source.seed, options.to);
+    const png = renderPng(renderSvg(scene));
+    const upgraded = db().upgradeRoll({
+      rollId,
+      engineVersion: scene.engineVersion,
+      itemCount: scene.items.length,
+      png,
+      pngWidth: sourceRevision.recipe.canvas.width
+    });
+    print({
+      originalRollId: source.id,
+      originalRevision: source.revision,
+      originalEngineVersion: source.engineVersion,
+      originalPngBytes: originalPng.byteLength,
+      rollId: upgraded.roll.id,
+      recipe: upgraded.roll.recipe,
+      revision: upgraded.revision.revision,
+      engineVersion: upgraded.roll.engineVersion,
+      createdRevision: upgraded.createdRevision,
+      seed: upgraded.roll.seed
+    });
+  });
+
+program
   .command('export-roll')
   .description('write the stored PNG of a roll, or re-render it at another width')
   .argument('<rollId>')
   .option('-o, --out <dir>', 'output directory', 'rolls')
   .option(
     '-w, --width <px>',
-    're-render at this width from the revision + seed (this engine or a certified compatible pair only)',
+    "re-render at this width from the revision + seed using the roll's exact pinned engine",
     positiveInt
   )
   .action((rollId: string, options: { out: string; width?: number }) => {
@@ -231,14 +296,17 @@ program
     const { roll } = stored;
     let png = stored.png;
     if (options.width !== undefined && options.width !== roll.pngWidth) {
-      assertCanRerenderRoll({
-        rollId,
-        storedEngine: roll.engineVersion,
-        width: options.width,
-        recoveryHint: CLI_RERENDER_RECOVERY_HINT
-      });
       const { recipe } = db().getRevision(roll.recipe, roll.revision);
-      png = renderPng(renderSvg(generate(recipe, roll.seed)), { width: options.width });
+      png = renderPng(
+        renderSvg(
+          generatePinned(recipe, roll.seed, roll.engineVersion, {
+            rollId,
+            width: options.width,
+            recoveryHint: CLI_RERENDER_RECOVERY_HINT
+          })
+        ),
+        { width: options.width }
+      );
     }
     mkdirSync(resolve(options.out), { recursive: true });
     const width = options.width ?? roll.pngWidth;

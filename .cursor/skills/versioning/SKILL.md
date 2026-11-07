@@ -20,7 +20,7 @@ Name the one you mean. Never say just "version".
 | Term | What it tracks | Where it lives |
 | ---- | -------------- | -------------- |
 | `schemaVersion` | Shape and meaning of a **recipe** | Integer inside every recipe JSON |
-| `engineVersion` | What `generate(recipe, seed)` produces | Semver constant in the core package; saved on each roll |
+| `engineVersion` | What `generate(recipe, seed)` produces | Semver constant in the core package; pinned on each revision and roll |
 | `sceneVersion` | Shape of the **scene** (generated output) | Integer inside every scene JSON |
 | DB migration | SQLite tables and generated columns | Drizzle migrations in `packages/triangle-core/migrations/`, tracked in `__drizzle_migrations` |
 | Tool contract | MCP / HTTP / CLI inputs and outputs | Tool schemas and descriptions |
@@ -76,17 +76,24 @@ A major bump also changes the images in `docs/guides/`: re-render them (`npm run
 
 Stored roll PNGs are never regenerated on upgrade. They are the record of what that engine produced.
 
-### Certified engine pairs (resize re-render)
+### Exact engine pinning (PAT-83)
 
-`export-roll --width` / MCP `get_roll_image` width re-generate from revision + seed only when the roll's `engineVersion` is **this engine** or an **explicit certified pair** (`CERTIFIED_ENGINE_PAIRS` in `src/engine-compatibility.ts`). No semver-range inference: `1.0.1` is not compatible with `1.1.0` just because they share a major. This gate is **interim**. PAT-83's destination is exact engine-version pinning with retained historical engines (follow-up PR); do not close that ticket on a certified-pair slice.
+Every saved **revision** and **roll** stores an exact engine SemVer (`recipe_revisions.engine_version`, `rolls.engine_version`). That pin is distinct from recipe `schemaVersion`. A minor/patch bump or an unchanged schema never repins existing artwork.
 
-To certify `from` → current after a **minor** bump (output identical):
+`packages/triangle-core/src/engines/` keeps a **frozen implementation per released SemVer**. `generate(recipe, seed, engineVersion?)` dispatches to that exact file (`src/engines.ts`). Default is this build's `ENGINE_VERSION`. A frozen per-major generator alone is not enough — `1.0.0` and `1.1.0` are separate files.
 
-1. Before bumping, freeze scene JSON + SVG under `fixtures/engine-compat/<from>/` (seed `golden`, existing v1 recipes that existed at `from`). Do not edit those files later.
-2. Set `ENGINE_VERSION` to the new value. Add `{ from, to: <new ENGINE_VERSION> }` as a **literal** pair (do not write `to: ENGINE_VERSION`, or a later bump would silently retarget).
-3. Tests must prove: current `generate` artwork (scene minus `engineVersion`) and SVG are byte-identical to the frozen goldens; CLI `export-roll --width` of a roll stored at `from` matches a PNG re-rendered from the frozen scene; unverified pairs throw `UnverifiedEngineError` (MCP `isError: true` with rollId, both versions, width, and "omit width to retrieve stored PNG"); omitted/`pngWidth` still returns stored PNG bytes.
+If the pin is not in `RELEASED_ENGINE_VERSIONS`, throw `MissingEngineError` naming the missing version. Never run current/latest, a same-major version, or a former certified pair instead. Resize (`export-roll --width`, MCP `get_roll_image` width) uses the **roll's** pin; omitted width or `pngWidth` returns the stored PNG bytes unchanged. Resize errors include roll id, stored/current versions, requested width, and the omit-width recovery hint (MCP `isError: true`, not a protocol error).
 
-Incompatible (major) pairs stay rejected until Slice B (stored scenes or frozen generators).
+Upgrading is explicit and opt-in (`upgrade` / `upgrade-roll`, MCP `upgrade_recipe` / `upgrade_roll`). It copies onto a **new** revision and any new rolls at the target pin. Original revision, roll, seed, pin, and PNG stay unchanged. Read, export, schema migration, deploy, and new features must not silently upgrade.
+
+When shipping a new engine version:
+
+1. Leave existing `src/engines/v*.ts` files frozen. Add `src/engines/v{x}-{y}-{z}.ts` that stamps its own SemVer (do not import `ENGINE_VERSION`).
+2. Register the literal key in `releasedEngines` in `src/engines.ts`. Set `ENGINE_VERSION`. Do not retarget an old key.
+3. Historical goldens must still pass through the dispatcher: `fixtures/engine-compat/<old>/` (scene JSON + SVG) and `fixtures/engines/<old>/historical-matrix.json` (all fill/stroke bases, rotations, multiple seeds/sizes, non-square). CLI and MCP resize of a historically pinned roll must match a PNG rendered from that frozen scene. Distinguish exact scene/SVG identity from PNG pixel/byte fidelity.
+4. `schemaVersion` stays on its own track. Migrating a recipe still creates a new revision; it does not rewrite historical pins.
+
+A major bump (same recipe + seed, different scene) still regenerates `test/__goldens__` and guide images. Old engines keep their historical goldens.
 
 ## Scene `sceneVersion`
 
@@ -140,7 +147,8 @@ The current editor's `SketchDocument` has no version field and is out of scope f
 | DB tables / migrations | `src/store/schema.ts` / `migrations/` |
 | Tool contracts | CLI: `src/cli.ts`; MCP: `packages/triangle-mcp/src/create-server.ts` (names, schemas, descriptions); callers: `make-art` skill, `docs/recipes.md`, tests |
 | Golden SVGs (seed `golden`) | `test/__goldens__/v{n}/*.svg`; regenerate with `npx vitest run -u` only for a deliberate bump |
-| Certified engine pairs | `src/engine-compatibility.ts`; frozen proof in `fixtures/engine-compat/<from>/` |
+| Released engines | `src/engines/v{x}-{y}-{z}.ts`; dispatcher `src/engines.ts` + `generate.ts` |
+| Historical engine goldens | `fixtures/engine-compat/<semver>/` and `fixtures/engines/<semver>/historical-matrix.json` |
 
 ## Before declaring done
 

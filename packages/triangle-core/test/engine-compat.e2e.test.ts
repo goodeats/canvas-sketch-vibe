@@ -58,7 +58,7 @@ describe('export-roll engine pinning (CLI)', () => {
     dbPath = join(dir, 'art.sqlite');
   });
 
-  it('re-renders a certified 1.0.0 roll at a new width matching the frozen golden scene', async () => {
+  it('re-renders a 1.0.0-pinned roll at a new width matching the frozen golden scene', async () => {
     const saved = await triangle('roll', gridMinimal, '--save', '-s', 'golden', '-f', 'none');
     expect(saved.code).toBe(0);
     const rollId = saved.lines[0].rollId as string;
@@ -80,7 +80,7 @@ describe('export-roll engine pinning (CLI)', () => {
     expect(storedEngine(rollId)).toBe('1.0.0');
   });
 
-  it('returns stored PNG bytes when width is omitted or matches, even for unverified engines', async () => {
+  it('returns stored PNG bytes when width is omitted or matches, even for missing engines', async () => {
     const saved = await triangle('roll', gridMinimal, '--save', '-s', 'golden', '-f', 'none');
     const rollId = saved.lines[0].rollId as string;
     const original = await triangle('export-roll', rollId, '-o', 'original');
@@ -98,7 +98,7 @@ describe('export-roll engine pinning (CLI)', () => {
     expect(storedEngine(rollId)).toBe('0.9.0');
   });
 
-  it('rejects an unverified same-major pair without writing a PNG', async () => {
+  it('rejects a missing same-major engine without writing a PNG or substituting', async () => {
     const saved = await triangle('roll', gridMinimal, '--save', '-s', 'golden', '-f', 'none');
     const rollId = saved.lines[0].rollId as string;
     setEngine(rollId, '1.0.1');
@@ -112,5 +112,69 @@ describe('export-roll engine pinning (CLI)', () => {
     expect(failed.stderr).toContain('800');
     expect(failed.stderr).toContain(CLI_RERENDER_RECOVERY_HINT);
     expect(storedEngine(rollId)).toBe('1.0.1');
+  });
+
+  it('opt-in upgrade creates a new revision and roll and leaves the original unchanged', async () => {
+    const saved = await triangle('roll', gridMinimal, '--save', '-s', 'golden', '-f', 'none');
+    expect(saved.code).toBe(0);
+    const rollId = saved.lines[0].rollId as string;
+    const originalPng = await triangle('export-roll', rollId, '-o', 'original');
+    const originalBytes = readFileSync(originalPng.lines[0].path as string);
+
+    const upgradedRecipe = await triangle('upgrade', 'grid-minimal', '--to', '1.0.0');
+    expect(upgradedRecipe.code).toBe(0);
+    expect(upgradedRecipe.lines[0]).toMatchObject({
+      originalRevision: 1,
+      originalEngineVersion: ENGINE_VERSION,
+      revision: 2,
+      engineVersion: '1.0.0',
+      created: true
+    });
+    const originalExport = await triangle('export', 'grid-minimal', '-r', '1', '-o', 'r1.json');
+    const newExport = await triangle('export', 'grid-minimal', '-r', '2', '-o', 'r2.json');
+    expect(originalExport.code).toBe(0);
+    expect(newExport.code).toBe(0);
+    expect(JSON.parse(readFileSync(join(dir, 'r1.json'), 'utf8'))).toEqual(
+      JSON.parse(readFileSync(join(dir, 'r2.json'), 'utf8'))
+    );
+
+    const upgradedRoll = await triangle('upgrade-roll', rollId, '--to', '1.0.0');
+    expect(upgradedRoll.code).toBe(0);
+    expect(upgradedRoll.lines[0]).toMatchObject({
+      originalRollId: rollId,
+      originalRevision: 1,
+      originalEngineVersion: ENGINE_VERSION,
+      engineVersion: '1.0.0',
+      createdRevision: true,
+      seed: 'golden'
+    });
+    expect(upgradedRoll.lines[0].rollId).not.toBe(rollId);
+
+    const stillOriginal = await triangle('export-roll', rollId, '-o', 'still');
+    expect(readFileSync(stillOriginal.lines[0].path as string).equals(originalBytes)).toBe(true);
+    expect(storedEngine(rollId)).toBe(ENGINE_VERSION);
+    expect(storedEngine(upgradedRoll.lines[0].rollId as string)).toBe('1.0.0');
+
+    const resized = await triangle(
+      'export-roll',
+      upgradedRoll.lines[0].rollId as string,
+      '-o',
+      'up',
+      '-w',
+      '800'
+    );
+    expect(resized.code).toBe(0);
+    const png = readFileSync(resized.lines[0].path as string);
+    expect(png.equals(renderPng(renderSvg(goldenScene), { width: 800 }))).toBe(true);
+  });
+
+  it('refuses to upgrade to a missing engine and does not create a revision', async () => {
+    const saved = await triangle('save', gridMinimal);
+    expect(saved.code).toBe(0);
+    const failed = await triangle('upgrade', 'grid-minimal', '--to', '9.9.9');
+    expect(failed.code).toBe(1);
+    expect(failed.stderr).toContain('9.9.9');
+    expect(failed.stderr).not.toContain('certified');
+    expect((await triangle('recipes')).lines[0]).toMatchObject({ name: 'grid-minimal', revision: 1 });
   });
 });

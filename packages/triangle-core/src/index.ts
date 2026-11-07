@@ -1,12 +1,13 @@
 export {
-  assertCanRerenderRoll,
-  CERTIFIED_ENGINE_PAIRS,
+  assertReleasedEngine,
   CLI_RERENDER_RECOVERY_HINT,
-  canRerenderRoll,
+  isReleasedEngine,
   MCP_RERENDER_RECOVERY_HINT,
-  UnverifiedEngineError
-} from './engine-compatibility.js';
-export { generate } from './generate.js';
+  MissingEngineError,
+  RELEASED_ENGINE_VERSIONS,
+  type ReleasedEngineVersion
+} from './engines.js';
+export { generate, generatePinned } from './generate.js';
 export { newSeed } from './random.js';
 export {
   parseRecipe,

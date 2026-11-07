@@ -53,6 +53,7 @@ describe('recipe store via the CLI', () => {
     expect((await triangle('save', greenField)).lines[0]).toMatchObject({
       name: 'green-field',
       revision: 1,
+      engineVersion: ENGINE_VERSION,
       created: true
     });
     expect((await triangle('save', greenField)).lines[0]).toMatchObject({ revision: 1, created: false });
@@ -177,5 +178,58 @@ describe('recipe store via the CLI', () => {
       );
     }
     upgraded.close();
+  });
+
+  it('backfills revisions from 0001_auth-tables to engine 1.0.0 and pins new saves to this engine', async () => {
+    mkdirSync(join(dir, 'data'), { recursive: true });
+    const journal = JSON.parse(
+      readFileSync(join(packageRoot, 'migrations', 'meta', '_journal.json'), 'utf8')
+    ) as { entries: { tag: string; when: number }[] };
+    const sqlite = new Database(dbPath);
+    for (const tag of ['0000_init', '0001_auth-tables']) {
+      const sql = readFileSync(join(packageRoot, 'migrations', `${tag}.sql`), 'utf8');
+      for (const statement of sql.split('--> statement-breakpoint')) {
+        const chunk = statement.trim();
+        if (chunk) sqlite.exec(chunk);
+      }
+      const when = journal.entries.find((entry) => entry.tag === tag)?.when;
+      expect(when).toEqual(expect.any(Number));
+      sqlite.exec(`
+        CREATE TABLE IF NOT EXISTS __drizzle_migrations (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          hash text NOT NULL,
+          created_at numeric
+        );
+        INSERT INTO __drizzle_migrations (hash, created_at) VALUES ('${tag}', ${when});
+      `);
+    }
+    sqlite
+      .prepare(
+        `INSERT INTO recipes (id, name, created_at, updated_at)
+         VALUES ('kept-id', 'kept-recipe', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`
+      )
+      .run();
+    sqlite
+      .prepare(
+        `INSERT INTO recipe_revisions (id, recipe_id, revision, recipe_json, created_at)
+         VALUES ('rev-1', 'kept-id', 1, ?, '2026-01-01T00:00:00.000Z')`
+      )
+      .run(JSON.stringify({ ...greenFieldJson, name: 'kept-recipe' }));
+    sqlite.close();
+
+    expect((await triangle('recipes')).lines[0]).toMatchObject({ name: 'kept-recipe', revision: 1 });
+    const upgraded = new Database(dbPath, { readonly: true });
+    expect(
+      upgraded.prepare('SELECT engine_version AS engine FROM recipe_revisions WHERE id = ?').get('rev-1')
+    ).toEqual({ engine: '1.0.0' });
+    upgraded.close();
+
+    const saved = await triangle('save', greenField);
+    expect(saved.lines[0]).toMatchObject({
+      name: 'green-field',
+      revision: 1,
+      engineVersion: ENGINE_VERSION,
+      created: true
+    });
   });
 });

@@ -72,6 +72,7 @@ Record new checks in the table below.
 | Guide images match the engine version; recipes parse; article shows every image | `packages/triangle-core/test/guides.test.ts` |
 | Glossary defines every recipe design, basis/enum value, CLI command, and MCP tool | `packages/triangle-core/test/glossary.test.ts` |
 | Same recipe + seed → same output; old recipes keep rendering | `packages/triangle-core/test/fixtures.test.ts` goldens |
+| Old rolls re-render on their pinned engine; missing versions error | `engine-dispatch.test.ts`, `historical-matrix.test.ts`, CLI/MCP resize E2E |
 | `/new` default sketch golden stays in sync | `default-new-sketch.test.ts` |
 | Old recipes keep loading | Fixture test (planned, `versioning` skill) |
 
