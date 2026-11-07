@@ -11,6 +11,8 @@ export type AuthLog = {
   protocol?: string;
   forwardedProto?: string;
   forwardedHost?: string;
+  flyClientIp?: string;
+  ip?: string;
   secure?: boolean;
   hasCookieHeader?: boolean;
   hasCsrfSession?: boolean;

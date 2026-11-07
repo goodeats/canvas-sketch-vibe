@@ -14,7 +14,12 @@ import {
   getGitHubUser
 } from '../auth/github.js';
 import { logAuth } from '../auth/log.js';
-import { authPageHeaders, renderForbiddenPage, renderLoginPage } from '../auth/pages.js';
+import {
+  authPageHeaders,
+  renderForbiddenPage,
+  renderGithubRedirectPage,
+  renderLoginPage
+} from '../auth/pages.js';
 
 const minute = 60_000;
 export const SESSION_MS = 30 * 24 * 60 * minute;
@@ -67,6 +72,8 @@ function authMeta(request: Request) {
     protocol: request.protocol,
     forwardedProto: request.get('x-forwarded-proto'),
     forwardedHost: request.get('x-forwarded-host'),
+    flyClientIp: request.get('fly-client-ip'),
+    ip: request.ip,
     secure: request.secure,
     hasCookieHeader: Boolean(request.headers.cookie)
   };
@@ -88,8 +95,13 @@ function oauthCallbackRejectReason(request: Request): string {
   const state = typeof request.query.state === 'string' ? request.query.state : '';
   if (!code) return 'missing_code';
   if (!state) return 'missing_query_state';
-  if (!request.session?.oauthState || !request.session.oauthVerifier) return 'missing_oauth_cookie';
-  if (!equalDigest(state, request.session.oauthState)) return 'state_mismatch';
+  const session = request.session;
+  if (!request.headers.cookie) return 'missing_cookie';
+  if (!session?.oauthState && !session?.oauthVerifier && !session?.csrf && !session?.sessionId) {
+    return 'cookie_unreadable';
+  }
+  if (!session?.oauthState || !session.oauthVerifier) return 'missing_oauth_state';
+  if (!equalDigest(state, session.oauthState)) return 'state_mismatch';
   return 'unknown';
 }
 
@@ -129,8 +141,10 @@ export function authGate(options: {
       keys: [config.sessionSecret],
       maxAge: SESSION_MS,
       httpOnly: true,
+      // Lax is required: GitHub's callback is a top-level GET from another site. Strict would drop the cookie.
       sameSite: 'lax',
-      secure: secureCookies
+      secure: secureCookies,
+      path: '/'
     })
   );
 
@@ -190,15 +204,19 @@ export function authGate(options: {
       request.session.oauthVerifier = pkce.verifier;
       request.session.oauthNext = next;
       const redirectUri = `${requestOrigin(request)}/auth/github/callback`;
-      response.redirect(
-        303,
-        createAuthorizationUrl({
-          clientId: config.clientId,
-          redirectUri,
-          state,
-          codeChallenge: pkce.challenge
-        }).toString()
-      );
+      const authorizeUrl = createAuthorizationUrl({
+        clientId: config.clientId,
+        redirectUri,
+        state,
+        codeChallenge: pkce.challenge
+      }).toString();
+      // 200 + meta refresh so Set-Cookie lands before the browser leaves for GitHub.
+      // A 303 Location to github.com can drop the in-flight oauthState cookie on some browsers.
+      response
+        .status(200)
+        .set({ ...authPageHeaders, Refresh: `0;url=${authorizeUrl}` })
+        .type('html')
+        .send(renderGithubRedirectPage({ appName, authorizeUrl }));
     }
   );
 

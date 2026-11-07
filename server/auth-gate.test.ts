@@ -151,6 +151,15 @@ function csrfFrom(html: string): string {
   return match[1];
 }
 
+function githubAuthorizeUrl(refreshHeader: string | string[] | undefined, html: string, location?: string) {
+  const refresh = Array.isArray(refreshHeader) ? refreshHeader[0] : refreshHeader;
+  const fromRefresh = refresh ? /url=(.*)$/i.exec(refresh)?.[1] : undefined;
+  const fromHtml = /href="(https:\/\/github\.com\/login\/oauth\/authorize[^"]+)"/.exec(html)?.[1];
+  const raw = fromRefresh ?? location ?? fromHtml?.replaceAll('&amp;', '&');
+  assert.ok(raw, 'POST /auth/github should send a GitHub authorize URL');
+  return new URL(raw);
+}
+
 async function startOAuth(base: string, next = '/') {
   const loginPage = await fetch(`${base}/login?next=${encodeURIComponent(next)}`);
   const html = await loginPage.text();
@@ -164,9 +173,12 @@ async function startOAuth(base: string, next = '/') {
     },
     body: new URLSearchParams({ csrf, next })
   });
-  const location = started.headers.get('location');
-  assert.ok(location, 'POST /auth/github should redirect to GitHub');
-  const authorize = new URL(location);
+  const body = await started.text();
+  const authorize = githubAuthorizeUrl(
+    started.headers.get('refresh') ?? undefined,
+    body,
+    started.headers.get('location') ?? undefined
+  );
   return {
     csrf,
     cookie: sessionCookie(started),
@@ -414,8 +426,9 @@ describe('hosted GitHub OAuth gate', () => {
       },
       body
     });
-    assert.equal(started.status, 303);
-    assert.match(started.location ?? '', /^https:\/\/github.com\/login\/oauth\/authorize/);
+    assert.equal(started.status, 200);
+    const authorize = githubAuthorizeUrl(started.headers.refresh, started.body, started.location);
+    assert.equal(authorize.origin, 'https://github.com');
   });
 
   it('rejects a cross-origin POST /auth/github and logs origin_mismatch', async () => {
@@ -504,7 +517,7 @@ describe('hosted GitHub OAuth gate', () => {
     }
   });
 
-  it('logs missing_oauth_cookie when the callback has code and state but no session', async () => {
+  it('logs missing_cookie when the callback has code and state but no session cookie', async () => {
     const base = await serve();
     const warnings: string[] = [];
     const originalWarn = console.warn;
@@ -516,8 +529,67 @@ describe('hosted GitHub OAuth gate', () => {
       assert.equal(response.status, 400);
       assert.match(await response.text(), /Start again from the login page/);
       const log = parseAuthLogs(warnings).find((line) => line.event === 'oauth_callback_rejected');
-      assert.equal(log?.reason, 'missing_oauth_cookie');
+      assert.equal(log?.reason, 'missing_cookie');
       assert.equal(log?.hasCode, true);
+    } finally {
+      console.warn = originalWarn;
+    }
+  });
+
+  it('logs missing_oauth_state when the cookie is present but has no in-flight OAuth fields', async () => {
+    const base = await serve();
+    const warnings: string[] = [];
+    const originalWarn = console.warn;
+    console.warn = (message?: unknown) => {
+      if (typeof message === 'string') warnings.push(message);
+    };
+    try {
+      const loginPage = await fetch(`${base}/login`);
+      const response = await fetch(`${base}/auth/github/callback?code=test-code&state=abc`, {
+        headers: { cookie: sessionCookie(loginPage) }
+      });
+      assert.equal(response.status, 400);
+      const log = parseAuthLogs(warnings).find((line) => line.event === 'oauth_callback_rejected');
+      assert.equal(log?.reason, 'missing_oauth_state');
+    } finally {
+      console.warn = originalWarn;
+    }
+  });
+
+  it('logs state_mismatch when the callback state does not match the cookie', async () => {
+    const base = await serve();
+    const warnings: string[] = [];
+    const originalWarn = console.warn;
+    console.warn = (message?: unknown) => {
+      if (typeof message === 'string') warnings.push(message);
+    };
+    try {
+      const started = await startOAuth(base);
+      const response = await fetch(`${base}/auth/github/callback?code=test-code&state=not-the-state`, {
+        headers: { cookie: started.cookie }
+      });
+      assert.equal(response.status, 400);
+      const log = parseAuthLogs(warnings).find((line) => line.event === 'oauth_callback_rejected');
+      assert.equal(log?.reason, 'state_mismatch');
+    } finally {
+      console.warn = originalWarn;
+    }
+  });
+
+  it('logs cookie_unreadable when the session cookie is present but not valid', async () => {
+    const base = await serve();
+    const warnings: string[] = [];
+    const originalWarn = console.warn;
+    console.warn = (message?: unknown) => {
+      if (typeof message === 'string') warnings.push(message);
+    };
+    try {
+      const response = await fetch(`${base}/auth/github/callback?code=test-code&state=abc`, {
+        headers: { cookie: 'csv_session=not-a-valid-payload; csv_session.sig=nope' }
+      });
+      assert.equal(response.status, 400);
+      const log = parseAuthLogs(warnings).find((line) => line.event === 'oauth_callback_rejected');
+      assert.equal(log?.reason, 'cookie_unreadable');
     } finally {
       console.warn = originalWarn;
     }
@@ -550,9 +622,42 @@ describe('hosted GitHub OAuth gate', () => {
       },
       body
     });
-    assert.equal(started.status, 303);
-    const authorize = new URL(started.location ?? '');
+    assert.equal(started.status, 200);
+    const setCookie = started.setCookie.join('\n');
+    assert.match(setCookie, /Secure/i);
+    assert.match(setCookie, /samesite=lax/i);
+    assert.doesNotMatch(setCookie, /samesite=strict/i);
+    assert.match(setCookie, /path=\//i);
+    assert.doesNotMatch(setCookie, /domain=/i);
+    const authorize = githubAuthorizeUrl(started.headers.refresh, started.body, started.location);
     assert.equal(authorize.searchParams.get('redirect_uri'), `https://${publicHost}/auth/github/callback`);
+  });
+
+  it('uses the X-Forwarded-For client IP when trust proxy is on', async () => {
+    const base = await serve({ NODE_ENV: 'production' });
+    const warnings: string[] = [];
+    const originalWarn = console.warn;
+    console.warn = (message?: unknown) => {
+      if (typeof message === 'string') warnings.push(message);
+    };
+    try {
+      const publicHost = 'staging.traingles.com';
+      const clientIp = '203.0.113.50';
+      await rawRequest(`${base}/auth/github/callback?code=test-code&state=abc`, {
+        headers: {
+          host: publicHost,
+          'x-forwarded-proto': 'https',
+          'x-forwarded-for': clientIp,
+          'fly-client-ip': clientIp
+        }
+      });
+      const log = parseAuthLogs(warnings).find((line) => line.event === 'oauth_callback_rejected');
+      assert.equal(log?.reason, 'missing_cookie');
+      assert.equal(log?.ip, clientIp);
+      assert.equal(log?.flyClientIp, clientIp);
+    } finally {
+      console.warn = originalWarn;
+    }
   });
 
   it('stays open locally when GitHub auth is not configured', async () => {

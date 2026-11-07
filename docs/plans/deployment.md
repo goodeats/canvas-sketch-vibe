@@ -172,9 +172,9 @@ Make **two** OAuth apps (staging and production) while signed in as `goodeats`. 
 
 Agents checking pages: `/healthz` stays public. Browser APIs need a real GitHub session cookie (OAuth cannot be completed with `curl` alone).
 
-If **Sign in with GitHub** fails, `fly logs --app canvas-sketch-vibe-staging` shows a JSON line `{ msg: "auth-gate", event, reason, ... }` with no secrets. `oauth_start_rejected` means the POST to `/auth/github` never reached GitHub (CSRF or Origin). `oauth_callback_rejected` is the return from GitHub (`missing_oauth_cookie` is the session cookie not coming back; `github_exchange_failed` includes GitHub's error, e.g. `redirect_uri_mismatch`). The form posts to `/auth/github`; GitHub must send the browser to `/auth/github/callback`. A GET `/auth/github?code=` is forwarded there.
+If **Sign in with GitHub** fails, `fly logs --app canvas-sketch-vibe-staging` shows a JSON line `{ msg: "auth-gate", event, reason, ... }` with no secrets. `oauth_start_rejected` means the POST to `/auth/github` never reached GitHub (CSRF or Origin). `oauth_callback_rejected` is the return from GitHub: `missing_cookie` (no `csv_session` on the callback), `cookie_unreadable` (present but expired or bad signature), `missing_oauth_state` (cookie decoded but the in-flight GitHub `state`/`verifier` were not on it), `state_mismatch`, or `github_exchange_failed`. OAuth `state` lives in the signed cookie, not a SQLite row. The cookie is host-only, `SameSite=Lax` (Strict would drop it on GitHub's redirect), `Secure` in production, `Path=/`. Sign in at the custom domain so `Host` matches the registered callback.
 
-Trust proxy is on in production so `Secure` cookies and `https://` `redirect_uri` work behind Fly. Sign in at the custom domain.
+Trust proxy is on in production so `Secure` cookies, `https://` `redirect_uri`, and `req.ip` (not the Fly edge) work behind Fly.
 
 ## Decision log
 
