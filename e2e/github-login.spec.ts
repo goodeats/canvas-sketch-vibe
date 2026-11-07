@@ -1,0 +1,21 @@
+import { expect, test } from '@playwright/test';
+
+// Runs against the GitHub-gated API server started in playwright.config.ts.
+test.use({ baseURL: 'http://localhost:3101' });
+
+test('pages redirect to the GitHub login page', async ({ page }) => {
+  await page.goto('/sketches/example');
+  await expect(page).toHaveURL('/login?next=%2Fsketches%2Fexample');
+  await expect(page.getByRole('heading', { name: 'Canvas Sketch Vibe' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in with GitHub' })).toBeVisible();
+  await expect(page.getByText('Owner sign-in only')).toBeVisible();
+});
+
+test('the login form posts to GitHub OAuth with a CSRF token', async ({ page }) => {
+  await page.goto('/login?next=/api/sketches');
+  const form = page.locator('form');
+  await expect(form).toHaveAttribute('action', '/auth/github');
+  await expect(form).toHaveAttribute('method', 'post');
+  await expect(form.locator('input[name="csrf"]')).not.toHaveValue('');
+  await expect(form.locator('input[name="next"]')).toHaveValue('/api/sketches');
+});

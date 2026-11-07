@@ -12,10 +12,10 @@ Add these in *Cursor Dashboard → Cloud Agents → Secrets*, scoped to this rep
 | ---- | -------- | ----- | ----------- |
 | `GITHUB_MERGE_TOKEN` | To merge | A fine-grained personal access token (see *GitHub token*) | Merge PRs, re-run failed deploys |
 | `FLY_API_TOKEN` | Recommended | `fly tokens create org --name cursor-agents --expiry 2160h` (90 days) | `fly logs`, `fly status`, `fly releases`, `fly ssh console` (engine CLI on hosted data), roll back, rotate app secrets. `flyctl` reads this variable automatically |
-| `STAGING_ACCESS_PIN` | Optional | The staging `ACCESS_PIN` | Sign in to staging (`curl -c jar -d "pin=$STAGING_ACCESS_PIN" …/login`) to check pages and API end to end |
+| `STAGING_ACCESS_PIN` | Unused | Was the staging PIN; GitHub OAuth replaced it (PAT-99) | Leave unset. Agents check staging with `/healthz`; browser APIs need a GitHub session |
 | `HF_TOKEN` | Optional | Hugging Face token (see `.env.example`) | Image generation in the Prompts workspace during agent runs |
 
-Don't give agents the production PIN. Production checks use `/healthz`, which needs no login.
+Don't give agents GitHub OAuth client secrets or `SESSION_SECRET`. Production checks use `/healthz`, which needs no login.
 
 ### GitHub token
 

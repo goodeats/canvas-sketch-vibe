@@ -8,9 +8,18 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { afterEach, describe, it } from 'vitest';
 import { type App, createApp } from './app.js';
 
+const githubEnv = {
+  GITHUB_CLIENT_ID: 'test-client-id',
+  GITHUB_CLIENT_SECRET: 'test-client-secret',
+  ALLOWED_GITHUB_USER_ID: '3760184',
+  SESSION_SECRET: 'test-session-secret'
+};
+
 const envKeys = [
   'NODE_ENV',
-  'ACCESS_PIN',
+  'GITHUB_CLIENT_ID',
+  'GITHUB_CLIENT_SECRET',
+  'ALLOWED_GITHUB_USER_ID',
   'SESSION_SECRET',
   'COMMIT_SHA',
   'MCP_BEARER_TOKEN',
@@ -37,6 +46,7 @@ const clients: Client[] = [];
 
 afterEach(async () => {
   await Promise.all(clients.splice(0).map((client) => client.close()));
+  app?.closeStore();
   await app?.closeMcp();
   app = undefined;
   await new Promise<void>((resolve, reject) => {
@@ -158,8 +168,15 @@ describe('hosted Streamable HTTP MCP', () => {
   });
 
   it('fails closed with 503 when MCP_BEARER_TOKEN is unset, without crashing createApp', async () => {
-    setEnv({ NODE_ENV: 'production', ACCESS_PIN: '2468', SESSION_SECRET: 'test-session-secret' });
-    assert.doesNotThrow(() => createApp());
+    setEnv({
+      NODE_ENV: 'production',
+      ...githubEnv,
+      ART_DB_PATH: join(mkdtempSync(join(tmpdir(), 'triangle-mcp-http-')), 'art.sqlite')
+    });
+    const created = createApp();
+    assert.ok(created);
+    created.closeStore();
+    await created.closeMcp();
 
     const base = await serve({ MCP_BEARER_TOKEN: undefined });
     const response = await mcpPost(base, {
@@ -278,8 +295,8 @@ describe('hosted Streamable HTTP MCP', () => {
     assert.ok(Date.now() - started < 2000);
   });
 
-  it('does not let the PIN gate intercept /mcp', async () => {
-    const base = await serve({ ACCESS_PIN: '2468' });
+  it('does not let the browser auth gate intercept /mcp', async () => {
+    const base = await serve(githubEnv);
 
     const getPage = await fetch(`${base}/mcp`, {
       redirect: 'manual',
@@ -302,6 +319,6 @@ describe('hosted Streamable HTTP MCP', () => {
 
     const api = await fetch(`${base}/api/sketches`, { headers: { accept: 'text/html' } });
     assert.equal(api.status, 401);
-    assert.deepEqual(await api.json(), { error: 'PIN required', login: '/login' });
+    assert.deepEqual(await api.json(), { error: 'Sign in required', login: '/login' });
   });
 });

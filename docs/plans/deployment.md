@@ -3,7 +3,7 @@
 Merges to `dev` deploy **staging**; release PRs `dev` → `main` deploy **production** ([`../shipping.md`](../shipping.md)). Both run the same image on Fly.io: the current Express server, the Vite build, the triangle CLI, and `data/art.sqlite`, unchanged, on a volume. Litestream streams the SQLite store to Tigris (Fly's S3-compatible storage) every second, so a lost machine or volume restores itself on the next boot.
 
 ```text
- browser ── HTTPS + PIN page ────► Fly machine (1 per app, auto-stop)
+ browser ── HTTPS + GitHub login ─► Fly machine (1 per app, auto-stop)
  MCP client ── HTTPS + Bearer ───► POST /mcp (triangle tools, same art.sqlite)
                                    ├─ node server/index.ts   (Express: API + dist/ + /mcp)
                                    ├─ litestream replicate   ──► Tigris bucket (per app)
@@ -42,7 +42,7 @@ Fly's own health check (`/healthz`) gates the machine swap.
 ## What was verified (2026-10-18, Docker on the agent VM, rclone's S3 server standing in for Tigris)
 
 - The image builds (`node:24-bookworm-slim`, Litestream 0.5.17): 1.23 GB on disk, 263 MB compressed.
-- `/healthz` answers 200 without auth. With no or wrong credentials the app returns 401. With credentials, the SPA and `/api/sketches` work. Production refuses to start without credentials configured. `server/app.test.ts` covers all of this. (Verified with the original Basic auth gate; the PIN page replaced it on 2026-10-26, see *Access*.)
+- `/healthz` answers 200 without auth. With no session the app returns 401 (API) or redirects to `/login` (pages). After GitHub OAuth as the allowlisted user, the SPA and `/api/sketches` work. Production refuses to start without GitHub OAuth secrets. `server/auth-gate.test.ts` covers this.
 - Duplicating a sketch through the API writes `/data/sketches/my/hosted-test-copy.json` on the volume.
 - `triangle roll --save` inside the container creates `/data/art.sqlite`; Litestream picks it up and uploads LTX files.
 - **Disaster test:** stop the container (SIGTERM and SIGINT), **delete the volume**, boot a new container on an empty volume. Litestream restores the store, `PRAGMA integrity_check` returns `ok`, all rolls are listed, and a roll's PNG is **byte-identical** to the one exported before the wipe. A roll saved right before SIGINT survived.
@@ -68,14 +68,15 @@ These are the same steps as [Epic Stack's deployment guide](https://github.com/e
    fly storage create --app canvas-sketch-vibe --name canvas-sketch-vibe-store --yes
    fly storage create --app canvas-sketch-vibe-staging --name canvas-sketch-vibe-staging-store --yes
    ```
-5. **Set the app secrets.** Set these in the [Fly dashboard](https://fly.io/dashboard), on each app's *Secrets* page, or from a terminal:
-   - `ACCESS_PIN` (required): **you** pick it, 4 to 8 digits, and should use a different one per app. It's what you type on the login page.
-   - `SESSION_SECRET` (required): a random value that nobody types. An agent may set it: `fly secrets set --stage SESSION_SECRET=$(openssl rand -hex 32) --app <app>`.
+5. **Set the app secrets.** Set these in the [Fly dashboard](https://fly.io/dashboard), on each app's *Secrets* page, or from a terminal. GitHub OAuth setup is in *Access* below — create the OAuth apps **before** setting these, and set them on **both** Fly apps **before** merging a PR that requires them (use `--stage` so the running PIN-gated machines are not restarted).
+   - `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` (required): from that environment's GitHub OAuth app.
+   - `ALLOWED_GITHUB_USER_ID` (required): the numeric GitHub user id of `goodeats` (not the login string). See *Access*.
+   - `SESSION_SECRET` (required): a random value that nobody types. Already set on the apps; an agent may rotate it: `fly secrets set --stage SESSION_SECRET=$(openssl rand -hex 32) --app <app>`. Rotating it signs every browser out.
    - `MCP_BEARER_TOKEN` (optional, required for remote MCP): a long random value nobody types. `fly secrets set MCP_BEARER_TOKEN=$(openssl rand -hex 32) --app <app>`. The app boots without it; `POST /mcp` then returns 503 until you set one.
    - `MCP_ALLOWED_ORIGINS` (optional): comma-separated origins (`https://host[:port]`) allowed when a request sends `Origin`. Compared as canonical scheme+host+port, not hostnames. Same-origin and clients with no `Origin` are already allowed.
    - `HF_TOKEN` (optional): used by the Prompts workspace.
 
-   From a terminal: `fly secrets set --stage ACCESS_PIN=<digits> --app <app>`. `--stage` applies it on the next deploy. Without `--stage` the machine restarts with it right away. Setting the PIN again replaces it (this is how to reset a forgotten one) and signs out every browser.
+   `--stage` applies secrets on the next deploy. Without `--stage` the machine restarts with them right away. `ACCESS_PIN` is unused after the GitHub gate ships; leave it until the new deploy is healthy, then `fly secrets unset ACCESS_PIN --app <app>`.
 6. **Give GitHub one deploy token.** Create it and copy it in one step, so no line breaks get in:
    ```bash
    fly tokens create org --name github-deploy --expiry 8760h | tr -d '\n' | pbcopy   # macOS; or pipe to: gh secret set FLY_API_TOKEN
@@ -83,7 +84,7 @@ These are the same steps as [Epic Stack's deployment guide](https://github.com/e
    Then go to *Settings → Secrets and variables → Actions → New repository secret*, name it `FLY_API_TOKEN`, and paste. It covers both apps, as in Epic Stack. Repository secrets are free on private repos; environment secrets are not. `invalid header field value for "Authorization"` in the deploy log means the pasted token was broken across lines.
 7. **First deploy.** Merge any PR into `dev`, or run *Actions → Deploy → Run workflow* on `dev`. Then open https://canvas-sketch-vibe-staging.fly.dev.
 
-Until steps 5–6 are done, the deploy job fails. Without `FLY_API_TOKEN` it can't deploy. Without `ACCESS_PIN` and `SESSION_SECRET`, the deploy job stops before touching the running machine. The server would refuse to start without them anyway, by design.
+Until steps 5–6 are done, the deploy job fails. Without `FLY_API_TOKEN` it can't deploy. Without `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `ALLOWED_GITHUB_USER_ID`, and `SESSION_SECRET`, the deploy job stops before touching the running machine. The server would refuse to start without them anyway, by design.
 
 ### Setup from a cloud agent
 
@@ -93,7 +94,7 @@ To let future agents run `fly` without the login link, add a Fly token as `FLY_A
 
 ## Day to day
 
-- **Use it:** open the staging or production URL and enter that app's PIN. The session lasts 30 days per browser. To sign out, send `POST /logout`.
+- **Use it:** open the staging or production URL and click **Sign in with GitHub**. Only the allowlisted GitHub user (`goodeats`) can get a session. The session lasts 30 days per browser. To sign out, send `POST /logout` (this browser) or `POST /logout-everywhere` (every browser), with the CSRF token from `/login`.
 - **Engine CLI on the hosted store:** run `fly ssh console --app canvas-sketch-vibe -C "sh -c 'cd /app && npm run triangle -- rolls --starred'"`. Wake the machine first by opening the URL; it auto-stops when idle.
 - **Remote MCP:** point a Streamable HTTP client at `https://<app>.fly.dev/mcp` with `Authorization: Bearer <MCP_BEARER_TOKEN>`. Same tools as local stdio, against `/data/art.sqlite`. See [`../recipes.md`](../recipes.md). Hosted `/lab` is the next slice.
 - **Logs:** `fly logs --app <app>`. **Status:** `fly status --app <app>`.
@@ -112,31 +113,67 @@ To let future agents run `fly` without the login link, add a Fly token as `FLY_A
 - Litestream is asynchronous: a hard crash can lose up to about the last second of writes. A normal stop syncs first (`kill_timeout = 30`).
 - Each app replicates to its own bucket. Never point two apps at the same bucket and path (Litestream warns that this corrupts the replica).
 - The image keeps dev dependencies because the server and CLI run TypeScript through `tsx` (T-02). Slimming it down (prune, or bundle the server) is an optimization, not a blocker.
-- The PIN is one shared secret per app, for one owner. See *Access* for what keeps a short PIN safe. Move to real accounts if anyone else gets access.
+- Browser access is the GitHub account of one owner. See *Access*. Anyone else who authorizes the OAuth app gets a 403 and no row in `users`. Remote MCP stays on a Bearer secret until PAT-82.
 
-## Access: the PIN page
+## Access: GitHub OAuth (owner only)
 
-`server/middleware/pin-gate.ts` gates everything except `/healthz` and `/mcp`:
-- **Pages** redirect to `/login?next=<path>`, a full page with one field per digit. It submits when the last digit is typed and works with password managers.
-- **The API** answers `401 {"error":"PIN required"}`.
-- **After the right PIN**, the server sets a signed, `HttpOnly`, `Secure`, `SameSite=Lax` cookie (`cookie-session`, keyed by `SESSION_SECRET`) that lasts 30 days. Changing `ACCESS_PIN` invalidates every cookie.
+`server/middleware/auth-gate.ts` gates everything except `/healthz` and `/mcp`:
+- **Pages** redirect to `/login?next=<path>`, a full page with **Sign in with GitHub**.
+- **The API** answers `401 {"error":"Sign in required"}`.
+- **After GitHub OAuth** as the allowlisted numeric user id, the server creates (or reuses) a `users` + `connections` row, inserts a `sessions` row, and sets a signed, `HttpOnly`, `Secure` (in production), `SameSite=Lax` cookie that holds the session id. The session lasts 30 days. `POST /logout` deletes that row; `POST /logout-everywhere` deletes every session for that user.
+- **Anyone else** who completes GitHub OAuth gets a 403 page. No account is created. Signups are off.
+- OAuth uses `state` plus PKCE (`S256`). State-changing auth routes (`POST /auth/github`, `/logout`, `/logout-everywhere`) require a CSRF token from `/login` and reject a mismatched `Origin`. Auth routes are rate-limited (20 unsuccessful attempts / 15 min / IP).
 
-A 4-digit PIN has 10,000 values, so lockouts do the real work (`express-rate-limit`, counting wrong PINs only):
+Locally, leave the GitHub env vars unset and the editor stays open. Production (`NODE_ENV=production`) refuses to boot if `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `ALLOWED_GITHUB_USER_ID`, or `SESSION_SECRET` is missing.
 
-| Limit | Window | Scope |
-| ----- | ------ | ----- |
-| 5 wrong | 15 min | One client IP, as reported by Fly's proxy (`trust proxy` = 1 hop, so a client can't spoof it) |
-| 10 wrong | 1 hour | All clients together |
-| 30 wrong | 1 day | All clients together |
+`POST /mcp` is **not** the browser session. Origin and Bearer checks run before the body is read. Auth is `Authorization: Bearer` against `MCP_BEARER_TOKEN` (`crypto.timingSafeEqual` on SHA-256 digests). GET/DELETE `/mcp` return 405. The SDK response body is streamed with backpressure; a client disconnect aborts the handler. SIGINT/SIGTERM call `handler.close()` then `server.close()`. OAuth 2.1 + RFC 9728 resource metadata is a later slice (PAT-82); the `WWW-Authenticate: Bearer` challenge is shaped so `resource_metadata=` can be added then.
 
-The daily cap means guessing a 4-digit PIN takes months on average. The global caps also mean an attacker can lock you out. If that happens:
-- Change `ACCESS_PIN`, or restart the machine (`fly machine restart`); the counts live in memory.
-- Look for the attempts with `fly logs | grep pin-gate`.
-- For more margin, use 6 digits.
+### Create the GitHub OAuth apps (you, once per environment)
 
-Agents sign in the same way: `curl -c jar -d "pin=$STAGING_ACCESS_PIN" https://canvas-sketch-vibe-staging.fly.dev/login`, then `curl -b jar …`.
+GitHub OAuth apps have one authorization callback URL each, so make **two** apps: staging and production. Do this while signed in as `goodeats`.
 
-`POST /mcp` is **not** the PIN. Origin and Bearer checks run before the body is read. Auth is `Authorization: Bearer` against `MCP_BEARER_TOKEN` (`crypto.timingSafeEqual` on SHA-256 digests, same length-safe posture as the PIN). GET/DELETE `/mcp` return 405. The SDK response body is streamed with backpressure; a client disconnect aborts the handler. SIGINT/SIGTERM call `handler.close()` then `server.close()`. OAuth 2.1 + RFC 9728 resource metadata is a later slice (PAT-82); the `WWW-Authenticate: Bearer` challenge is shaped so `resource_metadata=` can be added then.
+1. Open [GitHub → Settings → Developer settings → OAuth Apps](https://github.com/settings/developers) → **New OAuth App**.
+2. Fill in:
+
+   | | Staging | Production |
+   | --- | --- | --- |
+   | Application name | Canvas Sketch Vibe (staging) | Canvas Sketch Vibe |
+   | Homepage URL | https://staging.triangles.com | https://triangles.com |
+   | Authorization callback URL | `https://staging.triangles.com/auth/github/callback` | `https://triangles.com/auth/github/callback` |
+
+   If the form lets you add more callback URLs (one per line), also add:
+   - Staging: `https://canvas-sketch-vibe-staging.fly.dev/auth/github/callback`
+   - Production: `https://canvas-sketch-vibe.fly.dev/auth/github/callback`
+
+   If it only accepts one URL, register the hostname you will actually open in the browser. The server sends GitHub `redirect_uri` from the request `Host`, so it must match exactly.
+3. Register the app, copy **Client ID**, then **Generate a new client secret** and copy it. You cannot see the secret again.
+4. Repeat for the other environment.
+5. Look up your numeric GitHub user id (immutable; do not use the `goodeats` login string):
+
+   ```bash
+   curl -s https://api.github.com/users/goodeats | jq .id
+   ```
+
+   That id is currently `3760184`. Confirm it yourself; put the number in `ALLOWED_GITHUB_USER_ID`.
+6. **Before merging the GitHub-auth PR**, stage the secrets on both Fly apps so the current machines keep serving the PIN page until the new image boots:
+
+   ```bash
+   fly secrets set --stage \
+     GITHUB_CLIENT_ID=<staging-client-id> \
+     GITHUB_CLIENT_SECRET=<staging-client-secret> \
+     ALLOWED_GITHUB_USER_ID=3760184 \
+     --app canvas-sketch-vibe-staging
+
+   fly secrets set --stage \
+     GITHUB_CLIENT_ID=<prod-client-id> \
+     GITHUB_CLIENT_SECRET=<prod-client-secret> \
+     ALLOWED_GITHUB_USER_ID=3760184 \
+     --app canvas-sketch-vibe
+   ```
+
+   `SESSION_SECRET` is already on both apps. If the deploy job says a secret is missing, set it and re-run Deploy — it fails *before* replacing the running machine.
+
+Agents checking pages: `/healthz` stays public. Browser APIs need a real GitHub session cookie (OAuth cannot be completed with `curl` alone).
 
 ## Decision log
 
@@ -145,5 +182,6 @@ Agents sign in the same way: `curl -c jar -d "pin=$STAGING_ACCESS_PIN" https://c
 | 2026-10-18 | First plan (closed PR #15) leaned Cloudflare Workers + D1 + R2. Revised the same day: the owner prefers Fly.io, so Fly + volume + Litestream → Tigris ships now with no port. Staging deploys from `dev`, production from `main`; Basic auth gate; `/healthz`. Cloudflare measurements kept for reference above. |
 | 2026-10-18 | Owner stays on GitHub Free. GitHub environments were dropped for one repo-level `FLY_API_TOKEN` (Epic Stack's setup). Production deploys now check that `main`'s commit came from `dev`. Setup steps renumbered to match Epic Stack. Secrets are set by the owner in the Fly and GitHub UIs, never through chat. |
 | 2026-10-26 | The owner found the Basic auth browser dialog too crude. It was replaced by a full-page PIN login (`ACCESS_PIN`, 4 to 8 digits) with a 30-day signed cookie and per-client and global lockouts. `SESSION_SECRET` is now required. The deploy checks both secrets exist before replacing the machine. `basic-auth` was removed. |
-| 2026-11-07 | Hosted triangle MCP over Streamable HTTP at `POST /mcp` (PAT-80 / #49): SDK v2 `createMcpHandler` wrapping `createServer`, stateless, Bearer `MCP_BEARER_TOKEN`, Origin allowlist. Mounted after `/healthz` and before the PIN gate. Unset token fails closed (503) without crashing the app. Full OAuth deferred to PAT-82. |
+| 2026-11-07 | Hosted triangle MCP over Streamable HTTP at `POST /mcp` (PAT-80 / #49): SDK v2 `createMcpHandler` wrapping `createServer`, stateless, Bearer `MCP_BEARER_TOKEN`, Origin allowlist. Mounted after `/healthz` and before the browser gate. Unset token fails closed (503) without crashing the app. Full OAuth deferred to PAT-82. |
+| 2026-11-07 | PAT-99: PIN gate replaced by GitHub OAuth restricted to `ALLOWED_GITHUB_USER_ID`. Epic-style `users` / `connections` / `sessions` tables in `art.sqlite`. `/healthz` public; `/mcp` still Bearer. |
 | 2026-11-07 | Spec review of #57: stream the SDK body with backpressure and AbortSignal on disconnect; compare canonical origins (scheme+host+port); auth and origin before body parse so unauthenticated junk is 401 and the SDK owns JSON-RPC parse errors; tighter Bearer regex; `handler.close()` on SIGINT/SIGTERM. |
