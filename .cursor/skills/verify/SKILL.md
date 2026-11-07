@@ -26,9 +26,10 @@ npm run verify   # check:structure → lint → typecheck → test:unit → test
 | You changed | Also prove it with |
 | ----------- | ------------------ |
 | `shared/sketch/` model, defaults | `npm run test:unit`. If `/new` defaults changed: `npm run sync:default-new-sketch` and commit the golden |
-| Preview, inspector, routes (`src/`) | `npm run dev`, open the route, screenshot it. Run the matching spec in `e2e/` (`npm run test:e2e -- e2e/<spec>.spec.ts`) |
+| Preview, inspector, routes (`src/`, `app/`) | `npm run dev`, open the route, screenshot it. Run the matching spec in `e2e/` (`npm run test:e2e -- e2e/<spec>.spec.ts`) |
 | Components with stories, Storybook/Vite config | `npm run test:stories` and `npm run build-storybook` |
-| Server routes (`server/`) | `npm run dev:server`, then `curl` the endpoint and show the JSON |
+| Server routes (`server/`) | `npm run dev` (or `dev:server` for API-only), then `curl` the endpoint and show the JSON. Host contracts: `server/host-contracts.test.ts` (`/healthz`, `/mcp`, `/login` redirect, unknown `/api` JSON 404) |
+| React Router host (`app/`, `server/index.ts`) | `npm run build` (`react-router build` → `build/client` + `build/server`). Then `npm run dev` and hit `/`, `/healthz`, `/login` |
 | Recipe engine (`packages/triangle-core/`) | `npm run test:core` (CLI E2E + fixture sweep + golden SVGs in `test/__goldens__/`). Then **render a PNG and look at it**: `npm run triangle -- roll packages/triangle-core/fixtures/recipes/v1/<name>.json -n 3 -o rolls` and open the PNGs. A golden changed? Follow the `versioning` skill: regenerate with `npx vitest run -u` in the package only for a deliberate engine bump or a named bug fix |
 | Recipe store (`packages/triangle-core/src/store/`) | `npm run test:core` (store E2E incl. schema-vs-migration drift). Then try it on a scratch DB: `npm run triangle -- --db /tmp/t.sqlite roll <fixture> --save -n 2 -f none` and `rolls` |
 | MCP server (`packages/triangle-mcp/`) | `npm run test:mcp` (spawns the real stdio server; a client pinned to protocol `2026-07-28` plus a legacy-handshake client). Hosted Streamable HTTP: `npm run test:unit` (`server/mcp-route.test.ts` through `createApp`: initialize, auth-before-parse, exact Origin, disconnect). For a third-party check: `ART_DB_PATH=/tmp/t.sqlite npx @modelcontextprotocol/inspector --cli node_modules/.bin/tsx packages/triangle-mcp/src/server.ts --method tools/list` |
@@ -63,7 +64,7 @@ Record new checks in the table below.
 | `verify` + `build` pass before merge | CI (`.github/workflows/ci.yml`) shows red; the owner merges only green PRs. `.github/rulesets/` would block merges but is parked on GitHub Free (`docs/shipping.md`) |
 | Dependabot PRs merge only when green, non-breaking, root-lockfile-only | `scripts/dependabot-automerge.sh` + `scripts/classify-lockfile-update.mjs` (unit-tested), run by `.github/workflows/dependabot-automerge.yml` |
 | PRs target `dev`; `main` only from `dev` | `branch flow` check (`.github/workflows/branch-flow.yml`) |
-| Kebab-case filenames in `src/`, `shared/`, `server/`, `packages/` | `check:structure` |
+| Kebab-case filenames in `src/`, `shared/`, `server/`, `packages/`, `app/` | `check:structure` |
 | `shared/`, `server/`, `packages/` stay headless (no `three`/React/client aliases) | `check:structure` |
 | Tests use Vitest, never `node:test` (one runner repo-wide) | `check:structure` |
 | Hosted public host is `traingles.com` (intentional spelling; never the `triangles`+`.com` misspelling) | `check:structure` |

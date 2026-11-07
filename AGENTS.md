@@ -21,7 +21,7 @@ Report in that order with percentages: **Decided** (bullets), **Suggested** (bul
 ```bash
 nvm use                  # Node 24 (.nvmrc); on Cloud Agent VMs prefix PATH with nvm's v24 bin
 npm install
-npm run dev              # Vite client + Express server
+npm run dev              # Express hosts Vite + React Router (http://localhost:5173)
 npm run verify           # required before done: check:structure + lint + typecheck + test:unit + test:core + test:mcp
 npm run lint:fix         # Biome format + safe fixes (lint = `biome ci .`)
 npm run test:e2e         # Playwright (UI changes)
@@ -90,7 +90,7 @@ When delegating:
 
 ## Hard rules
 
-- Kebab-case filenames under `src/`, `shared/`, `server/`, `packages/` (enforced by `check:structure`).
+- Kebab-case filenames under `src/`, `shared/`, `server/`, `packages/`, `app/` (enforced by `check:structure`).
 - `shared/`, `server/`, `packages/` are headless: no `three`, React, or `@/`/`@features/` imports (enforced).
 - Never edit a frozen recipe schema, an applied DB migration, or old fixtures. Version instead (`versioning` skill).
 - Never loosen or delete a failing check to get green.

@@ -6,10 +6,11 @@
     "module": "ESNext",
     "paths": {
       "@/*": ["./src/*"],
-      "@app/*": ["./src/app/*"],
+      "@app/*": ["./app/*"],
       "@features/*": ["./src/features/*"],
       "@shared/*": ["./shared/*"]
     },
+    "rootDirs": [".", "./.react-router/types"],
     "skipLibCheck": true,
     "moduleResolution": "Bundler",
     "allowImportingTsExtensions": false,
@@ -22,5 +23,12 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src", "shared", "vite.config.ts"]
+  "include": [
+    "src",
+    "shared",
+    "app",
+    "vite.config.ts",
+    "react-router.config.ts",
+    ".react-router/types/**/*"
+  ]
 }

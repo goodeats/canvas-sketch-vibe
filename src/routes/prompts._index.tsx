@@ -3,3 +3,5 @@ import { PromptWorkspace } from '@features/generation/components/prompt-workspac
 export function PromptsIndexRoute() {
   return <PromptWorkspace mode="list" />;
 }
+
+export default PromptsIndexRoute;

@@ -6,3 +6,5 @@ export function SketchDetailRoute() {
 
   return <SketchWorkspace mode="edit" sketchId={sketchId} />;
 }
+
+export default SketchDetailRoute;

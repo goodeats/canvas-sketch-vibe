@@ -12,7 +12,7 @@ const kebabFilename = /^[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+(-[a-z0-9]+)*)*$/;
 const routeFilename =
   /^(\$|_index|[a-z0-9]+(-[a-z0-9]+)*)(\.(\$[A-Za-z0-9]+|_index|[a-z0-9]+(-[a-z0-9]+)*))*$/;
 
-const namedRoots = ['src', 'shared', 'server', 'packages'];
+const namedRoots = ['src', 'shared', 'server', 'packages', 'app'];
 const headlessRoots = ['shared', 'server', 'packages'];
 const headlessForbiddenImports = [
   { pattern: /^three(\/|$)/, reason: 'Three.js is a renderer; keep it in src/features/preview' },
@@ -43,7 +43,7 @@ for (const top of namedRoots) {
   for (const file of walk(join(root, top))) {
     const rel = relative(root, file);
     const name = stem(rel.split(sep).pop());
-    const isRoute = rel.startsWith(`src${sep}routes${sep}`);
+    const isRoute = rel.startsWith(`src${sep}routes${sep}`) || rel.startsWith(`app${sep}routes${sep}`);
     if (!(isRoute ? routeFilename : kebabFilename).test(name)) {
       failures.push({
         rule: 'kebab-case filenames (.cursor/rules/file-naming.mdc)',
