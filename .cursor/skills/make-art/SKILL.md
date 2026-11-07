@@ -26,3 +26,4 @@ The owner thinks in looks ("fewer, bigger, pinker"); you translate that into rec
 - Never edit stored revisions or fixtures; save a new revision. Schema questions → `versioning` skill.
 - Tool errors name the exact recipe path (`layers[0].designs.fill.color`). Fix that path and retry.
 - If the tools aren't available, use the CLI equivalents in `docs/recipes.md` and open the PNGs.
+- Hosted Cursor chats can use the same tools over Streamable HTTP at `POST /mcp` with `Authorization: Bearer` (`docs/recipes.md`). Rolls then land in the Fly `art.sqlite`, not the local file.

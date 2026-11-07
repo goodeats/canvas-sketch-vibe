@@ -4,7 +4,8 @@ Merges to `dev` deploy **staging**; release PRs `dev` → `main` deploy **produc
 
 ```text
  browser ── HTTPS + PIN page ────► Fly machine (1 per app, auto-stop)
-                                   ├─ node server/index.ts   (Express: API + dist/)
+ MCP client ── HTTPS + Bearer ───► POST /mcp (triangle tools, same art.sqlite)
+                                   ├─ node server/index.ts   (Express: API + dist/ + /mcp)
                                    ├─ litestream replicate   ──► Tigris bucket (per app)
                                    └─ /data volume: art.sqlite, sketches/my, sketches/assets, prompts
 ```
@@ -70,6 +71,8 @@ These are the same steps as [Epic Stack's deployment guide](https://github.com/e
 5. **Set the app secrets.** Set these in the [Fly dashboard](https://fly.io/dashboard), on each app's *Secrets* page, or from a terminal:
    - `ACCESS_PIN` (required): **you** pick it, 4 to 8 digits, and should use a different one per app. It's what you type on the login page.
    - `SESSION_SECRET` (required): a random value that nobody types. An agent may set it: `fly secrets set --stage SESSION_SECRET=$(openssl rand -hex 32) --app <app>`.
+   - `MCP_BEARER_TOKEN` (optional, required for remote MCP): a long random value nobody types. `fly secrets set MCP_BEARER_TOKEN=$(openssl rand -hex 32) --app <app>`. The app boots without it; `POST /mcp` then returns 503 until you set one.
+   - `MCP_ALLOWED_ORIGINS` (optional): comma-separated origins (`https://host[:port]`) allowed when a request sends `Origin`. Compared as canonical scheme+host+port, not hostnames. Same-origin and clients with no `Origin` are already allowed.
    - `HF_TOKEN` (optional): used by the Prompts workspace.
 
    From a terminal: `fly secrets set --stage ACCESS_PIN=<digits> --app <app>`. `--stage` applies it on the next deploy. Without `--stage` the machine restarts with it right away. Setting the PIN again replaces it (this is how to reset a forgotten one) and signs out every browser.
@@ -91,7 +94,8 @@ To let future agents run `fly` without the login link, add a Fly token as `FLY_A
 ## Day to day
 
 - **Use it:** open the staging or production URL and enter that app's PIN. The session lasts 30 days per browser. To sign out, send `POST /logout`.
-- **Engine CLI on the hosted store:** run `fly ssh console --app canvas-sketch-vibe -C "sh -c 'cd /app && npm run triangle -- rolls --starred'"`. Wake the machine first by opening the URL; it auto-stops when idle. Hosted `/lab` and remote MCP are the next slices; until they land, saving art from Cursor writes to your local `data/art.sqlite`, so keep running `npm run backup`.
+- **Engine CLI on the hosted store:** run `fly ssh console --app canvas-sketch-vibe -C "sh -c 'cd /app && npm run triangle -- rolls --starred'"`. Wake the machine first by opening the URL; it auto-stops when idle.
+- **Remote MCP:** point a Streamable HTTP client at `https://<app>.fly.dev/mcp` with `Authorization: Bearer <MCP_BEARER_TOKEN>`. Same tools as local stdio, against `/data/art.sqlite`. See [`../recipes.md`](../recipes.md). Hosted `/lab` is the next slice.
 - **Logs:** `fly logs --app <app>`. **Status:** `fly status --app <app>`.
 
 ## Backups and restore
@@ -112,7 +116,7 @@ To let future agents run `fly` without the login link, add a Fly token as `FLY_A
 
 ## Access: the PIN page
 
-`server/middleware/pin-gate.ts` gates everything except `/healthz`:
+`server/middleware/pin-gate.ts` gates everything except `/healthz` and `/mcp`:
 - **Pages** redirect to `/login?next=<path>`, a full page with one field per digit. It submits when the last digit is typed and works with password managers.
 - **The API** answers `401 {"error":"PIN required"}`.
 - **After the right PIN**, the server sets a signed, `HttpOnly`, `Secure`, `SameSite=Lax` cookie (`cookie-session`, keyed by `SESSION_SECRET`) that lasts 30 days. Changing `ACCESS_PIN` invalidates every cookie.
@@ -132,6 +136,8 @@ The daily cap means guessing a 4-digit PIN takes months on average. The global c
 
 Agents sign in the same way: `curl -c jar -d "pin=$STAGING_ACCESS_PIN" https://canvas-sketch-vibe-staging.fly.dev/login`, then `curl -b jar …`.
 
+`POST /mcp` is **not** the PIN. Origin and Bearer checks run before the body is read. Auth is `Authorization: Bearer` against `MCP_BEARER_TOKEN` (`crypto.timingSafeEqual` on SHA-256 digests, same length-safe posture as the PIN). GET/DELETE `/mcp` return 405. The SDK response body is streamed with backpressure; a client disconnect aborts the handler. SIGINT/SIGTERM call `handler.close()` then `server.close()`. OAuth 2.1 + RFC 9728 resource metadata is a later slice (PAT-82); the `WWW-Authenticate: Bearer` challenge is shaped so `resource_metadata=` can be added then.
+
 ## Decision log
 
 | Date | Decision |
@@ -139,3 +145,5 @@ Agents sign in the same way: `curl -c jar -d "pin=$STAGING_ACCESS_PIN" https://c
 | 2026-10-18 | First plan (closed PR #15) leaned Cloudflare Workers + D1 + R2. Revised the same day: the owner prefers Fly.io, so Fly + volume + Litestream → Tigris ships now with no port. Staging deploys from `dev`, production from `main`; Basic auth gate; `/healthz`. Cloudflare measurements kept for reference above. |
 | 2026-10-18 | Owner stays on GitHub Free. GitHub environments were dropped for one repo-level `FLY_API_TOKEN` (Epic Stack's setup). Production deploys now check that `main`'s commit came from `dev`. Setup steps renumbered to match Epic Stack. Secrets are set by the owner in the Fly and GitHub UIs, never through chat. |
 | 2026-10-26 | The owner found the Basic auth browser dialog too crude. It was replaced by a full-page PIN login (`ACCESS_PIN`, 4 to 8 digits) with a 30-day signed cookie and per-client and global lockouts. `SESSION_SECRET` is now required. The deploy checks both secrets exist before replacing the machine. `basic-auth` was removed. |
+| 2026-11-07 | Hosted triangle MCP over Streamable HTTP at `POST /mcp` (PAT-80 / #49): SDK v2 `createMcpHandler` wrapping `createServer`, stateless, Bearer `MCP_BEARER_TOKEN`, Origin allowlist. Mounted after `/healthz` and before the PIN gate. Unset token fails closed (503) without crashing the app. Full OAuth deferred to PAT-82. |
+| 2026-11-07 | Spec review of #57: stream the SDK body with backpressure and AbortSignal on disconnect; compare canonical origins (scheme+host+port); auth and origin before body parse so unauthenticated junk is 401 and the SDK owns JSON-RPC parse errors; tighter Bearer regex; `handler.close()` on SIGINT/SIGTERM. |
