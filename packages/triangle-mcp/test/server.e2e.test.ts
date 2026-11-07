@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,6 +11,7 @@ import {
 import { renderPng } from '@canvas-sketch-vibe/triangle-core/png';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import Database from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const packageRoot = join(import.meta.dirname, '..');
@@ -50,17 +50,31 @@ async function connect(
   return { client, call, dbPath };
 }
 
+function openRollsDb(dbPath: string) {
+  const sqlite = new Database(dbPath);
+  sqlite.pragma('busy_timeout = 5000');
+  return sqlite;
+}
+
 function setRollEngine(dbPath: string, rollId: string, engineVersion: string) {
-  execFileSync('sqlite3', [
-    dbPath,
-    `UPDATE rolls SET engine_version = '${engineVersion}' WHERE id = '${rollId}';`
-  ]);
+  const sqlite = openRollsDb(dbPath);
+  try {
+    sqlite.prepare('UPDATE rolls SET engine_version = ? WHERE id = ?').run(engineVersion, rollId);
+  } finally {
+    sqlite.close();
+  }
 }
 
 function rollEngine(dbPath: string, rollId: string): string {
-  return execFileSync('sqlite3', [dbPath, `SELECT engine_version FROM rolls WHERE id = '${rollId}';`], {
-    encoding: 'utf8'
-  }).trim();
+  const sqlite = openRollsDb(dbPath);
+  try {
+    const row = sqlite.prepare('SELECT engine_version AS engine FROM rolls WHERE id = ?').get(rollId) as {
+      engine: string;
+    };
+    return row.engine;
+  } finally {
+    sqlite.close();
+  }
 }
 
 const pngWidth = (block: Content) => Buffer.from(block.data ?? '', 'base64').readUInt32BE(16);
