@@ -87,14 +87,16 @@ Off locally unless GitHub env vars are set. Production requires them (`docs/plan
 
 | Method | Path | Body | Response |
 |--------|------|------|----------|
-| GET | `/login` | — | HTML login page (`csrf` + **Sign in with GitHub**) |
+| GET | `/login` | — | HTML login page (honeypot + **Sign in with GitHub**) |
 | GET | `/auth/github` | — | 303 `/login`. If GitHub sent `code`/`state` here, 303 `/auth/github/callback?…` |
-| POST | `/auth/github` | `csrf`, `next` | 200 HTML + `Refresh` to GitHub authorize (PKCE + `state`; cookie set on this 200). 403 + JSON `auth-gate` log on CSRF/Origin failure |
+| POST | `/auth/github` | `next` | 200 HTML + `Refresh` to GitHub authorize (PKCE + `state`; attempt stored in SQLite, cookie holds the opaque id). 403 on honeypot or origin-guard failure |
 | GET | `/auth/github/callback` | `code`, `state` | 303 to `next`, or 403 if the GitHub user id is not allowlisted |
-| POST | `/logout` | `csrf` | 303 `/login`; deletes this session |
-| POST | `/logout-everywhere` | `csrf` | 303 `/login`; deletes every session for the owner |
+| POST | `/logout` | — | 303 `/login`; deletes this session. GET is 405 |
+| POST | `/logout-everywhere` | — | 303 `/login`; deletes every session for the owner. GET is 405 |
 
 Unauthenticated pages redirect to `/login?next=…`. Unauthenticated `/api/*` returns `401 {"error":"Sign in required","login":"/login"}`.
+
+Browser mutations (non-GET/HEAD/OPTIONS, including route actions and `/api` writes) are origin-checked: `Sec-Fetch-Site: cross-site` is rejected, and `Origin` (fallback `Referer`) must match **this deploy’s** canonical origin (`https://traingles.com`, `https://staging.traingles.com`, or local loopback). Staging is not trusted on production and vice versa. `POST /mcp` and `/healthz` are exempt. OAuth `redirect_uri` comes from `APP_ORIGIN` / Fly app name, never the `Host` header.
 
 ## Sentry (hosted)
 

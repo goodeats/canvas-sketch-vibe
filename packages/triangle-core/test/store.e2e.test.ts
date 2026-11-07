@@ -6,7 +6,15 @@ import { promisify } from 'node:util';
 import Database from 'better-sqlite3';
 import { getTableConfig } from 'drizzle-orm/sqlite-core';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { connections, recipeRevisions, recipes, rolls, sessions, users } from '../src/store/schema.js';
+import {
+  connections,
+  oauthAttempts,
+  recipeRevisions,
+  recipes,
+  rolls,
+  sessions,
+  users
+} from '../src/store/schema.js';
 
 const run = promisify(execFile);
 const packageRoot = join(import.meta.dirname, '..');
@@ -114,7 +122,7 @@ describe('recipe store via the CLI', () => {
     expect(readdirSync(join(dir, 'data'))).toEqual(['art.sqlite']);
 
     const sqlite = new Database(dbPath, { readonly: true });
-    for (const table of [recipes, recipeRevisions, rolls, users, connections, sessions]) {
+    for (const table of [recipes, recipeRevisions, rolls, users, connections, sessions, oauthAttempts]) {
       const { name, columns } = getTableConfig(table);
       const actual = (
         sqlite.prepare(`SELECT name FROM pragma_table_xinfo('${name}')`).all() as { name: string }[]
@@ -160,7 +168,7 @@ describe('recipe store via the CLI', () => {
 
     const upgraded = new Database(dbPath, { readonly: true });
     expect(upgraded.prepare('SELECT name FROM recipes').all()).toEqual([{ name: 'kept-recipe' }]);
-    for (const table of [users, connections, sessions]) {
+    for (const table of [users, connections, sessions, oauthAttempts]) {
       const { name, columns } = getTableConfig(table);
       const actual = (
         upgraded.prepare(`SELECT name FROM pragma_table_xinfo('${name}')`).all() as { name: string }[]
@@ -171,6 +179,54 @@ describe('recipe store via the CLI', () => {
         columns.map((c) => c.name).sort()
       );
     }
+    upgraded.close();
+  });
+
+  it('upgrades a DB stopped at 0001_auth-tables, keeping users, and adds oauth_attempts', async () => {
+    mkdirSync(join(dir, 'data'), { recursive: true });
+    const initSql = readFileSync(join(packageRoot, 'migrations', '0000_init.sql'), 'utf8');
+    const authSql = readFileSync(join(packageRoot, 'migrations', '0001_auth-tables.sql'), 'utf8');
+    const journal = JSON.parse(
+      readFileSync(join(packageRoot, 'migrations', 'meta', '_journal.json'), 'utf8')
+    ) as { entries: { tag: string; when: number }[] };
+    const initWhen = journal.entries.find((entry) => entry.tag === '0000_init')?.when;
+    const authWhen = journal.entries.find((entry) => entry.tag === '0001_auth-tables')?.when;
+    expect(initWhen).toEqual(expect.any(Number));
+    expect(authWhen).toEqual(expect.any(Number));
+
+    const sqlite = new Database(dbPath);
+    for (const file of [initSql, authSql]) {
+      for (const statement of file.split('--> statement-breakpoint')) {
+        const sql = statement.trim();
+        if (sql) sqlite.exec(sql);
+      }
+    }
+    sqlite.exec(`
+      CREATE TABLE IF NOT EXISTS __drizzle_migrations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        hash text NOT NULL,
+        created_at numeric
+      );
+      INSERT INTO __drizzle_migrations (hash, created_at) VALUES ('0000_init', ${initWhen});
+      INSERT INTO __drizzle_migrations (hash, created_at) VALUES ('0001_auth-tables', ${authWhen});
+      INSERT INTO users (id, username, name, email, created_at, updated_at)
+        VALUES ('kept-user', 'goodeats', 'Pat', NULL, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
+    `);
+    sqlite.close();
+
+    expect((await triangle('recipes')).lines).toEqual([]);
+
+    const upgraded = new Database(dbPath, { readonly: true });
+    expect(upgraded.prepare('SELECT username FROM users').all()).toEqual([{ username: 'goodeats' }]);
+    const { name, columns } = getTableConfig(oauthAttempts);
+    const actual = (
+      upgraded.prepare(`SELECT name FROM pragma_table_xinfo('${name}')`).all() as { name: string }[]
+    )
+      .map((c) => c.name)
+      .sort();
+    expect(actual, `${name}: schema.ts and migrations/ disagree; run db:generate`).toEqual(
+      columns.map((c) => c.name).sort()
+    );
     upgraded.close();
   });
 });

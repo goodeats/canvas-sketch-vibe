@@ -15,10 +15,7 @@ export type AuthLog = {
   ip?: string;
   secure?: boolean;
   hasCookieHeader?: boolean;
-  hasCsrfSession?: boolean;
-  hasCsrfBody?: boolean;
-  hasOAuthState?: boolean;
-  hasOAuthVerifier?: boolean;
+  hasOAuthAttempt?: boolean;
   hasCode?: boolean;
   hasQueryState?: boolean;
   githubError?: string;
