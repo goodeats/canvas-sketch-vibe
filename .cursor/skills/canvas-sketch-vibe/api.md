@@ -1,6 +1,6 @@
 # Sketch API reference
 
-Base URL in dev: `http://localhost:5173/api` (Vite proxies to Express). Hosted auth (`/login`, `/auth/github`, `/logout`) is on the same origin, not under `/api`.
+Base URL in dev: `http://localhost:5173/api` (Express hosts the UI and the API on one origin). Hosted auth (`/login`, `/auth/github`, `/logout`) is on the same origin, not under `/api`. Unknown `/api/*` paths return JSON 404, never HTML.
 
 All request/response bodies use `SketchDocument` or input types from `@shared/sketch`. Validation runs server-side via Zod parsers in `shared/sketch/schemas.ts`.
 

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openStore, type RecipeStore } from '@canvas-sketch-vibe/triangle-core/store';
-import express from 'express';
+import express, { type RequestHandler } from 'express';
 import { readAuthConfig } from './auth/config.js';
 import { mountMcp } from './mcp-route.js';
 import { authGate } from './middleware/auth-gate.js';
@@ -12,6 +12,10 @@ export type App = express.Express & { closeMcp: () => Promise<void>; closeStore:
 
 export type CreateAppOptions = {
   fetch?: typeof fetch;
+  /** Vite (dev) or other middleware that must run before the GitHub gate, e.g. HMR modules. */
+  beforeAuth?: RequestHandler[];
+  /** Static assets and the React Router request handler. Mounted last. */
+  afterRoutes?: RequestHandler[];
 };
 
 export function createApp(options: CreateAppOptions = {}): App {
@@ -20,7 +24,6 @@ export function createApp(options: CreateAppOptions = {}): App {
   const __filename = fileURLToPath(import.meta.url);
   const __dirname = path.dirname(__filename);
   const projectRoot = path.resolve(__dirname, '..');
-  const distDir = path.join(projectRoot, 'dist');
   const isProduction = process.env.NODE_ENV === 'production';
 
   // Before auth so Fly health checks and deploy smoke tests need no credentials.
@@ -30,6 +33,10 @@ export function createApp(options: CreateAppOptions = {}): App {
 
   // Remote MCP is Bearer-auth'd, not the browser session. Mount before the gate so /mcp never redirects.
   const mcp = mountMcp(app);
+
+  for (const middleware of options.beforeAuth ?? []) {
+    app.use(middleware);
+  }
 
   const auth = readAuthConfig(process.env, isProduction);
   let store: RecipeStore | undefined;
@@ -50,13 +57,13 @@ export function createApp(options: CreateAppOptions = {}): App {
   app.use(express.json());
   app.use('/api', sketchRoutes);
   app.use('/api', generationRoutes);
+  app.use('/api', (_request, response) => {
+    response.status(404).json({ message: 'Not found.' });
+  });
   app.use('/sketches/assets', express.static(path.join(projectRoot, 'sketches', 'assets')));
 
-  if (isProduction) {
-    app.use(express.static(distDir));
-    app.get(/.*/, (_request, response) => {
-      response.sendFile(path.join(distDir, 'index.html'));
-    });
+  for (const middleware of options.afterRoutes ?? []) {
+    app.use(middleware);
   }
 
   return Object.assign(app, {

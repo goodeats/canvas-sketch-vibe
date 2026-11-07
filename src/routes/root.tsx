@@ -8,3 +8,5 @@ export function RootLayout() {
 export function RootErrorBoundary() {
   return <GeneralErrorBoundary />;
 }
+
+export { RootErrorBoundary as ErrorBoundary, RootLayout as default };
