@@ -84,6 +84,8 @@ Every saved **revision** and **roll** stores an exact engine SemVer (`recipe_rev
 
 PNG rasterization (`renderPng`, `@resvg/resvg-js`) is **not** frozen per engine. Historical identity is scene JSON + SVG text. PNG tests prove this lockfile's rasterizer applied to that SVG. Bumping resvg may change PNG bytes without an engine bump.
 
+The 200k total-triangle budget is engine policy for **1.2.0 and later** (`assertItemBudget` on generate, CLI/MCP validate, and save/upgrade onto those pins). `parseRecipe` stays cap-free so a historically valid 1000×1000 grid pinned to 1.0.0 or 1.1.0 still loads, rolls, and resizes. Do not put that sum in `recipeV1.superRefine` — `recipe-store` parses stored JSON through the current parser before dispatching on the pin.
+
 Recipe JSON is portable and does **not** contain `engineVersion`. The pin lives on the stored revision/roll. `export` then `save` on another host pins that host's current engine. `schemaVersion` defaults for omitted fields are frozen in `schema-v{n}.ts` and `fixtures/schemas/v{n}/applied-defaults.json`; changing them is a schema bump, not an engine bump.
 
 Existing DBs that predate `recipe_revisions.engine_version` are backfilled under the invariant that **#70 is not deployed** (#71 supersedes it; merge order is #69 then #71). A pre-pinning revision is `1.0.0` only if it has no 1.1.0-only features (`match-stroke`) and every roll (if any) is `1.0.0`. `match-stroke` with every roll (if any) `1.1.0` is `1.1.0`. Any 1.1.0 rolls on a non-match-stroke revision, unanimous unavailable roll engines, or mixed evidence stay `unresolved`. Generate/roll of `unresolved` errors until an explicit `upgrade`.

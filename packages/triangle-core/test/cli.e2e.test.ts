@@ -104,6 +104,25 @@ describe('triangle CLI', () => {
     expect(readFileSync(roll.svg, 'utf8')).toBe(golden);
   });
 
+  it('rejects a current-engine item-budget overflow on validate', async () => {
+    const bad = join(out, 'over-budget.json');
+    const recipe = JSON.parse(readFileSync(greenField, 'utf8')) as {
+      layers: { designs: Record<string, unknown> }[];
+    };
+    const base = recipe.layers[0]?.designs;
+    if (!base) throw new Error('green-field has no layer');
+    recipe.layers = [
+      { designs: { ...base, layout: { style: 'random', count: 150_000 } } },
+      { designs: { ...base, layout: { style: 'random', count: 50_001 } } }
+    ];
+    writeFileSync(bad, JSON.stringify(recipe));
+    const result = await triangle('validate', bad);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('invalid recipe');
+    expect(result.stderr).toMatch(/layer 1/);
+    expect(result.stderr).toMatch(/200000/);
+  });
+
   it('rejects more than 8 layers and names the layers path', async () => {
     const bad = join(out, 'nine-layers.json');
     const recipe = JSON.parse(readFileSync(greenField, 'utf8')) as {

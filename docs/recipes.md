@@ -95,7 +95,7 @@ npm run triangle -- export my-piece -r 1                  # recipe JSON exactly 
 | Field | Options | Notes |
 | ----- | ------- | ----- |
 | `canvas` | `width`, `height` (px), `background` (`#rrggbb`) | |
-| `layers` | 1–8, each self-contained (no inheritance) | optional `name`; optional `opacity` (0–1, default 1); optional `blend` (`normal`, `multiply`, `screen`, default `normal`). Paint bottom to top. Streams are `seed:layerN:*` by **index**, so appending a layer never reshuffles earlier ones; reordering layers does. Total triangles across layers ≤ 200,000. |
+| `layers` | 1–8, each self-contained (no inheritance) | optional `name`; optional `opacity` (0–1, default 1); optional `blend` (`normal`, `multiply`, `screen`, default `normal`). Paint bottom to top. Streams are `seed:layerN:*` by **index**, so appending a layer never reshuffles earlier ones; reordering layers does. Engine 1.2.0 and later (new art, `validate`, save/upgrade onto those pins) cap the sum of triangles across layers at 200,000. Pinned 1.0.0 / 1.1.0 revisions still load, roll, and resize historically valid grids (up to 1000×1000). |
 | `layout` | `{ style: "random", count }` or `{ style: "grid", rows, columns }` | grid spans the layer's layout frame, which is the full canvas today. A later additive change will let a layer use its own bounds and x/y offset |
 | `size` | `min`, `max`; `format` `percent` (default) or `pixel`; `basis` `canvas-width` (default) or `canvas-height` | side length of the triangle; random between min and max |
 | `palette` | list of `#rrggbb` | repeat a color to weight it |

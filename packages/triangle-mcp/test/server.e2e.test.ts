@@ -366,6 +366,18 @@ describe('triangle MCP server over stdio', () => {
     expect(invalid.isError).toBe(true);
     expect(invalid.content[0]?.text).toContain('layers[0].designs.fill.color');
 
+    const overflow = structuredClone(recipe) as RecipeJson;
+    const overflowLayer = overflow.layers[0];
+    if (!overflowLayer) throw new Error('preset has no layer');
+    overflow.layers = [
+      { designs: { ...overflowLayer.designs, layout: { style: 'random', count: 150_000 } } },
+      { designs: { ...overflowLayer.designs, layout: { style: 'random', count: 50_001 } } }
+    ];
+    const overBudget = await call('validate_recipe', { recipe: overflow });
+    expect(overBudget.isError).toBe(true);
+    expect(overBudget.content[0]?.text).toMatch(/layer 1/);
+    expect(overBudget.content[0]?.text).toMatch(/200000/);
+
     const both = await call('roll', { recipe, name: 'green-field' });
     expect(both.isError).toBe(true);
     expect(both.content[0]?.text).toContain('exactly one of');

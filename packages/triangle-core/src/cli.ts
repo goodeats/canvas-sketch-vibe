@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { Command, InvalidArgumentError, Option } from 'commander';
 import {
+  assertItemBudget,
   assertReleasedEngine,
   CLI_RERENDER_RECOVERY_HINT,
   ENGINE_VERSION,
@@ -50,10 +51,11 @@ const db = (): RecipeStore => {
 
 program
   .command('validate')
-  .description('check a recipe against the schema')
+  .description('check a recipe against the schema and the current engine item budget')
   .argument('<recipe>', 'recipe JSON file')
   .action((file: string) => {
     const recipe = parseRecipe(readJson(file));
+    assertItemBudget(recipe);
     print({ ok: true, schemaVersion: recipe.schemaVersion, name: recipe.name ?? null });
   });
 

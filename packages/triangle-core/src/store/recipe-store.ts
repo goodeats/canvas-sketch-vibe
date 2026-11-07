@@ -7,7 +7,12 @@ import { and, desc, eq, or, sql } from 'drizzle-orm';
 import { type BetterSQLite3Database, drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { assertReleasedEngine } from '../engines.js';
-import { parseRecipe, type Recipe } from '../recipe/parse-recipe.js';
+import {
+  assertItemBudget,
+  engineAppliesItemBudget,
+  parseRecipe,
+  type Recipe
+} from '../recipe/parse-recipe.js';
 import { ENGINE_VERSION } from '../version.js';
 import { AuthStore } from './auth-store.js';
 import * as schema from './schema.js';
@@ -119,6 +124,7 @@ export class RecipeStore {
     if (!name) throw new StoreError('recipe needs a name: set "name" in the JSON or pass one when saving');
     const engineVersion = options.engineVersion ?? ENGINE_VERSION;
     assertReleasedEngine(engineVersion);
+    if (engineAppliesItemBudget(engineVersion)) assertItemBudget(recipe);
 
     return this.db.transaction((tx) => {
       const existing = tx.select().from(recipes).where(eq(recipes.name, name)).get();
@@ -173,6 +179,7 @@ export class RecipeStore {
   ): { original: StoredRevision; revision: StoredRevision; created: boolean } {
     assertReleasedEngine(options.engineVersion);
     const original = this.getRevision(ref, options.revision);
+    if (engineAppliesItemBudget(options.engineVersion)) assertItemBudget(original.recipe);
     return this.db.transaction((tx) => {
       const { revision, created } = this.copyRevisionAtEngine(tx, original, options.engineVersion);
       return { original, revision, created };
@@ -237,6 +244,7 @@ export class RecipeStore {
     if (original.engineVersion === engineVersion) {
       return { revision: original, created: false };
     }
+    if (engineAppliesItemBudget(engineVersion)) assertItemBudget(original.recipe);
     const duplicate = tx
       .select()
       .from(recipeRevisions)

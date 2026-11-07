@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Resvg } from '@resvg/resvg-js';
 import { describe, expect, it } from 'vitest';
-import { ENGINE_VERSION, generate, parseRecipe, RecipeError, renderSvg } from '../src/index.js';
+import { ENGINE_VERSION, generate, ITEM_BUDGET, parseRecipe, RecipeError, renderSvg } from '../src/index.js';
 import type { Scene, SceneItem } from '../src/scene.js';
 
 const packageRoot = join(import.meta.dirname, '..');
@@ -216,13 +216,32 @@ describe('multi-layer recipes (engine 1.2.0)', () => {
     }
   });
 
-  it('rejects an item-sum overflow and names the offending layer index', () => {
+  it('parses a historically valid grid over the 1.2.0 item budget', () => {
+    const recipe = parseRecipe({
+      schemaVersion: 1,
+      canvas: { width: 32, height: 32, background: '#000000' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'grid', rows: 500, columns: 500 },
+            size: { min: 2, max: 2, format: 'pixel' },
+            palette: ['#ffffff'],
+            fill: { basis: 'defined', color: '#ffffff' }
+          }
+        }
+      ]
+    });
+    expect(recipe.layers[0]?.designs.layout).toEqual({ style: 'grid', rows: 500, columns: 500 });
+  });
+
+  it('rejects an item-sum overflow on generate 1.2.0 and names the offending layer index', () => {
+    const recipe = parseRecipe({
+      schemaVersion: 1,
+      canvas: { width: 40, height: 40, background: '#000000' },
+      layers: [minimalLayer(150_000), minimalLayer(50_001)]
+    });
     try {
-      parseRecipe({
-        schemaVersion: 1,
-        canvas: { width: 40, height: 40, background: '#000000' },
-        layers: [minimalLayer(150_000), minimalLayer(50_001)]
-      });
+      generate(recipe, 'overflow');
       expect.fail('expected RecipeError');
     } catch (error) {
       expect(error).toBeInstanceOf(RecipeError);
@@ -282,18 +301,18 @@ describe('PNG blend-mode parity (resvg)', () => {
   const overlap = (
     blend: 'normal' | 'multiply' | 'screen',
     overlay: string,
-    background = '#ffffff'
+    options: { background?: string; base?: string; opacity?: number } = {}
   ): Scene => ({
     sceneVersion: 1,
     engineVersion: ENGINE_VERSION,
     schemaVersion: 1,
     seed: blend,
-    canvas: { ...canvas, background },
+    canvas: { ...canvas, background: options.background ?? '#ffffff' },
     layers: [
       { index: 0, opacity: 1, blend: 'normal' },
-      { index: 1, opacity: blend === 'normal' ? 0.5 : 1, blend }
+      { index: 1, opacity: options.opacity ?? (blend === 'normal' ? 0.5 : 1), blend }
     ],
-    items: [triangle(0, '#ffff00'), triangle(1, overlay)]
+    items: [triangle(0, options.base ?? '#ffff00'), triangle(1, overlay)]
   });
 
   it('normal at opacity 0.5 composites red over yellow toward orange', () => {
@@ -304,31 +323,107 @@ describe('PNG blend-mode parity (resvg)', () => {
     within(pixel.b, 0, 8);
   });
 
-  it('multiply of red over yellow is red', () => {
-    const pixel = pixelAt(renderSvg(overlap('multiply', '#ff0000')), 20, 22);
-    expect(pixel.a).toBeGreaterThan(200);
-    within(pixel.r, 255, 8);
-    within(pixel.g, 0, 12);
-    within(pixel.b, 0, 8);
+  it('multiply of cyan over yellow is green and differs from normal', () => {
+    const options = { base: '#ffff00', opacity: 1 } as const;
+    const multiply = pixelAt(renderSvg(overlap('multiply', '#00ffff', options)), 20, 22);
+    const normal = pixelAt(renderSvg(overlap('normal', '#00ffff', options)), 20, 22);
+    expect(multiply.a).toBeGreaterThan(200);
+    within(multiply.r, 0, 12);
+    within(multiply.g, 255, 12);
+    within(multiply.b, 0, 12);
+    within(normal.r, 0, 12);
+    within(normal.g, 255, 12);
+    within(normal.b, 255, 12);
+    expect(multiply).not.toEqual(normal);
   });
 
-  it('screen of cyan over navy lightens toward cyan', () => {
-    const scene: Scene = {
+  it('screen of red over navy lightens the blue channel and differs from normal', () => {
+    const options = { background: '#000000', base: '#000080', opacity: 1 } as const;
+    const screened = pixelAt(renderSvg(overlap('screen', '#ff0000', options)), 20, 22);
+    const normal = pixelAt(renderSvg(overlap('normal', '#ff0000', options)), 20, 22);
+    expect(screened.a).toBeGreaterThan(200);
+    within(screened.r, 255, 8);
+    within(screened.g, 0, 12);
+    within(screened.b, 128, 20);
+    within(normal.r, 255, 8);
+    within(normal.g, 0, 12);
+    within(normal.b, 0, 12);
+    expect(screened).not.toEqual(normal);
+  });
+});
+
+function capItem(layer: number, index: number, fill: string): SceneItem {
+  return {
+    shape: 'triangle',
+    layer,
+    x: index % 20,
+    y: Math.floor(index / 20) % 20,
+    size: 2,
+    rotation: 0,
+    fill,
+    stroke: null,
+    lineWidth: 0
+  };
+}
+
+describe('SVG render at the item cap', () => {
+  it('renders a single styled layer at opacity 0.5 with 200000 polygons', () => {
+    const items = Array.from({ length: ITEM_BUDGET }, (_, index) => capItem(0, index, '#ff0000'));
+    const svg = renderSvg({
       sceneVersion: 1,
       engineVersion: ENGINE_VERSION,
       schemaVersion: 1,
-      seed: 'screen',
-      canvas: { width: 40, height: 40, background: '#000000' },
+      seed: 'cap',
+      canvas: { width: 20, height: 20, background: '#000000' },
+      layers: [{ index: 0, opacity: 0.5, blend: 'normal' }],
+      items
+    });
+    expect(svg).toContain('<g opacity="0.5" style="mix-blend-mode:normal">');
+    expect(svg.match(/<polygon /g)?.length).toBe(ITEM_BUDGET);
+  });
+
+  it('renders a large multi-layer scene without spreading item arrays', () => {
+    const layerSize = 80_000;
+    const items: SceneItem[] = [];
+    for (let index = 0; index < layerSize; index += 1) items.push(capItem(0, index, '#ff0000'));
+    for (let index = 0; index < layerSize; index += 1) items.push(capItem(1, index, '#00ffff'));
+    const svg = renderSvg({
+      sceneVersion: 1,
+      engineVersion: ENGINE_VERSION,
+      schemaVersion: 1,
+      seed: 'cap-multi',
+      canvas: { width: 20, height: 20, background: '#112233' },
       layers: [
         { index: 0, opacity: 1, blend: 'normal' },
-        { index: 1, opacity: 1, blend: 'screen' }
+        { index: 1, opacity: 0.5, blend: 'multiply' }
       ],
-      items: [triangle(0, '#000080'), triangle(1, '#00ffff')]
-    };
-    const pixel = pixelAt(renderSvg(scene), 20, 22);
-    expect(pixel.a).toBeGreaterThan(200);
-    within(pixel.r, 0, 12);
-    within(pixel.g, 255, 12);
-    within(pixel.b, 255, 12);
+      items
+    });
+    expect(svg.match(/<polygon /g)?.length).toBe(layerSize * 2);
+    expect(svg).toContain('<g opacity="0.5" style="mix-blend-mode:multiply">');
+    expect(svg.match(/<g opacity=/g)?.length).toBe(1);
+  });
+
+  it('generates and renders SVG at exactly 200000 items on engine 1.2.0', () => {
+    const recipe = parseRecipe({
+      schemaVersion: 1,
+      canvas: { width: 20, height: 20, background: '#000000' },
+      layers: [
+        {
+          opacity: 0.5,
+          designs: {
+            layout: { style: 'grid', rows: 400, columns: 500 },
+            size: { min: 1, max: 1, format: 'pixel' },
+            palette: ['#ff0000'],
+            fill: { basis: 'defined', color: '#ff0000' }
+          }
+        }
+      ]
+    });
+    const scene = generate(recipe, 'cap');
+    expect(scene.items).toHaveLength(ITEM_BUDGET);
+    const svg = renderSvg(scene);
+    expect(svg.match(/<polygon /g)?.length).toBe(ITEM_BUDGET);
+    expect(svg).toContain('<g opacity="0.5" style="mix-blend-mode:normal">');
   });
 });

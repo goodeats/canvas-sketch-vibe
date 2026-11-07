@@ -2,7 +2,8 @@ import type { Scene, SceneItem, SceneLayer } from '../scene.js';
 
 /**
  * Frozen SVG renderer for engine 1.2.0. Groups non-default layers with opacity and mix-blend-mode.
- * Do not edit; a draw-string change is a new engine file.
+ * Item markup is pushed one string at a time (never spread) so a 200k-item scene stays within
+ * V8's argument limit. Do not edit; a draw-string change is a new engine file.
  */
 
 function num(value: number): string {
@@ -30,33 +31,43 @@ function isDefaultLayer(layer: SceneLayer): boolean {
   return layer.opacity === 1 && layer.blend === 'normal';
 }
 
-function renderLayerItems(scene: Scene): string[] {
-  if (!scene.layers) return scene.items.map(renderItem);
+function pushItems(lines: string[], items: readonly SceneItem[]): void {
+  for (const item of items) lines.push(renderItem(item));
+}
 
-  const lines: string[] = [];
+function renderLayerItems(scene: Scene, lines: string[]): void {
+  if (!scene.layers) {
+    pushItems(lines, scene.items);
+    return;
+  }
+
+  const byLayer: string[][] = scene.layers.map(() => []);
+  for (const item of scene.items) {
+    const bucket = byLayer[item.layer];
+    if (bucket) bucket.push(renderItem(item));
+  }
+
   for (const layer of scene.layers) {
-    const polygons = scene.items.filter((item) => item.layer === layer.index).map(renderItem);
-    if (polygons.length === 0) continue;
+    const polygons = byLayer[layer.index];
+    if (!polygons || polygons.length === 0) continue;
     if (isDefaultLayer(layer)) {
-      lines.push(...polygons);
+      for (const polygon of polygons) lines.push(polygon);
       continue;
     }
     lines.push(`<g opacity="${layer.opacity}" style="mix-blend-mode:${layer.blend}">`);
-    lines.push(...polygons);
+    for (const polygon of polygons) lines.push(polygon);
     lines.push('</g>');
   }
-  return lines;
 }
 
 export function renderSvgV1_2_0(scene: Scene): string {
   const { width, height, background } = scene.canvas;
-  return [
+  const lines = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
     `<rect width="${width}" height="${height}" fill="${background}"/>`,
-    `<g stroke-linejoin="miter">`,
-    ...renderLayerItems(scene),
-    `</g>`,
-    `</svg>`,
-    ''
-  ].join('\n');
+    `<g stroke-linejoin="miter">`
+  ];
+  renderLayerItems(scene, lines);
+  lines.push(`</g>`, `</svg>`, '');
+  return lines.join('\n');
 }

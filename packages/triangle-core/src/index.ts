@@ -12,6 +12,9 @@ export {
 export { generate, generatePinned } from './generate.js';
 export { newSeed } from './random.js';
 export {
+  assertItemBudget,
+  engineAppliesItemBudget,
+  ITEM_BUDGET,
   parseRecipe,
   type Recipe,
   type RecipeDesigns,

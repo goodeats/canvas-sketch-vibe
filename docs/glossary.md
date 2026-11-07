@@ -34,7 +34,7 @@ The engine was built alongside the editor as a spike. The editor still works but
 | ---- | ----- | ------- |
 | **recipe** | JSON describing a piece by rules and ranges, not by positions. The thing you edit. | `recipeV1` in `src/recipe/schema-v1.ts`; `parseRecipe()` |
 | **canvas** | Recipe's `width`, `height` (pixels), and `background` color. | `recipe.canvas` |
-| **layer** | One set of designs drawn over the canvas. v1 allows 1–8 independent layers (no inheritance). Layers paint bottom to top. Optional `opacity` (0–1, default 1) and `blend` (`normal`, `multiply`, `screen`, default `normal`). Streams are keyed by layer index (`seed:layerN:*`); reordering layers changes those streams. | `recipe.layers[]` |
+| **layer** | One set of designs drawn over the canvas. v1 allows 1–8 independent layers (no inheritance). Layers paint bottom to top. Optional `opacity` (0–1, default 1) and `blend` (`normal`, `multiply`, `screen`, default `normal`). Streams are keyed by layer index (`seed:layerN:*`); reordering layers changes those streams. Engine 1.2.0+ caps the sum of triangles across layers at 200,000; older pins keep historically valid grids. | `recipe.layers[]` |
 | **design** | One aspect of how a layer's triangles are drawn. A layer has eight: `template`, `layout`, `size`, `palette`, `fill`, `stroke`, `line`, `rotate`. | `layer.designs` |
 | **basis** | Which rule a design uses, e.g. fill `palette-random` vs `defined`. Names come from the original project. | `basis` field |
 | `template` | The shape. Only `triangle` (equilateral) today. | `designs.template.shape` |

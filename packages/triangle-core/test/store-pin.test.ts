@@ -3,7 +3,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
-import { generate, MissingEngineError, parseRecipe, UnresolvedEnginePinError } from '../src/index.js';
+import {
+  generate,
+  generatePinned,
+  MissingEngineError,
+  parseRecipe,
+  RecipeError,
+  UnresolvedEnginePinError
+} from '../src/index.js';
 import { renderPng } from '../src/render/render-png.js';
 import { renderSvg } from '../src/render/render-svg.js';
 import { openStore } from '../src/store/index.js';
@@ -114,5 +121,47 @@ describe('library engine pins', () => {
 
   it('errors when generating an unresolved historical pin', () => {
     expect(() => generate(parseRecipe(greenField), 'golden', 'unresolved')).toThrow(UnresolvedEnginePinError);
+  });
+
+  it('loads, rolls, and resizes a 1.0.0-pinned grid over the 1.2.0 item budget', () => {
+    const overBudget = {
+      schemaVersion: 1,
+      name: 'old-over-budget',
+      canvas: { width: 32, height: 32, background: '#000000' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'grid', rows: 500, columns: 500 },
+            size: { min: 2, max: 2, format: 'pixel' },
+            palette: ['#ffffff'],
+            fill: { basis: 'defined', color: '#ffffff' }
+          }
+        }
+      ]
+    };
+    const store = openStore(':memory:');
+    const { revision } = store.saveRecipe(overBudget, { engineVersion: '1.0.0' });
+    expect(revision.engineVersion).toBe('1.0.0');
+
+    const loaded = store.getRevision('old-over-budget');
+    expect(loaded.recipe.layers[0]?.designs.layout).toEqual({ style: 'grid', rows: 500, columns: 500 });
+    expect(() => store.saveRecipe(overBudget, { engineVersion: '1.2.0' })).toThrow(RecipeError);
+    expect(() => store.upgradeRevision('old-over-budget', { engineVersion: '1.2.0' })).toThrow(RecipeError);
+
+    const rolled = generate(loaded.recipe, 'golden', loaded.engineVersion);
+    expect(rolled.engineVersion).toBe('1.0.0');
+    expect(rolled.items).toHaveLength(250_000);
+
+    const resized = generatePinned(loaded.recipe, 'golden', loaded.engineVersion, {
+      rollId: 'old-over-budget-roll',
+      width: 64,
+      recoveryHint: 'Drop --width for the stored PNG.'
+    });
+    expect(resized.engineVersion).toBe('1.0.0');
+    expect(resized.items).toHaveLength(250_000);
+    expect(resized.items[0]).toEqual(rolled.items[0]);
+    expect(resized.items[249_999]).toEqual(rolled.items[249_999]);
+    expect(() => generate(loaded.recipe, 'golden')).toThrow(RecipeError);
+    store.close();
   });
 });
