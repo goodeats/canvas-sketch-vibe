@@ -113,6 +113,33 @@ describe('Sentry public routes', () => {
     assert.equal(probe.status, 404);
   });
 
+  it('404s the probe locally and on unknown Fly apps even with DSN and token', async () => {
+    const local = await serve({
+      SENTRY_DSN: fakeDsn,
+      SENTRY_PROBE_TOKEN: 'probe-secret'
+    });
+    const localProbe = await fetch(`${local}/debug-sentry`, {
+      headers: { authorization: 'Bearer probe-secret' }
+    });
+    assert.equal(localProbe.status, 404);
+
+    server?.close();
+    server = undefined;
+    app?.closeStore();
+    if (app) await app.closeMcp();
+    app = undefined;
+
+    const unknown = await serve({
+      SENTRY_DSN: fakeDsn,
+      SENTRY_PROBE_TOKEN: 'probe-secret',
+      FLY_APP_NAME: 'canvas-sketch-vibe-preview'
+    });
+    const unknownProbe = await fetch(`${unknown}/debug-sentry`, {
+      headers: { authorization: 'Bearer probe-secret' }
+    });
+    assert.equal(unknownProbe.status, 404);
+  });
+
   it('requires the probe bearer token on staging and reports a flushed event', async () => {
     setEnv({
       SENTRY_DSN: fakeDsn,

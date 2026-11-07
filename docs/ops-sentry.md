@@ -5,7 +5,7 @@ PAT-104, errors only. Grafana metrics/logs and the self-heal loop are separate. 
 ## What the SDK does
 
 - `@sentry/node` on Express, loaded from `server/instrument.ts` before the app (`scripts/start-fly.sh` uses `node --import tsx --import ./server/instrument.ts`).
-- `@sentry/react` in `app/entry.client.tsx` (hydrate, not `createRoot`). The browser reads `{ dsn, environment, release }` from `GET /sentry-config` at runtime so the same Docker image can serve staging and production DSNs. SSR loader/render errors go through `app/entry.server.tsx` `handleError`.
+- `@sentry/react` in `app/entry.client.tsx` (hydrate, not `createRoot`). The browser reads `{ dsn, environment, release }` from `GET /sentry-config` at runtime (1.5s abort; fetch/init failures never block hydration) so the same Docker image can serve staging and production DSNs. SSR loader/render errors go through `app/entry.server.tsx` `handleError`.
 - `SENTRY_DSN` from `process.env` only. Unset (local, tests, CI) → init is skipped; the app behaves as before.
 - `environment`: `SENTRY_ENVIRONMENT` if set, else `staging` when `FLY_APP_NAME` ends in `-staging`, else `production` when `FLY_APP_NAME` is set, else `development`.
 - `release`: `COMMIT_SHA` when it is a real git SHA (the Docker build-arg). Placeholders `dev` / `unknown` are omitted.
@@ -18,17 +18,18 @@ Never hardcode a DSN. Never commit one. Fly already has `SENTRY_DSN` as a secret
 | Name | Where | Notes |
 | ---- | ----- | ----- |
 | `SENTRY_DSN` | Fly secret, both apps | Staging DSN on the staging app, production DSN on production. `--stage` until the next deploy. |
-| `SENTRY_PROBE_TOKEN` | Fly secret, **staging only** | Optional. Enables `GET /debug-sentry`. Do **not** set this on production. |
+| `SENTRY_PROBE_TOKEN` | Fly secret, **staging only** | Optional. Enables `GET /debug-sentry` only when `FLY_APP_NAME` is `canvas-sketch-vibe-staging` (or `SENTRY_ENVIRONMENT=staging` off Fly). Do **not** set this on production. |
 | `SENTRY_ENVIRONMENT` | optional override | Leave unset on Fly; `FLY_APP_NAME` is enough. |
 | `SENTRY_AUTH_TOKEN` | not used yet | Source maps / release registry are a later slice. |
 
 ## Scrubbing
 
-`beforeSend` plus SDK `dataCollection` strip:
+`beforeSend` / `beforeBreadcrumb` plus SDK `dataCollection` strip:
 
 - `Authorization`, `Cookie`, `Set-Cookie`, bearer tokens
 - `ACCESS_PIN`, `SESSION_SECRET`, `GITHUB_CLIENT_SECRET`, `MCP_BEARER_TOKEN`, `SENTRY_PROBE_TOKEN`
 - OAuth `code` / `state` (and `error`) query params
+- Those same secrets when they appear in `message`, exception `value`, or breadcrumb strings
 
 Do not quote those values in Sentry, Slack, or PRs.
 

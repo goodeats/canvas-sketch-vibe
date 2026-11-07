@@ -30,20 +30,25 @@ describe('sentryRelease', () => {
 });
 
 describe('sentryProbeEnabled', () => {
-  it('requires DSN, probe token, and a non-production environment', () => {
+  const dsnAndToken = {
+    SENTRY_DSN: 'https://public@o0.ingest.sentry.io/1',
+    SENTRY_PROBE_TOKEN: 'secret'
+  };
+
+  it('is on only for the staging Fly app or an explicit staging env', () => {
+    assert.equal(sentryProbeEnabled({ ...dsnAndToken, FLY_APP_NAME: 'canvas-sketch-vibe-staging' }), true);
+    assert.equal(sentryProbeEnabled({ ...dsnAndToken, SENTRY_ENVIRONMENT: 'staging' }), true);
+  });
+
+  it('is off locally, on production, and on unknown Fly apps', () => {
+    assert.equal(sentryProbeEnabled(dsnAndToken), false);
+    assert.equal(sentryProbeEnabled({ ...dsnAndToken, FLY_APP_NAME: 'canvas-sketch-vibe' }), false);
+    assert.equal(sentryProbeEnabled({ ...dsnAndToken, FLY_APP_NAME: 'canvas-sketch-vibe-preview' }), false);
     assert.equal(
       sentryProbeEnabled({
-        SENTRY_DSN: 'https://public@o0.ingest.sentry.io/1',
-        SENTRY_PROBE_TOKEN: 'secret',
+        ...dsnAndToken,
+        FLY_APP_NAME: 'other-staging',
         SENTRY_ENVIRONMENT: 'staging'
-      }),
-      true
-    );
-    assert.equal(
-      sentryProbeEnabled({
-        SENTRY_DSN: 'https://public@o0.ingest.sentry.io/1',
-        SENTRY_PROBE_TOKEN: 'secret',
-        FLY_APP_NAME: 'canvas-sketch-vibe'
       }),
       false
     );

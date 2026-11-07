@@ -7,11 +7,22 @@ export type ScrubbableRequest = {
   env?: Record<string, string>;
 };
 
+export type ScrubbableException = {
+  values?: Array<{ type?: string; value?: string }>;
+};
+
+export type ScrubbableBreadcrumb = {
+  data?: Record<string, unknown>;
+  message?: string;
+};
+
 export type ScrubbableEvent = {
+  message?: string;
+  exception?: ScrubbableException;
   request?: ScrubbableRequest;
   extra?: Record<string, unknown>;
   user?: Record<string, unknown> | null;
-  breadcrumbs?: Array<{ data?: Record<string, unknown>; message?: string }>;
+  breadcrumbs?: ScrubbableBreadcrumb[];
 };
 
 const filtered = '[Filtered]';
@@ -122,11 +133,18 @@ function redactHeaders(headers: Record<string, string>): Record<string, string> 
   return next;
 }
 
+const secretQueryInText =
+  /([?&](?:code|state|error|access_token|refresh_token|id_token|token|sentry_probe_token|client_secret)=)[^&\s#"]*/gi;
+
+export function redactSecretStrings(text: string): string {
+  return text
+    .replace(/\bBearer\s+\S+/gi, `Bearer ${filtered}`)
+    .replace(/\b(Cookie|Set-Cookie)\s*[:=]\s*(?:[^=;\s]+=[^;\s]*(?:;\s*)?)+/gi, `$1: ${filtered}`)
+    .replace(secretQueryInText, `$1${filtered}`);
+}
+
 function redactUnknown(value: unknown): unknown {
-  if (typeof value === 'string') {
-    if (/^bearer\s+/i.test(value)) return filtered;
-    return value;
-  }
+  if (typeof value === 'string') return redactSecretStrings(value);
   if (Array.isArray(value)) return value.map(redactUnknown);
   if (value && typeof value === 'object') {
     const record = value as Record<string, unknown>;
@@ -166,13 +184,23 @@ export function scrubSentryEvent<T extends ScrubbableEvent>(event: T): T | null 
     if (event.request.env) event.request.env = {};
   }
 
+  if (event.message) event.message = redactSecretStrings(event.message);
+  if (event.exception?.values) {
+    for (const item of event.exception.values) {
+      if (item.value) item.value = redactSecretStrings(item.value);
+    }
+  }
   if (event.extra) event.extra = redactUnknown(event.extra) as Record<string, unknown>;
   if (event.user) event.user = null;
   if (event.breadcrumbs) {
-    for (const crumb of event.breadcrumbs) {
-      if (crumb.data) crumb.data = redactUnknown(crumb.data) as Record<string, unknown>;
-    }
+    for (const crumb of event.breadcrumbs) scrubSentryBreadcrumb(crumb);
   }
 
   return event;
+}
+
+export function scrubSentryBreadcrumb<T extends ScrubbableBreadcrumb>(breadcrumb: T): T {
+  if (breadcrumb.message) breadcrumb.message = redactSecretStrings(breadcrumb.message);
+  if (breadcrumb.data) breadcrumb.data = redactUnknown(breadcrumb.data) as Record<string, unknown>;
+  return breadcrumb;
 }

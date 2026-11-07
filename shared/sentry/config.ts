@@ -28,8 +28,14 @@ export function sentryRelease(env: EnvMap): string | undefined {
   return sha;
 }
 
+export const sentryStagingFlyApp = 'canvas-sketch-vibe-staging';
+
 export function sentryProbeEnabled(env: EnvMap): boolean {
-  return Boolean(sentryDsn(env) && env.SENTRY_PROBE_TOKEN?.trim() && sentryEnvironment(env) !== 'production');
+  if (!sentryDsn(env) || !env.SENTRY_PROBE_TOKEN?.trim()) return false;
+  const app = env.FLY_APP_NAME?.trim();
+  if (app === sentryStagingFlyApp) return true;
+  if (app) return false;
+  return env.SENTRY_ENVIRONMENT?.trim() === 'staging';
 }
 
 export function publicSentryConfig(env: EnvMap): PublicSentryConfig {

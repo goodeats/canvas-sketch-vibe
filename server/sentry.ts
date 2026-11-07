@@ -8,7 +8,7 @@ import {
   sentryProbeEnabled,
   sentryRelease
 } from '../shared/sentry/config.js';
-import { scrubSentryEvent } from '../shared/sentry/scrub.js';
+import { scrubSentryBreadcrumb, scrubSentryEvent } from '../shared/sentry/scrub.js';
 import { equalDigest } from './auth/config.js';
 
 export const SENTRY_PROBE_MESSAGE = 'Sentry probe';
@@ -79,6 +79,7 @@ export function initSentry(options: InitSentryOptions = {}): boolean {
     includeLocalVariables: false,
     dataCollection: sentryDataCollection,
     beforeSend,
+    beforeBreadcrumb: (breadcrumb) => scrubSentryBreadcrumb(breadcrumb),
     transport: options.transport,
     integrations(defaults) {
       return defaults.map((integration) =>
@@ -114,10 +115,13 @@ export function mountSentryPublicRoutes(app: Express, env: NodeJS.ProcessEnv = p
     response.json(publicSentryConfig(env));
   });
 
-  if (!sentryProbeEnabled(env)) return;
-
-  const token = env.SENTRY_PROBE_TOKEN as string;
   app.get('/debug-sentry', (request: Request, response: Response) => {
+    if (!sentryProbeEnabled(env)) {
+      response.status(404).end();
+      return;
+    }
+
+    const token = env.SENTRY_PROBE_TOKEN as string;
     if (!probeAuthorized(request, token)) {
       response.status(401).json({ error: 'Unauthorized' });
       return;

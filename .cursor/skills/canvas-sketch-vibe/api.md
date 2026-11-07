@@ -101,6 +101,6 @@ Unauthenticated pages redirect to `/login?next=…`. Unauthenticated `/api/*` re
 | Method | Path | Auth | Response |
 |--------|------|------|----------|
 | GET | `/sentry-config` | public | `{ dsn, environment, release }`. `dsn` is `null` when `SENTRY_DSN` is unset. |
-| GET | `/debug-sentry` | `Authorization: Bearer <SENTRY_PROBE_TOKEN>` | Staging only. `200 { ok, flushed, environment, release }` or `401`. Production and unset token: `404`. |
+| GET | `/debug-sentry` | `Authorization: Bearer <SENTRY_PROBE_TOKEN>` | Only when `FLY_APP_NAME` is `canvas-sketch-vibe-staging` (or explicit `SENTRY_ENVIRONMENT=staging` off Fly). `200 { ok, flushed, environment, release }` or `401`. Everywhere else (local, production, unknown apps): `404`. |
 
 Ops: [`docs/ops-sentry.md`](../../../docs/ops-sentry.md).
