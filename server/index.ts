@@ -15,6 +15,7 @@ const shutdown = () => {
   if (shuttingDown) return;
   shuttingDown = true;
   void app.closeMcp().finally(() => {
+    app.closeStore();
     server.close(() => process.exit(0));
   });
 };

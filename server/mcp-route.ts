@@ -116,7 +116,7 @@ async function pipeMcp(request: Request, response: Response, handler: ReturnType
 }
 
 /**
- * Mount stateless Streamable HTTP MCP at POST `/mcp`, in front of the PIN gate.
+ * Mount stateless Streamable HTTP MCP at POST `/mcp`, in front of the browser auth gate.
  * Unset `MCP_BEARER_TOKEN` fails closed (503) without crashing the app.
  * Origin and Bearer checks run before the body is read.
  */

@@ -28,7 +28,7 @@ Other MCP clients: run `npm run mcp` (stdio). It speaks MCP protocol `2026-07-28
 
 ## Remote MCP (hosted)
 
-The Fly app exposes the same triangle server over Streamable HTTP (protocol `2026-07-28`, POST-only, stateless) at `/mcp`. It shares `/data/art.sqlite` with the hosted CLI. The browser PIN does not apply; send a Bearer token instead.
+The Fly app exposes the same triangle server over Streamable HTTP (protocol `2026-07-28`, POST-only, stateless) at `/mcp`. It shares `/data/art.sqlite` with the hosted CLI. The browser GitHub session does not apply; send a Bearer token instead.
 
 ```json
 {

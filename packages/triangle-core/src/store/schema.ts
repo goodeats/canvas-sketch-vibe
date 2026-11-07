@@ -57,3 +57,44 @@ export const rolls = sqliteTable(
   },
   (table) => [index('rolls_revision').on(table.revisionId), index('rolls_starred').on(table.starred)]
 );
+
+// Hosted web-app identity (PAT-99). Epic Stack shape: User, Connection, Session.
+// Signups are off; the Express gate only inserts the allowlisted GitHub user.
+
+export const users = sqliteTable('users', {
+  id: text('id').primaryKey(),
+  username: text('username').notNull().unique(),
+  name: text('name'),
+  email: text('email').unique(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+});
+
+export const connections = sqliteTable(
+  'connections',
+  {
+    id: text('id').primaryKey(),
+    providerName: text('provider_name').notNull(),
+    providerId: text('provider_id').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull()
+  },
+  (table) => [uniqueIndex('connections_provider').on(table.providerName, table.providerId)]
+);
+
+export const sessions = sqliteTable(
+  'sessions',
+  {
+    id: text('id').primaryKey(),
+    expirationDate: text('expiration_date').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull()
+  },
+  (table) => [index('sessions_user').on(table.userId)]
+);

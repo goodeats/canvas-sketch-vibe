@@ -56,7 +56,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | X-01 | Live preview in `/lab` | Inline SVG vs Canvas 2D vs Three.js | 45% | Building `/lab` |
 | X-02 | Store scenes? | Store scene JSON per roll vs regenerate from recipe + seed + engine | 45% | Building storage |
 | T-22 | Hosting | Fly.io (staging + prod apps, 1 machine + `/data` volume each), Litestream 0.5 → Tigris for the SQLite file | 80% | Need more than one writer machine, or Litestream stops being maintained |
-| T-23 | Hosted access | Full-page PIN login (`ACCESS_PIN` + `SESSION_SECRET` required in production), `cookie-session` + `express-rate-limit`; `/healthz` open; `/mcp` Bearer (`MCP_BEARER_TOKEN`) | owner | Anyone besides the owner needs an account, or remote MCP needs OAuth (PAT-82) |
+| T-23 | Hosted access | GitHub OAuth restricted to `ALLOWED_GITHUB_USER_ID`, Epic-style `users`/`connections`/`sessions` in `art.sqlite`, signed httpOnly session cookie; `/healthz` open; `/mcp` Bearer (`MCP_BEARER_TOKEN`) | 88% | Anyone besides the owner needs an account, or remote MCP needs OAuth (PAT-82) |
 | T-24 | Dependency updates | Dependabot PRs into `dev` merge themselves when CI is green and no package takes a breaking bump (`dependabot-automerge.yml`); `main` stays a human release | 85% | A merged update breaks staging twice, or the repo gets Pro (switch to native auto-merge + rulesets) |
 
 ---
@@ -112,7 +112,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 - **HTTP (2026-11-07, PAT-80):** the same `createServer` factory is served over Streamable HTTP by `createMcpHandler` at `POST /mcp` on the hosted Express app. Stateless (no MCP session table). Auth is a static Fly secret `MCP_BEARER_TOKEN` compared with `crypto.timingSafeEqual` (SHA-256 digests, length-safe). Unset token fails closed with 503; the app still boots. Origin allowlist: canonical exact origins (scheme+host+port) — same-origin plus `MCP_ALLOWED_ORIGINS`; missing `Origin` is allowed. Origin and Bearer run before the body is read. The SDK response is piped with backpressure; client disconnect becomes `Request.signal`. SIGINT/SIGTERM call `handler.close()`. Full OAuth 2.1 + RFC 9728 is PAT-82; `WWW-Authenticate: Bearer` leaves room for `resource_metadata`.
 - **Not v1:** `@modelcontextprotocol/sdk` 1.32 (~39M/wk) tops out at 2025-11-25; v2 replaces it. `@modelcontextprotocol/node` 2.1 peers `@modelcontextprotocol/server` ^2.4, so the Express mount pipes `handler.fetch` rather than taking a SDK upgrade in this slice.
 - **Schemas:** tool inputs are Zod. Recipe arguments are `z.unknown()` carrying the recipe's JSON Schema as metadata, so models see the full shape while `parseRecipe` does the validation (any supported `schemaVersion`, readable errors) and the store saves the JSON as given. Results carry `structuredContent` + `outputSchema`; images are PNG content blocks.
-- **Proof:** `test:mcp` spawns the real stdio server and connects a client pinned to `2026-07-28` and a default legacy client. `server/mcp-route.test.ts` (in `test:unit`) drives `createApp` over HTTP for initialize + `tools/list` + `list_presets`, 401/503/403 (including scheme/port mismatch), auth-before-parse, disconnect, and PIN-gate bypass.
+- **Proof:** `test:mcp` spawns the real stdio server and connects a client pinned to `2026-07-28` and a default legacy client. `server/mcp-route.test.ts` (in `test:unit`) drives `createApp` over HTTP for initialize + `tools/list` + `list_presets`, 401/503/403 (including scheme/port mismatch), auth-before-parse, disconnect, and browser-gate bypass.
 - **Sources (2026-10-18):** modelcontextprotocol.io/specification/versioning ("current protocol version is 2026-07-28") and the 2026-07-28 changelog; ts.sdk.modelcontextprotocol.io/v2 (protocol versions, tools, errors, stdio, testing, HTTP). Rechecked 2026-11-07 for `createMcpHandler`.
 
 ### T-12 Units: keep the original vocabulary
@@ -196,15 +196,16 @@ Lean: store PNG + recipe revision + seed + engine version (plan D4); store scene
 ### T-22 Fly.io + Litestream → Tigris (80%)
 The store is synchronous better-sqlite3 on local disk and writes PNG bytes per roll, so it wants a real disk next to the process. Fly gives that (a volume) with the Epic Stack deploy shape the owner already knows. Cloudflare D1/Workers would need an async store and wasm resvg (2–3× slower, 10 ms CPU on the free plan). LiteFS is unsupported by Fly now and conflicts with auto-stop; Turso would also force an async store. Litestream streams WAL changes to Tigris and restores on an empty volume (`restore-if-db-not-exists`), verified in Docker with point-in-time restore. Plan: [`docs/plans/deployment.md`](plans/deployment.md).
 
-### T-23 PIN page gate (owner)
-One owner, no accounts yet. The owner asked for a 4-digit PIN on a full page instead of the Basic auth browser dialog (2026-10-26).
+### T-23 GitHub OAuth owner gate (88%)
+One owner (`goodeats`). PAT-99 replaces the PIN page with GitHub OAuth, modeled on [Epic Stack authentication](https://github.com/epicweb-dev/epic-stack/blob/main/docs/authentication.md): `users`, `connections`, `sessions` in the existing `art.sqlite` (Drizzle migration `0001_auth-tables`). Signups are off; the allowlist is the immutable numeric GitHub user id (`ALLOWED_GITHUB_USER_ID`), not the login string.
 
-`server/middleware/pin-gate.ts`:
-- uses `cookie-session` (Express team) for a signed 30-day cookie, and `express-rate-limit` for lockouts: 5 wrong per client per 15 min, 10 per hour and 30 per day across all clients;
-- compares the PIN through sha256 digests with `timingSafeEqual`;
-- refuses to start in production without `ACCESS_PIN` and `SESSION_SECRET`, so a deploy can't go out open.
-
-Accepted risk: a short PIN plus global caps lets an attacker lock the owner out until the PIN changes or the machine restarts (the counters are in memory). Replace this gate with real accounts when anyone besides the owner needs the browser UI. Remote MCP uses a separate Bearer secret (`MCP_BEARER_TOKEN`) on `/mcp`; OAuth 2.1 is PAT-82.
+`server/middleware/auth-gate.ts`:
+- GitHub OAuth app flow with `state` and PKCE S256 (`server/auth/github.ts`, Node `fetch`, injectable for tests). remix-auth is Remix-specific; arctic would wrap two HTTP calls. Express + `fetch` is the right size.
+- Server-side session rows; `cookie-session` holds only the session id, CSRF token, and in-flight OAuth state/PKCE verifier. Cookie is httpOnly, SameSite=Lax, Secure in production, 30-day expiry.
+- CSRF on `POST /auth/github`, `/logout`, `/logout-everywhere`; `express-rate-limit` on auth routes (20 unsuccessful / 15 min / IP).
+- Refuses to start in production without `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `ALLOWED_GITHUB_USER_ID`, and `SESSION_SECRET`. Locally the gate stays off until all GitHub vars are set.
+- `/healthz` public; `/mcp` still Bearer (`MCP_BEARER_TOKEN`). PAT-82 reuses this identity for MCP OAuth.
+- Public URLs are `https://traingles.com` (production) and `https://staging.traingles.com` (staging) — intentional spelling. Each GitHub OAuth app registers that environment's homepage and one callback, `https://<custom domain>/auth/github/callback`. GitHub allows up to 10 callback URLs; extra slots stay empty. Sign in at the custom domain; the server sends `redirect_uri` from the request Host.
 
 ### T-24 Dependabot automerge into dev (85%)
 Merging a green Dependabot PR by hand adds no information: the owner reads a changelog the tests already exercised. The risky part is a breaking bump, not a click. `.github/workflows/dependabot-automerge.yml` runs after `CI` completes (`workflow_run`, default-branch context, never checks out PR code) and calls `scripts/dependabot-automerge.sh`, which squash-merges only when all of these hold:
@@ -244,5 +245,7 @@ Why this is safe: blast radius is staging. `main` (production) only moves throug
 | 2026-10-18 | agent | T-11 revised: MCP SDK v1 → v2 (`@modelcontextprotocol/server` 2.3.1) to target spec 2026-07-28; legacy clients still served. Added S-07 (contact sheet). `npm audit fix` applied (semver-compatible); dev-only leftovers on the watchlist. |
 | 2026-10-18 | agent | Added T-22 (Fly.io + Litestream 0.5.17 → Tigris; `busy_timeout = 5000` on the store) and T-23 (Basic auth gate, `basic-auth` 3). GitHub Free: one repo-level `FLY_API_TOKEN` (no environments), and the production deploy checks that `main` came from `dev`. |
 | 2026-10-26 | owner + agent | T-23 revised: the Basic auth dialog is replaced by a full-page PIN login (`cookie-session` 2.1, `express-rate-limit` 8.7); `basic-auth` removed. |
-| 2026-11-07 | agent | T-11 + T-23: hosted Streamable HTTP MCP at `POST /mcp` (PAT-80). Static Bearer; PIN gate does not apply to `/mcp`. |
+| 2026-11-07 | agent | T-11 + T-23: hosted Streamable HTTP MCP at `POST /mcp` (PAT-80). Static Bearer; browser gate does not apply to `/mcp`. |
+| 2026-11-07 | owner + agent | T-23 revised (PAT-99): PIN page replaced by GitHub OAuth restricted to `ALLOWED_GITHUB_USER_ID`. Epic-style auth tables in `art.sqlite`. |
+| 2026-11-07 | owner + agent | T-23: public host is `traingles.com` (intentional spelling). OAuth apps register only the custom-domain homepage and callback. GitHub allows up to 10 callbacks; we register one. |
 | 2026-11-07 | agent | T-11: stream MCP responses, exact origin match, auth before parse, `handler.close()` on shutdown (#57 spec review). |

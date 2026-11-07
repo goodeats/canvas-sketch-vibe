@@ -7,6 +7,7 @@ import { and, desc, eq, or, sql } from 'drizzle-orm';
 import { type BetterSQLite3Database, drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { parseRecipe, type Recipe } from '../recipe/parse-recipe.js';
+import { AuthStore } from './auth-store.js';
 import * as schema from './schema.js';
 import { recipeRevisions, recipes, rolls } from './schema.js';
 
@@ -86,10 +87,14 @@ export function openStore(path: string = process.env.ART_DB_PATH ?? DEFAULT_DB_P
 }
 
 export class RecipeStore {
+  readonly auth: AuthStore;
+
   constructor(
     private readonly db: BetterSQLite3Database<typeof schema>,
     private readonly sqlite: Database.Database
-  ) {}
+  ) {
+    this.auth = new AuthStore(db);
+  }
 
   close(): void {
     this.sqlite.close();

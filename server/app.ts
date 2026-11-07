@@ -1,15 +1,20 @@
-import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { openStore, type RecipeStore } from '@canvas-sketch-vibe/triangle-core/store';
 import express from 'express';
+import { readAuthConfig } from './auth/config.js';
 import { mountMcp } from './mcp-route.js';
-import { pinGate } from './middleware/pin-gate.js';
+import { authGate } from './middleware/auth-gate.js';
 import { generationRoutes } from './routes/generation-routes.js';
 import { sketchRoutes } from './routes/sketch-routes.js';
 
-export type App = express.Express & { closeMcp: () => Promise<void> };
+export type App = express.Express & { closeMcp: () => Promise<void>; closeStore: () => void };
 
-export function createApp(): App {
+export type CreateAppOptions = {
+  fetch?: typeof fetch;
+};
+
+export function createApp(options: CreateAppOptions = {}): App {
   const app = express();
 
   const __filename = fileURLToPath(import.meta.url);
@@ -17,32 +22,30 @@ export function createApp(): App {
   const projectRoot = path.resolve(__dirname, '..');
   const distDir = path.join(projectRoot, 'dist');
   const isProduction = process.env.NODE_ENV === 'production';
+  // Fly terminates TLS and may prepend more than one X-Forwarded-* hop. Trust the proxy so
+  // req.secure / req.protocol / req.ip / req.hostname are the client's, not the Fly edge.
+  // Set before any middleware that reads those (cookies, Origin, rate limit).
+  if (isProduction) app.set('trust proxy', true);
 
   // Before auth so Fly health checks and deploy smoke tests need no credentials.
   app.get('/healthz', (_request, response) => {
     response.json({ ok: true, commit: process.env.COMMIT_SHA ?? 'dev' });
   });
 
-  // Remote MCP is Bearer-auth'd, not the browser PIN. Mount before pinGate so /mcp never redirects.
+  // Remote MCP is Bearer-auth'd, not the browser session. Mount before the gate so /mcp never redirects.
   const mcp = mountMcp(app);
 
-  const pin = process.env.ACCESS_PIN;
-  if (pin) {
-    if (!/^\d{4,8}$/.test(pin)) throw new Error('ACCESS_PIN must be 4 to 8 digits');
-    const sessionSecret =
-      process.env.SESSION_SECRET ?? (isProduction ? undefined : randomBytes(32).toString('hex'));
-    if (!sessionSecret) {
-      throw new Error(
-        'SESSION_SECRET must be set when NODE_ENV=production (fly secrets set SESSION_SECRET=$(openssl rand -hex 32))'
-      );
-    }
-    // Fly's proxy terminates TLS; trusting one hop makes req.secure and req.ip reflect the real client.
-    if (isProduction) app.set('trust proxy', 1);
-    app.use(pinGate({ pin, sessionSecret, secureCookies: isProduction, appName: 'Canvas Sketch Vibe' }));
-  } else if (isProduction) {
-    // The editor writes files and spends Hugging Face credits; never serve it publicly by accident.
-    throw new Error(
-      'ACCESS_PIN must be set when NODE_ENV=production (fly secrets set ACCESS_PIN=<4 digits>)'
+  const auth = readAuthConfig(process.env, isProduction);
+  let store: RecipeStore | undefined;
+  if (auth) {
+    store = openStore();
+    app.use(
+      authGate({
+        store,
+        config: auth,
+        fetchImpl: options.fetch ?? fetch,
+        secureCookies: isProduction
+      })
     );
   }
 
@@ -58,5 +61,11 @@ export function createApp(): App {
     });
   }
 
-  return Object.assign(app, { closeMcp: () => mcp.close() });
+  return Object.assign(app, {
+    closeMcp: () => mcp.close(),
+    closeStore: () => {
+      store?.close();
+      store = undefined;
+    }
+  });
 }
