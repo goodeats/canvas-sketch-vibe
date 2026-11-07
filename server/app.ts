@@ -7,7 +7,9 @@ import { pinGate } from './middleware/pin-gate.js';
 import { generationRoutes } from './routes/generation-routes.js';
 import { sketchRoutes } from './routes/sketch-routes.js';
 
-export function createApp() {
+export type App = express.Express & { closeMcp: () => Promise<void> };
+
+export function createApp(): App {
   const app = express();
 
   const __filename = fileURLToPath(import.meta.url);
@@ -22,7 +24,7 @@ export function createApp() {
   });
 
   // Remote MCP is Bearer-auth'd, not the browser PIN. Mount before pinGate so /mcp never redirects.
-  mountMcp(app);
+  const mcp = mountMcp(app);
 
   const pin = process.env.ACCESS_PIN;
   if (pin) {
@@ -56,5 +58,5 @@ export function createApp() {
     });
   }
 
-  return app;
+  return Object.assign(app, { closeMcp: () => mcp.close() });
 }

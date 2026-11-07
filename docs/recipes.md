@@ -49,7 +49,7 @@ Set the matching Fly secret (once per app) and put the same value in your local 
 fly secrets set MCP_BEARER_TOKEN=$(openssl rand -hex 32) --app canvas-sketch-vibe-staging
 ```
 
-If `MCP_BEARER_TOKEN` is unset, `/mcp` answers `503` with `WWW-Authenticate: Bearer` and the rest of the app still boots. Missing or wrong tokens are `401` with the same challenge. Browser requests whose `Origin` is not this app (or a hostname in `MCP_ALLOWED_ORIGINS`) get `403`. Clients that send no `Origin` (Cursor, curl) are allowed.
+If `MCP_BEARER_TOKEN` is unset, `/mcp` answers `503` with `WWW-Authenticate: Bearer` and the rest of the app still boots. Missing or wrong tokens are `401` with the same challenge. Browser requests whose `Origin` is not this app's exact origin (scheme+host+port) or an origin in `MCP_ALLOWED_ORIGINS` get `403`. Clients that send no `Origin` (Cursor, curl) are allowed.
 
 ## From the terminal (CLI)
 

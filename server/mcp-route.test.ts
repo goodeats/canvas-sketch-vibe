@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
-import type { Server } from 'node:http';
+import http, { type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { afterEach, describe, it } from 'vitest';
-import { createApp } from './app.js';
+import { type App, createApp } from './app.js';
 
 const envKeys = [
   'NODE_ENV',
@@ -31,12 +31,21 @@ const tools = [
   'get_roll_image'
 ];
 
+let app: App | undefined;
 let server: Server | undefined;
 const clients: Client[] = [];
 
 afterEach(async () => {
   await Promise.all(clients.splice(0).map((client) => client.close()));
-  server?.close();
+  await app?.closeMcp();
+  app = undefined;
+  await new Promise<void>((resolve, reject) => {
+    if (!server) {
+      resolve();
+      return;
+    }
+    server.close((error) => (error ? reject(error) : resolve()));
+  });
   server = undefined;
   for (const key of envKeys) {
     if (savedEnv[key] === undefined) delete process.env[key];
@@ -58,9 +67,10 @@ async function serve(env: Partial<Record<(typeof envKeys)[number], string>> = {}
     ART_DB_PATH: join(mkdtempSync(join(tmpdir(), 'triangle-mcp-http-')), 'art.sqlite'),
     ...env
   });
-  const app = createApp();
+  const created = createApp();
+  app = created;
   server = await new Promise<Server>((resolve) => {
-    const listening = app.listen(0, () => resolve(listening));
+    const listening = created.listen(0, () => resolve(listening));
   });
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 }
@@ -69,7 +79,11 @@ const mcpPost = (base: string, init: RequestInit = {}) =>
   fetch(`${base}/mcp`, {
     method: 'POST',
     ...init,
-    headers: { 'content-type': 'application/json', ...init.headers }
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      ...init.headers
+    }
   });
 
 async function connect(base: string, bearer: string, era: 'modern' | 'legacy') {
@@ -128,6 +142,19 @@ describe('hosted Streamable HTTP MCP', () => {
     });
     assert.equal(wrong.status, 401);
     assert.equal(wrong.headers.get('www-authenticate'), 'Bearer');
+
+    const junk = await mcpPost(base, {
+      body,
+      headers: { authorization: `Bearer ${token} extra` }
+    });
+    assert.equal(junk.status, 401);
+    assert.equal(junk.headers.get('www-authenticate'), 'Bearer');
+
+    const lower = await mcpPost(base, {
+      body,
+      headers: { authorization: `bearer ${token}` }
+    });
+    assert.notEqual(lower.status, 401);
   });
 
   it('fails closed with 503 when MCP_BEARER_TOKEN is unset, without crashing createApp', async () => {
@@ -144,10 +171,11 @@ describe('hosted Streamable HTTP MCP', () => {
     assert.deepEqual(await response.json(), { error: 'MCP is not configured' });
   });
 
-  it('returns 403 when Origin is not same-origin or in MCP_ALLOWED_ORIGINS', async () => {
+  it('returns 403 when Origin is not an exact allowed origin (scheme+host+port)', async () => {
     const base = await serve({ MCP_ALLOWED_ORIGINS: 'https://cursor.com' });
     const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' });
     const auth = { authorization: `Bearer ${token}` };
+    const url = new URL(base);
 
     const evil = await mcpPost(base, { body, headers: { ...auth, origin: 'https://evil.example' } });
     assert.equal(evil.status, 403);
@@ -155,14 +183,99 @@ describe('hosted Streamable HTTP MCP', () => {
     const allowed = await mcpPost(base, { body, headers: { ...auth, origin: 'https://cursor.com' } });
     assert.notEqual(allowed.status, 403);
 
+    const allowlistHttp = await mcpPost(base, {
+      body,
+      headers: { ...auth, origin: 'http://cursor.com' }
+    });
+    assert.equal(allowlistHttp.status, 403);
+
+    const allowlistPort = await mcpPost(base, {
+      body,
+      headers: { ...auth, origin: 'https://cursor.com:8443' }
+    });
+    assert.equal(allowlistPort.status, 403);
+
     const sameOrigin = await mcpPost(base, {
       body,
       headers: { ...auth, origin: base }
     });
     assert.notEqual(sameOrigin.status, 403);
 
+    const schemeMismatch = await mcpPost(base, {
+      body,
+      headers: { ...auth, origin: `https://${url.host}` }
+    });
+    assert.equal(schemeMismatch.status, 403);
+
+    const portMismatch = await mcpPost(base, {
+      body,
+      headers: { ...auth, origin: `http://${url.hostname}:9` }
+    });
+    assert.equal(portMismatch.status, 403);
+
     const noOrigin = await mcpPost(base, { body, headers: auth });
     assert.notEqual(noOrigin.status, 403);
+  });
+
+  it('authenticates before reading the body so malformed JSON is 401 unless Bearer is valid', async () => {
+    const base = await serve();
+    const malformed = '{not json';
+
+    const unauth = await mcpPost(base, { body: malformed });
+    assert.equal(unauth.status, 401);
+    assert.equal(unauth.headers.get('www-authenticate'), 'Bearer');
+    assert.deepEqual(await unauth.json(), { error: 'Unauthorized' });
+
+    const authed = await mcpPost(base, {
+      body: malformed,
+      headers: { authorization: `Bearer ${token}` }
+    });
+    assert.equal(authed.status, 400);
+    const rpc = (await authed.json()) as { error: { code: number; message: string } };
+    assert.equal(rpc.error.code, -32700);
+    assert.match(rpc.error.message, /parse error/i);
+  });
+
+  it('aborts in-flight MCP work when the client disconnects and keeps serving', async () => {
+    const base = await serve();
+    const url = new URL(`${base}/mcp`);
+
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('disconnect hung')), 2000);
+      const done = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      const req = http.request(
+        {
+          hostname: url.hostname,
+          port: url.port,
+          path: '/mcp',
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            authorization: `Bearer ${token}`,
+            'content-length': 1_000_000
+          }
+        },
+        done
+      );
+      req.on('error', done);
+      req.on('close', done);
+      req.write('{"jsonrpc":"2.0","id":1,"method":"ping"}');
+      req.flushHeaders();
+      setImmediate(() => req.destroy());
+    });
+
+    const started = Date.now();
+    const health = await fetch(`${base}/healthz`);
+    assert.equal(health.status, 200);
+    const ping = await mcpPost(base, {
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+      headers: { authorization: `Bearer ${token}` }
+    });
+    assert.notEqual(ping.status, 500);
+    assert.ok(Date.now() - started < 2000);
   });
 
   it('does not let the PIN gate intercept /mcp', async () => {
