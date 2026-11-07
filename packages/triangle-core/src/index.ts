@@ -1,3 +1,11 @@
+export {
+  assertCanRerenderRoll,
+  CERTIFIED_ENGINE_PAIRS,
+  CLI_RERENDER_RECOVERY_HINT,
+  canRerenderRoll,
+  MCP_RERENDER_RECOVERY_HINT,
+  UnverifiedEngineError
+} from './engine-compatibility.js';
 export { generate } from './generate.js';
 export { newSeed } from './random.js';
 export {

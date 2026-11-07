@@ -41,7 +41,7 @@ The engine was built alongside the editor as a spike. The editor still works but
 | `layout` | Where triangles go: `random` (a `count` scattered) or `grid` (`rows` × `columns`). | `designs.layout.style` |
 | `size` | Side length range `min`–`max`, in `percent` of `canvas-width`/`canvas-height`, or `pixel`. | `designs.size` |
 | `palette` | The list of colors that `palette-*` bases pick from. Repeat a color to weight it. | `designs.palette` |
-| `fill`, `stroke` | Color inside and outline color. Bases: `none`, `defined`, `random`, `palette-selected` (first color), `palette-random`, `palette-loop`, `palette-loop-reverse`. | `designs.fill`, `designs.stroke` |
+| `fill`, `stroke` | Color inside and outline color. Bases: `none`, `defined`, `random`, `palette-selected` (first color), `palette-random`, `palette-loop`, `palette-loop-reverse`. Fill-only: `match-stroke` (fill with the sampled stroke when that hex is in `colors`, else none). | `designs.fill`, `designs.stroke` |
 | `line` | Outline width, in `pixel` or `percent` of `size`/`canvas-width`/`canvas-height`. | `designs.line` |
 | `rotate` | Angle, in degrees clockwise from pointing up, or a compass point (`N`, `NE`, `E`, `SE`, `S`, `SW`, `W`, `NW`). Bases: `defined`, `random` (`min`–`max`), `values-random`, `values-loop`, `values-loop-reverse`. | `designs.rotate` |
 | **seed** | A string that fixes every random choice in a roll. Random by default; saved so a roll can be rebuilt. | `generate(recipe, seed)` |
@@ -61,6 +61,7 @@ The engine was built alongside the editor as a spike. The editor still works but
 | **revision** | One saved state of a recipe, numbered 1, 2, 3… History is a straight line: no branches. Never edited after saving. | `recipe_revisions` |
 | **starred** | A roll you marked as a keeper. Your "grid" is the starred rolls. | `rolls.starred`; `star` / `star_roll` |
 | **export** | Write a stored recipe as JSON (`export`) or a roll as PNG at any width (`export-roll`, `get_roll_image`). | CLI / MCP |
+| **certified engine pair** | An explicit `from` → current `engineVersion` pair proven by frozen scene JSON and SVG goldens. Resize re-render is allowed only for an exact engine match or a listed pair, never inferred from semver. | `CERTIFIED_ENGINE_PAIRS` |
 
 ## Versions: six different things
 
@@ -69,7 +70,7 @@ Never say just "version". Full rules: `versioning` skill.
 | Term | Tracks | Changes when |
 | ---- | ------ | ------------ |
 | `schemaVersion` | Recipe shape. Inside every recipe (currently `1`). | A recipe field is renamed, removed, or changes meaning. Old recipes are migrated on read, never rewritten. |
-| `engineVersion` | What a recipe + seed produces (semver, currently `1.0.0`). Saved on every roll. | Major: the same seed now draws something different. |
+| `engineVersion` | What a recipe + seed produces (semver, currently `1.1.0`). Saved on every roll. | Major: the same seed now draws something different. |
 | `sceneVersion` | Scene shape (currently `1`). | A scene field is renamed or changes unit. |
 | DB migration | SQLite tables. | A table, column, or index changes (Drizzle, `packages/triangle-core/migrations/`). |
 | tool contract | CLI / MCP inputs and outputs. | A command or tool's arguments or results change shape. |

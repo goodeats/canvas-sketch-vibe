@@ -1,5 +1,5 @@
 import { createStream, type RandomStream } from './random.js';
-import type { ColorDesign, Recipe, RecipeDesigns, RecipeLayer } from './recipe/parse-recipe.js';
+import type { ColorDesign, FillDesign, Recipe, RecipeDesigns, RecipeLayer } from './recipe/parse-recipe.js';
 import type { Scene, SceneItem } from './scene.js';
 import { ENGINE_VERSION, SCENE_VERSION } from './version.js';
 
@@ -58,7 +58,7 @@ function generateLayer(canvas: Canvas, layer: RecipeLayer, layerIndex: number, s
       y,
       size,
       rotation: resolveRotation(designs.rotate, index, streams.rotate),
-      fill: resolveColor(designs.fill, designs.palette, index, streams.fill),
+      fill: resolveFill(designs.fill, designs.palette, index, streams.fill, stroke),
       stroke,
       lineWidth
     });
@@ -115,6 +115,25 @@ function resolveColor(
     case 'palette-loop-reverse':
       return palette[palette.length - 1 - (index % palette.length)]!;
   }
+}
+
+function normalizeHex(color: string): string {
+  return color.toLowerCase();
+}
+
+function resolveFill(
+  design: FillDesign,
+  palette: string[],
+  index: number,
+  random: RandomStream,
+  stroke: string | null
+): string | null {
+  if (design.basis === 'match-stroke') {
+    if (stroke === null) return null;
+    const allowed = new Set(design.colors.map(normalizeHex));
+    return allowed.has(normalizeHex(stroke)) ? stroke : null;
+  }
+  return resolveColor(design, palette, index, random);
 }
 
 function toDegrees(value: Rotation): number {

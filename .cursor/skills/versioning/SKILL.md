@@ -76,6 +76,18 @@ A major bump also changes the images in `docs/guides/`: re-render them (`npm run
 
 Stored roll PNGs are never regenerated on upgrade. They are the record of what that engine produced.
 
+### Certified engine pairs (resize re-render)
+
+`export-roll --width` / MCP `get_roll_image` width re-generate from revision + seed only when the roll's `engineVersion` is **this engine** or an **explicit certified pair** (`CERTIFIED_ENGINE_PAIRS` in `src/engine-compatibility.ts`). No semver-range inference: `1.0.1` is not compatible with `1.1.0` just because they share a major.
+
+To certify `from` → current after a **minor** bump (output identical):
+
+1. Before bumping, freeze scene JSON + SVG under `fixtures/engine-compat/<from>/` (seed `golden`, existing v1 recipes that existed at `from`). Do not edit those files later.
+2. Set `ENGINE_VERSION` to the new value. Add `{ from, to: <new ENGINE_VERSION> }` as a **literal** pair (do not write `to: ENGINE_VERSION`, or a later bump would silently retarget).
+3. Tests must prove: current `generate` artwork (scene minus `engineVersion`) and SVG are byte-identical to the frozen goldens; CLI `export-roll --width` of a roll stored at `from` matches a PNG re-rendered from the frozen scene; unverified pairs throw `UnverifiedEngineError` (MCP `isError: true` with rollId, both versions, width, and "omit width to retrieve stored PNG"); omitted/`pngWidth` still returns stored PNG bytes.
+
+Incompatible (major) pairs stay rejected until Slice B (stored scenes or frozen generators).
+
 ## Scene `sceneVersion`
 
 **Think about:** renderers (SVG, PNG, later Three.js) and MCP clients that read scene JSON.
@@ -128,6 +140,7 @@ The current editor's `SketchDocument` has no version field and is out of scope f
 | DB tables / migrations | `src/store/schema.ts` / `migrations/` |
 | Tool contracts | CLI: `src/cli.ts`; MCP: `packages/triangle-mcp/src/create-server.ts` (names, schemas, descriptions); callers: `make-art` skill, `docs/recipes.md`, tests |
 | Golden SVGs (seed `golden`) | `test/__goldens__/v{n}/*.svg`; regenerate with `npx vitest run -u` only for a deliberate bump |
+| Certified engine pairs | `src/engine-compatibility.ts`; frozen proof in `fixtures/engine-compat/<from>/` |
 
 ## Before declaring done
 

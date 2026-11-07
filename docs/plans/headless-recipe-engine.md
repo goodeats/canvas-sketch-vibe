@@ -139,7 +139,7 @@ CREATE TABLE assets (id TEXT PRIMARY KEY, name TEXT, mime TEXT, bytes BLOB);
 - Every recipe carries `schemaVersion`. Core ships migrations as pure functions (`v1 → v2 → …`); reads always migrate up to current.
 - **Stored revisions are never rewritten in place.** Saving after a migration creates a new revision.
 - **Permanent fixtures:** a folder of recipes from every schema version; a test asserts each still validates and renders. Breaking an old draft fails the build.
-- Each roll records `engine_version`. Old recipes always load; byte-identical re-render of an old seed is only promised within the same engine version (the stored PNG covers the rest).
+- Each roll records `engine_version`. Old recipes always load. Byte-identical re-render of an old seed at a new width is promised for the same engine version or an explicit **certified engine pair** (frozen scene/SVG goldens); otherwise only the stored PNG is returned.
 
 ### D6. 3D is months out: leave room, don't build it
 
@@ -182,7 +182,7 @@ CREATE TABLE assets (id TEXT PRIMARY KEY, name TEXT, mime TEXT, bytes BLOB);
 - [ ] Browse/star rolls visually outside chat (contact sheet): `/lab` route or an MCP App (X-01)
 - [ ] Optional: Cloud Agents run Node 24 by default (S-06) so cloud agents can use the MCP server too
 
-**Engine layout** (`packages/triangle-core/src/`): `version.ts` (engine/scene/schema versions), `recipe/schema-v1.ts` (frozen v1 schema), `recipe/parse-recipe.ts` (boundary parser + migration chain), `random.ts` (seeded streams), `generate.ts`, `render/render-svg.ts`, `render/render-png.ts` (Node-only, `/png` subpath), `store/` (Node-only `/store` subpath: Drizzle `schema.ts`, `recipe-store.ts`; generated SQL in `../migrations/`), `cli.ts`.
+**Engine layout** (`packages/triangle-core/src/`): `version.ts` (engine/scene/schema versions), `engine-compatibility.ts` (certified from→current pairs), `recipe/schema-v1.ts` (v1 schema; additive bases allowed), `recipe/parse-recipe.ts` (boundary parser + migration chain), `random.ts` (seeded streams), `generate.ts`, `render/render-svg.ts`, `render/render-png.ts` (Node-only, `/png` subpath), `store/` (Node-only `/store` subpath: Drizzle `schema.ts`, `recipe-store.ts`; generated SQL in `../migrations/`), `cli.ts`.
 
 Follow `.cursor/rules/file-naming.mdc` (kebab-case) and run `npm run typecheck`.
 
@@ -197,7 +197,7 @@ Follow `.cursor/rules/file-naming.mdc` (kebab-case) and run `npm run typecheck`.
 
 ## Open questions
 
-Technical questions are tracked in [`docs/tech-decisions.md`](../tech-decisions.md). Resolved 2026-10-17: package location (T-01), SQLite driver (T-10), DB file (T-13), seeds and PRNG (T-04, T-05), units (T-12). Accepted by the owner: storage via Drizzle (T-16), Vitest-only tests, Node 24, Biome, TS 7 (T-17–T-20). Still open there: S-06 (Cloud Agent Node 24), X-01–X-02.
+Technical questions are tracked in [`docs/tech-decisions.md`](../tech-decisions.md). Resolved 2026-10-17: package location (T-01), SQLite driver (T-10), DB file (T-13), seeds and PRNG (T-04, T-05), units (T-12). Accepted by the owner: storage via Drizzle (T-16), Vitest-only tests, Node 24, Biome, TS 7 (T-17–T-20). Still open there: S-06 (Cloud Agent Node 24), X-01, X-02 (incompatible majors only; T-27 covers certified minor pairs).
 
 ## Decision log
 
@@ -211,3 +211,4 @@ Technical questions are tracked in [`docs/tech-decisions.md`](../tech-decisions.
 | 2026-11-07 | Hosted Streamable HTTP (PAT-80). `createMcpHandler(() => createServer({ dbPath: ART_DB_PATH }))` at `POST /mcp` on the Express app, in front of the browser auth gate. Static Bearer (`MCP_BEARER_TOKEN`); canonical Origin allowlist; fail closed if the secret is unset. Stdio + `.cursor/mcp.json` unchanged. |
 | 2026-11-07 | PAT-99: hosted browser gate is GitHub OAuth (allowlisted numeric user id). Auth tables (`users`, `connections`, `sessions`) live in `art.sqlite` via Drizzle migration `0001_auth-tables`. |
 | 2026-11-07 | PAT-98: stopped vendoring `reference/` (Dependabot was scanning lockfiles there). Inspiration notes: [`docs/reference-inspiration.md`](../reference-inspiration.md). |
+| 2026-11-07 | PAT-83 Slice A + PAT-100: engine 1.1.0 adds fill `match-stroke` (no schemaVersion bump). Resize re-render uses explicit certified pairs (`1.0.0` → `1.1.0`) with frozen scene/SVG goldens; unverified pairs keep the stored PNG. |

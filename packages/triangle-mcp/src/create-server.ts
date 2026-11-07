@@ -1,7 +1,9 @@
 import {
+  assertCanRerenderRoll,
   CURRENT_SCHEMA_VERSION,
   ENGINE_VERSION,
   generate,
+  MCP_RERENDER_RECOVERY_HINT,
   newSeed,
   parseRecipe,
   RecipeError,
@@ -289,7 +291,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     {
       title: 'Show a stored roll',
       description:
-        'Return the PNG stored with a roll. Pass "width" to re-render at another size from its recipe revision and seed (only when the roll was made by this engine version).',
+        'Return the PNG stored with a roll. Pass "width" to re-render at another size from its recipe revision and seed, only when the roll\'s engineVersion is this engine or an explicitly certified compatible pair. Unverified pairs fail (omit width to retrieve stored PNG).',
       inputSchema: z.object({ rollId: z.string().min(1), width: previewWidth.optional() }),
       annotations: { readOnlyHint: true, idempotentHint: true },
       outputSchema: rollRow
@@ -297,11 +299,12 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     withRecipeErrors(({ rollId, width }) => {
       const { roll, png } = db().getRollPng(rollId);
       if (width === undefined || width === roll.pngWidth) return result(roll, [image(png)]);
-      if (roll.engineVersion !== ENGINE_VERSION) {
-        throw new Error(
-          `roll was made by engine ${roll.engineVersion}; this engine (${ENGINE_VERSION}) may not reproduce it. Omit "width" for the stored PNG.`
-        );
-      }
+      assertCanRerenderRoll({
+        rollId,
+        storedEngine: roll.engineVersion,
+        width,
+        recoveryHint: MCP_RERENDER_RECOVERY_HINT
+      });
       const { recipe } = db().getRevision(roll.recipe, roll.revision);
       return result(roll, [image(renderPng(renderSvg(generate(recipe, roll.seed)), { width }))]);
     })

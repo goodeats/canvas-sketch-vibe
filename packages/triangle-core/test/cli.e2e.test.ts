@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { ENGINE_VERSION } from '../src/index.js';
 
 const run = promisify(execFile);
 const packageRoot = join(import.meta.dirname, '..');
@@ -43,7 +44,7 @@ describe('triangle CLI', () => {
     const result = await triangle('roll', greenField, '--seed', 'e2e', '--out', out, '--scene');
     expect(result.code).toBe(0);
     const [roll] = lines(result.stdout);
-    expect(roll).toMatchObject({ seed: 'e2e', items: 2500, engineVersion: '1.0.0' });
+    expect(roll).toMatchObject({ seed: 'e2e', items: 2500, engineVersion: ENGINE_VERSION });
     expect(readFileSync(roll.svg, 'utf8')).toContain('<svg');
     expect(pngSize(roll.png)).toEqual({ width: 1080, height: 1080 });
     expect(JSON.parse(readFileSync(roll.scene, 'utf8')).items).toHaveLength(2500);

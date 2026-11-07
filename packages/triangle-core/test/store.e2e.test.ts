@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import Database from 'better-sqlite3';
 import { getTableConfig } from 'drizzle-orm/sqlite-core';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { ENGINE_VERSION } from '../src/index.js';
 import { connections, recipeRevisions, recipes, rolls, sessions, users } from '../src/store/schema.js';
 
 const run = promisify(execFile);
@@ -71,7 +72,11 @@ describe('recipe store via the CLI', () => {
     const rolled = await triangle('roll', greenField, '--save', '-n', '2', '-f', 'none', '-w', '200');
     expect(rolled.code).toBe(0);
     expect(rolled.lines).toHaveLength(2);
-    expect(rolled.lines[0]).toMatchObject({ recipe: 'green-field', revision: 1, engineVersion: '1.0.0' });
+    expect(rolled.lines[0]).toMatchObject({
+      recipe: 'green-field',
+      revision: 1,
+      engineVersion: ENGINE_VERSION
+    });
     expect(existsSync(join(dir, 'rolls'))).toBe(false);
 
     const [first] = rolled.lines;

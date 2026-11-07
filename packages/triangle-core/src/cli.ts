@@ -2,6 +2,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { Command, InvalidArgumentError, Option } from 'commander';
 import {
+  assertCanRerenderRoll,
+  CLI_RERENDER_RECOVERY_HINT,
   ENGINE_VERSION,
   generate,
   newSeed,
@@ -221,7 +223,7 @@ program
   .option('-o, --out <dir>', 'output directory', 'rolls')
   .option(
     '-w, --width <px>',
-    're-render at this width from the revision + seed (same engine version only)',
+    're-render at this width from the revision + seed (this engine or a certified compatible pair only)',
     positiveInt
   )
   .action((rollId: string, options: { out: string; width?: number }) => {
@@ -229,11 +231,12 @@ program
     const { roll } = stored;
     let png = stored.png;
     if (options.width !== undefined && options.width !== roll.pngWidth) {
-      if (roll.engineVersion !== ENGINE_VERSION) {
-        throw new Error(
-          `roll was made by engine ${roll.engineVersion}; this engine (${ENGINE_VERSION}) may not reproduce it. Drop --width for the stored PNG.`
-        );
-      }
+      assertCanRerenderRoll({
+        rollId,
+        storedEngine: roll.engineVersion,
+        width: options.width,
+        recoveryHint: CLI_RERENDER_RECOVERY_HINT
+      });
       const { recipe } = db().getRevision(roll.recipe, roll.revision);
       png = renderPng(renderSvg(generate(recipe, roll.seed)), { width: options.width });
     }

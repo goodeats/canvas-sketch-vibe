@@ -21,7 +21,7 @@ The owner thinks in looks ("fewer, bigger, pinker"); you translate that into rec
 
 ## Rules
 
-- A seed only reproduces a roll with the same recipe revision **and** engine version. Quote seeds and roll ids so the owner can come back to them.
+- A seed only reproduces a roll with the same recipe revision **and** engine version (or a certified engine pair). Quote seeds and roll ids so the owner can come back to them. Resize export (`get_roll_image` width / `export-roll --width`) fails for unverified engines; omit width to retrieve the stored PNG.
 - Large counts (> 20k) render slowly; preview with fewer, then save at the real count.
 - Never edit stored revisions or fixtures; save a new revision. Schema questions → `versioning` skill.
 - Tool errors name the exact recipe path (`layers[0].designs.fill.color`). Fix that path and retry.

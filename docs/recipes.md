@@ -1,6 +1,6 @@
 # Making art with recipes
 
-A **recipe** is JSON that describes a triangle piece: the canvas plus one layer of design rules with ranges. Every **roll** re-randomizes positions, sizes, colors, and rotations inside those ranges. A roll's **seed** reproduces it exactly (same engine version). Keep the rolls you like by saving and starring them.
+A **recipe** is JSON that describes a triangle piece: the canvas plus one layer of design rules with ranges. Every **roll** re-randomizes positions, sizes, colors, and rotations inside those ranges. A roll's **seed** reproduces it exactly (same engine version, or a certified engine pair). Keep the rolls you like by saving and starring them.
 
 New here? Follow the walkthrough first: [Your first MVP image](guides/first-mvp-image/README.md). Plan and reasoning: [`plans/headless-recipe-engine.md`](plans/headless-recipe-engine.md).
 
@@ -59,7 +59,7 @@ npm run triangle -- save my-piece.json                    # new revision only if
 npm run triangle -- roll my-piece --save -n 6 -f none     # roll a stored recipe, keep the rolls
 npm run triangle -- rolls my-piece                        # list (JSON lines)
 npm run triangle -- star <rollId>
-npm run triangle -- export-roll <rollId> -w 4000 -o out   # print size, re-rendered from the seed
+npm run triangle -- export-roll <rollId> -w 4000 -o out   # print size; requires this engine or a certified pair
 npm run triangle -- export my-piece -r 1                  # recipe JSON exactly as saved
 ```
 
@@ -95,7 +95,7 @@ npm run triangle -- export my-piece -r 1                  # recipe JSON exactly 
 | `layout` | `{ style: "random", count }` or `{ style: "grid", rows, columns }` | grid spans edge to edge |
 | `size` | `min`, `max`; `format` `percent` (default) or `pixel`; `basis` `canvas-width` (default) or `canvas-height` | side length of the triangle; random between min and max |
 | `palette` | list of `#rrggbb` | repeat a color to weight it |
-| `fill`, `stroke` | `basis`: `none`, `defined` (+`color`), `random`, `palette-selected` (first color), `palette-random`, `palette-loop`, `palette-loop-reverse` | `stroke` defaults to `none` |
+| `fill`, `stroke` | `basis`: `none`, `defined` (+`color`), `random`, `palette-selected` (first color), `palette-random`, `palette-loop`, `palette-loop-reverse`; fill also `match-stroke` (+`colors`) | `stroke` defaults to `none`. `match-stroke` fills with the sampled outline when that hex is in `colors`, else `fill="none"` |
 | `line` | `width`; `format` `pixel` (default) or `percent`; `basis` `size` (default), `canvas-width`, `canvas-height` | stroke width; triangles shrink so outlines fit |
 | `rotate` | `defined` (+`value`), `random` (`min`=0, `max`=360), `values-random` / `values-loop` / `values-loop-reverse` (+`values`) | degrees clockwise from pointing up, or `N`, `NE`, … `NW` |
 | `template` | `{ "shape": "triangle" }` (default) | |

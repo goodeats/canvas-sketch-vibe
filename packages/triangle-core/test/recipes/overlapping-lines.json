@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "name": "overlapping-lines",
+  "description": "Four large overlapping triangles; fill only the cyan outline so other interiors stay open.",
+  "canvas": { "width": 200, "height": 160, "background": "#101018" },
+  "layers": [
+    {
+      "designs": {
+        "layout": { "style": "grid", "rows": 2, "columns": 2 },
+        "size": { "min": 140, "max": 140, "format": "percent", "basis": "canvas-width" },
+        "palette": ["#00ffff", "#ffffff", "#ff69b4", "#ffff00"],
+        "fill": { "basis": "match-stroke", "colors": ["#00ffff"] },
+        "stroke": { "basis": "palette-loop" },
+        "line": { "width": 8, "format": "pixel" },
+        "rotate": { "basis": "defined", "value": "NW" }
+      }
+    }
+  ]
+}
