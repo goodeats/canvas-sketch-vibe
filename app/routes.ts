@@ -3,7 +3,9 @@ import { index, layout, prefix, type RouteConfig, route } from '@react-router/de
 const pages = '../src/routes';
 
 export default [
-  layout(`${pages}/root.tsx`, [
+  // PAT-109 fills this with /login, /auth/github, /logout. Express owns those paths until then.
+  layout(`${pages}/_auth.tsx`, { id: 'auth' }, []),
+  layout(`${pages}/_app.tsx`, { id: 'app' }, [
     index(`${pages}/_index.tsx`),
     route('new', `${pages}/new.tsx`),
     route('sketches/:sketchId', `${pages}/sketches.$sketchId.tsx`),
@@ -15,7 +17,7 @@ export default [
       index(`${pages}/templates._index.tsx`),
       route(':templateId', `${pages}/templates.$templateId.tsx`)
     ]),
-    route('generate', `${pages}/generate.tsx`),
-    route('*', `${pages}/$.tsx`)
-  ])
+    route('generate', `${pages}/generate.tsx`)
+  ]),
+  route('*', `${pages}/$.tsx`)
 ] satisfies RouteConfig;

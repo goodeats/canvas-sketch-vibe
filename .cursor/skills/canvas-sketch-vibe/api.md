@@ -34,7 +34,7 @@ import { fetchSketches, createSketch, updateSketch } from '@/api/sketch-api';
 // re-exports @features/sketches/api/sketchClient
 ```
 
-Hooks: `useSketchList`, `useSketchDraft`, `useSketchActions` in `src/features/sketches/hooks/`.
+The UI loads sketches in route `loader`s and saves via route `action`s (`src/routes/`, `getLoadContext`). `/api/sketches` remains for uploads and other JSON clients (PAT-108). Hooks: `useSketchDraft`, `useSketchActions` in `src/features/sketches/hooks/`.
 
 ## Error handling
 

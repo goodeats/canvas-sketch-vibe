@@ -2,7 +2,7 @@ import type { Config } from '@react-router/dev/config';
 
 export default {
   appDirectory: 'app',
-  // Server build exists so Express can host createRequestHandler and future resource routes
-  // (PAT-108). Existing UI pages stay client-rendered via ClientOnly in app/root.tsx (PAT-107).
+  // Server build exists so Express can host createRequestHandler, UI loaders/actions, and
+  // future resource routes (PAT-108). Auth pages stay on Express until PAT-109.
   ssr: true
 } satisfies Config;

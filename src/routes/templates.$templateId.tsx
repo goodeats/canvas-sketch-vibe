@@ -1,9 +1,19 @@
 import { TemplateWorkspace } from '@features/templates/components/template-workspace';
-import { useParams } from 'react-router-dom';
+import { getTemplateExampleById } from '@shared/templates';
+import { type LoaderFunctionArgs, useLoaderData } from 'react-router';
+import { notFound } from './http-data.server';
+
+export function loader({ params }: LoaderFunctionArgs) {
+  const templateId = params.templateId;
+  if (!templateId || !getTemplateExampleById(templateId)) {
+    notFound('Template not found.');
+  }
+
+  return { templateId };
+}
 
 export function TemplateDetailRoute() {
-  const { templateId } = useParams();
-
+  const { templateId } = useLoaderData<typeof loader>();
   return <TemplateWorkspace mode="detail" templateId={templateId} />;
 }
 
