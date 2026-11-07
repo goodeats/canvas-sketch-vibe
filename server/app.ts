@@ -7,6 +7,7 @@ import { mountMcp } from './mcp-route.js';
 import { authGate } from './middleware/auth-gate.js';
 import { generationRoutes } from './routes/generation-routes.js';
 import { sketchRoutes } from './routes/sketch-routes.js';
+import { mountSentryPublicRoutes } from './sentry.js';
 
 export type App = express.Express & { closeMcp: () => Promise<void>; closeStore: () => void };
 
@@ -31,6 +32,9 @@ export function createApp(options: CreateAppOptions = {}): App {
   app.get('/healthz', (_request, response) => {
     response.json({ ok: true, commit: process.env.COMMIT_SHA ?? 'dev' });
   });
+
+  // Public Sentry config (DSN is a public key) and optional staging probe. Before the GitHub gate.
+  mountSentryPublicRoutes(app);
 
   // Remote MCP is Bearer-auth'd, not the browser session. Mount before the gate so /mcp never redirects.
   const mcp = mountMcp(app);

@@ -1,0 +1,178 @@
+export type ScrubbableRequest = {
+  url?: string;
+  headers?: Record<string, string>;
+  cookies?: Record<string, string>;
+  query_string?: string | Record<string, string> | Array<[string, string]>;
+  data?: unknown;
+  env?: Record<string, string>;
+};
+
+export type ScrubbableEvent = {
+  request?: ScrubbableRequest;
+  extra?: Record<string, unknown>;
+  user?: Record<string, unknown> | null;
+  breadcrumbs?: Array<{ data?: Record<string, unknown>; message?: string }>;
+};
+
+const filtered = '[Filtered]';
+
+const sensitiveHeaders = new Set([
+  'authorization',
+  'cookie',
+  'set-cookie',
+  'proxy-authorization',
+  'x-csrf-token',
+  'x-sentry-probe-token'
+]);
+
+const sensitiveQuery = new Set([
+  'code',
+  'state',
+  'error',
+  'access_token',
+  'refresh_token',
+  'id_token',
+  'token',
+  'sentry_probe_token'
+]);
+
+function normalizeKey(key: string): string {
+  return key.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+const sensitiveKeys = new Set(
+  [
+    'access_pin',
+    'access_token',
+    'authorization',
+    'bearer',
+    'client_secret',
+    'code',
+    'code_verifier',
+    'cookie',
+    'csrf',
+    'github_client_secret',
+    'mcp_bearer_token',
+    'oauthstate',
+    'oauthverifier',
+    'password',
+    'refresh_token',
+    'sentry_dsn',
+    'sentry_probe_token',
+    'session_secret',
+    'set-cookie',
+    'state',
+    'token'
+  ].map(normalizeKey)
+);
+
+function isSensitiveKey(key: string): boolean {
+  const normalized = normalizeKey(key);
+  if (sensitiveKeys.has(normalized)) return true;
+  return normalized.includes('secret') || normalized.includes('password') || normalized.endsWith('token');
+}
+
+function redactQueryString(query: string): string {
+  try {
+    const params = new URLSearchParams(query.startsWith('?') ? query.slice(1) : query);
+    for (const key of [...params.keys()]) {
+      if (sensitiveQuery.has(key.toLowerCase()) || isSensitiveKey(key)) params.set(key, filtered);
+    }
+    return params.toString();
+  } catch {
+    return filtered;
+  }
+}
+
+function redactQuery(query: ScrubbableRequest['query_string']): ScrubbableRequest['query_string'] {
+  if (query === undefined) return undefined;
+  if (typeof query === 'string') return redactQueryString(query);
+  if (Array.isArray(query)) {
+    return query.map(([key, value]) =>
+      sensitiveQuery.has(key.toLowerCase()) || isSensitiveKey(key) ? [key, filtered] : [key, value]
+    );
+  }
+  const next: Record<string, string> = {};
+  for (const [key, value] of Object.entries(query)) {
+    next[key] = sensitiveQuery.has(key.toLowerCase()) || isSensitiveKey(key) ? filtered : value;
+  }
+  return next;
+}
+
+function redactUrl(url: string): string {
+  try {
+    const parsed = new URL(url, 'http://sentry.invalid');
+    for (const key of [...parsed.searchParams.keys()]) {
+      if (sensitiveQuery.has(key.toLowerCase()) || isSensitiveKey(key)) {
+        parsed.searchParams.set(key, filtered);
+      }
+    }
+    if (/^[a-z]+:\/\//i.test(url)) return parsed.toString();
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return url;
+  }
+}
+
+function redactHeaders(headers: Record<string, string>): Record<string, string> {
+  const next: Record<string, string> = {};
+  for (const [key, value] of Object.entries(headers)) {
+    next[key] = sensitiveHeaders.has(key.toLowerCase()) || isSensitiveKey(key) ? filtered : value;
+  }
+  return next;
+}
+
+function redactUnknown(value: unknown): unknown {
+  if (typeof value === 'string') {
+    if (/^bearer\s+/i.test(value)) return filtered;
+    return value;
+  }
+  if (Array.isArray(value)) return value.map(redactUnknown);
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    const next: Record<string, unknown> = {};
+    for (const [key, nested] of Object.entries(record)) {
+      next[key] = isSensitiveKey(key) ? filtered : redactUnknown(nested);
+    }
+    return next;
+  }
+  return value;
+}
+
+export function sentryRequestPath(url: string | undefined): string | undefined {
+  if (!url) return undefined;
+  try {
+    return new URL(url, 'http://sentry.invalid').pathname;
+  } catch {
+    return undefined;
+  }
+}
+
+export function shouldDropSentryEvent(event: ScrubbableEvent): boolean {
+  return sentryRequestPath(event.request?.url) === '/healthz';
+}
+
+export function scrubSentryEvent<T extends ScrubbableEvent>(event: T): T | null {
+  if (shouldDropSentryEvent(event)) return null;
+
+  if (event.request) {
+    if (event.request.url) event.request.url = redactUrl(event.request.url);
+    if (event.request.headers) event.request.headers = redactHeaders(event.request.headers);
+    if (event.request.cookies) event.request.cookies = {};
+    if (event.request.query_string !== undefined) {
+      event.request.query_string = redactQuery(event.request.query_string);
+    }
+    if (event.request.data !== undefined) event.request.data = redactUnknown(event.request.data);
+    if (event.request.env) event.request.env = {};
+  }
+
+  if (event.extra) event.extra = redactUnknown(event.extra) as Record<string, unknown>;
+  if (event.user) event.user = null;
+  if (event.breadcrumbs) {
+    for (const crumb of event.breadcrumbs) {
+      if (crumb.data) crumb.data = redactUnknown(crumb.data) as Record<string, unknown>;
+    }
+  }
+
+  return event;
+}

@@ -58,6 +58,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-22 | Hosting | Fly.io (staging + prod apps, 1 machine + `/data` volume each), Litestream 0.5 → Tigris for the SQLite file | 80% | Need more than one writer machine, or Litestream stops being maintained |
 | T-23 | Hosted access | GitHub OAuth restricted to `ALLOWED_GITHUB_USER_ID`, Epic-style `users`/`connections`/`sessions` in `art.sqlite`, signed httpOnly session cookie; `/healthz` open; `/mcp` Bearer (`MCP_BEARER_TOKEN`) | 88% | Anyone besides the owner needs an account, or remote MCP needs OAuth (PAT-82) |
 | T-24 | Dependency updates | Dependabot PRs into `dev` merge themselves when CI is green and no package takes a breaking bump (`dependabot-automerge.yml`); `main` stays a human release | 85% | A merged update breaks staging twice, or the repo gets Pro (switch to native auto-merge + rulesets) |
+| T-27 | Sentry SDK | `@sentry/node` + `@sentry/react` v11, errors only, DSN from `SENTRY_DSN` at runtime, no-op when unset | 88% | PAT-106 (React Router framework mode) lands — then consider `@sentry/react-router`; source maps |
 
 ---
 
@@ -218,6 +219,17 @@ Why this is safe: blast radius is staging. `main` (production) only moves throug
 - **Alternatives:** `dependabot/fetch-metadata` + label (third-party action, no `update-type` for security or transitive bumps, and a label step that shows as a skipped check on every human PR); a PAT merge (long-lived credential, and it would also start Deploy by itself, which we don't need); leaving it manual (the status quo, one click per PR).
 - **Hesitation:** `verify` has no browser E2E or stories, so a runtime-only UI regression from a minor bump can reach staging. Adding `test:e2e` to CI would close that; not done here.
 
+### T-27 Sentry SDK: errors only, runtime DSN (88%)
+PAT-104. Exception capture for the hosted Express server and the React SPA. Checked 2026-11-07 against Sentry JS SDK v11 (Express `expressIntegration`, no `setupExpressErrorHandler`; tracing off unless `tracesSampleRate` is set).
+
+- One Fly secret `SENTRY_DSN` per app (projects `canvas-sketch-vibe-staging` / `canvas-sketch-vibe` in org `patn-dev`). The SDK reads `process.env.SENTRY_DSN` and does not init when it is empty, so local/CI stay quiet.
+- Environment from `SENTRY_ENVIRONMENT` or `FLY_APP_NAME` (`*-staging` → `staging`, otherwise on Fly → `production`). Release is `COMMIT_SHA`. `NODE_ENV=production` is true on both Fly apps, so it must not be the environment tag.
+- Browser DSN is served at runtime from `GET /sentry-config` (DSN is a public key). Vite build-time `VITE_*` would bake the wrong DSN into the shared Docker image.
+- Errors only: `tracesSampleRate: 0`, no Replay, no `mcpServerIntegration` content. `beforeSend` + `dataCollection` strip cookies, `Authorization`, OAuth `code`/`state`, `ACCESS_PIN`, and similar secrets.
+- Staging probe: `GET /debug-sentry` with `SENTRY_PROBE_TOKEN`, off in production. Ops: [`ops-sentry.md`](ops-sentry.md).
+- **Alternatives:** Vite `VITE_SENTRY_DSN` at build (wrong for one image / two DSNs); `@sentry/remix` from `reference/epic-pppaaattt.xyz` (Remix, and PAT-106 will move the client entry); default SDK tracing + Replay (noise and PII for a one-user app).
+- **Hesitation:** source maps are not uploaded yet (`SENTRY_AUTH_TOKEN`). Staging events will point at minified client frames until that slice. Server frames are TypeScript via `tsx` and are readable enough.
+
 ---
 
 ## Watchlist
@@ -249,3 +261,4 @@ Why this is safe: blast radius is staging. `main` (production) only moves throug
 | 2026-11-07 | owner + agent | T-23 revised (PAT-99): PIN page replaced by GitHub OAuth restricted to `ALLOWED_GITHUB_USER_ID`. Epic-style auth tables in `art.sqlite`. |
 | 2026-11-07 | owner + agent | T-23: public host is `traingles.com` (intentional spelling). OAuth apps register only the custom-domain homepage and callback. GitHub allows up to 10 callbacks; we register one. |
 | 2026-11-07 | agent | T-11: stream MCP responses, exact origin match, auth before parse, `handler.close()` on shutdown (#57 spec review). |
+| 2026-11-07 | agent | T-27: Sentry SDK errors-only (`@sentry/node` + `@sentry/react`), runtime `/sentry-config`, staging `/debug-sentry`. |

@@ -39,8 +39,9 @@ Script mode (`evaluate-sketch-script.ts`):
 
 ## Server
 
-- `server/index.ts` — Express listen, loads `.env` via dotenv; SIGINT/SIGTERM close the MCP handler then the HTTP server
-- `server/app.ts` — mounts `/healthz`, `/mcp`, GitHub OAuth gate, `/api` routers, static assets
+- `server/index.ts` — Express listen, loads `.env` via dotenv; SIGINT/SIGTERM close the MCP handler then the HTTP server. First import is `server/instrument.ts` (Sentry).
+- `server/instrument.ts` — `Sentry.init` when `SENTRY_DSN` is set; no-op otherwise. Also loaded via `node --import` on Fly.
+- `server/app.ts` — mounts `/healthz`, `/sentry-config`, optional `/debug-sentry`, `/mcp`, GitHub OAuth gate, `/api` routers, static assets
 - `server/middleware/auth-gate.ts` — owner-only GitHub OAuth, SQLite sessions, CSRF, rate limits
 - `server/auth/` — GitHub OAuth client, login/403 pages, env config
 - `server/mcp-route.ts` — Streamable HTTP MCP (`POST /mcp`, Bearer `MCP_BEARER_TOKEN`) wrapping `packages/triangle-mcp`; streams the SDK body, exact Origin match, auth before parse

@@ -1,3 +1,4 @@
+import './instrument.js';
 import { config as loadEnv } from 'dotenv';
 import { createApp } from './app.js';
 

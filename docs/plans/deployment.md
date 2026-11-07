@@ -76,6 +76,8 @@ These are the same steps as [Epic Stack's deployment guide](https://github.com/e
    - `MCP_BEARER_TOKEN` (optional, required for remote MCP): a long random value nobody types. `fly secrets set MCP_BEARER_TOKEN=$(openssl rand -hex 32) --app <app>`. The app boots without it; `POST /mcp` then returns 503 until you set one.
    - `MCP_ALLOWED_ORIGINS` (optional): comma-separated origins (`https://host[:port]`) allowed when a request sends `Origin`. Compared as canonical scheme+host+port, not hostnames. Same-origin and clients with no `Origin` are already allowed.
    - `HF_TOKEN` (optional): used by the Prompts workspace.
+   - `SENTRY_DSN` (optional until the Sentry SDK ships, then required for events): per-app DSN from Sentry org `patn-dev`. Staging DSN on `canvas-sketch-vibe-staging`, production DSN on `canvas-sketch-vibe`. Unset = SDK no-op. See [`../ops-sentry.md`](../ops-sentry.md).
+   - `SENTRY_PROBE_TOKEN` (optional, **staging only**): Bearer token for `GET /debug-sentry`. Do not set on production.
 
    `--stage` applies secrets on the next deploy. Without `--stage` the machine restarts with them right away. `ACCESS_PIN` is unused after the GitHub gate ships; leave it until the new deploy is healthy, then `fly secrets unset ACCESS_PIN --app <app>`.
 6. **Give GitHub one deploy token.** Create it and copy it in one step, so no line breaks get in:
@@ -98,7 +100,7 @@ To let future agents run `fly` without the login link, add a Fly token as `FLY_A
 - **Use it:** open https://staging.traingles.com or https://traingles.com and click **Sign in with GitHub**. Only the allowlisted GitHub user (`goodeats`) can get a session. The session lasts 30 days per browser. To sign out, send `POST /logout` (this browser) or `POST /logout-everywhere` (every browser), with the CSRF token from `/login`. The public hostnames are spelled **traingles.com** (intentional).
 - **Engine CLI on the hosted store:** run `fly ssh console --app canvas-sketch-vibe -C "sh -c 'cd /app && npm run triangle -- rolls --starred'"`. Wake the machine first by opening the URL; it auto-stops when idle.
 - **Remote MCP:** point a Streamable HTTP client at `https://<app>.fly.dev/mcp` with `Authorization: Bearer <MCP_BEARER_TOKEN>`. Same tools as local stdio, against `/data/art.sqlite`. See [`../recipes.md`](../recipes.md). Hosted `/lab` is the next slice.
-- **Logs:** `fly logs --app <app>`. **Status:** `fly status --app <app>`.
+- **Logs:** `fly logs --app <app>`. **Status:** `fly status --app <app>`. **Exceptions:** Sentry (`docs/ops-sentry.md`); staging project `canvas-sketch-vibe-staging`, prod `canvas-sketch-vibe`. Verify ingestion: `curl -fsS https://staging.traingles.com/debug-sentry -H "Authorization: Bearer $SENTRY_PROBE_TOKEN"`.
 
 ## Backups and restore
 
@@ -186,3 +188,4 @@ Trust proxy is on in production so `Secure` cookies, `https://` `redirect_uri`, 
 | 2026-11-07 | Hosted triangle MCP over Streamable HTTP at `POST /mcp` (PAT-80 / #49): SDK v2 `createMcpHandler` wrapping `createServer`, stateless, Bearer `MCP_BEARER_TOKEN`, Origin allowlist. Mounted after `/healthz` and before the browser gate. Unset token fails closed (503) without crashing the app. Full OAuth deferred to PAT-82. |
 | 2026-11-07 | PAT-99: PIN gate replaced by GitHub OAuth restricted to `ALLOWED_GITHUB_USER_ID`. Epic-style `users` / `connections` / `sessions` tables in `art.sqlite`. `/healthz` public; `/mcp` still Bearer. Public hostnames are `traingles.com` / `staging.traingles.com` (intentional spelling). Each OAuth app gets that environment's homepage and a single custom-domain callback. GitHub allows up to 10 callbacks; we register one. |
 | 2026-11-07 | Spec review of #57: stream the SDK body with backpressure and AbortSignal on disconnect; compare canonical origins (scheme+host+port); auth and origin before body parse so unauthenticated junk is 401 and the SDK owns JSON-RPC parse errors; tighter Bearer regex; `handler.close()` on SIGINT/SIGTERM. |
+| 2026-11-07 | PAT-104 Sentry SDK: `@sentry/node` + `@sentry/react`, DSN from `SENTRY_DSN`, no-op when unset, runtime `/sentry-config` for the browser, staging-only `/debug-sentry`. Ops: [`../ops-sentry.md`](../ops-sentry.md). |
