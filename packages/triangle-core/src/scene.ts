@@ -14,11 +14,22 @@ export interface SceneItem {
   lineWidth: number;
 }
 
+export type SceneBlend = 'normal' | 'multiply' | 'screen';
+
+/** Present when the recipe has more than one layer or any non-default opacity/blend. */
+export interface SceneLayer {
+  index: number;
+  name?: string;
+  opacity: number;
+  blend: SceneBlend;
+}
+
 export interface Scene {
   sceneVersion: number;
   engineVersion: string;
   schemaVersion: number;
   seed: string;
   canvas: { width: number; height: number; background: string };
+  layers?: SceneLayer[];
   items: SceneItem[];
 }

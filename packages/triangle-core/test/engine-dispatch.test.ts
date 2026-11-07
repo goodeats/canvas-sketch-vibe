@@ -30,11 +30,12 @@ function artwork(scene: Scene) {
 
 describe('exact engine dispatcher', () => {
   it('retains current and historical engines as literal SemVer, not ranges', () => {
-    expect(ENGINE_VERSION).toBe('1.1.0');
-    expect(RELEASED_ENGINE_VERSIONS).toEqual(['1.0.0', '1.1.0']);
+    expect(ENGINE_VERSION).toBe('1.2.0');
+    expect(RELEASED_ENGINE_VERSIONS).toEqual(['1.0.0', '1.1.0', '1.2.0']);
     expect(RELEASED_ENGINE_VERSIONS).toContain(ENGINE_VERSION);
     expect(isReleasedEngine('1.0.0')).toBe(true);
     expect(isReleasedEngine('1.1.0')).toBe(true);
+    expect(isReleasedEngine('1.2.0')).toBe(true);
     expect(isReleasedEngine('1.0.1')).toBe(false);
     expect(isReleasedEngine('0.9.0')).toBe(false);
     expect(isReleasedEngine('^1.0.0')).toBe(false);
@@ -47,19 +48,22 @@ describe('exact engine dispatcher', () => {
     const pinned = generate(recipe, 'golden', '1.0.0');
     const current = generate(recipe, 'golden');
     expect(pinned.engineVersion).toBe('1.0.0');
-    expect(current.engineVersion).toBe('1.1.0');
+    expect(current.engineVersion).toBe(ENGINE_VERSION);
     expect(artwork(pinned)).toEqual(artwork(current));
   });
 
-  it('runs 1.0.0 (no match-stroke) and 1.1.0 (match-stroke) as distinct implementations', () => {
+  it('runs 1.0.0 (no match-stroke) and later engines (match-stroke) as distinct implementations', () => {
     const recipe = parseRecipe(cyanOutlines);
     expect(() => generate(recipe, 'golden', '1.0.0')).toThrow(
       /engine 1\.0\.0 does not support fill basis match-stroke/
     );
-    const current = generate(recipe, 'golden', '1.1.0');
-    expect(current.engineVersion).toBe('1.1.0');
-    expect(current.items.some((item) => item.fill === '#00ffff')).toBe(true);
-    expect(current.items.some((item) => item.fill === null && item.stroke !== '#00ffff')).toBe(true);
+    const pinned = generate(recipe, 'golden', '1.1.0');
+    expect(pinned.engineVersion).toBe('1.1.0');
+    expect(pinned.items.some((item) => item.fill === '#00ffff')).toBe(true);
+    expect(pinned.items.some((item) => item.fill === null && item.stroke !== '#00ffff')).toBe(true);
+    const current = generate(recipe, 'golden');
+    expect(current.engineVersion).toBe(ENGINE_VERSION);
+    expect(artwork(current)).toEqual(artwork(pinned));
   });
 
   it('rejects a missing version with no current/same-major/certified-pair substitution', () => {
@@ -74,7 +78,7 @@ describe('exact engine dispatcher', () => {
       const missing = error as MissingEngineError;
       expect(missing.storedEngine).toBe('1.0.1');
       expect(missing.currentEngine).toBe(ENGINE_VERSION);
-      expect(missing.available).toEqual(['1.0.0', '1.1.0']);
+      expect(missing.available).toEqual(['1.0.0', '1.1.0', '1.2.0']);
       expect(missing.message).toContain('1.0.1');
       expect(missing.message).not.toContain('certified');
     }
@@ -133,8 +137,37 @@ describe('exact engine dispatcher', () => {
       expect(pinned).toEqual(golden);
       const goldenSvg = readFileSync(join(frozenDir, `${name}.svg`), 'utf8');
       expect(renderSvg(pinned)).toBe(goldenSvg);
-      const current = generate(recipe, golden.seed, '1.1.0');
-      expect(current.engineVersion).toBe('1.1.0');
+      const current = generate(recipe, golden.seed);
+      expect(current.engineVersion).toBe(ENGINE_VERSION);
+      expect(artwork(current)).toEqual(artwork(golden));
+      expect(renderSvg(current)).toBe(goldenSvg);
+    });
+  }
+
+  const frozen11 = join(compatRoot, '1.1.0');
+  const scenes11 = existsSync(frozen11)
+    ? readdirSync(frozen11).filter((file) => file.endsWith('.scene.json'))
+    : [];
+
+  it('keeps frozen 1.1.0 scene JSON and SVG goldens', () => {
+    expect(existsSync(frozen11), `missing ${frozen11}`).toBe(true);
+    expect(scenes11.length).toBeGreaterThan(0);
+  });
+
+  for (const file of scenes11) {
+    const name = basename(file, '.scene.json');
+    it(`${name}: dispatcher 1.1.0 matches the frozen scene and SVG exactly`, () => {
+      const golden = JSON.parse(readFileSync(join(frozen11, file), 'utf8')) as Scene;
+      expect(golden.engineVersion).toBe('1.1.0');
+      const recipe = parseRecipe(
+        JSON.parse(readFileSync(join(recipesRoot, `v${golden.schemaVersion}`, `${name}.json`), 'utf8'))
+      );
+      const pinned = generate(recipe, golden.seed, '1.1.0');
+      expect(pinned).toEqual(golden);
+      const goldenSvg = readFileSync(join(frozen11, `${name}.svg`), 'utf8');
+      expect(renderSvg(pinned)).toBe(goldenSvg);
+      const current = generate(recipe, golden.seed);
+      expect(current.engineVersion).toBe(ENGINE_VERSION);
       expect(artwork(current)).toEqual(artwork(golden));
       expect(renderSvg(current)).toBe(goldenSvg);
     });

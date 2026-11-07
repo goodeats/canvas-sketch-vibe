@@ -86,22 +86,45 @@ const designs = z.strictObject({
   rotate: rotateDesign.default({ basis: 'defined', value: 0 })
 });
 
+export const layerBlend = z.enum(['normal', 'multiply', 'screen']);
+
 const layer = z.strictObject({
   name: z.string().min(1).optional(),
+  opacity: z.number().finite().min(0).max(1).optional(),
+  blend: layerBlend.optional(),
   designs
 });
 
-export const recipeV1 = z.strictObject({
-  schemaVersion: z.literal(1),
-  name: z.string().min(1).optional(),
-  description: z.string().optional(),
-  canvas: z.strictObject({
-    width: z.int().min(1).max(20_000),
-    height: z.int().min(1).max(20_000),
-    background: hexColor
-  }),
-  layers: z.array(layer).length(1, 'schemaVersion 1 supports exactly one layer')
-});
+function layoutItemCount(layout: z.infer<typeof layoutDesign>): number {
+  return layout.style === 'grid' ? layout.rows * layout.columns : layout.count;
+}
+
+export const recipeV1 = z
+  .strictObject({
+    schemaVersion: z.literal(1),
+    name: z.string().min(1).optional(),
+    description: z.string().optional(),
+    canvas: z.strictObject({
+      width: z.int().min(1).max(20_000),
+      height: z.int().min(1).max(20_000),
+      background: hexColor
+    }),
+    layers: z.array(layer).min(1).max(8, 'schemaVersion 1 supports at most 8 layers')
+  })
+  .superRefine((recipe, ctx) => {
+    let total = 0;
+    for (const [index, current] of recipe.layers.entries()) {
+      total += layoutItemCount(current.designs.layout);
+      if (total > 200_000) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['layers', index],
+          message: `item count across layers exceeds 200000 at layer ${index}`
+        });
+        return;
+      }
+    }
+  });
 
 export type RecipeV1Input = z.input<typeof recipeV1>;
 export type RecipeV1 = z.output<typeof recipeV1>;
