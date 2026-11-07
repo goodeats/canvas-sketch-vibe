@@ -67,7 +67,7 @@ describe('multi-layer recipes (engine 1.2.0)', () => {
   it('omits scene.layers for a default single-layer recipe so goldens stay identical', () => {
     const recipe = parseRecipe(JSON.parse(readFileSync(join(recipesRoot, 'grid-minimal.json'), 'utf8')));
     const scene = generate(recipe, goldenSeed);
-    expect(scene.engineVersion).toBe('1.2.0');
+    expect(scene.engineVersion).toBe(ENGINE_VERSION);
     expect(scene.layers).toBeUndefined();
     expect(renderSvg(scene)).not.toContain('mix-blend-mode');
     expect(renderSvg(scene)).not.toContain('opacity="');
@@ -93,8 +93,8 @@ describe('multi-layer recipes (engine 1.2.0)', () => {
     ['screen-over-dark', screenOverDark]
   ] as const) {
     it(`${name}: scene JSON and SVG goldens for seed golden`, async () => {
-      const scene = generate(recipe, goldenSeed);
-      expect(generate(recipe, goldenSeed)).toEqual(scene);
+      const scene = generate(recipe, goldenSeed, '1.2.0');
+      expect(generate(recipe, goldenSeed, '1.2.0')).toEqual(scene);
       await expect(`${JSON.stringify(scene, null, 2)}\n`).toMatchFileSnapshot(
         join('__goldens__', 'v1', `${name}.scene.json`)
       );
@@ -171,7 +171,7 @@ describe('multi-layer recipes (engine 1.2.0)', () => {
     );
   });
 
-  it('lays out every layer in the canvas frame today, so identical grids coincide', () => {
+  it('lays out omitted-frame layers on the full canvas, so identical grids coincide', () => {
     const grid = {
       designs: {
         layout: { style: 'grid' as const, rows: 3, columns: 3 },
@@ -404,7 +404,7 @@ describe('SVG render at the item cap', () => {
     expect(svg.match(/<g opacity=/g)?.length).toBe(1);
   });
 
-  it('generates and renders SVG at exactly 200000 items on engine 1.2.0', () => {
+  it('generates and renders SVG at exactly 200000 items on the current engine', () => {
     const recipe = parseRecipe({
       schemaVersion: 1,
       canvas: { width: 20, height: 20, background: '#000000' },

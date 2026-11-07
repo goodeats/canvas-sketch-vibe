@@ -191,8 +191,7 @@ Follow `.cursor/rules/file-naming.mdc` (kebab-case) and run `npm run typecheck`.
 - Recipe-level shared designs that layers inherit and override
 - `size.basis: "position-y"` with a curve (top-small/bottom-large fades in `ig-grid-random-fields.jpg`)
 - Pixel basis / image sampling server-side (photo mosaic in `ig-grid-patterns.jpg`)
-- Nested/inset repeats, chevron/path shapes (`ig-grid-layered-stroke.jpg`, `ig-grid-patterns.jpg`); per-layer frames/boxes, clip/mask, more blend modes
-- Per-layer layout bounds (independent of canvas size) and x/y offsets so overlapping grids can sit slightly off-centre. Engine 1.2.0 already resolves the layout rectangle in one place (`resolveLayerLayoutFrame`); this is additive schema + that function.
+- Nested/inset repeats, chevron/path shapes (`ig-grid-layered-stroke.jpg`, `ig-grid-patterns.jpg`); per-layer clip/mask, more blend modes, frame-relative size/line bases (`frame-width` / `frame-height`)
 - Importer from existing `sketches/*.json` (`sketch-document-to-recipe.ts`)
 - Three.js renderer + `depth` design (D6)
 
@@ -216,3 +215,4 @@ Technical questions are tracked in [`docs/tech-decisions.md`](../tech-decisions.
 | 2026-11-07 | PAT-83 full pinning (T-29): retained engines `1.0.0` and `1.1.0`, dispatcher, exact pin on revisions and rolls, missing-version errors, opt-in `upgrade` / `upgrade-roll`. Certified-pair gate removed. |
 | 2026-11-07 | PAT-74: engine 1.2.0 minor. `schemaVersion` 1 stays; `layers` is 1–8 with optional `opacity` / `blend` (`normal` \| `multiply` \| `screen`). Scene `layers` metadata and SVG group wrappers are omitted for default single-layer recipes so existing goldens stay byte-identical. Item cap 200,000 is the sum across layers. Layout placement goes through `resolveLayerLayoutFrame` (today: full canvas at 0,0) so a later bounds/offset ticket does not rewrite `resolvePosition`. |
 | 2026-11-07 | PAT-74 hold: the 200k item-sum is an engine 1.2.0 / new-art budget (`assertItemBudget` on generate, validate, and save/upgrade onto 1.2.0+), not a `parseRecipe` schema refinement. Pinned 1.0.0 / 1.1.0 revisions still load, roll, and resize historically valid grids (up to 1000×1000). SVG 1.2.0 joins item markup in a loop so a cap-sized scene does not spread past V8's argument limit. |
+| 2026-11-07 | PAT-115: engine 1.3.0 minor. `schemaVersion` 1 stays; optional `layers[].frame` (`x`, `y`, `width`, `height`, `format` percent\|pixel). Omitted frame takes the 1.2.0 full-canvas path verbatim (existing goldens byte-identical). Explicit `{x:0,y:0,width:100,height:100}` matches omitted. Negative/oversized frames allowed; clipping is the outer canvas viewBox only. No scene `frame` field — item `x`/`y` already record placement. Tessellate (PAT-96) not landed; whichever merges second wires frame into that layout. |

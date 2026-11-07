@@ -88,10 +88,52 @@ const designs = z.strictObject({
 
 export const layerBlend = z.enum(['normal', 'multiply', 'screen']);
 
+const layoutFrame = z
+  .strictObject({
+    x: z.number().finite().default(0),
+    y: z.number().finite().default(0),
+    width: z.number().finite().positive().default(100),
+    height: z.number().finite().positive().default(100),
+    format: z.enum(['percent', 'pixel']).default('percent')
+  })
+  .refine((frame) => frame.format === 'pixel' || (frame.x >= -1000 && frame.x <= 1000), {
+    path: ['x'],
+    message: 'percent frame x must be between -1000 and 1000'
+  })
+  .refine((frame) => frame.format === 'pixel' || (frame.y >= -1000 && frame.y <= 1000), {
+    path: ['y'],
+    message: 'percent frame y must be between -1000 and 1000'
+  })
+  .refine((frame) => frame.format === 'pixel' || frame.width <= 1000, {
+    path: ['width'],
+    message: 'percent frame width must be at most 1000'
+  })
+  .refine((frame) => frame.format === 'pixel' || frame.height <= 1000, {
+    path: ['height'],
+    message: 'percent frame height must be at most 1000'
+  })
+  .refine((frame) => frame.format === 'percent' || (frame.x >= -200_000 && frame.x <= 200_000), {
+    path: ['x'],
+    message: 'pixel frame x must be between -200000 and 200000'
+  })
+  .refine((frame) => frame.format === 'percent' || (frame.y >= -200_000 && frame.y <= 200_000), {
+    path: ['y'],
+    message: 'pixel frame y must be between -200000 and 200000'
+  })
+  .refine((frame) => frame.format === 'percent' || frame.width <= 200_000, {
+    path: ['width'],
+    message: 'pixel frame width must be at most 200000'
+  })
+  .refine((frame) => frame.format === 'percent' || frame.height <= 200_000, {
+    path: ['height'],
+    message: 'pixel frame height must be at most 200000'
+  });
+
 const layer = z.strictObject({
   name: z.string().min(1).optional(),
   opacity: z.number().finite().min(0).max(1).optional(),
   blend: layerBlend.optional(),
+  frame: layoutFrame.optional(),
   designs
 });
 

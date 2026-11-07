@@ -95,8 +95,9 @@ npm run triangle -- export my-piece -r 1                  # recipe JSON exactly 
 | Field | Options | Notes |
 | ----- | ------- | ----- |
 | `canvas` | `width`, `height` (px), `background` (`#rrggbb`) | |
-| `layers` | 1–8, each self-contained (no inheritance) | optional `name`; optional `opacity` (0–1, default 1); optional `blend` (`normal`, `multiply`, `screen`, default `normal`). Paint bottom to top. Streams are `seed:layerN:*` by **index**, so appending a layer never reshuffles earlier ones; reordering layers does. Engine 1.2.0 and later (new art, `validate`, save/upgrade onto those pins) cap the sum of triangles across layers at 200,000. Pinned 1.0.0 / 1.1.0 revisions still load, roll, and resize historically valid grids (up to 1000×1000). |
-| `layout` | `{ style: "random", count }` or `{ style: "grid", rows, columns }` | grid spans the layer's layout frame, which is the full canvas today. A later additive change will let a layer use its own bounds and x/y offset |
+| `layers` | 1–8, each self-contained (no inheritance) | optional `name`; optional `opacity` (0–1, default 1); optional `blend` (`normal`, `multiply`, `screen`, default `normal`); optional `frame` (layout rectangle). Paint bottom to top. Streams are `seed:layerN:*` by **index**, so appending a layer never reshuffles earlier ones; reordering layers does. Engine 1.2.0 and later (new art, `validate`, save/upgrade onto those pins) cap the sum of triangles across layers at 200,000. Pinned 1.0.0 / 1.1.0 revisions still load, roll, and resize historically valid grids (up to 1000×1000). |
+| `frame` | `{ x, y, width, height, format }` | optional. Layout fills this rectangle instead of the canvas. `format` is `percent` (default, of canvas width/height) or `pixel`. Defaults: `x`/`y` 0, `width`/`height` 100. Negative and oversized values are allowed; a frame entirely off-canvas is valid and draws nothing visible. Only the outer canvas clips — there is no per-frame mask. Size and line percent bases still use the canvas. Engine 1.3.0. |
+| `layout` | `{ style: "random", count }` or `{ style: "grid", rows, columns }` | grid outer points lie on the layer's layout-frame edges; random points fill the frame. Omitted `frame` is the full canvas |
 | `size` | `min`, `max`; `format` `percent` (default) or `pixel`; `basis` `canvas-width` (default) or `canvas-height` | side length of the triangle; random between min and max |
 | `palette` | list of `#rrggbb` | repeat a color to weight it |
 | `fill`, `stroke` | `basis`: `none`, `defined` (+`color`), `random`, `palette-selected` (first color), `palette-random`, `palette-loop`, `palette-loop-reverse`; fill also `match-stroke` (+`colors`) | `stroke` defaults to `none`. `match-stroke` fills with the sampled outline when that hex is in `colors`, else `fill="none"` |
@@ -132,6 +133,40 @@ Two-layer example (fill field, then a stroke haze). Streams stay `seed:layer0:*`
         "fill": { "basis": "none" },
         "stroke": { "basis": "palette-random" },
         "line": { "width": 8, "format": "percent", "basis": "size" }
+      }
+    }
+  ]
+}
+```
+
+Two oversized grids shifted apart (the top lattice is the same grid moved right 3% and down 2%; both bleed past the canvas and clip):
+
+```json
+{
+  "schemaVersion": 1,
+  "name": "offset-grids",
+  "canvas": { "width": 1440, "height": 3120, "background": "#101014" },
+  "layers": [
+    {
+      "name": "base",
+      "frame": { "x": -5, "y": -3, "width": 110, "height": 106 },
+      "designs": {
+        "layout": { "style": "grid", "rows": 26, "columns": 12 },
+        "size": { "min": 6, "max": 6 },
+        "palette": ["#f2c14e", "#f78154", "#4d9078"],
+        "fill": { "basis": "palette-loop" }
+      }
+    },
+    {
+      "name": "offset-outline",
+      "frame": { "x": -2, "y": -1, "width": 110, "height": 106 },
+      "designs": {
+        "layout": { "style": "grid", "rows": 26, "columns": 12 },
+        "size": { "min": 6, "max": 6 },
+        "palette": ["#ffffff"],
+        "fill": { "basis": "none" },
+        "stroke": { "basis": "defined", "color": "#ffffff" },
+        "line": { "width": 2, "format": "pixel" }
       }
     }
   ]
