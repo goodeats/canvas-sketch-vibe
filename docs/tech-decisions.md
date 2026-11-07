@@ -205,6 +205,7 @@ One owner (`goodeats`). PAT-99 replaces the PIN page with GitHub OAuth, modeled 
 - CSRF on `POST /auth/github`, `/logout`, `/logout-everywhere`; `express-rate-limit` on auth routes (20 unsuccessful / 15 min / IP).
 - Refuses to start in production without `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `ALLOWED_GITHUB_USER_ID`, and `SESSION_SECRET`. Locally the gate stays off until all GitHub vars are set.
 - `/healthz` public; `/mcp` still Bearer (`MCP_BEARER_TOKEN`). PAT-82 reuses this identity for MCP OAuth.
+- Public URLs are `https://traingles.com` (production) and `https://staging.traingles.com` (staging) — intentional spelling. Each GitHub OAuth app registers that environment's homepage and one callback, `https://<custom domain>/auth/github/callback`. GitHub allows up to 10 callback URLs; extra slots stay empty. Sign in at the custom domain; the server sends `redirect_uri` from the request Host.
 
 ### T-24 Dependabot automerge into dev (85%)
 Merging a green Dependabot PR by hand adds no information: the owner reads a changelog the tests already exercised. The risky part is a breaking bump, not a click. `.github/workflows/dependabot-automerge.yml` runs after `CI` completes (`workflow_run`, default-branch context, never checks out PR code) and calls `scripts/dependabot-automerge.sh`, which squash-merges only when all of these hold:
@@ -246,4 +247,5 @@ Why this is safe: blast radius is staging. `main` (production) only moves throug
 | 2026-10-26 | owner + agent | T-23 revised: the Basic auth dialog is replaced by a full-page PIN login (`cookie-session` 2.1, `express-rate-limit` 8.7); `basic-auth` removed. |
 | 2026-11-07 | agent | T-11 + T-23: hosted Streamable HTTP MCP at `POST /mcp` (PAT-80). Static Bearer; browser gate does not apply to `/mcp`. |
 | 2026-11-07 | owner + agent | T-23 revised (PAT-99): PIN page replaced by GitHub OAuth restricted to `ALLOWED_GITHUB_USER_ID`. Epic-style auth tables in `art.sqlite`. |
+| 2026-11-07 | owner + agent | T-23: public host is `traingles.com` (intentional spelling). OAuth apps register only the custom-domain homepage and callback. GitHub allows up to 10 callbacks; we register one. |
 | 2026-11-07 | agent | T-11: stream MCP responses, exact origin match, auth before parse, `handler.close()` on shutdown (#57 spec review). |

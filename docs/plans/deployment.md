@@ -14,7 +14,8 @@ Merges to `dev` deploy **staging**; release PRs `dev` → `main` deploy **produc
 | --- | --- | --- |
 | Fly app | `canvas-sketch-vibe-staging` | `canvas-sketch-vibe` |
 | Deploys on | push to `dev` (every merged PR) | push to `main` (release PR from `dev`) |
-| URL | https://canvas-sketch-vibe-staging.fly.dev | https://canvas-sketch-vibe.fly.dev |
+| Public URL | https://staging.traingles.com | https://traingles.com |
+| Fly hostname | https://canvas-sketch-vibe-staging.fly.dev | https://canvas-sketch-vibe.fly.dev |
 | Data | own volume + own Tigris bucket | own volume + own Tigris bucket |
 
 `.github/workflows/deploy.yml` follows Epic Stack's workflow:
@@ -82,7 +83,7 @@ These are the same steps as [Epic Stack's deployment guide](https://github.com/e
    fly tokens create org --name github-deploy --expiry 8760h | tr -d '\n' | pbcopy   # macOS; or pipe to: gh secret set FLY_API_TOKEN
    ```
    Then go to *Settings → Secrets and variables → Actions → New repository secret*, name it `FLY_API_TOKEN`, and paste. It covers both apps, as in Epic Stack. Repository secrets are free on private repos; environment secrets are not. `invalid header field value for "Authorization"` in the deploy log means the pasted token was broken across lines.
-7. **First deploy.** Merge any PR into `dev`, or run *Actions → Deploy → Run workflow* on `dev`. Then open https://canvas-sketch-vibe-staging.fly.dev.
+7. **First deploy.** Merge any PR into `dev`, or run *Actions → Deploy → Run workflow* on `dev`. Then open https://staging.traingles.com.
 
 Until steps 5–6 are done, the deploy job fails. Without `FLY_API_TOKEN` it can't deploy. Without `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `ALLOWED_GITHUB_USER_ID`, and `SESSION_SECRET`, the deploy job stops before touching the running machine. The server would refuse to start without them anyway, by design.
 
@@ -94,7 +95,7 @@ To let future agents run `fly` without the login link, add a Fly token as `FLY_A
 
 ## Day to day
 
-- **Use it:** open the staging or production URL and click **Sign in with GitHub**. Only the allowlisted GitHub user (`goodeats`) can get a session. The session lasts 30 days per browser. To sign out, send `POST /logout` (this browser) or `POST /logout-everywhere` (every browser), with the CSRF token from `/login`.
+- **Use it:** open https://staging.traingles.com or https://traingles.com and click **Sign in with GitHub**. Only the allowlisted GitHub user (`goodeats`) can get a session. The session lasts 30 days per browser. To sign out, send `POST /logout` (this browser) or `POST /logout-everywhere` (every browser), with the CSRF token from `/login`. The public hostnames are spelled **traingles.com** (intentional).
 - **Engine CLI on the hosted store:** run `fly ssh console --app canvas-sketch-vibe -C "sh -c 'cd /app && npm run triangle -- rolls --starred'"`. Wake the machine first by opening the URL; it auto-stops when idle.
 - **Remote MCP:** point a Streamable HTTP client at `https://<app>.fly.dev/mcp` with `Authorization: Bearer <MCP_BEARER_TOKEN>`. Same tools as local stdio, against `/data/art.sqlite`. See [`../recipes.md`](../recipes.md). Hosted `/lab` is the next slice.
 - **Logs:** `fly logs --app <app>`. **Status:** `fly status --app <app>`.
@@ -130,22 +131,18 @@ Locally, leave the GitHub env vars unset and the editor stays open. Production (
 
 ### Create the GitHub OAuth apps (you, once per environment)
 
-GitHub OAuth apps have one authorization callback URL each, so make **two** apps: staging and production. Do this while signed in as `goodeats`.
+Make **two** OAuth apps (staging and production) while signed in as `goodeats`. GitHub OAuth apps allow [up to 10 callback URLs](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app); we register **one** per app — that environment's custom domain. Sign in at the custom domain; the server sends GitHub `redirect_uri` from the request `Host`.
 
 1. Open [GitHub → Settings → Developer settings → OAuth Apps](https://github.com/settings/developers) → **New OAuth App**.
-2. Fill in:
+2. Fill in (the public host is **traingles.com**, intentional spelling):
 
    | | Staging | Production |
    | --- | --- | --- |
    | Application name | Canvas Sketch Vibe (staging) | Canvas Sketch Vibe |
-   | Homepage URL | https://staging.triangles.com | https://triangles.com |
-   | Authorization callback URL | `https://staging.triangles.com/auth/github/callback` | `https://triangles.com/auth/github/callback` |
+   | Homepage URL | https://staging.traingles.com | https://traingles.com |
+   | Authorization callback URL | `https://staging.traingles.com/auth/github/callback` | `https://traingles.com/auth/github/callback` |
 
-   If the form lets you add more callback URLs (one per line), also add:
-   - Staging: `https://canvas-sketch-vibe-staging.fly.dev/auth/github/callback`
-   - Production: `https://canvas-sketch-vibe.fly.dev/auth/github/callback`
-
-   If it only accepts one URL, register the hostname you will actually open in the browser. The server sends GitHub `redirect_uri` from the request `Host`, so it must match exactly.
+   Leave extra callback slots empty. Do not enable wildcard matching on the callback URL.
 3. Register the app, copy **Client ID**, then **Generate a new client secret** and copy it. You cannot see the secret again.
 4. Repeat for the other environment.
 5. Look up your numeric GitHub user id (immutable; do not use the `goodeats` login string):
@@ -183,5 +180,5 @@ Agents checking pages: `/healthz` stays public. Browser APIs need a real GitHub 
 | 2026-10-18 | Owner stays on GitHub Free. GitHub environments were dropped for one repo-level `FLY_API_TOKEN` (Epic Stack's setup). Production deploys now check that `main`'s commit came from `dev`. Setup steps renumbered to match Epic Stack. Secrets are set by the owner in the Fly and GitHub UIs, never through chat. |
 | 2026-10-26 | The owner found the Basic auth browser dialog too crude. It was replaced by a full-page PIN login (`ACCESS_PIN`, 4 to 8 digits) with a 30-day signed cookie and per-client and global lockouts. `SESSION_SECRET` is now required. The deploy checks both secrets exist before replacing the machine. `basic-auth` was removed. |
 | 2026-11-07 | Hosted triangle MCP over Streamable HTTP at `POST /mcp` (PAT-80 / #49): SDK v2 `createMcpHandler` wrapping `createServer`, stateless, Bearer `MCP_BEARER_TOKEN`, Origin allowlist. Mounted after `/healthz` and before the browser gate. Unset token fails closed (503) without crashing the app. Full OAuth deferred to PAT-82. |
-| 2026-11-07 | PAT-99: PIN gate replaced by GitHub OAuth restricted to `ALLOWED_GITHUB_USER_ID`. Epic-style `users` / `connections` / `sessions` tables in `art.sqlite`. `/healthz` public; `/mcp` still Bearer. |
+| 2026-11-07 | PAT-99: PIN gate replaced by GitHub OAuth restricted to `ALLOWED_GITHUB_USER_ID`. Epic-style `users` / `connections` / `sessions` tables in `art.sqlite`. `/healthz` public; `/mcp` still Bearer. Public hostnames are `traingles.com` / `staging.traingles.com` (intentional spelling). Each OAuth app gets that environment's homepage and a single custom-domain callback. GitHub allows up to 10 callbacks; we register one. |
 | 2026-11-07 | Spec review of #57: stream the SDK body with backpressure and AbortSignal on disconnect; compare canonical origins (scheme+host+port); auth and origin before body parse so unauthenticated junk is 401 and the SDK owns JSON-RPC parse errors; tighter Bearer regex; `handler.close()` on SIGINT/SIGTERM. |

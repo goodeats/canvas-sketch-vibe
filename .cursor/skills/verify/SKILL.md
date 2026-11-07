@@ -66,6 +66,7 @@ Record new checks in the table below.
 | Kebab-case filenames in `src/`, `shared/`, `server/`, `packages/` | `check:structure` |
 | `shared/`, `server/`, `packages/` stay headless (no `three`/React/client aliases) | `check:structure` |
 | Tests use Vitest, never `node:test` (one runner repo-wide) | `check:structure` |
+| Hosted public host is `traingles.com` (intentional spelling; never the `triangles`+`.com` misspelling) | `check:structure` |
 | Formatting and lint rules (Biome, `biome.json`) | `lint` |
 | Guide images match the engine version; recipes parse; article shows every image | `packages/triangle-core/test/guides.test.ts` |
 | Glossary defines every recipe design, basis/enum value, CLI command, and MCP tool | `packages/triangle-core/test/glossary.test.ts` |

@@ -95,6 +95,45 @@ for (const top of namedRoots) {
   }
 }
 
+// Hosted public host is traingles.com (intentional spelling). Agents kept writing the misspelling.
+const wrongPublicHost = ['triangles', 'com'].join('.');
+const skipWrongHost = new Set(['node_modules', 'dist', 'reference', '.git']);
+const textForHostCheck = /\.(md|example|yml|yaml|ts|tsx|mjs|js|json)$/;
+
+function walkText(dir) {
+  if (!existsSync(dir)) return [];
+  const out = [];
+  for (const entry of readdirSync(dir)) {
+    if (skipWrongHost.has(entry) || entry.startsWith('.')) continue;
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) out.push(...walkText(full));
+    else if (textForHostCheck.test(entry) && entry !== 'package-lock.json') out.push(full);
+  }
+  return out;
+}
+
+for (const file of [
+  ...walkText(join(root, 'docs')),
+  ...walkText(join(root, '.github')),
+  ...walkText(join(root, '.cursor/skills')),
+  ...walkText(join(root, 'server')),
+  ...walkText(join(root, 'e2e')),
+  ...walkText(join(root, 'scripts')),
+  join(root, '.env.example'),
+  join(root, 'README.md'),
+  join(root, 'AGENTS.md')
+]) {
+  if (!existsSync(file)) continue;
+  const rel = relative(root, file);
+  if (readFileSync(file, 'utf8').includes(wrongPublicHost)) {
+    failures.push({
+      rule: 'hosted public host is traingles.com (intentional spelling)',
+      path: rel,
+      fix: `use https://traingles.com and https://staging.traingles.com; never ${wrongPublicHost}`
+    });
+  }
+}
+
 if (failures.length > 0) {
   console.error(`check-structure: ${failures.length} problem(s)\n`);
   for (const { rule, path, fix } of failures) {
