@@ -198,6 +198,19 @@ describe('triangle MCP server over stdio', () => {
     expect(png?.data).toBe(expected.toString('base64'));
   });
 
+  it('rolls a stored 1.0.0 revision by name on this engine', async () => {
+    const { call, dbPath } = await connect('modern');
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const recipe = presets.find((p) => p.name === 'grid-minimal')?.recipe;
+    expect((await call('save_recipe', { recipe, name: 'grid-minimal' })).isError).toBeFalsy();
+    const sqlite = openRollsDb(dbPath);
+    sqlite.prepare(`UPDATE recipe_revisions SET engine_version = '1.0.0'`).run();
+    sqlite.close();
+    const rolled = await call('roll', { name: 'grid-minimal', seed: 'golden', width: 200 });
+    expect(rolled.isError).toBeFalsy();
+    expect(structured<{ rolls: Roll[] }>(rolled).rolls[0]).toMatchObject({ engineVersion: '1.0.0' });
+  });
+
   it('get_roll_image resizes a 1.0.0-pinned roll from the frozen golden scene and rejects missing engines with isError', async () => {
     const { call, dbPath } = await connect('modern');
     const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));

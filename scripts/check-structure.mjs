@@ -171,14 +171,29 @@ if (existsSync(journalPath)) {
 const frozenEngine = join(root, 'packages', 'triangle-core', 'src', 'engines');
 if (existsSync(frozenEngine)) {
   const liveImports = ['../random.js', '../render/render-svg.js', '../render/render-png.js'];
-  for (const file of readdirSync(frozenEngine).filter((name) => /^v\d+-\d+-\d+\.ts$/.test(name))) {
+  const engineFiles = readdirSync(frozenEngine);
+  const frozen = engineFiles.filter((name) => /^(v|rng-v|svg-v)\d+-\d+-\d+\.ts$/.test(name));
+  for (const file of frozen) {
     const source = readFileSync(join(frozenEngine, file), 'utf8');
     for (const spec of liveImports) {
       if (source.includes(spec)) {
         failures.push({
-          rule: 'frozen engines must not import live RNG or renderers',
+          rule: 'frozen engines, RNG, and SVG files must not import live random/render modules',
           path: relative(root, join(frozenEngine, file)),
-          fix: 'import src/engines/rng-vX-Y-Z.ts and svg-vX-Y-Z.ts frozen with that SemVer'
+          fix: 'keep stream construction in rng-vX-Y-Z.ts and SVG in svg-vX-Y-Z.ts; do not import src/random.ts or src/render/'
+        });
+      }
+    }
+  }
+  for (const file of engineFiles.filter((name) => /^v\d+-\d+-\d+\.ts$/.test(name))) {
+    const version = file.replace(/\.ts$/, '');
+    for (const prefix of ['rng-', 'svg-']) {
+      const companion = `${prefix}${version}.ts`;
+      if (!engineFiles.includes(companion)) {
+        failures.push({
+          rule: 'each frozen engine must ship matching rng-vX-Y-Z.ts and svg-vX-Y-Z.ts files',
+          path: relative(root, join(frozenEngine, file)),
+          fix: `add src/engines/${companion} (copy, do not re-export live random/render)`
         });
       }
     }

@@ -62,7 +62,7 @@ The engine was built alongside the editor as a spike. The editor still works but
 | **starred** | A roll you marked as a keeper. Your "grid" is the starred rolls. | `rolls.starred`; `star` / `star_roll` |
 | **export** | Write a stored recipe as JSON (`export`) or a roll as PNG at any width (`export-roll`, `get_roll_image`). Resize uses the roll's pinned engine. | CLI / MCP |
 | **pinned engine** | Exact engine SemVer stored on a revision and on each roll. Not present in portable recipe JSON. Re-render dispatches to that retained implementation; a missing version errors. | `engine_version`; `generate(recipe, seed, engineVersion)` |
-| **unresolved pin** | Backfill sentinel when a pre-pinning revision has no unanimous roll/JSON evidence (or conflicting evidence). Generate/roll errors until an explicit upgrade. | `unresolved`; `UnresolvedEnginePinError` |
+| **unresolved pin** | Backfill sentinel when a pre-pinning revision cannot be pinned: 1.1.0 rolls on a non-`match-stroke` recipe, mixed or unavailable roll engines, or `match-stroke` with non-1.1.0 rolls. Generate/roll errors until an explicit upgrade. | `unresolved`; `UnresolvedEnginePinError` |
 | **upgrade** | Opt-in copy of a revision or roll onto a new pin. Originals stay unchanged. | `upgrade`, `upgrade-roll`; `upgrade_recipe`, `upgrade_roll` |
 
 ## Versions: six different things

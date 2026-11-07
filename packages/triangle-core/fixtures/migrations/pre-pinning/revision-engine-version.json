@@ -1,5 +1,5 @@
 {
-  "description": "Recipe revisions as they existed after 0001_auth-tables, before recipe_revisions.engine_version. Rolls already recorded engineVersion. Used to prove 0002_revision-engine-version backfill.",
+  "description": "Recipe revisions as they existed after 0001_auth-tables, before recipe_revisions.engine_version. Rolls already recorded engineVersion. Used to prove 0002_revision-engine-version backfill. #70 is not deployed; #71 supersedes it. A row with no match-stroke and only 1.0.0 rolls (or no rolls) is 1.0.0. 1.1.0 rolls on a non-match-stroke revision, or rolls of an unavailable engine, stay unresolved.",
   "revisions": [
     {
       "id": "rev-1.0.0-rolled",
@@ -24,13 +24,13 @@
       "rolls": [{ "id": "roll-1.0.0-a", "engineVersion": "1.0.0", "seed": "a" }]
     },
     {
-      "id": "rev-1.1.0-rolled",
-      "recipeId": "recipe-1.1.0-rolled",
-      "name": "pre-pin-1.1.0-rolled",
-      "expect": "1.1.0",
+      "id": "rev-cross-release-1.1.0-rolls",
+      "recipeId": "recipe-cross-release-1.1.0-rolls",
+      "name": "pre-pin-cross-release-1.1.0-rolls",
+      "expect": "unresolved",
       "recipe": {
         "schemaVersion": 1,
-        "name": "pre-pin-1.1.0-rolled",
+        "name": "pre-pin-cross-release-1.1.0-rolls",
         "canvas": { "width": 100, "height": 100, "background": "#1b2a4a" },
         "layers": [
           {
@@ -75,7 +75,7 @@
       "id": "rev-uncertain-unrolled",
       "recipeId": "recipe-uncertain-unrolled",
       "name": "pre-pin-uncertain-unrolled",
-      "expect": "unresolved",
+      "expect": "1.0.0",
       "recipe": {
         "schemaVersion": 1,
         "name": "pre-pin-uncertain-unrolled",
@@ -140,6 +140,54 @@
         ]
       },
       "rolls": [{ "id": "roll-conflict-1.0.0", "engineVersion": "1.0.0", "seed": "odd" }]
+    },
+    {
+      "id": "rev-match-stroke-1.1.0-rolls",
+      "recipeId": "recipe-match-stroke-1.1.0-rolls",
+      "name": "pre-pin-match-stroke-1.1.0-rolls",
+      "expect": "1.1.0",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "pre-pin-match-stroke-1.1.0-rolls",
+        "canvas": { "width": 100, "height": 100, "background": "#0b0b12" },
+        "layers": [
+          {
+            "designs": {
+              "layout": { "style": "grid", "rows": 2, "columns": 2 },
+              "size": { "min": 10, "max": 10, "format": "pixel" },
+              "palette": ["#00ffff", "#ffffff"],
+              "fill": { "basis": "match-stroke", "colors": ["#00ffff"] },
+              "stroke": { "basis": "palette-random" }
+            }
+          }
+        ]
+      },
+      "rolls": [{ "id": "roll-match-stroke-1.1.0", "engineVersion": "1.1.0", "seed": "a" }]
+    },
+    {
+      "id": "rev-unavailable-rolls",
+      "recipeId": "recipe-unavailable-rolls",
+      "name": "pre-pin-unavailable-rolls",
+      "expect": "unresolved",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "pre-pin-unavailable-rolls",
+        "canvas": { "width": 100, "height": 100, "background": "#1b2a4a" },
+        "layers": [
+          {
+            "designs": {
+              "layout": { "style": "grid", "rows": 2, "columns": 2 },
+              "size": { "min": 10, "max": 10, "format": "pixel" },
+              "palette": ["#ffd166"],
+              "fill": { "basis": "defined", "color": "#ffd166" }
+            }
+          }
+        ]
+      },
+      "rolls": [
+        { "id": "roll-unavailable-a", "engineVersion": "0.9.0", "seed": "a" },
+        { "id": "roll-unavailable-b", "engineVersion": "0.9.0", "seed": "b" }
+      ]
     }
   ]
 }

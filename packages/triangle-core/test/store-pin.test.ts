@@ -1,5 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { generate, MissingEngineError, parseRecipe, UnresolvedEnginePinError } from '../src/index.js';
 import { renderPng } from '../src/render/render-png.js';
@@ -63,6 +65,51 @@ describe('library engine pins', () => {
     expect(store.getRevision('green-field').revision).toBe(upgraded.revision.revision);
     expect(store.getRollPng(source.id).png.equals(png)).toBe(true);
     store.close();
+  });
+
+  it('rolls back the new revision when the upgraded roll insert fails', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'triangle-upgrade-tx-'));
+    const dbPath = join(dir, 'art.sqlite');
+    const store = openStore(dbPath);
+    const saved = store.saveRecipe(greenField, { engineVersion: '1.0.0' });
+    const scene = generate(saved.revision.recipe, 'golden', '1.0.0');
+    const png = renderPng(renderSvg(scene));
+    const source = store.addRoll({
+      revisionId: saved.revision.revisionId,
+      seed: 'golden',
+      engineVersion: '1.0.0',
+      itemCount: scene.items.length,
+      png,
+      pngWidth: saved.revision.recipe.canvas.width
+    });
+    const updatedAt = store.listRecipes()[0]?.updatedAt;
+    store.close();
+
+    const sqlite = new Database(dbPath);
+    sqlite.exec(`
+      CREATE TRIGGER fail_roll_insert BEFORE INSERT ON rolls
+      BEGIN
+        SELECT RAISE(ABORT, 'injected roll-insert failure');
+      END;
+    `);
+    sqlite.close();
+
+    const reopened = openStore(dbPath);
+    expect(() =>
+      reopened.upgradeRoll({
+        rollId: source.id,
+        engineVersion: '1.1.0',
+        itemCount: scene.items.length,
+        png,
+        pngWidth: saved.revision.recipe.canvas.width
+      })
+    ).toThrow(/injected roll-insert failure/);
+    expect(reopened.getRevision('green-field').revision).toBe(1);
+    expect(reopened.getRevision('green-field').engineVersion).toBe('1.0.0');
+    expect(reopened.listRolls()).toHaveLength(1);
+    expect(reopened.listRolls()[0]?.id).toBe(source.id);
+    expect(reopened.listRecipes()[0]?.updatedAt).toBe(updatedAt);
+    reopened.close();
   });
 
   it('errors when generating an unresolved historical pin', () => {
