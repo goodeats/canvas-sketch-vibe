@@ -106,6 +106,7 @@ When making non-trivial changes, ask: **what else should move with this?**
 | Image upload / assets / compression | `.cursor/skills/image-upload/SKILL.md` |
 | Inspector / design controls from pppaaattt | `.cursor/skills/port-pppaaattt-design-controls/SKILL.md` |
 | Architecture shift | [architecture.md](architecture.md), README stack section |
+| Hosted Sentry / exception capture | [`docs/ops-sentry.md`](../../../docs/ops-sentry.md) |
 | Repeated agent mistakes | Relevant `.cursor/skills/*/SKILL.md` |
 
 Propose doc/skill updates in the same PR or session — do not leave silent drift.

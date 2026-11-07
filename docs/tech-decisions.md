@@ -60,6 +60,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-24 | Dependency updates | Dependabot PRs into `dev` merge themselves when CI is green and no package takes a breaking bump (`dependabot-automerge.yml`); `main` stays a human release | 85% | A merged update breaks staging twice, or the repo gets Pro (switch to native auto-merge + rulesets) |
 | T-25 | Web framework | React Router v7 framework mode, explicit `app/routes.ts`, hosted by the existing Express server | 88% | RR v8 stable, or the UI is rewritten around `/lab` |
 | T-26 | UI routes | Pathless `_app`/`_auth` layouts; page loaders/actions call Express services via `getLoadContext`; real HTTP 404s | 86% | PAT-108 resource routes, PAT-109 auth modules, or `/lab` replaces `/` |
+| T-27 | Sentry SDK | `@sentry/node` + `@sentry/react` v11, errors only, DSN from `SENTRY_DSN` at runtime, no-op when unset | 88% | source maps; `@sentry/react-router` if loader/action tracing is wanted |
 
 ---
 
@@ -235,6 +236,18 @@ Why this is safe: blast radius is staging. `main` (production) only moves throug
 - **Alternatives:** `dependabot/fetch-metadata` + label (third-party action, no `update-type` for security or transitive bumps, and a label step that shows as a skipped check on every human PR); a PAT merge (long-lived credential, and it would also start Deploy by itself, which we don't need); leaving it manual (the status quo, one click per PR).
 - **Hesitation:** `verify` has no browser E2E or stories, so a runtime-only UI regression from a minor bump can reach staging. Adding `test:e2e` to CI would close that; not done here.
 
+### T-27 Sentry SDK: errors only, runtime DSN (88%)
+PAT-104. Exception capture for the hosted Express server and the React Router UI. Checked 2026-11-07 against Sentry JS SDK v11 (Express `expressIntegration`, no `setupExpressErrorHandler`; tracing off unless `tracesSampleRate` is set). PAT-106's framework mode is in: client init is `app/entry.client.tsx` (`hydrateRoot`), SSR errors go through `app/entry.server.tsx` `handleError`.
+
+- One Fly secret `SENTRY_DSN` per app (projects `canvas-sketch-vibe-staging` / `canvas-sketch-vibe` in org `patn-dev`). The SDK reads `process.env.SENTRY_DSN` and does not init when it is empty, so local/CI stay quiet.
+- Environment from `SENTRY_ENVIRONMENT` or `FLY_APP_NAME` (`*-staging` → `staging`, otherwise on Fly → `production`). Release is `COMMIT_SHA`. `NODE_ENV=production` is true on both Fly apps, so it must not be the environment tag.
+- Browser DSN is served at runtime from `GET /sentry-config` (DSN is a public key). Vite build-time `VITE_*` would bake the wrong DSN into the shared Docker image.
+- Vite combined-server skips `/sentry-config` and `/debug-sentry` (with `/healthz`, `/mcp`, OAuth, `/api`) so middleware does not swallow Express routes.
+- Errors only: `tracesSampleRate: 0`, no Replay, no `mcpServerIntegration` content. `beforeSend` + `dataCollection` strip cookies, `Authorization`, OAuth `code`/`state`, `ACCESS_PIN`, and similar secrets.
+- Staging probe: `GET /debug-sentry` with `SENTRY_PROBE_TOKEN`, off in production. Ops: [`ops-sentry.md`](ops-sentry.md).
+- **Alternatives:** Vite `VITE_SENTRY_DSN` at build (wrong for one image / two DSNs); `@sentry/react-router` (official RR framework SDK; extra tracing we do not want yet); default SDK tracing + Replay (noise and PII for a one-user app).
+- **Hesitation:** source maps are not uploaded yet (`SENTRY_AUTH_TOKEN`). Staging events will point at minified client frames until that slice. Server frames are TypeScript via `tsx` and are readable enough.
+
 ---
 
 ## Watchlist
@@ -268,3 +281,4 @@ Why this is safe: blast radius is staging. `main` (production) only moves throug
 | 2026-11-07 | agent | T-11: stream MCP responses, exact origin match, auth before parse, `handler.close()` on shutdown (#57 spec review). |
 | 2026-11-07 | owner + agent | T-25 (PAT-106): React Router v7 framework mode, explicit `app/routes.ts`, Express host. |
 | 2026-11-07 | agent | T-26 (PAT-107): UI pages as route modules with loaders/actions, pathless `_app`/`_auth`, real HTTP 404s. `ClientOnly` removed. |
+| 2026-11-07 | agent | T-27: Sentry SDK errors-only (`@sentry/node` + `@sentry/react`), runtime `/sentry-config`, staging `/debug-sentry`. Client init in `app/entry.client.tsx` after PAT-106. |

@@ -90,6 +90,7 @@ Never say just "version". Full rules: `versioning` skill.
 | Term | Means |
 | ---- | ----- |
 | **verify** | `npm run verify`: structure check, lint, typecheck, and all test suites. Required before work is done. |
+| **SENTRY_DSN** | Fly secret. Hosted Sentry project DSN. Unset locally and in CI so the SDK no-ops. Ops: [`ops-sentry.md`](ops-sentry.md). |
 | **fixture** | A recipe kept forever per `schemaVersion` (`fixtures/recipes/v{n}/`) to prove old recipes still load. Never edited or deleted. |
 | **golden** | A committed SVG of a fixture rolled with seed `golden` (`test/__goldens__/`). A changed golden is a bug or an engine major bump. |
 

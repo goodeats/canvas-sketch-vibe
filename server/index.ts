@@ -1,9 +1,11 @@
+import './instrument.js';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { config as loadEnv } from 'dotenv';
 import express, { type RequestHandler } from 'express';
 import type { ServerBuild } from 'react-router';
 import { createApp } from './app.js';
+import { skipExpressPaths } from './express-owned.js';
 import { imageGenerationService } from './services/image-generation-service.js';
 import { sketchService } from './services/sketch-service.js';
 
@@ -15,19 +17,6 @@ const port = Number(process.env.PORT ?? (isDevelopment ? 5173 : 3001));
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const clientDir = path.join(projectRoot, 'build', 'client');
 const serverBuildPath = path.join(projectRoot, 'build', 'server', 'index.js');
-
-const expressOwned =
-  /^\/(?:api|login|logout|logout-everywhere|auth|healthz|mcp)(?:\/|$)|^\/sketches\/assets(?:\/|$)/;
-
-function skipExpressPaths(handler: RequestHandler): RequestHandler {
-  return (request, response, next) => {
-    if (expressOwned.test(request.path)) {
-      next();
-      return;
-    }
-    handler(request, response, next);
-  };
-}
 
 function getLoadContext() {
   return { sketchService, imageGenerationService };
