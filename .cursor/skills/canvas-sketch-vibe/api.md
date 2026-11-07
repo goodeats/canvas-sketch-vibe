@@ -88,7 +88,8 @@ Off locally unless GitHub env vars are set. Production requires them (`docs/plan
 | Method | Path | Body | Response |
 |--------|------|------|----------|
 | GET | `/login` | — | HTML login page (`csrf` + **Sign in with GitHub**) |
-| POST | `/auth/github` | `csrf`, `next` | 303 to GitHub authorize (PKCE + `state`) |
+| GET | `/auth/github` | — | 303 `/login`. If GitHub sent `code`/`state` here, 303 `/auth/github/callback?…` |
+| POST | `/auth/github` | `csrf`, `next` | 200 HTML + `Refresh` to GitHub authorize (PKCE + `state`; cookie set on this 200). 403 + JSON `auth-gate` log on CSRF/Origin failure |
 | GET | `/auth/github/callback` | `code`, `state` | 303 to `next`, or 403 if the GitHub user id is not allowlisted |
 | POST | `/logout` | `csrf` | 303 `/login`; deletes this session |
 | POST | `/logout-everywhere` | `csrf` | 303 `/login`; deletes every session for the owner |

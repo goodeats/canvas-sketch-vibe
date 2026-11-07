@@ -70,10 +70,13 @@ export function requestOrigin(request: Request): string {
 }
 
 export function sameOriginPost(request: Request): boolean {
-  const origin = request.get('origin');
-  if (!origin) return true;
+  const header = request.get('origin');
+  // Missing Origin, or the opaque origin `null`, still requires the CSRF token.
+  // `new URL('null')` throws, so the previous check rejected real browsers that send Origin: null.
+  if (!header || header === 'null') return true;
   try {
-    return new URL(origin).host === request.get('host');
+    const origin = new URL(header);
+    return origin.protocol === `${request.protocol}:` && origin.hostname === request.hostname;
   } catch {
     return false;
   }
