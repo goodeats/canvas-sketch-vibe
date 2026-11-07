@@ -21,7 +21,6 @@ sketches/my
 sketches/assets/*
 !sketches/assets/example-*
 
-# Large reference material the server doesn't read
-reference
+# Large docs assets the server doesn't read
 docs/plans/assets
 docs/guides/**/images

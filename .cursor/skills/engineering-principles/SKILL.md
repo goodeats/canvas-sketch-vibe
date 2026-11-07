@@ -51,7 +51,7 @@ The user may steer with these names ("apply prove it works"). Each name points a
 
 | Principle | In this repo |
 | --------- | ------------ |
-| **Guard the context window** | Load only the skills a task needs (routing in `AGENTS.md`). Send bulk reading (especially `reference/`) to subagents; keep summaries with file paths in the main thread. |
+| **Guard the context window** | Load only the skills a task needs (routing in `AGENTS.md`). Send bulk reading to subagents; keep summaries with file paths in the main thread. |
 | **Never block on the human** | Proceed on reasonable assumptions, show the result, and let the user course-correct. Confirm only irreversible actions (deleting stored data, force-pushing). |
 | **Encode lessons in structure** | A repeated mistake becomes a type, a `check:structure` rule, or a test before it becomes more prose. See `verify`. |
 

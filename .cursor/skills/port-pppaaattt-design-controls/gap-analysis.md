@@ -1,8 +1,10 @@
 # pppaaattt → canvas-sketch-vibe gap analysis
 
-## Reference file map
+## Original file map
 
-| Concern | Reference path |
+Paths are in [goodeats/epic-pppaaattt](https://github.com/goodeats/epic-pppaaattt) (the vendored `reference/` copy was removed; PAT-98). Ideas that never shipped here: [`docs/reference-inspiration.md`](../../../docs/reference-inspiration.md).
+
+| Concern | Upstream path |
 |---------|----------------|
 | Panel shell | `app/components/templates/panel/dashboard-entity-panel.tsx` |
 | Fill UI | `app/components/templates/panel/dashboard-entity-panel.values.design.fill.tsx` |
@@ -72,3 +74,7 @@ From `app/schema/fill.ts`:
 10. **Template / custom path editor** — see `docs/plans/custom-shape-path-roadmap.md`
 
 Each item should follow: schema → resolver in `triangle-generation.ts` → panel UI → test → docs.
+
+## Remaining inspiration (PAT-98 audit)
+
+Upstream never had custom path templates (style enum is `triangle` only) or named palette presets (each hex is a design row). Watermark is a version overlay, not a design type. Linked-list semantics (`selected` vs `visible`, empty layer palettes do not wipe version palettes) are the deferred CRUD gap — see [`docs/reference-inspiration.md`](../../../docs/reference-inspiration.md). Do not re-vendor the tree.

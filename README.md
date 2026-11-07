@@ -2,7 +2,7 @@
 
 This repo is a local React + TypeScript sketch manager for Three.js experiments.
 
-Sketches are stored as real JSON files in `sketches/`, and the UI lets you create, browse, duplicate, rename, edit, and delete them while previewing the result live. The original upstream `canvas-sketch` clone is still available in `reference/canvas-sketch/` for examples and documentation.
+Sketches are stored as real JSON files in `sketches/`, and the UI lets you create, browse, duplicate, rename, edit, and delete them while previewing the result live. Print/export inspiration from [mattdesl/canvas-sketch](https://github.com/mattdesl/canvas-sketch) is summarized in [`docs/reference-inspiration.md`](docs/reference-inspiration.md).
 
 ## Make art (headless recipe engine)
 
@@ -50,8 +50,6 @@ npm run dev
 ├── src
 │   ├── routes
 │   └── features
-└── reference
-    └── canvas-sketch
 ```
 
 ## UI CRUD
@@ -106,4 +104,3 @@ npm run typecheck
 - Built-in types now include `triangleField`, `layeredTriangleField`, `burstTriangleField`, and `bandsTriangleField`.
 - The editor supports both form mode and script mode.
 - Script mode can return merged params or explicit `triangles` arrays for custom layouts.
-- `reference/canvas-sketch/` keeps the upstream examples and docs nearby for inspiration.
