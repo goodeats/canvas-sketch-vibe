@@ -42,7 +42,8 @@ const css = `
   .mark { width: 2.75rem; height: 2.75rem; margin: 0 auto 1rem; }
   h1 { margin: 0; font-size: 1.125rem; font-weight: 600; letter-spacing: -0.01em; }
   p { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.875rem; }
-  form { margin-top: 1.5rem; }
+  form { margin-top: 1.5rem; position: relative; }
+  .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
   .message { min-height: 1.25rem; margin-top: 1rem; font-size: 0.8125rem; color: var(--muted); }
   .message.error { color: var(--danger); }
   button, .btn {
@@ -82,14 +83,15 @@ ${body}
 </html>`;
 }
 
+export const HONEYPOT_FIELD = 'website';
+
 export function renderLoginPage(options: {
   appName: string;
   next: string;
-  csrf: string;
   message?: string;
   locked?: boolean;
 }): string {
-  const { appName, next, csrf, message, locked = false } = options;
+  const { appName, next, message, locked = false } = options;
   return shell(
     `Sign in · ${appName}`,
     `<main>
@@ -98,7 +100,9 @@ export function renderLoginPage(options: {
   <p>Owner sign-in only. Use the GitHub account that owns this app.</p>
   <form method="post" action="/auth/github">
     <input type="hidden" name="next" value="${escapeHtml(next)}">
-    <input type="hidden" name="csrf" value="${escapeHtml(csrf)}">
+    <div class="hp" aria-hidden="true">
+      <label>Company website<input type="text" name="${HONEYPOT_FIELD}" tabindex="-1" autocomplete="off"></label>
+    </div>
     <div class="message${message && !locked ? ' error' : ''}" role="status">${message ? escapeHtml(message) : ''}</div>
     <button type="submit"${locked ? ' disabled' : ''}>${githubMark}Sign in with GitHub</button>
   </form>

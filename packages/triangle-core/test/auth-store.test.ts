@@ -57,4 +57,33 @@ describe('AuthStore', () => {
     expect(auth.getValidSession(second.id)).toBeUndefined();
     expect(auth.countUsers()).toBe(1);
   });
+
+  it('stores OAuth attempts for 10 minutes, single-use, and drops expired rows', () => {
+    const auth = open().auth;
+    const start = new Date('2026-11-07T12:00:00.000Z');
+    const created = auth.createOAuthAttempt({
+      state: 'state-1',
+      codeVerifier: 'verifier-1',
+      nextPath: '/sketches/abc',
+      at: start
+    });
+    expect(created.expirationDate).toBe('2026-11-07T12:10:00.000Z');
+
+    const first = auth.takeOAuthAttempt(created.id, new Date(start.getTime() + 60_000));
+    expect(first).toMatchObject({
+      id: created.id,
+      state: 'state-1',
+      codeVerifier: 'verifier-1',
+      nextPath: '/sketches/abc'
+    });
+    expect(auth.takeOAuthAttempt(created.id, new Date(start.getTime() + 60_000))).toBeUndefined();
+
+    const expired = auth.createOAuthAttempt({
+      state: 'state-2',
+      codeVerifier: 'verifier-2',
+      nextPath: '/',
+      at: start
+    });
+    expect(auth.takeOAuthAttempt(expired.id, new Date(start.getTime() + 10 * 60 * 1000))).toBeUndefined();
+  });
 });

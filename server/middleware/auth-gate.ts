@@ -1,10 +1,9 @@
-import { randomBytes } from 'node:crypto';
 import type { RecipeStore } from '@canvas-sketch-vibe/triangle-core/store';
 import { GITHUB_PROVIDER } from '@canvas-sketch-vibe/triangle-core/store';
 import cookieSession from 'cookie-session';
 import express, { type Request, type Response, Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { type AuthConfig, equalDigest, requestOrigin, safeNext, sameOriginPost } from '../auth/config.js';
+import { type AuthConfig, equalDigest, safeNext } from '../auth/config.js';
 import {
   createAuthorizationUrl,
   exchangeAuthorizationCode,
@@ -14,8 +13,10 @@ import {
   getGitHubUser
 } from '../auth/github.js';
 import { logAuth } from '../auth/log.js';
+import { callbackUrl } from '../auth/origins.js';
 import {
   authPageHeaders,
+  HONEYPOT_FIELD,
   renderForbiddenPage,
   renderGithubRedirectPage,
   renderLoginPage
@@ -25,21 +26,9 @@ const minute = 60_000;
 export const SESSION_MS = 30 * 24 * 60 * minute;
 const appName = 'Canvas Sketch Vibe';
 
-function ensureCsrf(request: Request): string {
-  if (!request.session) request.session = {};
-  if (!request.session.csrf) request.session.csrf = randomBytes(32).toString('base64url');
-  return request.session.csrf;
-}
-
-function readCsrf(request: Request): string | undefined {
-  const body = request.body as { csrf?: unknown } | undefined;
-  return typeof body?.csrf === 'string' ? body.csrf : undefined;
-}
-
-function csrfOk(request: Request): boolean {
-  const expected = request.session?.csrf;
-  const sent = readCsrf(request);
-  return Boolean(expected && sent && equalDigest(expected, sent));
+function honeypotFilled(request: Request): boolean {
+  const value = (request.body as { [HONEYPOT_FIELD]?: unknown } | undefined)?.[HONEYPOT_FIELD];
+  return typeof value === 'string' && value.trim() !== '';
 }
 
 function signedIn(request: Request, store: RecipeStore) {
@@ -48,19 +37,18 @@ function signedIn(request: Request, store: RecipeStore) {
   return store.auth.getValidSession(sessionId);
 }
 
-function clearOAuth(request: Request) {
-  if (!request.session) return;
-  request.session.oauthState = undefined;
-  request.session.oauthVerifier = undefined;
-  request.session.oauthNext = undefined;
+function clearOAuth(request: Request, store: RecipeStore) {
+  const attemptId = request.session?.oauthAttemptId;
+  if (attemptId) store.auth.deleteOAuthAttempt(attemptId);
+  if (request.session) request.session.oauthAttemptId = undefined;
 }
 
 function sendPage(response: Response, status: number, html: string) {
   response.status(status).set(authPageHeaders).type('html').send(html);
 }
 
-function loginHtml(request: Request, next: string, message?: string, locked?: boolean) {
-  return renderLoginPage({ appName, next, csrf: ensureCsrf(request), message, locked });
+function loginHtml(next: string, message?: string, locked?: boolean) {
+  return renderLoginPage({ appName, next, message, locked });
 }
 
 function authMeta(request: Request) {
@@ -79,15 +67,7 @@ function authMeta(request: Request) {
   };
 }
 
-function oauthStartRejectReason(request: Request): 'origin_mismatch' | 'csrf_missing' | 'csrf_mismatch' {
-  if (!sameOriginPost(request)) return 'origin_mismatch';
-  const expected = request.session?.csrf;
-  const sent = readCsrf(request);
-  if (!expected || !sent) return 'csrf_missing';
-  return 'csrf_mismatch';
-}
-
-function oauthCallbackRejectReason(request: Request): string {
+function oauthCallbackRejectReason(request: Request, attempt: { state: string } | undefined): string {
   const queryError = typeof request.query.error === 'string' ? request.query.error : undefined;
   if (queryError === 'access_denied') return 'github_access_denied';
   if (queryError) return 'github_query_error';
@@ -97,11 +77,9 @@ function oauthCallbackRejectReason(request: Request): string {
   if (!state) return 'missing_query_state';
   const session = request.session;
   if (!request.headers.cookie) return 'missing_cookie';
-  if (!session?.oauthState && !session?.oauthVerifier && !session?.csrf && !session?.sessionId) {
-    return 'cookie_unreadable';
-  }
-  if (!session?.oauthState || !session.oauthVerifier) return 'missing_oauth_state';
-  if (!equalDigest(state, session.oauthState)) return 'state_mismatch';
+  if (!session?.oauthAttemptId && !session?.sessionId) return 'cookie_unreadable';
+  if (!session?.oauthAttemptId || !attempt) return 'missing_oauth_state';
+  if (!equalDigest(state, attempt.state)) return 'state_mismatch';
   return 'unknown';
 }
 
@@ -113,6 +91,7 @@ export function authGate(options: {
 }): Router {
   const { store, config, fetchImpl, secureCookies } = options;
   const router = Router();
+  const redirectUri = callbackUrl(config.appOrigin);
 
   const lockedOut = (request: Request, response: Response) => {
     logAuth({ event: 'oauth_locked', reason: 'rate_limited', ...authMeta(request) });
@@ -120,7 +99,6 @@ export function authGate(options: {
       response,
       429,
       loginHtml(
-        request,
         safeNext(request.body?.next ?? request.query.next),
         'Too many sign-in attempts. Try again later.',
         true
@@ -141,7 +119,9 @@ export function authGate(options: {
       keys: [config.sessionSecret],
       maxAge: SESSION_MS,
       httpOnly: true,
-      // Lax is required: GitHub's callback is a top-level GET from another site. Strict would drop the cookie.
+      // SameSite=Lax is the CSRF control (Epic Stack 035). Do not switch to SameSite=None
+      // and do not add a GET handler that mutates state without bringing CSRF tokens back.
+      // GitHub's OAuth callback is a top-level GET from another site; Strict would drop this cookie.
       sameSite: 'lax',
       secure: secureCookies,
       path: '/'
@@ -154,7 +134,7 @@ export function authGate(options: {
       response.redirect(303, next);
       return;
     }
-    sendPage(response, 200, loginHtml(request, next));
+    sendPage(response, 200, loginHtml(next));
   });
 
   router.get('/auth/github', (request, response) => {
@@ -186,24 +166,23 @@ export function authGate(options: {
     authLimiter,
     (request, response) => {
       const next = safeNext(request.body?.next);
-      if (!sameOriginPost(request) || !csrfOk(request)) {
-        logAuth({
-          event: 'oauth_start_rejected',
-          reason: oauthStartRejectReason(request),
-          ...authMeta(request),
-          hasCsrfSession: Boolean(request.session?.csrf),
-          hasCsrfBody: Boolean(readCsrf(request))
-        });
-        sendPage(response, 403, loginHtml(request, next, 'Sign-in could not be verified. Try again.'));
+      if (honeypotFilled(request)) {
+        logAuth({ event: 'oauth_start_rejected', reason: 'honeypot', ...authMeta(request) });
+        sendPage(response, 403, loginHtml(next, 'Sign-in could not be verified. Try again.'));
         return;
       }
       const state = generateState();
       const pkce = generatePkce();
+      if (request.session?.oauthAttemptId) {
+        store.auth.deleteOAuthAttempt(request.session.oauthAttemptId);
+      }
+      const attempt = store.auth.createOAuthAttempt({
+        state,
+        codeVerifier: pkce.verifier,
+        nextPath: next
+      });
       if (!request.session) request.session = {};
-      request.session.oauthState = state;
-      request.session.oauthVerifier = pkce.verifier;
-      request.session.oauthNext = next;
-      const redirectUri = `${requestOrigin(request)}/auth/github/callback`;
+      request.session.oauthAttemptId = attempt.id;
       const authorizeUrl = createAuthorizationUrl({
         clientId: config.clientId,
         redirectUri,
@@ -211,7 +190,7 @@ export function authGate(options: {
         codeChallenge: pkce.challenge
       }).toString();
       // 200 + meta refresh so Set-Cookie lands before the browser leaves for GitHub.
-      // A 303 Location to github.com can drop the in-flight oauthState cookie on some browsers.
+      // A 303 Location to github.com can drop the in-flight oauthAttemptId cookie on some browsers.
       response
         .status(200)
         .set({ ...authPageHeaders, Refresh: `0;url=${authorizeUrl}` })
@@ -222,8 +201,8 @@ export function authGate(options: {
 
   router.get('/auth/github/callback', authLimiter, async (request, response) => {
     const fail = (status: number, message: string) => {
-      clearOAuth(request);
-      sendPage(response, status, loginHtml(request, '/', message));
+      clearOAuth(request, store);
+      sendPage(response, status, loginHtml('/', message));
     };
 
     const queryError = typeof request.query.error === 'string' ? request.query.error : undefined;
@@ -249,34 +228,32 @@ export function authGate(options: {
 
     const code = typeof request.query.code === 'string' ? request.query.code : '';
     const state = typeof request.query.state === 'string' ? request.query.state : '';
-    const expectedState = request.session?.oauthState;
-    const codeVerifier = request.session?.oauthVerifier;
-    const next = safeNext(request.session?.oauthNext);
-    if (!code || !state || !expectedState || !codeVerifier || !equalDigest(state, expectedState)) {
+    const attemptId = request.session?.oauthAttemptId;
+    const attempt = attemptId ? store.auth.takeOAuthAttempt(attemptId) : undefined;
+    const next = safeNext(attempt?.nextPath);
+    if (!code || !state || !attempt || !equalDigest(state, attempt.state)) {
       logAuth({
         event: 'oauth_callback_rejected',
-        reason: oauthCallbackRejectReason(request),
+        reason: oauthCallbackRejectReason(request, attempt),
         ...authMeta(request),
         hasCode: Boolean(code),
         hasQueryState: Boolean(state),
-        hasOAuthState: Boolean(expectedState),
-        hasOAuthVerifier: Boolean(codeVerifier)
+        hasOAuthAttempt: Boolean(attempt)
       });
       fail(400, 'Sign-in could not be verified. Start again from the login page.');
       return;
     }
 
     try {
-      const redirectUri = `${requestOrigin(request)}/auth/github/callback`;
       const accessToken = await exchangeAuthorizationCode(fetchImpl, {
         clientId: config.clientId,
         clientSecret: config.clientSecret,
         code,
         redirectUri,
-        codeVerifier
+        codeVerifier: attempt.codeVerifier
       });
       const profile = await getGitHubUser(fetchImpl, accessToken);
-      clearOAuth(request);
+      if (request.session) request.session.oauthAttemptId = undefined;
 
       if (String(profile.id) !== config.allowedGitHubUserId) {
         logAuth({
@@ -295,8 +272,7 @@ export function authGate(options: {
         ? store.auth.updateUserProfile(existing.userId, details)
         : store.auth.createUserWithConnection({ providerId, ...details });
       const session = store.auth.createSession(user.id, new Date(Date.now() + SESSION_MS));
-      const csrf = ensureCsrf(request);
-      request.session = { sessionId: session.id, csrf };
+      request.session = { sessionId: session.id };
       logAuth({ event: 'oauth_signed_in', ...authMeta(request) });
       response.redirect(303, next);
     } catch (error) {
@@ -313,17 +289,6 @@ export function authGate(options: {
 
   const form = express.urlencoded({ extended: false, limit: '2kb' });
   const logoutHandler = (everywhere: boolean) => (request: Request, response: Response) => {
-    if (!sameOriginPost(request) || !csrfOk(request)) {
-      logAuth({
-        event: 'logout_rejected',
-        reason: oauthStartRejectReason(request),
-        ...authMeta(request),
-        hasCsrfSession: Boolean(request.session?.csrf),
-        hasCsrfBody: Boolean(readCsrf(request))
-      });
-      sendPage(response, 403, loginHtml(request, '/', 'Sign-out could not be verified.'));
-      return;
-    }
     const session = signedIn(request, store);
     if (everywhere && session) store.auth.deleteSessionsForUser(session.userId);
     else if (request.session?.sessionId) store.auth.deleteSession(request.session.sessionId);
@@ -331,6 +296,12 @@ export function authGate(options: {
     response.redirect(303, '/login');
   };
 
+  const methodNotAllowed = (_request: Request, response: Response) => {
+    response.status(405).set('Allow', 'POST').json({ error: 'Use POST' });
+  };
+
+  router.get('/logout', methodNotAllowed);
+  router.get('/logout-everywhere', methodNotAllowed);
   router.post('/logout', form, logoutHandler(false));
   router.post('/logout-everywhere', form, logoutHandler(true));
 
