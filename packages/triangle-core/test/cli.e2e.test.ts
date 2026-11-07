@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ENGINE_VERSION } from '../src/index.js';
+import { ENGINE_VERSION, generate, parseRecipe } from '../src/index.js';
 
 const run = promisify(execFile);
 const packageRoot = join(import.meta.dirname, '..');
@@ -12,6 +12,7 @@ const cli = join(packageRoot, 'src', 'cli.ts');
 const tsx = join(packageRoot, '..', '..', 'node_modules', '.bin', 'tsx');
 const greenField = join(packageRoot, 'fixtures', 'recipes', 'v1', 'green-field.json');
 const layeredStroke = join(packageRoot, 'fixtures', 'recipes', 'v1', 'layered-stroke.json');
+const offsetGrids = join(packageRoot, 'fixtures', 'recipes', 'v1', 'offset-grids.json');
 
 async function triangle(...args: string[]) {
   try {
@@ -93,6 +94,17 @@ describe('triangle CLI', () => {
     expect(result.stderr).toContain('invalid recipe');
     expect(result.stderr).toContain('layers[0].designs.fill.color');
     expect(result.stderr).toContain('sizee');
+  });
+
+  it('rolls a framed offset-grids recipe to the same SVG and scene as the engine', async () => {
+    const result = await triangle('roll', offsetGrids, '-s', 'golden', '-o', out, '-f', 'svg', '--scene');
+    expect(result.code).toBe(0);
+    const [roll] = lines(result.stdout);
+    expect(roll).toMatchObject({ seed: 'golden', items: 624, engineVersion: ENGINE_VERSION });
+    const golden = readFileSync(join(packageRoot, 'test', '__goldens__', 'v1', 'offset-grids.svg'), 'utf8');
+    expect(readFileSync(roll.svg, 'utf8')).toBe(golden);
+    const recipe = parseRecipe(JSON.parse(readFileSync(offsetGrids, 'utf8')));
+    expect(JSON.parse(readFileSync(roll.scene, 'utf8'))).toEqual(generate(recipe, 'golden'));
   });
 
   it('rolls a multi-layer recipe to the same SVG as the engine golden', async () => {

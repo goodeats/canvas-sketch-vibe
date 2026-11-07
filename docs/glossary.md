@@ -34,11 +34,12 @@ The engine was built alongside the editor as a spike. The editor still works but
 | ---- | ----- | ------- |
 | **recipe** | JSON describing a piece by rules and ranges, not by positions. The thing you edit. | `recipeV1` in `src/recipe/schema-v1.ts`; `parseRecipe()` |
 | **canvas** | Recipe's `width`, `height` (pixels), and `background` color. | `recipe.canvas` |
-| **layer** | One set of designs drawn over the canvas. v1 allows 1–8 independent layers (no inheritance). Layers paint bottom to top. Optional `opacity` (0–1, default 1) and `blend` (`normal`, `multiply`, `screen`, default `normal`). Streams are keyed by layer index (`seed:layerN:*`); reordering layers changes those streams. Engine 1.2.0+ caps the sum of triangles across layers at 200,000; older pins keep historically valid grids. | `recipe.layers[]` |
+| **layer** | One set of designs drawn over the canvas. v1 allows 1–8 independent layers (no inheritance). Layers paint bottom to top. Optional `opacity` (0–1, default 1), `blend` (`normal`, `multiply`, `screen`, default `normal`), and `frame` (layout rectangle). Streams are keyed by layer index (`seed:layerN:*`); reordering layers changes those streams. Engine 1.2.0+ caps the sum of triangles across layers at 200,000; older pins keep historically valid grids. | `recipe.layers[]` |
 | **design** | One aspect of how a layer's triangles are drawn. A layer has eight: `template`, `layout`, `size`, `palette`, `fill`, `stroke`, `line`, `rotate`. | `layer.designs` |
 | **basis** | Which rule a design uses, e.g. fill `palette-random` vs `defined`. Names come from the original project. | `basis` field |
 | `template` | The shape. Only `triangle` (equilateral) today. | `designs.template.shape` |
-| `layout` | Where triangles go: `random` (a `count` scattered) or `grid` (`rows` × `columns`), inside the layer's layout frame (the full canvas today). | `designs.layout.style` |
+| `layout` | Where triangles go: `random` (a `count` scattered) or `grid` (`rows` × `columns`), inside the layer's **layout frame**. | `designs.layout.style` |
+| **layout frame** / `frame` | Optional per-layer rectangle the layout fills, in `percent` of the canvas (default) or `pixel`. Fields: `x`, `y`, `width`, `height`, `format`. Omitted `frame` fills the canvas at (0, 0). Negative and oversized frames are allowed; only the outer canvas clips. Size and line percent bases still use the canvas, not the frame. | `layers[].frame` |
 | `size` | Side length range `min`–`max`, in `percent` of `canvas-width`/`canvas-height`, or `pixel`. | `designs.size` |
 | `palette` | The list of colors that `palette-*` bases pick from. Repeat a color to weight it. | `designs.palette` |
 | `fill`, `stroke` | Color inside and outline color. Bases: `none`, `defined`, `random`, `palette-selected` (first color), `palette-random`, `palette-loop`, `palette-loop-reverse`. Fill-only: `match-stroke` (fill with the sampled stroke when that hex is in `colors`, else none). | `designs.fill`, `designs.stroke` |
@@ -72,7 +73,7 @@ Never say just "version". Full rules: `versioning` skill.
 | Term | Tracks | Changes when |
 | ---- | ------ | ------------ |
 | `schemaVersion` | Recipe shape. Inside every recipe (currently `1`). | A recipe field is renamed, removed, or changes meaning. Old recipes are migrated on read, never rewritten. |
-| `engineVersion` | What a recipe + seed produces (semver, currently `1.2.0`). Pinned on every revision and roll. | Major: the same seed now draws something different. Existing pins never change. |
+| `engineVersion` | What a recipe + seed produces (semver, currently `1.3.0`). Pinned on every revision and roll. | Major: the same seed now draws something different. Existing pins never change. |
 | `sceneVersion` | Scene shape (currently `1`). | A scene field is renamed or changes unit. |
 | DB migration | SQLite tables. | A table, column, or index changes (Drizzle, `packages/triangle-core/migrations/`). |
 | tool contract | CLI / MCP inputs and outputs. | A command or tool's arguments or results change shape. |

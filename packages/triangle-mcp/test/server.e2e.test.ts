@@ -218,6 +218,27 @@ describe('triangle MCP server over stdio', () => {
     });
   });
 
+  it('rolls a framed offset-grids recipe with the same PNG as the core engine', async () => {
+    const { call } = await connect('modern');
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const preset = presets.find((p) => p.name === 'offset-grids');
+    expect(preset).toBeTruthy();
+    const recipe = preset?.recipe;
+    expect(recipe?.layers).toHaveLength(2);
+
+    const seed = 'golden';
+    const rolled = await call('roll', { recipe, seed, width: 256 });
+    expect(rolled.isError).toBeFalsy();
+    const png = rolled.content.find((block) => block.type === 'image');
+    const expected = renderPng(renderSvg(generate(parseRecipe(recipe), seed)), { width: 256 });
+    expect(png?.data).toBe(expected.toString('base64'));
+    expect(structured<{ rolls: Roll[] }>(rolled).rolls[0]).toMatchObject({
+      engineVersion: ENGINE_VERSION,
+      seed,
+      items: 624
+    });
+  });
+
   it('rolls a stored 1.0.0 revision by name on this engine', async () => {
     const { call, dbPath } = await connect('modern');
     const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));

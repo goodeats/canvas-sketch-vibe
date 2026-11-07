@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "name": "undersized-centered-grid",
+  "description": "Single-layer grid inset 20% from each canvas edge.",
+  "canvas": { "width": 800, "height": 800, "background": "#101014" },
+  "layers": [
+    {
+      "name": "inset",
+      "frame": { "x": 20, "y": 20, "width": 60, "height": 60 },
+      "designs": {
+        "layout": { "style": "grid", "rows": 8, "columns": 8 },
+        "size": { "min": 8, "max": 8 },
+        "palette": ["#f2c14e", "#4d9078"],
+        "fill": { "basis": "palette-loop" }
+      }
+    }
+  ]
+}
