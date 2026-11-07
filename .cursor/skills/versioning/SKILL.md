@@ -80,7 +80,13 @@ Stored roll PNGs are never regenerated on upgrade. They are the record of what t
 
 Every saved **revision** and **roll** stores an exact engine SemVer (`recipe_revisions.engine_version`, `rolls.engine_version`). That pin is distinct from recipe `schemaVersion`. A minor/patch bump or an unchanged schema never repins existing artwork.
 
-`packages/triangle-core/src/engines/` keeps a **frozen implementation per released SemVer**. `generate(recipe, seed, engineVersion?)` dispatches to that exact file (`src/engines.ts`). Default is this build's `ENGINE_VERSION`. A frozen per-major generator alone is not enough — `1.0.0` and `1.1.0` are separate files.
+`packages/triangle-core/src/engines/` keeps a **frozen implementation per released SemVer**, including that version's RNG stream construction (`rng-v{x}-{y}-{z}.ts`) and SVG renderer (`svg-v{x}-{y}-{z}.ts`). `generate(recipe, seed, engineVersion?)` dispatches to that exact file (`src/engines.ts`). `renderSvg(scene)` dispatches on `scene.engineVersion`. Default generate pin is this build's `ENGINE_VERSION`. A frozen per-major generator alone is not enough — `1.0.0` and `1.1.0` are separate files. Historical engines must not import live `random.ts` or `src/render/`.
+
+PNG rasterization (`renderPng`, `@resvg/resvg-js`) is **not** frozen per engine. Historical identity is scene JSON + SVG text. PNG tests prove this lockfile's rasterizer applied to that SVG. Bumping resvg may change PNG bytes without an engine bump.
+
+Recipe JSON is portable and does **not** contain `engineVersion`. The pin lives on the stored revision/roll. `export` then `save` on another host pins that host's current engine. `schemaVersion` defaults for omitted fields are frozen in `schema-v{n}.ts` and `fixtures/schemas/v{n}/applied-defaults.json`; changing them is a schema bump, not an engine bump.
+
+Existing DBs that predate `recipe_revisions.engine_version` are backfilled from evidence: unanimous `rolls.engine_version` for that revision, or `match-stroke` in the recipe JSON when there are no rolls (1.1.0-only). Absent or conflicting evidence is stored as `unresolved` and generate/roll errors until an explicit `upgrade`. Never guess `1.0.0`.
 
 If the pin is not in `RELEASED_ENGINE_VERSIONS`, throw `MissingEngineError` naming the missing version. Never run current/latest, a same-major version, or a former certified pair instead. Resize (`export-roll --width`, MCP `get_roll_image` width) uses the **roll's** pin; omitted width or `pngWidth` returns the stored PNG bytes unchanged. Resize errors include roll id, stored/current versions, requested width, and the omit-width recovery hint (MCP `isError: true`, not a protocol error).
 
@@ -88,9 +94,9 @@ Upgrading is explicit and opt-in (`upgrade` / `upgrade-roll`, MCP `upgrade_recip
 
 When shipping a new engine version:
 
-1. Leave existing `src/engines/v*.ts` files frozen. Add `src/engines/v{x}-{y}-{z}.ts` that stamps its own SemVer (do not import `ENGINE_VERSION`).
-2. Register the literal key in `releasedEngines` in `src/engines.ts`. Set `ENGINE_VERSION`. Do not retarget an old key.
-3. Historical goldens must still pass through the dispatcher: `fixtures/engine-compat/<old>/` (scene JSON + SVG) and `fixtures/engines/<old>/historical-matrix.json` (all fill/stroke bases, rotations, multiple seeds/sizes, non-square). CLI and MCP resize of a historically pinned roll must match a PNG rendered from that frozen scene. Distinguish exact scene/SVG identity from PNG pixel/byte fidelity.
+1. Leave existing `src/engines/v*.ts`, `rng-v*.ts`, and `svg-v*.ts` files frozen. Add `v{x}-{y}-{z}.ts` that stamps its own SemVer (do not import `ENGINE_VERSION`), plus `rng-v{x}-{y}-{z}.ts` and `svg-v{x}-{y}-{z}.ts` even when they currently match the previous engine (copy, do not re-export live `random.ts` / `render-svg.ts`).
+2. Register the literal key in `releasedEngines` and `releasedSvgs` in `src/engines.ts`. Set `ENGINE_VERSION`. Do not retarget an old key.
+3. Historical goldens must still pass through the dispatcher: `fixtures/engine-compat/<old>/` (scene JSON + SVG), `fixtures/engines/<old>/historical-matrix.json` (all fill/stroke bases, rotations, multiple seeds/sizes, non-square), and `fixtures/engines/<old>/rng-vectors.json`. Record provenance (`sourceCommit`, runtime) on those fixtures. CLI and MCP resize of a historically pinned roll must match a PNG rendered from that frozen scene. Distinguish exact scene/SVG identity from PNG rasterizer fidelity.
 4. `schemaVersion` stays on its own track. Migrating a recipe still creates a new revision; it does not rewrite historical pins.
 
 A major bump (same recipe + seed, different scene) still regenerates `test/__goldens__` and guide images. Old engines keep their historical goldens.
@@ -116,6 +122,7 @@ How:
 - `openStore()` copies an existing file to `<file>.bak-<timestamp>` before applying pending migrations.
 - DB migrations change **tables**, never recipe blobs. Blob changes are schema migrations (above).
 - Proof: `test/store.e2e.test.ts` builds a fresh DB and asserts every table's columns match `schema.ts` (forgot `db:generate` → fails). When the second migration lands, also check in a DB file built at the first migration and test that it upgrades with its data intact.
+- Journal `idx` values must be unique and sequential (`check:structure`). Two open PRs must not both add `0002_*`. After the earlier PR merges, merge `origin/dev` and renumber, then rebuild `migrations/meta/` snapshots so both SQL files survive. Do not force-push.
 
 ## Tool contracts (MCP / HTTP / CLI)
 

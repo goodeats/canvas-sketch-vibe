@@ -12,10 +12,18 @@ const matrix = JSON.parse(
   )
 ) as {
   engineVersion: string;
+  provenance: { sourceCommit: string; recordedBy: string; runtime: Record<string, string> };
   cases: { id: string; seed: string; recipe: unknown; scene: Scene; svg: string }[];
 };
 
 describe('historical engine 1.0.0 fixture matrix', () => {
+  it('records how the goldens were produced', () => {
+    expect(matrix.provenance.sourceCommit).toBe('a629d1abecdbcdee8e5700d803076ed145c45dcf');
+    expect(matrix.provenance.recordedBy).toContain('write-historical-matrix.ts');
+    expect(matrix.provenance.runtime.svg).toBe('src/engines/svg-v1-0-0.ts');
+    expect(matrix.provenance.runtime.pngRasterizer).toContain('resvg');
+  });
+
   it('covers every fill/stroke basis, rotate basis, size format, multiple seeds, and a non-square canvas', () => {
     expect(matrix.engineVersion).toBe('1.0.0');
     const ids = new Set(historicalMatrixCases.map((entry) => entry.id));

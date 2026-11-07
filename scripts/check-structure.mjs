@@ -134,6 +134,57 @@ for (const file of [
   }
 }
 
+const migrationsDir = join(root, 'packages', 'triangle-core', 'migrations');
+const journalPath = join(migrationsDir, 'meta', '_journal.json');
+if (existsSync(journalPath)) {
+  const journal = JSON.parse(readFileSync(journalPath, 'utf8'));
+  const entries = journal.entries ?? [];
+  const tags = entries.map((entry) => entry.tag);
+  const idxs = entries.map((entry) => entry.idx);
+  const sqlFiles = readdirSync(migrationsDir)
+    .filter((name) => name.endsWith('.sql'))
+    .sort();
+  const expectedFiles = tags.map((tag) => `${tag}.sql`);
+  if (idxs.join(',') !== entries.map((_, index) => index).join(',')) {
+    failures.push({
+      rule: 'Drizzle journal idx must be unique and sequential from 0 (two PRs must not share 0002)',
+      path: relative(root, journalPath),
+      fix: 'after merging origin/dev, rename the later migration to the next index and rebuild meta/ snapshots so both survive'
+    });
+  }
+  if (new Set(tags).size !== tags.length) {
+    failures.push({
+      rule: 'Drizzle journal tags must be unique',
+      path: relative(root, journalPath),
+      fix: 'rename the colliding migration tag (and its .sql file) to the next 000N_* name'
+    });
+  }
+  if (sqlFiles.join(',') !== expectedFiles.join(',')) {
+    failures.push({
+      rule: 'each journal tag must have exactly one matching migrations/*.sql file',
+      path: relative(root, migrationsDir),
+      fix: `journal tags: ${tags.join(', ') || '(none)'}; sql files: ${sqlFiles.join(', ') || '(none)'}`
+    });
+  }
+}
+
+const frozenEngine = join(root, 'packages', 'triangle-core', 'src', 'engines');
+if (existsSync(frozenEngine)) {
+  const liveImports = ['../random.js', '../render/render-svg.js', '../render/render-png.js'];
+  for (const file of readdirSync(frozenEngine).filter((name) => /^v\d+-\d+-\d+\.ts$/.test(name))) {
+    const source = readFileSync(join(frozenEngine, file), 'utf8');
+    for (const spec of liveImports) {
+      if (source.includes(spec)) {
+        failures.push({
+          rule: 'frozen engines must not import live RNG or renderers',
+          path: relative(root, join(frozenEngine, file)),
+          fix: 'import src/engines/rng-vX-Y-Z.ts and svg-vX-Y-Z.ts frozen with that SemVer'
+        });
+      }
+    }
+  }
+}
+
 if (failures.length > 0) {
   console.error(`check-structure: ${failures.length} problem(s)\n`);
   for (const { rule, path, fix } of failures) {

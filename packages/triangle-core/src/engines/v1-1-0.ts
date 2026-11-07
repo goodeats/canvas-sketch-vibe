@@ -1,6 +1,6 @@
-import { createStream, type RandomStream } from '../random.js';
 import type { ColorDesign, FillDesign, Recipe, RecipeDesigns, RecipeLayer } from '../recipe/parse-recipe.js';
 import type { Scene, SceneItem } from '../scene.js';
+import { createStream, type RandomStream } from './rng-v1-1-0.js';
 
 /** Frozen engine 1.1.0 (match-stroke fill). Do not edit; new behavior belongs in a new engine file. */
 export const ENGINE_V1_1_0 = '1.1.0';

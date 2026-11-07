@@ -205,7 +205,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     {
       title: 'Save a recipe',
       description:
-        'Save a recipe as a new revision under its name. Saving identical JSON is a no-op (created=false). Revisions are never overwritten.',
+        'Save a recipe as a new revision under its name, pinned to this engine. Recipe JSON does not contain engineVersion; the pin is store metadata (export then save elsewhere pins that host current engine). Saving identical JSON is a no-op (created=false, pin unchanged). Revisions are never overwritten.',
       inputSchema: z.object({
         recipe: recipeInput,
         name: z.string().min(1).optional().describe('Stored name; defaults to the recipe "name" field')
@@ -328,13 +328,13 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     {
       title: 'Upgrade a recipe revision to another engine',
       description:
-        'Copy a stored recipe revision onto a new revision pinned to a retained engine (default: this engine). The original revision is unchanged. Does not create rolls. schemaVersion is not changed.',
+        'Copy a stored recipe revision onto a new revision pinned to a retained engine (default: this engine). The original revision is unchanged. Calling again with the same source JSON and target pin returns the existing copy (created=false). Does not create rolls. schemaVersion is not changed. Recipe JSON stays portable and does not gain engineVersion.',
       inputSchema: z.object({
         name: storedName,
         revision: z.number().int().min(1).optional(),
         engineVersion: z.string().min(1).default(ENGINE_VERSION).describe('Target retained engine SemVer')
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
       outputSchema: z.object({
         name: z.string(),
         originalRevision: z.number(),

@@ -145,7 +145,8 @@ describe('export-roll engine pinning (CLI)', () => {
       originalRevision: 1,
       originalEngineVersion: ENGINE_VERSION,
       engineVersion: '1.0.0',
-      createdRevision: true,
+      createdRevision: false,
+      revision: 2,
       seed: 'golden'
     });
     expect(upgradedRoll.lines[0].rollId).not.toBe(rollId);

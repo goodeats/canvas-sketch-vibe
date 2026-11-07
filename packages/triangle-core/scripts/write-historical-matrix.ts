@@ -16,5 +16,27 @@ const cases = historicalMatrixCases.flatMap(({ id, recipe }) =>
 );
 
 const file = join(outDir, 'historical-matrix.json');
-writeFileSync(file, `${JSON.stringify({ engineVersion: '1.0.0', cases }, null, 2)}\n`);
+writeFileSync(
+  file,
+  `${JSON.stringify(
+    {
+      engineVersion: '1.0.0',
+      provenance: {
+        sourceCommit: 'a629d1abecdbcdee8e5700d803076ed145c45dcf',
+        recordedBy: 'packages/triangle-core/scripts/write-historical-matrix.ts',
+        runtime: {
+          node: '24 (.nvmrc)',
+          pureRand: '8.4.2',
+          generator: 'xoroshiro128plus',
+          hash: 'FNV-1a 32-bit',
+          svg: 'src/engines/svg-v1-0-0.ts',
+          pngRasterizer: '@resvg/resvg-js@2.6.2 (not part of scene/SVG identity)'
+        }
+      },
+      cases
+    },
+    null,
+    2
+  )}\n`
+);
 console.log(`wrote ${cases.length} cases to ${dirname(file)}`);

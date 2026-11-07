@@ -73,6 +73,8 @@ Record new checks in the table below.
 | Glossary defines every recipe design, basis/enum value, CLI command, and MCP tool | `packages/triangle-core/test/glossary.test.ts` |
 | Same recipe + seed → same output; old recipes keep rendering | `packages/triangle-core/test/fixtures.test.ts` goldens |
 | Old rolls re-render on their pinned engine; missing versions error | `engine-dispatch.test.ts`, `historical-matrix.test.ts`, CLI/MCP resize E2E |
+| Frozen RNG/SVG per engine; schema v1 omitted defaults | `engine-freeze.test.ts`; `check:structure` (engines must not import live random/render) |
+| Pre-pinning backfill uses roll/JSON evidence; unresolved is not guessed | `store.e2e.test.ts` + `fixtures/migrations/pre-pinning/` |
 | `/new` default sketch golden stays in sync | `default-new-sketch.test.ts` |
 | Old recipes keep loading | Fixture test (planned, `versioning` skill) |
 

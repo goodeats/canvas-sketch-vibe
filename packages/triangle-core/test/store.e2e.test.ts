@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import Database from 'better-sqlite3';
 import { getTableConfig } from 'drizzle-orm/sqlite-core';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ENGINE_VERSION } from '../src/index.js';
+import { ENGINE_VERSION, UNRESOLVED_ENGINE_PIN } from '../src/index.js';
 import { connections, recipeRevisions, recipes, rolls, sessions, users } from '../src/store/schema.js';
 
 const run = promisify(execFile);
@@ -180,8 +180,23 @@ describe('recipe store via the CLI', () => {
     upgraded.close();
   });
 
-  it('backfills revisions from 0001_auth-tables to engine 1.0.0 and pins new saves to this engine', async () => {
+  it('backfills revision pins from roll and recipe evidence; unresolved rows are not guessed', async () => {
     mkdirSync(join(dir, 'data'), { recursive: true });
+    const fixture = JSON.parse(
+      readFileSync(
+        join(packageRoot, 'fixtures', 'migrations', 'pre-pinning', 'revision-engine-version.json'),
+        'utf8'
+      )
+    ) as {
+      revisions: {
+        id: string;
+        recipeId: string;
+        name: string;
+        expect: string;
+        recipe: unknown;
+        rolls: { id: string; engineVersion: string; seed: string }[];
+      }[];
+    };
     const journal = JSON.parse(
       readFileSync(join(packageRoot, 'migrations', 'meta', '_journal.json'), 'utf8')
     ) as { entries: { tag: string; when: number }[] };
@@ -203,26 +218,60 @@ describe('recipe store via the CLI', () => {
         INSERT INTO __drizzle_migrations (hash, created_at) VALUES ('${tag}', ${when});
       `);
     }
-    sqlite
-      .prepare(
-        `INSERT INTO recipes (id, name, created_at, updated_at)
-         VALUES ('kept-id', 'kept-recipe', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`
-      )
-      .run();
-    sqlite
-      .prepare(
-        `INSERT INTO recipe_revisions (id, recipe_id, revision, recipe_json, created_at)
-         VALUES ('rev-1', 'kept-id', 1, ?, '2026-01-01T00:00:00.000Z')`
-      )
-      .run(JSON.stringify({ ...greenFieldJson, name: 'kept-recipe' }));
+    const insertRecipe = sqlite.prepare(
+      `INSERT INTO recipes (id, name, created_at, updated_at)
+       VALUES (?, ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`
+    );
+    const insertRevision = sqlite.prepare(
+      `INSERT INTO recipe_revisions (id, recipe_id, revision, recipe_json, created_at)
+       VALUES (?, ?, 1, ?, '2026-01-01T00:00:00.000Z')`
+    );
+    const insertRoll = sqlite.prepare(
+      `INSERT INTO rolls (id, revision_id, seed, engine_version, item_count, starred, png, png_width, created_at)
+       VALUES (?, ?, ?, ?, 4, 0, ?, 100, '2026-01-01T00:00:00.000Z')`
+    );
+    const png = Buffer.from('png');
+    for (const row of fixture.revisions) {
+      insertRecipe.run(row.recipeId, row.name);
+      insertRevision.run(row.id, row.recipeId, JSON.stringify(row.recipe));
+      for (const roll of row.rolls) {
+        insertRoll.run(roll.id, row.id, roll.seed, roll.engineVersion, png);
+      }
+    }
     sqlite.close();
 
-    expect((await triangle('recipes')).lines[0]).toMatchObject({ name: 'kept-recipe', revision: 1 });
+    const listed = await triangle('recipes');
+    expect(listed.code).toBe(0);
+
     const upgraded = new Database(dbPath, { readonly: true });
-    expect(
-      upgraded.prepare('SELECT engine_version AS engine FROM recipe_revisions WHERE id = ?').get('rev-1')
-    ).toEqual({ engine: '1.0.0' });
+    for (const row of fixture.revisions) {
+      expect(
+        upgraded.prepare('SELECT engine_version AS engine FROM recipe_revisions WHERE id = ?').get(row.id),
+        row.id
+      ).toEqual({ engine: row.expect });
+    }
     upgraded.close();
+
+    const from10 = await triangle('roll', 'pre-pin-1.0.0-rolled', '-s', 'a', '-f', 'none');
+    expect(from10.code).toBe(0);
+    expect(from10.lines[0]).toMatchObject({ engineVersion: '1.0.0' });
+
+    const from11 = await triangle('roll', 'pre-pin-1.1.0-rolled', '-s', 'a', '-f', 'none');
+    expect(from11.code).toBe(0);
+    expect(from11.lines[0]).toMatchObject({ engineVersion: '1.1.0' });
+
+    const matchStroke = await triangle('roll', 'pre-pin-match-stroke-unrolled', '-s', 'a', '-f', 'none');
+    expect(matchStroke.code).toBe(0);
+    expect(matchStroke.lines[0]).toMatchObject({ engineVersion: '1.1.0' });
+
+    const uncertain = await triangle('roll', 'pre-pin-uncertain-unrolled', '-s', 'a', '-f', 'none');
+    expect(uncertain.code).toBe(1);
+    expect(uncertain.stderr).toContain('unresolved');
+    expect(uncertain.stderr).not.toMatch(/guess|defaulted to 1\.0\.0/);
+
+    const mixed = await triangle('roll', 'pre-pin-mixed-rolls', '-s', 'old', '-f', 'none');
+    expect(mixed.code).toBe(1);
+    expect(mixed.stderr).toContain('unresolved');
 
     const saved = await triangle('save', greenField);
     expect(saved.lines[0]).toMatchObject({
@@ -231,5 +280,24 @@ describe('recipe store via the CLI', () => {
       engineVersion: ENGINE_VERSION,
       created: true
     });
+    expect(UNRESOLVED_ENGINE_PIN).toBe('unresolved');
+  });
+
+  it('rolls a stored 1.0.0 revision by name on a 1.1.0 binary', async () => {
+    expect((await triangle('save', greenField)).lines[0]).toMatchObject({
+      name: 'green-field',
+      revision: 1,
+      engineVersion: ENGINE_VERSION
+    });
+    const sqlite = new Database(dbPath);
+    sqlite.prepare(`UPDATE recipe_revisions SET engine_version = '1.0.0'`).run();
+    sqlite.close();
+
+    const rolled = await triangle('roll', 'green-field', '-s', 'golden', '-f', 'none', '--scene');
+    expect(rolled.code).toBe(0);
+    expect(rolled.lines[0]).toMatchObject({ engineVersion: '1.0.0' });
+    const scenePath = rolled.lines[0].scene as string;
+    const scene = JSON.parse(readFileSync(scenePath, 'utf8')) as { engineVersion: string };
+    expect(scene.engineVersion).toBe('1.0.0');
   });
 });

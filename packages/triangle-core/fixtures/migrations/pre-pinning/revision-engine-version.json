@@ -1,0 +1,145 @@
+{
+  "description": "Recipe revisions as they existed after 0001_auth-tables, before recipe_revisions.engine_version. Rolls already recorded engineVersion. Used to prove 0002_revision-engine-version backfill.",
+  "revisions": [
+    {
+      "id": "rev-1.0.0-rolled",
+      "recipeId": "recipe-1.0.0-rolled",
+      "name": "pre-pin-1.0.0-rolled",
+      "expect": "1.0.0",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "pre-pin-1.0.0-rolled",
+        "canvas": { "width": 100, "height": 100, "background": "#2e7d32" },
+        "layers": [
+          {
+            "designs": {
+              "layout": { "style": "grid", "rows": 2, "columns": 2 },
+              "size": { "min": 10, "max": 10, "format": "pixel" },
+              "palette": ["#ffffff"],
+              "fill": { "basis": "defined", "color": "#ffffff" }
+            }
+          }
+        ]
+      },
+      "rolls": [{ "id": "roll-1.0.0-a", "engineVersion": "1.0.0", "seed": "a" }]
+    },
+    {
+      "id": "rev-1.1.0-rolled",
+      "recipeId": "recipe-1.1.0-rolled",
+      "name": "pre-pin-1.1.0-rolled",
+      "expect": "1.1.0",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "pre-pin-1.1.0-rolled",
+        "canvas": { "width": 100, "height": 100, "background": "#1b2a4a" },
+        "layers": [
+          {
+            "designs": {
+              "layout": { "style": "grid", "rows": 2, "columns": 2 },
+              "size": { "min": 10, "max": 10, "format": "pixel" },
+              "palette": ["#ff3b5c"],
+              "fill": { "basis": "palette-loop" }
+            }
+          }
+        ]
+      },
+      "rolls": [
+        { "id": "roll-1.1.0-a", "engineVersion": "1.1.0", "seed": "a" },
+        { "id": "roll-1.1.0-b", "engineVersion": "1.1.0", "seed": "b" }
+      ]
+    },
+    {
+      "id": "rev-match-stroke-unrolled",
+      "recipeId": "recipe-match-stroke-unrolled",
+      "name": "pre-pin-match-stroke-unrolled",
+      "expect": "1.1.0",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "pre-pin-match-stroke-unrolled",
+        "canvas": { "width": 100, "height": 100, "background": "#0b0b12" },
+        "layers": [
+          {
+            "designs": {
+              "layout": { "style": "grid", "rows": 2, "columns": 2 },
+              "size": { "min": 10, "max": 10, "format": "pixel" },
+              "palette": ["#00ffff", "#ffffff"],
+              "fill": { "basis": "match-stroke", "colors": ["#00ffff"] },
+              "stroke": { "basis": "palette-random" }
+            }
+          }
+        ]
+      },
+      "rolls": []
+    },
+    {
+      "id": "rev-uncertain-unrolled",
+      "recipeId": "recipe-uncertain-unrolled",
+      "name": "pre-pin-uncertain-unrolled",
+      "expect": "unresolved",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "pre-pin-uncertain-unrolled",
+        "canvas": { "width": 100, "height": 100, "background": "#2e7d32" },
+        "layers": [
+          {
+            "designs": {
+              "layout": { "style": "grid", "rows": 2, "columns": 2 },
+              "size": { "min": 10, "max": 10, "format": "pixel" },
+              "palette": ["#2e7d32"],
+              "fill": { "basis": "palette-random" }
+            }
+          }
+        ]
+      },
+      "rolls": []
+    },
+    {
+      "id": "rev-mixed-rolls",
+      "recipeId": "recipe-mixed-rolls",
+      "name": "pre-pin-mixed-rolls",
+      "expect": "unresolved",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "pre-pin-mixed-rolls",
+        "canvas": { "width": 100, "height": 100, "background": "#1b2a4a" },
+        "layers": [
+          {
+            "designs": {
+              "layout": { "style": "grid", "rows": 2, "columns": 2 },
+              "size": { "min": 10, "max": 10, "format": "pixel" },
+              "palette": ["#ffd166"],
+              "fill": { "basis": "defined", "color": "#ffd166" }
+            }
+          }
+        ]
+      },
+      "rolls": [
+        { "id": "roll-mixed-1.0.0", "engineVersion": "1.0.0", "seed": "old" },
+        { "id": "roll-mixed-1.1.0", "engineVersion": "1.1.0", "seed": "new" }
+      ]
+    },
+    {
+      "id": "rev-match-stroke-with-1.0.0-roll",
+      "recipeId": "recipe-match-stroke-conflict",
+      "name": "pre-pin-match-stroke-conflict",
+      "expect": "unresolved",
+      "recipe": {
+        "schemaVersion": 1,
+        "name": "pre-pin-match-stroke-conflict",
+        "canvas": { "width": 100, "height": 100, "background": "#0b0b12" },
+        "layers": [
+          {
+            "designs": {
+              "layout": { "style": "grid", "rows": 2, "columns": 2 },
+              "size": { "min": 10, "max": 10, "format": "pixel" },
+              "palette": ["#00ffff"],
+              "fill": { "basis": "match-stroke", "colors": ["#00ffff"] },
+              "stroke": { "basis": "defined", "color": "#00ffff" }
+            }
+          }
+        ]
+      },
+      "rolls": [{ "id": "roll-conflict-1.0.0", "engineVersion": "1.0.0", "seed": "odd" }]
+    }
+  ]
+}

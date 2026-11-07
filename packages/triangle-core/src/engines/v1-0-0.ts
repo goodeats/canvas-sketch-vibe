@@ -1,6 +1,6 @@
-import { createStream, type RandomStream } from '../random.js';
 import type { ColorDesign, FillDesign, Recipe, RecipeDesigns, RecipeLayer } from '../recipe/parse-recipe.js';
 import type { Scene, SceneItem } from '../scene.js';
+import { createStream, type RandomStream } from './rng-v1-0-0.js';
 
 /** Frozen engine 1.0.0. Do not edit; new behavior belongs in a new engine file. */
 export const ENGINE_V1_0_0 = '1.0.0';

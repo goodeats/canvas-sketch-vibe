@@ -1,5 +1,6 @@
 // Additive optional fields and new basis values whose absence keeps old behavior stay in this file
 // (`versioning` skill). Renames, removals, or changed defaults go through schema-v2 + a migration.
+// Omitted-field defaults are frozen by fixtures/schemas/v1/applied-defaults.json.
 import { z } from 'zod';
 
 export const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'expected a #rrggbb color');

@@ -1,3 +1,5 @@
+import { renderSvgV1_0_0 } from './engines/svg-v1-0-0.js';
+import { renderSvgV1_1_0 } from './engines/svg-v1-1-0.js';
 import { generateV1_0_0 } from './engines/v1-0-0.js';
 import { generateV1_1_0 } from './engines/v1-1-0.js';
 import type { Recipe } from './recipe/parse-recipe.js';
@@ -7,7 +9,11 @@ import { ENGINE_VERSION } from './version.js';
 export const MCP_RERENDER_RECOVERY_HINT = 'omit width to retrieve stored PNG';
 export const CLI_RERENDER_RECOVERY_HINT = 'Drop --width for the stored PNG.';
 
+/** Sentinel written by the revision-engine-version backfill when pin evidence is absent or conflicting. */
+export const UNRESOLVED_ENGINE_PIN = 'unresolved';
+
 type EngineGenerate = (recipe: Recipe, seed: string) => Scene;
+type EngineSvg = (scene: Scene) => string;
 
 /**
  * Exact released implementations. Keys are literal SemVer strings — never ranges.
@@ -19,6 +25,11 @@ const releasedEngines = {
 } as const satisfies Record<string, EngineGenerate>;
 
 export type ReleasedEngineVersion = keyof typeof releasedEngines;
+
+const releasedSvgs = {
+  '1.0.0': renderSvgV1_0_0,
+  '1.1.0': renderSvgV1_1_0
+} as const satisfies Record<ReleasedEngineVersion, EngineSvg>;
 
 export const RELEASED_ENGINE_VERSIONS = Object.keys(releasedEngines) as ReleasedEngineVersion[];
 
@@ -57,10 +68,22 @@ export class MissingEngineError extends Error {
   }
 }
 
+export class UnresolvedEnginePinError extends Error {
+  readonly storedEngine = UNRESOLVED_ENGINE_PIN;
+
+  constructor() {
+    super(
+      'Revision engine pin is unresolved: this row was saved before pins existed and its engine cannot be inferred from rolls or recipe JSON (absent or conflicting evidence). Inspect it, then upgrade to a retained engine.'
+    );
+    this.name = 'UnresolvedEnginePinError';
+  }
+}
+
 export function assertReleasedEngine(
   engineVersion: string,
   rerender?: { rollId: string; width: number; recoveryHint: string }
 ): asserts engineVersion is ReleasedEngineVersion {
+  if (engineVersion === UNRESOLVED_ENGINE_PIN) throw new UnresolvedEnginePinError();
   if (isReleasedEngine(engineVersion)) return;
   throw new MissingEngineError({ storedEngine: engineVersion, ...rerender });
 }
@@ -69,4 +92,10 @@ export function assertReleasedEngine(
 export function runReleasedEngine(engineVersion: string, recipe: Recipe, seed: string): Scene {
   assertReleasedEngine(engineVersion);
   return releasedEngines[engineVersion](recipe, seed);
+}
+
+/** SVG for a generated scene using the renderer frozen with that scene's engine. */
+export function renderReleasedSvg(scene: Scene): string {
+  assertReleasedEngine(scene.engineVersion);
+  return releasedSvgs[scene.engineVersion](scene);
 }

@@ -116,6 +116,9 @@ describe('triangle MCP server over stdio', () => {
       expect.arrayContaining(['schemaVersion', 'canvas', 'layers'])
     );
     expect(roll?.annotations?.readOnlyHint).toBe(false);
+    const upgradeRecipe = tools.find((tool) => tool.name === 'upgrade_recipe');
+    expect(upgradeRecipe?.annotations?.idempotentHint).toBe(false);
+    expect(upgradeRecipe?.annotations?.destructiveHint).toBe(false);
   });
 
   it('still serves 2025-era clients (initialize handshake)', async () => {
@@ -299,7 +302,12 @@ describe('triangle MCP server over stdio', () => {
     }>(upgradedRoll);
     expect(upgraded.originalRollId).toBe(roll.rollId);
     expect(upgraded.rollId).not.toBe(roll.rollId);
-    expect(upgraded).toMatchObject({ engineVersion: '1.0.0', createdRevision: true, seed: 'golden' });
+    expect(upgraded).toMatchObject({
+      engineVersion: '1.0.0',
+      createdRevision: false,
+      revision: 2,
+      seed: 'golden'
+    });
     expect(upgradedRoll.content.some((block) => block.type === 'image')).toBe(true);
 
     const stillOriginal = await call('get_roll_image', { rollId: roll.rollId });

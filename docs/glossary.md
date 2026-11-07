@@ -45,10 +45,10 @@ The engine was built alongside the editor as a spike. The editor still works but
 | `line` | Outline width, in `pixel` or `percent` of `size`/`canvas-width`/`canvas-height`. | `designs.line` |
 | `rotate` | Angle, in degrees clockwise from pointing up, or a compass point (`N`, `NE`, `E`, `SE`, `S`, `SW`, `W`, `NW`). Bases: `defined`, `random` (`min`–`max`), `values-random`, `values-loop`, `values-loop-reverse`. | `designs.rotate` |
 | **seed** | A string that fixes every random choice in a roll. Random by default; saved so a roll can be rebuilt. | `generate(recipe, seed)` |
-| **stream** | One seeded random sequence per layer and design (`seed:layer0:fill`), so changing fill randomness never moves positions. | `createStream()` in `src/random.ts` |
+| **stream** | One seeded random sequence per layer and design (`seed:layer0:fill`), so changing fill randomness never moves positions. Frozen per engine. | `createStream()` in `src/engines/rng-v{x}-{y}-{z}.ts` |
 | **roll** | One run of a recipe with one seed, and its image. Saved rolls keep the seed, pinned engine version, and full-size PNG. | `roll` command/tool; `rolls` table |
 | **scene** | The engine's output: canvas plus a list of **items**, one per triangle, with exact `x`, `y`, `size`, `rotation`, `fill`, `stroke`, `lineWidth`. | `Scene`, `SceneItem` in `src/scene.ts` |
-| **render** | Draw a scene as SVG (`renderSvg`) or PNG (`renderPng`, via resvg). Rendering never makes random choices. | `src/render/` |
+| **render** | Draw a scene as SVG (`renderSvg`, frozen per `scene.engineVersion`) or PNG (`renderPng`, via resvg). SVG is part of historical identity; PNG bytes follow this lockfile's rasterizer. Rendering never makes random choices. | `src/engines/svg-v*.ts`; `src/render/render-png.ts` |
 | **generate** | The pure function `recipe + seed + engineVersion → scene`. Default engine is this build; a stored pin selects a retained implementation. "Roll" is the user-facing word for generate + render. | `src/generate.ts`; `src/engines/` |
 | **preset** | A ready-made recipe to start from (`green-field`, `grid-minimal`). | `listPresets()`; `fixtures/recipes/v1/` |
 
@@ -61,7 +61,8 @@ The engine was built alongside the editor as a spike. The editor still works but
 | **revision** | One saved state of a recipe, numbered 1, 2, 3… History is a straight line: no branches. Never edited after saving. Each revision is pinned to an exact engine SemVer. | `recipe_revisions` |
 | **starred** | A roll you marked as a keeper. Your "grid" is the starred rolls. | `rolls.starred`; `star` / `star_roll` |
 | **export** | Write a stored recipe as JSON (`export`) or a roll as PNG at any width (`export-roll`, `get_roll_image`). Resize uses the roll's pinned engine. | CLI / MCP |
-| **pinned engine** | Exact engine SemVer stored on a revision and on each roll. Re-render dispatches to that retained implementation; a missing version errors. | `engine_version`; `generate(recipe, seed, engineVersion)` |
+| **pinned engine** | Exact engine SemVer stored on a revision and on each roll. Not present in portable recipe JSON. Re-render dispatches to that retained implementation; a missing version errors. | `engine_version`; `generate(recipe, seed, engineVersion)` |
+| **unresolved pin** | Backfill sentinel when a pre-pinning revision has no unanimous roll/JSON evidence (or conflicting evidence). Generate/roll errors until an explicit upgrade. | `unresolved`; `UnresolvedEnginePinError` |
 | **upgrade** | Opt-in copy of a revision or roll onto a new pin. Originals stay unchanged. | `upgrade`, `upgrade-roll`; `upgrade_recipe`, `upgrade_roll` |
 
 ## Versions: six different things

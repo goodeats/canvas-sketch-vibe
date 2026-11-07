@@ -5,7 +5,9 @@ export {
   MCP_RERENDER_RECOVERY_HINT,
   MissingEngineError,
   RELEASED_ENGINE_VERSIONS,
-  type ReleasedEngineVersion
+  type ReleasedEngineVersion,
+  UNRESOLVED_ENGINE_PIN,
+  UnresolvedEnginePinError
 } from './engines.js';
 export { generate, generatePinned } from './generate.js';
 export { newSeed } from './random.js';

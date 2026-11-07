@@ -20,7 +20,7 @@ export const recipeRevisions = sqliteTable(
       .references(() => recipes.id),
     revision: integer('revision').notNull(),
     recipeJson: text('recipe_json').notNull(),
-    /** Exact engine SemVer this revision is pinned to. Distinct from recipe schemaVersion. */
+    /** Exact engine SemVer this revision is pinned to. Distinct from recipe schemaVersion. `unresolved` after backfill when evidence is absent or conflicting. */
     engineVersion: text('engine_version').notNull(),
     schemaVersion: integer('schema_version').generatedAlwaysAs(
       sql`json_extract(recipe_json, '$.schemaVersion')`,
