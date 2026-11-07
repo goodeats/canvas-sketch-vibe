@@ -1,9 +1,10 @@
 import { ENGINE_VERSION } from './version.js';
 
 /**
- * Explicit from → current engineVersion pairs whose generated scene JSON (artwork
+ * Interim from → current engineVersion pairs whose generated scene JSON (artwork
  * fields) and SVG are proven identical by frozen goldens under
  * `fixtures/engine-compat/<from>/`. Never infer compatibility from semver ranges.
+ * PAT-83 destination: pin each roll to a retained historical engine (follow-up).
  */
 export const CERTIFIED_ENGINE_PAIRS = [{ from: '1.0.0', to: '1.1.0' }] as const;
 

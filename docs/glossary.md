@@ -61,7 +61,7 @@ The engine was built alongside the editor as a spike. The editor still works but
 | **revision** | One saved state of a recipe, numbered 1, 2, 3… History is a straight line: no branches. Never edited after saving. | `recipe_revisions` |
 | **starred** | A roll you marked as a keeper. Your "grid" is the starred rolls. | `rolls.starred`; `star` / `star_roll` |
 | **export** | Write a stored recipe as JSON (`export`) or a roll as PNG at any width (`export-roll`, `get_roll_image`). | CLI / MCP |
-| **certified engine pair** | An explicit `from` → current `engineVersion` pair proven by frozen scene JSON and SVG goldens. Resize re-render is allowed only for an exact engine match or a listed pair, never inferred from semver. | `CERTIFIED_ENGINE_PAIRS` |
+| **certified engine pair** | Interim `from` → current `engineVersion` pair proven by frozen scene JSON and SVG goldens. Resize re-render is allowed only for an exact engine match or a listed pair, never inferred from semver. PAT-83's destination is pinning each roll to a retained historical engine. | `CERTIFIED_ENGINE_PAIRS` |
 
 ## Versions: six different things
 

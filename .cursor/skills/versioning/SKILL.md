@@ -78,7 +78,7 @@ Stored roll PNGs are never regenerated on upgrade. They are the record of what t
 
 ### Certified engine pairs (resize re-render)
 
-`export-roll --width` / MCP `get_roll_image` width re-generate from revision + seed only when the roll's `engineVersion` is **this engine** or an **explicit certified pair** (`CERTIFIED_ENGINE_PAIRS` in `src/engine-compatibility.ts`). No semver-range inference: `1.0.1` is not compatible with `1.1.0` just because they share a major.
+`export-roll --width` / MCP `get_roll_image` width re-generate from revision + seed only when the roll's `engineVersion` is **this engine** or an **explicit certified pair** (`CERTIFIED_ENGINE_PAIRS` in `src/engine-compatibility.ts`). No semver-range inference: `1.0.1` is not compatible with `1.1.0` just because they share a major. This gate is **interim**. PAT-83's destination is exact engine-version pinning with retained historical engines (follow-up PR); do not close that ticket on a certified-pair slice.
 
 To certify `from` → current after a **minor** bump (output identical):
 

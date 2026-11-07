@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -6,7 +6,8 @@ import {
   generate,
   MCP_RERENDER_RECOVERY_HINT,
   parseRecipe,
-  renderSvg
+  renderSvg,
+  type Scene
 } from '@canvas-sketch-vibe/triangle-core';
 import { renderPng } from '@canvas-sketch-vibe/triangle-core/png';
 import { Client } from '@modelcontextprotocol/client';
@@ -17,6 +18,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 const packageRoot = join(import.meta.dirname, '..');
 const tsx = join(packageRoot, '..', '..', 'node_modules', '.bin', 'tsx');
 const server = join(packageRoot, 'src', 'server.ts');
+const goldenScene = JSON.parse(
+  readFileSync(
+    join(packageRoot, '..', 'triangle-core', 'fixtures', 'engine-compat', '1.0.0', 'grid-minimal.scene.json'),
+    'utf8'
+  )
+) as Scene;
 
 type Content = { type: string; text?: string; data?: string; mimeType?: string };
 type ToolResult = { content: Content[]; structuredContent?: unknown; isError?: boolean };
@@ -78,6 +85,7 @@ function rollEngine(dbPath: string, rollId: string): string {
 }
 
 const pngWidth = (block: Content) => Buffer.from(block.data ?? '', 'base64').readUInt32BE(16);
+const pngHeight = (block: Content) => Buffer.from(block.data ?? '', 'base64').readUInt32BE(20);
 
 afterEach(async () => {
   await Promise.all(clients.splice(0).map((client) => client.close()));
@@ -202,13 +210,19 @@ describe('triangle MCP server over stdio', () => {
     expect(pngWidth(originalPng)).toBe(400);
 
     setRollEngine(dbPath, roll.rollId, '1.0.0');
-    const resized = await call('get_roll_image', { rollId: roll.rollId, width: 800 });
-    expect(resized.isError).toBeFalsy();
-    const resizedPng = resized.content.find((block) => block.type === 'image') as Content;
-    expect(pngWidth(resizedPng)).toBe(800);
-    expect(Buffer.from(resizedPng.data ?? '', 'base64').readUInt32BE(20)).toBe(1000);
-    const fromEngine = renderPng(renderSvg(generate(parseRecipe(recipe), 'golden')), { width: 800 });
-    expect(resizedPng.data).toBe(fromEngine.toString('base64'));
+    // Same frozen 1.0.0 scene as packages/triangle-core/test/engine-compat.e2e.test.ts — not current generate().
+    for (const { width, height } of [
+      { width: 200, height: 250 },
+      { width: 800, height: 1000 }
+    ]) {
+      const resized = await call('get_roll_image', { rollId: roll.rollId, width });
+      expect(resized.isError).toBeFalsy();
+      const resizedPng = resized.content.find((block) => block.type === 'image') as Content;
+      expect(pngWidth(resizedPng)).toBe(width);
+      expect(pngHeight(resizedPng)).toBe(height);
+      const fromGolden = renderPng(renderSvg(goldenScene), { width });
+      expect(resizedPng.data).toBe(fromGolden.toString('base64'));
+    }
     expect(rollEngine(dbPath, roll.rollId)).toBe('1.0.0');
 
     setRollEngine(dbPath, roll.rollId, '1.0.1');
