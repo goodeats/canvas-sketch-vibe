@@ -172,6 +172,10 @@ Make **two** OAuth apps (staging and production) while signed in as `goodeats`. 
 
 Agents checking pages: `/healthz` stays public. Browser APIs need a real GitHub session cookie (OAuth cannot be completed with `curl` alone).
 
+If **Sign in with GitHub** fails, `fly logs --app canvas-sketch-vibe-staging` shows a JSON line `{ msg: "auth-gate", event, reason, ... }` with no secrets. `oauth_start_rejected` means the POST to `/auth/github` never reached GitHub (CSRF or Origin). `oauth_callback_rejected` is the return from GitHub (`missing_oauth_cookie` is the session cookie not coming back; `github_exchange_failed` includes GitHub's error, e.g. `redirect_uri_mismatch`). The form posts to `/auth/github`; GitHub must send the browser to `/auth/github/callback`. A GET `/auth/github?code=` is forwarded there.
+
+Trust proxy is on in production so `Secure` cookies and `https://` `redirect_uri` work behind Fly. Sign in at the custom domain.
+
 ## Decision log
 
 | Date | Decision |
