@@ -1,0 +1,69 @@
+# Sentry (hosted exceptions)
+
+PAT-104, errors only. Grafana metrics/logs and the self-heal loop are separate. Projects already exist in org `patn-dev`: `canvas-sketch-vibe-staging` and `canvas-sketch-vibe`. Public hosts are **https://staging.traingles.com** and **https://traingles.com** (intentional spelling). Do not use `*.fly.dev` in Sentry, GitHub OAuth, or operator commands.
+
+## What the SDK does
+
+- `@sentry/node` on Express, loaded from `server/instrument.ts` before the app (`scripts/start-fly.sh` uses `node --import tsx --import ./server/instrument.ts`).
+- `@sentry/react` in `app/entry.client.tsx` (hydrate, not `createRoot`). The browser reads `{ dsn, environment, release }` from `GET /sentry-config` at runtime (1.5s abort; fetch/init failures never block hydration) so the same Docker image can serve staging and production DSNs. SSR loader/render errors go through `app/entry.server.tsx` `handleError`.
+- `SENTRY_DSN` from `process.env` only. Unset (local, tests, CI) → init is skipped; the app behaves as before.
+- `environment`: `SENTRY_ENVIRONMENT` if set, else `staging` when `FLY_APP_NAME` ends in `-staging`, else `production` when `FLY_APP_NAME` is set, else `development`.
+- `release`: `COMMIT_SHA` when it is a real git SHA (the Docker build-arg). Placeholders `dev` / `unknown` are omitted.
+- Tracing sample rate is `0`. No session replay. 4xx (`AppError`) is not captured. `/healthz` events are dropped. `POST /mcp` is unchanged.
+
+Never hardcode a DSN. Never commit one. Fly already has `SENTRY_DSN` as a secret on both apps.
+
+## Secrets
+
+| Name | Where | Notes |
+| ---- | ----- | ----- |
+| `SENTRY_DSN` | Fly secret, both apps | Staging DSN on the staging app, production DSN on production. `--stage` until the next deploy. |
+| `SENTRY_PROBE_TOKEN` | Fly secret, **staging only** | Optional. Enables `GET /debug-sentry` only when `FLY_APP_NAME` is `canvas-sketch-vibe-staging` (or `SENTRY_ENVIRONMENT=staging` off Fly). Do **not** set this on production. |
+| `SENTRY_ENVIRONMENT` | optional override | Leave unset on Fly; `FLY_APP_NAME` is enough. |
+| `SENTRY_AUTH_TOKEN` | not used yet | Source maps / release registry are a later slice. |
+
+## Scrubbing
+
+`beforeSend` / `beforeBreadcrumb` plus SDK `dataCollection` strip:
+
+- `Authorization`, `Cookie`, `Set-Cookie`, bearer tokens
+- `ACCESS_PIN`, `SESSION_SECRET`, `GITHUB_CLIENT_SECRET`, `MCP_BEARER_TOKEN`, `SENTRY_PROBE_TOKEN`
+- OAuth `code` / `state` (and `error`) query params
+- Those same secrets when they appear in `message`, exception `value`, or breadcrumb strings
+
+Do not quote those values in Sentry, Slack, or PRs.
+
+## How Pat verifies an event on staging
+
+After this change is deployed to staging (merge to `dev`):
+
+1. Confirm the machine is the new commit: `curl -fsS https://staging.traingles.com/healthz`
+2. Set a probe token **on staging only** if it is not already there:
+
+   ```bash
+   fly secrets set SENTRY_PROBE_TOKEN="$(openssl rand -hex 32)" --app canvas-sketch-vibe-staging
+   ```
+
+   (omit `--stage` so the running machine restarts with the token, or wait for the next deploy.)
+3. Fire one event:
+
+   ```bash
+   curl -fsS https://staging.traingles.com/debug-sentry \
+     -H "Authorization: Bearer $SENTRY_PROBE_TOKEN"
+   ```
+
+   Expected JSON: `{ "ok": true, "flushed": true, "environment": "staging", "release": "<COMMIT_SHA>" }`.
+4. In Sentry, open project **canvas-sketch-vibe-staging**. Within about a minute you should see issue **Sentry probe**, tags `environment=staging` and `release=<that SHA>`, with no cookie or `Authorization` header.
+5. Production (`https://traingles.com/debug-sentry`) must 404 even if someone copies the token there.
+
+Local / CI: leave `SENTRY_DSN` unset. `GET /sentry-config` returns `"dsn": null`. The probe route 404s.
+
+## Kill switch
+
+`fly secrets unset SENTRY_DSN --app canvas-sketch-vibe-staging` (or production) stops new events. Last resort; prefer muting the Sentry alert rule.
+
+## Related
+
+- Secrets list: [`plans/deployment.md`](plans/deployment.md)
+- Tech decision: [`tech-decisions.md`](tech-decisions.md) T-27
+- Linear: [PAT-104](https://linear.app/patndev/issue/PAT-104/error-monitoring-sentry-exceptions-grafana-metricslogsalerts-for)

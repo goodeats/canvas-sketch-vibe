@@ -83,7 +83,7 @@ Generated images auto-save under `prompts/` on disk. Names and filenames use hyp
 
 ## Hosted auth (GitHub OAuth)
 
-Off locally unless GitHub env vars are set. Production requires them (`docs/plans/deployment.md`). `/healthz` and `/mcp` are not gated.
+Off locally unless GitHub env vars are set. Production requires them (`docs/plans/deployment.md`). `/healthz`, `/sentry-config`, and `/mcp` are not gated. Staging-only `/debug-sentry` uses `SENTRY_PROBE_TOKEN`, not the GitHub session.
 
 | Method | Path | Body | Response |
 |--------|------|------|----------|
@@ -97,3 +97,12 @@ Off locally unless GitHub env vars are set. Production requires them (`docs/plan
 Unauthenticated pages redirect to `/login?next=…`. Unauthenticated `/api/*` returns `401 {"error":"Sign in required","login":"/login"}`.
 
 Browser mutations (non-GET/HEAD/OPTIONS, including route actions and `/api` writes) are origin-checked: `Sec-Fetch-Site: cross-site` is rejected, and `Origin` (fallback `Referer`) must match **this deploy’s** canonical origin (`https://traingles.com`, `https://staging.traingles.com`, or local loopback). Staging is not trusted on production and vice versa. `POST /mcp` and `/healthz` are exempt. OAuth `redirect_uri` comes from `APP_ORIGIN` / Fly app name, never the `Host` header.
+
+## Sentry (hosted)
+
+| Method | Path | Auth | Response |
+|--------|------|------|----------|
+| GET | `/sentry-config` | public | `{ dsn, environment, release }`. `dsn` is `null` when `SENTRY_DSN` is unset. |
+| GET | `/debug-sentry` | `Authorization: Bearer <SENTRY_PROBE_TOKEN>` | Only when `FLY_APP_NAME` is `canvas-sketch-vibe-staging` (or explicit `SENTRY_ENVIRONMENT=staging` off Fly). `200 { ok, flushed, environment, release }` or `401`. Everywhere else (local, production, unknown apps): `404`. |
+
+Ops: [`docs/ops-sentry.md`](../../../docs/ops-sentry.md).

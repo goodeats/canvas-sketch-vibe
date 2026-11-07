@@ -248,10 +248,14 @@ describe('origin guard (PAT-110)', () => {
     assert.equal(JSON.stringify(junk).includes(secret), false);
   });
 
-  it('does not apply to GET /healthz, GET OAuth callback, or POST /mcp', async () => {
+  it('does not apply to GET /healthz, GET /sentry-config, GET OAuth callback, or POST /mcp', async () => {
     const base = await serve({ COMMIT_SHA: 'abc123' });
     const health = await fetch(`${base}/healthz`);
     assert.equal(health.status, 200);
+
+    const sentryConfig = await fetch(`${base}/sentry-config`);
+    assert.equal(sentryConfig.status, 200);
+    assert.equal(((await sentryConfig.json()) as { dsn: unknown }).dsn, null);
 
     const callback = await fetch(`${base}/auth/github/callback?code=x&state=y`, {
       headers: { origin: 'https://github.com', 'sec-fetch-site': 'cross-site' }
