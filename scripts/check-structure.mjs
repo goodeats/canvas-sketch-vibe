@@ -97,7 +97,7 @@ for (const top of namedRoots) {
 
 // Hosted public host is traingles.com (intentional spelling). Agents kept writing the misspelling.
 const wrongPublicHost = ['triangles', 'com'].join('.');
-const skipWrongHost = new Set(['node_modules', 'dist', 'reference', '.git']);
+const skipWrongHost = new Set(['node_modules', 'dist', '.git']);
 const textForHostCheck = /\.(md|example|yml|yaml|ts|tsx|mjs|js|json)$/;
 
 function walkText(dir) {

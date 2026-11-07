@@ -56,9 +56,9 @@ IDs normalize to kebab-case filenames: `triangle-field-v1.json`.
 
 `src/registry/radix-nova/blocks/sketch-workspace/` contains composable workspace UI exported for shadcn registry. Sketch route composition lives in `src/features/sketches/components/sketch-workspace.tsx`.
 
-## Reference material
+## Upstream inspiration
 
-`reference/canvas-sketch/` is the upstream Matt DesLauriers library — use for API ideas and examples. Do not import directly into app code; port patterns into this project's sketch type + renderer model.
+Print/export and design-control notes from public sources (no vendored trees): [`docs/reference-inspiration.md`](../../../docs/reference-inspiration.md). Port patterns into this project's sketch type + renderer model; do not import third-party sketch libraries into app code.
 
 ## Extension points (ordered)
 

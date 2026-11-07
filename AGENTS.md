@@ -76,7 +76,7 @@ Delegate when it keeps the main context small or lets work run in parallel. The 
 
 | Situation | Subagent |
 | --------- | -------- |
-| Reading `reference/` (large vendored trees) or wide codebase searches | `explore` (say quick/medium/thorough). Ask for a summary with file paths, not file dumps |
+| Wide codebase searches | `explore` (say quick/medium/thorough). Ask for a summary with file paths, not file dumps |
 | Checking UI behavior: preview, inspector, `/lab` grid | `computerUse`. Ask for screenshots of the specific states |
 | 2–3 competing designs or art approaches | `best-of-n-runner`, one worktree each. Compare rendered output |
 | Independent slices of a sweep (e.g. migrate N fixtures) | Parallel `generalPurpose`, one slice each |
@@ -94,7 +94,6 @@ When delegating:
 - `shared/`, `server/`, `packages/` are headless: no `three`, React, or `@/`/`@features/` imports (enforced).
 - Never edit a frozen recipe schema, an applied DB migration, or old fixtures. Version instead (`versioning` skill).
 - Never loosen or delete a failing check to get green.
-- Leave `reference/` untouched (read-only inspiration).
 - Spike scope: don't make drastic changes to the current editor while building the engine.
 - Branch from `dev` and open every PR **into `dev`**; never base a PR on another feature branch (it gets closed when that branch is deleted). `main` only takes release PRs from `dev`. Never delete `dev` or `main`. See [`docs/shipping.md`](docs/shipping.md); enforced by the `branch flow` check.
 - Owner's standing permission: agents may merge into `dev` once every check is green (no pending or skipped checks). Merge into `main` only when the task says to release, and only with a merge commit. Watch the deploy after every merge. Details: [`docs/agent-access.md`](docs/agent-access.md).
