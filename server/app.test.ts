@@ -11,6 +11,7 @@ const envKeys = [
   'GITHUB_CLIENT_SECRET',
   'ALLOWED_GITHUB_USER_ID',
   'SESSION_SECRET',
+  'APP_ORIGIN',
   'ART_DB_PATH',
   'ACCESS_PIN'
 ] as const;

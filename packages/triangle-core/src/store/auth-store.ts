@@ -1,12 +1,21 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, gt } from 'drizzle-orm';
+import { and, eq, gt, lte } from 'drizzle-orm';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import type * as schema from './schema.js';
-import { connections, sessions, users } from './schema.js';
+import { connections, oauthAttempts, sessions, users } from './schema.js';
 
 const now = () => new Date().toISOString();
 
 export const GITHUB_PROVIDER = 'github';
+export const OAUTH_ATTEMPT_TTL_MS = 10 * 60 * 1000;
+
+export type OAuthAttempt = {
+  id: string;
+  state: string;
+  codeVerifier: string;
+  nextPath: string;
+  expirationDate: string;
+};
 
 export type AuthUser = {
   id: string;
@@ -135,6 +144,59 @@ export class AuthStore {
   countUsers(): number {
     const row = this.db.select({ id: users.id }).from(users).all();
     return row.length;
+  }
+
+  createOAuthAttempt(input: {
+    state: string;
+    codeVerifier: string;
+    nextPath: string;
+    ttlMs?: number;
+    at?: Date;
+  }): OAuthAttempt {
+    const at = input.at ?? new Date();
+    this.purgeExpiredOAuthAttempts(at);
+    const timestamp = at.toISOString();
+    const id = randomUUID();
+    const expirationDate = new Date(at.getTime() + (input.ttlMs ?? OAUTH_ATTEMPT_TTL_MS)).toISOString();
+    const row = {
+      id,
+      state: input.state,
+      codeVerifier: input.codeVerifier,
+      nextPath: input.nextPath,
+      expirationDate,
+      createdAt: timestamp
+    };
+    this.db.insert(oauthAttempts).values(row).run();
+    return {
+      id,
+      state: input.state,
+      codeVerifier: input.codeVerifier,
+      nextPath: input.nextPath,
+      expirationDate
+    };
+  }
+
+  /** Delete and return the attempt if it exists and has not expired. Single-use. */
+  takeOAuthAttempt(id: string, at: Date = new Date()): OAuthAttempt | undefined {
+    const row = this.db.select().from(oauthAttempts).where(eq(oauthAttempts.id, id)).get();
+    if (!row) return undefined;
+    this.db.delete(oauthAttempts).where(eq(oauthAttempts.id, id)).run();
+    if (row.expirationDate <= at.toISOString()) return undefined;
+    return {
+      id: row.id,
+      state: row.state,
+      codeVerifier: row.codeVerifier,
+      nextPath: row.nextPath,
+      expirationDate: row.expirationDate
+    };
+  }
+
+  deleteOAuthAttempt(id: string): void {
+    this.db.delete(oauthAttempts).where(eq(oauthAttempts.id, id)).run();
+  }
+
+  purgeExpiredOAuthAttempts(at: Date = new Date()): void {
+    this.db.delete(oauthAttempts).where(lte(oauthAttempts.expirationDate, at.toISOString())).run();
   }
 }
 

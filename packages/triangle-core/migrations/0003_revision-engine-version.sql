@@ -1,7 +1,6 @@
 -- PAT-83: pin each recipe_revisions row to an engine SemVer.
--- Journal idx 2 / filename 0002 until PAT-110 (#69) lands 0002_oauth-attempts. After #69 merges,
--- merge origin/dev, rename this to 0003_revision-engine-version, set journal idx 3, and point
--- 0003_snapshot.json prevId at #69's 0002 snapshot id. Do not regenerate this SQL.
+-- Journal idx 3 / 0003_revision-engine-version, after PAT-110 (#69) 0002_oauth-attempts.
+-- Snapshot prevId is #69's 0002 id (3d8463e6-89bd-4c36-b7a2-5ba40076bb3f). Do not regenerate this SQL.
 --
 -- Invariant: #70 is not deployed alone; #71 supersedes it. No host ever runs engine 1.1.0
 -- without this column. Unanimous 1.1.0 rolls therefore do not prove the revision originated

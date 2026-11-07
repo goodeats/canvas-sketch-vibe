@@ -100,3 +100,17 @@ export const sessions = sqliteTable(
   },
   (table) => [index('sessions_user').on(table.userId)]
 );
+
+// In-flight GitHub OAuth (PAT-110). Cookie holds only the opaque id; PKCE verifier stays here.
+export const oauthAttempts = sqliteTable(
+  'oauth_attempts',
+  {
+    id: text('id').primaryKey(),
+    state: text('state').notNull().unique(),
+    codeVerifier: text('code_verifier').notNull(),
+    nextPath: text('next_path').notNull(),
+    expirationDate: text('expiration_date').notNull(),
+    createdAt: text('created_at').notNull()
+  },
+  (table) => [index('oauth_attempts_expiration').on(table.expirationDate)]
+);

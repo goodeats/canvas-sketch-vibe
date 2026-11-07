@@ -1,5 +1,3 @@
--- Copy of PR #69 0002_oauth-attempts.sql, used to prove this engine-version backfill
--- still applies on a DB that already has oauth_attempts (the #69-then-#71 order).
 CREATE TABLE `oauth_attempts` (
 	`id` text PRIMARY KEY NOT NULL,
 	`state` text NOT NULL,

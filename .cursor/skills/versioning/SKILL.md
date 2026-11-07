@@ -122,7 +122,7 @@ How:
 - `openStore()` copies an existing file to `<file>.bak-<timestamp>` before applying pending migrations.
 - DB migrations change **tables**, never recipe blobs. Blob changes are schema migrations (above).
 - Proof: `test/store.e2e.test.ts` builds a fresh DB and asserts every table's columns match `schema.ts` (forgot `db:generate` → fails). When the second migration lands, also check in a DB file built at the first migration and test that it upgrades with its data intact.
-- Journal `idx` values must be unique and sequential (`check:structure`). Two open PRs must not both add `0002_*`. After the earlier PR merges, merge `origin/dev` and renumber, then rebuild `migrations/meta/` snapshots so both SQL files survive. Do not force-push.
+- Journal `idx` values must be unique and sequential (`check:structure`). Two open PRs must not both add `0002_*`. After the earlier PR merges, merge `origin/dev` and renumber, then rebuild `migrations/meta/` snapshots so both SQL files survive (`prevId` chained). Current chain: `0002_oauth-attempts` (#69) then `0003_revision-engine-version` (#71). Do not force-push.
 
 ## Tool contracts (MCP / HTTP / CLI)
 

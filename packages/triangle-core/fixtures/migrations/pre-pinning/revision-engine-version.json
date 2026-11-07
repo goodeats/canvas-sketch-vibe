@@ -1,5 +1,5 @@
 {
-  "description": "Recipe revisions as they existed after 0001_auth-tables, before recipe_revisions.engine_version. Rolls already recorded engineVersion. Used to prove 0002_revision-engine-version backfill. #70 is not deployed; #71 supersedes it. A row with no match-stroke and only 1.0.0 rolls (or no rolls) is 1.0.0. 1.1.0 rolls on a non-match-stroke revision, or rolls of an unavailable engine, stay unresolved.",
+  "description": "Recipe revisions as they existed on a #69-state DB (0000–0002_oauth-attempts), before recipe_revisions.engine_version. Rolls already recorded engineVersion. Used to prove 0003_revision-engine-version backfill. #70 is not deployed; #71 supersedes it. A row with no match-stroke and only 1.0.0 rolls (or no rolls) is 1.0.0. 1.1.0 rolls on a non-match-stroke revision, or rolls of an unavailable engine, stay unresolved.",
   "revisions": [
     {
       "id": "rev-1.0.0-rolled",

@@ -75,6 +75,7 @@ These are the same steps as [Epic Stack's deployment guide](https://github.com/e
    - `SESSION_SECRET` (required): a random value that nobody types. Already set on the apps; an agent may rotate it: `fly secrets set --stage SESSION_SECRET=$(openssl rand -hex 32) --app <app>`. Rotating it signs every browser out.
    - `MCP_BEARER_TOKEN` (optional, required for remote MCP): a long random value nobody types. `fly secrets set MCP_BEARER_TOKEN=$(openssl rand -hex 32) --app <app>`. The app boots without it; `POST /mcp` then returns 503 until you set one.
    - `MCP_ALLOWED_ORIGINS` (optional): comma-separated origins (`https://host[:port]`) allowed when a request sends `Origin`. Compared as canonical scheme+host+port, not hostnames. Same-origin and clients with no `Origin` are already allowed.
+   - `APP_ORIGIN` (optional): canonical origin for OAuth `redirect_uri` and the browser mutation allowlist (`https://traingles.com` or `https://staging.traingles.com`). If unset, staging/production Fly app names map to those URLs; local default is `http://localhost:5173`. Never taken from the `Host` header.
    - `HF_TOKEN` (optional): used by the Prompts workspace.
    - `SENTRY_DSN` (optional until the Sentry SDK ships, then required for events): per-app DSN from Sentry org `patn-dev`. Staging DSN on `canvas-sketch-vibe-staging`, production DSN on `canvas-sketch-vibe`. Unset = SDK no-op. See [`../ops-sentry.md`](../ops-sentry.md).
    - `SENTRY_PROBE_TOKEN` (optional, **staging only**): Bearer token for `GET /debug-sentry`. Do not set on production.
@@ -97,7 +98,7 @@ To let future agents run `fly` without the login link, add a Fly token as `FLY_A
 
 ## Day to day
 
-- **Use it:** open https://staging.traingles.com or https://traingles.com and click **Sign in with GitHub**. Only the allowlisted GitHub user (`goodeats`) can get a session. The session lasts 30 days per browser. To sign out, send `POST /logout` (this browser) or `POST /logout-everywhere` (every browser), with the CSRF token from `/login`. The public hostnames are spelled **traingles.com** (intentional).
+- **Use it:** open https://staging.traingles.com or https://traingles.com and click **Sign in with GitHub**. Only the allowlisted GitHub user (`goodeats`) can get a session. The session lasts 30 days per browser. To sign out, send `POST /logout` (this browser) or `POST /logout-everywhere` (every browser). The public hostnames are spelled **traingles.com** (intentional).
 - **Engine CLI on the hosted store:** run `fly ssh console --app canvas-sketch-vibe -C "sh -c 'cd /app && npm run triangle -- rolls --starred'"`. Wake the machine first by opening the URL; it auto-stops when idle.
 - **Remote MCP:** point a Streamable HTTP client at `https://<app>.fly.dev/mcp` with `Authorization: Bearer <MCP_BEARER_TOKEN>`. Same tools as local stdio, against `/data/art.sqlite`. See [`../recipes.md`](../recipes.md). Hosted `/lab` is the next slice.
 - **Logs:** `fly logs --app <app>`. **Status:** `fly status --app <app>`. **Exceptions:** Sentry (`docs/ops-sentry.md`); staging project `canvas-sketch-vibe-staging`, prod `canvas-sketch-vibe`. Verify ingestion: `curl -fsS https://staging.traingles.com/debug-sentry -H "Authorization: Bearer $SENTRY_PROBE_TOKEN"`.
@@ -125,7 +126,7 @@ To let future agents run `fly` without the login link, add a Fly token as `FLY_A
 - **The API** answers `401 {"error":"Sign in required"}`.
 - **After GitHub OAuth** as the allowlisted numeric user id, the server creates (or reuses) a `users` + `connections` row, inserts a `sessions` row, and sets a signed, `HttpOnly`, `Secure` (in production), `SameSite=Lax` cookie that holds the session id. The session lasts 30 days. `POST /logout` deletes that row; `POST /logout-everywhere` deletes every session for that user.
 - **Anyone else** who completes GitHub OAuth gets a 403 page. No account is created. Signups are off.
-- OAuth uses `state` plus PKCE (`S256`). State-changing auth routes (`POST /auth/github`, `/logout`, `/logout-everywhere`) require a CSRF token from `/login` and reject a mismatched `Origin`. Auth routes are rate-limited (20 unsuccessful attempts / 15 min / IP).
+- OAuth uses `state` plus PKCE (`S256`). State and the PKCE verifier sit in `oauth_attempts` (10-minute TTL, single-use); the cookie holds only an opaque id. Browser mutations (route actions, `/api` writes, auth POSTs) are origin-checked (`Sec-Fetch-Site` + this deploy’s canonical `Origin`/`Referer`; staging is not trusted on production). Logout is POST-only. Login has a honeypot. Auth routes are rate-limited (20 unsuccessful attempts / 15 min / IP). `POST /mcp` and `/healthz` are not origin-guarded this way.
 
 Locally, leave the GitHub env vars unset and the editor stays open. Production (`NODE_ENV=production`) refuses to boot if `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `ALLOWED_GITHUB_USER_ID`, or `SESSION_SECRET` is missing.
 
@@ -133,7 +134,7 @@ Locally, leave the GitHub env vars unset and the editor stays open. Production (
 
 ### Create the GitHub OAuth apps (you, once per environment)
 
-Make **two** OAuth apps (staging and production) while signed in as `goodeats`. GitHub OAuth apps allow [up to 10 callback URLs](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app); we register **one** per app — that environment's custom domain. Sign in at the custom domain; the server sends GitHub `redirect_uri` from the request `Host`.
+Make **two** OAuth apps (staging and production) while signed in as `goodeats`. GitHub OAuth apps allow [up to 10 callback URLs](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app); we register **one** per app — that environment's custom domain. Sign in at the custom domain; the server sends GitHub `redirect_uri` from the canonical origin (`APP_ORIGIN`, else the Fly app name), never the request `Host`.
 
 1. Open [GitHub → Settings → Developer settings → OAuth Apps](https://github.com/settings/developers) → **New OAuth App**.
 2. Fill in (the public host is **traingles.com**, intentional spelling):
@@ -174,7 +175,7 @@ Make **two** OAuth apps (staging and production) while signed in as `goodeats`. 
 
 Agents checking pages: `/healthz` stays public. Browser APIs need a real GitHub session cookie (OAuth cannot be completed with `curl` alone).
 
-If **Sign in with GitHub** fails, `fly logs --app canvas-sketch-vibe-staging` shows a JSON line `{ msg: "auth-gate", event, reason, ... }` with no secrets. `oauth_start_rejected` means the POST to `/auth/github` never reached GitHub (CSRF or Origin). `oauth_callback_rejected` is the return from GitHub: `missing_cookie` (no `csv_session` on the callback), `cookie_unreadable` (present but expired or bad signature), `missing_oauth_state` (cookie decoded but the in-flight GitHub `state`/`verifier` were not on it), `state_mismatch`, or `github_exchange_failed`. OAuth `state` lives in the signed cookie, not a SQLite row. The cookie is host-only, `SameSite=Lax` (Strict would drop it on GitHub's redirect), `Secure` in production, `Path=/`. Sign in at the custom domain so `Host` matches the registered callback.
+If **Sign in with GitHub** fails, `fly logs --app canvas-sketch-vibe-staging` shows a JSON line `{ msg: "auth-gate", event, reason, ... }` or `{ msg: "origin-guard", event: "blocked", ... }` with no secrets. Origin-guard logs only a sanitized scheme+host, never a Referer/Origin query. `origin-guard` `blocked` means `Sec-Fetch-Site` was `cross-site` or `Origin`/`Referer` was not this deploy’s origin. `oauth_start_rejected` with `honeypot` means the hidden login field was filled. `oauth_callback_rejected` is the return from GitHub: `missing_cookie` (no `csv_session` on the callback), `cookie_unreadable` (present but expired or bad signature), `missing_oauth_state` (cookie decoded but no unused attempt row), `state_mismatch`, or `github_exchange_failed`. OAuth `state` and PKCE live in `oauth_attempts`, keyed by an opaque id on the cookie. The cookie is host-only, `SameSite=Lax` (Strict would drop it on GitHub's redirect), `Secure` in production, `Path=/`. Sign in at the custom domain so the allowlisted origin matches the registered callback.
 
 Trust proxy is on in production so `Secure` cookies, `https://` `redirect_uri`, and `req.ip` (not the Fly edge) work behind Fly.
 
@@ -189,3 +190,4 @@ Trust proxy is on in production so `Secure` cookies, `https://` `redirect_uri`, 
 | 2026-11-07 | PAT-99: PIN gate replaced by GitHub OAuth restricted to `ALLOWED_GITHUB_USER_ID`. Epic-style `users` / `connections` / `sessions` tables in `art.sqlite`. `/healthz` public; `/mcp` still Bearer. Public hostnames are `traingles.com` / `staging.traingles.com` (intentional spelling). Each OAuth app gets that environment's homepage and a single custom-domain callback. GitHub allows up to 10 callbacks; we register one. |
 | 2026-11-07 | Spec review of #57: stream the SDK body with backpressure and AbortSignal on disconnect; compare canonical origins (scheme+host+port); auth and origin before body parse so unauthenticated junk is 401 and the SDK owns JSON-RPC parse errors; tighter Bearer regex; `handler.close()` on SIGINT/SIGTERM. |
 | 2026-11-07 | PAT-104 Sentry SDK: `@sentry/node` + `@sentry/react`, DSN from `SENTRY_DSN`, no-op when unset, runtime `/sentry-config` for the browser, staging-only `/debug-sentry`. Ops: [`../ops-sentry.md`](../ops-sentry.md). |
+| 2026-11-07 | PAT-110: Epic Stack 035 CSRF. SameSite=Lax cookies, no mutating GET, origin allowlist middleware on browser mutations, login honeypot, OAuth state/PKCE in AuthStore, `redirect_uri` from canonical origin. |

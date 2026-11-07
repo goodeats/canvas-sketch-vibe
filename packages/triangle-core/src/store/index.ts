@@ -3,7 +3,9 @@ export {
   AuthStore,
   type AuthUser,
   GITHUB_PROVIDER,
-  type GitHubProfileInput
+  type GitHubProfileInput,
+  OAUTH_ATTEMPT_TTL_MS,
+  type OAuthAttempt
 } from './auth-store.js';
 export {
   DEFAULT_DB_PATH,
@@ -13,4 +15,4 @@ export {
   type StoredRevision,
   StoreError
 } from './recipe-store.js';
-export { connections, sessions, users } from './schema.js';
+export { connections, oauthAttempts, sessions, users } from './schema.js';

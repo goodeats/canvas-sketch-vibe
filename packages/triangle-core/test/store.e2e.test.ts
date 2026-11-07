@@ -7,7 +7,15 @@ import Database from 'better-sqlite3';
 import { getTableConfig } from 'drizzle-orm/sqlite-core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ENGINE_VERSION, UNRESOLVED_ENGINE_PIN } from '../src/index.js';
-import { connections, recipeRevisions, recipes, rolls, sessions, users } from '../src/store/schema.js';
+import {
+  connections,
+  oauthAttempts,
+  recipeRevisions,
+  recipes,
+  rolls,
+  sessions,
+  users
+} from '../src/store/schema.js';
 
 const run = promisify(execFile);
 const packageRoot = join(import.meta.dirname, '..');
@@ -48,6 +56,29 @@ describe('recipe store via the CLI', () => {
     dir = mkdtempSync(join(tmpdir(), 'triangle-store-'));
     dbPath = join(dir, 'data', 'art.sqlite');
   });
+
+  function applyJournaledMigrations(sqlite: Database.Database, tags: string[]) {
+    const journal = JSON.parse(
+      readFileSync(join(packageRoot, 'migrations', 'meta', '_journal.json'), 'utf8')
+    ) as { entries: { tag: string; when: number }[] };
+    sqlite.exec(`
+      CREATE TABLE IF NOT EXISTS __drizzle_migrations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        hash text NOT NULL,
+        created_at numeric
+      );
+    `);
+    for (const tag of tags) {
+      const sql = readFileSync(join(packageRoot, 'migrations', `${tag}.sql`), 'utf8');
+      for (const statement of sql.split('--> statement-breakpoint')) {
+        const chunk = statement.trim();
+        if (chunk) sqlite.exec(chunk);
+      }
+      const when = journal.entries.find((entry) => entry.tag === tag)?.when;
+      expect(when).toEqual(expect.any(Number));
+      sqlite.exec(`INSERT INTO __drizzle_migrations (hash, created_at) VALUES ('${tag}', ${when});`);
+    }
+  }
 
   it('saves revisions only when the recipe changes, and exports each exactly as saved', async () => {
     expect((await triangle('save', greenField)).lines[0]).toMatchObject({
@@ -120,7 +151,7 @@ describe('recipe store via the CLI', () => {
     expect(readdirSync(join(dir, 'data'))).toEqual(['art.sqlite']);
 
     const sqlite = new Database(dbPath, { readonly: true });
-    for (const table of [recipes, recipeRevisions, rolls, users, connections, sessions]) {
+    for (const table of [recipes, recipeRevisions, rolls, users, connections, sessions, oauthAttempts]) {
       const { name, columns } = getTableConfig(table);
       const actual = (
         sqlite.prepare(`SELECT name FROM pragma_table_xinfo('${name}')`).all() as { name: string }[]
@@ -166,7 +197,7 @@ describe('recipe store via the CLI', () => {
 
     const upgraded = new Database(dbPath, { readonly: true });
     expect(upgraded.prepare('SELECT name FROM recipes').all()).toEqual([{ name: 'kept-recipe' }]);
-    for (const table of [users, connections, sessions]) {
+    for (const table of [recipeRevisions, users, connections, sessions, oauthAttempts]) {
       const { name, columns } = getTableConfig(table);
       const actual = (
         upgraded.prepare(`SELECT name FROM pragma_table_xinfo('${name}')`).all() as { name: string }[]
@@ -180,7 +211,35 @@ describe('recipe store via the CLI', () => {
     upgraded.close();
   });
 
-  it('backfills revision pins from roll and recipe evidence; unresolved rows are not guessed', async () => {
+  it('upgrades a DB stopped at 0001_auth-tables, keeping users, and adds oauth_attempts', async () => {
+    mkdirSync(join(dir, 'data'), { recursive: true });
+    const sqlite = new Database(dbPath);
+    applyJournaledMigrations(sqlite, ['0000_init', '0001_auth-tables']);
+    sqlite.exec(`
+      INSERT INTO users (id, username, name, email, created_at, updated_at)
+        VALUES ('kept-user', 'goodeats', 'Pat', NULL, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
+    `);
+    sqlite.close();
+
+    expect((await triangle('recipes')).lines).toEqual([]);
+
+    const upgraded = new Database(dbPath, { readonly: true });
+    expect(upgraded.prepare('SELECT username FROM users').all()).toEqual([{ username: 'goodeats' }]);
+    for (const table of [oauthAttempts, recipeRevisions]) {
+      const { name, columns } = getTableConfig(table);
+      const actual = (
+        upgraded.prepare(`SELECT name FROM pragma_table_xinfo('${name}')`).all() as { name: string }[]
+      )
+        .map((c) => c.name)
+        .sort();
+      expect(actual, `${name}: schema.ts and migrations/ disagree; run db:generate`).toEqual(
+        columns.map((c) => c.name).sort()
+      );
+    }
+    upgraded.close();
+  });
+
+  it('backfills mixed history on a #69-state DB (0000–0002) via 0003', async () => {
     mkdirSync(join(dir, 'data'), { recursive: true });
     const fixture = JSON.parse(
       readFileSync(
@@ -197,27 +256,25 @@ describe('recipe store via the CLI', () => {
         rolls: { id: string; engineVersion: string; seed: string }[];
       }[];
     };
-    const journal = JSON.parse(
-      readFileSync(join(packageRoot, 'migrations', 'meta', '_journal.json'), 'utf8')
-    ) as { entries: { tag: string; when: number }[] };
+    const snap2 = JSON.parse(
+      readFileSync(join(packageRoot, 'migrations', 'meta', '0002_snapshot.json'), 'utf8')
+    ) as { id: string };
+    const snap3 = JSON.parse(
+      readFileSync(join(packageRoot, 'migrations', 'meta', '0003_snapshot.json'), 'utf8')
+    ) as { id: string; prevId: string };
+    expect(snap3.prevId).toBe(snap2.id);
+
     const sqlite = new Database(dbPath);
-    for (const tag of ['0000_init', '0001_auth-tables']) {
-      const sql = readFileSync(join(packageRoot, 'migrations', `${tag}.sql`), 'utf8');
-      for (const statement of sql.split('--> statement-breakpoint')) {
-        const chunk = statement.trim();
-        if (chunk) sqlite.exec(chunk);
-      }
-      const when = journal.entries.find((entry) => entry.tag === tag)?.when;
-      expect(when).toEqual(expect.any(Number));
-      sqlite.exec(`
-        CREATE TABLE IF NOT EXISTS __drizzle_migrations (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          hash text NOT NULL,
-          created_at numeric
-        );
-        INSERT INTO __drizzle_migrations (hash, created_at) VALUES ('${tag}', ${when});
-      `);
-    }
+    applyJournaledMigrations(sqlite, ['0000_init', '0001_auth-tables', '0002_oauth-attempts']);
+    expect(
+      sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'oauth_attempts'").get()
+    ).toEqual({ name: 'oauth_attempts' });
+    expect(
+      sqlite
+        .prepare("SELECT 1 AS ok FROM pragma_table_xinfo('recipe_revisions') WHERE name = 'engine_version'")
+        .get()
+    ).toBeUndefined();
+
     const insertRecipe = sqlite.prepare(
       `INSERT INTO recipes (id, name, created_at, updated_at)
        VALUES (?, ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`
@@ -244,6 +301,11 @@ describe('recipe store via the CLI', () => {
     expect(listed.code).toBe(0);
 
     const upgraded = new Database(dbPath, { readonly: true });
+    expect(
+      upgraded
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'oauth_attempts'")
+        .get()
+    ).toEqual({ name: 'oauth_attempts' });
     for (const row of fixture.revisions) {
       expect(
         upgraded.prepare('SELECT engine_version AS engine FROM recipe_revisions WHERE id = ?').get(row.id),
@@ -295,68 +357,6 @@ describe('recipe store via the CLI', () => {
       created: true
     });
     expect(UNRESOLVED_ENGINE_PIN).toBe('unresolved');
-  });
-
-  it('applies engine-version backfill on a DB that already has #69 oauth_attempts', async () => {
-    mkdirSync(join(dir, 'data'), { recursive: true });
-    const journal = JSON.parse(
-      readFileSync(join(packageRoot, 'migrations', 'meta', '_journal.json'), 'utf8')
-    ) as { entries: { tag: string; when: number }[] };
-    const sqlite = new Database(dbPath);
-    for (const tag of ['0000_init', '0001_auth-tables']) {
-      const sql = readFileSync(join(packageRoot, 'migrations', `${tag}.sql`), 'utf8');
-      for (const statement of sql.split('--> statement-breakpoint')) {
-        const chunk = statement.trim();
-        if (chunk) sqlite.exec(chunk);
-      }
-      const when = journal.entries.find((entry) => entry.tag === tag)?.when;
-      expect(when).toEqual(expect.any(Number));
-      sqlite.exec(`
-        CREATE TABLE IF NOT EXISTS __drizzle_migrations (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          hash text NOT NULL,
-          created_at numeric
-        );
-        INSERT INTO __drizzle_migrations (hash, created_at) VALUES ('${tag}', ${when});
-      `);
-    }
-    const oauthSql = readFileSync(
-      join(packageRoot, 'fixtures', 'migrations', 'pre-pinning', 'oauth-attempts.sql'),
-      'utf8'
-    );
-    for (const statement of oauthSql.split('--> statement-breakpoint')) {
-      const chunk = statement
-        .split('\n')
-        .filter((line) => !line.trim().startsWith('--'))
-        .join('\n')
-        .trim();
-      if (chunk) sqlite.exec(chunk);
-    }
-    sqlite
-      .prepare(
-        `INSERT INTO recipes (id, name, created_at, updated_at)
-         VALUES ('kept-id', 'kept-after-oauth', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`
-      )
-      .run();
-    sqlite
-      .prepare(
-        `INSERT INTO recipe_revisions (id, recipe_id, revision, recipe_json, created_at)
-         VALUES ('rev-oauth', 'kept-id', 1, ?, '2026-01-01T00:00:00.000Z')`
-      )
-      .run(JSON.stringify({ ...greenFieldJson, name: 'kept-after-oauth' }));
-    sqlite.close();
-
-    expect((await triangle('recipes')).code).toBe(0);
-    const upgraded = new Database(dbPath, { readonly: true });
-    expect(
-      upgraded
-        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'oauth_attempts'")
-        .get()
-    ).toEqual({ name: 'oauth_attempts' });
-    expect(
-      upgraded.prepare('SELECT engine_version AS engine FROM recipe_revisions WHERE id = ?').get('rev-oauth')
-    ).toEqual({ engine: '1.0.0' });
-    upgraded.close();
   });
 
   it('rolls a stored 1.0.0 revision by name on a 1.1.0 binary', async () => {
