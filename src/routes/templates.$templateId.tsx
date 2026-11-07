@@ -6,3 +6,5 @@ export function TemplateDetailRoute() {
 
   return <TemplateWorkspace mode="detail" templateId={templateId} />;
 }
+
+export default TemplateDetailRoute;

@@ -1,11 +1,11 @@
 # Deployment: Fly.io staging + production, SQLite on a volume, Litestream to Tigris
 
-Merges to `dev` deploy **staging**; release PRs `dev` → `main` deploy **production** ([`../shipping.md`](../shipping.md)). Both run the same image on Fly.io: the current Express server, the Vite build, the triangle CLI, and `data/art.sqlite`, unchanged, on a volume. Litestream streams the SQLite store to Tigris (Fly's S3-compatible storage) every second, so a lost machine or volume restores itself on the next boot.
+Merges to `dev` deploy **staging**; release PRs `dev` → `main` deploy **production** ([`../shipping.md`](../shipping.md)). Both run the same image on Fly.io: the Express server hosting React Router (`react-router build` → `build/client` + `build/server`), the triangle CLI, and `data/art.sqlite`, unchanged, on a volume. Litestream streams the SQLite store to Tigris (Fly's S3-compatible storage) every second, so a lost machine or volume restores itself on the next boot.
 
 ```text
  browser ── HTTPS + GitHub login ─► Fly machine (1 per app, auto-stop)
  MCP client ── HTTPS + Bearer ───► POST /mcp (triangle tools, same art.sqlite)
-                                   ├─ node server/index.ts   (Express: API + dist/ + /mcp)
+                                   ├─ node server/index.ts   (Express: /healthz, /mcp, /api, React Router, build/client)
                                    ├─ litestream replicate   ──► Tigris bucket (per app)
                                    └─ /data volume: art.sqlite, sketches/my, sketches/assets, prompts
 ```

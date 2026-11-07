@@ -4,3 +4,5 @@ import { redirect } from 'react-router-dom';
 export function generateLoader() {
   return redirect('/prompts');
 }
+
+export { generateLoader as loader };

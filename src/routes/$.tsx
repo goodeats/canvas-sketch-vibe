@@ -42,3 +42,6 @@ export function SplatRoute() {
     </div>
   );
 }
+
+export { SplatErrorBoundary as ErrorBoundary, splatLoader as loader };
+export default SplatRoute;
