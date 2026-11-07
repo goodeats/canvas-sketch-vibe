@@ -16,12 +16,14 @@ function pixelRecipe(input: {
   layout?: { style: 'grid'; rows: number; columns: number } | { style: 'random'; count: number };
   fill?: { basis: 'pixel' } | { basis: 'none' } | { basis: 'defined'; color: string };
   stroke?: { basis: 'pixel' } | { basis: 'none' } | { basis: 'defined'; color: string };
+  frame?: { x: number; y: number; width: number; height: number; format?: 'percent' | 'pixel' };
 }) {
   return parseRecipe({
     schemaVersion: 1,
     canvas: { width: input.width, height: input.height, background: '#101014' },
     layers: [
       {
+        ...(input.frame === undefined ? {} : { frame: input.frame }),
         designs: {
           layout: input.layout ?? { style: 'grid', rows: 2, columns: 2 },
           size: { min: 8, max: 8, format: 'pixel' },
@@ -289,6 +291,59 @@ describe('pixel basis image sampling (engine 1.4.0)', () => {
       }))
     );
     expect(sampled.items.some((item) => item.fill !== '#ff00ff')).toBe(true);
+  });
+
+  it('cover and fill disagree at the same interior point on a tall image', () => {
+    const stripes = rgbaPngDataUri(1, 4, [
+      [255, 0, 0, 255],
+      [0, 255, 0, 255],
+      [0, 0, 255, 255],
+      [255, 255, 255, 255]
+    ]);
+    const canvas = { width: 100, height: 100, uri: stripes };
+    const filled = generate(pixelRecipe({ ...canvas, fit: 'fill' }), goldenSeed);
+    const covered = generate(pixelRecipe({ ...canvas, fit: 'cover' }), goldenSeed);
+    const atOrigin = (scene: typeof filled) => scene.items.find((item) => item.x === 0 && item.y === 0)?.fill;
+    expect(atOrigin(filled)).toBe('#ff0000');
+    expect(atOrigin(covered)).toBe('#00ff00');
+  });
+
+  it('samples pixel colour in canvas space when the layout frame is shifted', () => {
+    const recipe = pixelRecipe({
+      width: 100,
+      height: 100,
+      uri: quadrant2x2Uri,
+      fit: 'fill',
+      frame: { x: 50, y: 0, width: 50, height: 100, format: 'percent' }
+    });
+    const scene = generate(recipe, goldenSeed);
+    expect(scene.items.map((item) => ({ x: item.x, y: item.y, fill: item.fill }))).toEqual([
+      { x: 50, y: 0, fill: '#00ff00' },
+      { x: 100, y: 0, fill: '#00ff00' },
+      { x: 50, y: 100, fill: '#ffffff' },
+      { x: 100, y: 100, fill: '#ffffff' }
+    ]);
+  });
+
+  it('pixel stroke with alpha below 128 is none', () => {
+    const uri = rgbaPngDataUri(2, 1, [
+      [255, 0, 0, 127],
+      [0, 255, 0, 128]
+    ]);
+    const recipe = pixelRecipe({
+      width: 100,
+      height: 10,
+      uri,
+      fit: 'fill',
+      fill: { basis: 'none' },
+      stroke: { basis: 'pixel' },
+      layout: { style: 'grid', rows: 2, columns: 2 }
+    });
+    const scene = generate(recipe, goldenSeed);
+    expect(scene.items[0]?.stroke).toBeNull();
+    expect(scene.items[0]?.lineWidth).toBe(0);
+    expect(scene.items[1]?.stroke).toBe('#00ff00');
+    expect(scene.items[1]?.lineWidth).toBeGreaterThan(0);
   });
 
   it('samples stroke from the same centre as fill', () => {
