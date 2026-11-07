@@ -54,7 +54,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | S-06 | Cloud agent Node 24 | Make Cloud Agent VMs run Node 24 by default | 55% | Owner call; environment change |
 | S-07 | Contact sheet | `/lab` route in the existing app first; MCP App later | 60% | Owner call; next UI slice |
 | X-01 | Live preview in `/lab` | Inline SVG vs Canvas 2D vs Three.js | 45% | Building `/lab` |
-| T-27 | Resize after engine bumps | Explicit certified from→current engine pairs with frozen scene/SVG goldens; no semver inference. Unverified pairs keep the stored PNG. | 88% | A major bump that cannot be proven identical (then Slice B: stored scenes or frozen generators) |
+| T-28 | Resize after engine bumps | Explicit certified from→current engine pairs with frozen scene/SVG goldens; no semver inference. Unverified pairs keep the stored PNG. | 88% | A major bump that cannot be proven identical (then Slice B: stored scenes or frozen generators) |
 | X-02 | Store scenes? | Store scene JSON per roll vs frozen generators, for **incompatible** (major) pairs only | 45% | First major bump that cannot be certified |
 | T-22 | Hosting | Fly.io (staging + prod apps, 1 machine + `/data` volume each), Litestream 0.5 → Tigris for the SQLite file | 80% | Need more than one writer machine, or Litestream stops being maintained |
 | T-23 | Hosted access | GitHub OAuth restricted to `ALLOWED_GITHUB_USER_ID`, Epic-style `users`/`connections`/`sessions` in `art.sqlite`, signed httpOnly session cookie; `/healthz` open; `/mcp` Bearer (`MCP_BEARER_TOKEN`) | 88% | Anyone besides the owner needs an account, or remote MCP needs OAuth (PAT-82) |
@@ -188,7 +188,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 
 Lean: inline SVG first, add Canvas 2D only if counts make it slow.
 
-### T-27 Certified engine pairs for resize (88%)
+### T-28 Certified engine pairs for resize (88%)
 Resize (`export-roll --width`, MCP `get_roll_image` width) re-generates from revision + seed only when `roll.engineVersion === ENGINE_VERSION` or the pair is listed in `CERTIFIED_ENGINE_PAIRS`. A pair is listed only with frozen scene JSON + SVG goldens under `fixtures/engine-compat/<from>/` that stay byte-identical under the current engine (artwork fields; `engineVersion` on the scene is the producing engine's stamp). Same-major semver is not a gate. Unverified pairs throw a clear error (MCP `isError: true` with rollId, both versions, requested width, recovery hint); omitted width still returns the stored PNG. PAT-83 Slice A / PAT-100.
 
 **Why:** minor bumps add capability without changing existing recipe+seed output. Exact string equality would silently kill print-size export of every starred roll. Inferring from semver would allow an unverified 1.0.1-style pair.
@@ -203,7 +203,7 @@ Resize (`export-roll --width`, MCP `get_roll_image` width) re-generates from rev
 | Store scene JSON | Exact record, survives **incompatible** engine changes | ~1 MB per 10k items |
 | Frozen per-major generators | Tiny rows | More code to keep `generate@1` dispatching |
 
-Compatible minors (T-27) regenerate from recipe + seed. Scene storage / frozen generators remain the path for pairs that cannot be certified. Lean still: store PNG + revision + seed + engine version; do not store scene JSON yet.
+Compatible minors (T-28) regenerate from recipe + seed. Scene storage / frozen generators remain the path for pairs that cannot be certified. Lean still: store PNG + revision + seed + engine version; do not store scene JSON yet.
 
 ### T-22 Fly.io + Litestream → Tigris (80%)
 The store is synchronous better-sqlite3 on local disk and writes PNG bytes per roll, so it wants a real disk next to the process. Fly gives that (a volume) with the Epic Stack deploy shape the owner already knows. Cloudflare D1/Workers would need an async store and wasm resvg (2–3× slower, 10 ms CPU on the free plan). LiteFS is unsupported by Fly now and conflicts with auto-stop; Turso would also force an async store. Litestream streams WAL changes to Tigris and restores on an empty volume (`restore-if-db-not-exists`), verified in Docker with point-in-time restore. Plan: [`docs/plans/deployment.md`](plans/deployment.md).
@@ -278,4 +278,4 @@ Why this is safe: blast radius is staging. `main` (production) only moves throug
 | 2026-11-07 | agent | T-11: stream MCP responses, exact origin match, auth before parse, `handler.close()` on shutdown (#57 spec review). |
 | 2026-11-07 | owner + agent | T-25 (PAT-106): React Router v7 framework mode, explicit `app/routes.ts`, Express host. |
 | 2026-11-07 | agent | T-26 (PAT-107): UI pages as route modules with loaders/actions, pathless `_app`/`_auth`, real HTTP 404s. `ClientOnly` removed. |
-| 2026-11-07 | agent | T-27 (PAT-83 Slice A): certified engine pairs for resize. X-02 narrowed to incompatible/major pairs only. Engine 1.1.0 (PAT-100 `match-stroke`). |
+| 2026-11-07 | agent | T-28 (PAT-83 Slice A): certified engine pairs for resize. X-02 narrowed to incompatible/major pairs only. Engine 1.1.0 (PAT-100 `match-stroke`). T-27 is Sentry on #66. |
