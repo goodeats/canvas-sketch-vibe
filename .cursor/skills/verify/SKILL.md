@@ -94,6 +94,7 @@ Record new checks in the table below.
 | Roll threads: `parent_roll_id` on delete restrict, missing/self/cycle rejected, re-roll child gets a new seed, `engine: current` does not rewrite the parent | `roll-thread.test.ts`; `server.e2e.test.ts`; `roll-feed-service.test.ts`; `e2e/roll-threads.spec.ts` |
 | `/new` default sketch golden stays in sync | `default-new-sketch.test.ts` |
 | Old recipes keep loading | Fixture test (planned, `versioning` skill) |
+| Incident-fix / `self-heal` PRs never auto-merge | `docs/agent-access.md` + `docs/plans/self-healing.md` (owner merges; Cursor Automations may open the PR) |
 
 ## Reporting
 
