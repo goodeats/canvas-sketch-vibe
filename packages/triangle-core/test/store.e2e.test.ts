@@ -1,12 +1,12 @@
 import { execFile } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import Database from 'better-sqlite3';
 import { getTableConfig } from 'drizzle-orm/sqlite-core';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { recipeRevisions, recipes, rolls } from '../src/store/schema.js';
+import { connections, recipeRevisions, recipes, rolls, sessions, users } from '../src/store/schema.js';
 
 const run = promisify(execFile);
 const packageRoot = join(import.meta.dirname, '..');
@@ -114,7 +114,7 @@ describe('recipe store via the CLI', () => {
     expect(readdirSync(join(dir, 'data'))).toEqual(['art.sqlite']);
 
     const sqlite = new Database(dbPath, { readonly: true });
-    for (const table of [recipes, recipeRevisions, rolls]) {
+    for (const table of [recipes, recipeRevisions, rolls, users, connections, sessions]) {
       const { name, columns } = getTableConfig(table);
       const actual = (
         sqlite.prepare(`SELECT name FROM pragma_table_xinfo('${name}')`).all() as { name: string }[]
@@ -128,5 +128,49 @@ describe('recipe store via the CLI', () => {
     const revision = sqlite.prepare('SELECT count(*) AS n FROM recipe_revisions').get() as { n: number };
     expect(revision.n).toBe(0);
     sqlite.close();
+  });
+
+  it('upgrades a DB stopped at 0000_init, keeping recipes, and adds auth tables', async () => {
+    mkdirSync(join(dir, 'data'), { recursive: true });
+    const initSql = readFileSync(join(packageRoot, 'migrations', '0000_init.sql'), 'utf8');
+    const journal = JSON.parse(
+      readFileSync(join(packageRoot, 'migrations', 'meta', '_journal.json'), 'utf8')
+    ) as { entries: { tag: string; when: number }[] };
+    const initWhen = journal.entries.find((entry) => entry.tag === '0000_init')?.when;
+    expect(initWhen).toEqual(expect.any(Number));
+
+    const sqlite = new Database(dbPath);
+    for (const statement of initSql.split('--> statement-breakpoint')) {
+      const sql = statement.trim();
+      if (sql) sqlite.exec(sql);
+    }
+    sqlite.exec(`
+      CREATE TABLE IF NOT EXISTS __drizzle_migrations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        hash text NOT NULL,
+        created_at numeric
+      );
+      INSERT INTO __drizzle_migrations (hash, created_at) VALUES ('0000_init', ${initWhen});
+      INSERT INTO recipes (id, name, created_at, updated_at)
+        VALUES ('kept-id', 'kept-recipe', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
+    `);
+    sqlite.close();
+
+    expect((await triangle('recipes')).lines).toEqual([]);
+
+    const upgraded = new Database(dbPath, { readonly: true });
+    expect(upgraded.prepare('SELECT name FROM recipes').all()).toEqual([{ name: 'kept-recipe' }]);
+    for (const table of [users, connections, sessions]) {
+      const { name, columns } = getTableConfig(table);
+      const actual = (
+        upgraded.prepare(`SELECT name FROM pragma_table_xinfo('${name}')`).all() as { name: string }[]
+      )
+        .map((c) => c.name)
+        .sort();
+      expect(actual, `${name}: schema.ts and migrations/ disagree; run db:generate`).toEqual(
+        columns.map((c) => c.name).sort()
+      );
+    }
+    upgraded.close();
   });
 });

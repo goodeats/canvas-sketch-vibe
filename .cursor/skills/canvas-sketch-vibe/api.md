@@ -1,6 +1,6 @@
 # Sketch API reference
 
-Base URL in dev: `http://localhost:5173/api` (Vite proxies to Express).
+Base URL in dev: `http://localhost:5173/api` (Vite proxies to Express). Hosted auth (`/login`, `/auth/github`, `/logout`) is on the same origin, not under `/api`.
 
 All request/response bodies use `SketchDocument` or input types from `@shared/sketch`. Validation runs server-side via Zod parsers in `shared/sketch/schemas.ts`.
 
@@ -80,3 +80,17 @@ Client: `src/features/generation/api/generation-client.ts`, hooks in `use-genera
 | POST | `/sketches/:id/assets/from-library/:libraryId` | — | 201 `SketchAssetUploadResult` |
 
 Generated images auto-save under `prompts/` on disk. Names and filenames use hyphenated slugs.
+
+## Hosted auth (GitHub OAuth)
+
+Off locally unless GitHub env vars are set. Production requires them (`docs/plans/deployment.md`). `/healthz` and `/mcp` are not gated.
+
+| Method | Path | Body | Response |
+|--------|------|------|----------|
+| GET | `/login` | — | HTML login page (`csrf` + **Sign in with GitHub**) |
+| POST | `/auth/github` | `csrf`, `next` | 303 to GitHub authorize (PKCE + `state`) |
+| GET | `/auth/github/callback` | `code`, `state` | 303 to `next`, or 403 if the GitHub user id is not allowlisted |
+| POST | `/logout` | `csrf` | 303 `/login`; deletes this session |
+| POST | `/logout-everywhere` | `csrf` | 303 `/login`; deletes every session for the owner |
+
+Unauthenticated pages redirect to `/login?next=…`. Unauthenticated `/api/*` returns `401 {"error":"Sign in required","login":"/login"}`.

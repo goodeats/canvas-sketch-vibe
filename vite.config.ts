@@ -23,6 +23,10 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': 'http://localhost:3001',
+      '/login': 'http://localhost:3001',
+      '/logout': 'http://localhost:3001',
+      '/logout-everywhere': 'http://localhost:3001',
+      '/auth': 'http://localhost:3001',
       '/sketches/assets': {
         target: 'http://localhost:3001',
         // Source-imported fixtures (`import url from '.../sketches/assets/x.png'`) share this path; let Vite serve those modules.
