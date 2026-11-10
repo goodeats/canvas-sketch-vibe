@@ -23,7 +23,15 @@ const layoutDesign = z.discriminatedUnion('style', [
     style: z.literal('grid'),
     rows: z.int().min(2).max(1000),
     columns: z.int().min(2).max(1000)
-  })
+  }),
+  z
+    .strictObject({
+      style: z.literal('tessellate'),
+      columns: z.int().min(2).max(1000)
+    })
+    .describe(
+      'Edge-to-edge lattice of alternating up/down equilateral triangles filling the layer frame (engine 1.5.0+). Side s = 2 × frame width / columns; rows = ceil(frame height / (s·√3/2)); (columns + 1) × rows items, at most 200000. Fixes side and rotation: size is ignored and rotate must be omitted or {basis:"defined", value:0}.'
+    )
 ]);
 
 const sizeDesign = z
@@ -33,7 +41,10 @@ const sizeDesign = z
     format: z.enum(['percent', 'pixel']).default('percent'),
     basis: z.enum(['canvas-width', 'canvas-height']).default('canvas-width')
   })
-  .refine((size) => size.max >= size.min, { message: 'max must be >= min', path: ['max'] });
+  .refine((size) => size.max >= size.min, { message: 'max must be >= min', path: ['max'] })
+  .describe(
+    'Triangle side length range. Required and validated for every layout, but ignored under layout "tessellate", where the lattice fixes every side.'
+  );
 
 const sharedColorDesigns = [
   z.strictObject({ basis: z.literal('none') }),
@@ -114,6 +125,14 @@ const designs = z
         code: 'custom',
         path: ['image'],
         message: 'fill or stroke basis "pixel" requires designs.image'
+      });
+    }
+    const fixedRotation = value.rotate.basis === 'defined' && value.rotate.value === 0;
+    if (value.layout.style === 'tessellate' && !fixedRotation) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['rotate'],
+        message: 'layout "tessellate" fixes rotation; omit rotate or use {basis:"defined", value:0}'
       });
     }
   });

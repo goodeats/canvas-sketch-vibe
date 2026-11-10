@@ -42,7 +42,7 @@ describe('pixel basis image sampling (engine 1.4.0)', () => {
   it('samples 2×2 fill quadrants at grid corners', () => {
     const recipe = pixelRecipe({ width: 100, height: 100, uri: quadrant2x2Uri, fit: 'fill' });
     const scene = generate(recipe, goldenSeed);
-    expect(scene.engineVersion).toBe('1.4.0');
+    expect(scene.engineVersion).toBe(ENGINE_VERSION);
     expect(scene.items.map((item) => ({ x: item.x, y: item.y, fill: item.fill }))).toEqual([
       { x: 0, y: 0, fill: '#ff0000' },
       { x: 100, y: 0, fill: '#00ff00' },
@@ -360,7 +360,7 @@ describe('pixel basis image sampling (engine 1.4.0)', () => {
     expect(scene.items.every((item) => item.fill === null && item.lineWidth > 0)).toBe(true);
   });
 
-  it('historical engines reject pixel and the current engine stamps 1.4.0', () => {
+  it('engines before 1.4.0 reject pixel and the current engine stamps its own version', () => {
     const recipe = pixelRecipe({ width: 40, height: 40, uri: quadrant2x2Uri });
     expect(() => generate(recipe, goldenSeed, '1.0.0')).toThrow(
       /engine 1\.0\.0 does not support color basis pixel/
@@ -389,7 +389,12 @@ describe('pixel basis image sampling (engine 1.4.0)', () => {
       expect(generate(recipe, 'other').items).not.toEqual(scene.items);
       const svg = renderSvg(scene);
       expect(svg.match(/<polygon /g)?.length).toBe(scene.items.length);
-      await expect(`${JSON.stringify(scene, null, 2)}\n`).toMatchFileSnapshot(
+      const pinned = generate(recipe, goldenSeed, '1.4.0');
+      const { engineVersion: _pinned, ...pinnedArtwork } = pinned;
+      const { engineVersion: _current, ...currentArtwork } = scene;
+      expect(currentArtwork).toEqual(pinnedArtwork);
+      expect(renderSvg(pinned)).toBe(svg);
+      await expect(`${JSON.stringify(pinned, null, 2)}\n`).toMatchFileSnapshot(
         join('__goldens__', 'v1', `${name}.scene.json`)
       );
     }

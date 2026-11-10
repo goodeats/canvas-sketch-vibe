@@ -86,6 +86,9 @@ function generateLayer(canvas: Canvas, layer: RecipeLayer, layerIndex: number, s
     stroke: createStream(seed, layerIndex, 'stroke'),
     rotate: createStream(seed, layerIndex, 'rotate')
   };
+  if (designs.layout.style === 'tessellate') {
+    throw new Error(`engine ${ENGINE_V1_2_0} does not support layout tessellate`);
+  }
   const count =
     designs.layout.style === 'grid' ? designs.layout.rows * designs.layout.columns : designs.layout.count;
   const items: SceneItem[] = [];

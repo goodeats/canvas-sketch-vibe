@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "name": "tessellate-palette-random",
+  "description": "Gap-free triangular tiling (24 columns) with a random warm/cool palette color per tile. Size is ignored under tessellate.",
+  "canvas": { "width": 1200, "height": 800, "background": "#101014" },
+  "layers": [
+    {
+      "name": "tiles",
+      "designs": {
+        "layout": { "style": "tessellate", "columns": 24 },
+        "size": { "min": 1, "max": 1 },
+        "palette": ["#f2c14e", "#f78154", "#4d9078", "#5fad56", "#b4436c", "#2e4057"],
+        "fill": { "basis": "palette-random" }
+      }
+    }
+  ]
+}

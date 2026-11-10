@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "name": "tessellate-grout",
+  "description": "Triangular tiling (16 columns) with a dark outline per tile; stroke-fit shrinks each tile so the background shows as grout.",
+  "canvas": { "width": 1000, "height": 1000, "background": "#1b1b1f" },
+  "layers": [
+    {
+      "name": "tiles",
+      "designs": {
+        "layout": { "style": "tessellate", "columns": 16 },
+        "size": { "min": 1, "max": 1 },
+        "palette": ["#e8d5b7", "#d9a46c", "#b56b45", "#8c3b2e", "#f2ede4"],
+        "fill": { "basis": "palette-random" },
+        "stroke": { "basis": "defined", "color": "#1b1b1f" },
+        "line": { "width": 3, "format": "percent", "basis": "size" }
+      }
+    }
+  ]
+}
