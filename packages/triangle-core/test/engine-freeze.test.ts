@@ -5,10 +5,12 @@ import { createStream as createStreamV1_0_0, hashSeed as hashSeedV1_0_0 } from '
 import { createStream as createStreamV1_1_0, hashSeed as hashSeedV1_1_0 } from '../src/engines/rng-v1-1-0.js';
 import { createStream as createStreamV1_2_0, hashSeed as hashSeedV1_2_0 } from '../src/engines/rng-v1-2-0.js';
 import { createStream as createStreamV1_3_0, hashSeed as hashSeedV1_3_0 } from '../src/engines/rng-v1-3-0.js';
+import { createStream as createStreamV1_4_0, hashSeed as hashSeedV1_4_0 } from '../src/engines/rng-v1-4-0.js';
 import { renderSvgV1_0_0 } from '../src/engines/svg-v1-0-0.js';
 import { renderSvgV1_1_0 } from '../src/engines/svg-v1-1-0.js';
 import { renderSvgV1_2_0 } from '../src/engines/svg-v1-2-0.js';
 import { renderSvgV1_3_0 } from '../src/engines/svg-v1-3-0.js';
+import { renderSvgV1_4_0 } from '../src/engines/svg-v1-4-0.js';
 import { generate, parseRecipe, renderSvg } from '../src/index.js';
 import type { Scene } from '../src/scene.js';
 
@@ -44,7 +46,7 @@ function sample(
 
 describe('frozen RNG, SVG, and schema defaults', () => {
   it('records provenance for historical RNG vectors', () => {
-    for (const engineVersion of ['1.0.0', '1.1.0', '1.2.0', '1.3.0']) {
+    for (const engineVersion of ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0']) {
       const frozen = readVectors(engineVersion);
       expect(frozen.engineVersion).toBe(engineVersion);
       expect(frozen.provenance.sourceCommit).toMatch(/^[0-9a-f]{40}$/);
@@ -69,9 +71,13 @@ describe('frozen RNG, SVG, and schema defaults', () => {
     sample(hashSeedV1_3_0, createStreamV1_3_0, readVectors('1.3.0'));
   });
 
+  it('keeps 1.4.0 hashSeed and stream floats unchanged', () => {
+    sample(hashSeedV1_4_0, createStreamV1_4_0, readVectors('1.4.0'));
+  });
+
   it('does not let live generate/random/render modules feed historical engines', () => {
     const forbidden = ['../random.js', '../render/render-svg.js', '../render/render-png.js'];
-    for (const file of ['v1-0-0.ts', 'v1-1-0.ts', 'v1-2-0.ts', 'v1-3-0.ts']) {
+    for (const file of ['v1-0-0.ts', 'v1-1-0.ts', 'v1-2-0.ts', 'v1-3-0.ts', 'v1-4-0.ts']) {
       const source = readFileSync(join(enginesDir, file), 'utf8');
       for (const spec of forbidden) {
         expect(source, `${file} must not import ${spec}`).not.toContain(spec);
@@ -92,6 +98,7 @@ describe('frozen RNG, SVG, and schema defaults', () => {
     expect(renderSvgV1_1_0({ ...scene, engineVersion: '1.1.0' })).toBe(goldenSvg);
     expect(renderSvgV1_2_0({ ...scene, engineVersion: '1.2.0' })).toBe(goldenSvg);
     expect(renderSvgV1_3_0({ ...scene, engineVersion: '1.3.0' })).toBe(goldenSvg);
+    expect(renderSvgV1_4_0({ ...scene, engineVersion: '1.4.0' })).toBe(goldenSvg);
   });
 
   it('preserves schemaVersion 1 omitted-field defaults', () => {

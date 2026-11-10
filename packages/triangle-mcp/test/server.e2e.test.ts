@@ -198,6 +198,30 @@ describe('triangle MCP server over stdio', () => {
     expect(png?.data).toBe(expected.toString('base64'));
   });
 
+  it('validates and rolls a pixel mosaic with CLI/MCP same-seed parity', async () => {
+    const { call } = await connect('modern');
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const preset = presets.find((p) => p.name === 'poster-mosaic-grid');
+    expect(preset).toBeTruthy();
+    const recipe = preset?.recipe;
+    expect(recipe?.layers[0]?.designs.fill).toEqual({ basis: 'pixel' });
+
+    const valid = await call('validate_recipe', { recipe });
+    expect(valid.isError).toBeFalsy();
+    expect(structured(valid)).toMatchObject({ ok: true, schemaVersion: 1, name: 'poster-mosaic-grid' });
+
+    const seed = 'mcp-parity';
+    const rolled = await call('roll', { recipe, seed, width: 256 });
+    expect(rolled.isError).toBeFalsy();
+    const png = rolled.content.find((block) => block.type === 'image');
+    const expected = renderPng(renderSvg(generate(parseRecipe(recipe), seed)), { width: 256 });
+    expect(png?.data).toBe(expected.toString('base64'));
+    expect(structured<{ rolls: Roll[] }>(rolled).rolls[0]).toMatchObject({
+      engineVersion: ENGINE_VERSION,
+      seed
+    });
+  });
+
   it('rolls a multi-layer recipe with the same PNG as the core engine', async () => {
     const { call } = await connect('modern');
     const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
