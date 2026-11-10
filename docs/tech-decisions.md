@@ -256,7 +256,7 @@ PAT-104. Exception capture for the hosted Express server and the React Router UI
 - **Hesitation:** source maps are not uploaded yet (`SENTRY_AUTH_TOKEN`). Staging events will point at minified client frames until that slice. Server frames are TypeScript via `tsx` and are readable enough.
 
 ### T-30 PNG decode: pngjs (92%)
-PAT-76 locked `pngjs` (pure JS, no native addon) for v1 pixel sampling of an embedded PNG data URI. Limits: ≤ 512 KB base64, ≤ 1024×1024 px, non-interlaced. IHDR is parsed and dimensions/interlace rejected before `PNG.sync.read`; IDAT inflate uses `zlib.maxOutputLength = rowBytes * height`. Sampling is nearest-neighbour at the triangle centre through `cover`/`contain`/`fill` (port of `resolveImageDrawRect`). JPEG/WebP, bilinear, interlaced PNG, and hosted `assets`/sharp stay later.
+PAT-76 locked `pngjs` (pure JS, no native addon) for v1 pixel sampling of an embedded PNG data URI. Limits: ≤ 512 KB base64, ≤ 1024×1024 px, non-interlaced. The first chunk must be a single valid IHDR (spec bit-depth/colour-type, no duplicates); dimensions/interlace/depth are rejected before `PNG.sync.read`. IDAT inflate uses `zlib.maxOutputLength = rowBytes * height` from that header. Sampling is nearest-neighbour at the triangle centre through `cover`/`contain`/`fill` (port of `resolveImageDrawRect`). JPEG/WebP, bilinear, interlaced PNG, and hosted `assets`/sharp stay later.
 
 **Why:** the locked spec; no native compile on Cloud Agent VMs; deterministic decode. **Alternatives:** `sharp` (native, deferred), `@napi-rs/canvas` (overkill). **Revisit when:** asset storage lands or pngjs is unmaintained.
 
@@ -300,3 +300,4 @@ PAT-76 locked `pngjs` (pure JS, no native addon) for v1 pixel sampling of an emb
 | 2026-11-07 | agent | T-29 (PAT-83, was X-02): exact engine SemVer pinning, retained implementations, dispatcher, missing-version errors, opt-in upgrade. T-28 superseded. Migration is `0003_revision-engine-version` after #69 `0002_oauth-attempts`. |
 | 2026-11-07 | agent | T-30 (PAT-76): `pngjs` 7 for engine 1.4.0 pixel-basis PNG data URIs. Rebased onto PAT-115 (#73, engine 1.3.0). |
 | 2026-11-07 | agent | T-30 HOLD: parse IHDR and reject oversized/interlaced PNGs before `PNG.sync.read`; bound IDAT with `zlib.inflateSync({ maxOutputLength })`. |
+| 2026-11-10 | agent | T-30 HOLD follow-up: reject duplicate/misplaced IHDR and invalid bit-depth/colour-type before inflate; decoded bitmap must match the validated header. |

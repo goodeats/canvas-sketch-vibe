@@ -3,7 +3,7 @@ import { PNG } from 'pngjs';
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
-function pngChunk(type: string, data: Buffer): Buffer {
+export function pngChunkBytes(type: string, data: Buffer): Buffer {
   const length = Buffer.alloc(4);
   length.writeUInt32BE(data.length);
   const typeBytes = Buffer.from(type, 'ascii');
@@ -12,27 +12,43 @@ function pngChunk(type: string, data: Buffer): Buffer {
   return Buffer.concat([length, typeBytes, data, crc]);
 }
 
-/** Craft a PNG byte stream (tests only). IHDR fields are written as given; IDAT may be omitted. */
-export function pngBytes(input: {
+export function pngIhdrFields(input: {
   width: number;
   height: number;
   bitDepth?: number;
   colorType?: number;
+  compression?: number;
+  filter?: number;
   interlace?: number;
-  idat?: Buffer;
-  iend?: boolean;
 }): Buffer {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(input.width, 0);
   ihdr.writeUInt32BE(input.height, 4);
   ihdr[8] = input.bitDepth ?? 8;
   ihdr[9] = input.colorType ?? 6;
-  ihdr[10] = 0;
-  ihdr[11] = 0;
+  ihdr[10] = input.compression ?? 0;
+  ihdr[11] = input.filter ?? 0;
   ihdr[12] = input.interlace ?? 0;
-  const parts = [PNG_SIGNATURE, pngChunk('IHDR', ihdr)];
-  if (input.idat !== undefined) parts.push(pngChunk('IDAT', input.idat));
-  if (input.iend !== false) parts.push(pngChunk('IEND', Buffer.alloc(0)));
+  return ihdr;
+}
+
+/** Craft a PNG byte stream (tests only). IHDR fields are written as given; IDAT may be omitted. */
+export function pngBytes(input: {
+  width: number;
+  height: number;
+  bitDepth?: number;
+  colorType?: number;
+  compression?: number;
+  filter?: number;
+  interlace?: number;
+  extraChunks?: Buffer[];
+  idat?: Buffer;
+  iend?: boolean;
+}): Buffer {
+  const parts = [PNG_SIGNATURE, pngChunkBytes('IHDR', pngIhdrFields(input))];
+  if (input.extraChunks !== undefined) parts.push(...input.extraChunks);
+  if (input.idat !== undefined) parts.push(pngChunkBytes('IDAT', input.idat));
+  if (input.iend !== false) parts.push(pngChunkBytes('IEND', Buffer.alloc(0)));
   return Buffer.concat(parts);
 }
 

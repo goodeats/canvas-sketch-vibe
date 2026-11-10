@@ -7,6 +7,16 @@ export const MAX_PNG_EDGE = 1024;
 export const PNG_DATA_URI_PREFIX = 'data:image/png;base64,';
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+/** PNG spec allowed bit depths per colour type. */
+const PNG_DEPTHS: Record<number, ReadonlySet<number>> = {
+  0: new Set([1, 2, 4, 8, 16]),
+  2: new Set([8, 16]),
+  3: new Set([1, 2, 4, 8]),
+  4: new Set([8, 16]),
+  6: new Set([8, 16])
+};
+
 const PNG_CHANNELS: Record<number, number> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
 
 export interface RgbaBuffer {
@@ -31,9 +41,24 @@ function decodeError(detail: string): Error {
 function pngInflateBound(width: number, height: number, bitDepth: number, colorType: number): number {
   const channels = PNG_CHANNELS[colorType];
   if (channels === undefined) throw decodeError('unsupported color type');
-  // Uncompressed IDAT is filter byte + packed samples per row. Matches w*h*bpp+h at 8-bit.
   const rowBytes = ((width * channels * bitDepth + 7) >> 3) + 1;
   return rowBytes * height;
+}
+
+function parseIhdr(data: Buffer): Omit<PngHeader, 'idat'> {
+  const width = data.readUInt32BE(0);
+  const height = data.readUInt32BE(4);
+  const bitDepth = data.readUInt8(8);
+  const colorType = data.readUInt8(9);
+  const compression = data.readUInt8(10);
+  const filter = data.readUInt8(11);
+  const interlace = data.readUInt8(12);
+  const depths = PNG_DEPTHS[colorType];
+  if (depths === undefined) throw decodeError('unsupported color type');
+  if (!depths.has(bitDepth)) throw decodeError('unsupported bit depth');
+  if (compression !== 0) throw decodeError('unsupported compression method');
+  if (filter !== 0) throw decodeError('unsupported filter method');
+  return { width, height, bitDepth, colorType, interlace };
 }
 
 function inspectPng(bytes: Buffer): PngHeader {
@@ -50,20 +75,20 @@ function inspectPng(bytes: Buffer): PngHeader {
     if (length > bytes.length - offset - 12) throw decodeError('truncated chunk');
     const type = bytes.subarray(offset + 4, offset + 8).toString('latin1');
     const data = bytes.subarray(offset + 8, offset + 8 + length);
-    if (header === undefined) {
-      if (type !== 'IHDR' || length !== 13) throw decodeError('missing IHDR');
-      header = {
-        width: data.readUInt32BE(0),
-        height: data.readUInt32BE(4),
-        bitDepth: data.readUInt8(8),
-        colorType: data.readUInt8(9),
-        interlace: data.readUInt8(12)
-      };
+
+    if (type === 'IHDR') {
+      if (header !== undefined) throw decodeError('duplicate IHDR');
+      if (offset !== PNG_SIGNATURE.length) throw decodeError('misplaced IHDR');
+      if (length !== 13) throw decodeError('invalid IHDR');
+      header = parseIhdr(data);
+    } else if (header === undefined) {
+      throw decodeError('IHDR must be the first chunk');
     } else if (type === 'IDAT') {
       idat.push(data);
     } else if (type === 'IEND') {
       break;
     }
+
     offset += 12 + length;
   }
 
@@ -115,11 +140,11 @@ export function decodePngDataUri(uri: string): RgbaBuffer {
   } catch (error) {
     throw decodeError((error as Error).message);
   }
-  if (png.width > MAX_PNG_EDGE || png.height > MAX_PNG_EDGE) {
-    throw new Error(`PNG dimensions ${png.width}×${png.height} exceed ${MAX_PNG_EDGE}×${MAX_PNG_EDGE}`);
+  if (png.width !== header.width || png.height !== header.height) {
+    throw decodeError('decoded dimensions do not match IHDR');
   }
-  if (png.width < 1 || png.height < 1 || png.data === null) {
-    throw new Error('PNG must be at least 1×1');
+  if (png.data === null || png.data.length !== header.width * header.height * 4) {
+    throw decodeError('decoded bitmap size mismatch');
   }
   return { width: png.width, height: png.height, data: png.data };
 }

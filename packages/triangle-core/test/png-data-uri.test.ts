@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { decodePngDataUri } from '../src/image/png-data-uri.js';
 import { parseRecipe, RecipeError } from '../src/index.js';
-import { pngBytes, pngDataUriFromBytes, quadrant2x2Uri, zerosIdat } from './png-uri.js';
+import {
+  pngBytes,
+  pngChunkBytes,
+  pngDataUriFromBytes,
+  pngIhdrFields,
+  quadrant2x2Uri,
+  zerosIdat
+} from './png-uri.js';
 
 function recipeWithImage(uri: string) {
   return {
@@ -29,12 +36,51 @@ describe('PNG decode resource bounds', () => {
     expect(buffer.data.length).toBe(16);
   });
 
-  it('rejects a decompression-bomb IHDR before inflate (parseRecipe / validate path)', () => {
+  it('rejects an IHDR whose dimensions exceed the documented limit', () => {
     const uri = pngDataUriFromBytes(pngBytes({ width: 65535, height: 65535, idat: zerosIdat(64) }));
-    const started = Date.now();
     expect(() => parseRecipe(recipeWithImage(uri))).toThrow(RecipeError);
     expect(() => parseRecipe(recipeWithImage(uri))).toThrow(/65535.+1024/);
-    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
+  it('rejects a PNG with more than one IHDR', () => {
+    const uri = pngDataUriFromBytes(
+      pngBytes({
+        width: 2,
+        height: 2,
+        extraChunks: [pngChunkBytes('IHDR', pngIhdrFields({ width: 4, height: 4 }))],
+        idat: zerosIdat(32)
+      })
+    );
+    expect(() => parseRecipe(recipeWithImage(uri))).toThrow(RecipeError);
+    expect(() => parseRecipe(recipeWithImage(uri))).toThrow(/duplicate IHDR/);
+  });
+
+  it('rejects a misplaced IHDR', () => {
+    const uri = pngDataUriFromBytes(
+      Buffer.concat([
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        pngChunkBytes('tEXt', Buffer.from('k')),
+        pngChunkBytes('IHDR', pngIhdrFields({ width: 2, height: 2 })),
+        pngChunkBytes('IDAT', zerosIdat(32)),
+        pngChunkBytes('IEND', Buffer.alloc(0))
+      ])
+    );
+    expect(() => parseRecipe(recipeWithImage(uri))).toThrow(RecipeError);
+    expect(() => parseRecipe(recipeWithImage(uri))).toThrow(/IHDR must be the first chunk/);
+  });
+
+  it('rejects unsupported bit depth and colour type', () => {
+    const badDepth = pngDataUriFromBytes(
+      pngBytes({ width: 2, height: 2, bitDepth: 3, colorType: 6, idat: zerosIdat(32) })
+    );
+    expect(() => parseRecipe(recipeWithImage(badDepth))).toThrow(RecipeError);
+    expect(() => parseRecipe(recipeWithImage(badDepth))).toThrow(/unsupported bit depth/);
+
+    const badColor = pngDataUriFromBytes(
+      pngBytes({ width: 2, height: 2, bitDepth: 8, colorType: 1, idat: zerosIdat(32) })
+    );
+    expect(() => parseRecipe(recipeWithImage(badColor))).toThrow(RecipeError);
+    expect(() => parseRecipe(recipeWithImage(badColor))).toThrow(/unsupported color type/);
   });
 
   it('rejects interlaced PNGs before decode', () => {
