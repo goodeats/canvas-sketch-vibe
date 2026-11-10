@@ -77,6 +77,7 @@ Record new checks in the table below.
 | Multi-layer recipes (1–8, opacity/blend); 200k item-sum on 1.2.0+ / new art; historical >200k 1.0.0 grids still load/roll/resize; existing goldens unchanged | `multi-layer.test.ts`; `store-pin.test.ts`; `fixtures.test.ts` goldens |
 | Per-layer layout frame (percent/pixel, negative/oversized, canvas-clip only); omitted frame matches 1.2.0 | `layout-frame.test.ts`; `fixtures.test.ts` goldens for `offset-grids` / `undersized-centered-grid` |
 | Pixel fill/stroke from an embedded PNG (`cover`/`contain`/`fill`, alpha/contain-outside null, size limits); existing goldens unchanged | `pixel-basis.test.ts`; `fixtures.test.ts` goldens; CLI/MCP poster-mosaic parity |
+| Tessellate layout (shared edges, row-major `(columns+1)·rows`, size ignored, rotate rejected, 200k per-layer cap, frame fill, pixel over full canvas); older engines reject it; CLI/MCP parity | `tessellate.test.ts`; `fixtures.test.ts` goldens; `cli.e2e.test.ts` / MCP `server.e2e.test.ts` tessellate-grout |
 | PNG decode resource bounds (single valid IHDR before inflate, no interlaced, bounded inflate); parseRecipe/validate path | `png-data-uri.test.ts` |
 | Frozen RNG/SVG per engine; schema v1 omitted defaults | `engine-freeze.test.ts`; `check:structure` (v*/rng-v*/svg-v* must not import live random/render; each engine has matching rng/svg files) |
 | Pre-pinning backfill uses roll/JSON evidence; unresolved is not guessed | `store.e2e.test.ts` + `fixtures/migrations/pre-pinning/` |

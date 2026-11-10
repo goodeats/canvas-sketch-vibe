@@ -22,8 +22,31 @@ export class RecipeError extends Error {
 /** Sum of triangles a recipe will generate. Enforced for engine 1.2.0+ / new art, not at parse time. */
 export const ITEM_BUDGET = 200_000;
 
-export function layoutItemCount(layout: RecipeDesigns['layout']): number {
-  return layout.style === 'grid' ? layout.rows * layout.columns : layout.count;
+/** Width and height in canvas pixels of the rectangle a layer's layout fills (omitted frame = canvas). */
+function layerFrameSize(canvas: Recipe['canvas'], layer: RecipeLayer): { width: number; height: number } {
+  const frame = layer.frame;
+  if (frame === undefined) return { width: canvas.width, height: canvas.height };
+  if (frame.format === 'pixel') return { width: frame.width, height: frame.height };
+  return { width: (frame.width / 100) * canvas.width, height: (frame.height / 100) * canvas.height };
+}
+
+/** `(columns + 1) × rows` with the same arithmetic as the tessellate engine, so validation and output agree. */
+export function tessellateItemCount(frame: { width: number; height: number }, columns: number): number {
+  const side = (2 * frame.width) / columns;
+  const rowHeight = (side * Math.sqrt(3)) / 2;
+  return (columns + 1) * Math.ceil(frame.height / rowHeight);
+}
+
+export function layerItemCount(canvas: Recipe['canvas'], layer: RecipeLayer): number {
+  const layout = layer.designs.layout;
+  switch (layout.style) {
+    case 'grid':
+      return layout.rows * layout.columns;
+    case 'random':
+      return layout.count;
+    case 'tessellate':
+      return tessellateItemCount(layerFrameSize(canvas, layer), layout.columns);
+  }
 }
 
 /** True for 1.2.0 and later. Historical 1.0.0 / 1.1.0 pins keep grids up to 1000×1000. */
@@ -35,7 +58,7 @@ export function engineAppliesItemBudget(engineVersion: string): boolean {
 export function assertItemBudget(recipe: Recipe): void {
   let total = 0;
   for (const [index, layer] of recipe.layers.entries()) {
-    total += layoutItemCount(layer.designs.layout);
+    total += layerItemCount(recipe.canvas, layer);
     if (total > ITEM_BUDGET) {
       const message = `item count across layers exceeds ${ITEM_BUDGET} at layer ${index}`;
       throw new RecipeError(message, [
@@ -79,6 +102,21 @@ export function parseRecipe(input: unknown): Recipe {
   const result = recipeV1.safeParse(current);
   if (!result.success) {
     throw new RecipeError(z.prettifyError(result.error), result.error.issues);
+  }
+
+  for (const [index, layer] of result.data.layers.entries()) {
+    if (layer.designs.layout.style !== 'tessellate') continue;
+    const count = layerItemCount(result.data.canvas, layer);
+    if (count > ITEM_BUDGET) {
+      const message = `tessellate item count (columns + 1) × rows = ${count} exceeds ${ITEM_BUDGET}; use fewer columns or a wider, shorter frame`;
+      throw new RecipeError(message, [
+        {
+          code: 'custom',
+          path: ['layers', index, 'designs', 'layout', 'columns'],
+          message
+        } as z.core.$ZodIssue
+      ]);
+    }
   }
 
   for (const [index, layer] of result.data.layers.entries()) {

@@ -14,6 +14,7 @@ const greenField = join(packageRoot, 'fixtures', 'recipes', 'v1', 'green-field.j
 const layeredStroke = join(packageRoot, 'fixtures', 'recipes', 'v1', 'layered-stroke.json');
 const offsetGrids = join(packageRoot, 'fixtures', 'recipes', 'v1', 'offset-grids.json');
 const posterGrid = join(packageRoot, 'fixtures', 'recipes', 'v1', 'poster-mosaic-grid.json');
+const tessellateGrout = join(packageRoot, 'fixtures', 'recipes', 'v1', 'tessellate-grout.json');
 
 async function triangle(...args: string[]) {
   try {
@@ -127,6 +128,29 @@ describe('triangle CLI', () => {
       'utf8'
     );
     expect(readFileSync(roll.svg, 'utf8')).toBe(golden);
+  });
+
+  it('rolls a tessellate grout recipe to the same SVG and scene as the engine goldens', async () => {
+    const result = await triangle('roll', tessellateGrout, '-s', 'golden', '-o', out, '-f', 'svg', '--scene');
+    expect(result.code).toBe(0);
+    const [roll] = lines(result.stdout);
+    expect(roll).toMatchObject({ seed: 'golden', items: 170, engineVersion: '1.5.0' });
+    const goldens = join(packageRoot, 'test', '__goldens__', 'v1');
+    expect(readFileSync(roll.svg, 'utf8')).toBe(readFileSync(join(goldens, 'tessellate-grout.svg'), 'utf8'));
+    expect(JSON.parse(readFileSync(roll.scene, 'utf8'))).toEqual(
+      JSON.parse(readFileSync(join(goldens, 'tessellate-grout.scene.json'), 'utf8'))
+    );
+  });
+
+  it('rejects a rotated tessellate recipe on validate with the rotate path', async () => {
+    const bad = join(out, 'rotated-tessellate.json');
+    const recipe = JSON.parse(readFileSync(tessellateGrout, 'utf8'));
+    recipe.layers[0].designs.rotate = { basis: 'defined', value: 90 };
+    writeFileSync(bad, JSON.stringify(recipe));
+    const result = await triangle('validate', bad);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('layers[0].designs.rotate');
+    expect(result.stderr).toContain('tessellate');
   });
 
   it('rejects a current-engine item-budget overflow on validate', async () => {

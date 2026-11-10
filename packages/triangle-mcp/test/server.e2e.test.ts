@@ -222,6 +222,49 @@ describe('triangle MCP server over stdio', () => {
     });
   });
 
+  it('rolls the tessellate-grout preset to the same image as the CLI golden SVG', async () => {
+    const { client, call } = await connect('modern');
+    const { tools } = await client.listTools();
+    const rollSchema = JSON.stringify(tools.find((tool) => tool.name === 'roll')?.inputSchema);
+    expect(rollSchema).toContain('tessellate');
+    expect(rollSchema).toContain('ignored under layout \\"tessellate\\"');
+
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const preset = presets.find((p) => p.name === 'tessellate-grout');
+    expect(preset?.recipe.layers[0]?.designs.layout).toEqual({ style: 'tessellate', columns: 16 });
+    const recipe = preset?.recipe;
+
+    const valid = await call('validate_recipe', { recipe });
+    expect(valid.isError).toBeFalsy();
+    expect(structured(valid)).toMatchObject({ ok: true, schemaVersion: 1, name: 'tessellate-grout' });
+
+    const rolled = await call('roll', { recipe, seed: 'golden', width: 1000 });
+    expect(rolled.isError).toBeFalsy();
+    expect(structured<{ rolls: Roll[] }>(rolled).rolls[0]).toMatchObject({
+      seed: 'golden',
+      items: 170,
+      engineVersion: '1.5.0'
+    });
+    const cliGoldenSvg = readFileSync(
+      join(packageRoot, '..', 'triangle-core', 'test', '__goldens__', 'v1', 'tessellate-grout.svg'),
+      'utf8'
+    );
+    const png = rolled.content.find((block) => block.type === 'image');
+    expect(png?.data).toBe(renderPng(cliGoldenSvg, { width: 1000 }).toString('base64'));
+  });
+
+  it('rejects a rotated tessellate recipe with the rotate path', async () => {
+    const { call } = await connect('modern');
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const recipe = structuredClone(presets.find((p) => p.name === 'tessellate-grout')?.recipe) as RecipeJson;
+    const [layer] = recipe.layers;
+    if (!layer) throw new Error('tessellate-grout has no layers');
+    layer.designs.rotate = { basis: 'random' };
+    const rejected = await call('validate_recipe', { recipe });
+    expect(rejected.isError).toBe(true);
+    expect(rejected.content[0]?.text).toContain('layers[0].designs.rotate');
+  });
+
   it('rolls a multi-layer recipe with the same PNG as the core engine', async () => {
     const { call } = await connect('modern');
     const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
