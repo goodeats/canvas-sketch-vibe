@@ -16,6 +16,7 @@ const offsetGrids = join(packageRoot, 'fixtures', 'recipes', 'v1', 'offset-grids
 const posterGrid = join(packageRoot, 'fixtures', 'recipes', 'v1', 'poster-mosaic-grid.json');
 const tessellateGrout = join(packageRoot, 'fixtures', 'recipes', 'v1', 'tessellate-grout.json');
 const strokeWidthRange = join(packageRoot, 'fixtures', 'recipes', 'v1', 'stroke-width-range.json');
+const colorRange = join(packageRoot, 'fixtures', 'recipes', 'v1', 'color-range.json');
 
 async function triangle(...args: string[]) {
   try {
@@ -165,9 +166,35 @@ describe('triangle CLI', () => {
     expect(readFileSync(roll.svg, 'utf8')).toBe(
       readFileSync(join(goldens, 'stroke-width-range.svg'), 'utf8')
     );
+    const rolled = JSON.parse(readFileSync(roll.scene, 'utf8')) as { engineVersion: string };
+    const golden = JSON.parse(readFileSync(join(goldens, 'stroke-width-range.scene.json'), 'utf8')) as {
+      engineVersion: string;
+    };
+    expect(golden.engineVersion).toBe('1.6.0');
+    expect({ ...rolled, engineVersion: golden.engineVersion }).toEqual(golden);
+  });
+
+  it('rolls a color range to the same SVG and scene as the engine goldens', async () => {
+    const result = await triangle('roll', colorRange, '-s', 'golden', '-o', out, '-f', 'svg', '--scene');
+    expect(result.code).toBe(0);
+    const [roll] = lines(result.stdout);
+    expect(roll).toMatchObject({ seed: 'golden', items: 54, engineVersion: ENGINE_VERSION });
+    const goldens = join(packageRoot, 'test', '__goldens__', 'v1');
+    expect(readFileSync(roll.svg, 'utf8')).toBe(readFileSync(join(goldens, 'color-range.svg'), 'utf8'));
     expect(JSON.parse(readFileSync(roll.scene, 'utf8'))).toEqual(
-      JSON.parse(readFileSync(join(goldens, 'stroke-width-range.scene.json'), 'utf8'))
+      JSON.parse(readFileSync(join(goldens, 'color-range.scene.json'), 'utf8'))
     );
+  });
+
+  it('rejects a color range whose endpoint is not #rrggbb', async () => {
+    const bad = join(out, 'bad-color-range.json');
+    const recipe = JSON.parse(readFileSync(colorRange, 'utf8'));
+    recipe.layers[0].designs.fill.from = 'magenta';
+    writeFileSync(bad, JSON.stringify(recipe));
+    const result = await triangle('validate', bad);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('layers[0].designs.fill.from');
+    expect(result.stderr).toContain('expected a #rrggbb color');
   });
 
   it('rejects a line width range whose max is below min', async () => {

@@ -332,6 +332,50 @@ describe('triangle MCP server over stdio', () => {
     expect(invalid.content[0]?.text).toContain('max must be >= min');
   });
 
+  it('rolls a color range to the same SVG as the CLI golden and advertises the basis', async () => {
+    const { client, call } = await connect('modern');
+    const { tools } = await client.listTools();
+    const rollSchema = JSON.stringify(tools.find((tool) => tool.name === 'roll')?.inputSchema);
+    expect(rollSchema).toContain('OKLCH');
+    expect(rollSchema).toContain('seed:layerN:fill');
+
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const preset = presets.find((p) => p.name === 'color-range');
+    expect(preset?.recipe.layers[0]?.designs.fill).toEqual({
+      basis: 'range',
+      from: '#ff00aa',
+      to: '#ff5500'
+    });
+    const recipe = preset?.recipe;
+
+    const valid = await call('validate_recipe', { recipe });
+    expect(valid.isError).toBeFalsy();
+    expect(structured(valid)).toMatchObject({ ok: true, schemaVersion: 1, name: 'color-range' });
+
+    const rolled = await call('roll', { recipe, seed: 'golden', width: 960 });
+    expect(rolled.isError).toBeFalsy();
+    expect(structured<{ rolls: Roll[] }>(rolled).rolls[0]).toMatchObject({
+      seed: 'golden',
+      items: 54,
+      engineVersion: ENGINE_VERSION
+    });
+    const cliGoldenSvg = readFileSync(
+      join(packageRoot, '..', 'triangle-core', 'test', '__goldens__', 'v1', 'color-range.svg'),
+      'utf8'
+    );
+    const png = rolled.content.find((block) => block.type === 'image');
+    expect(png?.data).toBe(renderPng(cliGoldenSvg, { width: 960 }).toString('base64'));
+
+    const rejected = structuredClone(recipe) as RecipeJson;
+    const [layer] = rejected.layers;
+    if (!layer) throw new Error('color-range has no layers');
+    layer.designs.fill = { basis: 'range', from: 'nope', to: '#ffffff' };
+    const invalid = await call('validate_recipe', { recipe: rejected });
+    expect(invalid.isError).toBe(true);
+    expect(invalid.content[0]?.text).toContain('layers[0].designs.fill.from');
+    expect(invalid.content[0]?.text).toContain('expected a #rrggbb color');
+  });
+
   it('rejects a rotated tessellate recipe with the rotate path', async () => {
     const { call } = await connect('modern');
     const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));

@@ -253,6 +253,9 @@ function resolveColor(
   sampled: string | null
 ): string | null {
   if (design.basis === 'pixel') return sampled;
+  if (design.basis === 'range') {
+    throw new Error(`engine ${ENGINE_V1_5_0} does not support color basis range`);
+  }
   switch (design.basis) {
     case 'none':
       return null;

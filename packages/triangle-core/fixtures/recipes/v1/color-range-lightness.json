@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "name": "color-range-lightness",
+  "description": "Achromatic endpoints (chroma below 1e-4) become a pure lightness ramp: #1a1a1a to #f4f4f4, no hue spin (engine 1.7.0).",
+  "canvas": { "width": 960, "height": 640, "background": "#0e0e0e" },
+  "layers": [
+    {
+      "name": "ramp",
+      "designs": {
+        "layout": { "style": "grid", "rows": 6, "columns": 9 },
+        "size": { "min": 12, "max": 12, "format": "percent", "basis": "canvas-width" },
+        "palette": ["#ffffff"],
+        "fill": { "basis": "range", "from": "#1a1a1a", "to": "#f4f4f4" },
+        "stroke": { "basis": "none" },
+        "rotate": { "basis": "defined", "value": 0 }
+      }
+    }
+  ]
+}

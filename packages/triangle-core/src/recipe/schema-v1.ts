@@ -46,6 +46,20 @@ const sizeDesign = z
     'Triangle side length range. Required and validated for every layout, but ignored under layout "tessellate", where the lattice fixes every side.'
   );
 
+// Additive basis on schemaVersion 1. Absence keeps every previous color basis.
+// `range` is engine 1.7.0. A schemaVersion bump would be required only if an existing
+// basis stopped parsing or changed meaning; if review disagrees, fall back to schema-v2
+// plus an identity migration. Engines 1.0.0–1.6.0 throw on this basis.
+const rangeColorDesign = z
+  .strictObject({
+    basis: z.literal('range'),
+    from: hexColor,
+    to: hexColor
+  })
+  .describe(
+    "Per-triangle color on the OKLCH segment from `from` to `to` (engine 1.7.0). t is uniform on [0, 1) from seed:layerN:fill or seed:layerN:stroke, and that draw happens only when this basis is used. Hue takes the short arc; an endpoint with chroma below 1e-4 uses the other endpoint's hue. Gamut: linear sRGB clip to [0, 1], then nearest 8-bit lowercase hex. t=0 is `from` and t=1 is `to`. Equal endpoints stay that color. Engines before 1.7.0 reject this basis."
+  );
+
 const sharedColorDesigns = [
   z.strictObject({ basis: z.literal('none') }),
   z.strictObject({ basis: z.literal('defined'), color: hexColor }),
@@ -54,7 +68,8 @@ const sharedColorDesigns = [
   z.strictObject({ basis: z.literal('palette-random') }),
   z.strictObject({ basis: z.literal('palette-loop') }),
   z.strictObject({ basis: z.literal('palette-loop-reverse') }),
-  z.strictObject({ basis: z.literal('pixel') })
+  z.strictObject({ basis: z.literal('pixel') }),
+  rangeColorDesign
 ] as const;
 
 const colorDesign = z.discriminatedUnion('basis', sharedColorDesigns);

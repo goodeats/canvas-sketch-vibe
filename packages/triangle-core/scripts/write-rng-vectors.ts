@@ -8,6 +8,7 @@ import { createStream as createStreamV1_3_0, hashSeed as hashSeedV1_3_0 } from '
 import { createStream as createStreamV1_4_0, hashSeed as hashSeedV1_4_0 } from '../src/engines/rng-v1-4-0.js';
 import { createStream as createStreamV1_5_0, hashSeed as hashSeedV1_5_0 } from '../src/engines/rng-v1-5-0.js';
 import { createStream as createStreamV1_6_0, hashSeed as hashSeedV1_6_0 } from '../src/engines/rng-v1-6-0.js';
+import { createStream as createStreamV1_7_0, hashSeed as hashSeedV1_7_0 } from '../src/engines/rng-v1-7-0.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const streamNames = ['position', 'size', 'fill', 'stroke', 'rotate'] as const;
@@ -21,7 +22,8 @@ const sourceCommits: Record<string, string> = {
   '1.3.0': '4dcbff75f4fafc5020af5032e1005c56a981856a',
   '1.4.0': 'a629d1abecdbcdee8e5700d803076ed145c45dcf',
   '1.5.0': '74761293ac05a641bac4361e4154dacc17943d8e',
-  '1.6.0': '0bdaa770c3b2fe44b6fa29ff630aeb18716993ce'
+  '1.6.0': '0bdaa770c3b2fe44b6fa29ff630aeb18716993ce',
+  '1.7.0': '4b70c9e12aa839ded79af462f397e28f5d3ace88'
 };
 
 function vectors(
@@ -58,7 +60,8 @@ for (const [file, data] of [
   ['1.3.0/rng-vectors.json', vectors('1.3.0', hashSeedV1_3_0, createStreamV1_3_0)],
   ['1.4.0/rng-vectors.json', vectors('1.4.0', hashSeedV1_4_0, createStreamV1_4_0)],
   ['1.5.0/rng-vectors.json', vectors('1.5.0', hashSeedV1_5_0, createStreamV1_5_0)],
-  ['1.6.0/rng-vectors.json', vectors('1.6.0', hashSeedV1_6_0, createStreamV1_6_0, ['line'])]
+  ['1.6.0/rng-vectors.json', vectors('1.6.0', hashSeedV1_6_0, createStreamV1_6_0, ['line'])],
+  ['1.7.0/rng-vectors.json', vectors('1.7.0', hashSeedV1_7_0, createStreamV1_7_0, ['line'])]
 ] as const) {
   const path = join(here, '..', 'fixtures', 'engines', file);
   writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`);
