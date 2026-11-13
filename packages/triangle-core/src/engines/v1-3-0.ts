@@ -154,10 +154,18 @@ function resolveSize(size: RecipeDesigns['size'], canvas: Canvas, random: Random
   return (value / 100) * (size.basis === 'canvas-width' ? canvas.width : canvas.height);
 }
 
+function fixedLineWidth(line: RecipeDesigns['line']): number {
+  if (typeof line.width !== 'number') {
+    throw new Error(`engine ${ENGINE_V1_3_0} does not support line width range`);
+  }
+  return line.width;
+}
+
 function resolveLineWidth(line: RecipeDesigns['line'], size: number, canvas: Canvas): number {
-  if (line.format === 'pixel') return line.width;
+  const width = fixedLineWidth(line);
+  if (line.format === 'pixel') return width;
   const basisLength = { size, 'canvas-width': canvas.width, 'canvas-height': canvas.height }[line.basis];
-  return (line.width / 100) * basisLength;
+  return (width / 100) * basisLength;
 }
 
 function resolveColor(

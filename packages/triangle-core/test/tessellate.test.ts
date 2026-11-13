@@ -346,7 +346,8 @@ describe('tessellate engine pinning', () => {
       );
     }
     expect(generate(recipe, goldenSeed, '1.5.0').engineVersion).toBe('1.5.0');
-    expect(ENGINE_VERSION).toBe('1.5.0');
+    expect(generate(recipe, goldenSeed).engineVersion).toBe('1.6.0');
+    expect(ENGINE_VERSION).toBe('1.6.0');
   });
 });
 
@@ -354,9 +355,14 @@ describe('tessellate fixture goldens', () => {
   for (const name of fixtureNames) {
     it(`${name}: scene JSON and SVG goldens for seed golden`, async () => {
       const recipe = parseRecipe(JSON.parse(readFileSync(join(recipesRoot, `${name}.json`), 'utf8')));
-      const scene = generate(recipe, goldenSeed);
+      const scene = generate(recipe, goldenSeed, '1.5.0');
       expect(scene.engineVersion).toBe('1.5.0');
-      expect(generate(recipe, goldenSeed)).toEqual(scene);
+      const current = generate(recipe, goldenSeed);
+      expect(current.engineVersion).toBe(ENGINE_VERSION);
+      const { engineVersion: _pinned, ...pinnedArtwork } = scene;
+      const { engineVersion: _current, ...currentArtwork } = current;
+      expect(currentArtwork).toEqual(pinnedArtwork);
+      expect(renderSvg(current)).toBe(renderSvg(scene));
       await expect(`${JSON.stringify(scene, null, 2)}\n`).toMatchFileSnapshot(
         join('__goldens__', 'v1', `${name}.scene.json`)
       );

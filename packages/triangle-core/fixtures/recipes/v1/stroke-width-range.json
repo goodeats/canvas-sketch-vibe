@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "name": "stroke-width-range",
+  "description": "Per-triangle stroke width from 0.5% to 2% of canvas width (engine 1.6.0). Fixed line.width stays a number; this range is sampled on seed:layerN:line.",
+  "canvas": { "width": 800, "height": 600, "background": "#f4efe6" },
+  "layers": [
+    {
+      "name": "strokes",
+      "designs": {
+        "layout": { "style": "grid", "rows": 4, "columns": 6 },
+        "size": { "min": 18, "max": 18, "format": "percent", "basis": "canvas-width" },
+        "palette": ["#1b2a4a"],
+        "fill": { "basis": "none" },
+        "stroke": { "basis": "defined", "color": "#1b2a4a" },
+        "line": { "width": { "min": 0.5, "max": 2 }, "format": "percent", "basis": "canvas-width" },
+        "rotate": { "basis": "defined", "value": 0 }
+      }
+    }
+  ]
+}
