@@ -160,8 +160,8 @@ describe('color range basis (engine 1.7.0)', () => {
     const stroke = { basis: 'range' as const, from: '#4cc9f0', to: '#ffd60a' };
     const recipe = parseRecipe(colorRecipe({ fill, stroke, line: { width: 2, format: 'pixel' } }));
     const scene = generate(recipe, goldenSeed);
-    expect(scene.engineVersion).toBe('1.7.0');
-    expect(ENGINE_VERSION).toBe('1.7.0');
+    expect(scene.engineVersion).toBe('2.0.0');
+    expect(ENGINE_VERSION).toBe('2.0.0');
     expect(generate(recipe, goldenSeed)).toEqual(scene);
 
     const fillStream = createStream(goldenSeed, 0, 'fill');
@@ -337,7 +337,7 @@ describe('color range basis (engine 1.7.0)', () => {
     );
     const oldest = generate(defined, goldenSeed, '1.0.0');
     const current = generate(defined, goldenSeed);
-    expect(current.engineVersion).toBe('1.7.0');
+    expect(current.engineVersion).toBe('2.0.0');
     const { engineVersion: _oldest, ...oldestArt } = oldest;
     const { engineVersion: _current, ...currentArt } = current;
     expect(currentArt).toEqual(oldestArt);
@@ -348,9 +348,14 @@ describe('color range goldens', () => {
   for (const name of ['color-range', 'color-range-stroke', 'color-range-lightness'] as const) {
     it(`${name}: scene JSON, SVG, and PNG for seed golden`, async () => {
       const recipe = parseRecipe(JSON.parse(readFileSync(join(recipesRoot, `${name}.json`), 'utf8')));
-      const scene = generate(recipe, goldenSeed);
+      const scene = generate(recipe, goldenSeed, '1.7.0');
       expect(scene.engineVersion).toBe('1.7.0');
-      expect(generate(recipe, goldenSeed)).toEqual(scene);
+      const current = generate(recipe, goldenSeed);
+      expect(current.engineVersion).toBe(ENGINE_VERSION);
+      const { engineVersion: _pinned, ...pinnedArt } = scene;
+      const { engineVersion: _current, ...currentArt } = current;
+      expect(currentArt).toEqual(pinnedArt);
+      expect(renderSvg(current)).toBe(renderSvg(scene));
       await expect(`${JSON.stringify(scene, null, 2)}\n`).toMatchFileSnapshot(
         join('__goldens__', 'v1', `${name}.scene.json`)
       );

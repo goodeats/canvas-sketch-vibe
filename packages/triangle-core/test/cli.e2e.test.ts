@@ -181,9 +181,36 @@ describe('triangle CLI', () => {
     expect(roll).toMatchObject({ seed: 'golden', items: 54, engineVersion: ENGINE_VERSION });
     const goldens = join(packageRoot, 'test', '__goldens__', 'v1');
     expect(readFileSync(roll.svg, 'utf8')).toBe(readFileSync(join(goldens, 'color-range.svg'), 'utf8'));
-    expect(JSON.parse(readFileSync(roll.scene, 'utf8'))).toEqual(
-      JSON.parse(readFileSync(join(goldens, 'color-range.scene.json'), 'utf8'))
-    );
+    const rolled = JSON.parse(readFileSync(roll.scene, 'utf8')) as { engineVersion: string };
+    const golden = JSON.parse(readFileSync(join(goldens, 'color-range.scene.json'), 'utf8')) as {
+      engineVersion: string;
+    };
+    expect(golden.engineVersion).toBe('1.7.0');
+    expect({ ...rolled, engineVersion: golden.engineVersion }).toEqual(golden);
+  });
+
+  it('rolls match-stroke fills to the same SVG as the engine goldens', async () => {
+    const goldens = join(packageRoot, 'test', '__goldens__', 'v1');
+    for (const name of ['match-stroke-range', 'match-stroke-defined', 'match-stroke-palette-random']) {
+      const result = await triangle(
+        'roll',
+        join(packageRoot, 'fixtures', 'recipes', 'v1', `${name}.json`),
+        '-s',
+        'golden',
+        '-o',
+        out,
+        '-f',
+        'svg',
+        '--scene'
+      );
+      expect(result.code).toBe(0);
+      const [roll] = lines(result.stdout);
+      expect(roll).toMatchObject({ seed: 'golden', items: 12, engineVersion: ENGINE_VERSION });
+      expect(readFileSync(roll.svg, 'utf8')).toBe(readFileSync(join(goldens, `${name}.svg`), 'utf8'));
+      expect(JSON.parse(readFileSync(roll.scene, 'utf8'))).toEqual(
+        JSON.parse(readFileSync(join(goldens, `${name}.scene.json`), 'utf8'))
+      );
+    }
   });
 
   it('rejects a color range whose endpoint is not #rrggbb', async () => {

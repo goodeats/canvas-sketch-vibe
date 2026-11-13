@@ -50,7 +50,7 @@ function withRecipeErrors<A, R>(handler: (args: A) => R): (args: A) => R {
 const { $schema: _, ...recipeJsonSchema } = z.toJSONSchema(recipeV1, { io: 'input' });
 const recipeInput = z.unknown().meta({
   ...recipeJsonSchema,
-  description: `Triangle recipe JSON (schemaVersion ${CURRENT_SCHEMA_VERSION}). Start from list_presets. Every roll re-randomizes positions, sizes, colors, rotations, and (when line.width is {min, max}) stroke widths within the ranges the recipe allows. line.width is a fixed number or {min, max} (engine 1.6.0; older pins accept only a number). Fill and stroke basis "range" (engine 1.7.0) samples each triangle on the OKLCH segment from \`from\` to \`to\` using seed:layerN:fill or seed:layerN:stroke; older pins reject it.`
+  description: `Triangle recipe JSON (schemaVersion ${CURRENT_SCHEMA_VERSION}). Start from list_presets. Every roll re-randomizes positions, sizes, colors, rotations, and (when line.width is {min, max}) stroke widths within the ranges the recipe allows. line.width is a fixed number or {min, max} (engine 1.6.0; older pins accept only a number). Fill and stroke basis "range" (engine 1.7.0) samples each triangle on the OKLCH segment from \`from\` to \`to\` using seed:layerN:fill or seed:layerN:stroke; older pins reject it. Fill basis "match-stroke" copies that sampled stroke when the hex is in colors; a range stroke is copied for every triangle (engine 2.0.0).`
 });
 const storedName = z.string().min(1).describe('Name (or id) of a stored recipe; see list_recipes');
 const previewWidth = z

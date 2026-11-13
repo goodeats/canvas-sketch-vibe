@@ -1,0 +1,145 @@
+{
+  "sceneVersion": 1,
+  "engineVersion": "2.0.0",
+  "schemaVersion": 1,
+  "seed": "golden",
+  "canvas": {
+    "width": 320,
+    "height": 180,
+    "background": "#101018"
+  },
+  "items": [
+    {
+      "shape": "triangle",
+      "layer": 0,
+      "x": 0,
+      "y": 0,
+      "size": 31.035898384862247,
+      "rotation": 0,
+      "fill": "#f34eac",
+      "stroke": "#f34eac",
+      "lineWidth": 3
+    },
+    {
+      "shape": "triangle",
+      "layer": 0,
+      "x": 106.66666666666667,
+      "y": 0,
+      "size": 31.035898384862247,
+      "rotation": 0,
+      "fill": "#48c2ff",
+      "stroke": "#48c2ff",
+      "lineWidth": 3
+    },
+    {
+      "shape": "triangle",
+      "layer": 0,
+      "x": 213.33333333333334,
+      "y": 0,
+      "size": 31.035898384862247,
+      "rotation": 0,
+      "fill": "#37caff",
+      "stroke": "#37caff",
+      "lineWidth": 3
+    },
+    {
+      "shape": "triangle",
+      "layer": 0,
+      "x": 320,
+      "y": 0,
+      "size": 31.035898384862247,
+      "rotation": 0,
+      "fill": "#e262d6",
+      "stroke": "#e262d6",
+      "lineWidth": 3
+    },
+    {
+      "shape": "triangle",
+      "layer": 0,
+      "x": 0,
+      "y": 90,
+      "size": 31.035898384862247,
+      "rotation": 0,
+      "fill": "#e064da",
+      "stroke": "#e064da",
+      "lineWidth": 3
+    },
+    {
+      "shape": "triangle",
+      "layer": 0,
+      "x": 106.66666666666667,
+      "y": 90,
+      "size": 31.035898384862247,
+      "rotation": 0,
+      "fill": "#88a4ff",
+      "stroke": "#88a4ff",
+      "lineWidth": 3
+    },
+    {
+      "shape": "triangle",
+      "layer": 0,
+      "x": 213.33333333333334,
+      "y": 90,
+      "size": 31.035898384862247,
+      "rotation": 0,
+      "fill": "#ee54ba",
+      "stroke": "#ee54ba",
+      "lineWidth": 3
+    },
+    {
+      "shape": "triangle",
+      "layer": 0,
+      "x": 320,
+      "y": 90,
+      "size": 31.035898384862247,
+      "rotation": 0,
+      "fill": "#be81ff",
+      "stroke": "#be81ff",
+      "lineWidth": 3
+    },
+    {
+      "shape": "triangle",
+      "layer": 0,
+      "x": 0,
+      "y": 180,
+      "size": 31.035898384862247,
+      "rotation": 0,
+      "fill": "#c979fa",
+      "stroke": "#c979fa",
+      "lineWidth": 3
+    },
+    {
+      "shape": "triangle",
+      "layer": 0,
+      "x": 106.66666666666667,
+      "y": 180,
+      "size": 31.035898384862247,
+      "rotation": 0,
+      "fill": "#f84599",
+      "stroke": "#f84599",
+      "lineWidth": 3
+    },
+    {
+      "shape": "triangle",
+      "layer": 0,
+      "x": 213.33333333333334,
+      "y": 180,
+      "size": 31.035898384862247,
+      "rotation": 0,
+      "fill": "#a294ff",
+      "stroke": "#a294ff",
+      "lineWidth": 3
+    },
+    {
+      "shape": "triangle",
+      "layer": 0,
+      "x": 320,
+      "y": 180,
+      "size": 31.035898384862247,
+      "rotation": 0,
+      "fill": "#939eff",
+      "stroke": "#939eff",
+      "lineWidth": 3
+    }
+  ]
+}

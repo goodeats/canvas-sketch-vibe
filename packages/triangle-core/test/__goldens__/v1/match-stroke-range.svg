@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180">
+<rect width="320" height="180" fill="#101018"/>
+<g stroke-linejoin="miter">
+<polygon points="0,-17.92 15.52,8.96 -15.52,8.96" fill="#f34eac" stroke="#f34eac" stroke-width="3"/>
+<polygon points="106.67,-17.92 122.18,8.96 91.15,8.96" fill="#48c2ff" stroke="#48c2ff" stroke-width="3"/>
+<polygon points="213.33,-17.92 228.85,8.96 197.82,8.96" fill="#37caff" stroke="#37caff" stroke-width="3"/>
+<polygon points="320,-17.92 335.52,8.96 304.48,8.96" fill="#e262d6" stroke="#e262d6" stroke-width="3"/>
+<polygon points="0,72.08 15.52,98.96 -15.52,98.96" fill="#e064da" stroke="#e064da" stroke-width="3"/>
+<polygon points="106.67,72.08 122.18,98.96 91.15,98.96" fill="#88a4ff" stroke="#88a4ff" stroke-width="3"/>
+<polygon points="213.33,72.08 228.85,98.96 197.82,98.96" fill="#ee54ba" stroke="#ee54ba" stroke-width="3"/>
+<polygon points="320,72.08 335.52,98.96 304.48,98.96" fill="#be81ff" stroke="#be81ff" stroke-width="3"/>
+<polygon points="0,162.08 15.52,188.96 -15.52,188.96" fill="#c979fa" stroke="#c979fa" stroke-width="3"/>
+<polygon points="106.67,162.08 122.18,188.96 91.15,188.96" fill="#f84599" stroke="#f84599" stroke-width="3"/>
+<polygon points="213.33,162.08 228.85,188.96 197.82,188.96" fill="#a294ff" stroke="#a294ff" stroke-width="3"/>
+<polygon points="320,162.08 335.52,188.96 304.48,188.96" fill="#939eff" stroke="#939eff" stroke-width="3"/>
+</g>
+</svg>

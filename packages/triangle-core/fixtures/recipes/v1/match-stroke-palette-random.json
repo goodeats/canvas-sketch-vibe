@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "name": "match-stroke-palette-random",
+  "description": "match-stroke fills every triangle with its palette-random stroke because every palette hex is in colors.",
+  "canvas": { "width": 320, "height": 180, "background": "#101018" },
+  "layers": [
+    {
+      "name": "palette",
+      "designs": {
+        "layout": { "style": "grid", "rows": 3, "columns": 4 },
+        "size": { "min": 36, "max": 36, "format": "pixel" },
+        "palette": ["#ff3366", "#33ccff", "#ffee33"],
+        "fill": { "basis": "match-stroke", "colors": ["#ff3366", "#33ccff", "#ffee33"] },
+        "stroke": { "basis": "palette-random" },
+        "line": { "width": 3, "format": "pixel" },
+        "rotate": { "basis": "defined", "value": 0 }
+      }
+    }
+  ]
+}

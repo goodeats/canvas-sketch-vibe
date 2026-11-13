@@ -376,6 +376,30 @@ describe('triangle MCP server over stdio', () => {
     expect(invalid.content[0]?.text).toContain('expected a #rrggbb color');
   });
 
+  it('rolls match-stroke recipes to the same PNG as the CLI golden SVG', async () => {
+    const { call } = await connect('modern');
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    for (const name of ['match-stroke-range', 'match-stroke-defined', 'match-stroke-palette-random']) {
+      const recipe = presets.find((preset) => preset.name === name)?.recipe;
+      expect(recipe?.layers[0]?.designs.fill).toMatchObject({ basis: 'match-stroke' });
+      const rolled = await call('roll', { recipe, seed: 'golden', save: false, width: 320 });
+      expect(rolled.isError).toBeFalsy();
+      expect(structured<{ rolls: Roll[] }>(rolled).rolls[0]).toMatchObject({
+        seed: 'golden',
+        items: 12,
+        engineVersion: ENGINE_VERSION
+      });
+      const cliGoldenSvg = readFileSync(
+        join(packageRoot, '..', 'triangle-core', 'test', '__goldens__', 'v1', `${name}.svg`),
+        'utf8'
+      );
+      const png = rolled.content.find((block) => block.type === 'image');
+      expect(png?.data).toBe(renderPng(cliGoldenSvg, { width: 320 }).toString('base64'));
+      const again = renderPng(renderSvg(generate(parseRecipe(recipe), 'golden')), { width: 320 });
+      expect(png?.data).toBe(again.toString('base64'));
+    }
+  });
+
   it('rejects a rotated tessellate recipe with the rotate path', async () => {
     const { call } = await connect('modern');
     const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
