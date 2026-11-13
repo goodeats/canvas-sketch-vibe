@@ -243,7 +243,7 @@ describe('triangle MCP server over stdio', () => {
     expect(structured<{ rolls: Roll[] }>(rolled).rolls[0]).toMatchObject({
       seed: 'golden',
       items: 170,
-      engineVersion: '1.5.0'
+      engineVersion: ENGINE_VERSION
     });
     const cliGoldenSvg = readFileSync(
       join(packageRoot, '..', 'triangle-core', 'test', '__goldens__', 'v1', 'tessellate-grout.svg'),
@@ -251,6 +251,51 @@ describe('triangle MCP server over stdio', () => {
     );
     const png = rolled.content.find((block) => block.type === 'image');
     expect(png?.data).toBe(renderPng(cliGoldenSvg, { width: 1000 }).toString('base64'));
+  });
+
+  it('rolls a stroke-width range to the same SVG as the CLI golden and advertises {min, max}', async () => {
+    const { client, call } = await connect('modern');
+    const { tools } = await client.listTools();
+    const rollSchema = JSON.stringify(tools.find((tool) => tool.name === 'roll')?.inputSchema);
+    expect(rollSchema).toContain('seed:layerN:line');
+    expect(rollSchema).toContain('min');
+    expect(rollSchema).toContain('max');
+
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const preset = presets.find((p) => p.name === 'stroke-width-range');
+    expect(preset?.recipe.layers[0]?.designs.line).toEqual({
+      width: { min: 0.5, max: 2 },
+      format: 'percent',
+      basis: 'canvas-width'
+    });
+    const recipe = preset?.recipe;
+
+    const valid = await call('validate_recipe', { recipe });
+    expect(valid.isError).toBeFalsy();
+    expect(structured(valid)).toMatchObject({ ok: true, schemaVersion: 1, name: 'stroke-width-range' });
+
+    const rolled = await call('roll', { recipe, seed: 'golden', width: 800 });
+    expect(rolled.isError).toBeFalsy();
+    expect(structured<{ rolls: Roll[] }>(rolled).rolls[0]).toMatchObject({
+      seed: 'golden',
+      items: 24,
+      engineVersion: ENGINE_VERSION
+    });
+    const cliGoldenSvg = readFileSync(
+      join(packageRoot, '..', 'triangle-core', 'test', '__goldens__', 'v1', 'stroke-width-range.svg'),
+      'utf8'
+    );
+    const png = rolled.content.find((block) => block.type === 'image');
+    expect(png?.data).toBe(renderPng(cliGoldenSvg, { width: 800 }).toString('base64'));
+
+    const rejected = structuredClone(recipe) as RecipeJson;
+    const [layer] = rejected.layers;
+    if (!layer) throw new Error('stroke-width-range has no layers');
+    layer.designs.line = { width: { min: 2, max: 0.5 }, format: 'percent', basis: 'canvas-width' };
+    const invalid = await call('validate_recipe', { recipe: rejected });
+    expect(invalid.isError).toBe(true);
+    expect(invalid.content[0]?.text).toContain('layers[0].designs.line.width.max');
+    expect(invalid.content[0]?.text).toContain('max must be >= min');
   });
 
   it('rejects a rotated tessellate recipe with the rotate path', async () => {
