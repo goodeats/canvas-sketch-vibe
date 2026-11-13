@@ -76,10 +76,14 @@ const colorDesign = z.discriminatedUnion('basis', sharedColorDesigns);
 
 const fillDesign = z.discriminatedUnion('basis', [
   ...sharedColorDesigns,
-  z.strictObject({
-    basis: z.literal('match-stroke'),
-    colors: z.array(hexColor).min(1)
-  })
+  z
+    .strictObject({
+      basis: z.literal('match-stroke'),
+      colors: z.array(hexColor).min(1)
+    })
+    .describe(
+      'Fill with this triangle\'s sampled stroke and draw no fill t. Discrete strokes fill only when the hex is in colors (case-insensitive), else none. A stroke basis "range" is copied for every triangle (engine 2.0.0); interpolated hexes are not members of colors. Engine 1.7.0 applied the colors list to range strokes and left those interiors unfilled. Engine 1.0.0 rejects this basis.'
+    )
 ]);
 
 const lineWidthRange = z

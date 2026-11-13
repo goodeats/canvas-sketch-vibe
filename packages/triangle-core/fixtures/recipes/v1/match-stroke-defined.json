@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "name": "match-stroke-defined",
+  "description": "match-stroke fills every triangle with its defined stroke because that hex is in colors.",
+  "canvas": { "width": 320, "height": 180, "background": "#101018" },
+  "layers": [
+    {
+      "name": "defined",
+      "designs": {
+        "layout": { "style": "grid", "rows": 3, "columns": 4 },
+        "size": { "min": 36, "max": 36, "format": "pixel" },
+        "palette": ["#ff3366"],
+        "fill": { "basis": "match-stroke", "colors": ["#ff3366"] },
+        "stroke": { "basis": "defined", "color": "#ff3366" },
+        "line": { "width": 3, "format": "pixel" },
+        "rotate": { "basis": "defined", "value": 0 }
+      }
+    }
+  ]
+}
