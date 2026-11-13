@@ -346,8 +346,8 @@ describe('tessellate engine pinning', () => {
       );
     }
     expect(generate(recipe, goldenSeed, '1.5.0').engineVersion).toBe('1.5.0');
-    expect(generate(recipe, goldenSeed).engineVersion).toBe('1.6.0');
-    expect(ENGINE_VERSION).toBe('1.6.0');
+    expect(generate(recipe, goldenSeed).engineVersion).toBe('1.7.0');
+    expect(ENGINE_VERSION).toBe('1.7.0');
   });
 });
 

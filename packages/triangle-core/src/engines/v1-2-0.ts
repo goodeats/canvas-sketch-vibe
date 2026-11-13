@@ -179,6 +179,8 @@ function resolveColor(
       return palette[palette.length - 1 - (index % palette.length)]!;
     case 'pixel':
       throw new Error(`engine ${ENGINE_V1_2_0} does not support color basis pixel`);
+    case 'range':
+      throw new Error(`engine ${ENGINE_V1_2_0} does not support color basis range`);
   }
 }
 

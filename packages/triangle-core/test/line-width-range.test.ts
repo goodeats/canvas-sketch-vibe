@@ -54,8 +54,8 @@ describe('line width ranges (engine 1.6.0)', () => {
     const recipe = parseRecipe(lineRecipe({ width: 4, format: 'pixel' }));
     const pinned = generate(recipe, goldenSeed, '1.5.0');
     const current = generate(recipe, goldenSeed);
-    expect(current.engineVersion).toBe('1.6.0');
-    expect(ENGINE_VERSION).toBe('1.6.0');
+    expect(current.engineVersion).toBe('1.7.0');
+    expect(ENGINE_VERSION).toBe('1.7.0');
     expect(artwork(current)).toEqual(artwork(pinned));
     expect(current.items.every((item) => item.lineWidth === 4)).toBe(true);
   });
@@ -234,13 +234,18 @@ describe('stroke-width-range goldens', () => {
     const recipe = parseRecipe(
       JSON.parse(readFileSync(join(recipesRoot, 'stroke-width-range.json'), 'utf8'))
     );
-    const scene = generate(recipe, goldenSeed);
-    expect(scene.engineVersion).toBe('1.6.0');
-    expect(generate(recipe, goldenSeed)).toEqual(scene);
-    await expect(`${JSON.stringify(scene, null, 2)}\n`).toMatchFileSnapshot(
+    const pinned = generate(recipe, goldenSeed, '1.6.0');
+    expect(pinned.engineVersion).toBe('1.6.0');
+    const current = generate(recipe, goldenSeed);
+    expect(current.engineVersion).toBe(ENGINE_VERSION);
+    const { engineVersion: _pinned, ...pinnedArt } = pinned;
+    const { engineVersion: _current, ...currentArt } = current;
+    expect(currentArt).toEqual(pinnedArt);
+    expect(renderSvg(current)).toBe(renderSvg(pinned));
+    await expect(`${JSON.stringify(pinned, null, 2)}\n`).toMatchFileSnapshot(
       join('__goldens__', 'v1', 'stroke-width-range.scene.json')
     );
-    const svg = renderSvg(scene);
+    const svg = renderSvg(pinned);
     await expect(svg).toMatchFileSnapshot(join('__goldens__', 'v1', 'stroke-width-range.svg'));
     const png = new Resvg(svg, { fitTo: { mode: 'original' }, font: { loadSystemFonts: false } })
       .render()
