@@ -12,10 +12,15 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   reporter: 'list',
+  snapshotPathTemplate: '{snapshotDir}/{testFileDir}/{testFileName}-snapshots/{arg}-{platform}{ext}',
   use: {
     baseURL: 'http://localhost:5173',
     trace: 'on-first-retry'
   },
+  projects: [
+    { name: 'app', testIgnore: '**/visual.spec.ts' },
+    { name: 'visual', testMatch: '**/visual.spec.ts', dependencies: ['app'] }
+  ],
   webServer: [
     {
       command: 'node --import tsx e2e/seed-rolls.ts && npm run dev',

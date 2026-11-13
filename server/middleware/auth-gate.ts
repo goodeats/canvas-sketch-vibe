@@ -3,6 +3,7 @@ import { GITHUB_PROVIDER } from '@canvas-sketch-vibe/triangle-core/store';
 import cookieSession from 'cookie-session';
 import express, { type Request, type Response, Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
+import { readThemeChoice } from '../../shared/theme.js';
 import { type AuthConfig, equalDigest, safeNext } from '../auth/config.js';
 import {
   createAuthorizationUrl,
@@ -47,8 +48,8 @@ function sendPage(response: Response, status: number, html: string) {
   response.status(status).set(authPageHeaders).type('html').send(html);
 }
 
-function loginHtml(next: string, message?: string, locked?: boolean) {
-  return renderLoginPage({ appName, next, message, locked });
+function loginHtml(request: Request, next: string, message?: string, locked?: boolean) {
+  return renderLoginPage({ appName, next, message, locked, theme: readThemeChoice(request.headers.cookie) });
 }
 
 function authMeta(request: Request) {
@@ -99,6 +100,7 @@ export function authGate(options: {
       response,
       429,
       loginHtml(
+        request,
         safeNext(request.body?.next ?? request.query.next),
         'Too many sign-in attempts. Try again later.',
         true
@@ -134,7 +136,7 @@ export function authGate(options: {
       response.redirect(303, next);
       return;
     }
-    sendPage(response, 200, loginHtml(next));
+    sendPage(response, 200, loginHtml(request, next));
   });
 
   router.get('/auth/github', (request, response) => {
@@ -168,7 +170,7 @@ export function authGate(options: {
       const next = safeNext(request.body?.next);
       if (honeypotFilled(request)) {
         logAuth({ event: 'oauth_start_rejected', reason: 'honeypot', ...authMeta(request) });
-        sendPage(response, 403, loginHtml(next, 'Sign-in could not be verified. Try again.'));
+        sendPage(response, 403, loginHtml(request, next, 'Sign-in could not be verified. Try again.'));
         return;
       }
       const state = generateState();
@@ -195,14 +197,16 @@ export function authGate(options: {
         .status(200)
         .set({ ...authPageHeaders, Refresh: `0;url=${authorizeUrl}` })
         .type('html')
-        .send(renderGithubRedirectPage({ appName, authorizeUrl }));
+        .send(
+          renderGithubRedirectPage({ appName, authorizeUrl, theme: readThemeChoice(request.headers.cookie) })
+        );
     }
   );
 
   router.get('/auth/github/callback', authLimiter, async (request, response) => {
     const fail = (status: number, message: string) => {
       clearOAuth(request, store);
-      sendPage(response, status, loginHtml('/', message));
+      sendPage(response, status, loginHtml(request, '/', message));
     };
 
     const queryError = typeof request.query.error === 'string' ? request.query.error : undefined;
@@ -261,7 +265,11 @@ export function authGate(options: {
           reason: 'user_not_allowlisted',
           ...authMeta(request)
         });
-        sendPage(response, 403, renderForbiddenPage({ appName, login: '/login' }));
+        sendPage(
+          response,
+          403,
+          renderForbiddenPage({ appName, login: '/login', theme: readThemeChoice(request.headers.cookie) })
+        );
         return;
       }
 

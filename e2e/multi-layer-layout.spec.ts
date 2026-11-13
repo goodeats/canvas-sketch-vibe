@@ -11,7 +11,7 @@ function layerNameInput(page: Page, layerName: string) {
 
 test.describe('Multi-layer layout inspector', () => {
   test('new sketch: layer 1 layout count persists after editing layer 2', async ({ page }) => {
-    await page.goto('/new');
+    await page.goto('/new', { waitUntil: 'networkidle' });
 
     const layoutCount = layoutCountInput(page);
     await layoutCount.waitFor({ state: 'visible' });
@@ -31,7 +31,7 @@ test.describe('Multi-layer layout inspector', () => {
   });
 
   test('new sketch: design panels are not empty after switching back to layer 1', async ({ page }) => {
-    await page.goto('/new');
+    await page.goto('/new', { waitUntil: 'networkidle' });
 
     const layoutCount = layoutCountInput(page);
     await layoutCount.waitFor({ state: 'visible' });
@@ -58,7 +58,7 @@ test.describe('Multi-layer layout inspector', () => {
       }
     });
 
-    await page.goto('/new');
+    await page.goto('/new', { waitUntil: 'networkidle' });
     const layoutCount = layoutCountInput(page);
     await layoutCount.waitFor({ state: 'visible' });
     await layoutCount.fill('120');
@@ -78,7 +78,7 @@ test.describe('Multi-layer layout inspector', () => {
   });
 
   test('add layer migrates sketch layout edits onto layer 1', async ({ page }) => {
-    await page.goto('/new');
+    await page.goto('/new', { waitUntil: 'networkidle' });
 
     const layoutCount = layoutCountInput(page);
     await layoutCount.waitFor({ state: 'visible' });

@@ -1,10 +1,12 @@
 import { type RollFeedItem, type RollFeedPage, rollDownloadName, rollFeedHref } from '@shared/rolls/feed';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigation, useRevalidator } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { RollCard } from './roll-card';
+import { JustifiedGrid, JustifiedItem } from './justified-grid';
+import { RollArt } from './roll-art';
 
 async function readError(response: Response): Promise<string> {
   const payload = (await response.json().catch(() => null)) as { message?: unknown } | null;
@@ -20,15 +22,17 @@ function downloadBlob(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
+const skeletonRatios = [1.5, 1, 0.8, 1.25, 1, 0.7];
+
 export function RollSkeletonGrid() {
   return (
-    <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" aria-hidden="true">
-      {['a', 'b', 'c', 'd', 'e', 'f'].map((slot) => (
-        <li key={slot} className="overflow-hidden rounded-xl border">
-          <Skeleton className="w-full rounded-none" style={{ aspectRatio: '1 / 1' }} />
-        </li>
+    <JustifiedGrid>
+      {skeletonRatios.map((ratio, index) => (
+        <JustifiedItem key={`${ratio}-${index}`} ratio={ratio}>
+          <Skeleton className="size-full rounded-[6px]" />
+        </JustifiedItem>
       ))}
-    </ul>
+    </JustifiedGrid>
   );
 }
 
@@ -50,7 +54,7 @@ function emptyCopy(
     return {
       title: 'No rolls match these filters',
       body: 'Try a different recipe, engine, or search.',
-      action: { href: '/rolls', label: 'Clear filters' }
+      action: { href: rollFeedHref({ view: page.filters.view }), label: 'Clear filters' }
     };
   }
   if (page.filters.view === 'starred') {
@@ -62,8 +66,14 @@ function emptyCopy(
   }
   return {
     title: 'No stored rolls yet',
-    body: 'Rolls show up here after a save. The triangle MCP tool stores every roll unless you pass save=false. The CLI stores one with --save. The hosted app reads the same library. Refresh after an agent saves.'
+    body: 'Rolls show up here after a save.',
+    action: { href: '/lab', label: 'Open Lab' }
   };
+}
+
+function withCurrent(values: string[], current: string): string[] {
+  if (!current || values.includes(current)) return values;
+  return [current, ...values];
 }
 
 export function RollFeed({ page, thumbnailSrc }: { page: RollFeedPage; thumbnailSrc?: string }) {
@@ -74,9 +84,44 @@ export function RollFeed({ page, thumbnailSrc }: { page: RollFeedPage; thumbnail
   const [pending, setPending] = useState<Record<string, boolean>>({});
   const [exportErrors, setExportErrors] = useState<Record<string, string>>({});
   const [status, setStatus] = useState('');
+  const formRef = useRef<HTMLFormElement>(null);
+  const recipeRef = useRef<HTMLInputElement>(null);
+  const engineRef = useRef<HTMLInputElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const filters = page.filters;
   const here = rollFeedHref(filters);
   const empty = emptyCopy(page);
+  const recipes = withCurrent(
+    page.recipes.map((recipe) => recipe.name),
+    filters.recipe
+  );
+  const engines = withCurrent(page.engines, filters.engine);
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable ||
+          target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT')
+      ) {
+        return;
+      }
+      event.preventDefault();
+      searchRef.current?.focus();
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  function submitFilter(name: 'recipe' | 'engine', value: string) {
+    const input = name === 'recipe' ? recipeRef.current : engineRef.current;
+    if (input) input.value = value === 'all' ? '' : value;
+    formRef.current?.requestSubmit();
+  }
 
   async function onStar(roll: RollFeedItem, starred: boolean) {
     const previous = stars[roll.id] ?? roll.starred;
@@ -110,125 +155,200 @@ export function RollFeed({ page, thumbnailSrc }: { page: RollFeedPage; thumbnail
     downloadBlob(await response.blob(), rollDownloadName(roll.recipe, roll.seed, kind));
   }
 
+  async function onCopy(roll: RollFeedItem) {
+    try {
+      await navigator.clipboard.writeText(roll.id);
+      setStatus(`Copied roll id ${roll.id}.`);
+    } catch {
+      setStatus('Could not copy the roll id.');
+    }
+  }
+
+  const chips = [
+    filters.recipe
+      ? {
+          key: 'recipe',
+          label: filters.recipe,
+          href: rollFeedHref({ ...filters, recipe: '', cursor: '', prev: '' })
+        }
+      : null,
+    filters.engine
+      ? {
+          key: 'engine',
+          label: filters.engine,
+          href: rollFeedHref({ ...filters, engine: '', cursor: '', prev: '' })
+        }
+      : null,
+    filters.q
+      ? { key: 'q', label: filters.q, href: rollFeedHref({ ...filters, q: '', cursor: '', prev: '' }) }
+      : null
+  ].filter((chip): chip is { key: string; label: string; href: string } => chip !== null);
+
   return (
-    <div className="flex flex-col gap-6 p-4 md:p-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
+    <div className="flex flex-col gap-4">
+      <form ref={formRef} method="get" action="/rolls" className="sticky top-0 z-30">
+        <noscript>
+          <div className="flex flex-wrap items-end gap-2 px-4 py-2">
+            {filters.view === 'starred' ? <input type="hidden" name="view" value="starred" /> : null}
+            <label className="flex flex-col gap-1 text-sm">
+              Recipe
+              <select
+                name="recipe"
+                defaultValue={filters.recipe}
+                className="border-input bg-background h-11 rounded-lg border px-2"
+              >
+                <option value="">All recipes</option>
+                {recipes.map((recipe) => (
+                  <option key={recipe} value={recipe}>
+                    {recipe}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-sm">
+              Engine
+              <select
+                name="engine"
+                defaultValue={filters.engine}
+                className="border-input bg-background h-11 rounded-lg border px-2"
+              >
+                <option value="">All engines</option>
+                {engines.map((engine) => (
+                  <option key={engine} value={engine}>
+                    {engine}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button type="submit" className="min-h-11">
+              Apply
+            </Button>
+          </div>
+        </noscript>
+        {filters.view === 'starred' ? <input type="hidden" name="view" value="starred" /> : null}
+        <input ref={recipeRef} type="hidden" name="recipe" defaultValue={filters.recipe} />
+        <input ref={engineRef} type="hidden" name="engine" defaultValue={filters.engine} />
+        <div className="flex min-h-14 flex-wrap items-center gap-2 bg-background/80 px-4 py-2 backdrop-blur">
+          <h1 className="text-xl font-medium tracking-tight">
             {filters.view === 'starred' ? 'Starred' : 'Recent'}
           </h1>
-          <p className="text-muted-foreground text-sm">
-            Updated {page.refreshedAt.replace('T', ' ').slice(0, 16)} UTC
-          </p>
+          <div className="ml-auto flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
+            <Input
+              ref={searchRef}
+              id="roll-search"
+              name="q"
+              defaultValue={filters.q}
+              placeholder="Name, seed, or id"
+              aria-label="Search"
+              className="h-11 w-full max-w-64 min-w-36"
+            />
+            <Select value={filters.recipe || 'all'} onValueChange={(value) => submitFilter('recipe', value)}>
+              <SelectTrigger aria-label="Recipe" className="h-11 min-w-36">
+                <SelectValue placeholder="All recipes" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All recipes</SelectItem>
+                {recipes.map((recipe) => (
+                  <SelectItem key={recipe} value={recipe}>
+                    {recipe}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={filters.engine || 'all'} onValueChange={(value) => submitFilter('engine', value)}>
+              <SelectTrigger aria-label="Engine" className="h-11 min-w-28">
+                <SelectValue placeholder="All engines" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All engines</SelectItem>
+                {engines.map((engine) => (
+                  <SelectItem key={engine} value={engine}>
+                    {engine}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
-        <Button type="button" variant="outline" className="min-h-11" onClick={() => revalidator.revalidate()}>
-          Refresh
-        </Button>
-      </div>
-      <form method="get" action="/rolls" className="flex flex-wrap items-end gap-3">
-        {filters.view === 'starred' ? <input type="hidden" name="view" value="starred" /> : null}
-        <label className="flex min-w-40 flex-1 flex-col gap-1 text-sm">
-          Recipe
-          <select
-            name="recipe"
-            defaultValue={filters.recipe}
-            className="border-input bg-background h-11 rounded-lg border px-2"
-          >
-            <option value="">All recipes</option>
-            {page.recipes.map((recipe) => (
-              <option key={recipe.id} value={recipe.name}>
-                {recipe.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex min-w-36 flex-1 flex-col gap-1 text-sm">
-          Engine
-          <select
-            name="engine"
-            defaultValue={filters.engine}
-            className="border-input bg-background h-11 rounded-lg border px-2"
-          >
-            <option value="">All engines</option>
-            {page.engines.map((engine) => (
-              <option key={engine} value={engine}>
-                {engine}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label htmlFor="roll-search" className="flex min-w-40 flex-1 flex-col gap-1 text-sm">
-          Search
-          <Input
-            id="roll-search"
-            name="q"
-            defaultValue={filters.q}
-            placeholder="Name, seed, or id"
-            className="h-11"
-          />
-        </label>
-        <Button type="submit" className="min-h-11">
-          Apply
-        </Button>
       </form>
-      <p role="status" className="sr-only">
-        {status}
-      </p>
-      {page.error ? (
-        <p className="border-destructive text-destructive rounded-lg border px-3 py-2 text-sm" role="alert">
-          {page.error} Filters are unchanged.
-        </p>
-      ) : null}
-      {loading ? <RollSkeletonGrid /> : null}
-      {!loading && empty ? (
-        <div className="flex max-w-xl flex-col gap-3">
-          <h2 className="text-lg font-medium">{empty.title}</h2>
-          <p className="text-muted-foreground text-sm">{empty.body}</p>
-          {empty.action ? (
-            <Link to={empty.action.href} className="min-h-11 underline">
-              {empty.action.label}
+      {chips.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-2 px-4">
+          {chips.map((chip) => (
+            <Link
+              key={chip.key}
+              to={chip.href}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-secondary px-3 text-[13px] text-secondary-foreground"
+            >
+              {chip.label}
+              <span aria-hidden="true">×</span>
+              <span className="sr-only">Remove {chip.key} filter</span>
             </Link>
-          ) : null}
-        </div>
-      ) : null}
-      {!loading && page.rolls.length > 0 ? (
-        <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {page.rolls.map((roll) => (
-            <li key={roll.id}>
-              <RollCard
-                roll={roll}
-                href={`/rolls/${roll.id}?from=${encodeURIComponent(here)}`}
-                starred={stars[roll.id] ?? roll.starred}
-                pending={pending[roll.id] ?? false}
-                exportError={exportErrors[roll.id]}
-                thumbnailSrc={thumbnailSrc}
-                onStar={(starred) => void onStar(roll, starred)}
-                onExport={(kind, width) => void onExport(roll, kind, width)}
-              />
-            </li>
           ))}
-        </ul>
-      ) : null}
-      {!loading && (filters.cursor || page.nextCursor) ? (
-        <div className="flex gap-4">
-          {filters.cursor ? (
-            <Link
-              to={rollFeedHref({ ...filters, cursor: filters.prev, prev: '' })}
-              className="min-h-11 underline"
-            >
-              Back
-            </Link>
-          ) : null}
-          {page.nextCursor ? (
-            <Link
-              to={rollFeedHref({ ...filters, prev: filters.cursor, cursor: page.nextCursor })}
-              className="min-h-11 underline"
-            >
-              Next
-            </Link>
-          ) : null}
+          <Link
+            to={rollFeedHref({ view: filters.view })}
+            className="inline-flex min-h-11 items-center text-[13px] underline"
+          >
+            Clear
+          </Link>
         </div>
       ) : null}
+      <div className="flex flex-col gap-4 px-4 pb-6">
+        <p role="status" className="sr-only">
+          {status}
+        </p>
+        {page.error ? (
+          <p className="border-destructive text-destructive rounded-lg border px-3 py-2 text-sm" role="alert">
+            {page.error} Filters are unchanged.
+          </p>
+        ) : null}
+        {loading ? <RollSkeletonGrid /> : null}
+        {!loading && empty ? (
+          <div className="flex max-w-md flex-col items-start gap-3 py-8">
+            <h2 className="text-base font-medium">{empty.title}</h2>
+            <p className="text-muted-foreground text-[13px]">{empty.body}</p>
+            {empty.action ? (
+              <Button asChild variant="outline" className="min-h-11">
+                <Link to={empty.action.href}>{empty.action.label}</Link>
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+        {!loading && page.rolls.length > 0 ? (
+          <JustifiedGrid>
+            {page.rolls.map((roll) => (
+              <JustifiedItem key={roll.id} ratio={roll.canvasWidth / roll.canvasHeight}>
+                <RollArt
+                  roll={roll}
+                  href={`/rolls/${roll.id}?from=${encodeURIComponent(here)}`}
+                  starred={stars[roll.id] ?? roll.starred}
+                  pending={pending[roll.id] ?? false}
+                  exportError={exportErrors[roll.id]}
+                  thumbnailSrc={thumbnailSrc}
+                  onStar={(starred) => void onStar(roll, starred)}
+                  onExport={(kind) => void onExport(roll, kind, '')}
+                  onCopy={() => void onCopy(roll)}
+                />
+              </JustifiedItem>
+            ))}
+          </JustifiedGrid>
+        ) : null}
+        {!loading && (filters.cursor || page.nextCursor) ? (
+          <div className="flex gap-3">
+            {filters.cursor ? (
+              <Button asChild variant="outline" className="min-h-11">
+                <Link to={rollFeedHref({ ...filters, cursor: filters.prev, prev: '' })}>Newer</Link>
+              </Button>
+            ) : null}
+            {page.nextCursor ? (
+              <Button asChild variant="outline" className="min-h-11">
+                <Link to={rollFeedHref({ ...filters, prev: filters.cursor, cursor: page.nextCursor })}>
+                  Older rolls
+                </Link>
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }

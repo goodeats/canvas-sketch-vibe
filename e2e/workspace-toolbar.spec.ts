@@ -17,8 +17,8 @@ test.describe('Unified workspace toolbar', () => {
   test('desktop toolbar screenshot', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const toolbar = page.locator('header').first();
-    await expect(toolbar.getByText('Canvas Sketch Vibe')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Save Changes' })).toBeVisible();
+    await expect(toolbar.getByText('Example Image Mosaic')).toBeVisible();
+    await expect(toolbar.getByText('Saved')).toBeVisible();
 
     await toolbar.screenshot({
       path: path.join(screenshotDir, 'toolbar-desktop.png')
