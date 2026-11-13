@@ -21,7 +21,8 @@ function args(intent: string, payload: unknown, pathname = '/prompts/p1') {
       listLibrary: async () => ({ items: [] }),
       updateLibraryItem: async (id) => ({ id }) as never,
       deleteLibraryItem: async () => undefined
-    }
+    },
+    rollFeed: {} as HostServices['rollFeed']
   };
 
   return {

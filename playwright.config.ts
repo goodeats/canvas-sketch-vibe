@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { defineConfig } from '@playwright/test';
 
 const artDb = join(mkdtempSync(join(tmpdir(), 'pw-art-')), 'art.sqlite');
+const rollsDbPath = join(tmpdir(), 'canvas-sketch-vibe-playwright', 'art.sqlite');
 
 export default defineConfig({
   testDir: './e2e',
@@ -17,8 +18,9 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'npm run dev',
+      command: 'node --import tsx e2e/seed-rolls.ts && npm run dev',
       url: 'http://localhost:5173',
+      env: { ...process.env, ART_DB_PATH: rollsDbPath },
       reuseExistingServer: !process.env.CI,
       timeout: 120_000
     },

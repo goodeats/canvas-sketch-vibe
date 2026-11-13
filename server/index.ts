@@ -4,9 +4,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { config as loadEnv } from 'dotenv';
 import express, { type RequestHandler } from 'express';
 import type { ServerBuild } from 'react-router';
+import type { App } from './app.js';
 import { createApp } from './app.js';
 import { skipExpressPaths } from './express-owned.js';
 import { imageGenerationService } from './services/image-generation-service.js';
+import { createRollFeed } from './services/roll-feed-service.js';
 import { sketchService } from './services/sketch-service.js';
 
 loadEnv();
@@ -18,8 +20,10 @@ const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 const clientDir = path.join(projectRoot, 'build', 'client');
 const serverBuildPath = path.join(projectRoot, 'build', 'server', 'index.js');
 
+let app: App;
+
 function getLoadContext() {
-  return { sketchService, imageGenerationService };
+  return { sketchService, imageGenerationService, rollFeed: createRollFeed(app.store) };
 }
 
 async function listen() {
@@ -56,7 +60,7 @@ async function listen() {
     afterRoutes.push(createRequestHandler({ build, getLoadContext }));
   }
 
-  const app = createApp({ beforeAuth, afterRoutes });
+  app = createApp({ beforeAuth, afterRoutes });
   const server = app.listen(port, () => {
     console.log(`Canvas Sketch Vibe listening on http://localhost:${port}`);
   });

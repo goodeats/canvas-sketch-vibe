@@ -24,7 +24,8 @@ function args(intent: string, payload?: unknown, sketchId?: string) {
       listLibrary: async () => ({ items: [] }),
       updateLibraryItem: async (id) => ({ id }) as never,
       deleteLibraryItem: async () => undefined
-    }
+    },
+    rollFeed: {} as HostServices['rollFeed']
   };
 
   return {

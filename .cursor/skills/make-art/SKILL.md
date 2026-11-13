@@ -15,7 +15,7 @@ The owner thinks in looks ("fewer, bigger, pinker"); you translate that into rec
 1. **Start** from `list_presets` or `get_recipe` (stored). Don't invent a recipe from nothing when a preset is close.
 2. **Edit** the JSON for the requested look. Change the fewest fields. Prefer ranges (`size.min`/`max`, `rotate.min`/`max`, palette weighting by repeating colors) over fixed values: randomness is the point.
 3. **Roll** with `count: 3`–`4` (preview width 512) and **look at the images** before replying. Say what changed and what you see; if it misses the ask, adjust and roll again without asking.
-4. **Keep**: when the owner likes the direction, `roll` with `save: true` (the recipe needs a `name`). Saving an unchanged recipe is a no-op; a changed one becomes the next revision.
+4. **Keep**: `roll` stores the recipe and each roll by default (the recipe needs a `name`). Pass `save: false` only for a throwaway preview that should not appear in `/rolls`. Saving an unchanged recipe is a no-op; a changed one becomes the next revision.
 5. **Star** the rolls the owner picks (`star_roll`). `list_rolls { starred: true }` is their portfolio.
 6. **Export** with `get_roll_image { rollId, width }` (MCP) or `npm run triangle -- export-roll <id> -w 4000` for print.
 

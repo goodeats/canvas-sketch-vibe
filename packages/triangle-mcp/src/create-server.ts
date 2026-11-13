@@ -88,7 +88,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
   };
   server.server.onclose = () => store?.close();
 
-  /** Inline recipes are only written to the store when `save` is set. */
+  /** Inline recipes are written unless the caller passes save=false. */
   const resolveRecipe = (input: { recipe?: unknown; name?: string; save: boolean }) => {
     if ((input.recipe === undefined) === (input.name === undefined)) {
       throw new Error('pass exactly one of "recipe" (inline JSON) or "name" (a stored recipe)');
@@ -141,7 +141,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
       description: [
         'Generate and render rolls of a recipe and return each as a PNG you can look at.',
         'Pass an inline "recipe" or the "name" of a stored one. Each roll gets a fresh random seed unless "seed" is given (same recipe + seed + pinned engineVersion = same image). Stored recipes generate with that revision\'s pinned engine; inline recipes use this engine.',
-        'With save=true the recipe is saved as a revision (inline recipes need a "name" field) and each roll is stored at full canvas size so it can be starred and exported later; "width" only sizes the preview.'
+        'Each roll is saved (inline recipes need a "name" field) so it shows up in the hosted /rolls feed. Pass save=false for a throwaway preview that is not stored. "width" only sizes the preview; stored PNGs stay at full canvas size.'
       ].join(' '),
       inputSchema: z.object({
         recipe: recipeInput.optional(),
@@ -151,8 +151,10 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
         width: previewWidth.default(512),
         save: z
           .boolean()
-          .default(false)
-          .describe('Store the recipe revision and the rolls in the local database')
+          .default(true)
+          .describe(
+            'Store the recipe revision and the rolls. Defaults to true. Pass false for a preview that is not stored.'
+          )
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
       outputSchema: z.object({

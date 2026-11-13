@@ -3,6 +3,7 @@ import type {
   PromptLibraryItem,
   PromptLibraryListResponse
 } from '@shared/generation';
+import type { RollFeedApi } from '@shared/rolls/feed';
 import type { SketchListItem } from '@shared/sketch';
 
 export type HostServices = {
@@ -21,6 +22,7 @@ export type HostServices = {
     updateLibraryItem(id: string, input: unknown): Promise<PromptLibraryItem>;
     deleteLibraryItem(id: string): Promise<void>;
   };
+  rollFeed: RollFeedApi;
 };
 
 declare module 'react-router' {
