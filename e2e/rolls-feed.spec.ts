@@ -30,20 +30,20 @@ test('starred, recipe, engine, and text filters survive a reload', async ({ page
   await expect(page.getByRole('article')).toHaveCount(2);
 
   await page.goto('/rolls');
-  await page.getByLabel('Recipe').selectOption('night-grid');
-  await page.getByRole('button', { name: 'Apply' }).click();
+  await page.getByRole('combobox', { name: 'Recipe' }).click();
+  await page.getByRole('option', { name: 'night-grid' }).click();
   await expect(page).toHaveURL(/recipe=night-grid/);
   await expect(page.getByRole('article')).toHaveCount(2);
 
   await page.goto('/rolls');
-  await page.getByLabel('Engine').selectOption('1.0.0');
-  await page.getByRole('button', { name: 'Apply' }).click();
+  await page.getByRole('combobox', { name: 'Engine' }).click();
+  await page.getByRole('option', { name: '1.0.0' }).click();
   await expect(page.getByRole('article')).toHaveCount(1);
   await expect(page.getByText('gamma-seed')).toBeVisible();
 
   await page.goto('/rolls');
   await page.getByLabel('Search').fill('alpha-seed');
-  await page.getByRole('button', { name: 'Apply' }).click();
+  await page.getByLabel('Search').press('Enter');
   await expect(page.getByRole('article')).toHaveCount(1);
   await page.reload();
   await expect(page.getByLabel('Search')).toHaveValue('alpha-seed');
@@ -53,7 +53,7 @@ test('pagination keeps its place across reload and browser back', async ({ page 
   await page.goto('/rolls?limit=2');
   await expect(page.getByRole('article')).toHaveCount(2);
   await expect(page.getByRole('article').first()).toContainText('epsilon-seed');
-  await page.getByRole('link', { name: 'Next' }).click();
+  await page.getByRole('link', { name: 'Older rolls' }).click();
   await expect(page).toHaveURL(/cursor=/);
   await expect(page.getByRole('article').first()).not.toContainText('epsilon-seed');
   await page.reload();
@@ -66,6 +66,7 @@ test('starring persists, and a failed star rolls back', async ({ page }) => {
   await page.goto('/rolls');
   await waitForRolls(page);
   const card = page.getByRole('article').filter({ hasText: 'epsilon-seed' });
+  await card.hover();
   await card.getByRole('button', { name: 'Star field-notes' }).click();
   await expect(card.getByRole('button', { name: 'Unstar field-notes' })).toHaveAttribute('aria-pressed', 'true');
   await page.reload();
@@ -136,7 +137,7 @@ test('empty and error states keep the filters', async ({ page }) => {
 
   await page.goto('/rolls?view=starred&engine=1.5.0&cursor=not-a-cursor');
   await expect(page.getByRole('alert')).toContainText('cursor');
-  await expect(page.getByLabel('Engine')).toHaveValue('1.5.0');
+  await expect(page.getByRole('combobox', { name: 'Engine' })).toContainText('1.5.0');
 });
 
 test('a phone can open the navigation sheet and the grid does not overflow', async ({ page }) => {

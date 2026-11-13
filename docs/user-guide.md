@@ -1,6 +1,6 @@
 # Canvas Sketch Vibe — Simple guide
 
-Stored triangle rolls live at [https://traingles.com/rolls](https://traingles.com/rolls) (staging: [https://staging.traingles.com/rolls](https://staging.traingles.com/rolls)). That page lists every saved roll, newest first. Star one, filter it, and download the PNG or SVG from the card or the roll's own page.
+Stored triangle rolls live at [https://traingles.com/rolls](https://traingles.com/rolls) (staging: [https://staging.traingles.com/rolls](https://staging.traingles.com/rolls)). That page lists every saved roll, newest first. Star one, filter it, and download the PNG or SVG from the tile menu or the roll's own page. The theme control in the sidebar switches light, dark, and system.
 
 The rest of this guide is the local sketch editor.
 

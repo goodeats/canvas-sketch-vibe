@@ -52,17 +52,31 @@ test.describe('Image sampling acceptance', () => {
     await page.goto('/sketches/example-image-mosaic');
     await waitForMosaicCanvas(page);
 
-    await page.getByRole('button', { name: 'Edit sketch metadata' }).click();
-    await page.getByRole('tab', { name: 'JSON' }).click();
+    await page.getByRole('button', { name: 'Sketch', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Metadata & mode' }).click();
+    // The popover opens above the trigger, so the JSON tab sits outside the viewport.
+    await page.getByRole('tab', { name: 'JSON' }).evaluate((node: HTMLElement) => {
+      node.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, buttons: 1 }));
+    });
 
-    const textarea = page.locator('textarea').first();
+    const textarea = page.locator('textarea.font-mono');
+    await expect(textarea).toBeVisible();
     const json = JSON.parse(await textarea.inputValue());
     delete json.layers[0].sourceImages;
     delete json.layers[0].sourceImage;
     await textarea.fill(JSON.stringify(json, null, 2));
-    await page.waitForTimeout(400);
+    await page.waitForTimeout(500);
+    // Applying JSON resets the form. Change the name afterwards so Save is offered.
+    await page.getByRole('button', { name: 'Sketch', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Metadata & mode' }).click();
+    await page.getByRole('dialog').getByRole('textbox', { name: 'Name' }).evaluate((input: HTMLInputElement) => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      setter?.call(input, 'Example Image Mosaic!');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
 
-    await page.getByRole('button', { name: 'Save Changes' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.locator('[data-sonner-toast]').filter({ hasText: /pixel sampling|source image/i })).toBeVisible();
   });
 

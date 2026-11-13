@@ -63,6 +63,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-26 | UI routes | Pathless `_app`/`_auth` layouts; page loaders/actions call Express services via `getLoadContext`; real HTTP 404s | 86% | PAT-108 resource routes, PAT-109 auth modules, or `/lab` replaces `/` |
 | T-27 | Sentry SDK | `@sentry/node` + `@sentry/react` v11, errors only, DSN from `SENTRY_DSN` at runtime, no-op when unset | 88% | source maps; `@sentry/react-router` if loader/action tracing is wanted |
 | T-30 | PNG decode (pixel basis) | `pngjs` 7 (pure JS) for embedded recipe data URIs | 92% | Hosted `assets` / sharp, or jpeg/webp |
+| T-31 | Theme | `theme` cookie (`light`/`dark`/`system`), SSR class on `<html>`, blocking head script for system; shadcn/Radix, no `next-themes` | 90% | A second signed-in surface needs a different default, or the cookie must be partitioned |
 
 ---
 
@@ -260,6 +261,11 @@ PAT-76 locked `pngjs` (pure JS, no native addon) for v1 pixel sampling of an emb
 
 **Why:** the locked spec; no native compile on Cloud Agent VMs; deterministic decode. **Alternatives:** `sharp` (native, deferred), `@napi-rs/canvas` (overkill). **Revisit when:** asset storage lands or pngjs is unmaintained.
 
+### T-31 Theme: cookie read in SSR (90%)
+PAT-125. The signed-in app and the login page share one `theme` cookie: `light`, `dark`, or `system`. Missing cookie means system. The root loader reads it and sets `class` and `data-theme` on `<html>` before paint. A static script, the first child of `<head>`, applies `.dark` when the choice is system and `prefers-color-scheme: dark`, and follows later OS changes. Explicit light is a `light` class; light tokens live on `:root`, dark tokens on `.dark`. The cookie is `Path=/; Max-Age=31536000; SameSite=Lax`, and `Secure` only when `import.meta.env.PROD` so localhost keeps the choice. The sidebar control writes the cookie and toggles the class without a reload. `next-themes` is not a dependency.
+
+**Why:** the first paint has to match the saved choice, including on the login page, which cannot run a script. A cookie the server already sees is enough; a client-only theme library flashes the wrong theme. **Alternatives:** `next-themes` (client-only, flashes); `localStorage` (invisible to the login response). **Revisit when:** a second signed-in surface needs a different default, or the cookie must be partitioned.
+
 ---
 
 ## Watchlist
@@ -301,3 +307,4 @@ PAT-76 locked `pngjs` (pure JS, no native addon) for v1 pixel sampling of an emb
 | 2026-11-07 | agent | T-30 (PAT-76): `pngjs` 7 for engine 1.4.0 pixel-basis PNG data URIs. Rebased onto PAT-115 (#73, engine 1.3.0). |
 | 2026-11-07 | agent | T-30 HOLD: parse IHDR and reject oversized/interlaced PNGs before `PNG.sync.read`; bound IDAT with `zlib.inflateSync({ maxOutputLength })`. |
 | 2026-11-10 | agent | T-30 HOLD follow-up: reject duplicate/misplaced IHDR and invalid bit-depth/colour-type before inflate; decoded bitmap must match the validated header. |
+| 2026-11-13 | agent | T-31 (PAT-125): `theme` cookie read in the root loader and the login HTML. Removed `next-themes`. Self-hosted Geist and Geist Mono. |

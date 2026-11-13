@@ -1,9 +1,12 @@
 import type { RollView } from '@shared/rolls/feed';
+import { Images, LogOut, PenTool, Star } from 'lucide-react';
 import { Link } from 'react-router';
+import { ModeToggle } from '@/components/mode-toggle';
 import { Badge } from '@/components/ui/badge';
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -13,8 +16,11 @@ import {
   SidebarMenuItem,
   SidebarRail
 } from '@/components/ui/sidebar';
+import { TriangleMark, Wordmark } from './wordmark';
 
 export type RollsSection = 'feed' | 'detail' | 'lab';
+
+const itemClass = 'min-h-11 data-active:bg-sidebar-accent data-active:shadow-[inset_2px_0_0_0_var(--brand)]';
 
 export function RollSidebar({
   section,
@@ -29,29 +35,55 @@ export function RollSidebar({
   const starred = section === 'feed' && view === 'starred';
 
   return (
-    <Sidebar collapsible="offcanvas">
+    <Sidebar variant="inset" collapsible="icon">
+      <RollSidebarBody section={section} recent={recent} starred={starred} staging={staging} />
+      <SidebarRail />
+    </Sidebar>
+  );
+}
+
+export function RollSidebarBody({
+  section,
+  recent,
+  starred,
+  staging
+}: {
+  section: RollsSection;
+  recent: boolean;
+  starred: boolean;
+  staging: boolean;
+}) {
+  return (
+    <>
       <SidebarHeader>
-        <div className="flex items-center gap-2 px-2 py-1">
-          <span className="text-base font-semibold tracking-tight">Traingles</span>
-          {staging ? <Badge variant="secondary">Staging</Badge> : null}
+        <div className="flex items-center gap-2 px-1 py-1">
+          <TriangleMark />
+          <Wordmark className="group-data-[collapsible=icon]:hidden" />
+          {staging ? (
+            <Badge variant="secondary" className="group-data-[collapsible=icon]:hidden">
+              Staging
+            </Badge>
+          ) : null}
         </div>
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Rolls</SidebarGroupLabel>
+          <SidebarGroupLabel>Library</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={recent} className="min-h-11">
+                <SidebarMenuButton asChild isActive={recent} tooltip="Recent" className={itemClass}>
                   <Link to="/rolls" aria-current={recent ? 'page' : undefined}>
-                    Recent
+                    <Images />
+                    <span>Recent</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={starred} className="min-h-11">
+                <SidebarMenuButton asChild isActive={starred} tooltip="Starred" className={itemClass}>
                   <Link to="/rolls?view=starred" aria-current={starred ? 'page' : undefined}>
-                    Starred
+                    <Star />
+                    <span>Starred</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -59,13 +91,14 @@ export function RollSidebar({
           </SidebarGroupContent>
         </SidebarGroup>
         <SidebarGroup>
-          <SidebarGroupLabel>Canvas</SidebarGroupLabel>
+          <SidebarGroupLabel>Create</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={section === 'lab'} className="min-h-11">
+                <SidebarMenuButton asChild isActive={section === 'lab'} tooltip="Lab" className={itemClass}>
                   <Link to="/lab" aria-current={section === 'lab' ? 'page' : undefined}>
-                    Lab
+                    <PenTool />
+                    <span>Lab</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -73,7 +106,23 @@ export function RollSidebar({
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarRail />
-    </Sidebar>
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <div className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
+              <ModeToggle />
+            </div>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <form method="post" action="/logout">
+              <SidebarMenuButton type="submit" tooltip="Sign out" className="min-h-11">
+                <LogOut />
+                <span>Sign out</span>
+              </SidebarMenuButton>
+            </form>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+    </>
   );
 }

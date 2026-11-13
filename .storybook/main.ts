@@ -4,6 +4,7 @@ import type { StorybookConfig } from '@storybook/react-vite';
 
 const config: StorybookConfig = {
   stories: [
+    '../src/components/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../src/components/sidebar/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../src/components/ui/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../src/features/editor/**/*.stories.@(js|jsx|mjs|ts|tsx)',

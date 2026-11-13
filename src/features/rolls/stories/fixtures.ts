@@ -30,6 +30,27 @@ export const nightRoll: RollFeedItem = {
   createdAt: '2026-11-04T00:00:00.000Z'
 };
 
+export const wideRoll: RollFeedItem = {
+  ...fieldRoll,
+  id: 'roll-wide',
+  seed: 'wide-seed',
+  canvasWidth: 192,
+  canvasHeight: 108,
+  pngWidth: 192,
+  createdAt: '2026-11-06T00:00:00.000Z'
+};
+
+export const tallRoll: RollFeedItem = {
+  ...fieldRoll,
+  id: 'roll-tall',
+  recipe: 'portrait',
+  seed: 'tall-seed',
+  canvasWidth: 80,
+  canvasHeight: 140,
+  pngWidth: 80,
+  createdAt: '2026-11-03T00:00:00.000Z'
+};
+
 export function feedPage(overrides: Partial<RollFeedPage> = {}): RollFeedPage {
   return {
     rolls: [fieldRoll, nightRoll],

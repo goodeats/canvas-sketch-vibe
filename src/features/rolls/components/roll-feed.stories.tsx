@@ -1,20 +1,20 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { MemoryRouter } from 'react-router-dom';
 import { SidebarProvider } from '@/components/ui/sidebar';
-import { feedPage, thumbnail } from '../stories/fixtures';
+import { feedPage, nightRoll, tallRoll, thumbnail, wideRoll } from '../stories/fixtures';
+import { StoryDataRouter } from '../stories/story-data-router';
 import { RollFeed, RollSkeletonGrid } from './roll-feed';
-import { RollSidebar } from './roll-sidebar';
 
 const meta = {
   title: 'Rolls/Feed',
   component: RollFeed,
+  parameters: { a11y: { test: 'error' }, layout: 'fullscreen' },
   decorators: [
     (Story) => (
-      <MemoryRouter>
-        <SidebarProvider className="dark min-h-80">
+      <StoryDataRouter>
+        <SidebarProvider>
           <Story />
         </SidebarProvider>
-      </MemoryRouter>
+      </StoryDataRouter>
     )
   ]
 } satisfies Meta<typeof RollFeed>;
@@ -22,37 +22,39 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Recent: Story = {
-  args: { page: feedPage(), thumbnailSrc: thumbnail }
-};
+const mixed = feedPage({ rolls: [feedPage().rolls[0], wideRoll, nightRoll, tallRoll] });
 
-export const EmptyLibrary: Story = {
-  args: { page: feedPage({ rolls: [] }) }
+export const Recent: Story = {
+  args: { page: mixed, thumbnailSrc: thumbnail },
+  globals: { theme: 'light' }
 };
+export const RecentDark: Story = { ...Recent, globals: { theme: 'dark' } };
+
+export const EmptyLibrary: Story = { args: { page: feedPage({ rolls: [] }) }, globals: { theme: 'light' } };
+export const EmptyLibraryDark: Story = { ...EmptyLibrary, globals: { theme: 'dark' } };
 
 export const EmptyStarred: Story = {
-  args: { page: feedPage({ rolls: [], filters: { ...feedPage().filters, view: 'starred' } }) }
+  args: { page: feedPage({ rolls: [], filters: { ...feedPage().filters, view: 'starred' } }) },
+  globals: { theme: 'light' }
 };
+export const EmptyStarredDark: Story = { ...EmptyStarred, globals: { theme: 'dark' } };
 
 export const EmptyFilters: Story = {
-  args: { page: feedPage({ rolls: [], filters: { ...feedPage().filters, q: 'zzzz' } }) }
+  args: { page: feedPage({ rolls: [], filters: { ...feedPage().filters, q: 'zzzz' } }) },
+  globals: { theme: 'light' }
 };
+export const EmptyFiltersDark: Story = { ...EmptyFilters, globals: { theme: 'dark' } };
 
 export const FeedError: Story = {
   name: 'Error',
-  args: { page: feedPage({ rolls: [], error: 'invalid rolls cursor' }) }
+  args: { page: feedPage({ rolls: [], error: 'invalid rolls cursor' }) },
+  globals: { theme: 'light' }
 };
+export const FeedErrorDark: Story = { ...FeedError, globals: { theme: 'dark' } };
 
 export const Loading: Story = {
   args: { page: feedPage() },
+  globals: { theme: 'light' },
   render: () => <RollSkeletonGrid />
 };
-
-export const Sidebar: Story = {
-  args: { page: feedPage() },
-  render: () => (
-    <div className="flex h-80">
-      <RollSidebar section="feed" view="recent" staging />
-    </div>
-  )
-};
+export const LoadingDark: Story = { ...Loading, globals: { theme: 'dark' } };
