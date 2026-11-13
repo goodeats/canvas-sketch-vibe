@@ -56,7 +56,93 @@ export interface RollRow {
   createdAt: string;
 }
 
+/** One stored roll as the hosted feed shows it. Includes the revision canvas so thumbnails keep their aspect ratio. */
+export interface RollFeedItem extends RollRow {
+  canvasWidth: number;
+  canvasHeight: number;
+}
+
+export interface RollFeedQuery {
+  recipe?: string;
+  starred?: boolean;
+  /** Exact engine SemVer. Omitted or blank does not filter. */
+  engine?: string;
+  /** Case-insensitive contains match over recipe name, seed, and roll id. */
+  q?: string;
+  /** Opaque keyset cursor from a previous page. Invalid values throw StoreError. */
+  cursor?: string;
+  limit?: number;
+}
+
+export interface RollFeedPage {
+  rolls: RollFeedItem[];
+  nextCursor: string | null;
+}
+
+export const ROLL_FEED_DEFAULT_LIMIT = 24;
+export const ROLL_FEED_MAX_LIMIT = 60;
+
+export function encodeRollCursor(createdAt: string, id: string): string {
+  return Buffer.from(JSON.stringify({ createdAt, id }), 'utf8').toString('base64url');
+}
+
+export function decodeRollCursor(cursor: string): { createdAt: string; id: string } {
+  try {
+    const parsed: unknown = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      typeof (parsed as { createdAt?: unknown }).createdAt !== 'string' ||
+      typeof (parsed as { id?: unknown }).id !== 'string' ||
+      (parsed as { createdAt: string }).createdAt.length === 0 ||
+      (parsed as { id: string }).id.length === 0
+    ) {
+      throw new Error('invalid');
+    }
+    return {
+      createdAt: (parsed as { createdAt: string }).createdAt,
+      id: (parsed as { id: string }).id
+    };
+  } catch (error) {
+    if (error instanceof StoreError) throw error;
+    throw new StoreError('invalid rolls cursor');
+  }
+}
+
 const now = () => new Date().toISOString();
+
+function clampFeedLimit(limit: number | undefined): number {
+  if (limit === undefined || !Number.isFinite(limit)) return ROLL_FEED_DEFAULT_LIMIT;
+  return Math.min(ROLL_FEED_MAX_LIMIT, Math.max(1, Math.trunc(limit)));
+}
+
+function toFeedItem(row: {
+  id: string;
+  recipe: string;
+  revision: number;
+  seed: string;
+  engineVersion: string;
+  itemCount: number;
+  starred: boolean;
+  pngWidth: number;
+  canvasWidth: number | null;
+  canvasHeight: number | null;
+  createdAt: string;
+}): RollFeedItem {
+  return {
+    id: row.id,
+    recipe: row.recipe,
+    revision: row.revision,
+    seed: row.seed,
+    engineVersion: row.engineVersion,
+    itemCount: row.itemCount,
+    starred: row.starred,
+    pngWidth: row.pngWidth,
+    canvasWidth: row.canvasWidth ?? row.pngWidth,
+    canvasHeight: row.canvasHeight ?? row.pngWidth,
+    createdAt: row.createdAt
+  };
+}
 
 function pendingMigrations(path: string): number {
   const journal = JSON.parse(readFileSync(resolve(migrationsFolder, 'meta', '_journal.json'), 'utf8')) as {
@@ -349,9 +435,61 @@ export class RecipeStore {
     ];
     return this.rollQuery()
       .where(and(...filters))
-      .orderBy(desc(rolls.createdAt))
+      .orderBy(desc(rolls.createdAt), desc(rolls.id))
       .limit(options.limit ?? 50)
       .all();
+  }
+
+  /**
+   * Newest stored rolls first, one page at a time. The cursor is an opaque keyset
+   * (`created_at`, `id`) so a later MCP cursor can use the same contract.
+   */
+  listRollFeed(options: RollFeedQuery = {}): RollFeedPage {
+    const limit = clampFeedLimit(options.limit);
+    const cursor = options.cursor === undefined ? undefined : decodeRollCursor(options.cursor);
+    const needle = options.q?.trim().toLowerCase();
+    const engine = options.engine?.trim();
+    const filters = [
+      options.recipe === undefined || options.recipe === ''
+        ? undefined
+        : or(eq(recipes.name, options.recipe), eq(recipes.id, options.recipe)),
+      options.starred === undefined ? undefined : eq(rolls.starred, options.starred),
+      engine === undefined || engine === '' ? undefined : eq(rolls.engineVersion, engine),
+      needle === undefined || needle === ''
+        ? undefined
+        : sql`(instr(lower(${recipes.name}), ${needle}) > 0 or instr(lower(${rolls.seed}), ${needle}) > 0 or instr(lower(${rolls.id}), ${needle}) > 0)`,
+      cursor === undefined
+        ? undefined
+        : sql`(${rolls.createdAt} < ${cursor.createdAt} or (${rolls.createdAt} = ${cursor.createdAt} and ${rolls.id} < ${cursor.id}))`
+    ].filter((filter) => filter !== undefined);
+    const rows = this.feedQuery()
+      .where(filters.length > 0 ? and(...filters) : undefined)
+      .orderBy(desc(rolls.createdAt), desc(rolls.id))
+      .limit(limit + 1)
+      .all()
+      .map(toFeedItem);
+    const rollsPage = rows.slice(0, limit);
+    const last = rollsPage.at(-1);
+    return {
+      rolls: rollsPage,
+      nextCursor: rows.length > limit && last ? encodeRollCursor(last.createdAt, last.id) : null
+    };
+  }
+
+  getRollFeed(rollId: string): RollFeedItem {
+    const row = this.feedQuery().where(eq(rolls.id, rollId)).get();
+    if (!row) throw new StoreError(`no roll with id "${rollId}"`);
+    return toFeedItem(row);
+  }
+
+  /** Exact engine SemVers that appear on stored rolls, sorted. */
+  listRollEngines(): string[] {
+    return this.db
+      .selectDistinct({ engineVersion: rolls.engineVersion })
+      .from(rolls)
+      .orderBy(rolls.engineVersion)
+      .all()
+      .map((row) => row.engineVersion);
   }
 
   setStarred(rollId: string, starred: boolean): RollRow {
@@ -370,6 +508,27 @@ export class RecipeStore {
     const row = this.rollQuery(db).where(eq(rolls.id, rollId)).get();
     if (!row) throw new StoreError(`no roll with id "${rollId}"`);
     return row;
+  }
+
+  private feedQuery(db: StoreDb = this.db) {
+    return db
+      .select({
+        id: rolls.id,
+        recipe: recipes.name,
+        revision: recipeRevisions.revision,
+        seed: rolls.seed,
+        engineVersion: rolls.engineVersion,
+        itemCount: rolls.itemCount,
+        starred: rolls.starred,
+        pngWidth: rolls.pngWidth,
+        canvasWidth: recipeRevisions.canvasWidth,
+        canvasHeight: recipeRevisions.canvasHeight,
+        createdAt: rolls.createdAt
+      })
+      .from(rolls)
+      .innerJoin(recipeRevisions, eq(rolls.revisionId, recipeRevisions.id))
+      .innerJoin(recipes, eq(recipeRevisions.recipeId, recipes.id))
+      .$dynamic();
   }
 
   private rollQuery(db: StoreDb = this.db) {

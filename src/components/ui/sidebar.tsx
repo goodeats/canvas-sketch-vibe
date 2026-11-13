@@ -28,6 +28,7 @@ type SidebarContextProps = {
   setOpenMobile: (open: boolean) => void;
   isMobile: boolean;
   toggleSidebar: () => void;
+  mobileOpenerRef: React.RefObject<HTMLElement | null>;
 };
 
 const SidebarContext = React.createContext<SidebarContextProps | null>(null);
@@ -56,6 +57,7 @@ function SidebarProvider({
 }) {
   const isMobile = useIsMobile();
   const [openMobile, setOpenMobile] = React.useState(false);
+  const mobileOpenerRef = React.useRef<HTMLElement | null>(null);
 
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
@@ -78,8 +80,18 @@ function SidebarProvider({
 
   // Helper to toggle the sidebar.
   const toggleSidebar = React.useCallback(() => {
-    return isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open);
-  }, [isMobile, setOpen, setOpenMobile]);
+    if (!isMobile) {
+      setOpen((open) => !open);
+      return;
+    }
+    setOpenMobile((open) => {
+      if (!open) {
+        const active = document.activeElement;
+        if (active instanceof HTMLElement) mobileOpenerRef.current = active;
+      }
+      return !open;
+    });
+  }, [isMobile, setOpen]);
 
   // Adds a keyboard shortcut to toggle the sidebar.
   React.useEffect(() => {
@@ -106,7 +118,8 @@ function SidebarProvider({
       isMobile,
       openMobile,
       setOpenMobile,
-      toggleSidebar
+      toggleSidebar,
+      mobileOpenerRef
     }),
     [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar]
   );
@@ -147,7 +160,7 @@ function Sidebar({
   variant?: 'sidebar' | 'floating' | 'inset';
   collapsible?: 'offcanvas' | 'icon' | 'none';
 }) {
-  const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
+  const { isMobile, state, openMobile, setOpenMobile, mobileOpenerRef } = useSidebar();
 
   if (collapsible === 'none') {
     return (
@@ -173,6 +186,12 @@ function Sidebar({
           data-slot="sidebar"
           data-mobile="true"
           className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
+          onCloseAutoFocus={(event) => {
+            const opener = mobileOpenerRef.current;
+            if (!opener) return;
+            event.preventDefault();
+            opener.focus();
+          }}
           style={
             {
               '--sidebar-width': SIDEBAR_WIDTH_MOBILE

@@ -111,7 +111,10 @@ describe('triangle MCP server over stdio', () => {
       'upgrade_roll'
     ]);
     const roll = tools.find((tool) => tool.name === 'roll');
-    const properties = roll?.inputSchema.properties as Record<string, { properties: object }> | undefined;
+    const properties = roll?.inputSchema.properties as
+      | Record<string, { properties?: object; default?: unknown }>
+      | undefined;
+    expect(properties?.save?.default).toBe(true);
     expect(Object.keys(properties?.recipe?.properties ?? {})).toEqual(
       expect.arrayContaining(['schemaVersion', 'canvas', 'layers'])
     );
@@ -132,7 +135,7 @@ describe('triangle MCP server over stdio', () => {
     const { call } = await connect('modern');
     const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
     const preset = presets.find((p) => p.name === 'green-field');
-    const result = await call('roll', { recipe: preset?.recipe, count: 2, width: 256 });
+    const result = await call('roll', { recipe: preset?.recipe, count: 2, width: 256, save: false });
     expect(result.isError).toBeFalsy();
     const images = result.content.filter((block) => block.type === 'image');
     expect(images).toHaveLength(2);
@@ -141,6 +144,37 @@ describe('triangle MCP server over stdio', () => {
     expect(new Set(rolls.map((roll) => roll.seed)).size).toBe(2);
     expect(rolls[0]).not.toHaveProperty('rollId');
     expect(structured<{ recipes: unknown[] }>(await call('list_recipes')).recipes).toEqual([]);
+  });
+
+  it('saves a roll by default and skips the store when save is false', async () => {
+    const { call } = await connect('modern');
+    const recipe = {
+      schemaVersion: 1,
+      name: 'default-save',
+      canvas: { width: 64, height: 64, background: '#000000' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'random', count: 1 },
+            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ffffff'],
+            fill: { basis: 'defined', color: '#ffffff' }
+          }
+        }
+      ]
+    };
+    const saved = await call('roll', { recipe, width: 64 });
+    expect(saved.isError).toBeFalsy();
+    const [roll] = structured<{ rolls: Roll[] }>(saved).rolls;
+    expect(roll?.rollId).toEqual(expect.any(String));
+    expect(
+      structured<{ rolls: { id: string }[] }>(await call('list_rolls', { name: 'default-save' })).rolls
+    ).toHaveLength(1);
+    const preview = await call('roll', { recipe, save: false, seed: 'throwaway', width: 64 });
+    expect(structured<{ rolls: Roll[] }>(preview).rolls[0]).not.toHaveProperty('rollId');
+    expect(
+      structured<{ rolls: unknown[] }>(await call('list_rolls', { name: 'default-save' })).rolls
+    ).toHaveLength(1);
   });
 
   it('saves rolls, stars them, and re-renders a stored roll from its seed', async () => {

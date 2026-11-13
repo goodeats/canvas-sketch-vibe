@@ -9,8 +9,15 @@ export {
 } from './auth-store.js';
 export {
   DEFAULT_DB_PATH,
+  decodeRollCursor,
+  encodeRollCursor,
   openStore,
   RecipeStore,
+  ROLL_FEED_DEFAULT_LIMIT,
+  ROLL_FEED_MAX_LIMIT,
+  type RollFeedItem,
+  type RollFeedPage,
+  type RollFeedQuery,
   type RollRow,
   type StoredRevision,
   StoreError

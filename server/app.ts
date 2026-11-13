@@ -11,7 +11,11 @@ import { generationRoutes } from './routes/generation-routes.js';
 import { sketchRoutes } from './routes/sketch-routes.js';
 import { mountSentryPublicRoutes } from './sentry.js';
 
-export type App = express.Express & { closeMcp: () => Promise<void>; closeStore: () => void };
+export type App = express.Express & {
+  closeMcp: () => Promise<void>;
+  closeStore: () => void;
+  store: RecipeStore;
+};
 
 export type CreateAppOptions = {
   fetch?: typeof fetch;
@@ -52,9 +56,8 @@ export function createApp(options: CreateAppOptions = {}): App {
   }
 
   const auth = readAuthConfig(process.env, isProduction);
-  let store: RecipeStore | undefined;
+  const store = openStore();
   if (auth) {
-    store = openStore();
     app.use(
       authGate({
         store,
@@ -65,10 +68,22 @@ export function createApp(options: CreateAppOptions = {}): App {
     );
   }
 
-  app.use(express.json());
+  // Leave /api/rolls and /api/recipes for React Router resource routes so their POST bodies
+  // are still readable. express.json() would consume the stream first.
+  app.use((request, response, next) => {
+    if (request.path.startsWith('/api/rolls') || request.path.startsWith('/api/recipes')) {
+      next();
+      return;
+    }
+    express.json()(request, response, next);
+  });
   app.use('/api', sketchRoutes);
   app.use('/api', generationRoutes);
-  app.use('/api', (_request, response) => {
+  app.use('/api', (request, response, next) => {
+    if (request.path === '/rolls' || request.path.startsWith('/rolls/') || request.path === '/recipes') {
+      next();
+      return;
+    }
     response.status(404).json({ message: 'Not found.' });
   });
   app.use('/sketches/assets', express.static(path.join(projectRoot, 'sketches', 'assets')));
@@ -78,10 +93,10 @@ export function createApp(options: CreateAppOptions = {}): App {
   }
 
   return Object.assign(app, {
+    store,
     closeMcp: () => mcp.close(),
     closeStore: () => {
-      store?.close();
-      store = undefined;
+      store.close();
     }
   });
 }

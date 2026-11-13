@@ -20,6 +20,7 @@ const preview: Preview = {
           ['Toolbar', 'Prompt Toolbar', 'Toolbar Explorations'],
           'Editor',
           'Generation',
+          'Rolls',
           'Sketches',
           'Templates',
           'Sidebar',

@@ -54,6 +54,23 @@ Future endpoints (image upload, export PNG) should follow the same pattern: shar
 
 For new pages, external services, and provider-based APIs, see `.cursor/skills/add-route-page-api/SKILL.md`.
 
+## Rolls API
+
+Resource routes (React Router loaders, session + the existing origin check, no HTML shell). Types in `@shared/rolls/feed`. The page loaders call the same `rollFeed` service directly.
+
+| Method | Path | Body | Response |
+|--------|------|------|----------|
+| GET | `/rolls` | — | Recency feed. `view=starred` is the starred channel. `recipe`, `engine`, `q`, `cursor`, `limit` filter it. Unknown `view` is recent. |
+| GET | `/rolls/:rollId` | — | One stored roll, or a page 404 |
+| GET | `/api/rolls` | — | `{ rolls, nextCursor, view, recipe, engine, q }` |
+| GET | `/api/rolls/:rollId` | — | `{ roll }` or JSON 404 |
+| POST | `/api/rolls/:rollId/star` | `{ starred: boolean }` | `{ roll }` |
+| GET | `/api/rolls/:rollId.png` | — | Stored PNG. `width` (64–4096) re-renders on the roll's pinned engine |
+| GET | `/api/rolls/:rollId.svg` | — | SVG re-render. Same `width` rule |
+| GET | `/api/recipes` | — | `{ recipes }` for the filter control |
+
+A missing pinned engine returns JSON 409 and leaves the width-less PNG download working. `/api` paths that are not a resource route stay JSON 404.
+
 ## Generation API
 
 Base paths under `/api/generation`. Types in `@shared/generation`.

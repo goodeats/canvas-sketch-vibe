@@ -17,12 +17,12 @@ Everything is stored in `data/art.sqlite` (git-ignored): recipes, revisions, and
 
 The repo ships `.cursor/mcp.json`, so the **triangle** server appears under Customize → MCP. Enable it, then ask in chat, for example:
 
-- "Show me the triangle presets, then roll green-field 4 times."
+- "Show me the triangle presets, then roll green-field 4 times." Those rolls are stored. Pass `save: false` on the `roll` tool for a throwaway preview.
 - "Make it pink on navy with fewer, bigger triangles. Roll 4."
 - "Save that recipe as `navy-pink` and save 6 rolls." → "Star the second and fifth."
 - "Show my starred rolls." / "Give me roll `<id>` at 3000px."
 
-Tools: `list_presets`, `validate_recipe`, `roll`, `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`, `upgrade_recipe`, `upgrade_roll`. Previews come back as images in chat (512px by default). Saved rolls are stored at full canvas size. Resize uses the roll's pinned engine; omit width if that engine is not retained.
+Tools: `list_presets`, `validate_recipe`, `roll`, `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`, `upgrade_recipe`, `upgrade_roll`. `roll` saves the revision and the rolls unless `save` is false. Previews come back as images in chat (512px by default). Saved rolls are stored at full canvas size and show up at [https://traingles.com/rolls](https://traingles.com/rolls) and [https://staging.traingles.com/rolls](https://staging.traingles.com/rolls). Resize uses the roll's pinned engine; omit width if that engine is not retained.
 
 Recipe JSON is portable (`schemaVersion`, canvas, layers) and does **not** include `engineVersion`. The pin is store metadata on the revision and each roll (`get_recipe` returns it next to the JSON). Rolling a stored **name** uses that revision's pin, including after this binary's engine has moved on. Exporting JSON and `save`/`save_recipe` on another machine pins **that** host's current engine — use `upgrade_recipe` / `upgrade` to copy a stored pin forward. A revision whose pin could not be inferred from history is `unresolved` (for example a non-`match-stroke` recipe that already has 1.1.0 rolls) and will not generate until you upgrade it. Pre-pinning rows with no 1.1.0-only features and no 1.1.0 rolls backfill to 1.0.0 because #70 is not deployed without this pin.
 
@@ -36,7 +36,7 @@ The Fly app exposes the same triangle server over Streamable HTTP (protocol `202
 {
   "mcpServers": {
     "triangle-hosted": {
-      "url": "https://canvas-sketch-vibe-staging.fly.dev/mcp",
+      "url": "https://staging.traingles.com/mcp",
       "headers": {
         "Authorization": "Bearer ${env:MCP_TOKEN}"
       }
