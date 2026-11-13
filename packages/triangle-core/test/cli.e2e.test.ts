@@ -15,6 +15,7 @@ const layeredStroke = join(packageRoot, 'fixtures', 'recipes', 'v1', 'layered-st
 const offsetGrids = join(packageRoot, 'fixtures', 'recipes', 'v1', 'offset-grids.json');
 const posterGrid = join(packageRoot, 'fixtures', 'recipes', 'v1', 'poster-mosaic-grid.json');
 const tessellateGrout = join(packageRoot, 'fixtures', 'recipes', 'v1', 'tessellate-grout.json');
+const strokeWidthRange = join(packageRoot, 'fixtures', 'recipes', 'v1', 'stroke-width-range.json');
 
 async function triangle(...args: string[]) {
   try {
@@ -134,12 +135,50 @@ describe('triangle CLI', () => {
     const result = await triangle('roll', tessellateGrout, '-s', 'golden', '-o', out, '-f', 'svg', '--scene');
     expect(result.code).toBe(0);
     const [roll] = lines(result.stdout);
-    expect(roll).toMatchObject({ seed: 'golden', items: 170, engineVersion: '1.5.0' });
+    expect(roll).toMatchObject({ seed: 'golden', items: 170, engineVersion: ENGINE_VERSION });
     const goldens = join(packageRoot, 'test', '__goldens__', 'v1');
     expect(readFileSync(roll.svg, 'utf8')).toBe(readFileSync(join(goldens, 'tessellate-grout.svg'), 'utf8'));
-    expect(JSON.parse(readFileSync(roll.scene, 'utf8'))).toEqual(
-      JSON.parse(readFileSync(join(goldens, 'tessellate-grout.scene.json'), 'utf8'))
+    const rolled = JSON.parse(readFileSync(roll.scene, 'utf8')) as { engineVersion: string };
+    const golden = JSON.parse(readFileSync(join(goldens, 'tessellate-grout.scene.json'), 'utf8')) as {
+      engineVersion: string;
+    };
+    expect(golden.engineVersion).toBe('1.5.0');
+    expect({ ...rolled, engineVersion: golden.engineVersion }).toEqual(golden);
+  });
+
+  it('rolls a stroke-width range to the same SVG and scene as the engine goldens', async () => {
+    const result = await triangle(
+      'roll',
+      strokeWidthRange,
+      '-s',
+      'golden',
+      '-o',
+      out,
+      '-f',
+      'svg',
+      '--scene'
     );
+    expect(result.code).toBe(0);
+    const [roll] = lines(result.stdout);
+    expect(roll).toMatchObject({ seed: 'golden', items: 24, engineVersion: ENGINE_VERSION });
+    const goldens = join(packageRoot, 'test', '__goldens__', 'v1');
+    expect(readFileSync(roll.svg, 'utf8')).toBe(
+      readFileSync(join(goldens, 'stroke-width-range.svg'), 'utf8')
+    );
+    expect(JSON.parse(readFileSync(roll.scene, 'utf8'))).toEqual(
+      JSON.parse(readFileSync(join(goldens, 'stroke-width-range.scene.json'), 'utf8'))
+    );
+  });
+
+  it('rejects a line width range whose max is below min', async () => {
+    const bad = join(out, 'bad-line-range.json');
+    const recipe = JSON.parse(readFileSync(strokeWidthRange, 'utf8'));
+    recipe.layers[0].designs.line.width = { min: 2, max: 0.5 };
+    writeFileSync(bad, JSON.stringify(recipe));
+    const result = await triangle('validate', bad);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('layers[0].designs.line.width.max');
+    expect(result.stderr).toContain('max must be >= min');
   });
 
   it('rejects a rotated tessellate recipe on validate with the rotate path', async () => {
