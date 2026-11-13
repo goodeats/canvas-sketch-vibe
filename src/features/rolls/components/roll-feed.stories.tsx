@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { MemoryRouter } from 'react-router-dom';
 import { SidebarProvider } from '@/components/ui/sidebar';
+import { feedPage, thumbnail } from '../stories/fixtures';
 import { RollFeed, RollSkeletonGrid } from './roll-feed';
 import { RollSidebar } from './roll-sidebar';
-import { feedPage, thumbnail } from '../stories/fixtures';
 
 const meta = {
   title: 'Rolls/Feed',
@@ -38,7 +38,8 @@ export const EmptyFilters: Story = {
   args: { page: feedPage({ rolls: [], filters: { ...feedPage().filters, q: 'zzzz' } }) }
 };
 
-export const Error: Story = {
+export const FeedError: Story = {
+  name: 'Error',
   args: { page: feedPage({ rolls: [], error: 'invalid rolls cursor' }) }
 };
 

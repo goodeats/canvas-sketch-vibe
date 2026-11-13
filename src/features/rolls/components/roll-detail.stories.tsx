@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { MemoryRouter } from 'react-router-dom';
-import { RollDetail } from './roll-detail';
 import { fieldRoll } from '../stories/fixtures';
+import { RollDetail } from './roll-detail';
 
 const meta = {
   title: 'Rolls/Detail',

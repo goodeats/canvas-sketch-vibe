@@ -1,9 +1,9 @@
-import type { ReactNode } from 'react';
+import type { RollView } from '@shared/rolls/feed';
 import { PanelLeft } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { SidebarInset, SidebarProvider, useSidebar } from '@/components/ui/sidebar';
 import { RollSidebar, type RollsSection } from './roll-sidebar';
-import type { RollView } from '@shared/rolls/feed';
 
 function OpenNavigation() {
   const { toggleSidebar, isMobile, openMobile } = useSidebar();

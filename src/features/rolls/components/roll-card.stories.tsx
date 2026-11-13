@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { MemoryRouter } from 'react-router-dom';
-import { RollCard } from './roll-card';
 import { fieldRoll, thumbnail } from '../stories/fixtures';
+import { RollCard } from './roll-card';
 
 const meta = {
   title: 'Rolls/Card',
@@ -44,5 +44,8 @@ export const ThumbnailFailed: Story = {
 };
 
 export const ExportError: Story = {
-  args: { exportError: 'Cannot re-render roll roll-field at width 128: pinned engine 9.9.9 is not retained in this build.' }
+  args: {
+    exportError:
+      'Cannot re-render roll roll-field at width 128: pinned engine 9.9.9 is not retained in this build.'
+  }
 };

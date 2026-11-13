@@ -1,3 +1,4 @@
+import type { RollView } from '@shared/rolls/feed';
 import { Link } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -12,7 +13,6 @@ import {
   SidebarMenuItem,
   SidebarRail
 } from '@/components/ui/sidebar';
-import type { RollView } from '@shared/rolls/feed';
 
 export type RollsSection = 'feed' | 'detail' | 'lab';
 

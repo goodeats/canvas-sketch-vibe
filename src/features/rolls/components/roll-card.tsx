@@ -1,9 +1,9 @@
+import type { RollFeedItem } from '@shared/rolls/feed';
+import { Star } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import type { RollFeedItem } from '@shared/rolls/feed';
 
 function formatWhen(iso: string): string {
   const date = new Date(iso);
@@ -86,9 +86,13 @@ export function RollCard({
             if (kind === 'png' || kind === 'svg') onExport(kind, width);
           }}
         >
-          <label className="text-muted-foreground flex items-center gap-2 text-xs">
+          <label
+            htmlFor={`width-${roll.id}`}
+            className="text-muted-foreground flex items-center gap-2 text-xs"
+          >
             Width
             <Input
+              id={`width-${roll.id}`}
               name="width"
               inputMode="numeric"
               value={width}

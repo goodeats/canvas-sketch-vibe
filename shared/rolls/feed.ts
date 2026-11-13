@@ -92,7 +92,7 @@ export function rollFeedHref(filters: Partial<RollFilters>, pathname = '/rolls')
 
 /** Detail links may only send the reader back to a rolls URL. */
 export function rollsReturnPath(value: string | null): string {
-  if (!value || !value.startsWith('/rolls') || value.startsWith('//') || value.includes('://')) return '/rolls';
+  if (!value?.startsWith('/rolls') || value.startsWith('//') || value.includes('://')) return '/rolls';
   return value;
 }
 
@@ -100,9 +100,7 @@ export function parseExportWidth(value: string | null): number | undefined {
   if (value === null || value.trim() === '') return undefined;
   const width = Number(value);
   if (!Number.isInteger(width) || width < EXPORT_WIDTH_MIN || width > EXPORT_WIDTH_MAX) {
-    throw new RollFeedInputError(
-      `width must be an integer from ${EXPORT_WIDTH_MIN} to ${EXPORT_WIDTH_MAX}.`
-    );
+    throw new RollFeedInputError(`width must be an integer from ${EXPORT_WIDTH_MIN} to ${EXPORT_WIDTH_MAX}.`);
   }
   return width;
 }

@@ -1,9 +1,9 @@
+import { type RollFeedItem, rollDownloadName } from '@shared/rolls/feed';
+import { Star } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { type RollFeedItem, rollDownloadName } from '@shared/rolls/feed';
 
 async function readError(response: Response): Promise<string> {
   const payload = (await response.json().catch(() => null)) as { message?: unknown } | null;
@@ -85,7 +85,9 @@ export function RollDetail({ roll, backHref }: { roll: RollFeedItem; backHref: s
         {status}
       </p>
       {failed ? (
-        <p className="text-muted-foreground rounded-xl border px-4 py-16 text-center">Preview unavailable for this roll.</p>
+        <p className="text-muted-foreground rounded-xl border px-4 py-16 text-center">
+          Preview unavailable for this roll.
+        </p>
       ) : (
         <img
           src={`/api/rolls/${roll.id}.png`}
@@ -121,9 +123,10 @@ export function RollDetail({ roll, backHref }: { roll: RollFeedItem; backHref: s
           if (kind === 'png' || kind === 'svg') void onExport(kind);
         }}
       >
-        <label className="flex flex-col gap-1 text-sm">
+        <label htmlFor="export-width" className="flex flex-col gap-1 text-sm">
           Export width
           <Input
+            id="export-width"
             value={width}
             inputMode="numeric"
             placeholder="Original"

@@ -12,7 +12,9 @@ import {
 describe('rolls feed query', () => {
   it('normalizes an unknown view to recent and keeps the other filters', () => {
     const filters = parseRollFilters(
-      new URL('https://traingles.com/rolls?view=nope&recipe=field&engine=1.5.0&q=alpha&cursor=abc&prev=def&limit=2')
+      new URL(
+        'https://traingles.com/rolls?view=nope&recipe=field&engine=1.5.0&q=alpha&cursor=abc&prev=def&limit=2'
+      )
     );
     assert.equal(filters.view, 'recent');
     assert.equal(filters.recipe, 'field');

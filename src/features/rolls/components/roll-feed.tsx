@@ -1,9 +1,9 @@
+import { type RollFeedItem, type RollFeedPage, rollDownloadName, rollFeedHref } from '@shared/rolls/feed';
 import { useState } from 'react';
 import { Link, useNavigation, useRevalidator } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { type RollFeedItem, type RollFeedPage, rollDownloadName, rollFeedHref } from '@shared/rolls/feed';
 import { RollCard } from './roll-card';
 
 async function readError(response: Response): Promise<string> {
@@ -23,8 +23,8 @@ function downloadBlob(blob: Blob, filename: string) {
 export function RollSkeletonGrid() {
   return (
     <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" aria-hidden="true">
-      {Array.from({ length: 6 }, (_, index) => (
-        <li key={index} className="overflow-hidden rounded-xl border">
+      {['a', 'b', 'c', 'd', 'e', 'f'].map((slot) => (
+        <li key={slot} className="overflow-hidden rounded-xl border">
           <Skeleton className="w-full rounded-none" style={{ aspectRatio: '1 / 1' }} />
         </li>
       ))}
@@ -32,13 +32,18 @@ export function RollSkeletonGrid() {
   );
 }
 
-function emptyCopy(page: RollFeedPage): { title: string; body: string; action?: { href: string; label: string } } | null {
+function emptyCopy(
+  page: RollFeedPage
+): { title: string; body: string; action?: { href: string; label: string } } | null {
   if (page.error || page.rolls.length > 0) return null;
   if (page.filters.cursor) {
     return {
       title: 'No more rolls',
       body: 'This page is past the end of the feed.',
-      action: { href: rollFeedHref({ ...page.filters, cursor: '', prev: '' }), label: 'Back to the first page' }
+      action: {
+        href: rollFeedHref({ ...page.filters, cursor: '', prev: '' }),
+        label: 'Back to the first page'
+      }
     };
   }
   if (page.filters.recipe || page.filters.engine || page.filters.q) {
@@ -109,8 +114,12 @@ export function RollFeed({ page, thumbnailSrc }: { page: RollFeedPage; thumbnail
     <div className="flex flex-col gap-6 p-4 md:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{filters.view === 'starred' ? 'Starred' : 'Recent'}</h1>
-          <p className="text-muted-foreground text-sm">Updated {page.refreshedAt.replace('T', ' ').slice(0, 16)} UTC</p>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            {filters.view === 'starred' ? 'Starred' : 'Recent'}
+          </h1>
+          <p className="text-muted-foreground text-sm">
+            Updated {page.refreshedAt.replace('T', ' ').slice(0, 16)} UTC
+          </p>
         </div>
         <Button type="button" variant="outline" className="min-h-11" onClick={() => revalidator.revalidate()}>
           Refresh
@@ -120,7 +129,11 @@ export function RollFeed({ page, thumbnailSrc }: { page: RollFeedPage; thumbnail
         {filters.view === 'starred' ? <input type="hidden" name="view" value="starred" /> : null}
         <label className="flex min-w-40 flex-1 flex-col gap-1 text-sm">
           Recipe
-          <select name="recipe" defaultValue={filters.recipe} className="border-input bg-background h-11 rounded-lg border px-2">
+          <select
+            name="recipe"
+            defaultValue={filters.recipe}
+            className="border-input bg-background h-11 rounded-lg border px-2"
+          >
             <option value="">All recipes</option>
             {page.recipes.map((recipe) => (
               <option key={recipe.id} value={recipe.name}>
@@ -131,7 +144,11 @@ export function RollFeed({ page, thumbnailSrc }: { page: RollFeedPage; thumbnail
         </label>
         <label className="flex min-w-36 flex-1 flex-col gap-1 text-sm">
           Engine
-          <select name="engine" defaultValue={filters.engine} className="border-input bg-background h-11 rounded-lg border px-2">
+          <select
+            name="engine"
+            defaultValue={filters.engine}
+            className="border-input bg-background h-11 rounded-lg border px-2"
+          >
             <option value="">All engines</option>
             {page.engines.map((engine) => (
               <option key={engine} value={engine}>
@@ -140,9 +157,15 @@ export function RollFeed({ page, thumbnailSrc }: { page: RollFeedPage; thumbnail
             ))}
           </select>
         </label>
-        <label className="flex min-w-40 flex-1 flex-col gap-1 text-sm">
+        <label htmlFor="roll-search" className="flex min-w-40 flex-1 flex-col gap-1 text-sm">
           Search
-          <Input name="q" defaultValue={filters.q} placeholder="Name, seed, or id" className="h-11" />
+          <Input
+            id="roll-search"
+            name="q"
+            defaultValue={filters.q}
+            placeholder="Name, seed, or id"
+            className="h-11"
+          />
         </label>
         <Button type="submit" className="min-h-11">
           Apply
