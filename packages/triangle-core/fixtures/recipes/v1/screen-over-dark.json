@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "name": "screen-over-dark",
+  "description": "Navy fill field with a cyan/gold screen overlay on a dark ground.",
+  "canvas": { "width": 400, "height": 400, "background": "#0b0b12" },
+  "layers": [
+    {
+      "name": "dark-base",
+      "designs": {
+        "layout": { "style": "grid", "rows": 4, "columns": 4 },
+        "size": { "min": 22, "max": 22, "format": "percent", "basis": "canvas-width" },
+        "palette": ["#1d3557"],
+        "fill": { "basis": "palette-selected" },
+        "rotate": { "basis": "defined", "value": 0 }
+      }
+    },
+    {
+      "name": "light-screen",
+      "blend": "screen",
+      "designs": {
+        "layout": { "style": "random", "count": 18 },
+        "size": { "min": 18, "max": 32, "format": "percent", "basis": "canvas-width" },
+        "palette": ["#00ffff", "#ffd166"],
+        "fill": { "basis": "palette-random" },
+        "rotate": { "basis": "random", "min": -25, "max": 25 }
+      }
+    }
+  ]
+}

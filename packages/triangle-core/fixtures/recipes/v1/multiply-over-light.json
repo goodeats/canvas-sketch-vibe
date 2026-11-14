@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "name": "multiply-over-light",
+  "description": "Yellow fill field with a red multiply overlay on a light ground.",
+  "canvas": { "width": 400, "height": 400, "background": "#f7f0e3" },
+  "layers": [
+    {
+      "name": "light-base",
+      "designs": {
+        "layout": { "style": "grid", "rows": 4, "columns": 4 },
+        "size": { "min": 22, "max": 22, "format": "percent", "basis": "canvas-width" },
+        "palette": ["#ffe066"],
+        "fill": { "basis": "palette-selected" },
+        "rotate": { "basis": "defined", "value": 0 }
+      }
+    },
+    {
+      "name": "red-multiply",
+      "blend": "multiply",
+      "designs": {
+        "layout": { "style": "random", "count": 18 },
+        "size": { "min": 18, "max": 32, "format": "percent", "basis": "canvas-width" },
+        "palette": ["#e63946"],
+        "fill": { "basis": "defined", "color": "#e63946" },
+        "rotate": { "basis": "random", "min": -20, "max": 20 }
+      }
+    }
+  ]
+}

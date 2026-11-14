@@ -1,6 +1,6 @@
 # Sketch API reference
 
-Base URL in dev: `http://localhost:5173/api` (Vite proxies to Express). Hosted auth (`/login`, `/auth/github`, `/logout`) is on the same origin, not under `/api`.
+Base URL in dev: `http://localhost:5173/api` (Express hosts the UI and the API on one origin). Hosted auth (`/login`, `/auth/github`, `/logout`) is on the same origin, not under `/api`. Unknown `/api/*` paths return JSON 404, never HTML.
 
 All request/response bodies use `SketchDocument` or input types from `@shared/sketch`. Validation runs server-side via Zod parsers in `shared/sketch/schemas.ts`.
 
@@ -34,7 +34,7 @@ import { fetchSketches, createSketch, updateSketch } from '@/api/sketch-api';
 // re-exports @features/sketches/api/sketchClient
 ```
 
-Hooks: `useSketchList`, `useSketchDraft`, `useSketchActions` in `src/features/sketches/hooks/`.
+The UI loads sketches in route `loader`s and saves via route `action`s (`src/routes/`, `getLoadContext`). `/api/sketches` remains for uploads and other JSON clients (PAT-108). Hooks: `useSketchDraft`, `useSketchActions` in `src/features/sketches/hooks/`.
 
 ## Error handling
 
@@ -53,6 +53,25 @@ Hooks: `useSketchList`, `useSketchDraft`, `useSketchActions` in `src/features/sk
 Future endpoints (image upload, export PNG) should follow the same pattern: shared schema → service → route → client.
 
 For new pages, external services, and provider-based APIs, see `.cursor/skills/add-route-page-api/SKILL.md`.
+
+## Rolls API
+
+Resource routes (React Router loaders, session + the existing origin check, no HTML shell). Types in `@shared/rolls/feed`. The page loaders call the same `rollFeed` service directly.
+
+| Method | Path | Body | Response |
+|--------|------|------|----------|
+| GET | `/rolls` | — | Recency feed. `view=starred` is the starred channel. `recipe`, `engine`, `q`, `cursor`, `limit` filter it. Unknown `view` is recent. |
+| GET | `/rolls/:rollId` | — | One stored roll, or a page 404 |
+| GET | `/api/rolls` | — | `{ rolls, nextCursor, view, recipe, engine, q }` |
+| GET | `/api/rolls/:rollId` | — | `{ roll }` or JSON 404 |
+| POST | `/api/rolls/:rollId/star` | `{ starred: boolean }` | `{ roll }` |
+| GET | `/api/rolls/:rollId/thread` | — | `{ rootId, ancestors, roll, children }`. Children are newest-first. Each node has `summary`. 404 if the roll is missing |
+| POST | `/api/rolls/:rollId/reroll` | `{ engine?: "same" \| "current" }` | 201 `{ roll }`. Child of that roll, new seed. `current` pins the child to this engine (2.0.0) and appends a linear revision when the pin differs. The parent row stays as it was |
+| GET | `/api/rolls/:rollId.png` | — | Stored PNG. `width` (64–4096) re-renders on the roll's pinned engine |
+| GET | `/api/rolls/:rollId.svg` | — | SVG re-render. Same `width` rule |
+| GET | `/api/recipes` | — | `{ recipes }` for the filter control |
+
+A missing pinned engine returns JSON 409 and leaves the width-less PNG download working. `/api` paths that are not a resource route stay JSON 404.
 
 ## Generation API
 
@@ -83,15 +102,26 @@ Generated images auto-save under `prompts/` on disk. Names and filenames use hyp
 
 ## Hosted auth (GitHub OAuth)
 
-Off locally unless GitHub env vars are set. Production requires them (`docs/plans/deployment.md`). `/healthz` and `/mcp` are not gated.
+Off locally unless GitHub env vars are set. Production requires them (`docs/plans/deployment.md`). `/healthz`, `/sentry-config`, and `/mcp` are not gated. Staging-only `/debug-sentry` uses `SENTRY_PROBE_TOKEN`, not the GitHub session.
 
 | Method | Path | Body | Response |
 |--------|------|------|----------|
-| GET | `/login` | — | HTML login page (`csrf` + **Sign in with GitHub**) |
+| GET | `/login` | — | HTML login page (honeypot + **Sign in with GitHub**) |
 | GET | `/auth/github` | — | 303 `/login`. If GitHub sent `code`/`state` here, 303 `/auth/github/callback?…` |
-| POST | `/auth/github` | `csrf`, `next` | 200 HTML + `Refresh` to GitHub authorize (PKCE + `state`; cookie set on this 200). 403 + JSON `auth-gate` log on CSRF/Origin failure |
+| POST | `/auth/github` | `next` | 200 HTML + `Refresh` to GitHub authorize (PKCE + `state`; attempt stored in SQLite, cookie holds the opaque id). 403 on honeypot or origin-guard failure |
 | GET | `/auth/github/callback` | `code`, `state` | 303 to `next`, or 403 if the GitHub user id is not allowlisted |
-| POST | `/logout` | `csrf` | 303 `/login`; deletes this session |
-| POST | `/logout-everywhere` | `csrf` | 303 `/login`; deletes every session for the owner |
+| POST | `/logout` | — | 303 `/login`; deletes this session. GET is 405 |
+| POST | `/logout-everywhere` | — | 303 `/login`; deletes every session for the owner. GET is 405 |
 
 Unauthenticated pages redirect to `/login?next=…`. Unauthenticated `/api/*` returns `401 {"error":"Sign in required","login":"/login"}`.
+
+Browser mutations (non-GET/HEAD/OPTIONS, including route actions and `/api` writes) are origin-checked: `Sec-Fetch-Site: cross-site` is rejected, and `Origin` (fallback `Referer`) must match **this deploy’s** canonical origin (`https://traingles.com`, `https://staging.traingles.com`, or local loopback). Staging is not trusted on production and vice versa. `POST /mcp` and `/healthz` are exempt. OAuth `redirect_uri` comes from `APP_ORIGIN` / Fly app name, never the `Host` header.
+
+## Sentry (hosted)
+
+| Method | Path | Auth | Response |
+|--------|------|------|----------|
+| GET | `/sentry-config` | public | `{ dsn, environment, release }`. `dsn` is `null` when `SENTRY_DSN` is unset. |
+| GET | `/debug-sentry` | `Authorization: Bearer <SENTRY_PROBE_TOKEN>` | Only when `FLY_APP_NAME` is `canvas-sketch-vibe-staging` (or explicit `SENTRY_ENVIRONMENT=staging` off Fly). `200 { ok, flushed, environment, release }` or `401`. Everywhere else (local, production, unknown apps): `404`. |
+
+Ops: [`docs/ops-sentry.md`](../../../docs/ops-sentry.md).

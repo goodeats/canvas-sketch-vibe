@@ -50,14 +50,22 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-18 | Node version (was S-03) | Node 24 LTS (`.nvmrc`, `engines`, npm 11 `allowScripts`) | owner | Node 26 becomes LTS |
 | T-19 | Lint + format (was S-04) | Biome 2 (`npm run lint`, part of `verify`) | owner | Need type-aware rules Biome lacks (e.g. `no-floating-promises`) |
 | T-20 | Major upgrades (was S-05) | TypeScript 7 `tsc` + TS 6 API alias; Vitest 5; Storybook 10.6 | owner | Tools ship TS 7 API support (drop the TS 6 alias) |
-| T-21 | CI + branch flow | GitHub Actions `verify + build` and `branch flow` on every PR; feature → `dev` → `main`; rulesets in `.github/rulesets/` (parked: GitHub Free) | 90% | Repo goes public or Pro, or CI time hurts |
+| T-21 | CI + branch flow | GitHub Actions `verify + build`, `branch flow`, and `pr-guard` on every PR; feature → `dev` → `main`; rulesets in `.github/rulesets/` (parked: GitHub Free, reconfirmed 2026-11-13) | 90% | Repo goes public or Pro, or CI time hurts |
 | S-06 | Cloud agent Node 24 | Make Cloud Agent VMs run Node 24 by default | 55% | Owner call; environment change |
 | S-07 | Contact sheet | `/lab` route in the existing app first; MCP App later | 60% | Owner call; next UI slice |
-| X-01 | Live preview in `/lab` | Inline SVG vs Canvas 2D vs Three.js | 45% | Building `/lab` |
-| X-02 | Store scenes? | Store scene JSON per roll vs regenerate from recipe + seed + engine | 45% | Building storage |
+| X-01 | Live preview in `/lab` | **Decided as T-34:** inline SVG from `generate` + `renderSvg` | 88% | Lab edits pixel, or a recipe is too large for the DOM |
+| T-28 | Resize after engine bumps | **Superseded by T-29.** Interim certified from→current pairs (PR #70). | 88% | — |
+| T-29 | Engine pinning (was X-02) | Exact engine SemVer on each revision and roll; retained implementations + dispatcher; missing version errors; opt-in upgrade. Scene JSON is not stored. | 90% | First engine that cannot ship in-tree |
 | T-22 | Hosting | Fly.io (staging + prod apps, 1 machine + `/data` volume each), Litestream 0.5 → Tigris for the SQLite file | 80% | Need more than one writer machine, or Litestream stops being maintained |
-| T-23 | Hosted access | GitHub OAuth restricted to `ALLOWED_GITHUB_USER_ID`, Epic-style `users`/`connections`/`sessions` in `art.sqlite`, signed httpOnly session cookie; `/healthz` open; `/mcp` Bearer (`MCP_BEARER_TOKEN`) | 88% | Anyone besides the owner needs an account, or remote MCP needs OAuth (PAT-82) |
-| T-24 | Dependency updates | Dependabot PRs into `dev` merge themselves when CI is green and no package takes a breaking bump (`dependabot-automerge.yml`); `main` stays a human release | 85% | A merged update breaks staging twice, or the repo gets Pro (switch to native auto-merge + rulesets) |
+| T-23 | Hosted access | GitHub OAuth restricted to `ALLOWED_GITHUB_USER_ID`, Epic-style `users`/`connections`/`sessions` in `art.sqlite`, signed httpOnly SameSite=Lax session cookie; origin guard on browser mutations; `/healthz` open; `/mcp` Bearer (`MCP_BEARER_TOKEN`) | 88% | Anyone besides the owner needs an account, or remote MCP needs OAuth (PAT-82) |
+| T-24 | Dependency updates | Dependabot PRs into `dev` merge themselves when CI is green and no package takes a breaking bump (`dependabot-automerge.yml`); `main` stays a human release | 85% | A merged update breaks staging twice |
+| T-33 | Dev PR auto-merge | Label `automerge` squash-merges a green PR into `dev` (`dev-automerge.yml`). `pr-guard` blocks frozen-engine and existing-golden edits. Infra diffs need `infra-reviewed` or auto-merge stays off. Native rulesets and Allow auto-merge stay parked on Free. `main` is never auto-merged | 85% | Repo gets Pro or goes public (import `.github/rulesets/`) |
+| T-25 | Web framework | React Router v7 framework mode, explicit `app/routes.ts`, hosted by the existing Express server | 88% | RR v8 stable, or the UI is rewritten around `/lab` |
+| T-26 | UI routes | Pathless `_app`/`_auth` layouts; page loaders/actions call Express services via `getLoadContext`; real HTTP 404s | 86% | PAT-108 resource routes, PAT-109 auth modules, or `/lab` replaces `/` |
+| T-27 | Sentry SDK | `@sentry/node` + `@sentry/react` v11, errors only, DSN from `SENTRY_DSN` at runtime, no-op when unset | 88% | source maps; `@sentry/react-router` if loader/action tracing is wanted |
+| T-30 | PNG decode (pixel basis) | `pngjs` 7 (pure JS) for embedded recipe data URIs | 92% | Hosted `assets` / sharp, or jpeg/webp |
+| T-31 | Theme | `theme` cookie (`light`/`dark`/`system`), SSR class on `<html>`, blocking head script for system; shadcn/Radix, no `next-themes` | 90% | A second signed-in surface needs a different default, or the cookie must be partitioned |
+| T-34 | Lab preview | Client `generate` + `renderSvg`. Browser bundle stubs PNG decode; pixel stays a server save | 88% | Lab edits pixel fill or stroke |
 
 ---
 
@@ -140,7 +148,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 
 ### T-19 Biome 2 for lint + format (was S-04)
 - **Decision:** `@biomejs/biome` 2.5 (pinned exact, as Biome recommends). `npm run lint` = `biome ci .` and is part of `verify`; `npm run lint:fix` = `biome check --write .`. Style matches the existing code: 2 spaces, single quotes, semicolons, no trailing commas, line width 110 (the width with the least churn when measured against 80/100/120/140).
-- **Scope:** `src`, `shared`, `server`, `packages`, `scripts`, `.storybook`, root `*.ts`. Engine fixtures and goldens are excluded (frozen). Vendored shadcn `src/components/ui` is format-only.
+- **Scope:** `src`, `app`, `shared`, `server`, `packages`, `scripts`, `.storybook`, root `*.ts`. Engine fixtures and goldens are excluded (frozen). Vendored shadcn `src/components/ui` is format-only.
 - **Legacy relaxations:** in `src/`, `useExhaustiveDependencies`, `useSemanticElements`, `useKeyWithClickEvents`, `noArrayIndexKey` are warnings, because fixing them changes React behavior in code the spike may retire. `noImplicitAnyLet` is off repo-wide (TS strict types evolving `let` already). New code should not add warnings.
 - **Schema:** `biome.json` `$schema` points at `./node_modules/@biomejs/biome/configuration_schema.json`, not a versioned biomejs.dev URL, so a Biome bump doesn't add a version-mismatch diagnostic.
 - **Blame:** the bulk format commit is listed in `.git-blame-ignore-revs` (`git config blame.ignoreRevsFile .git-blame-ignore-revs`).
@@ -154,9 +162,9 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 - **Revisit:** when Storybook/docgen support the TS 7 API, drop the TS 6 alias.
 
 ### T-21 CI and branch flow
-- **Decision:** `.github/workflows/ci.yml` runs `npm ci` → `npm run verify` → `npm run build` (Node from `.nvmrc`, runner pinned to `ubuntu-24.04`) on every PR. `.github/workflows/branch-flow.yml` fails a PR unless it targets `dev`, or targets `main` from `dev`. Rulesets (`.github/rulesets/dev.json`, `main.json`) require both checks, block deletion and force pushes, and allow only merge commits into `main`. Dependabot opens weekly grouped minor/patch PRs into `dev`, which merge themselves when green (T-24). Process: [`shipping.md`](shipping.md).
+- **Decision:** `.github/workflows/ci.yml` runs `npm ci` → `npm run verify` → `npm run build` (Node from `.nvmrc`, runner pinned to `ubuntu-24.04`) on every PR. `.github/workflows/branch-flow.yml` fails a PR unless it targets `dev`, or targets `main` from `dev`. `.github/workflows/pr-guard.yml` rejects edits to frozen engines and existing goldens on PRs into `dev` (T-33). Rulesets (`.github/rulesets/dev.json`, `main.json`) require those checks plus GitGuardian, block deletion and force pushes, allow only squash into `dev`, and allow only merge commits into `main`. Dependabot opens weekly grouped minor/patch PRs into `dev`, which merge themselves when green (T-24). Process: [`shipping.md`](shipping.md).
 - **Why:** stacked PRs were closed when their base branch was deleted (#15 lost its work that way), and nothing stopped a red merge. `dev` → staging and `main` → production mirrors the Epic Stack flow the owner already uses.
-- **Hesitation:** rulesets need GitHub Pro or a public repo. **Parked (2026-10-18, owner):** the repo stays private on Free, so `.github/rulesets/` is kept for later but isn't applied. The checks run and show red but don't block. The free substitutes are in [`shipping.md`](shipping.md#on-github-free): `dev` as the default branch, merging only green PRs, and deploy-time gates.
+- **Hesitation:** rulesets need GitHub Pro or a public repo. **Parked (2026-10-18, owner; reconfirmed 2026-11-13):** the repo stays private on Free, so `.github/rulesets/` is kept for later but isn't applied. The checks run and show red but don't block. The free substitutes are in [`shipping.md`](shipping.md#on-github-free): `dev` as the default branch, merging only green PRs, the `automerge` label (T-33), and deploy-time gates.
 
 ---
 
@@ -183,15 +191,19 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | Canvas 2D renderer in the browser | Fast at 100k+ items; matches the original | A second renderer to keep identical to SVG |
 | Three.js (existing preview) | Path to 3D | Heaviest; current runtime is tied to the legacy model |
 
-Lean: inline SVG first, add Canvas 2D only if counts make it slow.
+Lean: inline SVG first, add Canvas 2D only if counts make it slow. PAT-71 took that lean (T-34).
 
-### X-02 Store scene JSON per roll? (45%)
-| Option | For | Against |
-| ------ | --- | ------- |
-| Store scene JSON | Exact record, survives engine changes | ~1 MB per 10k items |
-| Regenerate from recipe + seed + engine version | Tiny rows | Needs the old engine version to reproduce exactly |
+### T-28 Certified engine pairs for resize (88%) — superseded by T-29
+Interim gate on PR #70 (PAT-83 Slice A): resize was allowed only for an exact engine match or an explicit certified pair with frozen scene/SVG goldens. Replaced by exact pinning (T-29). Do not revive `CERTIFIED_ENGINE_PAIRS` as a substitute for a missing implementation.
 
-Lean: store PNG + recipe revision + seed + engine version (plan D4); store scene JSON only for starred rolls.
+### T-29 Exact engine pinning with retained implementations (90%) (was X-02)
+**Decision:** Persist an exact engine SemVer on every saved revision and roll. Keep each released engine as a frozen file under `src/engines/` (generator + RNG stream construction + SVG renderer) and dispatch `generate(recipe, seed, engineVersion)` / `renderSvg(scene)` to those files. A missing pin throws `MissingEngineError` (resize: roll id, both versions, width, omit-width hint; MCP `isError: true`). Opt-in `upgrade` / `upgrade-roll` (MCP `upgrade_recipe` / `upgrade_roll`) create a new revision/roll at the target pin; originals are never rewritten. `schemaVersion` stays separate. Recipe JSON does not carry the pin. Scene JSON is not stored; historical scene/SVG/RNG goldens prove the retained implementation still runs. PNG is rasterizer fidelity (`@resvg/resvg-js` in the lockfile), not an engine freeze.
+
+**#70 is not deployed; #71 supersedes it** (#69 landed on `dev`; this PR is `0003_revision-engine-version` after `0002_oauth-attempts`). No host ever runs engine 1.1.0 without `recipe_revisions.engine_version`. Backfill: a pre-pinning revision is `1.0.0` only if it has no 1.1.0-only features (`match-stroke`) and every roll (if any) is `1.0.0`; `match-stroke` with every roll (if any) `1.1.0` is `1.1.0`; 1.1.0 rolls on a non-match-stroke revision, unanimous unavailable roll engines, or mixed evidence stay `unresolved` (never a silent 1.1.0 repin). Unanimous 1.1.0 rolls do not prove the revision originated on 1.1.0.
+
+**Why:** Pat's PAT-83 lock: old rolls must re-render after engine bumps using the engine that made them. Certified pairs (T-28) were permission to substitute a newer engine when output was proven identical — that is not allowed in the dispatcher. Per-major `generate@1` is too coarse (`1.0.0` vs `1.1.0`). Storing scene JSON (~1 MB / 10k items) can supplement later but does not replace exact-version dispatch.
+
+**Revisit when:** an engine cannot ship in-tree (size, license, or a version we must drop). Then consider storing scene JSON for those pins only.
 
 ### T-22 Fly.io + Litestream → Tigris (80%)
 The store is synchronous better-sqlite3 on local disk and writes PNG bytes per roll, so it wants a real disk next to the process. Fly gives that (a volume) with the Epic Stack deploy shape the owner already knows. Cloudflare D1/Workers would need an async store and wasm resvg (2–3× slower, 10 ms CPU on the free plan). LiteFS is unsupported by Fly now and conflicts with auto-stop; Turso would also force an async store. Litestream streams WAL changes to Tigris and restores on an empty volume (`restore-if-db-not-exists`), verified in Docker with point-in-time restore. Plan: [`docs/plans/deployment.md`](plans/deployment.md).
@@ -201,22 +213,85 @@ One owner (`goodeats`). PAT-99 replaces the PIN page with GitHub OAuth, modeled 
 
 `server/middleware/auth-gate.ts`:
 - GitHub OAuth app flow with `state` and PKCE S256 (`server/auth/github.ts`, Node `fetch`, injectable for tests). remix-auth is Remix-specific; arctic would wrap two HTTP calls. Express + `fetch` is the right size.
-- Server-side session rows; `cookie-session` holds only the session id, CSRF token, and in-flight OAuth state/PKCE verifier. Cookie is httpOnly, SameSite=Lax, Secure in production, 30-day expiry.
-- CSRF on `POST /auth/github`, `/logout`, `/logout-everywhere`; `express-rate-limit` on auth routes (20 unsuccessful / 15 min / IP).
+- Server-side session rows; `cookie-session` holds only the session id and an opaque OAuth attempt id. Cookie is httpOnly, SameSite=Lax, Secure in production, 30-day expiry. Switching to `SameSite=None` or adding a mutating GET requires CSRF tokens again (Epic Stack 035).
+- OAuth `state` + PKCE verifier live in `oauth_attempts` (AuthStore), 10-minute TTL, single-use. `redirect_uri` is the canonical origin (`APP_ORIGIN`, else Fly app name, else `https://traingles.com` in production / `http://localhost:5173` locally) — never the `Host` header.
+- No double-submit CSRF token. Central origin guard (`server/middleware/origin-guard.ts`) on non-GET/HEAD/OPTIONS: reject `Sec-Fetch-Site: cross-site`; `Origin` must be exactly this deploy’s canonical origin (`https://traingles.com` in production, `https://staging.traingles.com` on staging, loopback only locally). Fallback `Referer` uses that origin (path/query stripped). Malformed, `null`, and multi-value `Origin` are rejected. Logs record only sanitized scheme+host, never the raw Referer/Origin query. Exempt `/mcp` and `/healthz`. Logout is POST-only (GET 405). Login form has a honeypot. `express-rate-limit` on auth routes (20 unsuccessful / 15 min / IP).
 - Refuses to start in production without `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `ALLOWED_GITHUB_USER_ID`, and `SESSION_SECRET`. Locally the gate stays off until all GitHub vars are set.
 - `/healthz` public; `/mcp` still Bearer (`MCP_BEARER_TOKEN`). PAT-82 reuses this identity for MCP OAuth.
-- Public URLs are `https://traingles.com` (production) and `https://staging.traingles.com` (staging) — intentional spelling. Each GitHub OAuth app registers that environment's homepage and one callback, `https://<custom domain>/auth/github/callback`. GitHub allows up to 10 callback URLs; extra slots stay empty. Sign in at the custom domain; the server sends `redirect_uri` from the request Host.
+- Public URLs are `https://traingles.com` (production) and `https://staging.traingles.com` (staging) — intentional spelling. Each GitHub OAuth app registers that environment's homepage and one callback, `https://<custom domain>/auth/github/callback`. GitHub allows up to 10 callback URLs; extra slots stay empty. Sign in at the custom domain.
+
+### T-25 React Router v7 framework mode on Express (88%)
+- **Decision:** Adopt React Router v7 **framework mode** with an explicit `app/routes.ts` using `route()`, `layout()`, `index()`, and `prefix()` from `@react-router/dev/routes` (not `@react-router/fs-routes` / flatRoutes). Express remains the process (`T-15`): `GET /healthz` → `POST /mcp` → GitHub OAuth gate (PAT-109 moves it) → `/api` → static assets → `createRequestHandler`. `ssr: true` so a server build exists for the handler, UI loaders/actions, and later resource routes (PAT-108). Dev is one process (`NODE_ENV=development`, port 5173) with Vite in middleware mode, so `/login` reaches Express. Production is `react-router build` → `build/client` + `build/server`, started with `NODE_ENV=production node --import tsx server/index.ts`. Unknown `/api/*` returns JSON 404, never HTML. The engine packages stay framework-independent.
+- **Why:** The SPA table in `src/app/app-routes.tsx` plus a Vite proxy could not see `/login` in local dev and served SPA HTML for unknown `/api` paths in prod. Framework mode is the Remix/Epic Stack default the owner already knows; explicit route config matches [Pat's preference](https://v2.remix.run/docs/discussion/routes). `@react-router/express` is the official adapter.
+- **Alternatives:** SPA mode (`ssr: false`) skips the server build, so resource routes and `createRequestHandler` HTML would not work. `flatRoutes()` conventions fight the existing Epic-ish `src/routes/` names. Bundling `server/app.ts` as the Vite SSR input would pull `better-sqlite3` into the bundle.
+- **Revisit when:** PAT-108 (`/api` resource routes) and PAT-109 (auth route modules) land; React Router v8.
+- **Sources (2026-11-07):** reactrouter.com framework conventions (`routes.ts`, custom Express server template); PAT-106.
+
+### T-26 UI pages as route modules with loaders/actions (86%)
+- **Decision:** Each UI page is a route module under the pathless `_app` layout. Loaders and actions call the existing Express services through `getLoadContext` (not a Vite-bundled `server/app.ts`, and not `fetch('/api')` for first paint or saves). Missing sketch/prompt/template ids and unknown paths throw HTTP 404. `/` redirects to the first sketch when one exists. `_auth` is registered as an empty pathless layout so PAT-109 can drop login/OAuth/logout into it without a URL change. Image generation POST, asset uploads, GitHub OAuth, `/healthz`, and `POST /mcp` stay on Express. `/lab` is still PAT-71 — this ticket does not add it or redirect `/` there.
+- **Why:** Epic Stack's loader/action model is the point of framework mode. Passing services via `getLoadContext` keeps better-sqlite3 and the auth gate out of the React Router server bundle (T-25). Browser mutations are origin-checked (PAT-110). `/api` resource routes stay PAT-108.
+- **Alternatives:** Loaders that `fetch` `/api` (extra hop, still ClientOnly-shaped); importing `sketchService` directly from route modules (bundles `server/` into Vite SSR); building `/lab` here (PAT-71).
+- **Revisit when:** PAT-108, PAT-109, or the contact sheet lands.
+- **Sources (2026-11-07):** PAT-107; Epic Stack pathless `_app`/`_auth` layouts.
+
 
 ### T-24 Dependabot automerge into dev (85%)
 Merging a green Dependabot PR by hand adds no information: the owner reads a changelog the tests already exercised. The risky part is a breaking bump, not a click. `.github/workflows/dependabot-automerge.yml` runs after `CI` completes (`workflow_run`, default-branch context, never checks out PR code) and calls `scripts/dependabot-automerge.sh`, which squash-merges only when all of these hold:
 - the PR is Dependabot's, targets `dev`, and every commit is a signed Dependabot commit (a human push, even "Update branch", opts that PR out);
-- only the root `package.json` / `package-lock.json` changed (GitHub Actions bumps edit the deploy path and `reference/` bumps are noise, so both stay manual);
+- only the root `package.json` / `package-lock.json` changed (GitHub Actions bumps edit the deploy path, so those stay manual);
 - `scripts/classify-lockfile-update.mjs` finds no breaking bump in the lockfile diff. It compares lockfiles, not Dependabot's `update-type`, because security updates and transitive bumps carry none. A 0.x minor (three, esbuild, `@types/three`) counts as breaking;
 - every check on the PR is `pass`, and the last staging deploy of `dev` is not red (a failed deploy stops the line until fixed forward).
 
-Why this is safe: blast radius is staging. `main` (production) only moves through a human release PR, the deploy re-runs `verify` + `build` on `dev` and smoke-checks `/healthz`, and a squash is one `git revert`. GitHub's native auto-merge and rulesets are unavailable on private Free repos, hence the workflow. A `GITHUB_TOKEN` merge doesn't trigger the push-based Deploy, so the script dispatches `deploy.yml` itself. Kill switch: repository variable `DEPENDABOT_AUTOMERGE=off`.
+Why this is safe: blast radius is staging. `main` (production) only moves through a human release PR, the deploy re-runs `verify` + `build` on `dev` and smoke-checks the public host, and a squash is one `git revert`. GitHub's native auto-merge and rulesets are unavailable on private Free repos, hence the workflow. Routine non-Dependabot PRs use the same idea with an `automerge` label (T-33). A `GITHUB_TOKEN` merge doesn't trigger the push-based Deploy, so the script dispatches `deploy.yml` itself. Kill switch: repository variable `DEPENDABOT_AUTOMERGE=off`. `pr-guard` does not flag a Dependabot lockfile-only diff, so this path still goes green.
 - **Alternatives:** `dependabot/fetch-metadata` + label (third-party action, no `update-type` for security or transitive bumps, and a label step that shows as a skipped check on every human PR); a PAT merge (long-lived credential, and it would also start Deploy by itself, which we don't need); leaving it manual (the status quo, one click per PR).
 - **Hesitation:** `verify` has no browser E2E or stories, so a runtime-only UI regression from a minor bump can reach staging. Adding `test:e2e` to CI would close that; not done here.
+
+### T-27 Sentry SDK: errors only, runtime DSN (88%)
+PAT-104. Exception capture for the hosted Express server and the React Router UI. Checked 2026-11-07 against Sentry JS SDK v11 (Express `expressIntegration`, no `setupExpressErrorHandler`; tracing off unless `tracesSampleRate` is set). PAT-106's framework mode is in: client init is `app/entry.client.tsx` (`hydrateRoot`), SSR errors go through `app/entry.server.tsx` `handleError`.
+
+- One Fly secret `SENTRY_DSN` per app (projects `canvas-sketch-vibe-staging` / `canvas-sketch-vibe` in org `patn-dev`). The SDK reads `process.env.SENTRY_DSN` and does not init when it is empty, so local/CI stay quiet.
+- Environment from `SENTRY_ENVIRONMENT` or `FLY_APP_NAME` (`*-staging` → `staging`, otherwise on Fly → `production`). Release is `COMMIT_SHA`. `NODE_ENV=production` is true on both Fly apps, so it must not be the environment tag.
+- Browser DSN is served at runtime from `GET /sentry-config` (DSN is a public key). Vite build-time `VITE_*` would bake the wrong DSN into the shared Docker image.
+- Vite combined-server skips `/sentry-config` and `/debug-sentry` (with `/healthz`, `/mcp`, OAuth, `/api`) so middleware does not swallow Express routes.
+- Errors only: `tracesSampleRate: 0`, no Replay, no `mcpServerIntegration` content. `beforeSend` + `dataCollection` strip cookies, `Authorization`, OAuth `code`/`state`, `ACCESS_PIN`, and similar secrets.
+- Staging probe: `GET /debug-sentry` with `SENTRY_PROBE_TOKEN`, off in production. Ops: [`ops-sentry.md`](ops-sentry.md).
+- **Alternatives:** Vite `VITE_SENTRY_DSN` at build (wrong for one image / two DSNs); `@sentry/react-router` (official RR framework SDK; extra tracing we do not want yet); default SDK tracing + Replay (noise and PII for a one-user app).
+- **Hesitation:** source maps are not uploaded yet (`SENTRY_AUTH_TOKEN`). Staging events will point at minified client frames until that slice. Server frames are TypeScript via `tsx` and are readable enough.
+
+### T-30 PNG decode: pngjs (92%)
+PAT-76 locked `pngjs` (pure JS, no native addon) for v1 pixel sampling of an embedded PNG data URI. Limits: ≤ 512 KB base64, ≤ 1024×1024 px, non-interlaced. The first chunk must be a single valid IHDR (spec bit-depth/colour-type, no duplicates); dimensions/interlace/depth are rejected before `PNG.sync.read`. IDAT inflate uses `zlib.maxOutputLength = rowBytes * height` from that header. Sampling is nearest-neighbour at the triangle centre through `cover`/`contain`/`fill` (port of `resolveImageDrawRect`). JPEG/WebP, bilinear, interlaced PNG, and hosted `assets`/sharp stay later.
+
+**Why:** the locked spec; no native compile on Cloud Agent VMs; deterministic decode. **Alternatives:** `sharp` (native, deferred), `@napi-rs/canvas` (overkill). **Revisit when:** asset storage lands or pngjs is unmaintained.
+
+### T-31 Theme: cookie read in SSR (90%)
+PAT-125. The signed-in app and the login page share one `theme` cookie: `light`, `dark`, or `system`. Missing cookie means system. The root loader reads it and sets `class` and `data-theme` on `<html>` before paint. A static script, the first child of `<head>`, applies `.dark` when the choice is system and `prefers-color-scheme: dark`, and follows later OS changes. Explicit light is a `light` class; light tokens live on `:root`, dark tokens on `.dark`. The cookie is `Path=/; Max-Age=31536000; SameSite=Lax`, and `Secure` only when `import.meta.env.PROD` so localhost keeps the choice. The sidebar control writes the cookie and toggles the class without a reload. `next-themes` is not a dependency.
+
+**Why:** the first paint has to match the saved choice, including on the login page, which cannot run a script. A cookie the server already sees is enough; a client-only theme library flashes the wrong theme. **Alternatives:** `next-themes` (client-only, flashes); `localStorage` (invisible to the login response). **Revisit when:** a second signed-in surface needs a different default, or the cookie must be partitioned.
+
+### T-32 Phone shell and installable PWA (90%)
+PAT-129. Signed-in layout is phone-first: base styles are a 360–430px screen, then `md` 768, `lg` 1024, `xl` 1280. Below 1024 the left nav is a sheet and the right context panel is a sheet; on a phone (below 768) the right panel is a vaul drawer with snap points 55% and 92%. At 1024 and up both are docked and collapse to an icon rail. Open state is the cookies `sidebar_state` and `panel_right_state` (7 days, same writer as the shadcn sidebar) read in the root loader. Overlay open state is not stored. The phone chrome is a 48px top bar plus a bottom tab bar; the inset sidebar stays at `lg`. `vaul` is the drawer. The hand-written `public/sw.js` precaches the offline page, manifest, and icons, cache-first for fonts, network-first for HTML, and does not touch `/api/*`, `/mcp`, `/auth/*`, `/login`, `/logout`, or `/healthz`. It registers only on `traingles.com`, `staging.traingles.com`, and loopback (Lighthouse and Playwright). Never `*.fly.dev`. Production sends `/sw.js` with `Cache-Control: no-cache`; other client files keep the one-hour cache, and hashed `/assets` stay immutable. Login CSP is unchanged.
+
+**Why:** Pat uses the app from his phone and wants it on the home screen. Cookies avoid a flash of the wrong docked panel. A small worker is easier to prove than Workbox, which will cache a route that was not excluded. **Alternatives:** Workbox injectManifest (more moving parts for the same bypass list); one sidebar that becomes a sheet at 768 (the editor breakpoint, and it leaves no place for roll metadata). **Revisit when:** a second installable host is added, or the worker must precache hashed JS for a real offline library.
+
+### T-33 Opt-in squash auto-merge into dev (85%)
+
+PAT-128. The repeated engine-PR checklist (green checks, frozen engines and existing goldens untouched, no lockfile or workflow diff, squash, staging curl, Linear close) is deterministic. GitHub should do it.
+
+- **`pr-guard`** (`.github/workflows/pr-guard.yml`, `scripts/pr-guard.mjs`) diffs `origin/dev...HEAD`. It fails when an older `v*`, `rng-v*`, `svg-v*`, `color-v*`, or `image-v*` file is modified, deleted, or renamed, except an additive `does not support` throw. The current `ENGINE_VERSION` files may change. Existing paths under `test/__goldens__/` and `fixtures/` may not; new files may. Release PRs (`dev` → `main`) skip the guard.
+- **Infra** (lockfile, `Dockerfile`, `fly.toml`, `.github/workflows/**`, `reference/**`) warns and does not fail CI. Auto-merge refuses those PRs until the label `infra-reviewed` is present. Dependabot lockfile-only PRs stay exempt (T-24).
+- **Auto-merge** is the label `automerge`. `.github/workflows/dev-automerge.yml` runs from `dev`, never checks out the PR, re-runs the guard in `merge-gate` mode, and squash-merges when `verify + build`, `branch flow`, `pr-guard`, and `GitGuardian Security Checks` are success. Skipped or neutral on those four does not count. The automerge job is not a gate, so it does not wait on itself. The last staging deploy must not be red. Then it dispatches Deploy. `gh pr merge --auto --squash` is the same opt-in once *Allow auto-merge* exists. `main` is never auto-merged.
+- **Staging smoke** (`scripts/staging-smoke.sh`) runs after the staging deploy against `https://staging.traingles.com` only: `/healthz` commit, `/login` 200 with a Content-Security-Policy header, unauthenticated `POST /mcp` 401 with `WWW-Authenticate: Bearer`, `/sentry-config` staging + release (DSN not printed), `/debug-sentry` 404, cross-site `POST /api/sketches` 403 with no `Set-Cookie`, signed-out `/`, `/rolls`, `/api/rolls`, and public `/sw.js` plus `/manifest.webmanifest` (200, no redirect). It retries until the commit is up (about 3 minutes), then fails the Deploy run.
+- **Linear:** PR bodies include `Fixes PAT-xxx` (builder template and `create-pr` skill).
+
+**Why this shape:** rulesets and *Allow auto-merge* returned 403 on 2026-11-13 (Free private repo; the token also cannot change repo settings). A failing infra check would leave the workflow PR red until a human label, so infra blocks auto-merge instead and CI stays green. The merge script on `dev` is the trusted copy, so a PR cannot weaken the gate that merges it.
+
+**Revisit when:** the repo is on GitHub Pro or public. Import `.github/rulesets/dev.json` (squash only) and `main.json`, and turn on Allow auto-merge. The label workflow can stay as the opt-in.
+
+### T-34 Lab preview in the browser (88%)
+
+PAT-71. `/lab` edits a recipe in the right panel and previews it in the page with `generate` + `renderSvg` from `@canvas-sketch-vibe/triangle-core`, debounced 160ms. The last good SVG stays up when the recipe is invalid. Save and Re-roll are `POST /api/rolls`, which parses again, checks the item budget and the released engine, generates, then `saveRecipe` and `addRoll`. The client does not import `./png` or `./store`. Frozen engines 1.4.0 and later import `node:zlib` through `png-data-uri.ts`, so the client bundle (and Storybook) resolve that module to `src/lib/browser-png-data-uri.ts`, which throws if a pixel recipe is previewed. Node tests, SSR, and `POST /api/rolls` keep the real decoder. A preset or stored recipe is loaded by the lab loader; the picker does not ship every fixture body.
+
+**Why:** the ticket asks for a live browser preview, and rewriting frozen engines to drop the PNG import would change files that must stay frozen. **Alternatives:** preview via a server PNG (extra round trip, and the ticket says client `generate`); a browser inflate of the real decoder (pixel is out of scope for Lab v1, and a second decoder can drift). **Revisit when:** Lab edits pixel fill or stroke.
 
 ---
 
@@ -249,3 +324,17 @@ Why this is safe: blast radius is staging. `main` (production) only moves throug
 | 2026-11-07 | owner + agent | T-23 revised (PAT-99): PIN page replaced by GitHub OAuth restricted to `ALLOWED_GITHUB_USER_ID`. Epic-style auth tables in `art.sqlite`. |
 | 2026-11-07 | owner + agent | T-23: public host is `traingles.com` (intentional spelling). OAuth apps register only the custom-domain homepage and callback. GitHub allows up to 10 callbacks; we register one. |
 | 2026-11-07 | agent | T-11: stream MCP responses, exact origin match, auth before parse, `handler.close()` on shutdown (#57 spec review). |
+| 2026-11-07 | owner + agent | T-25 (PAT-106): React Router v7 framework mode, explicit `app/routes.ts`, Express host. |
+| 2026-11-07 | agent | T-26 (PAT-107): UI pages as route modules with loaders/actions, pathless `_app`/`_auth`, real HTTP 404s. `ClientOnly` removed. |
+| 2026-11-07 | agent | T-27: Sentry SDK errors-only (`@sentry/node` + `@sentry/react`), runtime `/sentry-config`, staging `/debug-sentry`. Client init in `app/entry.client.tsx` after PAT-106. |
+| 2026-11-07 | agent | T-23 (PAT-110): Epic Stack 035 CSRF — SameSite=Lax + no mutating GET + origin allowlist middleware; OAuth state/PKCE in AuthStore; login honeypot; `redirect_uri` from canonical origin. |
+| 2026-11-07 | agent | T-23 HOLD: each deploy trusts only its own canonical origin; origin-guard logs sanitize scheme+host (never Referer/Origin query); malformed/`null`/multi-value Origin rejected in production. |
+| 2026-11-07 | agent | T-28 (PAT-83 Slice A, **interim**): certified engine pairs for resize until exact engine pinning with retained historical engines. X-02 narrowed to incompatible/major pairs only. Engine 1.1.0 (PAT-100 `match-stroke`). T-27 is Sentry on #66. |
+| 2026-11-07 | agent | T-29 (PAT-83, was X-02): exact engine SemVer pinning, retained implementations, dispatcher, missing-version errors, opt-in upgrade. T-28 superseded. Migration is `0003_revision-engine-version` after #69 `0002_oauth-attempts`. |
+| 2026-11-07 | agent | T-30 (PAT-76): `pngjs` 7 for engine 1.4.0 pixel-basis PNG data URIs. Rebased onto PAT-115 (#73, engine 1.3.0). |
+| 2026-11-07 | agent | T-30 HOLD: parse IHDR and reject oversized/interlaced PNGs before `PNG.sync.read`; bound IDAT with `zlib.inflateSync({ maxOutputLength })`. |
+| 2026-11-10 | agent | T-30 HOLD follow-up: reject duplicate/misplaced IHDR and invalid bit-depth/colour-type before inflate; decoded bitmap must match the validated header. |
+| 2026-11-13 | agent | T-31 (PAT-125): `theme` cookie read in the root loader and the login HTML. Removed `next-themes`. Self-hosted Geist and Geist Mono. |
+| 2026-11-14 | agent | T-32 (PAT-129): phone-first `AppPanels`, docked panels at 1024, vaul drawer on the phone, installable PWA on traingles.com and staging only. |
+| 2026-11-14 | agent | T-33 (PAT-128): `pr-guard`, opt-in squash auto-merge into `dev`, staging smoke including the public service worker and manifest. Rulesets stay parked on Free. |
+| 2026-11-14 | agent | T-34 (PAT-71): Lab previews with client `generate` + `renderSvg`. The browser bundle stubs PNG decode so frozen engines can load; pixel preview stays on the server. |

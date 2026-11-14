@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "name": "layered-stroke",
+  "description": "Fill-only field under a stroke-only haze at opacity 0.6 (ig-grid-layered-stroke look).",
+  "canvas": { "width": 1080, "height": 1080, "background": "#e85d4c" },
+  "layers": [
+    {
+      "name": "fill",
+      "designs": {
+        "layout": { "style": "random", "count": 420 },
+        "size": { "min": 3, "max": 9, "format": "percent", "basis": "canvas-width" },
+        "palette": ["#e85d4c", "#1b2a4a", "#f4a261", "#2a9d8f"],
+        "fill": { "basis": "palette-random" },
+        "stroke": { "basis": "none" },
+        "rotate": { "basis": "random" }
+      }
+    },
+    {
+      "name": "stroke",
+      "opacity": 0.6,
+      "blend": "normal",
+      "designs": {
+        "layout": { "style": "random", "count": 380 },
+        "size": { "min": 4, "max": 11, "format": "percent", "basis": "canvas-width" },
+        "palette": ["#ffffff", "#1b2a4a"],
+        "fill": { "basis": "none" },
+        "stroke": { "basis": "palette-random" },
+        "line": { "width": 8, "format": "percent", "basis": "size" },
+        "rotate": { "basis": "random" }
+      }
+    }
+  ]
+}

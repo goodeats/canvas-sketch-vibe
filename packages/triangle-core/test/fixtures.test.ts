@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { generate, parseRecipe, renderSvg } from '../src/index.js';
+import { quadrant2x2Uri } from './png-uri.js';
 
 const fixturesRoot = join(import.meta.dirname, '..', 'fixtures', 'recipes');
 const fixtures = readdirSync(fixturesRoot)
@@ -63,5 +64,22 @@ describe('random streams are independent per design', () => {
   it('changing size keeps positions', () => {
     const resized = variant({ size: { ...designs.size, min: 10, max: 20 } });
     expect(composition(resized)).toEqual(composition(base));
+  });
+
+  it('match-stroke fill keeps positions and rotations', () => {
+    const matched = variant({
+      fill: { basis: 'match-stroke', colors: ['#ffffff'] },
+      stroke: { basis: 'defined', color: '#ffffff' }
+    });
+    expect(composition(matched)).toEqual(composition(base));
+    expect(matched.items.every((item) => item.fill === '#ffffff' && item.stroke === '#ffffff')).toBe(true);
+  });
+
+  it('pixel fill keeps positions and rotations', () => {
+    const sampled = variant({
+      fill: { basis: 'pixel' },
+      image: { source: { type: 'data-uri', uri: quadrant2x2Uri }, fit: 'cover' }
+    });
+    expect(composition(sampled)).toEqual(composition(base));
   });
 });

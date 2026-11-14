@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { defineConfig } from '@playwright/test';
 
 const artDb = join(mkdtempSync(join(tmpdir(), 'pw-art-')), 'art.sqlite');
+const rollsDbPath = join(tmpdir(), 'canvas-sketch-vibe-playwright', 'art.sqlite');
 
 export default defineConfig({
   testDir: './e2e',
@@ -11,14 +12,22 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   reporter: 'list',
+  snapshotPathTemplate: '{snapshotDir}/{testFileDir}/{testFileName}-snapshots/{arg}-{platform}{ext}',
   use: {
     baseURL: 'http://localhost:5173',
     trace: 'on-first-retry'
   },
+  projects: [
+    { name: 'app', testIgnore: ['**/visual.spec.ts', '**/roll-threads.spec.ts', '**/lab.spec.ts'] },
+    { name: 'visual', testMatch: '**/visual.spec.ts', dependencies: ['app'] },
+    { name: 'threads', testMatch: '**/roll-threads.spec.ts', dependencies: ['visual'] },
+    { name: 'lab', testMatch: '**/lab.spec.ts', dependencies: ['threads'] }
+  ],
   webServer: [
     {
-      command: 'npm run dev',
+      command: 'node --import tsx e2e/seed-rolls.ts && npm run dev',
       url: 'http://localhost:5173',
+      env: { ...process.env, ART_DB_PATH: rollsDbPath },
       reuseExistingServer: !process.env.CI,
       timeout: 120_000
     },

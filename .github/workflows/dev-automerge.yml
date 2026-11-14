@@ -1,0 +1,54 @@
+name: Dev automerge
+
+# Opt-in squash merge into dev for PRs labeled `automerge`, after checks are green.
+# Runs the workflow from the default branch and never checks out PR code, so a PR
+# cannot edit the gate that decides its own merge. Native Allow auto-merge is a
+# repo setting this token cannot flip (and rulesets need GitHub Pro); see
+# docs/shipping.md. Production (dev -> main) is never merged here.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  pull_request_target:
+    types: [labeled]
+
+permissions: {}
+
+concurrency:
+  group: dev-automerge
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    name: squash-merge labeled PR
+    if: >-
+      (github.event_name == 'workflow_run'
+        && github.event.workflow_run.conclusion == 'success'
+        && github.event.workflow_run.event == 'pull_request'
+        && github.event.workflow_run.head_repository.full_name == github.repository)
+      || (github.event_name == 'pull_request_target'
+        && github.event.action == 'labeled'
+        && github.event.label.name == 'automerge')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      # pull_request_target checks out the base branch. Do not pass the PR head ref.
+      # The script waits on verify + build, branch flow, pr-guard, and GitGuardian
+      # only. Watching every check would wait on this job.
+      - uses: actions/checkout@v7
+      - name: Merge if eligible
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}
+        run: |
+          if [ -z "${PR_NUMBER}" ]; then
+            echo "::notice::no pull request attached; nothing to merge"
+            exit 0
+          fi
+          scripts/dev-automerge.sh

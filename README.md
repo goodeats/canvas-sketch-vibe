@@ -2,7 +2,7 @@
 
 This repo is a local React + TypeScript sketch manager for Three.js experiments.
 
-Sketches are stored as real JSON files in `sketches/`, and the UI lets you create, browse, duplicate, rename, edit, and delete them while previewing the result live. The original upstream `canvas-sketch` clone is still available in `reference/canvas-sketch/` for examples and documentation.
+Sketches are stored as real JSON files in `sketches/`, and the UI lets you create, browse, duplicate, rename, edit, and delete them while previewing the result live. Print/export inspiration from [mattdesl/canvas-sketch](https://github.com/mattdesl/canvas-sketch) is summarized in [`docs/reference-inspiration.md`](docs/reference-inspiration.md).
 
 ## Make art (headless recipe engine)
 
@@ -17,10 +17,11 @@ In Cursor, enable the **triangle** MCP server (configured in `.cursor/mcp.json`)
 
 ## Stack
 
-- `vite` for the frontend dev server and build
+- React Router v7 framework mode (`app/routes.ts`) hosted by Express
+- `vite` (via Express middleware in dev; `react-router build` in prod)
 - `react` and `typescript` for the UI
 - `three` for rendering
-- `express` for local file-backed sketch CRUD
+- `express` for sketch CRUD, `/mcp`, GitHub OAuth, and the UI request handler
 - `sketches/*.json` as the git-tracked source of truth
 
 ## Getting Started
@@ -30,41 +31,25 @@ npm install
 npm run dev
 ```
 
-`npm run dev` starts:
-
-- the React/Vite app
-- the local sketch API that reads and writes files under `sketches/`
+`npm run dev` starts Express on http://localhost:5173. It hosts Vite (HMR), the React Router app, and the sketch API that reads and writes files under `sketches/`.
 
 ## Project Layout
 
 ```text
 .
-├── index.html
+├── app
+│   ├── root.tsx
+│   └── routes.ts
 ├── package.json
+├── react-router.config.ts
 ├── sketches
-│   ├── bands-triangle-field.json
-│   ├── burst-triangle-field.json
-│   ├── scripted-starburst.json
-│   ├── triangle-field-v1.json
-│   └── triangle-field-v2.json
 ├── server
 │   ├── index.ts
-│   └── sketch-store.ts
+│   └── app.ts
 ├── shared
-│   └── sketch.ts
 ├── src
-│   ├── app.tsx
-│   ├── api
-│   │   └── sketch-api.ts
-│   ├── components
-│   │   ├── sketch-canvas.tsx
-│   │   └── sketch-editor.tsx
-│   ├── main.tsx
-│   ├── sketches
-│   │   └── renderers.ts
-│   └── styles.css
-└── reference
-    └── canvas-sketch
+│   ├── routes
+│   └── features
 ```
 
 ## UI CRUD
@@ -119,4 +104,3 @@ npm run typecheck
 - Built-in types now include `triangleField`, `layeredTriangleField`, `burstTriangleField`, and `bandsTriangleField`.
 - The editor supports both form mode and script mode.
 - Script mode can return merged params or explicit `triangles` arrays for custom layouts.
-- `reference/canvas-sketch/` keeps the upstream examples and docs nearby for inspiration.

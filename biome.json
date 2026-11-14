@@ -8,6 +8,7 @@
   "files": {
     "includes": [
       "src/**",
+      "app/**",
       "shared/**",
       "server/**",
       "packages/**",

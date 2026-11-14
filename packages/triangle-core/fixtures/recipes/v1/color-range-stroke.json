@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "name": "color-range-stroke",
+  "description": "Per-triangle stroke on an OKLCH range from cyan to gold (engine 1.7.0). t is one draw on seed:layerN:stroke, independent of fill.",
+  "canvas": { "width": 960, "height": 640, "background": "#0e0d12" },
+  "layers": [
+    {
+      "name": "strokes",
+      "designs": {
+        "layout": { "style": "grid", "rows": 5, "columns": 8 },
+        "size": { "min": 14, "max": 14, "format": "percent", "basis": "canvas-width" },
+        "palette": ["#1c1a24"],
+        "fill": { "basis": "defined", "color": "#1c1a24" },
+        "stroke": { "basis": "range", "from": "#4cc9f0", "to": "#ffd60a" },
+        "line": { "width": 8, "format": "pixel", "basis": "size" },
+        "rotate": { "basis": "defined", "value": 0 }
+      }
+    }
+  ]
+}

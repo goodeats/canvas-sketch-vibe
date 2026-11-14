@@ -1,6 +1,6 @@
 # Making art with recipes
 
-A **recipe** is JSON that describes a triangle piece: the canvas plus one layer of design rules with ranges. Every **roll** re-randomizes positions, sizes, colors, and rotations inside those ranges. A roll's **seed** reproduces it exactly (same engine version). Keep the rolls you like by saving and starring them.
+A **recipe** is JSON that describes a triangle piece: the canvas plus one to eight layers of design rules with ranges. Every **roll** re-randomizes positions, sizes, colors, and rotations inside those ranges. A roll's **seed** reproduces it exactly with the same pinned engine. Keep the rolls you like by saving and starring them.
 
 New here? Follow the walkthrough first: [Your first MVP image](guides/first-mvp-image/README.md). Plan and reasoning: [`plans/headless-recipe-engine.md`](plans/headless-recipe-engine.md).
 
@@ -17,12 +17,14 @@ Everything is stored in `data/art.sqlite` (git-ignored): recipes, revisions, and
 
 The repo ships `.cursor/mcp.json`, so the **triangle** server appears under Customize → MCP. Enable it, then ask in chat, for example:
 
-- "Show me the triangle presets, then roll green-field 4 times."
+- "Show me the triangle presets, then roll green-field 4 times." Those rolls are stored. Pass `save: false` on the `roll` tool for a throwaway preview.
 - "Make it pink on navy with fewer, bigger triangles. Roll 4."
 - "Save that recipe as `navy-pink` and save 6 rolls." → "Star the second and fifth."
 - "Show my starred rolls." / "Give me roll `<id>` at 3000px."
 
-Tools: `list_presets`, `validate_recipe`, `roll`, `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`. Previews come back as images in chat (512px by default). Saved rolls are stored at full canvas size.
+Tools: `list_presets`, `validate_recipe`, `roll`, `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`, `upgrade_recipe`, `upgrade_roll`. `roll` saves the revision and the rolls unless `save` is false. An inline recipe with no `name` is stored as `untitled-` plus a short hash of the parsed recipe, so the roll still shows up in the feed. `parentRollId` stores a child of that roll when save stays true. `upgrade_roll` keeps the source seed and sets `parentRollId` to the source. Previews come back as images in chat (512px by default). Saved rolls are stored at full canvas size and show up at [https://traingles.com/rolls](https://traingles.com/rolls) and [https://staging.traingles.com/rolls](https://staging.traingles.com/rolls). Resize uses the roll's pinned engine; omit width if that engine is not retained.
+
+Recipe JSON is portable (`schemaVersion`, canvas, layers) and does **not** include `engineVersion`. The pin is store metadata on the revision and each roll (`get_recipe` returns it next to the JSON). Rolling a stored **name** uses that revision's pin, including after this binary's engine has moved on. Exporting JSON and `save`/`save_recipe` on another machine pins **that** host's current engine — use `upgrade_recipe` / `upgrade` to copy a stored pin forward. A revision whose pin could not be inferred from history is `unresolved` (for example a non-`match-stroke` recipe that already has 1.1.0 rolls) and will not generate until you upgrade it. Pre-pinning rows with no 1.1.0-only features and no 1.1.0 rolls backfill to 1.0.0 because #70 is not deployed without this pin.
 
 Other MCP clients: run `npm run mcp` (stdio). It speaks MCP protocol `2026-07-28` and still serves clients on the older `initialize` handshake. Set `ART_DB_PATH` to choose the database file.
 
@@ -34,7 +36,7 @@ The Fly app exposes the same triangle server over Streamable HTTP (protocol `202
 {
   "mcpServers": {
     "triangle-hosted": {
-      "url": "https://canvas-sketch-vibe-staging.fly.dev/mcp",
+      "url": "https://staging.traingles.com/mcp",
       "headers": {
         "Authorization": "Bearer ${env:MCP_TOKEN}"
       }
@@ -59,7 +61,9 @@ npm run triangle -- save my-piece.json                    # new revision only if
 npm run triangle -- roll my-piece --save -n 6 -f none     # roll a stored recipe, keep the rolls
 npm run triangle -- rolls my-piece                        # list (JSON lines)
 npm run triangle -- star <rollId>
-npm run triangle -- export-roll <rollId> -w 4000 -o out   # print size, re-rendered from the seed
+npm run triangle -- export-roll <rollId> -w 4000 -o out   # print size; re-renders with the roll's pinned engine
+npm run triangle -- upgrade my-piece --to 1.1.0           # new revision at that engine; original unchanged
+npm run triangle -- upgrade-roll <rollId> --to 1.1.0      # new roll at that engine; original unchanged
 npm run triangle -- export my-piece -r 1                  # recipe JSON exactly as saved
 ```
 
@@ -91,14 +95,84 @@ npm run triangle -- export my-piece -r 1                  # recipe JSON exactly 
 | Field | Options | Notes |
 | ----- | ------- | ----- |
 | `canvas` | `width`, `height` (px), `background` (`#rrggbb`) | |
-| `layers` | exactly 1 in v1 | optional `name` |
-| `layout` | `{ style: "random", count }` or `{ style: "grid", rows, columns }` | grid spans edge to edge |
-| `size` | `min`, `max`; `format` `percent` (default) or `pixel`; `basis` `canvas-width` (default) or `canvas-height` | side length of the triangle; random between min and max |
+| `layers` | 1–8, each self-contained (no inheritance) | optional `name`; optional `opacity` (0–1, default 1); optional `blend` (`normal`, `multiply`, `screen`, default `normal`); optional `frame` (layout rectangle). Paint bottom to top. Streams are `seed:layerN:*` by **index**, so appending a layer never reshuffles earlier ones; reordering layers does. Engine 1.2.0 and later (new art, `validate`, save/upgrade onto those pins) cap the sum of triangles across layers at 200,000. Pinned 1.0.0 / 1.1.0 revisions still load, roll, and resize historically valid grids (up to 1000×1000). |
+| `frame` | `{ x, y, width, height, format }` | optional. Layout fills this rectangle instead of the canvas. `format` is `percent` (default, of canvas width/height) or `pixel`. Defaults: `x`/`y` 0, `width`/`height` 100. Negative and oversized values are allowed; a frame entirely off-canvas is valid and draws nothing visible. Only the outer canvas clips — there is no per-frame mask. Size and line percent bases still use the canvas. Engine 1.3.0. |
+| `layout` | `{ style: "random", count }`, `{ style: "grid", rows, columns }`, or `{ style: "tessellate", columns }` (2–1000) | grid outer points lie on the layer's layout-frame edges; random points fill the frame. Omitted `frame` is the full canvas. `tessellate` (engine 1.5.0) tiles the frame edge to edge with alternating up/down equilateral triangles: side `s = 2 × frame width / columns`, rows `ceil(frame height / (s·√3/2))`, `(columns + 1) × rows` items in row-major order (≤ 200,000 per layer, validated). Edge tiles overhang the frame and are clipped by the canvas only. It fixes side and rotation: `size` is ignored and `rotate` must be omitted or `{ basis: "defined", value: 0 }`. With stroke `none` it is gap-free; a stroke shrinks each tile (stroke-fit) and leaves grout. Positions use no random draws. Start from `tessellate-palette-random`, `tessellate-palette-loop`, or `tessellate-grout` |
+| `size` | `min`, `max`; `format` `percent` (default) or `pixel`; `basis` `canvas-width` (default) or `canvas-height` | side length of the triangle; random between min and max. Still required and validated under `tessellate`, but ignored there |
 | `palette` | list of `#rrggbb` | repeat a color to weight it |
-| `fill`, `stroke` | `basis`: `none`, `defined` (+`color`), `random`, `palette-selected` (first color), `palette-random`, `palette-loop`, `palette-loop-reverse` | `stroke` defaults to `none` |
-| `line` | `width`; `format` `pixel` (default) or `percent`; `basis` `size` (default), `canvas-width`, `canvas-height` | stroke width; triangles shrink so outlines fit |
+| `fill`, `stroke` | `basis`: `none`, `defined` (+`color`), `random`, `palette-selected` (first color), `palette-random`, `palette-loop`, `palette-loop-reverse`, `pixel`, `range` (+`from`, `to`); fill also `match-stroke` (+`colors`) | `stroke` defaults to `none`. `match-stroke` fills with the sampled outline when that hex is in `colors`, else `fill="none"` (no extra draw). A `range` stroke is copied onto the fill for every triangle (engine 2.0.0); engine 1.7.0 applied the `colors` list to those interpolated hexes and left the interiors empty. `pixel` samples the layer `image` at the triangle centre (nearest pixel, edge clamp; `contain` outside and alpha < 128 are none). `range` (engine 1.7.0) draws one `t` uniform on [0, 1) from `seed:layerN:fill` or `seed:layerN:stroke` only when that side uses it, and mixes `from`→`to` in OKLCH (short-way hue; chroma below `1e-4` uses the other endpoint's hue). Gamut: linear sRGB clip to [0, 1], nearest 8-bit lowercase hex. `t=0` is `from`, `t=1` is `to`, and equal endpoints stay that color. Engines 1.0.0–1.6.0 reject it. Start from `color-range`, `color-range-stroke`, or `color-range-lightness` |
+| `image` | `{ source: { type: "data-uri", uri }, fit }` | optional. Required when fill or stroke is `pixel`. `uri` is a PNG `data:image/png;base64,…` (≤ 512 KB base64, ≤ 1024×1024 px, non-interlaced). A single valid IHDR (spec bit depth and colour type) is checked before decode; inflate output is bounded. `fit` is `cover` (default), `contain`, or `fill`. Maps over the full canvas. |
+| `line` | `width` (a number, or `{ min, max }`); `format` `pixel` (default) or `percent`; `basis` `size` (default), `canvas-width`, `canvas-height` | stroke width; triangles shrink so outlines fit. `{ min, max }` (engine 1.6.0) samples each triangle uniformly on [min, max) from `seed:layerN:line` and does not move position, size, color, or rotation draws. `min` and `max` are finite, `min >= 0`, `max >= min`. `min === max` matches a fixed `width` of that number. Percent of `size` uses that triangle's sampled side. A fixed number draws nothing from the line stream. Engines 1.0.0–1.5.0 reject a range. Start from `stroke-width-range` (0.5%–2% of canvas width) |
 | `rotate` | `defined` (+`value`), `random` (`min`=0, `max`=360), `values-random` / `values-loop` / `values-loop-reverse` (+`values`) | degrees clockwise from pointing up, or `N`, `NE`, … `NW` |
 | `template` | `{ "shape": "triangle" }` (default) | |
+
+Two-layer example (fill field, then a stroke haze). Streams stay `seed:layer0:*` / `seed:layer1:*`, so editing the top layer never moves the base:
+
+```json
+{
+  "schemaVersion": 1,
+  "name": "layered-stroke",
+  "canvas": { "width": 1080, "height": 1080, "background": "#e85d4c" },
+  "layers": [
+    {
+      "name": "fill",
+      "designs": {
+        "layout": { "style": "random", "count": 420 },
+        "size": { "min": 3, "max": 9 },
+        "palette": ["#e85d4c", "#1b2a4a", "#f4a261", "#2a9d8f"],
+        "fill": { "basis": "palette-random" }
+      }
+    },
+    {
+      "name": "stroke",
+      "opacity": 0.6,
+      "blend": "normal",
+      "designs": {
+        "layout": { "style": "random", "count": 380 },
+        "size": { "min": 4, "max": 11 },
+        "palette": ["#ffffff", "#1b2a4a"],
+        "fill": { "basis": "none" },
+        "stroke": { "basis": "palette-random" },
+        "line": { "width": 8, "format": "percent", "basis": "size" }
+      }
+    }
+  ]
+}
+```
+
+Two oversized grids shifted apart (the top lattice is the same grid moved right 3% and down 2%; both bleed past the canvas and clip):
+
+```json
+{
+  "schemaVersion": 1,
+  "name": "offset-grids",
+  "canvas": { "width": 1440, "height": 3120, "background": "#101014" },
+  "layers": [
+    {
+      "name": "base",
+      "frame": { "x": -5, "y": -3, "width": 110, "height": 106 },
+      "designs": {
+        "layout": { "style": "grid", "rows": 26, "columns": 12 },
+        "size": { "min": 6, "max": 6 },
+        "palette": ["#f2c14e", "#f78154", "#4d9078"],
+        "fill": { "basis": "palette-loop" }
+      }
+    },
+    {
+      "name": "offset-outline",
+      "frame": { "x": -2, "y": -1, "width": 110, "height": 106 },
+      "designs": {
+        "layout": { "style": "grid", "rows": 26, "columns": 12 },
+        "size": { "min": 6, "max": 6 },
+        "palette": ["#ffffff"],
+        "fill": { "basis": "none" },
+        "stroke": { "basis": "defined", "color": "#ffffff" },
+        "line": { "width": 2, "format": "pixel" }
+      }
+    }
+  ]
+}
+```
 
 Unknown keys are rejected, so typos surface immediately (`validate_recipe` or `npm run triangle -- validate <file>` names the exact path).
 

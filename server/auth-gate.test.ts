@@ -9,6 +9,7 @@ import { afterEach, describe, it } from 'vitest';
 import { type App, createApp } from './app.js';
 import { readAuthConfig } from './auth/config.js';
 import { GITHUB_TOKEN_URL, GITHUB_USER_URL } from './auth/github.js';
+import { authPageHeaders } from './auth/pages.js';
 
 const envKeys = [
   'NODE_ENV',
@@ -16,6 +17,8 @@ const envKeys = [
   'GITHUB_CLIENT_SECRET',
   'ALLOWED_GITHUB_USER_ID',
   'SESSION_SECRET',
+  'APP_ORIGIN',
+  'FLY_APP_NAME',
   'COMMIT_SHA',
   'ART_DB_PATH'
 ] as const;
@@ -145,12 +148,6 @@ function cookieHeader(setCookie: string[]) {
   return setCookie.map((cookie) => cookie.split(';')[0]).join('; ');
 }
 
-function csrfFrom(html: string): string {
-  const match = /name="csrf" value="([^"]+)"/.exec(html);
-  assert.ok(match, 'login page should include a csrf field');
-  return match[1];
-}
-
 function githubAuthorizeUrl(refreshHeader: string | string[] | undefined, html: string, location?: string) {
   const refresh = Array.isArray(refreshHeader) ? refreshHeader[0] : refreshHeader;
   const fromRefresh = refresh ? /url=(.*)$/i.exec(refresh)?.[1] : undefined;
@@ -162,16 +159,16 @@ function githubAuthorizeUrl(refreshHeader: string | string[] | undefined, html: 
 
 async function startOAuth(base: string, next = '/') {
   const loginPage = await fetch(`${base}/login?next=${encodeURIComponent(next)}`);
-  const html = await loginPage.text();
-  const csrf = csrfFrom(html);
   const started = await fetch(`${base}/auth/github`, {
     method: 'POST',
     redirect: 'manual',
     headers: {
       cookie: sessionCookie(loginPage),
+      origin: new URL(base).origin,
+      'sec-fetch-site': 'same-origin',
       'content-type': 'application/x-www-form-urlencoded'
     },
-    body: new URLSearchParams({ csrf, next })
+    body: new URLSearchParams({ next })
   });
   const body = await started.text();
   const authorize = githubAuthorizeUrl(
@@ -180,7 +177,6 @@ async function startOAuth(base: string, next = '/') {
     started.headers.get('location') ?? undefined
   );
   return {
-    csrf,
     cookie: sessionCookie(started),
     state: authorize.searchParams.get('state') ?? '',
     authorize
@@ -265,7 +261,8 @@ describe('hosted GitHub OAuth gate', () => {
     const html = await loginPage.text();
     assert.match(html, /Sign in with GitHub/);
     assert.match(html, /name="next" value="\/sketches\/abc"/);
-    assert.match(html, /name="csrf"/);
+    assert.match(html, /name="website"/);
+    assert.doesNotMatch(html, /name="csrf"/);
   });
 
   it('signs in the allowlisted GitHub user, keeps the session, and signs out', async () => {
@@ -300,8 +297,12 @@ describe('hosted GitHub OAuth gate', () => {
     const logout = await fetch(`${base}/logout`, {
       method: 'POST',
       redirect: 'manual',
-      headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ csrf: started.csrf })
+      headers: {
+        cookie,
+        origin: new URL(base).origin,
+        'sec-fetch-site': 'same-origin',
+        'content-type': 'application/x-www-form-urlencoded'
+      }
     });
     assert.equal(logout.headers.get('location'), '/login');
     const after = await fetch(`${base}/api/sketches`, { headers: { cookie: sessionCookie(logout) } });
@@ -380,8 +381,12 @@ describe('hosted GitHub OAuth gate', () => {
     const logout = await fetch(`${base}/logout-everywhere`, {
       method: 'POST',
       redirect: 'manual',
-      headers: { cookie: cookieTwo, 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ csrf: second.csrf })
+      headers: {
+        cookie: cookieTwo,
+        origin: new URL(base).origin,
+        'sec-fetch-site': 'same-origin',
+        'content-type': 'application/x-www-form-urlencoded'
+      }
     });
     assert.equal(logout.headers.get('location'), '/login');
     assert.equal((await fetch(`${base}/api/sketches`, { headers: { cookie: cookieOne } })).status, 401);
@@ -397,41 +402,7 @@ describe('hosted GitHub OAuth gate', () => {
     }
   });
 
-  it('rejects logout without a CSRF token', async () => {
-    const base = await serve();
-    const started = await startOAuth(base);
-    const cookie = sessionCookie(await completeOAuth(base, started));
-    const logout = await fetch(`${base}/logout`, {
-      method: 'POST',
-      redirect: 'manual',
-      headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ csrf: 'nope' })
-    });
-    assert.equal(logout.status, 403);
-    assert.equal((await fetch(`${base}/api/sketches`, { headers: { cookie } })).status, 200);
-  });
-
-  it('allows Origin: null on POST /auth/github when the CSRF cookie matches', async () => {
-    const base = await serve();
-    const loginPage = await rawRequest(`${base}/login`);
-    const csrf = csrfFrom(loginPage.body);
-    const body = new URLSearchParams({ csrf, next: '/' }).toString();
-    const started = await rawRequest(`${base}/auth/github`, {
-      method: 'POST',
-      headers: {
-        cookie: cookieHeader(loginPage.setCookie),
-        origin: 'null',
-        'content-type': 'application/x-www-form-urlencoded',
-        'content-length': String(Buffer.byteLength(body))
-      },
-      body
-    });
-    assert.equal(started.status, 200);
-    const authorize = githubAuthorizeUrl(started.headers.refresh, started.body, started.location);
-    assert.equal(authorize.origin, 'https://github.com');
-  });
-
-  it('rejects a cross-origin POST /auth/github and logs origin_mismatch', async () => {
+  it('rejects a filled login honeypot and logs honeypot', async () => {
     const base = await serve();
     const warnings: string[] = [];
     const originalWarn = console.warn;
@@ -440,49 +411,32 @@ describe('hosted GitHub OAuth gate', () => {
     };
     try {
       const loginPage = await fetch(`${base}/login`);
-      const csrf = csrfFrom(await loginPage.text());
       const denied = await fetch(`${base}/auth/github`, {
         method: 'POST',
         redirect: 'manual',
         headers: {
           cookie: sessionCookie(loginPage),
-          origin: 'https://evil.example',
+          origin: new URL(base).origin,
           'content-type': 'application/x-www-form-urlencoded'
         },
-        body: new URLSearchParams({ csrf, next: '/' })
+        body: new URLSearchParams({ next: '/', website: 'https://spam.example' })
       });
       assert.equal(denied.status, 403);
       assert.match(await denied.text(), /Sign-in could not be verified\. Try again\./);
       const log = parseAuthLogs(warnings).find((line) => line.event === 'oauth_start_rejected');
-      assert.equal(log?.reason, 'origin_mismatch');
+      assert.equal(log?.reason, 'honeypot');
     } finally {
       console.warn = originalWarn;
     }
   });
 
-  it('rejects POST /auth/github without the session cookie and logs csrf_missing', async () => {
+  it('rejects a reused OAuth attempt (single-use)', async () => {
     const base = await serve();
-    const warnings: string[] = [];
-    const originalWarn = console.warn;
-    console.warn = (message?: unknown) => {
-      if (typeof message === 'string') warnings.push(message);
-    };
-    try {
-      const loginPage = await fetch(`${base}/login`);
-      const csrf = csrfFrom(await loginPage.text());
-      const denied = await fetch(`${base}/auth/github`, {
-        method: 'POST',
-        redirect: 'manual',
-        headers: { 'content-type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ csrf, next: '/' })
-      });
-      assert.equal(denied.status, 403);
-      assert.match(await denied.text(), /Sign-in could not be verified\. Try again\./);
-      const log = parseAuthLogs(warnings).find((line) => line.event === 'oauth_start_rejected');
-      assert.equal(log?.reason, 'csrf_missing');
-    } finally {
-      console.warn = originalWarn;
-    }
+    const started = await startOAuth(base);
+    const first = await completeOAuth(base, started);
+    assert.equal(first.status, 303);
+    const second = await completeOAuth(base, started);
+    assert.equal(second.status, 400);
   });
 
   it('forwards a GitHub callback that landed on GET /auth/github and logs the misdirect', async () => {
@@ -544,9 +498,10 @@ describe('hosted GitHub OAuth gate', () => {
       if (typeof message === 'string') warnings.push(message);
     };
     try {
-      const loginPage = await fetch(`${base}/login`);
+      const started = await startOAuth(base);
+      const signedIn = await completeOAuth(base, started);
       const response = await fetch(`${base}/auth/github/callback?code=test-code&state=abc`, {
-        headers: { cookie: sessionCookie(loginPage) }
+        headers: { cookie: sessionCookie(signedIn) }
       });
       assert.equal(response.status, 400);
       const log = parseAuthLogs(warnings).find((line) => line.event === 'oauth_callback_rejected');
@@ -595,27 +550,25 @@ describe('hosted GitHub OAuth gate', () => {
     }
   });
 
-  it('sets Secure cookies and https redirect_uri behind a production proxy', async () => {
-    const base = await serve({ NODE_ENV: 'production' });
-    const publicHost = 'staging.traingles.com';
+  it('sets Secure cookies and builds redirect_uri from APP_ORIGIN, not Host', async () => {
+    const appOrigin = 'https://staging.traingles.com';
+    const base = await serve({ NODE_ENV: 'production', APP_ORIGIN: appOrigin });
     const loginPage = await rawRequest(`${base}/login`, {
       headers: {
-        host: publicHost,
+        host: 'evil.example',
         'x-forwarded-proto': 'https',
-        'x-forwarded-host': publicHost
+        'x-forwarded-host': 'evil.example'
       }
     });
     assert.equal(loginPage.status, 200);
-    assert.match(loginPage.setCookie.join('; '), /Secure/i);
-    const csrf = csrfFrom(loginPage.body);
-    const body = new URLSearchParams({ csrf, next: '/' }).toString();
+    const body = new URLSearchParams({ next: '/' }).toString();
     const started = await rawRequest(`${base}/auth/github`, {
       method: 'POST',
       headers: {
-        host: publicHost,
-        origin: `https://${publicHost}`,
+        host: 'evil.example',
+        origin: appOrigin,
         'x-forwarded-proto': 'https',
-        'x-forwarded-host': publicHost,
+        'x-forwarded-host': 'evil.example',
         cookie: cookieHeader(loginPage.setCookie),
         'content-type': 'application/x-www-form-urlencoded',
         'content-length': String(Buffer.byteLength(body))
@@ -630,7 +583,8 @@ describe('hosted GitHub OAuth gate', () => {
     assert.match(setCookie, /path=\//i);
     assert.doesNotMatch(setCookie, /domain=/i);
     const authorize = githubAuthorizeUrl(started.headers.refresh, started.body, started.location);
-    assert.equal(authorize.searchParams.get('redirect_uri'), `https://${publicHost}/auth/github/callback`);
+    assert.equal(authorize.searchParams.get('redirect_uri'), `${appOrigin}/auth/github/callback`);
+    assert.doesNotMatch(authorize.searchParams.get('redirect_uri') ?? '', /evil\.example/);
   });
 
   it('uses the X-Forwarded-For client IP when trust proxy is on', async () => {
@@ -658,6 +612,20 @@ describe('hosted GitHub OAuth gate', () => {
     } finally {
       console.warn = originalWarn;
     }
+  });
+
+  it('lets PWA assets past the gate without a session and leaves /healthz alone', async () => {
+    const base = await serve();
+    for (const path of ['/sw.js', '/manifest.webmanifest', '/offline.html', '/icons/icon-192.png']) {
+      const response = await fetch(`${base}${path}`, { redirect: 'manual', headers: { accept: '*/*' } });
+      assert.notEqual(response.status, 303, path);
+      assert.equal(response.headers.get('location'), null, path);
+    }
+    const login = await fetch(`${base}/login`);
+    assert.equal(login.headers.get('content-security-policy'), authPageHeaders['Content-Security-Policy']);
+    const health = await fetch(`${base}/healthz`);
+    assert.equal(health.status, 200);
+    assert.deepEqual(await health.json(), { ok: true, commit: 'dev' });
   });
 
   it('stays open locally when GitHub auth is not configured', async () => {

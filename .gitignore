@@ -1,5 +1,7 @@
 node_modules
 dist
+build
+.react-router
 .DS_Store
 *.log
 .env
@@ -14,8 +16,9 @@ sketches/my/
 sketches/assets/*
 !sketches/assets/example-*/
 
-# Recipe engine output and local database (docs/tech-decisions.md T-13)
-rolls/
+# Recipe engine output and local database (docs/tech-decisions.md T-13).
+# Anchored so shared/rolls and src/features/rolls stay tracked.
+/rolls/
 data/
 
 .playwright-mcp

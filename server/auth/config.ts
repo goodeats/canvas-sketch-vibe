@@ -1,11 +1,12 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import type { Request } from 'express';
+import { canonicalAppOrigin } from './origins.js';
 
 export type AuthConfig = {
   clientId: string;
   clientSecret: string;
   allowedGitHubUserId: string;
   sessionSecret: string;
+  appOrigin: string;
 };
 
 const githubKeys = ['GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET', 'ALLOWED_GITHUB_USER_ID'] as const;
@@ -44,7 +45,8 @@ export function readAuthConfig(env: NodeJS.ProcessEnv, isProduction: boolean): A
     clientId: clientId as string,
     clientSecret: clientSecret as string,
     allowedGitHubUserId,
-    sessionSecret: sessionSecret ?? (isProduction ? '' : randomBytes(32).toString('hex'))
+    sessionSecret: sessionSecret ?? (isProduction ? '' : randomBytes(32).toString('hex')),
+    appOrigin: canonicalAppOrigin(env, isProduction)
   };
 }
 
@@ -61,23 +63,4 @@ export function safeNext(value: unknown): string {
   if (value.startsWith('//') || value.startsWith('/\\') || value.startsWith('/login')) return '/';
   if (value.startsWith('/auth') || value.startsWith('/logout')) return '/';
   return value;
-}
-
-export function requestOrigin(request: Request): string {
-  const host = request.get('host');
-  if (!host) throw new Error('missing Host');
-  return `${request.protocol}://${host}`;
-}
-
-export function sameOriginPost(request: Request): boolean {
-  const header = request.get('origin');
-  // Missing Origin, or the opaque origin `null`, still requires the CSRF token.
-  // `new URL('null')` throws, so the previous check rejected real browsers that send Origin: null.
-  if (!header || header === 'null') return true;
-  try {
-    const origin = new URL(header);
-    return origin.protocol === `${request.protocol}:` && origin.hostname === request.hostname;
-  } catch {
-    return false;
-  }
 }

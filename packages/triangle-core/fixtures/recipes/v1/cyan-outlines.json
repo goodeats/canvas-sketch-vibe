@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "name": "cyan-outlines",
+  "description": "8000 NW triangles with random white/cyan/pink/yellow outlines; fill only the cyan ones with that same cyan.",
+  "canvas": { "width": 1080, "height": 1080, "background": "#0b0b12" },
+  "layers": [
+    {
+      "name": "outlines",
+      "designs": {
+        "layout": { "style": "random", "count": 8000 },
+        "size": { "min": 1.2, "max": 3.5, "format": "percent", "basis": "canvas-width" },
+        "palette": ["#ffffff", "#00ffff", "#ff69b4", "#ffff00"],
+        "fill": { "basis": "match-stroke", "colors": ["#00ffff"] },
+        "stroke": { "basis": "palette-random" },
+        "line": { "width": 8, "format": "percent", "basis": "size" },
+        "rotate": { "basis": "defined", "value": "NW" }
+      }
+    }
+  ]
+}

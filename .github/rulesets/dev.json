@@ -20,7 +20,7 @@
         "require_code_owner_review": false,
         "require_last_push_approval": false,
         "required_review_thread_resolution": true,
-        "allowed_merge_methods": ["merge", "squash"]
+        "allowed_merge_methods": ["squash"]
       }
     },
     {
@@ -30,7 +30,9 @@
         "do_not_enforce_on_create": false,
         "required_status_checks": [
           { "context": "verify + build", "integration_id": 15368 },
-          { "context": "branch flow", "integration_id": 15368 }
+          { "context": "branch flow", "integration_id": 15368 },
+          { "context": "pr-guard", "integration_id": 15368 },
+          { "context": "GitGuardian Security Checks", "integration_id": 46505 }
         ]
       }
     }

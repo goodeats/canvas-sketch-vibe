@@ -1,0 +1,103 @@
+import { expect, type Page, test } from '@playwright/test';
+
+async function assertNoOverflow(page: Page) {
+  const overflow = await page.evaluate(() => ({
+    root: document.documentElement.scrollWidth,
+    body: document.body.scrollWidth,
+    width: window.innerWidth
+  }));
+  expect(overflow.root).toBeLessThanOrEqual(overflow.width);
+  expect(overflow.body).toBeLessThanOrEqual(overflow.width);
+}
+
+test.describe('responsive shell', () => {
+  test('signed-in pages do not overflow at 360 and 390', async ({ page }) => {
+    const listed = await page.request.get('/api/rolls');
+    const body = (await listed.json()) as { rolls: { id: string }[] };
+    const rollId = body.rolls[0]?.id;
+    if (!rollId) throw new Error('seeded roll was not listed');
+
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const url of ['/rolls', `/rolls/${rollId}`, '/lab']) {
+        await page.goto(url);
+        await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+        await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
+        await assertNoOverflow(page);
+      }
+    }
+  });
+
+  test('login does not overflow at 360 and 390', async ({ page }) => {
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('http://localhost:3101/login');
+      await expect(page.getByRole('button', { name: 'Sign in with GitHub' })).toBeVisible();
+      await assertNoOverflow(page);
+    }
+  });
+
+  for (const width of [360, 390, 768, 1024, 1440]) {
+    test(`panels toggle at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/rolls');
+      await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+      const left = page.locator('[data-panel-toggle="left"]');
+      const right = page.locator('[data-panel-toggle="right"]');
+
+      if (width < 1024) {
+        await left.click();
+        const navigation = page.getByRole('dialog', { name: 'Navigation' });
+        await expect(navigation).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(navigation).toBeHidden();
+        await expect(left).toBeFocused();
+
+        await right.click();
+        const details = page.getByRole('dialog', { name: 'Details' });
+        await expect(details).toBeVisible();
+        if (width < 768) await expect(page.locator('[data-presentation="drawer"]')).toBeVisible();
+        else await expect(page.locator('#app-details-sheet')).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(details).toBeHidden();
+        await expect(right).toBeFocused();
+        return;
+      }
+
+      const dockedLeft = page.locator('[data-panel="left"]');
+      const dockedRight = page.locator('[data-panel="right"]');
+      await expect(dockedLeft).toHaveAttribute('data-state', 'expanded');
+      await left.click();
+      await expect(dockedLeft).toHaveAttribute('data-state', 'collapsed');
+      await left.click();
+      await expect(dockedLeft).toHaveAttribute('data-state', 'expanded');
+      await expect(dockedRight).toHaveAttribute('data-state', 'collapsed');
+      await right.click();
+      await expect(dockedRight).toHaveAttribute('data-state', 'expanded');
+      await right.click();
+      await expect(dockedRight).toHaveAttribute('data-state', 'collapsed');
+    });
+  }
+
+  test('docked panel cookies are in the first HTML paint', async ({ page }) => {
+    const collapsed = await page.request.get('/rolls', {
+      headers: { cookie: 'sidebar_state=false; panel_right_state=true' }
+    });
+    const html = await collapsed.text();
+    expect(html).toContain('data-panel="left"');
+    expect(html).toContain('data-state="collapsed"');
+    expect(html).toContain('data-panel="right" data-state="expanded"');
+  });
+
+  test('keyboard shortcuts toggle the overlays', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto('/rolls');
+    await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+    await page.keyboard.press('Control+b');
+    await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeVisible();
+    await page.keyboard.press('Control+b');
+    await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeHidden();
+    await page.keyboard.press('Control+Period');
+    await expect(page.getByRole('dialog', { name: 'Details' })).toBeVisible();
+  });
+});

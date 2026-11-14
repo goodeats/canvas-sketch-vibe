@@ -1,5 +1,12 @@
-import { SketchWorkspace } from '@features/sketches/components/sketch-workspace';
+import { redirect } from 'react-router';
+
+/** Authenticated home is the rolls library until the canvas editor has its own landing page. */
+export function loader() {
+  return redirect('/rolls');
+}
 
 export function IndexRoute() {
-  return <SketchWorkspace mode="list" />;
+  return null;
 }
+
+export default IndexRoute;

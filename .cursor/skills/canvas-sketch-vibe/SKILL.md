@@ -19,7 +19,7 @@ Run at the start of a session (especially after weeks away):
 - [ ] Read docs/glossary.md (one-minute version; which app am I in?)
 - [ ] npm install (if deps may have changed)
 - [ ] npm run typecheck
-- [ ] npm run dev — confirm Vite + Express both start
+- [ ] npm run dev — confirm Express listens on http://localhost:5173
 - [ ] Open http://localhost:5173 — pick a sketch, toggle Focus/Board preview
 - [ ] Skim git status and recent commits for drift
 - [ ] Read .cursor/skills/ — update skills if architecture changed
@@ -38,12 +38,11 @@ If anything fails, fix boot/type errors before feature work.
 | Sketches | `src/features/sketches/` | API, draft hooks, `SketchWorkspace` (mode: list/new/edit) |
 | Generation | `src/features/generation/` | `PromptWorkspace`, HF proxy client (`/prompts`) |
 | Templates | `src/features/templates/` | `TemplateWorkspace`, draw-step preview |
-| Routes | `src/routes/` + `src/app/app-routes.tsx` | Epic-ish route modules, `createBrowserRouter`, root + splat error boundaries |
+| Routes | `app/routes.ts` + `src/routes/` | Explicit React Router v7 config (`route`/`layout`/`index`/`prefix`); pathless `_app`/`_auth`; loaders/actions; Express hosts the handler |
 | Editor | `src/features/editor/` | Form + script inspector |
 | Preview | `src/features/preview/` | Three.js scene, script eval, Focus/Board views |
 | UI shell | `src/registry/radix-nova/blocks/sketch-workspace/` | Workspace layout blocks |
 | Primitives | `src/components/ui/` | shadcn/radix-nova components |
-| Reference | `reference/canvas-sketch/` | Upstream examples/docs (inspiration only) |
 
 Deep dive: [architecture.md](architecture.md). API details: [api.md](api.md).
 
@@ -52,21 +51,21 @@ Deep dive: [architecture.md](architecture.md). API details: [api.md](api.md).
 1. User edits draft in inspector → `SketchDocument` in React state.
 2. Preview calls `resolveSketch()` → merges script results when `editorMode === 'script'`.
 3. `mountSketch()` in `triangle-scene.ts` builds Three.js meshes from params or explicit `triangles[]` (`src/features/preview/runtime/triangle-scene.ts`).
-4. Save → `PUT /api/sketches/:id` → `sketchStore` writes `sketches/{id}.json`.
+4. Save → route `action` (`intent=save`) → `sketchService.updateSketch` → `sketches/{id}.json`. `/api/sketches` remains for uploads until PAT-108.
 
 ## File naming
 
 - **Filenames** under `src/`, `shared/`, and `server/` are **kebab-case** (`triangle-scene.ts`, `sketch-editor.tsx`).
 - **Exports** stay PascalCase / camelCase (`SketchEditor`, `useSketchDraft`).
 - Enforced for agents via `.cursor/rules/file-naming.mdc` (`alwaysApply`).
-- Do not rename JSON keys, sketch field names, or `reference/` trees to match.
+- Do not rename JSON keys or sketch field names to match.
 
 ## shadcn / UI conventions
 
 - Style: **radix-nova** (`components.json`). Add primitives via shadcn CLI, not hand-rolled copies.
 - Import paths: `@/components/ui/*`, `@/lib/utils`, `@/hooks/*`.
 - Workspace-specific UI lives in `src/registry/radix-nova/blocks/sketch-workspace/components/`.
-- Sketch composition: route modules (`src/routes/new.tsx`, etc.) pass mode into `SketchWorkspace`; keep business logic in `src/features/`.
+- Sketch composition: route modules (`src/routes/new.tsx`, etc.) load sketches in a `loader`, save via `action`s, and pass mode + loader data into `SketchWorkspace`; keep business logic in `src/features/`.
 - Prefer existing primitives (`Button`, `Dialog`, `Card`, `RadioGroup`, `Sidebar`) before new patterns.
 - After adding a UI primitive: run `npm run typecheck`, verify in dev, update `docs/user-guide.md` if user-facing.
 
@@ -91,7 +90,7 @@ Roadmap: `docs/plans/image-sampling-roadmap.md` (Phases 0–7 complete). Upload 
 
 ## Direction: headless recipe engine (spike)
 
-Planned rethink: pure JSON recipe → scene engine, SQLite storage, MCP + CLI, thin UI, built **alongside** the current app. Decisions, lessons from `reference/epic-pppaaattt.xyz`, inspiration images, and the first-slice checklist live in [`docs/plans/headless-recipe-engine.md`](../../../docs/plans/headless-recipe-engine.md). Read it before working on recipes, versioning, storage, MCP, or headless rendering, and append to its decision log when direction changes. Task routing, subagent use, and the done gate live in root `AGENTS.md`. Version bumps follow the `versioning` skill.
+Planned rethink: pure JSON recipe → scene engine, SQLite storage, MCP + CLI, thin UI, built **alongside** the current app. Decisions, lessons from [goodeats/epic-pppaaattt](https://github.com/goodeats/epic-pppaaattt), inspiration images, and the first-slice checklist live in [`docs/plans/headless-recipe-engine.md`](../../../docs/plans/headless-recipe-engine.md). Remaining upstream notes: [`docs/reference-inspiration.md`](../../../docs/reference-inspiration.md). Read the plan before working on recipes, versioning, storage, MCP, or headless rendering, and append to its decision log when direction changes. Task routing, subagent use, and the done gate live in root `AGENTS.md`. Version bumps follow the `versioning` skill.
 
 ## Meta-maintenance duty
 
@@ -102,11 +101,13 @@ When making non-trivial changes, ask: **what else should move with this?**
 | New sketch type | `shared/sketch/constants.ts`, schemas, defaults, renderer, sample JSON, user-guide |
 | API route/shape | `server/routes/`, Zod schemas, client in `src/features/*/api/`, [api.md](api.md) |
 | New page / external API | `.cursor/skills/add-route-page-api/SKILL.md` |
+| New signed-in page, phone shell, panels | `.cursor/skills/responsive-route/SKILL.md` |
 | Post-merge branch cleanup | `.cursor/skills/post-merge-cleanup/SKILL.md` |
 | Preview behavior | `docs/user-guide.md`, e2e in `e2e/` if stable |
 | Image upload / assets / compression | `.cursor/skills/image-upload/SKILL.md` |
 | Inspector / design controls from pppaaattt | `.cursor/skills/port-pppaaattt-design-controls/SKILL.md` |
 | Architecture shift | [architecture.md](architecture.md), README stack section |
+| Hosted Sentry / exception capture | [`docs/ops-sentry.md`](../../../docs/ops-sentry.md) |
 | Repeated agent mistakes | Relevant `.cursor/skills/*/SKILL.md` |
 
 Propose doc/skill updates in the same PR or session — do not leave silent drift.
@@ -114,7 +115,7 @@ Propose doc/skill updates in the same PR or session — do not leave silent drif
 ## Commands
 
 ```bash
-npm run dev          # client + server
+npm run dev          # Express + Vite middleware + React Router (http://localhost:5173)
 npm run verify       # required before calling work done (structure + typecheck + unit)
 npm run typecheck
 npm run test:e2e     # Playwright

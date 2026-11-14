@@ -4,7 +4,7 @@ Read this first after time away. The top section is the whole system in a minute
 
 ## The one-minute version
 
-You write a **recipe**: a JSON file that describes a piece without placing a single triangle ("700 triangles, 4–11% of the width, navy and pink, pointing up or down"). You **roll** it: the engine picks a random **seed**, makes every random choice from that seed, and gives you a **scene** (the exact list of triangles), drawn as SVG or PNG. Roll again and you get a new arrangement with the same feel. Keep the good ones: **save** the recipe (each change becomes a new **revision**), save the rolls, **star** your favorite, and **export** it at any size. The same recipe and seed always rebuild the same piece, so a starred roll can be re-rendered at print size later.
+You write a **recipe**: a JSON file that describes a piece without placing a single triangle ("700 triangles, 4–11% of the width, navy and pink, pointing up or down"). You **roll** it: the engine picks a random **seed**, makes every random choice from that seed, and gives you a **scene** (the exact list of triangles), drawn as SVG or PNG. Roll again and you get a new arrangement with the same feel. Keep the good ones: **save** the recipe (each change becomes a new **revision**), save the rolls, **star** your favorite, and **export** it at any size. The same recipe, seed, and pinned engine always rebuild the same piece, so a starred roll can be re-rendered at print size later.
 
 ```text
 recipe JSON ──roll (seed)──▶ scene ──render──▶ SVG / PNG
@@ -34,22 +34,24 @@ The engine was built alongside the editor as a spike. The editor still works but
 | ---- | ----- | ------- |
 | **recipe** | JSON describing a piece by rules and ranges, not by positions. The thing you edit. | `recipeV1` in `src/recipe/schema-v1.ts`; `parseRecipe()` |
 | **canvas** | Recipe's `width`, `height` (pixels), and `background` color. | `recipe.canvas` |
-| **layer** | One set of designs drawn over the canvas. v1 allows exactly one; `layers` is already an array for later. | `recipe.layers[]` |
-| **design** | One aspect of how a layer's triangles are drawn. A layer has eight: `template`, `layout`, `size`, `palette`, `fill`, `stroke`, `line`, `rotate`. | `layer.designs` |
+| **layer** | One set of designs drawn over the canvas. v1 allows 1–8 independent layers (no inheritance). Layers paint bottom to top. Optional `opacity` (0–1, default 1), `blend` (`normal`, `multiply`, `screen`, default `normal`), and `frame` (layout rectangle). Streams are keyed by layer index (`seed:layerN:*`); reordering layers changes those streams. Engine 1.2.0+ caps the sum of triangles across layers at 200,000; older pins keep historically valid grids. | `recipe.layers[]` |
+| **design** | One aspect of how a layer's triangles are drawn. A layer has eight: `template`, `layout`, `size`, `palette`, `fill`, `stroke`, `line`, `rotate`, plus optional `image` for the `pixel` color basis. | `layer.designs` |
 | **basis** | Which rule a design uses, e.g. fill `palette-random` vs `defined`. Names come from the original project. | `basis` field |
 | `template` | The shape. Only `triangle` (equilateral) today. | `designs.template.shape` |
-| `layout` | Where triangles go: `random` (a `count` scattered) or `grid` (`rows` × `columns`). | `designs.layout.style` |
+| `layout` | Where triangles go: `random` (a `count` scattered), `grid` (`rows` × `columns`), or `tessellate` (an edge-to-edge lattice of alternating up/down triangles, `columns` across; fixes side and rotation, so `size` is ignored and `rotate` must stay `defined` 0; engine 1.5.0+), inside the layer's **layout frame**. | `designs.layout.style` |
+| **layout frame** / `frame` | Optional per-layer rectangle the layout fills, in `percent` of the canvas (default) or `pixel`. Fields: `x`, `y`, `width`, `height`, `format`. Omitted `frame` fills the canvas at (0, 0). Negative and oversized frames are allowed; only the outer canvas clips. Size and line percent bases still use the canvas, not the frame. | `layers[].frame` |
 | `size` | Side length range `min`–`max`, in `percent` of `canvas-width`/`canvas-height`, or `pixel`. | `designs.size` |
 | `palette` | The list of colors that `palette-*` bases pick from. Repeat a color to weight it. | `designs.palette` |
-| `fill`, `stroke` | Color inside and outline color. Bases: `none`, `defined`, `random`, `palette-selected` (first color), `palette-random`, `palette-loop`, `palette-loop-reverse`. | `designs.fill`, `designs.stroke` |
-| `line` | Outline width, in `pixel` or `percent` of `size`/`canvas-width`/`canvas-height`. | `designs.line` |
+| `fill`, `stroke` | Color inside and outline color. Bases: `none`, `defined`, `random`, `palette-selected` (first color), `palette-random`, `palette-loop`, `palette-loop-reverse`, `pixel` (sample the layer image at the triangle centre), `range` (`from` and `to` are `#rrggbb`; each triangle samples `t` on the OKLCH segment, short-way hue, engine 1.7.0+). Fill-only: `match-stroke` (copies the sampled stroke and draws no fill `t`. Discrete strokes fill only when that hex is in `colors`, else none. A `range` stroke is copied for every triangle on engine 2.0.0+; engine 1.7.0 left those interiors empty). | `designs.fill`, `designs.stroke` |
+| `line` | Outline width. `width` is a fixed number, or `{ min, max }` sampled per triangle on `seed:layerN:line` (engine 1.6.0+; uniform on [min, max), same interval as `size`). `format` is `pixel` or `percent` of `size` (that triangle's sampled side), `canvas-width`, or `canvas-height`. A fixed number draws nothing from the line stream. `{ min, max }` with `min === max` matches that fixed number. Older pins accept only a number. | `designs.line` |
 | `rotate` | Angle, in degrees clockwise from pointing up, or a compass point (`N`, `NE`, `E`, `SE`, `S`, `SW`, `W`, `NW`). Bases: `defined`, `random` (`min`–`max`), `values-random`, `values-loop`, `values-loop-reverse`. | `designs.rotate` |
+| `image` | Optional embedded PNG for the `pixel` basis. `source.type` is `data-uri`; `uri` is `data:image/png;base64,…`. `fit` is `cover` (default), `contain`, or `fill`. PNG only, non-interlaced, ≤ 512 KB base64, ≤ 1024×1024 px (one valid IHDR before decode; inflate is bounded). Missing or undecodable image is a hard error. | `designs.image` |
 | **seed** | A string that fixes every random choice in a roll. Random by default; saved so a roll can be rebuilt. | `generate(recipe, seed)` |
-| **stream** | One seeded random sequence per layer and design (`seed:layer0:fill`), so changing fill randomness never moves positions. | `createStream()` in `src/random.ts` |
-| **roll** | One run of a recipe with one seed, and its image. Saved rolls keep the seed, engine version, and full-size PNG. | `roll` command/tool; `rolls` table |
-| **scene** | The engine's output: canvas plus a list of **items**, one per triangle, with exact `x`, `y`, `size`, `rotation`, `fill`, `stroke`, `lineWidth`. | `Scene`, `SceneItem` in `src/scene.ts` |
-| **render** | Draw a scene as SVG (`renderSvg`) or PNG (`renderPng`, via resvg). Rendering never makes random choices. | `src/render/` |
-| **generate** | The pure function `recipe + seed → scene`. "Roll" is the user-facing word for generate + render. | `src/generate.ts` |
+| **stream** | One seeded random sequence per layer and design (`seed:layer0:fill`), so changing fill randomness never moves positions. Frozen per engine. | `createStream()` in `src/engines/rng-v{x}-{y}-{z}.ts` |
+| **roll** | One run of a recipe with one seed, and its image. Saved rolls keep the seed, pinned engine version, and full-size PNG. The MCP `roll` tool stores each roll unless `save` is false. An inline recipe with no name is stored as `untitled-` plus a short hash of the parsed recipe. Optional `parentRollId` stores the roll as a child of another roll. The hosted feed lists every stored roll, roots and children. | `roll` command/tool; `rolls` table; `/rolls` |
+| **scene** | The engine's output: canvas plus a list of **items**, one per triangle, with exact `x`, `y`, `size`, `rotation`, `fill`, `stroke`, `lineWidth`. Multi-layer or non-default `opacity`/`blend` also stamps `layers: [{ index, name?, opacity, blend }]`. | `Scene`, `SceneItem` in `src/scene.ts` |
+| **render** | Draw a scene as SVG (`renderSvg`, frozen per `scene.engineVersion`) or PNG (`renderPng`, via resvg). SVG is part of historical identity; PNG bytes follow this lockfile's rasterizer. Rendering never makes random choices. | `src/engines/svg-v*.ts`; `src/render/render-png.ts` |
+| **generate** | The pure function `recipe + seed + engineVersion → scene`. Default engine is this build; a stored pin selects a retained implementation. "Roll" is the user-facing word for generate + render. | `src/generate.ts`; `src/engines/` |
 | **preset** | A ready-made recipe to start from (`green-field`, `grid-minimal`). | `listPresets()`; `fixtures/recipes/v1/` |
 
 ## Keeping art
@@ -58,9 +60,14 @@ The engine was built alongside the editor as a spike. The editor still works but
 | ---- | ----- | ------- |
 | **store** | The SQLite file holding recipes, revisions, rolls, and hosted-web `users` / `connections` / `sessions`. Default `data/art.sqlite`; override with `--db` or `ART_DB_PATH`. Copy it to move everything; `npm run backup` snapshots it. | `openStore()`, `RecipeStore`, `AuthStore` |
 | **save** | Store a recipe under its `name`. Saving changed JSON adds a revision; saving identical JSON does nothing. | `saveRecipe()`; `save` / `save_recipe` |
-| **revision** | One saved state of a recipe, numbered 1, 2, 3… History is a straight line: no branches. Never edited after saving. | `recipe_revisions` |
+| **revision** | One saved state of a recipe, numbered 1, 2, 3… History is a straight line: no branches. Never edited after saving. Each revision is pinned to an exact engine SemVer. | `recipe_revisions` |
 | **starred** | A roll you marked as a keeper. Your "grid" is the starred rolls. | `rolls.starred`; `star` / `star_roll` |
-| **export** | Write a stored recipe as JSON (`export`) or a roll as PNG at any width (`export-roll`, `get_roll_image`). | CLI / MCP |
+| **export** | Write a stored recipe as JSON (`export`) or a roll as PNG at any width (`export-roll`, `get_roll_image`). Resize uses the roll's pinned engine. | CLI / MCP |
+| **pinned engine** | Exact engine SemVer stored on a revision and on each roll. Not present in portable recipe JSON. Re-render dispatches to that retained implementation; a missing version errors. | `engine_version`; `generate(recipe, seed, engineVersion)` |
+| **thread** | The tree of rolls linked by `parentRollId`. A root has no parent. Re-roll adds a child with a new seed. Recipe history stays a straight line of revisions. | `rolls.parent_roll_id`; `GET /api/rolls/:rollId/thread` |
+| **child roll** | A roll whose parent is another roll. Same recipe unless a later edit appends a revision. Re-roll on the site, or MCP `roll` with `parentRollId` and save left on. | `parent_roll_id` |
+| **unresolved pin** | Backfill sentinel when a pre-pinning revision cannot be pinned: 1.1.0 rolls on a non-`match-stroke` recipe, mixed or unavailable roll engines, or `match-stroke` with non-1.1.0 rolls. Generate/roll errors until an explicit upgrade. | `unresolved`; `UnresolvedEnginePinError` |
+| **upgrade** | Opt-in copy of a revision or roll onto a new pin. Originals stay unchanged. An upgraded roll is a child of the source and keeps the source seed. | `upgrade`, `upgrade-roll`; `upgrade_recipe`, `upgrade_roll` |
 
 ## Versions: six different things
 
@@ -69,7 +76,7 @@ Never say just "version". Full rules: `versioning` skill.
 | Term | Tracks | Changes when |
 | ---- | ------ | ------------ |
 | `schemaVersion` | Recipe shape. Inside every recipe (currently `1`). | A recipe field is renamed, removed, or changes meaning. Old recipes are migrated on read, never rewritten. |
-| `engineVersion` | What a recipe + seed produces (semver, currently `1.0.0`). Saved on every roll. | Major: the same seed now draws something different. |
+| `engineVersion` | What a recipe + seed produces (semver, currently `2.0.0`). Pinned on every revision and roll. | Major: the same seed now draws something different. Existing pins never change. |
 | `sceneVersion` | Scene shape (currently `1`). | A scene field is renamed or changes unit. |
 | DB migration | SQLite tables. | A table, column, or index changes (Drizzle, `packages/triangle-core/migrations/`). |
 | tool contract | CLI / MCP inputs and outputs. | A command or tool's arguments or results change shape. |
@@ -79,8 +86,10 @@ Never say just "version". Full rules: `versioning` skill.
 
 | Term | Means |
 | ---- | ----- |
-| **CLI** | `npm run triangle -- <command>`. Commands: `validate`, `save`, `roll`, `recipes`, `rolls`, `star`, `unstar`, `export`, `export-roll`. Source: `packages/triangle-core/src/cli.ts`. |
-| **MCP server** | `triangle`, configured in `.cursor/mcp.json` (stdio) or `POST /mcp` on the hosted app (Streamable HTTP, `Authorization: Bearer`). Tools: `list_presets`, `validate_recipe`, `roll`, `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`. Source: `packages/triangle-mcp/src/create-server.ts`. |
+| **CLI** | `npm run triangle -- <command>`. Commands: `validate`, `save`, `roll`, `recipes`, `rolls`, `star`, `unstar`, `export`, `export-roll`, `upgrade`, `upgrade-roll`. Source: `packages/triangle-core/src/cli.ts`. |
+| **MCP server** | `triangle`, configured in `.cursor/mcp.json` (stdio) or `POST /mcp` on the hosted app (Streamable HTTP, `Authorization: Bearer`). Tools: `list_presets`, `validate_recipe`, `roll`, `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`, `upgrade_recipe`, `upgrade_roll`. `roll` saves unless `save` is false. An unnamed inline recipe is stored as `untitled-<hash>`. `parentRollId` stores a child roll when save is true. Source: `packages/triangle-mcp/src/create-server.ts`. |
+| **rolls feed** | Hosted library of every stored roll, newest first, at `/rolls`, with `/rolls/:rollId` for one roll and its thread. Filters are query params. | `src/routes/rolls._index.tsx` |
+| **Lab** | The signed-in canvas at `/lab`. Grouped recipe controls, a live SVG preview, Save as roll, and Re-roll. Opening a roll does not change it until one of those writes. | `src/routes/lab.tsx` |
 | **session** (hosted web) | A row in `sessions` plus an httpOnly cookie. Not an MCP session. Created after GitHub OAuth as the allowlisted user. `AuthStore`. |
 | **connection** | A GitHub identity (`provider_name` + `provider_id`) linked to a `users` row. Epic Stack's word. |
 | **guide** | A walkthrough in `docs/guides/<name>/` whose images are real rolls from a manifest (`guide.json`). Re-render with `npm run guide:render`. |
@@ -90,6 +99,7 @@ Never say just "version". Full rules: `versioning` skill.
 | Term | Means |
 | ---- | ----- |
 | **verify** | `npm run verify`: structure check, lint, typecheck, and all test suites. Required before work is done. |
+| **SENTRY_DSN** | Fly secret. Hosted Sentry project DSN. Unset locally and in CI so the SDK no-ops. Ops: [`ops-sentry.md`](ops-sentry.md). |
 | **fixture** | A recipe kept forever per `schemaVersion` (`fixtures/recipes/v{n}/`) to prove old recipes still load. Never edited or deleted. |
 | **golden** | A committed SVG of a fixture rolled with seed `golden` (`test/__goldens__/`). A changed golden is a bug or an engine major bump. |
 
@@ -98,12 +108,15 @@ Never say just "version". Full rules: `versioning` skill.
 | Say | Not | Why |
 | --- | --- | --- |
 | recipe | sketch, artwork, draft, config | "Sketch" is the legacy editor's document. |
-| revision | version, branch, draft | "Version" already means six things; history has no branches. |
+| Lab | editor, tweak mode | The legacy editor is the Three.js sketch page. Lab is the recipe canvas. |
+| revision | version, branch, draft | "Version" already means six things; recipe history has no branches. A roll thread is a separate tree. |
+| child roll, thread | branch, reply | Recipe revisions stay linear. A new roll under another roll is a child in a thread. |
 | roll | variation, render, generation, output | A roll is recipe + seed. Rendering is only the drawing step. |
 | seed | random state, id | |
 | design | attribute, property, setting | Original project's word, and the recipe key. |
 | basis | mode, type, strategy | The recipe key. |
 | starred | favorite, pinned, liked | Matches the column and command. |
+| pinned engine | certified pair, compatible engine | Resize runs the exact retained implementation; there is no certified-pair substitution. |
 | `values-random` (engine) | `visible-random` | The original project and legacy editor say `visible-*`. Recipes use `values-*`. |
 
 ## How names are spelled
@@ -128,7 +141,7 @@ Only needed when working in `src/`, `shared/`, or `server/`. Details: `canvas-sk
 | **sketch type** | A built-in generator, e.g. `triangleField`, `imageTriangleMosaic` (`shared/sketch/constants.ts`). |
 | `editorMode` | `form` (inspector fields), `script` (custom code), or `json` (raw document). |
 | Focus / Board | The two preview views: one sketch large, or every saved sketch on a pan/zoom board. |
-| `sourceImages` | Images attached to a layer; the `pixel` basis samples colors from them. Not in the engine yet. |
+| `sourceImages` | Images attached to a layer in the legacy editor. The engine's equivalent is `designs.image` (embedded PNG data URI). |
 | `/new` default | `sketches/examples/default-new-sketch.json`, kept in sync with `npm run sync:default-new-sketch`. |
 
 ## Back in after a break

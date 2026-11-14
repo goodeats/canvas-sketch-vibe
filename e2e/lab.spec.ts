@@ -1,0 +1,199 @@
+import { expect, type APIRequestContext, type Page, test } from '@playwright/test';
+import Database from 'better-sqlite3';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const dbPath = join(tmpdir(), 'canvas-sketch-vibe-playwright', 'art.sqlite');
+const created: string[] = [];
+
+test.describe.configure({ mode: 'serial' });
+
+type ListedRoll = { id: string; seed: string; parentRollId: string | null; recipe: string };
+
+async function listRolls(request: APIRequestContext): Promise<ListedRoll[]> {
+  const response = await request.get('/api/rolls?limit=60');
+  const body = (await response.json()) as { rolls: ListedRoll[] };
+  return body.rolls;
+}
+
+function idsOf(rolls: ListedRoll[]): string[] {
+  return rolls.map((roll) => roll.id).sort();
+}
+
+function shown(page: Page) {
+  return page.locator('#app-details-docked:visible, #app-details-drawer:visible, #app-details-sheet:visible');
+}
+
+function seedField(page: Page) {
+  return shown(page).getByRole('textbox', { name: 'Seed', exact: true });
+}
+
+async function openControls(page: Page) {
+  const save = shown(page).getByRole('button', { name: 'Save as roll' });
+  if (await save.isVisible()) return;
+  const open = page.getByRole('button', { name: 'Open details' });
+  if (await open.isVisible()) {
+    await open.click();
+  } else {
+    await page.getByRole('button', { name: 'Expand details' }).click();
+  }
+  await expect(shown(page).getByRole('button', { name: 'Save as roll' })).toBeVisible();
+}
+
+async function assertNoOverflow(page: Page) {
+  const overflow = await page.evaluate(() => ({
+    root: document.documentElement.scrollWidth,
+    body: document.body.scrollWidth,
+    width: window.innerWidth
+  }));
+  expect(overflow.root).toBeLessThanOrEqual(overflow.width);
+  expect(overflow.body).toBeLessThanOrEqual(overflow.width);
+}
+
+test.afterAll(() => {
+  if (created.length === 0) return;
+  const sqlite = new Database(dbPath);
+  const remove = sqlite.prepare('DELETE FROM rolls WHERE id = ?');
+  for (const id of [...created].reverse()) remove.run(id);
+  sqlite
+    .prepare(
+      `DELETE FROM recipe_revisions
+       WHERE revision > 1
+         AND recipe_id = (SELECT id FROM recipes WHERE name = 'field-notes')
+         AND id NOT IN (SELECT revision_id FROM rolls)`
+    )
+    .run();
+  sqlite.close();
+});
+
+test('opening a roll loads its recipe and seed without saving', async ({ page, request }) => {
+  const before = await listRolls(request);
+  const roll = before.find((item) => item.seed === 'alpha-seed');
+  if (!roll) throw new Error('seeded roll was not listed');
+  await page.goto(`/lab?rollId=${roll.id}`);
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  await expect(seedField(page)).toHaveValue('alpha-seed');
+  await expect(shown(page).getByLabel('Name', { exact: true })).toHaveValue('field-notes');
+  const after = await listRolls(request);
+  expect(idsOf(after)).toEqual(idsOf(before));
+  expect(after.find((item) => item.id === roll.id)?.parentRollId).toBeNull();
+});
+
+test('a stored recipe opens with a fresh seed and does not save', async ({ page, request }) => {
+  const before = await listRolls(request);
+  await page.goto('/lab?recipe=field-notes');
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  await expect(shown(page).getByLabel('Name', { exact: true })).toHaveValue('field-notes');
+  const seed = await seedField(page).inputValue();
+  expect(seed).not.toBe('alpha-seed');
+  expect(seed.length).toBeGreaterThan(0);
+  expect(idsOf(await listRolls(request))).toEqual(idsOf(before));
+});
+
+test('a preset opens from the picker without reading the filesystem in the browser', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/lab');
+  await page.getByRole('link', { name: 'Preset grid-minimal' }).click();
+  await expect(page).toHaveURL(/preset=grid-minimal/);
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await expect(shown(page).getByLabel('Name', { exact: true })).toHaveValue('grid-minimal');
+});
+
+test('dice changes the seed and does not save', async ({ page, request }) => {
+  const before = await listRolls(request);
+  const roll = before.find((item) => item.seed === 'alpha-seed');
+  if (!roll) throw new Error('seeded roll was not listed');
+  await page.goto(`/lab?rollId=${roll.id}`);
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  await shown(page).getByRole('button', { name: 'New seed' }).click();
+  await expect(seedField(page)).not.toHaveValue('alpha-seed');
+  await expect(page).toHaveURL(new RegExp(`rollId=${roll.id}`));
+  expect(idsOf(await listRolls(request))).toEqual(idsOf(before));
+  expect((await listRolls(request)).find((item) => item.id === roll.id)?.seed).toBe('alpha-seed');
+});
+
+test('save stores a child of the opened roll', async ({ page, request }) => {
+  const before = await listRolls(request);
+  const roll = before.find((item) => item.seed === 'alpha-seed');
+  if (!roll) throw new Error('seeded roll was not listed');
+  await page.goto(`/lab?rollId=${roll.id}`);
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  await shown(page).getByLabel('Background', { exact: true }).fill('#112233');
+  await expect(shown(page).getByRole('button', { name: 'Save as roll' })).toBeEnabled();
+  await shown(page).getByRole('button', { name: 'Save as roll' }).click();
+  await page.waitForURL((url) => {
+    const id = url.searchParams.get('rollId');
+    return Boolean(id && id !== roll.id);
+  });
+  const childId = new URL(page.url()).searchParams.get('rollId');
+  if (!childId || childId === roll.id) throw new Error('save did not open the new roll');
+  created.push(childId);
+  await expect(seedField(page)).toHaveValue('alpha-seed');
+  const child = (await listRolls(request)).find((item) => item.id === childId);
+  expect(child?.parentRollId).toBe(roll.id);
+  expect(child?.recipe).toBe('field-notes');
+  expect((await listRolls(request)).find((item) => item.id === roll.id)?.seed).toBe('alpha-seed');
+});
+
+test('re-roll saves a new seed as a child', async ({ page, request }) => {
+  const roll = (await listRolls(request)).find((item) => item.seed === 'beta-seed');
+  if (!roll) throw new Error('seeded roll was not listed');
+  await page.goto(`/lab?rollId=${roll.id}`);
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  await shown(page).getByRole('button', { name: 'Re-roll' }).click();
+  await page.waitForURL((url) => url.searchParams.get('rollId') !== roll.id);
+  const childId = new URL(page.url()).searchParams.get('rollId');
+  if (!childId) throw new Error('re-roll did not open the child');
+  created.push(childId);
+  const seed = await seedField(page).inputValue();
+  expect(seed).not.toBe('beta-seed');
+  const child = (await listRolls(request)).find((item) => item.id === childId);
+  expect(child?.parentRollId).toBe(roll.id);
+  expect(child?.seed).toBe(seed);
+  expect((await listRolls(request)).find((item) => item.id === roll.id)?.seed).toBe('beta-seed');
+});
+
+test('an invalid recipe shows the field error and does not save', async ({ page, request }) => {
+  const before = await listRolls(request);
+  const roll = before.find((item) => item.seed === 'epsilon-seed');
+  if (!roll) throw new Error('seeded roll was not listed');
+  await page.goto(`/lab?rollId=${roll.id}`);
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  await shown(page).getByLabel('Canvas width', { exact: true }).fill('0');
+  await expect(shown(page).getByRole('alert').first()).toBeVisible();
+  await expect(shown(page).getByRole('button', { name: 'Save as roll' })).toBeDisabled();
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  expect(idsOf(await listRolls(request))).toEqual(idsOf(before));
+});
+
+test('lab has no horizontal overflow and reachable actions at phone and desktop', async ({ page, request }) => {
+  const roll = (await listRolls(request)).find((item) => item.seed === 'epsilon-seed');
+  if (!roll) throw new Error('seeded roll was not listed');
+  for (const width of [360, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: width >= 1024 ? 900 : 844 });
+    await page.goto(`/lab?rollId=${roll.id}`);
+    await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+    await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+    await openControls(page);
+    await assertNoOverflow(page);
+    const save = shown(page).getByRole('button', { name: 'Save as roll' });
+    const box = await save.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const dice = await shown(page).getByRole('button', { name: 'New seed' }).boundingBox();
+    expect(dice?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const fontSize = await seedField(page).evaluate((element) =>
+      Number.parseFloat(getComputedStyle(element).fontSize)
+    );
+    expect(fontSize).toBeGreaterThanOrEqual(16);
+    const canvasWidth = await shown(page)
+      .getByLabel('Canvas width', { exact: true })
+      .evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
+    expect(canvasWidth).toBeGreaterThanOrEqual(16);
+  }
+});

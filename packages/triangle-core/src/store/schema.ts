@@ -1,5 +1,13 @@
 import { sql } from 'drizzle-orm';
-import { blob, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import {
+  type AnySQLiteColumn,
+  blob,
+  index,
+  integer,
+  sqliteTable,
+  text,
+  uniqueIndex
+} from 'drizzle-orm/sqlite-core';
 
 // Changing anything here needs a migration: `npm run db:generate -w @canvas-sketch-vibe/triangle-core -- --name <kebab-name>`.
 // The recipe JSON is the source of truth; columns are metadata or generated from it (plan D4).
@@ -20,6 +28,8 @@ export const recipeRevisions = sqliteTable(
       .references(() => recipes.id),
     revision: integer('revision').notNull(),
     recipeJson: text('recipe_json').notNull(),
+    /** Exact engine SemVer this revision is pinned to. Distinct from recipe schemaVersion. `unresolved` after backfill when evidence is absent or conflicting. */
+    engineVersion: text('engine_version').notNull(),
     schemaVersion: integer('schema_version').generatedAlwaysAs(
       sql`json_extract(recipe_json, '$.schemaVersion')`,
       {
@@ -53,9 +63,15 @@ export const rolls = sqliteTable(
     starred: integer('starred', { mode: 'boolean' }).notNull().default(false),
     png: blob('png', { mode: 'buffer' }).notNull(),
     pngWidth: integer('png_width').notNull(),
-    createdAt: text('created_at').notNull()
+    createdAt: text('created_at').notNull(),
+    /** Parent roll in a thread. Null is a root. Existing rows stay roots. */
+    parentRollId: text('parent_roll_id').references((): AnySQLiteColumn => rolls.id, { onDelete: 'restrict' })
   },
-  (table) => [index('rolls_revision').on(table.revisionId), index('rolls_starred').on(table.starred)]
+  (table) => [
+    index('rolls_revision').on(table.revisionId),
+    index('rolls_starred').on(table.starred),
+    index('rolls_parent_roll_id').on(table.parentRollId)
+  ]
 );
 
 // Hosted web-app identity (PAT-99). Epic Stack shape: User, Connection, Session.
@@ -97,4 +113,18 @@ export const sessions = sqliteTable(
     updatedAt: text('updated_at').notNull()
   },
   (table) => [index('sessions_user').on(table.userId)]
+);
+
+// In-flight GitHub OAuth (PAT-110). Cookie holds only the opaque id; PKCE verifier stays here.
+export const oauthAttempts = sqliteTable(
+  'oauth_attempts',
+  {
+    id: text('id').primaryKey(),
+    state: text('state').notNull().unique(),
+    codeVerifier: text('code_verifier').notNull(),
+    nextPath: text('next_path').notNull(),
+    expirationDate: text('expiration_date').notNull(),
+    createdAt: text('created_at').notNull()
+  },
+  (table) => [index('oauth_attempts_expiration').on(table.expirationDate)]
 );

@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "name": "schema-v1-defaults",
+  "canvas": {
+    "width": 100,
+    "height": 80,
+    "background": "#000000"
+  },
+  "layers": [
+    {
+      "designs": {
+        "template": {
+          "shape": "triangle"
+        },
+        "layout": {
+          "style": "grid",
+          "rows": 2,
+          "columns": 2
+        },
+        "size": {
+          "min": 10,
+          "max": 10,
+          "format": "percent",
+          "basis": "canvas-width"
+        },
+        "palette": [
+          "#ffffff"
+        ],
+        "fill": {
+          "basis": "none"
+        },
+        "stroke": {
+          "basis": "none"
+        },
+        "line": {
+          "width": 1,
+          "format": "pixel",
+          "basis": "size"
+        },
+        "rotate": {
+          "basis": "defined",
+          "value": 0
+        }
+      }
+    }
+  ]
+}

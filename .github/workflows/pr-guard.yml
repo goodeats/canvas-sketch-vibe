@@ -1,0 +1,29 @@
+name: PR guard
+
+# Frozen engines, existing goldens/fixtures, and an infra warning. Separate from
+# verify so adding or removing infra-reviewed re-runs this job only.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  pr-guard:
+    name: pr-guard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Fetch base
+        run: git fetch --no-tags origin "${{ github.base_ref }}"
+      - name: Frozen engines, goldens, infra
+        env:
+          BASE_REF: origin/${{ github.base_ref }}
+          PR_BASE: ${{ github.base_ref }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: node scripts/pr-guard.mjs

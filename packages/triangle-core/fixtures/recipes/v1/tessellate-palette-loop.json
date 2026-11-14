@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "name": "tessellate-palette-loop",
+  "description": "Triangular tiling (10 columns, 66 tiles) colored row-major by palette-loop, so the four colors march diagonally.",
+  "canvas": { "width": 1000, "height": 1000, "background": "#f4efe6" },
+  "layers": [
+    {
+      "name": "pattern",
+      "designs": {
+        "layout": { "style": "tessellate", "columns": 10 },
+        "size": { "min": 1, "max": 1 },
+        "palette": ["#264653", "#2a9d8f", "#e9c46a", "#e76f51"],
+        "fill": { "basis": "palette-loop" }
+      }
+    }
+  ]
+}

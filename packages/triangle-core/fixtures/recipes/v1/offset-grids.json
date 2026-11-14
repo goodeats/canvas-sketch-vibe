@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "name": "offset-grids",
+  "description": "Two oversized grids shifted apart so their lattices sit slightly off-centre and bleed past the canvas.",
+  "canvas": { "width": 1440, "height": 3120, "background": "#101014" },
+  "layers": [
+    {
+      "name": "base",
+      "frame": { "x": -5, "y": -3, "width": 110, "height": 106 },
+      "designs": {
+        "layout": { "style": "grid", "rows": 26, "columns": 12 },
+        "size": { "min": 6, "max": 6 },
+        "palette": ["#f2c14e", "#f78154", "#4d9078"],
+        "fill": { "basis": "palette-loop" }
+      }
+    },
+    {
+      "name": "offset-outline",
+      "frame": { "x": -2, "y": -1, "width": 110, "height": 106 },
+      "designs": {
+        "layout": { "style": "grid", "rows": 26, "columns": 12 },
+        "size": { "min": 6, "max": 6 },
+        "palette": ["#ffffff"],
+        "fill": { "basis": "none" },
+        "stroke": { "basis": "defined", "color": "#ffffff" },
+        "line": { "width": 2, "format": "pixel" }
+      }
+    }
+  ]
+}

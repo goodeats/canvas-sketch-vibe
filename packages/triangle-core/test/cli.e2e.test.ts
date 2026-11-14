@@ -4,12 +4,19 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { ENGINE_VERSION, generate, parseRecipe } from '../src/index.js';
 
 const run = promisify(execFile);
 const packageRoot = join(import.meta.dirname, '..');
 const cli = join(packageRoot, 'src', 'cli.ts');
 const tsx = join(packageRoot, '..', '..', 'node_modules', '.bin', 'tsx');
 const greenField = join(packageRoot, 'fixtures', 'recipes', 'v1', 'green-field.json');
+const layeredStroke = join(packageRoot, 'fixtures', 'recipes', 'v1', 'layered-stroke.json');
+const offsetGrids = join(packageRoot, 'fixtures', 'recipes', 'v1', 'offset-grids.json');
+const posterGrid = join(packageRoot, 'fixtures', 'recipes', 'v1', 'poster-mosaic-grid.json');
+const tessellateGrout = join(packageRoot, 'fixtures', 'recipes', 'v1', 'tessellate-grout.json');
+const strokeWidthRange = join(packageRoot, 'fixtures', 'recipes', 'v1', 'stroke-width-range.json');
+const colorRange = join(packageRoot, 'fixtures', 'recipes', 'v1', 'color-range.json');
 
 async function triangle(...args: string[]) {
   try {
@@ -43,7 +50,7 @@ describe('triangle CLI', () => {
     const result = await triangle('roll', greenField, '--seed', 'e2e', '--out', out, '--scene');
     expect(result.code).toBe(0);
     const [roll] = lines(result.stdout);
-    expect(roll).toMatchObject({ seed: 'e2e', items: 2500, engineVersion: '1.0.0' });
+    expect(roll).toMatchObject({ seed: 'e2e', items: 2500, engineVersion: ENGINE_VERSION });
     expect(readFileSync(roll.svg, 'utf8')).toContain('<svg');
     expect(pngSize(roll.png)).toEqual({ width: 1080, height: 1080 });
     expect(JSON.parse(readFileSync(roll.scene, 'utf8')).items).toHaveLength(2500);
@@ -91,6 +98,183 @@ describe('triangle CLI', () => {
     expect(result.stderr).toContain('invalid recipe');
     expect(result.stderr).toContain('layers[0].designs.fill.color');
     expect(result.stderr).toContain('sizee');
+  });
+
+  it('rolls a framed offset-grids recipe to the same SVG and scene as the engine', async () => {
+    const result = await triangle('roll', offsetGrids, '-s', 'golden', '-o', out, '-f', 'svg', '--scene');
+    expect(result.code).toBe(0);
+    const [roll] = lines(result.stdout);
+    expect(roll).toMatchObject({ seed: 'golden', items: 624, engineVersion: ENGINE_VERSION });
+    const golden = readFileSync(join(packageRoot, 'test', '__goldens__', 'v1', 'offset-grids.svg'), 'utf8');
+    expect(readFileSync(roll.svg, 'utf8')).toBe(golden);
+    const recipe = parseRecipe(JSON.parse(readFileSync(offsetGrids, 'utf8')));
+    expect(JSON.parse(readFileSync(roll.scene, 'utf8'))).toEqual(generate(recipe, 'golden'));
+  });
+
+  it('rolls a multi-layer recipe to the same SVG as the engine golden', async () => {
+    const result = await triangle('roll', layeredStroke, '-s', 'golden', '-o', out, '-f', 'svg');
+    expect(result.code).toBe(0);
+    const [roll] = lines(result.stdout);
+    expect(roll).toMatchObject({ seed: 'golden', items: 800, engineVersion: ENGINE_VERSION });
+    const golden = readFileSync(join(packageRoot, 'test', '__goldens__', 'v1', 'layered-stroke.svg'), 'utf8');
+    expect(readFileSync(roll.svg, 'utf8')).toBe(golden);
+  });
+
+  it('rolls a pixel mosaic to the same SVG as the engine golden', async () => {
+    const result = await triangle('roll', posterGrid, '-s', 'golden', '-o', out, '-f', 'svg');
+    expect(result.code).toBe(0);
+    const [roll] = lines(result.stdout);
+    expect(roll).toMatchObject({ seed: 'golden', items: 576, engineVersion: ENGINE_VERSION });
+    const golden = readFileSync(
+      join(packageRoot, 'test', '__goldens__', 'v1', 'poster-mosaic-grid.svg'),
+      'utf8'
+    );
+    expect(readFileSync(roll.svg, 'utf8')).toBe(golden);
+  });
+
+  it('rolls a tessellate grout recipe to the same SVG and scene as the engine goldens', async () => {
+    const result = await triangle('roll', tessellateGrout, '-s', 'golden', '-o', out, '-f', 'svg', '--scene');
+    expect(result.code).toBe(0);
+    const [roll] = lines(result.stdout);
+    expect(roll).toMatchObject({ seed: 'golden', items: 170, engineVersion: ENGINE_VERSION });
+    const goldens = join(packageRoot, 'test', '__goldens__', 'v1');
+    expect(readFileSync(roll.svg, 'utf8')).toBe(readFileSync(join(goldens, 'tessellate-grout.svg'), 'utf8'));
+    const rolled = JSON.parse(readFileSync(roll.scene, 'utf8')) as { engineVersion: string };
+    const golden = JSON.parse(readFileSync(join(goldens, 'tessellate-grout.scene.json'), 'utf8')) as {
+      engineVersion: string;
+    };
+    expect(golden.engineVersion).toBe('1.5.0');
+    expect({ ...rolled, engineVersion: golden.engineVersion }).toEqual(golden);
+  });
+
+  it('rolls a stroke-width range to the same SVG and scene as the engine goldens', async () => {
+    const result = await triangle(
+      'roll',
+      strokeWidthRange,
+      '-s',
+      'golden',
+      '-o',
+      out,
+      '-f',
+      'svg',
+      '--scene'
+    );
+    expect(result.code).toBe(0);
+    const [roll] = lines(result.stdout);
+    expect(roll).toMatchObject({ seed: 'golden', items: 24, engineVersion: ENGINE_VERSION });
+    const goldens = join(packageRoot, 'test', '__goldens__', 'v1');
+    expect(readFileSync(roll.svg, 'utf8')).toBe(
+      readFileSync(join(goldens, 'stroke-width-range.svg'), 'utf8')
+    );
+    const rolled = JSON.parse(readFileSync(roll.scene, 'utf8')) as { engineVersion: string };
+    const golden = JSON.parse(readFileSync(join(goldens, 'stroke-width-range.scene.json'), 'utf8')) as {
+      engineVersion: string;
+    };
+    expect(golden.engineVersion).toBe('1.6.0');
+    expect({ ...rolled, engineVersion: golden.engineVersion }).toEqual(golden);
+  });
+
+  it('rolls a color range to the same SVG and scene as the engine goldens', async () => {
+    const result = await triangle('roll', colorRange, '-s', 'golden', '-o', out, '-f', 'svg', '--scene');
+    expect(result.code).toBe(0);
+    const [roll] = lines(result.stdout);
+    expect(roll).toMatchObject({ seed: 'golden', items: 54, engineVersion: ENGINE_VERSION });
+    const goldens = join(packageRoot, 'test', '__goldens__', 'v1');
+    expect(readFileSync(roll.svg, 'utf8')).toBe(readFileSync(join(goldens, 'color-range.svg'), 'utf8'));
+    const rolled = JSON.parse(readFileSync(roll.scene, 'utf8')) as { engineVersion: string };
+    const golden = JSON.parse(readFileSync(join(goldens, 'color-range.scene.json'), 'utf8')) as {
+      engineVersion: string;
+    };
+    expect(golden.engineVersion).toBe('1.7.0');
+    expect({ ...rolled, engineVersion: golden.engineVersion }).toEqual(golden);
+  });
+
+  it('rolls match-stroke fills to the same SVG as the engine goldens', async () => {
+    const goldens = join(packageRoot, 'test', '__goldens__', 'v1');
+    for (const name of ['match-stroke-range', 'match-stroke-defined', 'match-stroke-palette-random']) {
+      const result = await triangle(
+        'roll',
+        join(packageRoot, 'fixtures', 'recipes', 'v1', `${name}.json`),
+        '-s',
+        'golden',
+        '-o',
+        out,
+        '-f',
+        'svg',
+        '--scene'
+      );
+      expect(result.code).toBe(0);
+      const [roll] = lines(result.stdout);
+      expect(roll).toMatchObject({ seed: 'golden', items: 12, engineVersion: ENGINE_VERSION });
+      expect(readFileSync(roll.svg, 'utf8')).toBe(readFileSync(join(goldens, `${name}.svg`), 'utf8'));
+      expect(JSON.parse(readFileSync(roll.scene, 'utf8'))).toEqual(
+        JSON.parse(readFileSync(join(goldens, `${name}.scene.json`), 'utf8'))
+      );
+    }
+  });
+
+  it('rejects a color range whose endpoint is not #rrggbb', async () => {
+    const bad = join(out, 'bad-color-range.json');
+    const recipe = JSON.parse(readFileSync(colorRange, 'utf8'));
+    recipe.layers[0].designs.fill.from = 'magenta';
+    writeFileSync(bad, JSON.stringify(recipe));
+    const result = await triangle('validate', bad);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('layers[0].designs.fill.from');
+    expect(result.stderr).toContain('expected a #rrggbb color');
+  });
+
+  it('rejects a line width range whose max is below min', async () => {
+    const bad = join(out, 'bad-line-range.json');
+    const recipe = JSON.parse(readFileSync(strokeWidthRange, 'utf8'));
+    recipe.layers[0].designs.line.width = { min: 2, max: 0.5 };
+    writeFileSync(bad, JSON.stringify(recipe));
+    const result = await triangle('validate', bad);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('layers[0].designs.line.width.max');
+    expect(result.stderr).toContain('max must be >= min');
+  });
+
+  it('rejects a rotated tessellate recipe on validate with the rotate path', async () => {
+    const bad = join(out, 'rotated-tessellate.json');
+    const recipe = JSON.parse(readFileSync(tessellateGrout, 'utf8'));
+    recipe.layers[0].designs.rotate = { basis: 'defined', value: 90 };
+    writeFileSync(bad, JSON.stringify(recipe));
+    const result = await triangle('validate', bad);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('layers[0].designs.rotate');
+    expect(result.stderr).toContain('tessellate');
+  });
+
+  it('rejects a current-engine item-budget overflow on validate', async () => {
+    const bad = join(out, 'over-budget.json');
+    const recipe = JSON.parse(readFileSync(greenField, 'utf8')) as {
+      layers: { designs: Record<string, unknown> }[];
+    };
+    const base = recipe.layers[0]?.designs;
+    if (!base) throw new Error('green-field has no layer');
+    recipe.layers = [
+      { designs: { ...base, layout: { style: 'random', count: 150_000 } } },
+      { designs: { ...base, layout: { style: 'random', count: 50_001 } } }
+    ];
+    writeFileSync(bad, JSON.stringify(recipe));
+    const result = await triangle('validate', bad);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('invalid recipe');
+    expect(result.stderr).toMatch(/layer 1/);
+    expect(result.stderr).toMatch(/200000/);
+  });
+
+  it('rejects more than 8 layers and names the layers path', async () => {
+    const bad = join(out, 'nine-layers.json');
+    const recipe = JSON.parse(readFileSync(greenField, 'utf8')) as {
+      layers: unknown[];
+    };
+    recipe.layers = Array.from({ length: 9 }, () => recipe.layers[0]);
+    writeFileSync(bad, JSON.stringify(recipe));
+    const result = await triangle('validate', bad);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('layers');
   });
 
   it('refuses recipes from a newer engine', async () => {

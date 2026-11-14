@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "name": "match-stroke-range",
+  "description": "match-stroke copies each triangle's OKLCH range stroke (engine 2.0.0). colors lists the endpoints; interpolated samples are other hexes and still fill.",
+  "canvas": { "width": 320, "height": 180, "background": "#101018" },
+  "layers": [
+    {
+      "name": "range",
+      "designs": {
+        "layout": { "style": "grid", "rows": 3, "columns": 4 },
+        "size": { "min": 36, "max": 36, "format": "pixel" },
+        "palette": ["#ff3366", "#33ccff"],
+        "fill": { "basis": "match-stroke", "colors": ["#ff3366", "#33ccff"] },
+        "stroke": { "basis": "range", "from": "#ff3366", "to": "#33ccff" },
+        "line": { "width": 3, "format": "pixel" },
+        "rotate": { "basis": "defined", "value": 0 }
+      }
+    }
+  ]
+}

@@ -20,7 +20,7 @@ Name the one you mean. Never say just "version".
 | Term | What it tracks | Where it lives |
 | ---- | -------------- | -------------- |
 | `schemaVersion` | Shape and meaning of a **recipe** | Integer inside every recipe JSON |
-| `engineVersion` | What `generate(recipe, seed)` produces | Semver constant in the core package; saved on each roll |
+| `engineVersion` | What `generate(recipe, seed)` produces | Semver constant in the core package; pinned on each revision and roll |
 | `sceneVersion` | Shape of the **scene** (generated output) | Integer inside every scene JSON |
 | DB migration | SQLite tables and generated columns | Drizzle migrations in `packages/triangle-core/migrations/`, tracked in `__drizzle_migrations` |
 | Tool contract | MCP / HTTP / CLI inputs and outputs | Tool schemas and descriptions |
@@ -76,6 +76,33 @@ A major bump also changes the images in `docs/guides/`: re-render them (`npm run
 
 Stored roll PNGs are never regenerated on upgrade. They are the record of what that engine produced.
 
+### Exact engine pinning (PAT-83)
+
+Every saved **revision** and **roll** stores an exact engine SemVer (`recipe_revisions.engine_version`, `rolls.engine_version`). That pin is distinct from recipe `schemaVersion`. A minor/patch bump or an unchanged schema never repins existing artwork.
+
+`packages/triangle-core/src/engines/` keeps a **frozen implementation per released SemVer**, including that version's RNG stream construction (`rng-v{x}-{y}-{z}.ts`) and SVG renderer (`svg-v{x}-{y}-{z}.ts`). `generate(recipe, seed, engineVersion?)` dispatches to that exact file (`src/engines.ts`). `renderSvg(scene)` dispatches on `scene.engineVersion`. Default generate pin is this build's `ENGINE_VERSION`. A frozen per-major generator alone is not enough — `1.0.0`, `1.1.0`, `1.2.0`, `1.3.0`, `1.4.0`, `1.5.0`, `1.6.0`, `1.7.0`, and `2.0.0` are separate files. Historical engines must not import live `random.ts` or `src/render/`.
+
+PNG rasterization (`renderPng`, `@resvg/resvg-js`) is **not** frozen per engine. Historical identity is scene JSON + SVG text. PNG tests prove this lockfile's rasterizer applied to that SVG. Bumping resvg may change PNG bytes without an engine bump.
+
+The 200k total-triangle budget is engine policy for **1.2.0 and later** (`assertItemBudget` on generate, CLI/MCP validate, and save/upgrade onto those pins). `parseRecipe` stays cap-free so a historically valid 1000×1000 grid pinned to 1.0.0 or 1.1.0 still loads, rolls, and resizes. Do not put that sum in `recipeV1.superRefine` — `recipe-store` parses stored JSON through the current parser before dispatching on the pin.
+
+Recipe JSON is portable and does **not** contain `engineVersion`. The pin lives on the stored revision/roll. `export` then `save` on another host pins that host's current engine. `schemaVersion` defaults for omitted fields are frozen in `schema-v{n}.ts` and `fixtures/schemas/v{n}/applied-defaults.json`; changing them is a schema bump, not an engine bump.
+
+Existing DBs that predate `recipe_revisions.engine_version` are backfilled under the invariant that **#70 is not deployed** (#71 supersedes it; merge order is #69 then #71). A pre-pinning revision is `1.0.0` only if it has no 1.1.0-only features (`match-stroke`) and every roll (if any) is `1.0.0`. `match-stroke` with every roll (if any) `1.1.0` is `1.1.0`. Any 1.1.0 rolls on a non-match-stroke revision, unanimous unavailable roll engines, or mixed evidence stay `unresolved`. Generate/roll of `unresolved` errors until an explicit `upgrade`.
+
+If the pin is not in `RELEASED_ENGINE_VERSIONS`, throw `MissingEngineError` naming the missing version. Never run current/latest, a same-major version, or a former certified pair instead. Resize (`export-roll --width`, MCP `get_roll_image` width) uses the **roll's** pin; omitted width or `pngWidth` returns the stored PNG bytes unchanged. Resize errors include roll id, stored/current versions, requested width, and the omit-width recovery hint (MCP `isError: true`, not a protocol error).
+
+Upgrading is explicit and opt-in (`upgrade` / `upgrade-roll`, MCP `upgrade_recipe` / `upgrade_roll`). It copies onto a **new** revision and any new rolls at the target pin. Original revision, roll, seed, pin, and PNG stay unchanged. Read, export, schema migration, deploy, and new features must not silently upgrade.
+
+When shipping a new engine version:
+
+1. Leave existing `src/engines/v*.ts`, `rng-v*.ts`, `svg-v*.ts`, `color-v*.ts`, and `image-v*.ts` files frozen. Add `v{x}-{y}-{z}.ts` that stamps its own SemVer (do not import `ENGINE_VERSION`), plus `rng-v{x}-{y}-{z}.ts` and `svg-v{x}-{y}-{z}.ts` even when they currently match the previous engine (copy, do not re-export live `random.ts` / `render-svg.ts`). `pr-guard` fails a PR into `dev` that modifies, deletes, or renames an older one of those files. The one exception is an **additive** throw whose message contains `does not support` (plus the `if` / `case` / braces around it). Put that `if` *before* the existing statement so the old line stays and TypeScript narrows the union. Rewriting an existing line, as 1.6.0 did for `line.width`, does not pass. Existing goldens and fixtures stay byte-for-byte; add new files.
+2. Register the literal key in `releasedEngines` and `releasedSvgs` in `src/engines.ts`. Set `ENGINE_VERSION`. Do not retarget an old key.
+3. Historical goldens must still pass through the dispatcher: `fixtures/engine-compat/<old>/` (scene JSON + SVG), `fixtures/engines/<old>/historical-matrix.json` (all fill/stroke bases, rotations, multiple seeds/sizes, non-square), and `fixtures/engines/<old>/rng-vectors.json`. Record provenance (`sourceCommit`, runtime) on those fixtures. CLI and MCP resize of a historically pinned roll must match a PNG rendered from that frozen scene. Distinguish exact scene/SVG identity from PNG rasterizer fidelity.
+4. `schemaVersion` stays on its own track. Migrating a recipe still creates a new revision; it does not rewrite historical pins.
+
+A major bump (same recipe + seed, different scene) still re-renders guide images. It does not edit an existing file under `test/__goldens__/` or `fixtures/` (`pr-guard`); add a new fixture and golden for the new behavior and leave the old pair byte-identical. Old engines keep their historical goldens.
+
 ## Scene `sceneVersion`
 
 **Think about:** renderers (SVG, PNG, later Three.js) and MCP clients that read scene JSON.
@@ -97,6 +124,7 @@ How:
 - `openStore()` copies an existing file to `<file>.bak-<timestamp>` before applying pending migrations.
 - DB migrations change **tables**, never recipe blobs. Blob changes are schema migrations (above).
 - Proof: `test/store.e2e.test.ts` builds a fresh DB and asserts every table's columns match `schema.ts` (forgot `db:generate` → fails). When the second migration lands, also check in a DB file built at the first migration and test that it upgrades with its data intact.
+- Journal `idx` values must be unique and sequential (`check:structure`). Two open PRs must not both add `0002_*`. After the earlier PR merges, merge `origin/dev` and renumber, then rebuild `migrations/meta/` snapshots so both SQL files survive (`prevId` chained). Current chain: `0002_oauth-attempts` (#69) then `0003_revision-engine-version` (#71). Do not force-push.
 
 ## Tool contracts (MCP / HTTP / CLI)
 
@@ -128,11 +156,13 @@ The current editor's `SketchDocument` has no version field and is out of scope f
 | DB tables / migrations | `src/store/schema.ts` / `migrations/` |
 | Tool contracts | CLI: `src/cli.ts`; MCP: `packages/triangle-mcp/src/create-server.ts` (names, schemas, descriptions); callers: `make-art` skill, `docs/recipes.md`, tests |
 | Golden SVGs (seed `golden`) | `test/__goldens__/v{n}/*.svg`; regenerate with `npx vitest run -u` only for a deliberate bump |
+| Released engines | `src/engines/v{x}-{y}-{z}.ts`; dispatcher `src/engines.ts` + `generate.ts` |
+| Historical engine goldens | `fixtures/engine-compat/<semver>/` and `fixtures/engines/<semver>/historical-matrix.json` |
 
 ## Before declaring done
 
 - [ ] Routing table checked; every applicable version bumped, or a written reason why not
 - [ ] Old fixtures untouched and passing; new fixtures added
-- [ ] Goldens changed only with a bump or a named bug fix
+- [ ] New goldens added for new behavior; existing golden and fixture files not edited (`pr-guard`)
 - [ ] `npm run verify` passes (see the `verify` skill)
 - [ ] Decision log updated if a schema, engine-major, scene, or contract change happened

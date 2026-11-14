@@ -1,6 +1,6 @@
 # Image Sampling & Layer Frames Roadmap
 
-Multi-agent plan for **image-driven triangle colors** (pixel fill/stroke) in canvas-sketch-vibe, informed by [epic-pppaaattt.xyz](../../reference/epic-pppaaattt.xyz) and aligned with the **sketch frame + multi-layer** model.
+Multi-agent plan for **image-driven triangle colors** (pixel fill/stroke) in canvas-sketch-vibe, informed by [goodeats/epic-pppaaattt](https://github.com/goodeats/epic-pppaaattt) and aligned with the **sketch frame + multi-layer** model.
 
 **How to track:** Work through [Progress checklist (execution order)](#progress-checklist-execution-order) top to bottom. Check boxes as you go. Steps marked **‖** can run in parallel with the previous step if different agents coordinate on `shared/sketch/types.ts`.
 
@@ -61,14 +61,14 @@ Improve on pppaaattt: offscreen sampling, seeded layout, layer-local fit box, op
 4. Redraw background (clears sample image on build ctx).
 5. Draw pass: images (unless `hideOnDraw`) + triangle paths.
 
-| Topic | Path |
+| Topic | Path in [goodeats/epic-pppaaattt](https://github.com/goodeats/epic-pppaaattt) |
 | ----- | ---- |
-| Fit modes | `reference/epic-pppaaattt.xyz/app/services/canvas/layer/build/build-layer-draw-image.fit.service.ts` |
-| Pixel sample | `reference/epic-pppaaattt.xyz/app/services/canvas/layer/build/build-layer-draw-position.pixel.service.ts` |
-| Positions | `reference/epic-pppaaattt.xyz/app/services/canvas/layer/build/build-layer-draw-position.service.ts` |
-| Build loop | `reference/epic-pppaaattt.xyz/app/services/canvas/layer/build/build-draw-layers.layer.items.service.ts` |
-| Container | `reference/epic-pppaaattt.xyz/app/definitions/artwork-generator.ts` |
-| Fill `pixel` | `reference/epic-pppaaattt.xyz/app/schema/fill.ts` |
+| Fit modes | `app/services/canvas/layer/build/build-layer-draw-image.fit.service.ts` |
+| Pixel sample | `app/services/canvas/layer/build/build-layer-draw-position.pixel.service.ts` |
+| Positions | `app/services/canvas/layer/build/build-layer-draw-position.service.ts` |
+| Build loop | `app/services/canvas/layer/build/build-draw-layers.layer.items.service.ts` |
+| Container | `app/definitions/artwork-generator.ts` |
+| Fill `pixel` | `app/schema/fill.ts` |
 
 **Fit names to port:** `fill` | `contain` | `cover` | `none` | `scale-down`
 

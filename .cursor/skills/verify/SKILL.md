@@ -26,12 +26,14 @@ npm run verify   # check:structure → lint → typecheck → test:unit → test
 | You changed | Also prove it with |
 | ----------- | ------------------ |
 | `shared/sketch/` model, defaults | `npm run test:unit`. If `/new` defaults changed: `npm run sync:default-new-sketch` and commit the golden |
-| Preview, inspector, routes (`src/`) | `npm run dev`, open the route, screenshot it. Run the matching spec in `e2e/` (`npm run test:e2e -- e2e/<spec>.spec.ts`) |
+| Preview, inspector, routes (`src/`, `app/`) | `npm run dev`, open the route, screenshot it. Run the matching spec in `e2e/` (`npm run test:e2e -- e2e/<spec>.spec.ts`). Phone shell: `e2e/responsive-shell.spec.ts` (no overflow at 360 and 390, panels toggle). Service worker: `e2e/service-worker.spec.ts` (`/api/*` is never cache-hit) |
 | Components with stories, Storybook/Vite config | `npm run test:stories` and `npm run build-storybook` |
-| Server routes (`server/`) | `npm run dev:server`, then `curl` the endpoint and show the JSON |
+| Server routes (`server/`) | `npm run dev` (or `dev:server` for API-only), then `curl` the endpoint and show the JSON. Host contracts: `server/host-contracts.test.ts` (`/healthz`, `/mcp`, `/login` redirect, unknown `/api` JSON 404) |
+| React Router host (`app/`, `server/index.ts`) | `npm run build` (`react-router build` → `build/client` + `build/server`). Then `npm run dev` and hit `/`, `/new`, an unknown path (HTTP 404), `/healthz`, `/login` |
 | Recipe engine (`packages/triangle-core/`) | `npm run test:core` (CLI E2E + fixture sweep + golden SVGs in `test/__goldens__/`). Then **render a PNG and look at it**: `npm run triangle -- roll packages/triangle-core/fixtures/recipes/v1/<name>.json -n 3 -o rolls` and open the PNGs. A golden changed? Follow the `versioning` skill: regenerate with `npx vitest run -u` in the package only for a deliberate engine bump or a named bug fix |
 | Recipe store (`packages/triangle-core/src/store/`) | `npm run test:core` (store E2E incl. schema-vs-migration drift). Then try it on a scratch DB: `npm run triangle -- --db /tmp/t.sqlite roll <fixture> --save -n 2 -f none` and `rolls` |
 | MCP server (`packages/triangle-mcp/`) | `npm run test:mcp` (spawns the real stdio server; a client pinned to protocol `2026-07-28` plus a legacy-handshake client). Hosted Streamable HTTP: `npm run test:unit` (`server/mcp-route.test.ts` through `createApp`: initialize, auth-before-parse, exact Origin, disconnect). For a third-party check: `ART_DB_PATH=/tmp/t.sqlite npx @modelcontextprotocol/inspector --cli node_modules/.bin/tsx packages/triangle-mcp/src/server.ts --method tools/list` |
+| Sentry SDK (`server/instrument.ts`, `app/entry.client.tsx`, `app/entry.server.tsx`, `src/lib/sentry.ts`) | `npm run test:unit` (`shared/sentry/*.test.ts`, `server/sentry.test.ts`, `server/express-owned.test.ts`: no-op without DSN, `/healthz` unchanged, probe gated, Vite skip list includes `/sentry-config` and `/debug-sentry`). Hosted check: [`docs/ops-sentry.md`](../../../docs/ops-sentry.md) |
 | Versioned anything | `versioning` skill checklist |
 | Guides (`docs/guides/`) | `npm run test:core` (guides test), run the article's commands against a scratch DB, and look at the images (`write-guide` skill) |
 | Docs/skills only | Links and paths resolve (`ls` them); no code check needed |
@@ -61,9 +63,12 @@ Record new checks in the table below.
 | Rule | Enforced by |
 | ---- | ----------- |
 | `verify` + `build` pass before merge | CI (`.github/workflows/ci.yml`) shows red; the owner merges only green PRs. `.github/rulesets/` would block merges but is parked on GitHub Free (`docs/shipping.md`) |
-| Dependabot PRs merge only when green, non-breaking, root-lockfile-only | `scripts/dependabot-automerge.sh` + `scripts/classify-lockfile-update.mjs` (unit-tested), run by `.github/workflows/dependabot-automerge.yml` |
+| Frozen engines other than `ENGINE_VERSION`, and existing goldens/fixtures, stay put on PRs into `dev` | `pr-guard` (`.github/workflows/pr-guard.yml`, `scripts/pr-guard.mjs`). Additive `does not support` throws are the only edit allowed on an older engine file. Infra paths warn and block auto-merge until the `infra-reviewed` label |
+| Dependabot PRs merge only when green, non-breaking, root-lockfile-only | `scripts/dependabot-automerge.sh` + `scripts/classify-lockfile-update.mjs` (unit-tested), run by `.github/workflows/dependabot-automerge.yml`. `pr-guard` does not treat that lockfile-only diff as infra |
+| Opted-in dev PRs squash-merge themselves when the four gates succeeded | `.github/workflows/dev-automerge.yml` + `scripts/dev-automerge.sh` (label `automerge`). Gates: `verify + build`, `branch flow`, `pr-guard`, `GitGuardian Security Checks`. Skipped or neutral on those four does not count. The automerge job is not a gate. `main` is never auto-merged |
+| Staging deploy serves this commit and the public contracts | `scripts/staging-smoke.sh` after the staging deploy in `.github/workflows/deploy.yml`, against `https://staging.traingles.com` only |
 | PRs target `dev`; `main` only from `dev` | `branch flow` check (`.github/workflows/branch-flow.yml`) |
-| Kebab-case filenames in `src/`, `shared/`, `server/`, `packages/` | `check:structure` |
+| Kebab-case filenames in `src/`, `shared/`, `server/`, `packages/`, `app/` | `check:structure` |
 | `shared/`, `server/`, `packages/` stay headless (no `three`/React/client aliases) | `check:structure` |
 | Tests use Vitest, never `node:test` (one runner repo-wide) | `check:structure` |
 | Hosted public host is `traingles.com` (intentional spelling; never the `triangles`+`.com` misspelling) | `check:structure` |
@@ -71,6 +76,18 @@ Record new checks in the table below.
 | Guide images match the engine version; recipes parse; article shows every image | `packages/triangle-core/test/guides.test.ts` |
 | Glossary defines every recipe design, basis/enum value, CLI command, and MCP tool | `packages/triangle-core/test/glossary.test.ts` |
 | Same recipe + seed → same output; old recipes keep rendering | `packages/triangle-core/test/fixtures.test.ts` goldens |
+| Old rolls re-render on their pinned engine; missing versions error | `engine-dispatch.test.ts`, `historical-matrix.test.ts`, CLI/MCP resize E2E |
+| Multi-layer recipes (1–8, opacity/blend); 200k item-sum on 1.2.0+ / new art; historical >200k 1.0.0 grids still load/roll/resize; existing goldens unchanged | `multi-layer.test.ts`; `store-pin.test.ts`; `fixtures.test.ts` goldens |
+| Per-layer layout frame (percent/pixel, negative/oversized, canvas-clip only); omitted frame matches 1.2.0 | `layout-frame.test.ts`; `fixtures.test.ts` goldens for `offset-grids` / `undersized-centered-grid` |
+| Pixel fill/stroke from an embedded PNG (`cover`/`contain`/`fill`, alpha/contain-outside null, size limits); existing goldens unchanged | `pixel-basis.test.ts`; `fixtures.test.ts` goldens; CLI/MCP poster-mosaic parity |
+| Tessellate layout (shared edges, row-major `(columns+1)·rows`, size ignored, rotate rejected, 200k per-layer cap, frame fill, pixel over full canvas); older engines reject it; CLI/MCP parity | `tessellate.test.ts`; `fixtures.test.ts` goldens; `cli.e2e.test.ts` / MCP `server.e2e.test.ts` tessellate-grout |
+| Per-triangle line width `{min,max}` on `seed:layerN:line` (engine 1.6.0); fixed `width` and 1.0.0–1.5.0 scenes stay byte-identical; older pins reject a range | `line-width-range.test.ts`; `fixtures.test.ts` goldens; CLI/MCP `stroke-width-range` |
+| Per-triangle OKLCH fill/stroke `{basis:"range", from, to}` on the existing fill/stroke stream (engine 1.7.0); non-range recipes and 1.0.0–1.6.0 scenes stay byte-identical; older pins reject the basis | `color-range.test.ts`; `fixtures.test.ts` goldens; CLI/MCP `color-range` |
+| `match-stroke` copies a `range` stroke onto every triangle (engine 2.0.0); 1.7.0 leaves those interiors empty; discrete strokes still honor `colors`; existing goldens byte-identical | `match-stroke-fill.test.ts`; `fixtures.test.ts` goldens; CLI/MCP `match-stroke-range` |
+| PNG decode resource bounds (single valid IHDR before inflate, no interlaced, bounded inflate); parseRecipe/validate path | `png-data-uri.test.ts` |
+| Frozen RNG/SVG per engine; schema v1 omitted defaults | `engine-freeze.test.ts`; `check:structure` (v*/rng-v*/svg-v* must not import live random/render; each engine has matching rng/svg files) |
+| Pre-pinning backfill uses roll/JSON evidence; unresolved is not guessed | `store.e2e.test.ts` + `fixtures/migrations/pre-pinning/` |
+| Roll threads: `parent_roll_id` on delete restrict, missing/self/cycle rejected, re-roll child gets a new seed, `engine: current` does not rewrite the parent | `roll-thread.test.ts`; `server.e2e.test.ts`; `roll-feed-service.test.ts`; `e2e/roll-threads.spec.ts` |
 | `/new` default sketch golden stays in sync | `default-new-sketch.test.ts` |
 | Old recipes keep loading | Fixture test (planned, `versioning` skill) |
 

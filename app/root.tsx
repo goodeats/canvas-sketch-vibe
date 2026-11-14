@@ -1,0 +1,111 @@
+import { isInstallableHost } from '@shared/pwa/install-host';
+import { pwaThemeColors } from '@shared/pwa/theme-colors';
+import {
+  readPanelRightOpen,
+  readSidebarOpen,
+  readThemeChoice,
+  type ThemeChoice,
+  themeBootScript,
+  themeClassName
+} from '@shared/theme';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { type ReactNode, useState } from 'react';
+import {
+  Links,
+  type LoaderFunctionArgs,
+  Meta,
+  Outlet,
+  Scripts,
+  ScrollRestoration,
+  useRouteLoaderData
+} from 'react-router';
+import { GeneralErrorBoundary } from '@/components/error-boundary';
+import { ThemeProvider } from '@/components/theme-provider';
+import { Toaster } from '@/components/ui/sonner';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { RegisterPwa } from '@/pwa/register-pwa';
+import '@/styles.css';
+import './load-context';
+
+type RootData = {
+  theme: ThemeChoice;
+  sidebarOpen: boolean;
+  panelRightOpen: boolean | null;
+  pwa: boolean;
+};
+
+export function loader({ request }: LoaderFunctionArgs) {
+  const cookie = request.headers.get('cookie');
+  return {
+    theme: readThemeChoice(cookie),
+    sidebarOpen: readSidebarOpen(cookie),
+    panelRightOpen: readPanelRightOpen(cookie),
+    pwa: isInstallableHost(new URL(request.url).hostname)
+  } satisfies RootData;
+}
+
+export function meta() {
+  return [{ title: 'Canvas Sketch Vibe' }];
+}
+
+export function Layout({ children }: { children: ReactNode }) {
+  const data = useRouteLoaderData('root') as RootData | undefined;
+  const theme = data?.theme ?? 'system';
+
+  return (
+    <html lang="en" className={themeClassName(theme)} data-theme={theme} suppressHydrationWarning>
+      <head>
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static boot script, no user input, first head child */}
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        <meta charSet="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="color-scheme" content="light dark" />
+        <meta name="theme-color" media="(prefers-color-scheme: light)" content={pwaThemeColors.light} />
+        <meta name="theme-color" media="(prefers-color-scheme: dark)" content={pwaThemeColors.dark} />
+        {data?.pwa ? (
+          <>
+            <link rel="manifest" href="/manifest.webmanifest" />
+            <meta name="mobile-web-app-capable" content="yes" />
+            <meta name="apple-mobile-web-app-capable" content="yes" />
+            <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+            <meta name="apple-mobile-web-app-title" content="trAIngles" />
+            <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+          </>
+        ) : null}
+        <Meta />
+        <Links />
+      </head>
+      <body>
+        {children}
+        <ScrollRestoration />
+        <Scripts />
+      </body>
+    </html>
+  );
+}
+
+export default function App() {
+  const data = useRouteLoaderData('root') as RootData | undefined;
+  const [queryClient] = useState(() => new QueryClient());
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider theme={data?.theme ?? 'system'}>
+        <TooltipProvider>
+          <Outlet />
+          <RegisterPwa enabled={data?.pwa ?? false} />
+          <Toaster
+            richColors
+            position="bottom-center"
+            offset="calc(var(--app-tabbar, 0px) + 1rem)"
+            mobileOffset="calc(var(--app-tabbar, 0px) + 1rem)"
+          />
+        </TooltipProvider>
+      </ThemeProvider>
+    </QueryClientProvider>
+  );
+}
+
+export function ErrorBoundary() {
+  return <GeneralErrorBoundary />;
+}

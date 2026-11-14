@@ -1,0 +1,530 @@
+import { type RollFeedItem, rollDownloadName } from '@shared/rolls/feed';
+import type { RollThread } from '@shared/rolls/thread';
+import { ChevronDownIcon, Ellipsis, Star } from 'lucide-react';
+import { type CSSProperties, createContext, type ReactNode, useContext, useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
+import { cn } from '@/lib/utils';
+import { emptyThread, RerollButton, RollThread as RollThreadPanel } from './roll-thread';
+import { formatCreated, rollTransitionName } from './roll-time';
+
+async function readError(response: Response): Promise<string> {
+  const payload = (await response.json().catch(() => null)) as { message?: unknown } | null;
+  return typeof payload?.message === 'string' ? payload.message : 'Request failed.';
+}
+
+type RollDetailState = {
+  roll: RollFeedItem;
+  thread: RollThread;
+  currentEngine: string;
+  backHref: string;
+  starred: boolean;
+  pending: boolean;
+  rerolling: boolean;
+  status: string;
+  width: string;
+  setWidth: (width: string) => void;
+  exportError: string;
+  failed: boolean;
+  loaded: boolean;
+  setLoaded: (loaded: boolean) => void;
+  setFailed: (failed: boolean) => void;
+  mobileWidthOpen: boolean;
+  setMobileWidthOpen: (open: boolean) => void;
+  onStar: () => void;
+  onReroll: (rollId: string, engine: 'same' | 'current') => void;
+  onExport: (kind: 'png' | 'svg') => void;
+  copyId: () => void;
+  errorCopy: string;
+};
+
+const RollDetailContext = createContext<RollDetailState | null>(null);
+
+function useRollDetail() {
+  const value = useContext(RollDetailContext);
+  if (!value) throw new Error('Roll detail parts must render inside RollDetailProvider.');
+  return value;
+}
+
+export function RollDetailProvider({
+  roll,
+  thread,
+  currentEngine,
+  backHref,
+  children
+}: {
+  roll: RollFeedItem;
+  thread?: RollThread;
+  currentEngine: string;
+  backHref: string;
+  children: ReactNode;
+}) {
+  const navigate = useNavigate();
+  const [starred, setStarred] = useState(roll.starred);
+  const [pending, setPending] = useState(false);
+  const [rerolling, setRerolling] = useState(false);
+  const [status, setStatus] = useState('');
+  const [width, setWidth] = useState('');
+  const [exportError, setExportError] = useState('');
+  const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [mobileWidthOpen, setMobileWidthOpen] = useState(false);
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      const target = event.target;
+      if (target instanceof HTMLElement) {
+        const tag = target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable) return;
+      }
+      navigate(backHref);
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [backHref, navigate]);
+
+  async function onStar() {
+    const previous = starred;
+    const next = !starred;
+    setPending(true);
+    setStarred(next);
+    try {
+      const response = await fetch(`/api/rolls/${roll.id}/star`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ starred: next })
+      });
+      if (!response.ok) throw new Error(await readError(response));
+      setStatus(next ? `Starred ${roll.recipe}.` : `Removed the star from ${roll.recipe}.`);
+    } catch (error) {
+      setStarred(previous);
+      setStatus(error instanceof Error ? error.message : 'Could not update the star.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function onExport(kind: 'png' | 'svg') {
+    setExportError('');
+    const params = width.trim() ? `?width=${encodeURIComponent(width.trim())}` : '';
+    const response = await fetch(`/api/rolls/${roll.id}.${kind}${params}`);
+    if (!response.ok) {
+      setExportError(await readError(response));
+      return;
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = rollDownloadName(roll.recipe, roll.seed, kind);
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function onReroll(rollId: string, engine: 'same' | 'current') {
+    setRerolling(true);
+    setStatus('');
+    try {
+      const response = await fetch(`/api/rolls/${rollId}/reroll`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ engine })
+      });
+      if (!response.ok) throw new Error(await readError(response));
+      const payload = (await response.json()) as { roll?: { id?: unknown } };
+      const id = payload.roll?.id;
+      if (typeof id !== 'string' || id.length === 0) throw new Error('Re-roll did not return a roll.');
+      navigate(`/rolls/${id}${window.location.search}`);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not re-roll.');
+    } finally {
+      setRerolling(false);
+    }
+  }
+
+  async function copyId() {
+    try {
+      await navigator.clipboard.writeText(roll.id);
+      setStatus(`Copied roll id ${roll.id}.`);
+    } catch {
+      setStatus('Could not copy the roll id.');
+    }
+  }
+
+  const errorCopy = exportError ? `${exportError} The original PNG is still available with no width.` : '';
+
+  return (
+    <RollDetailContext.Provider
+      value={{
+        roll,
+        thread: thread ?? emptyThread(roll),
+        currentEngine,
+        backHref,
+        starred,
+        pending,
+        rerolling,
+        status,
+        width,
+        setWidth,
+        exportError,
+        failed,
+        loaded,
+        setLoaded,
+        setFailed,
+        mobileWidthOpen,
+        setMobileWidthOpen,
+        onStar: () => void onStar(),
+        onReroll: (rollId, engine) => void onReroll(rollId, engine),
+        onExport: (kind) => void onExport(kind),
+        copyId: () => void copyId(),
+        errorCopy
+      }}
+    >
+      {children}
+    </RollDetailContext.Provider>
+  );
+}
+
+export function RollDetailStage() {
+  const detail = useRollDetail();
+  const { roll } = detail;
+  return (
+    <div className="relative flex min-h-[50svh] flex-1 flex-col">
+      <div className="relative flex min-h-[40svh] flex-1 items-center justify-center bg-mat p-4 lg:min-h-0 lg:p-8">
+        <Button asChild variant="ghost" className="absolute top-3 left-3 z-10 min-h-11">
+          <Link to={detail.backHref} aria-label="Back to Rolls">
+            ← Rolls
+          </Link>
+        </Button>
+        {detail.failed ? (
+          <p className="text-muted-foreground px-4 py-16 text-center">Preview unavailable for this roll.</p>
+        ) : (
+          <img
+            src={`/api/rolls/${roll.id}.png`}
+            alt={`${roll.recipe}, seed ${roll.seed}`}
+            width={roll.canvasWidth}
+            height={roll.canvasHeight}
+            className={cn(
+              'roll-vt h-auto max-h-[calc(100svh-var(--app-topbar,3rem)-var(--app-tabbar,0px)-4rem)] max-w-full object-contain',
+              detail.loaded ? 'opacity-100' : 'opacity-0'
+            )}
+            style={
+              {
+                '--vt': rollTransitionName(roll.id),
+                aspectRatio: `${roll.canvasWidth} / ${roll.canvasHeight}`,
+                width: `min(100%, calc((100svh - var(--app-topbar, 3rem) - var(--app-tabbar, 0px) - 4rem) * ${roll.canvasWidth} / ${roll.canvasHeight}))`,
+                transition: 'opacity var(--dur-image) var(--ease-out)'
+              } as CSSProperties
+            }
+            ref={(image) => {
+              if (image?.complete && image.naturalWidth > 0) detail.setLoaded(true);
+            }}
+            onLoad={() => detail.setLoaded(true)}
+            onError={() => detail.setFailed(true)}
+          />
+        )}
+      </div>
+      <div className="app-detail-title-inline min-w-0 px-4 pt-4 pb-[calc(4.5rem+var(--app-tabbar,0px))]">
+        <h1 className="text-2xl font-semibold tracking-tight break-words">{roll.recipe}</h1>
+        <p className="text-muted-foreground mt-2 font-mono text-xs break-all tabular-nums">
+          rev {roll.revision} · {roll.seed}
+        </p>
+      </div>
+      <div
+        className="app-detail-actions fixed inset-x-0 z-30 flex flex-wrap items-center gap-2 border-t bg-background/80 px-3 py-2 backdrop-blur"
+        style={{ bottom: 'var(--app-tabbar, 0px)' }}
+      >
+        <Button
+          type="button"
+          variant={detail.starred ? 'secondary' : 'outline'}
+          className="min-h-11 min-w-11"
+          aria-pressed={detail.starred}
+          aria-label={detail.starred ? `Unstar ${roll.recipe}` : `Star ${roll.recipe}`}
+          disabled={detail.pending}
+          onClick={detail.onStar}
+        >
+          <Star className={detail.starred ? 'fill-current' : undefined} />
+        </Button>
+        <RerollButton
+          engineVersion={roll.engineVersion}
+          currentEngine={detail.currentEngine}
+          disabled={detail.rerolling}
+          onReroll={(engine) => detail.onReroll(roll.id, engine)}
+        />
+        <Button type="button" className="min-h-11 min-w-11 flex-1" onClick={() => detail.onExport('png')}>
+          Download
+        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="outline" className="size-11" aria-label="More actions">
+              <Ellipsis />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem className="min-h-11" onSelect={() => detail.onExport('svg')}>
+              SVG
+            </DropdownMenuItem>
+            <DropdownMenuItem className="min-h-11" onSelect={() => detail.setMobileWidthOpen(true)}>
+              Custom width…
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild className="min-h-11">
+              <Link to={`/lab?rollId=${encodeURIComponent(roll.id)}`}>Open in Lab</Link>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <Popover open={detail.mobileWidthOpen} onOpenChange={detail.setMobileWidthOpen}>
+          <PopoverAnchor className="absolute" />
+          <PopoverContent align="end" className="w-72 max-w-[calc(100vw-2rem)]">
+            <WidthFields
+              id="export-width-mobile"
+              width={detail.width}
+              setWidth={detail.setWidth}
+              errorCopy={detail.errorCopy}
+              onExport={detail.onExport}
+            />
+          </PopoverContent>
+        </Popover>
+      </div>
+      {detail.errorCopy ? (
+        <p className="text-destructive px-4 pb-2 text-sm lg:hidden" role="alert">
+          {detail.errorCopy}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export function RollDetailPanel() {
+  const detail = useRollDetail();
+  const { roll } = detail;
+  return (
+    <div className="flex w-full min-w-0 flex-col gap-6 p-4 md:p-6">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="app-detail-title-panel text-[32px] leading-none font-semibold tracking-tight break-words">
+            {roll.recipe}
+          </h1>
+          <p className="text-muted-foreground mt-2 font-mono text-xs break-all tabular-nums">
+            rev {roll.revision} · {roll.seed}
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant={detail.starred ? 'secondary' : 'outline'}
+          className="app-detail-desktop-only min-h-11 shrink-0"
+          aria-pressed={detail.starred}
+          aria-label={detail.starred ? `Starred ${roll.recipe}` : `Star ${roll.recipe}`}
+          disabled={detail.pending}
+          onClick={detail.onStar}
+        >
+          <Star className={detail.starred ? 'fill-current' : undefined} />
+          {detail.starred ? 'Starred' : 'Star'}
+        </Button>
+      </div>
+      <p role="status" className="sr-only">
+        {detail.status}
+      </p>
+      <div className="app-detail-desktop-only flex-col gap-3">
+        <RerollButton
+          engineVersion={roll.engineVersion}
+          currentEngine={detail.currentEngine}
+          disabled={detail.rerolling}
+          onReroll={(engine) => detail.onReroll(roll.id, engine)}
+        />
+        <DownloadSplit
+          onExport={detail.onExport}
+          width={detail.width}
+          setWidth={detail.setWidth}
+          errorCopy={detail.errorCopy}
+          inputId="export-width"
+        />
+        <Button asChild variant="outline" className="min-h-11">
+          <Link to={`/lab?rollId=${encodeURIComponent(roll.id)}`}>Open in Lab</Link>
+        </Button>
+        {detail.errorCopy ? (
+          <p className="text-destructive text-sm" role="alert">
+            {detail.errorCopy}
+          </p>
+        ) : null}
+      </div>
+      <div className="rounded-lg border bg-card p-4">
+        <RollThreadPanel
+          thread={detail.thread}
+          currentEngine={detail.currentEngine}
+          pending={detail.rerolling}
+          onReroll={detail.onReroll}
+        />
+      </div>
+      <dl className="grid grid-cols-1 gap-4 text-sm">
+        <div>
+          <dt className="text-muted-foreground text-xs">Engine</dt>
+          <dd className="font-mono text-[13px] break-all tabular-nums">{roll.engineVersion}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground text-xs">Created</dt>
+          <dd>
+            <time dateTime={roll.createdAt} title={roll.createdAt}>
+              {formatCreated(roll.createdAt)}
+            </time>
+          </dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground text-xs">Triangles</dt>
+          <dd className="font-mono text-[13px] tabular-nums">{roll.itemCount}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground text-xs">Stored PNG</dt>
+          <dd className="font-mono text-[13px] tabular-nums">{roll.pngWidth}px wide</dd>
+        </div>
+        <div>
+          <dt className="flex items-center justify-between gap-2 text-muted-foreground text-xs">
+            <span>Roll id</span>
+            <Button type="button" variant="ghost" className="min-h-11 shrink-0" onClick={detail.copyId}>
+              Copy
+            </Button>
+          </dt>
+          <dd>
+            <code className="block font-mono text-xs break-all tabular-nums">{roll.id}</code>
+          </dd>
+        </div>
+      </dl>
+    </div>
+  );
+}
+
+/** Story and fallback composition. The route puts the panel in the right AppPanels slot. */
+export function RollDetail({
+  roll,
+  backHref,
+  thread,
+  currentEngine = '2.0.0'
+}: {
+  roll: RollFeedItem;
+  backHref: string;
+  thread?: RollThread;
+  currentEngine?: string;
+}) {
+  return (
+    <RollDetailProvider roll={roll} thread={thread} currentEngine={currentEngine} backHref={backHref}>
+      <div className="app-panels flex min-h-svh flex-col lg:flex-row" data-layout="auto">
+        <RollDetailStage />
+        <div className="w-full min-w-0 lg:w-[360px] lg:shrink-0 lg:border-l">
+          <RollDetailPanel />
+        </div>
+      </div>
+    </RollDetailProvider>
+  );
+}
+
+function DownloadSplit({
+  onExport,
+  width,
+  setWidth,
+  errorCopy,
+  inputId
+}: {
+  onExport: (kind: 'png' | 'svg') => void;
+  width: string;
+  setWidth: (width: string) => void;
+  errorCopy: string;
+  inputId: string;
+}) {
+  const [widthOpen, setWidthOpen] = useState(false);
+  return (
+    <Popover open={widthOpen} onOpenChange={setWidthOpen}>
+      <PopoverAnchor asChild>
+        <div className="flex">
+          <Button type="button" className="min-h-11 flex-1 rounded-r-none" onClick={() => onExport('png')}>
+            PNG
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                className="min-h-11 min-w-11 rounded-l-none border-l border-primary-foreground/20 px-0"
+                aria-label="More download options"
+              >
+                <ChevronDownIcon />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem className="min-h-11" onSelect={() => onExport('svg')}>
+                SVG
+              </DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" onSelect={() => setWidthOpen(true)}>
+                Custom width…
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </PopoverAnchor>
+      <PopoverContent align="end" className="w-72">
+        <WidthFields
+          id={inputId}
+          width={width}
+          setWidth={setWidth}
+          errorCopy={errorCopy}
+          onExport={onExport}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function WidthFields({
+  id,
+  width,
+  setWidth,
+  errorCopy,
+  onExport
+}: {
+  id: string;
+  width: string;
+  setWidth: (width: string) => void;
+  errorCopy: string;
+  onExport: (kind: 'png' | 'svg') => void;
+}) {
+  return (
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onExport('png');
+      }}
+    >
+      <label htmlFor={id} className="flex flex-col gap-1 text-base">
+        Width
+        <Input
+          id={id}
+          value={width}
+          inputMode="numeric"
+          placeholder="Original"
+          className="h-11 text-base"
+          onChange={(event) => setWidth(event.target.value)}
+        />
+      </label>
+      <div className="flex gap-2">
+        <Button type="submit" className="min-h-11 flex-1">
+          Download PNG
+        </Button>
+        <Button type="button" variant="outline" className="min-h-11" onClick={() => onExport('svg')}>
+          Download SVG
+        </Button>
+      </div>
+      {errorCopy ? (
+        <p className="text-destructive text-sm" role="alert">
+          {errorCopy}
+        </p>
+      ) : null}
+    </form>
+  );
+}

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "name": "color-range",
+  "description": "Per-triangle fill on the short OKLCH arc from magenta (#ff00aa, ~350°) to orange (#ff5500, ~39°), through red (engine 1.7.0). t is one draw on seed:layerN:fill.",
+  "canvas": { "width": 960, "height": 640, "background": "#12121a" },
+  "layers": [
+    {
+      "name": "fills",
+      "designs": {
+        "layout": { "style": "grid", "rows": 6, "columns": 9 },
+        "size": { "min": 12, "max": 12, "format": "percent", "basis": "canvas-width" },
+        "palette": ["#ffffff"],
+        "fill": { "basis": "range", "from": "#ff00aa", "to": "#ff5500" },
+        "stroke": { "basis": "none" },
+        "rotate": { "basis": "defined", "value": 0 }
+      }
+    }
+  ]
+}

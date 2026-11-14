@@ -32,7 +32,7 @@ Instagram grids of the owner's past work (saved in `docs/plans/assets/headless-r
 
 ## Lessons from the original project
 
-The original is `reference/epic-pppaaattt.xyz` (Remix + Prisma + SQLite). This repo was an attempt to rebuild it; the headless approach is meant to be easier to stick with than a frontend-heavy rebuild.
+The original is [goodeats/epic-pppaaattt](https://github.com/goodeats/epic-pppaaattt) (Remix + Prisma + SQLite). This repo was an attempt to rebuild it; the headless approach is meant to be easier to stick with than a frontend-heavy rebuild. Remaining ideas (linked-list rows, watermark, print units) are in [`docs/reference-inspiration.md`](../reference-inspiration.md). Paths below are in that upstream repo.
 
 - **Pipeline** (`app/services/canvas/draw.service.ts`): load assets → background → build layers → draw layers → watermark. For each item `0..count`, independently pick position, size, fill, stroke, line, rotate, template (`layer/build/build-draw-layers.layer.items.service.ts`), then draw to a 2D canvas.
 - **Design vocabulary** (keep it): `layout`, `template`, `size`, `palette`, `fill`, `stroke`, `line`, `rotate`. Each has a `basis`:
@@ -55,7 +55,7 @@ The original is `reference/epic-pppaaattt.xyz` (Remix + Prisma + SQLite). This r
 - `generate(recipe, seed) → scene` is pure TypeScript: no `three`, no DOM.
 - Renderers consume the scene: **SVG** (string, vector, print-crisp, diffable) and **PNG** (from SVG via resvg). Three.js becomes an optional future renderer, not the source of truth.
 - Surfaces are thin wrappers over the same functions: **CLI**, **HTTP API**, **MCP server**, and a minimal **UI**. Headless-first.
-- Image sampling (pixel basis) moves server-side (decode with sharp, sample a color grid) so headless runs need no canvas. Not in v1.
+- Image sampling (`pixel` basis) is in engine 1.4.0: embedded PNG data URI, `pngjs` decode, cover/contain/fill, nearest centre sample. Hosted assets/`sharp` remain later.
 
 ### D2. Randomness: random by default, seed saved per roll
 
@@ -91,7 +91,7 @@ Name the drawing attributes **designs** (original vocabulary). A recipe is a **c
 }
 ```
 
-- `layers` is an **array from day one** but v1 validation allows exactly one. Multi-layer later needs no migration.
+- `layers` is an **array from day one**. Engine 1.2.0 lifted the one-layer cap: 1–8 independent layers, optional per-layer `opacity` / `blend`, still `schemaVersion` 1.
 - **Ranges** (`min`/`max`) are the main upgrade over the original's single-value size.
 - Bases carry over by name from the original so old ideas map straight across.
 - Scene output item shape: `{ shape, x, y, size, rotation, fill, stroke, lineWidth }`.
@@ -100,7 +100,7 @@ Name the drawing attributes **designs** (original vocabulary). A recipe is a **c
 
 - One portable `.sqlite` file, images included as BLOBs. Use `node:sqlite` or `better-sqlite3` (not Prisma).
 - **Rule:** anything derivable from the recipe stays in the JSON. Columns are either metadata (name, starred, timestamps) or **generated** from the blob via `json_extract`.
-- **History is linear revisions only.** No branches or merge requests.
+- **History is linear revisions only.** No branches or merge requests. Roll threads (`parent_roll_id`) are a separate tree and do not branch a recipe.
 - **Rolls** model the actual workflow: an IG grid is a set of starred rolls (revision + seed).
 - `recipe export` writes plain JSON for git/sharing.
 
@@ -139,7 +139,7 @@ CREATE TABLE assets (id TEXT PRIMARY KEY, name TEXT, mime TEXT, bytes BLOB);
 - Every recipe carries `schemaVersion`. Core ships migrations as pure functions (`v1 → v2 → …`); reads always migrate up to current.
 - **Stored revisions are never rewritten in place.** Saving after a migration creates a new revision.
 - **Permanent fixtures:** a folder of recipes from every schema version; a test asserts each still validates and renders. Breaking an old draft fails the build.
-- Each roll records `engine_version`. Old recipes always load; byte-identical re-render of an old seed is only promised within the same engine version (the stored PNG covers the rest).
+- Each revision and roll records an exact `engine_version`. Generate/re-render dispatches to that retained implementation. A missing version errors (stored PNG still returned when width is omitted). Opt-in upgrade creates a new revision/roll; originals stay unchanged. `schemaVersion` is a separate track.
 
 ### D6. 3D is months out: leave room, don't build it
 
@@ -169,7 +169,7 @@ CREATE TABLE assets (id TEXT PRIMARY KEY, name TEXT, mime TEXT, bytes BLOB);
 - [x] Fixture folder `fixtures/recipes/v1/` + "all fixtures validate and render" test (golden SVGs in `test/__goldens__/`)
 - [x] CLI `roll <recipe> [--seed] [--count] [--format] [--width] [--scene]` and `validate` (`npm run triangle -- …`)
 - [x] SQLite store (tables in D4) + CLI: `save`, `roll --save` / `roll <stored name>`, `recipes`, `rolls`, `star`/`unstar`, `export`, `export-roll` (`assets` table deferred until images arrive)
-- [x] MCP server `packages/triangle-mcp/` (protocol `2026-07-28`, SDK v2 `serveStdio` + hosted `POST /mcp` Streamable HTTP): `list_presets`, `validate_recipe`, `roll` (returns PNGs; `render` folded in), `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`; project `.cursor/mcp.json`. `variations` deferred
+- [x] MCP server `packages/triangle-mcp/` (protocol `2026-07-28`, SDK v2 `serveStdio` + hosted `POST /mcp` Streamable HTTP): `list_presets`, `validate_recipe`, `roll` (returns PNGs; `render` folded in), `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`, `upgrade_recipe`, `upgrade_roll`; project `.cursor/mcp.json`. `variations` deferred
 - [ ] Minimal `/lab` route showing latest rolls in a grid
 - [x] Acceptance: recreate the top-left piece of `ig-grid-random-fields.jpg` + convincing new variations on refresh (`fixtures/recipes/v1/green-field.json`; owner to confirm the look)
 
@@ -179,25 +179,26 @@ CREATE TABLE assets (id TEXT PRIMARY KEY, name TEXT, mime TEXT, bytes BLOB);
 - [x] Keep work: revisions, saved rolls at full size, stars, print-size export (`export-roll -w`, `get_roll_image width`)
 - [ ] Merge the PR stack into `main` in order: plan/engine → stack upgrades → store → MCP
 - [ ] Owner smoke test on their machine: `nvm use && npm install`, enable **triangle** in Cursor → Customize → MCP, run the `docs/recipes.md` chat examples; confirm the green-field look (acceptance)
-- [ ] Browse/star rolls visually outside chat (contact sheet): `/lab` route or an MCP App (X-01)
+- [x] Browse/star/export stored rolls outside chat: `/rolls` recency feed (PAT-123). `/lab` stays the canvas editor (PAT-71)
 - [ ] Optional: Cloud Agents run Node 24 by default (S-06) so cloud agents can use the MCP server too
 
-**Engine layout** (`packages/triangle-core/src/`): `version.ts` (engine/scene/schema versions), `recipe/schema-v1.ts` (frozen v1 schema), `recipe/parse-recipe.ts` (boundary parser + migration chain), `random.ts` (seeded streams), `generate.ts`, `render/render-svg.ts`, `render/render-png.ts` (Node-only, `/png` subpath), `store/` (Node-only `/store` subpath: Drizzle `schema.ts`, `recipe-store.ts`; generated SQL in `../migrations/`), `cli.ts`.
+**Engine layout** (`packages/triangle-core/src/`): `version.ts` (engine/scene/schema versions), `engines/` (frozen per-SemVer implementations), `engines.ts` (dispatcher), `recipe/schema-v1.ts` (v1 schema; additive bases allowed), `recipe/parse-recipe.ts` (boundary parser + migration chain), `random.ts` (seeded streams), `generate.ts`, `render/render-svg.ts`, `render/render-png.ts` (Node-only, `/png` subpath), `store/` (Node-only `/store` subpath: Drizzle `schema.ts`, `recipe-store.ts`; generated SQL in `../migrations/`), `cli.ts`.
 
 Follow `.cursor/rules/file-naming.mdc` (kebab-case) and run `npm run typecheck`.
 
 ## Later (not v1)
 
-- Multi-layer (lift the one-layer validation; per-layer inheritance like the original)
+- Recipe-level shared designs that layers inherit and override
 - `size.basis: "position-y"` with a curve (top-small/bottom-large fades in `ig-grid-random-fields.jpg`)
-- Pixel basis / image sampling server-side (photo mosaic in `ig-grid-patterns.jpg`)
-- Nested/inset repeats, chevron/path shapes, per-layer opacity and blend (`ig-grid-layered-stroke.jpg`, `ig-grid-patterns.jpg`)
+- Hosted `assets` table / upload / MCP upload for images (engine 1.4.0 embeds a PNG data URI; photo mosaic look is in `poster-mosaic-*`)
+- Hex and isometric lattices, mirror/kaleidoscope symmetry, and seeded per-cell subdivision for `tessellate` (PAT-96 follow-ups)
+- Nested/inset repeats, chevron/path shapes (`ig-grid-layered-stroke.jpg`, `ig-grid-patterns.jpg`); per-layer clip/mask, more blend modes, frame-relative size/line bases (`frame-width` / `frame-height`)
 - Importer from existing `sketches/*.json` (`sketch-document-to-recipe.ts`)
 - Three.js renderer + `depth` design (D6)
 
 ## Open questions
 
-Technical questions are tracked in [`docs/tech-decisions.md`](../tech-decisions.md). Resolved 2026-10-17: package location (T-01), SQLite driver (T-10), DB file (T-13), seeds and PRNG (T-04, T-05), units (T-12). Accepted by the owner: storage via Drizzle (T-16), Vitest-only tests, Node 24, Biome, TS 7 (T-17–T-20). Still open there: S-06 (Cloud Agent Node 24), X-01–X-02.
+Technical questions are tracked in [`docs/tech-decisions.md`](../tech-decisions.md). Resolved 2026-10-17: package location (T-01), SQLite driver (T-10), DB file (T-13), seeds and PRNG (T-04, T-05), units (T-12). Accepted by the owner: storage via Drizzle (T-16), Vitest-only tests, Node 24, Biome, TS 7 (T-17–T-20). Engine pinning is T-29 (was X-02). Still open there: S-06 (Cloud Agent Node 24), X-01.
 
 ## Decision log
 
@@ -210,3 +211,18 @@ Technical questions are tracked in [`docs/tech-decisions.md`](../tech-decisions.
 | 2026-10-18 | MCP slice. Targets the current spec revision `2026-07-28` (stateless, no `initialize`, `server/discover`) with the official v2 TypeScript SDK; legacy clients are still served. Own package `packages/triangle-mcp` so the engine stays free of MCP deps. `render` folded into `roll` (every roll returns PNG previews); stored rolls are full canvas size, previews default to 512px. Recipe inputs advertise the full JSON Schema but are validated by `parseRecipe` and stored exactly as given. `variations` deferred. |
 | 2026-11-07 | Hosted Streamable HTTP (PAT-80). `createMcpHandler(() => createServer({ dbPath: ART_DB_PATH }))` at `POST /mcp` on the Express app, in front of the browser auth gate. Static Bearer (`MCP_BEARER_TOKEN`); canonical Origin allowlist; fail closed if the secret is unset. Stdio + `.cursor/mcp.json` unchanged. |
 | 2026-11-07 | PAT-99: hosted browser gate is GitHub OAuth (allowlisted numeric user id). Auth tables (`users`, `connections`, `sessions`) live in `art.sqlite` via Drizzle migration `0001_auth-tables`. |
+| 2026-11-07 | PAT-98: stopped vendoring `reference/` (Dependabot was scanning lockfiles there). Inspiration notes: [`docs/reference-inspiration.md`](../reference-inspiration.md). |
+| 2026-11-07 | PAT-83 Slice A (interim) + PAT-100: engine 1.1.0 adds fill `match-stroke` (no schemaVersion bump). Resize re-render uses explicit certified pairs (`1.0.0` → `1.1.0`) with frozen scene/SVG goldens; unverified pairs keep the stored PNG. Certified pairs do not close PAT-83 — exact engine pinning with retained historical engines is a follow-up. |
+| 2026-11-07 | PAT-83 full pinning (T-29): retained engines `1.0.0` and `1.1.0`, dispatcher, exact pin on revisions and rolls, missing-version errors, opt-in `upgrade` / `upgrade-roll`. Certified-pair gate removed. |
+| 2026-11-07 | PAT-74: engine 1.2.0 minor. `schemaVersion` 1 stays; `layers` is 1–8 with optional `opacity` / `blend` (`normal` \| `multiply` \| `screen`). Scene `layers` metadata and SVG group wrappers are omitted for default single-layer recipes so existing goldens stay byte-identical. Item cap 200,000 is the sum across layers. Layout placement goes through `resolveLayerLayoutFrame` (today: full canvas at 0,0) so a later bounds/offset ticket does not rewrite `resolvePosition`. |
+| 2026-11-07 | PAT-74 hold: the 200k item-sum is an engine 1.2.0 / new-art budget (`assertItemBudget` on generate, validate, and save/upgrade onto 1.2.0+), not a `parseRecipe` schema refinement. Pinned 1.0.0 / 1.1.0 revisions still load, roll, and resize historically valid grids (up to 1000×1000). SVG 1.2.0 joins item markup in a loop so a cap-sized scene does not spread past V8's argument limit. |
+| 2026-11-07 | PAT-115: engine 1.3.0 minor. `schemaVersion` 1 stays; optional `layers[].frame` (`x`, `y`, `width`, `height`, `format` percent\|pixel). Omitted frame takes the 1.2.0 full-canvas path verbatim (existing goldens byte-identical). Explicit `{x:0,y:0,width:100,height:100}` matches omitted. Negative/oversized frames allowed; clipping is the outer canvas viewBox only. No scene `frame` field — item `x`/`y` already record placement. Tessellate (PAT-96) not landed; whichever merges second wires frame into that layout. |
+| 2026-11-07 | PAT-76: engine 1.4.0 minor, rebased onto PAT-115 (#73). Additive `designs.image` + fill/stroke `pixel` on `schemaVersion` 1. `pngjs` decode of an embedded PNG data URI; cover/contain/fill; nearest centre sample; no new RNG stream. Image fit maps over the full canvas, not the layout frame. Engine 1.4.0 keeps 1.3.0 frame resolution. Existing recipes + seeds stay byte-identical. Decoder HOLD: parse a single valid IHDR (spec depth/colour-type, no duplicates) and reject >1024px / interlaced before inflate; bound IDAT with `zlib.maxOutputLength`. |
+| 2026-11-13 | PAT-123: hosted `/rolls` recency feed (newest first) plus `/rolls/:rollId`, with `view`, `recipe`, `engine`, `q`, and an opaque keyset `cursor`. Star and PNG/SVG export use the roll's exact pinned engine. Authenticated `/` redirects to `/rolls`. MCP `roll` `save` now defaults to true; `save: false` is the throwaway preview. No schema, engine, or DB migration. |
+| 2026-11-10 | PAT-96: engine 1.5.0 minor. Additive layout `{ style: "tessellate", columns: 2..1000 }` on `schemaVersion` 1 (`applied-defaults.json` unchanged). `s = 2·W/columns`, `h = s·√3/2`, `rows = ceil(H/h)`, centres `x = k·s/2` for k in [0, columns]; `(k + r)` even is up (rotation 0, centroid `r·h + 2h/3`), odd is down (180, `r·h + h/3`). Row-major; no position/size/rotate draws; fill/stroke/line use their streams; stroke-fit still applies (grout). `size` is required but ignored; `rotate` other than omitted / `defined` 0 is a schema error. Per-layer `(columns + 1)·rows ≤ 200,000` is checked in `parseRecipe` (no historical recipe can hold tessellate, so this does not break old pins) and counts toward the cross-layer budget. Frame rule (PAT-115 merged first): W/H/offset are the layer frame; `pixel` sampling still maps over the full canvas. 1.0.0–1.4.0 throw on tessellate. Frozen `v1-5-0` / `rng-v1-5-0` / `svg-v1-5-0` (SVG identical to 1.4.0, copied because `check:structure` requires the trio). Scene goldens that were stamped 1.4.0 stay byte-identical: their tests now pin `generate(..., '1.4.0')` and assert 1.5.0 artwork matches. Frozen 1.4.0 compat goldens added (`offset-grids`, `poster-mosaic-grid`). |
+| 2026-11-13 | PAT-102: engine 1.6.0 minor. `schemaVersion` 1 stays (`applied-defaults.json` unchanged). `line.width` is `number \| { min, max }` (finite, `min >= 0`, `max >= min`). A number draws nothing. A range samples each triangle uniformly on [min, max) from a new stream `seed:layerN:line` only; other streams stay put. `format` and `basis` apply to the sampled value; `basis: "size"` is that triangle's sampled side. `{ min: x, max: x }` matches fixed `x`. 1.0.0–1.5.0 throw on a range and still emit byte-identical scenes for fixed widths. `sampleLineWidth` is the hook later position/field modulators replace. Frozen `v1-6-0` / `rng-v1-6-0` / `svg-v1-6-0` (SVG copied from 1.5.0). Tessellate scene goldens stay stamped 1.5.0. |
+| 2026-11-13 | PAT-103: engine 1.7.0 minor. `schemaVersion` 1 stays (`applied-defaults.json` unchanged). Fill and/or stroke `{ basis: "range", from, to }` (`#rrggbb`). One `t` uniform on [0, 1) from the existing `fill` or `stroke` stream, only when that basis is used. OKLCH short-way hue (equal 180° arcs increase hue). Chroma below `1e-4` (`ACHROMATIC_CHROMA`) uses the other endpoint's hue; both achromatic is a lightness ramp. Gamut is pure JS: OKLab (Ottosson 2021) → linear sRGB, clip [0, 1], IEC 61966-2-1, `Math.round` 8-bit lowercase hex. `t=0`/`t=1` and `from==to` return the endpoint with no conversion. `match-stroke` still copies the sampled stroke and draws no fill `t`. 1.0.0–1.6.0 throw on the basis. No new dependency. Frozen `v1-7-0` / `rng-v1-7-0` / `svg-v1-7-0` / `color-v1-7-0` (RNG and SVG copied from 1.6.0). Line-width scene goldens stay stamped 1.6.0. |
+| 2026-11-13 | PAT-127: engine 2.0.0 major. `schemaVersion` 1 stays. Fill `match-stroke` with a `range` stroke copies that sampled hex onto every triangle and still draws no fill `t`. Engine 1.7.0 only copied a stroke whose hex was in `colors`, so interpolated samples stayed `fill: null` (hollow outlines). Discrete strokes (`defined`, `palette-random`, and the rest) still fill only when the hex is listed, so `cyan-outlines` and every earlier golden stay byte-identical. 1.7.0 remains frozen and hollow for this pair; it is not a 1.7.1 patch because a patch must not change output, and the same recipe + seed now generates a different scene. 1.5.0 and 1.6.0 cannot express `range` and already fill discrete matches. Frozen `v2-0-0` / `rng-v2-0-0` / `svg-v2-0-0` (RNG and SVG copied from 1.7.0; color math still `color-v1-7-0`). |
+| 2026-11-14 | PAT-126: MCP `roll` still saves by default. An inline recipe with no name is stored as `untitled-` plus 16 hex chars of sha256 of the parsed recipe (schema key order, defaults applied), so the same recipe stays one stored recipe. `save: false` stays a throwaway. Unknown `/api` paths, including `/api/rolls/*`, return JSON `{ message: "Not found." }` before the SPA handler. No schema, engine, or DB change. |
+| 2026-11-14 | PAT-92: nullable `rolls.parent_roll_id` (migration `0004_parent-roll-id`, on delete restrict). A child roll is a new row. `upgrade_roll` sets the parent to the source and keeps the source seed. Re-roll on the site uses a new seed; `engine: "current"` appends a linear revision at the current pin when the roll's pin differs and does not rewrite the parent. No recipe schema bump and no engine bump. |
+| 2026-11-14 | PAT-71: `POST /api/rolls` `{ recipe, seed, engineVersion, parentRollId?, name? }` re-validates, `saveRecipe` (no-op when the JSON is unchanged), then `addRoll`. Lab's live preview is client `generate` + `renderSvg`. No schema, engine, scene, or DB change. Pixel decode stays on the server. |

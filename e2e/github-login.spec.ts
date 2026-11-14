@@ -11,11 +11,12 @@ test('pages redirect to the GitHub login page', async ({ page }) => {
   await expect(page.getByText('Owner sign-in only')).toBeVisible();
 });
 
-test('the login form posts to GitHub OAuth with a CSRF token', async ({ page }) => {
+test('the login form posts to GitHub OAuth with a honeypot field', async ({ page }) => {
   await page.goto('/login?next=/api/sketches');
   const form = page.locator('form');
   await expect(form).toHaveAttribute('action', '/auth/github');
   await expect(form).toHaveAttribute('method', 'post');
-  await expect(form.locator('input[name="csrf"]')).not.toHaveValue('');
+  await expect(form.locator('input[name="website"]')).toHaveCount(1);
+  await expect(form.locator('input[name="csrf"]')).toHaveCount(0);
   await expect(form.locator('input[name="next"]')).toHaveValue('/api/sketches');
 });

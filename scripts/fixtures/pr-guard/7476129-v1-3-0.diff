@@ -1,0 +1,7 @@
+diff --git a/packages/triangle-core/src/engines/v1-3-0.ts b/packages/triangle-core/src/engines/v1-3-0.ts
+index c9e3c78..832615d 100644
+--- a/packages/triangle-core/src/engines/v1-3-0.ts
++++ b/packages/triangle-core/src/engines/v1-3-0.ts
+@@ -180,0 +181,2 @@ function resolveColor(
++    case 'pixel':
++      throw new Error(`engine ${ENGINE_V1_3_0} does not support color basis pixel`);

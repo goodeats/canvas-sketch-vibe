@@ -16,7 +16,6 @@ import {
   TRIANGLE_TEMPLATE_EXAMPLES
 } from '@shared/templates';
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { WorkspaceModeSelect } from '@/components/layout/workspace-mode-toggle';
 import { SketchSidebarPanel } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-sidebar-panel';
 import { SketchWorkspaceShell } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-workspace-shell';
@@ -30,7 +29,6 @@ export interface TemplateWorkspaceProps {
 }
 
 export function TemplateWorkspace({ mode, templateId }: TemplateWorkspaceProps) {
-  const navigate = useNavigate();
   const selectedTemplateId = mode === 'detail' ? templateId : undefined;
 
   const selectedExample = useMemo(
@@ -41,17 +39,6 @@ export function TemplateWorkspace({ mode, templateId }: TemplateWorkspaceProps) 
   const [document, setDocument] = useState<TemplateDocument>(DEFAULT_TRIANGLE_TEMPLATE_DOCUMENT);
   const [previewWidthPercent, setPreviewWidthPercent] = useState(DEFAULT_PREVIEW_WIDTH_PERCENT);
   const [highlightedStepIndex, setHighlightedStepIndex] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (
-      mode === 'detail' &&
-      selectedTemplateId &&
-      TRIANGLE_TEMPLATE_EXAMPLES.length > 0 &&
-      !selectedExample
-    ) {
-      navigate('/templates', { replace: true });
-    }
-  }, [mode, navigate, selectedExample, selectedTemplateId]);
 
   useEffect(() => {
     if (selectedExample) {

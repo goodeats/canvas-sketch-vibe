@@ -21,6 +21,7 @@ const envKeys = [
   'GITHUB_CLIENT_SECRET',
   'ALLOWED_GITHUB_USER_ID',
   'SESSION_SECRET',
+  'APP_ORIGIN',
   'COMMIT_SHA',
   'MCP_BEARER_TOKEN',
   'MCP_ALLOWED_ORIGINS',
@@ -37,7 +38,9 @@ const tools = [
   'get_recipe',
   'list_rolls',
   'star_roll',
-  'get_roll_image'
+  'get_roll_image',
+  'upgrade_recipe',
+  'upgrade_roll'
 ];
 
 let app: App | undefined;

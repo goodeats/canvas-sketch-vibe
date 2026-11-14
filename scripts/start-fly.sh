@@ -8,7 +8,8 @@ mkdir -p "$DATA_DIR/sketches/my" "$DATA_DIR/sketches/assets" "$DATA_DIR/prompts"
 cp -R /app/sketches/assets-seed/. "$DATA_DIR/sketches/assets/"
 
 cd /app
-SERVER="node --import tsx server/index.ts"
+# Load Sentry before Express so request isolation and error capture wrap the app.
+SERVER="node --import tsx --import ./server/instrument.ts server/index.ts"
 
 if [ -n "${BUCKET_NAME:-}" ]; then
   exec litestream replicate -config /app/litestream.yml -exec "$SERVER"

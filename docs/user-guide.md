@@ -1,6 +1,8 @@
 # Canvas Sketch Vibe — Simple guide
 
-This is a small desktop app that runs in your web browser. You use it to browse generative art “sketches,” change their settings, and save your work — no design degree required.
+Stored triangle rolls live at [https://traingles.com/rolls](https://traingles.com/rolls) (staging: [https://staging.traingles.com/rolls](https://staging.traingles.com/rolls)). That page lists every saved roll, newest first. Star one, filter it, and download the PNG or SVG from the tile menu or the roll's own page. On a phone, Rolls, Starred, Lab, and More sit on the bottom bar. The top bar opens navigation and the details panel. Add trAIngles to the home screen from the browser; it opens on Rolls. The theme control in the sidebar switches light, dark, and system.
+
+The rest of this guide is the local sketch editor.
 
 ---
 

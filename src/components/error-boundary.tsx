@@ -12,10 +12,18 @@ function getErrorMessage(error: unknown): string {
   return 'Unknown error';
 }
 
+function formatRouteErrorData(data: unknown): string {
+  if (typeof data === 'string') return data;
+  if (data && typeof data === 'object' && 'message' in data && typeof data.message === 'string') {
+    return data.message;
+  }
+  return 'Error';
+}
+
 export function GeneralErrorBoundary({
   defaultStatusHandler = ({ error }) => (
     <p>
-      {error.status} {typeof error.data === 'string' ? error.data : 'Error'}
+      {error.status} {formatRouteErrorData(error.data)}
     </p>
   ),
   statusHandlers,

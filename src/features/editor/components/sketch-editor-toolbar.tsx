@@ -33,6 +33,10 @@ export function SketchEditorToolbar({
   selectedSketch
 }: SketchEditorToolbarProps) {
   const [metadataOpen, setMetadataOpen] = useState(false);
+  // The document menu closes on select and would immediately dismiss a popover opened in the same turn.
+  function openMetadata() {
+    setTimeout(() => setMetadataOpen(true), 200);
+  }
 
   const ctx = useMemo(
     () => ({
@@ -51,14 +55,14 @@ export function SketchEditorToolbar({
   const headerActions = (
     <>
       <SketchSaveCluster ctx={ctx} isDirty={isDirty} />
-      <SketchDocumentMenu ctx={ctx} onOpenMetadata={() => setMetadataOpen(true)} />
+      <SketchDocumentMenu ctx={ctx} onOpenMetadata={openMetadata} />
     </>
   );
 
   const mobileActions = (
     <>
       <SketchSaveCluster ctx={ctx} isDirty={isDirty} />
-      <SketchDocumentMenu ctx={ctx} onOpenMetadata={() => setMetadataOpen(true)} />
+      <SketchDocumentMenu ctx={ctx} onOpenMetadata={openMetadata} />
     </>
   );
 

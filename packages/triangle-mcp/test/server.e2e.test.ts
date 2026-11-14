@@ -1,20 +1,36 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import {
+  ENGINE_VERSION,
+  generate,
+  MCP_RERENDER_RECOVERY_HINT,
+  parseRecipe,
+  renderSvg,
+  type Scene
+} from '@canvas-sketch-vibe/triangle-core';
+import { renderPng } from '@canvas-sketch-vibe/triangle-core/png';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import Database from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const packageRoot = join(import.meta.dirname, '..');
 const tsx = join(packageRoot, '..', '..', 'node_modules', '.bin', 'tsx');
 const server = join(packageRoot, 'src', 'server.ts');
+const goldenScene = JSON.parse(
+  readFileSync(
+    join(packageRoot, '..', 'triangle-core', 'fixtures', 'engine-compat', '1.0.0', 'grid-minimal.scene.json'),
+    'utf8'
+  )
+) as Scene;
 
 type Content = { type: string; text?: string; data?: string; mimeType?: string };
 type ToolResult = { content: Content[]; structuredContent?: unknown; isError?: boolean };
 type RecipeJson = { layers: { designs: Record<string, unknown> }[] };
 type Preset = { name: string; recipe: RecipeJson };
-type Roll = { seed: string; rollId: string; recipe?: string; revision?: number };
-type RollRow = { id: string; starred: boolean };
+type Roll = { seed: string; rollId: string; recipe?: string; revision?: number; engineVersion?: string };
+type RollRow = { id: string; starred: boolean; engineVersion?: string };
 
 const structured = <T>(result: ToolResult) => result.structuredContent as T;
 
@@ -38,10 +54,38 @@ async function connect(
   clients.push(client);
   const call = async (name: string, args: Record<string, unknown> = {}) =>
     (await client.callTool({ name, arguments: args })) as ToolResult;
-  return { client, call };
+  return { client, call, dbPath };
+}
+
+function openRollsDb(dbPath: string) {
+  const sqlite = new Database(dbPath);
+  sqlite.pragma('busy_timeout = 5000');
+  return sqlite;
+}
+
+function setRollEngine(dbPath: string, rollId: string, engineVersion: string) {
+  const sqlite = openRollsDb(dbPath);
+  try {
+    sqlite.prepare('UPDATE rolls SET engine_version = ? WHERE id = ?').run(engineVersion, rollId);
+  } finally {
+    sqlite.close();
+  }
+}
+
+function rollEngine(dbPath: string, rollId: string): string {
+  const sqlite = openRollsDb(dbPath);
+  try {
+    const row = sqlite.prepare('SELECT engine_version AS engine FROM rolls WHERE id = ?').get(rollId) as {
+      engine: string;
+    };
+    return row.engine;
+  } finally {
+    sqlite.close();
+  }
 }
 
 const pngWidth = (block: Content) => Buffer.from(block.data ?? '', 'base64').readUInt32BE(16);
+const pngHeight = (block: Content) => Buffer.from(block.data ?? '', 'base64').readUInt32BE(20);
 
 afterEach(async () => {
   await Promise.all(clients.splice(0).map((client) => client.close()));
@@ -62,14 +106,22 @@ describe('triangle MCP server over stdio', () => {
       'get_recipe',
       'list_rolls',
       'star_roll',
-      'get_roll_image'
+      'get_roll_image',
+      'upgrade_recipe',
+      'upgrade_roll'
     ]);
     const roll = tools.find((tool) => tool.name === 'roll');
-    const properties = roll?.inputSchema.properties as Record<string, { properties: object }> | undefined;
+    const properties = roll?.inputSchema.properties as
+      | Record<string, { properties?: object; default?: unknown }>
+      | undefined;
+    expect(properties?.save?.default).toBe(true);
     expect(Object.keys(properties?.recipe?.properties ?? {})).toEqual(
       expect.arrayContaining(['schemaVersion', 'canvas', 'layers'])
     );
     expect(roll?.annotations?.readOnlyHint).toBe(false);
+    const upgradeRecipe = tools.find((tool) => tool.name === 'upgrade_recipe');
+    expect(upgradeRecipe?.annotations?.idempotentHint).toBe(false);
+    expect(upgradeRecipe?.annotations?.destructiveHint).toBe(false);
   });
 
   it('still serves 2025-era clients (initialize handshake)', async () => {
@@ -83,7 +135,7 @@ describe('triangle MCP server over stdio', () => {
     const { call } = await connect('modern');
     const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
     const preset = presets.find((p) => p.name === 'green-field');
-    const result = await call('roll', { recipe: preset?.recipe, count: 2, width: 256 });
+    const result = await call('roll', { recipe: preset?.recipe, count: 2, width: 256, save: false });
     expect(result.isError).toBeFalsy();
     const images = result.content.filter((block) => block.type === 'image');
     expect(images).toHaveLength(2);
@@ -92,6 +144,96 @@ describe('triangle MCP server over stdio', () => {
     expect(new Set(rolls.map((roll) => roll.seed)).size).toBe(2);
     expect(rolls[0]).not.toHaveProperty('rollId');
     expect(structured<{ recipes: unknown[] }>(await call('list_recipes')).recipes).toEqual([]);
+  });
+
+  it('saves a roll by default and skips the store when save is false', async () => {
+    const { call } = await connect('modern');
+    const recipe = {
+      schemaVersion: 1,
+      name: 'default-save',
+      canvas: { width: 64, height: 64, background: '#000000' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'random', count: 1 },
+            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ffffff'],
+            fill: { basis: 'defined', color: '#ffffff' }
+          }
+        }
+      ]
+    };
+    const saved = await call('roll', { recipe, width: 64 });
+    expect(saved.isError).toBeFalsy();
+    const [roll] = structured<{ rolls: Roll[] }>(saved).rolls;
+    expect(roll?.rollId).toEqual(expect.any(String));
+    expect(
+      structured<{ rolls: { id: string }[] }>(await call('list_rolls', { name: 'default-save' })).rolls
+    ).toHaveLength(1);
+    const preview = await call('roll', { recipe, save: false, seed: 'throwaway', width: 64 });
+    expect(structured<{ rolls: Roll[] }>(preview).rolls[0]).not.toHaveProperty('rollId');
+    expect(
+      structured<{ rolls: unknown[] }>(await call('list_rolls', { name: 'default-save' })).rolls
+    ).toHaveLength(1);
+  });
+
+  it('saves an unnamed inline recipe under a deterministic untitled name', async () => {
+    const { call } = await connect('modern');
+    const recipe = {
+      schemaVersion: 1,
+      canvas: { width: 64, height: 64, background: '#000000' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'random', count: 1 },
+            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ffffff'],
+            fill: { basis: 'defined', color: '#ffffff' }
+          }
+        }
+      ]
+    };
+    const reordered = {
+      layers: recipe.layers,
+      canvas: recipe.canvas,
+      schemaVersion: recipe.schemaVersion
+    };
+
+    const saved = await call('roll', { recipe, width: 64, seed: 'unnamed-a' });
+    expect(saved.isError).toBeFalsy();
+    const [roll] = structured<{ rolls: Roll[] }>(saved).rolls;
+    expect(roll?.recipe).toMatch(/^untitled-[0-9a-f]{16}$/);
+    expect(roll?.rollId).toEqual(expect.any(String));
+    expect(roll?.revision).toBe(1);
+
+    const again = await call('roll', { recipe: reordered, width: 64, seed: 'unnamed-b' });
+    expect(again.isError).toBeFalsy();
+    const [second] = structured<{ rolls: Roll[] }>(again).rolls;
+    expect(second?.recipe).toBe(roll?.recipe);
+    expect(second?.revision).toBe(1);
+
+    const listed = structured<{ rolls: { id: string }[] }>(
+      await call('list_rolls', { name: roll?.recipe })
+    ).rolls;
+    expect(listed.map((row) => row.id).sort()).toEqual([roll?.rollId, second?.rollId].sort());
+
+    const other = {
+      ...recipe,
+      canvas: { ...recipe.canvas, background: '#111111' }
+    };
+    const different = await call('roll', { recipe: other, width: 64, seed: 'unnamed-c' });
+    const [third] = structured<{ rolls: Roll[] }>(different).rolls;
+    expect(third?.recipe).toMatch(/^untitled-[0-9a-f]{16}$/);
+    expect(third?.recipe).not.toBe(roll?.recipe);
+
+    const preview = await call('roll', { recipe, save: false, seed: 'throwaway', width: 64 });
+    expect(structured<{ rolls: Roll[] }>(preview).rolls[0]).not.toHaveProperty('rollId');
+    expect(
+      structured<{ rolls: unknown[] }>(await call('list_rolls', { name: roll?.recipe })).rolls
+    ).toHaveLength(2);
+    expect(
+      structured<{ recipes: { name: string }[] }>(await call('list_recipes')).recipes.map((row) => row.name)
+    ).toEqual(expect.arrayContaining([roll?.recipe, third?.recipe]));
   });
 
   it('saves rolls, stars them, and re-renders a stored roll from its seed', async () => {
@@ -125,6 +267,436 @@ describe('triangle MCP server over stdio', () => {
     });
   });
 
+  it('validates, saves, and rolls match-stroke recipes with CLI/MCP same-seed parity', async () => {
+    const { call } = await connect('modern');
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const preset = presets.find((p) => p.name === 'cyan-outlines');
+    expect(preset).toBeTruthy();
+    const recipe = preset?.recipe;
+    expect(recipe?.layers[0]?.designs.fill).toEqual({ basis: 'match-stroke', colors: ['#00ffff'] });
+
+    const valid = await call('validate_recipe', { recipe });
+    expect(valid.isError).toBeFalsy();
+    expect(structured(valid)).toMatchObject({ ok: true, schemaVersion: 1, name: 'cyan-outlines' });
+
+    const saved = await call('save_recipe', { recipe });
+    expect(saved.isError).toBeFalsy();
+    expect(structured(saved)).toMatchObject({ name: 'cyan-outlines', revision: 1, created: true });
+
+    const seed = 'mcp-parity';
+    const rolled = await call('roll', { name: 'cyan-outlines', seed, width: 256 });
+    expect(rolled.isError).toBeFalsy();
+    const png = rolled.content.find((block) => block.type === 'image');
+    const expected = renderPng(renderSvg(generate(parseRecipe(recipe), seed)), { width: 256 });
+    expect(png?.data).toBe(expected.toString('base64'));
+  });
+
+  it('validates and rolls a pixel mosaic with CLI/MCP same-seed parity', async () => {
+    const { call } = await connect('modern');
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const preset = presets.find((p) => p.name === 'poster-mosaic-grid');
+    expect(preset).toBeTruthy();
+    const recipe = preset?.recipe;
+    expect(recipe?.layers[0]?.designs.fill).toEqual({ basis: 'pixel' });
+
+    const valid = await call('validate_recipe', { recipe });
+    expect(valid.isError).toBeFalsy();
+    expect(structured(valid)).toMatchObject({ ok: true, schemaVersion: 1, name: 'poster-mosaic-grid' });
+
+    const seed = 'mcp-parity';
+    const rolled = await call('roll', { recipe, seed, width: 256 });
+    expect(rolled.isError).toBeFalsy();
+    const png = rolled.content.find((block) => block.type === 'image');
+    const expected = renderPng(renderSvg(generate(parseRecipe(recipe), seed)), { width: 256 });
+    expect(png?.data).toBe(expected.toString('base64'));
+    expect(structured<{ rolls: Roll[] }>(rolled).rolls[0]).toMatchObject({
+      engineVersion: ENGINE_VERSION,
+      seed
+    });
+  });
+
+  it('rolls the tessellate-grout preset to the same image as the CLI golden SVG', async () => {
+    const { client, call } = await connect('modern');
+    const { tools } = await client.listTools();
+    const rollSchema = JSON.stringify(tools.find((tool) => tool.name === 'roll')?.inputSchema);
+    expect(rollSchema).toContain('tessellate');
+    expect(rollSchema).toContain('ignored under layout \\"tessellate\\"');
+
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const preset = presets.find((p) => p.name === 'tessellate-grout');
+    expect(preset?.recipe.layers[0]?.designs.layout).toEqual({ style: 'tessellate', columns: 16 });
+    const recipe = preset?.recipe;
+
+    const valid = await call('validate_recipe', { recipe });
+    expect(valid.isError).toBeFalsy();
+    expect(structured(valid)).toMatchObject({ ok: true, schemaVersion: 1, name: 'tessellate-grout' });
+
+    const rolled = await call('roll', { recipe, seed: 'golden', width: 1000 });
+    expect(rolled.isError).toBeFalsy();
+    expect(structured<{ rolls: Roll[] }>(rolled).rolls[0]).toMatchObject({
+      seed: 'golden',
+      items: 170,
+      engineVersion: ENGINE_VERSION
+    });
+    const cliGoldenSvg = readFileSync(
+      join(packageRoot, '..', 'triangle-core', 'test', '__goldens__', 'v1', 'tessellate-grout.svg'),
+      'utf8'
+    );
+    const png = rolled.content.find((block) => block.type === 'image');
+    expect(png?.data).toBe(renderPng(cliGoldenSvg, { width: 1000 }).toString('base64'));
+  });
+
+  it('rolls a stroke-width range to the same SVG as the CLI golden and advertises {min, max}', async () => {
+    const { client, call } = await connect('modern');
+    const { tools } = await client.listTools();
+    const rollSchema = JSON.stringify(tools.find((tool) => tool.name === 'roll')?.inputSchema);
+    expect(rollSchema).toContain('seed:layerN:line');
+    expect(rollSchema).toContain('min');
+    expect(rollSchema).toContain('max');
+
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const preset = presets.find((p) => p.name === 'stroke-width-range');
+    expect(preset?.recipe.layers[0]?.designs.line).toEqual({
+      width: { min: 0.5, max: 2 },
+      format: 'percent',
+      basis: 'canvas-width'
+    });
+    const recipe = preset?.recipe;
+
+    const valid = await call('validate_recipe', { recipe });
+    expect(valid.isError).toBeFalsy();
+    expect(structured(valid)).toMatchObject({ ok: true, schemaVersion: 1, name: 'stroke-width-range' });
+
+    const rolled = await call('roll', { recipe, seed: 'golden', width: 800 });
+    expect(rolled.isError).toBeFalsy();
+    expect(structured<{ rolls: Roll[] }>(rolled).rolls[0]).toMatchObject({
+      seed: 'golden',
+      items: 24,
+      engineVersion: ENGINE_VERSION
+    });
+    const cliGoldenSvg = readFileSync(
+      join(packageRoot, '..', 'triangle-core', 'test', '__goldens__', 'v1', 'stroke-width-range.svg'),
+      'utf8'
+    );
+    const png = rolled.content.find((block) => block.type === 'image');
+    expect(png?.data).toBe(renderPng(cliGoldenSvg, { width: 800 }).toString('base64'));
+
+    const rejected = structuredClone(recipe) as RecipeJson;
+    const [layer] = rejected.layers;
+    if (!layer) throw new Error('stroke-width-range has no layers');
+    layer.designs.line = { width: { min: 2, max: 0.5 }, format: 'percent', basis: 'canvas-width' };
+    const invalid = await call('validate_recipe', { recipe: rejected });
+    expect(invalid.isError).toBe(true);
+    expect(invalid.content[0]?.text).toContain('layers[0].designs.line.width.max');
+    expect(invalid.content[0]?.text).toContain('max must be >= min');
+  });
+
+  it('rolls a color range to the same SVG as the CLI golden and advertises the basis', async () => {
+    const { client, call } = await connect('modern');
+    const { tools } = await client.listTools();
+    const rollSchema = JSON.stringify(tools.find((tool) => tool.name === 'roll')?.inputSchema);
+    expect(rollSchema).toContain('OKLCH');
+    expect(rollSchema).toContain('seed:layerN:fill');
+
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const preset = presets.find((p) => p.name === 'color-range');
+    expect(preset?.recipe.layers[0]?.designs.fill).toEqual({
+      basis: 'range',
+      from: '#ff00aa',
+      to: '#ff5500'
+    });
+    const recipe = preset?.recipe;
+
+    const valid = await call('validate_recipe', { recipe });
+    expect(valid.isError).toBeFalsy();
+    expect(structured(valid)).toMatchObject({ ok: true, schemaVersion: 1, name: 'color-range' });
+
+    const rolled = await call('roll', { recipe, seed: 'golden', width: 960 });
+    expect(rolled.isError).toBeFalsy();
+    expect(structured<{ rolls: Roll[] }>(rolled).rolls[0]).toMatchObject({
+      seed: 'golden',
+      items: 54,
+      engineVersion: ENGINE_VERSION
+    });
+    const cliGoldenSvg = readFileSync(
+      join(packageRoot, '..', 'triangle-core', 'test', '__goldens__', 'v1', 'color-range.svg'),
+      'utf8'
+    );
+    const png = rolled.content.find((block) => block.type === 'image');
+    expect(png?.data).toBe(renderPng(cliGoldenSvg, { width: 960 }).toString('base64'));
+
+    const rejected = structuredClone(recipe) as RecipeJson;
+    const [layer] = rejected.layers;
+    if (!layer) throw new Error('color-range has no layers');
+    layer.designs.fill = { basis: 'range', from: 'nope', to: '#ffffff' };
+    const invalid = await call('validate_recipe', { recipe: rejected });
+    expect(invalid.isError).toBe(true);
+    expect(invalid.content[0]?.text).toContain('layers[0].designs.fill.from');
+    expect(invalid.content[0]?.text).toContain('expected a #rrggbb color');
+  });
+
+  it('rolls match-stroke recipes to the same PNG as the CLI golden SVG', async () => {
+    const { call } = await connect('modern');
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    for (const name of ['match-stroke-range', 'match-stroke-defined', 'match-stroke-palette-random']) {
+      const recipe = presets.find((preset) => preset.name === name)?.recipe;
+      expect(recipe?.layers[0]?.designs.fill).toMatchObject({ basis: 'match-stroke' });
+      const rolled = await call('roll', { recipe, seed: 'golden', save: false, width: 320 });
+      expect(rolled.isError).toBeFalsy();
+      expect(structured<{ rolls: Roll[] }>(rolled).rolls[0]).toMatchObject({
+        seed: 'golden',
+        items: 12,
+        engineVersion: ENGINE_VERSION
+      });
+      const cliGoldenSvg = readFileSync(
+        join(packageRoot, '..', 'triangle-core', 'test', '__goldens__', 'v1', `${name}.svg`),
+        'utf8'
+      );
+      const png = rolled.content.find((block) => block.type === 'image');
+      expect(png?.data).toBe(renderPng(cliGoldenSvg, { width: 320 }).toString('base64'));
+      const again = renderPng(renderSvg(generate(parseRecipe(recipe), 'golden')), { width: 320 });
+      expect(png?.data).toBe(again.toString('base64'));
+    }
+  });
+
+  it('rejects a rotated tessellate recipe with the rotate path', async () => {
+    const { call } = await connect('modern');
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const recipe = structuredClone(presets.find((p) => p.name === 'tessellate-grout')?.recipe) as RecipeJson;
+    const [layer] = recipe.layers;
+    if (!layer) throw new Error('tessellate-grout has no layers');
+    layer.designs.rotate = { basis: 'random' };
+    const rejected = await call('validate_recipe', { recipe });
+    expect(rejected.isError).toBe(true);
+    expect(rejected.content[0]?.text).toContain('layers[0].designs.rotate');
+  });
+
+  it('rolls a multi-layer recipe with the same PNG as the core engine', async () => {
+    const { call } = await connect('modern');
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const preset = presets.find((p) => p.name === 'layered-stroke');
+    expect(preset).toBeTruthy();
+    const recipe = preset?.recipe;
+    expect(recipe?.layers).toHaveLength(2);
+
+    const seed = 'golden';
+    const rolled = await call('roll', { recipe, seed, width: 256 });
+    expect(rolled.isError).toBeFalsy();
+    const png = rolled.content.find((block) => block.type === 'image');
+    const expected = renderPng(renderSvg(generate(parseRecipe(recipe), seed)), { width: 256 });
+    expect(png?.data).toBe(expected.toString('base64'));
+    expect(structured<{ rolls: Roll[] }>(rolled).rolls[0]).toMatchObject({
+      engineVersion: ENGINE_VERSION,
+      seed
+    });
+  });
+
+  it('rolls a framed offset-grids recipe with the same PNG as the core engine', async () => {
+    const { call } = await connect('modern');
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const preset = presets.find((p) => p.name === 'offset-grids');
+    expect(preset).toBeTruthy();
+    const recipe = preset?.recipe;
+    expect(recipe?.layers).toHaveLength(2);
+
+    const seed = 'golden';
+    const rolled = await call('roll', { recipe, seed, width: 256 });
+    expect(rolled.isError).toBeFalsy();
+    const png = rolled.content.find((block) => block.type === 'image');
+    const expected = renderPng(renderSvg(generate(parseRecipe(recipe), seed)), { width: 256 });
+    expect(png?.data).toBe(expected.toString('base64'));
+    expect(structured<{ rolls: Roll[] }>(rolled).rolls[0]).toMatchObject({
+      engineVersion: ENGINE_VERSION,
+      seed,
+      items: 624
+    });
+  });
+
+  it('rolls a stored 1.0.0 revision by name on this engine', async () => {
+    const { call, dbPath } = await connect('modern');
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const recipe = presets.find((p) => p.name === 'grid-minimal')?.recipe;
+    expect((await call('save_recipe', { recipe, name: 'grid-minimal' })).isError).toBeFalsy();
+    const sqlite = openRollsDb(dbPath);
+    sqlite.prepare(`UPDATE recipe_revisions SET engine_version = '1.0.0'`).run();
+    sqlite.close();
+    const rolled = await call('roll', { name: 'grid-minimal', seed: 'golden', width: 200 });
+    expect(rolled.isError).toBeFalsy();
+    expect(structured<{ rolls: Roll[] }>(rolled).rolls[0]).toMatchObject({ engineVersion: '1.0.0' });
+  });
+
+  it('get_roll_image resizes a 1.0.0-pinned roll from the frozen golden scene and rejects missing engines with isError', async () => {
+    const { call, dbPath } = await connect('modern');
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const recipe = presets.find((p) => p.name === 'grid-minimal')?.recipe;
+    const stored = await call('save_recipe', { recipe, name: 'grid-minimal' });
+    expect(stored.isError).toBeFalsy();
+    const saved = await call('roll', { name: 'grid-minimal', save: true, seed: 'golden', width: 200 });
+    expect(saved.isError).toBeFalsy();
+    const [roll] = structured<{ rolls: Roll[] }>(saved).rolls;
+    if (!roll?.rollId) throw new Error('roll returned no rollId');
+    expect(roll).toMatchObject({ engineVersion: ENGINE_VERSION });
+
+    const original = await call('get_roll_image', { rollId: roll.rollId });
+    const originalPng = original.content.find((block) => block.type === 'image') as Content;
+    expect(pngWidth(originalPng)).toBe(400);
+
+    setRollEngine(dbPath, roll.rollId, '1.0.0');
+    // Same frozen 1.0.0 scene as packages/triangle-core/test/engine-compat.e2e.test.ts — not current generate().
+    for (const { width, height } of [
+      { width: 200, height: 250 },
+      { width: 800, height: 1000 }
+    ]) {
+      const resized = await call('get_roll_image', { rollId: roll.rollId, width });
+      expect(resized.isError).toBeFalsy();
+      const resizedPng = resized.content.find((block) => block.type === 'image') as Content;
+      expect(pngWidth(resizedPng)).toBe(width);
+      expect(pngHeight(resizedPng)).toBe(height);
+      const fromGolden = renderPng(renderSvg(goldenScene), { width });
+      expect(resizedPng.data).toBe(fromGolden.toString('base64'));
+    }
+    expect(rollEngine(dbPath, roll.rollId)).toBe('1.0.0');
+
+    setRollEngine(dbPath, roll.rollId, '1.0.1');
+    const rejected = await call('get_roll_image', { rollId: roll.rollId, width: 800 });
+    expect(rejected.isError).toBe(true);
+    expect(rejected.content[0]?.text).toContain(roll.rollId);
+    expect(rejected.content[0]?.text).toContain('1.0.1');
+    expect(rejected.content[0]?.text).toContain(ENGINE_VERSION);
+    expect(rejected.content[0]?.text).toContain('800');
+    expect(rejected.content[0]?.text).toContain(MCP_RERENDER_RECOVERY_HINT);
+
+    const omitted = await call('get_roll_image', { rollId: roll.rollId });
+    expect(omitted.isError).toBeFalsy();
+    expect(omitted.content.find((block) => block.type === 'image')?.data).toBe(originalPng.data);
+    expect(structured<RollRow>(omitted).engineVersion).toBe('1.0.1');
+
+    const sameWidth = await call('get_roll_image', { rollId: roll.rollId, width: 400 });
+    expect(sameWidth.isError).toBeFalsy();
+    expect(sameWidth.content.find((block) => block.type === 'image')?.data).toBe(originalPng.data);
+    expect(rollEngine(dbPath, roll.rollId)).toBe('1.0.1');
+  });
+
+  it('legacy clients get the same missing-engine isError recovery', async () => {
+    const { call, dbPath } = await connect('legacy');
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const recipe = presets.find((p) => p.name === 'grid-minimal')?.recipe;
+    expect((await call('save_recipe', { recipe, name: 'grid-minimal' })).isError).toBeFalsy();
+    const saved = await call('roll', { name: 'grid-minimal', save: true, seed: 'golden', width: 200 });
+    expect(saved.isError).toBeFalsy();
+    const [roll] = structured<{ rolls: Roll[] }>(saved).rolls;
+    if (!roll?.rollId) throw new Error('roll returned no rollId');
+    setRollEngine(dbPath, roll.rollId, '0.9.0');
+    const rejected = await call('get_roll_image', { rollId: roll.rollId, width: 800 });
+    expect(rejected.isError).toBe(true);
+    expect(rejected.content[0]?.text).toContain(MCP_RERENDER_RECOVERY_HINT);
+    const stored = await call('get_roll_image', { rollId: roll.rollId });
+    expect(stored.isError).toBeFalsy();
+    expect(pngWidth(stored.content.find((block) => block.type === 'image') as Content)).toBe(400);
+  });
+
+  it('upgrade_recipe and upgrade_roll create new pins and leave originals unchanged', async () => {
+    const { call, dbPath } = await connect('modern');
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const recipe = presets.find((p) => p.name === 'grid-minimal')?.recipe;
+    expect((await call('save_recipe', { recipe, name: 'grid-minimal' })).isError).toBeFalsy();
+    const saved = await call('roll', { name: 'grid-minimal', save: true, seed: 'golden', width: 200 });
+    const [roll] = structured<{ rolls: Roll[] }>(saved).rolls;
+    if (!roll?.rollId) throw new Error('roll returned no rollId');
+    const original = await call('get_roll_image', { rollId: roll.rollId });
+    const originalPng = original.content.find((block) => block.type === 'image')?.data;
+
+    const upgradedRecipe = await call('upgrade_recipe', { name: 'grid-minimal', engineVersion: '1.0.0' });
+    expect(upgradedRecipe.isError).toBeFalsy();
+    expect(structured(upgradedRecipe)).toMatchObject({
+      originalRevision: 1,
+      originalEngineVersion: ENGINE_VERSION,
+      revision: 2,
+      engineVersion: '1.0.0',
+      created: true
+    });
+    const originalRecipe = await call('get_recipe', { name: 'grid-minimal', revision: 1 });
+    expect(structured(originalRecipe)).toMatchObject({ revision: 1, engineVersion: ENGINE_VERSION });
+
+    const upgradedRoll = await call('upgrade_roll', { rollId: roll.rollId, engineVersion: '1.0.0' });
+    expect(upgradedRoll.isError).toBeFalsy();
+    const upgraded = structured<{
+      originalRollId: string;
+      rollId: string;
+      engineVersion: string;
+      createdRevision: boolean;
+      seed: string;
+    }>(upgradedRoll);
+    expect(upgraded.originalRollId).toBe(roll.rollId);
+    expect(upgraded.rollId).not.toBe(roll.rollId);
+    expect(upgraded).toMatchObject({
+      engineVersion: '1.0.0',
+      createdRevision: false,
+      revision: 2,
+      seed: 'golden',
+      parentRollId: roll.rollId
+    });
+    expect(upgradedRoll.content.some((block) => block.type === 'image')).toBe(true);
+
+    const stillOriginal = await call('get_roll_image', { rollId: roll.rollId });
+    expect(stillOriginal.content.find((block) => block.type === 'image')?.data).toBe(originalPng);
+    expect(rollEngine(dbPath, roll.rollId)).toBe(ENGINE_VERSION);
+
+    const missing = await call('upgrade_recipe', { name: 'grid-minimal', engineVersion: '9.9.9' });
+    expect(missing.isError).toBe(true);
+    expect(missing.content[0]?.text).toContain('9.9.9');
+    expect(missing.content[0]?.text).not.toContain('certified');
+  });
+
+  it('stores a child roll when parentRollId is set and save stays true', async () => {
+    const { call } = await connect('modern');
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const recipe = presets.find((preset) => preset.name === 'grid-minimal')?.recipe;
+    const saved = await call('roll', { recipe, save: true, seed: 'parent-seed', width: 128 });
+    expect(saved.isError).toBeFalsy();
+    const [parent] = structured<{ rolls: { rollId: string; parentRollId: string | null; recipe: string }[] }>(
+      saved
+    ).rolls;
+    expect(parent?.parentRollId).toBeNull();
+    expect(parent?.recipe).toMatch(/^untitled-[0-9a-f]{16}$/);
+    if (!parent?.rollId) throw new Error('roll returned no rollId');
+
+    const child = await call('roll', {
+      name: parent.recipe,
+      save: true,
+      seed: 'child-seed',
+      width: 128,
+      parentRollId: parent.rollId
+    });
+    expect(child.isError).toBeFalsy();
+    const [childRoll] = structured<{
+      rolls: { rollId: string; parentRollId: string | null; seed: string }[];
+    }>(child).rolls;
+    expect(childRoll?.parentRollId).toBe(parent.rollId);
+    expect(childRoll?.seed).toBe('child-seed');
+
+    const listed = structured<{ rolls: { id: string; parentRollId: string | null }[] }>(
+      await call('list_rolls', { name: parent.recipe })
+    );
+    expect(listed.rolls.find((roll) => roll.id === childRoll?.rollId)?.parentRollId).toBe(parent.rollId);
+    expect(listed.rolls.find((roll) => roll.id === parent.rollId)?.parentRollId).toBeNull();
+
+    const image = structured<{ id: string; parentRollId: string | null }>(
+      await call('get_roll_image', { rollId: childRoll?.rollId })
+    );
+    expect(image.parentRollId).toBe(parent.rollId);
+
+    const rejected = await call('roll', {
+      name: parent.recipe,
+      save: false,
+      parentRollId: parent.rollId,
+      width: 128
+    });
+    expect(rejected.isError).toBe(true);
+    expect(rejected.content[0]?.text).toContain('parentRollId');
+    expect(rejected.content[0]?.text).toContain('save');
+  });
+
   it('returns recipe errors the model can act on', async () => {
     const { call } = await connect('modern');
     const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
@@ -137,6 +709,18 @@ describe('triangle MCP server over stdio', () => {
     const invalid = await call('validate_recipe', { recipe: broken });
     expect(invalid.isError).toBe(true);
     expect(invalid.content[0]?.text).toContain('layers[0].designs.fill.color');
+
+    const overflow = structuredClone(recipe) as RecipeJson;
+    const overflowLayer = overflow.layers[0];
+    if (!overflowLayer) throw new Error('preset has no layer');
+    overflow.layers = [
+      { designs: { ...overflowLayer.designs, layout: { style: 'random', count: 150_000 } } },
+      { designs: { ...overflowLayer.designs, layout: { style: 'random', count: 50_001 } } }
+    ];
+    const overBudget = await call('validate_recipe', { recipe: overflow });
+    expect(overBudget.isError).toBe(true);
+    expect(overBudget.content[0]?.text).toMatch(/layer 1/);
+    expect(overBudget.content[0]?.text).toMatch(/200000/);
 
     const both = await call('roll', { recipe, name: 'green-field' });
     expect(both.isError).toBe(true);

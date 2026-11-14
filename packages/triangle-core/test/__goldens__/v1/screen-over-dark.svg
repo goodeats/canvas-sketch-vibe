@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+<rect width="400" height="400" fill="#0b0b12"/>
+<g stroke-linejoin="miter">
+<polygon points="0,-50.81 44,25.4 -44,25.4" fill="#1d3557"/>
+<polygon points="133.33,-50.81 177.33,25.4 89.33,25.4" fill="#1d3557"/>
+<polygon points="266.67,-50.81 310.67,25.4 222.67,25.4" fill="#1d3557"/>
+<polygon points="400,-50.81 444,25.4 356,25.4" fill="#1d3557"/>
+<polygon points="0,82.53 44,158.74 -44,158.74" fill="#1d3557"/>
+<polygon points="133.33,82.53 177.33,158.74 89.33,158.74" fill="#1d3557"/>
+<polygon points="266.67,82.53 310.67,158.74 222.67,158.74" fill="#1d3557"/>
+<polygon points="400,82.53 444,158.74 356,158.74" fill="#1d3557"/>
+<polygon points="0,215.86 44,292.07 -44,292.07" fill="#1d3557"/>
+<polygon points="133.33,215.86 177.33,292.07 89.33,292.07" fill="#1d3557"/>
+<polygon points="266.67,215.86 310.67,292.07 222.67,292.07" fill="#1d3557"/>
+<polygon points="400,215.86 444,292.07 356,292.07" fill="#1d3557"/>
+<polygon points="0,349.19 44,425.4 -44,425.4" fill="#1d3557"/>
+<polygon points="133.33,349.19 177.33,425.4 89.33,425.4" fill="#1d3557"/>
+<polygon points="266.67,349.19 310.67,425.4 222.67,425.4" fill="#1d3557"/>
+<polygon points="400,349.19 444,425.4 356,425.4" fill="#1d3557"/>
+<g opacity="1" style="mix-blend-mode:screen">
+<polygon points="200.14,311.63 238.33,407.64 136.09,392.72" fill="#ffd166"/>
+<polygon points="29.8,275.52 102.59,366.67 -12.73,384.13" fill="#ffd166"/>
+<polygon points="28.39,186.46 52.22,261.8 -24.94,244.77" fill="#ffd166"/>
+<polygon points="154.53,322.04 229.5,387.38 135.43,419.63" fill="#ffd166"/>
+<polygon points="69.19,219.2 104.57,295.92 20.44,288.2" fill="#ffd166"/>
+<polygon points="30.5,68.5 45.07,171.55 -51.46,132.65" fill="#ffd166"/>
+<polygon points="39.31,41.11 61.48,146.58 -40.94,113.05" fill="#00ffff"/>
+<polygon points="153.68,259.29 214.68,345.74 109.31,355.35" fill="#00ffff"/>
+<polygon points="102.19,38.61 129.51,112.3 52.03,99.11" fill="#00ffff"/>
+<polygon points="406.23,-16.56 425.43,64.72 345.44,40.71" fill="#00ffff"/>
+<polygon points="177.61,136.16 225.35,192.97 152.28,205.91" fill="#00ffff"/>
+<polygon points="225.4,-22.71 298.86,35.66 211.58,70.1" fill="#ffd166"/>
+<polygon points="321.75,151.2 381.41,208.05 302.34,231.29" fill="#ffd166"/>
+<polygon points="309.71,97.82 339.84,165.95 265.77,157.98" fill="#ffd166"/>
+<polygon points="409.02,63.96 435.36,185.7 316.76,147.65" fill="#00ffff"/>
+<polygon points="219.13,198.5 264.25,257.41 190.67,267.04" fill="#ffd166"/>
+<polygon points="269.34,151.05 331.38,251.2 213.63,254.85" fill="#ffd166"/>
+<polygon points="104.48,307.94 167.63,411.11 46.72,414.22" fill="#00ffff"/>
+</g>
+</g>
+</svg>
