@@ -1,19 +1,47 @@
 /// <reference types="vitest/config" />
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { reactRouter } from '@react-router/dev/vite';
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { playwright } from '@vitest/browser-playwright';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 
 const dirname = import.meta.dirname;
 const isVitest = Boolean(process.env.VITEST);
 const isStorybook = process.argv.some((arg) => arg.includes('storybook'));
 const useReactRouterPlugin = !isVitest && !isStorybook;
 
+function pwaPrecache(): Plugin {
+  let fonts: string[] = [];
+  return {
+    name: 'pwa-precache',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      if (this.environment?.name === 'ssr') return;
+      fonts = Object.keys(bundle)
+        .filter((file) => file.endsWith('.woff2') || file.endsWith('.woff'))
+        .map((file) => `/${file}`);
+      this.emitFile({
+        type: 'asset',
+        fileName: 'pwa-precache.json',
+        source: JSON.stringify(fonts)
+      });
+    },
+    closeBundle() {
+      // Public files are copied before this hook, so the worker on disk is the original.
+      if (fonts.length === 0) return;
+      const file = path.resolve(dirname, 'build/client/sw.js');
+      const text = readFileSync(file, 'utf8');
+      if (text.includes('/* precache ')) return;
+      writeFileSync(file, `${text}\n/* precache ${fonts.join(',')} */\n`);
+    }
+  };
+}
+
 export default defineConfig({
-  plugins: [tailwindcss(), useReactRouterPlugin ? reactRouter() : react()],
+  plugins: [tailwindcss(), pwaPrecache(), useReactRouterPlugin ? reactRouter() : react()],
   resolve: {
     alias: {
       '@': path.resolve(dirname, './src'),

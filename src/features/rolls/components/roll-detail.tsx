@@ -1,6 +1,6 @@
 import { type RollFeedItem, rollDownloadName } from '@shared/rolls/feed';
 import { ChevronDownIcon, Ellipsis, Star } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { type CSSProperties, createContext, type ReactNode, useContext, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
 import {
@@ -19,7 +19,44 @@ async function readError(response: Response): Promise<string> {
   return typeof payload?.message === 'string' ? payload.message : 'Request failed.';
 }
 
-export function RollDetail({ roll, backHref }: { roll: RollFeedItem; backHref: string }) {
+type RollDetailState = {
+  roll: RollFeedItem;
+  backHref: string;
+  starred: boolean;
+  pending: boolean;
+  status: string;
+  width: string;
+  setWidth: (width: string) => void;
+  exportError: string;
+  failed: boolean;
+  loaded: boolean;
+  setLoaded: (loaded: boolean) => void;
+  setFailed: (failed: boolean) => void;
+  mobileWidthOpen: boolean;
+  setMobileWidthOpen: (open: boolean) => void;
+  onStar: () => void;
+  onExport: (kind: 'png' | 'svg') => void;
+  copyId: () => void;
+  errorCopy: string;
+};
+
+const RollDetailContext = createContext<RollDetailState | null>(null);
+
+function useRollDetail() {
+  const value = useContext(RollDetailContext);
+  if (!value) throw new Error('Roll detail parts must render inside RollDetailProvider.');
+  return value;
+}
+
+export function RollDetailProvider({
+  roll,
+  backHref,
+  children
+}: {
+  roll: RollFeedItem;
+  backHref: string;
+  children: ReactNode;
+}) {
   const navigate = useNavigate();
   const [starred, setStarred] = useState(roll.starred);
   const [pending, setPending] = useState(false);
@@ -94,14 +131,45 @@ export function RollDetail({ roll, backHref }: { roll: RollFeedItem; backHref: s
   const errorCopy = exportError ? `${exportError} The original PNG is still available with no width.` : '';
 
   return (
-    <div className="flex min-h-full flex-1 flex-col lg:min-h-[calc(100svh-1rem)] lg:flex-row">
-      <div className="relative flex min-h-[50svh] flex-1 items-center justify-center bg-mat p-4 lg:min-h-0 lg:p-8">
+    <RollDetailContext.Provider
+      value={{
+        roll,
+        backHref,
+        starred,
+        pending,
+        status,
+        width,
+        setWidth,
+        exportError,
+        failed,
+        loaded,
+        setLoaded,
+        setFailed,
+        mobileWidthOpen,
+        setMobileWidthOpen,
+        onStar: () => void onStar(),
+        onExport: (kind) => void onExport(kind),
+        copyId: () => void copyId(),
+        errorCopy
+      }}
+    >
+      {children}
+    </RollDetailContext.Provider>
+  );
+}
+
+export function RollDetailStage() {
+  const detail = useRollDetail();
+  const { roll } = detail;
+  return (
+    <div className="relative flex min-h-[50svh] flex-1 flex-col">
+      <div className="relative flex min-h-[40svh] flex-1 items-center justify-center bg-mat p-4 lg:min-h-0 lg:p-8">
         <Button asChild variant="ghost" className="absolute top-3 left-3 z-10 min-h-11">
-          <Link to={backHref} aria-label="Back to Rolls">
+          <Link to={detail.backHref} aria-label="Back to Rolls">
             ← Rolls
           </Link>
         </Button>
-        {failed ? (
+        {detail.failed ? (
           <p className="text-muted-foreground px-4 py-16 text-center">Preview unavailable for this roll.</p>
         ) : (
           <img
@@ -110,130 +178,47 @@ export function RollDetail({ roll, backHref }: { roll: RollFeedItem; backHref: s
             width={roll.canvasWidth}
             height={roll.canvasHeight}
             className={cn(
-              'roll-vt h-auto max-h-[calc(100svh-7rem)] max-w-full object-contain',
-              loaded ? 'opacity-100' : 'opacity-0'
+              'roll-vt h-auto max-h-[calc(100svh-var(--app-topbar,3rem)-var(--app-tabbar,0px)-4rem)] max-w-full object-contain',
+              detail.loaded ? 'opacity-100' : 'opacity-0'
             )}
             style={
               {
                 '--vt': rollTransitionName(roll.id),
                 aspectRatio: `${roll.canvasWidth} / ${roll.canvasHeight}`,
-                width: `min(100%, calc((100svh - 7rem) * ${roll.canvasWidth} / ${roll.canvasHeight}))`,
+                width: `min(100%, calc((100svh - var(--app-topbar, 3rem) - var(--app-tabbar, 0px) - 4rem) * ${roll.canvasWidth} / ${roll.canvasHeight}))`,
                 transition: 'opacity var(--dur-image) var(--ease-out)'
-              } as React.CSSProperties
+              } as CSSProperties
             }
             ref={(image) => {
-              if (image?.complete && image.naturalWidth > 0) setLoaded(true);
+              if (image?.complete && image.naturalWidth > 0) detail.setLoaded(true);
             }}
-            onLoad={() => setLoaded(true)}
-            onError={() => setFailed(true)}
+            onLoad={() => detail.setLoaded(true)}
+            onError={() => detail.setFailed(true)}
           />
         )}
       </div>
-      <aside className="flex w-full flex-col gap-6 p-6 pb-28 lg:w-[360px] lg:shrink-0 lg:overflow-y-auto lg:border-l lg:pb-6">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-[32px] leading-none font-semibold tracking-tight">{roll.recipe}</h1>
-            <p className="text-muted-foreground mt-2 font-mono text-xs tabular-nums">
-              rev {roll.revision} · {roll.seed}
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant={starred ? 'secondary' : 'outline'}
-            className="hidden min-h-11 shrink-0 lg:inline-flex"
-            aria-pressed={starred}
-            aria-label={starred ? `Starred ${roll.recipe}` : `Star ${roll.recipe}`}
-            disabled={pending}
-            onClick={() => void onStar()}
-          >
-            <Star className={starred ? 'fill-current' : undefined} />
-            {starred ? 'Starred' : 'Star'}
-          </Button>
-        </div>
-        <p role="status" className="sr-only">
-          {status}
+      <div className="app-detail-title-inline min-w-0 px-4 pt-4 pb-[calc(4.5rem+var(--app-tabbar,0px))]">
+        <h1 className="text-2xl font-semibold tracking-tight break-words">{roll.recipe}</h1>
+        <p className="text-muted-foreground mt-2 font-mono text-xs break-all tabular-nums">
+          rev {roll.revision} · {roll.seed}
         </p>
-        <div className="hidden flex-col gap-3 lg:flex">
-          <DownloadSplit
-            onExport={(kind) => void onExport(kind)}
-            width={width}
-            setWidth={setWidth}
-            errorCopy={errorCopy}
-            inputId="export-width"
-          />
-          <Button asChild variant="outline" className="min-h-11">
-            <Link to={`/lab?rollId=${encodeURIComponent(roll.id)}`}>Open in Lab</Link>
-          </Button>
-          {errorCopy ? (
-            <p className="text-destructive text-sm" role="alert">
-              {errorCopy}
-            </p>
-          ) : null}
-        </div>
-        <dl className="grid grid-cols-1 gap-4 text-sm">
-          <div>
-            <dt className="text-muted-foreground text-xs">Engine</dt>
-            <dd className="font-mono text-[13px] tabular-nums">{roll.engineVersion}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground text-xs">Created</dt>
-            <dd>
-              <time dateTime={roll.createdAt} title={roll.createdAt}>
-                {formatCreated(roll.createdAt)}
-              </time>
-            </dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground text-xs">Triangles</dt>
-            <dd className="font-mono text-[13px] tabular-nums">{roll.itemCount}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground text-xs">Stored PNG</dt>
-            <dd className="font-mono text-[13px] tabular-nums">{roll.pngWidth}px wide</dd>
-          </div>
-          <div>
-            <dt className="flex items-center justify-between gap-2 text-muted-foreground text-xs">
-              <span>Roll id</span>
-              <Button
-                type="button"
-                variant="ghost"
-                className="min-h-11 shrink-0"
-                onClick={() => void copyId()}
-              >
-                Copy
-              </Button>
-            </dt>
-            <dd>
-              <code className="block font-mono text-xs break-all tabular-nums">{roll.id}</code>
-            </dd>
-          </div>
-        </dl>
-        <section className="rounded-lg border bg-card p-4">
-          <h2 className="text-sm font-medium">Thread</h2>
-          <p className="text-muted-foreground mt-1 text-[13px]">This roll starts a thread…</p>
-        </section>
-        {errorCopy ? (
-          <p className="text-destructive text-sm lg:hidden" role="alert">
-            {errorCopy}
-          </p>
-        ) : null}
-      </aside>
+      </div>
       <div
-        className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-2 border-t bg-background/80 px-3 py-2 backdrop-blur lg:hidden"
-        style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
+        className="app-detail-actions fixed inset-x-0 z-30 flex items-center gap-2 border-t bg-background/80 px-3 py-2 backdrop-blur"
+        style={{ bottom: 'var(--app-tabbar, 0px)' }}
       >
         <Button
           type="button"
-          variant={starred ? 'secondary' : 'outline'}
+          variant={detail.starred ? 'secondary' : 'outline'}
           className="min-h-11 min-w-11"
-          aria-pressed={starred}
-          aria-label={starred ? `Unstar ${roll.recipe}` : `Star ${roll.recipe}`}
-          disabled={pending}
-          onClick={() => void onStar()}
+          aria-pressed={detail.starred}
+          aria-label={detail.starred ? `Unstar ${roll.recipe}` : `Star ${roll.recipe}`}
+          disabled={detail.pending}
+          onClick={detail.onStar}
         >
-          <Star className={starred ? 'fill-current' : undefined} />
+          <Star className={detail.starred ? 'fill-current' : undefined} />
         </Button>
-        <Button type="button" className="min-h-11 flex-1" onClick={() => void onExport('png')}>
+        <Button type="button" className="min-h-11 flex-1" onClick={() => detail.onExport('png')}>
           Download
         </Button>
         <DropdownMenu>
@@ -243,10 +228,10 @@ export function RollDetail({ roll, backHref }: { roll: RollFeedItem; backHref: s
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem className="min-h-11" onSelect={() => void onExport('svg')}>
+            <DropdownMenuItem className="min-h-11" onSelect={() => detail.onExport('svg')}>
               SVG
             </DropdownMenuItem>
-            <DropdownMenuItem className="min-h-11" onSelect={() => setMobileWidthOpen(true)}>
+            <DropdownMenuItem className="min-h-11" onSelect={() => detail.setMobileWidthOpen(true)}>
               Custom width…
             </DropdownMenuItem>
             <DropdownMenuItem asChild className="min-h-11">
@@ -254,20 +239,127 @@ export function RollDetail({ roll, backHref }: { roll: RollFeedItem; backHref: s
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <Popover open={mobileWidthOpen} onOpenChange={setMobileWidthOpen}>
+        <Popover open={detail.mobileWidthOpen} onOpenChange={detail.setMobileWidthOpen}>
           <PopoverAnchor className="absolute" />
-          <PopoverContent align="end" className="w-72">
+          <PopoverContent align="end" className="w-72 max-w-[calc(100vw-2rem)]">
             <WidthFields
               id="export-width-mobile"
-              width={width}
-              setWidth={setWidth}
-              errorCopy={errorCopy}
-              onExport={(kind) => void onExport(kind)}
+              width={detail.width}
+              setWidth={detail.setWidth}
+              errorCopy={detail.errorCopy}
+              onExport={detail.onExport}
             />
           </PopoverContent>
         </Popover>
       </div>
+      {detail.errorCopy ? (
+        <p className="text-destructive px-4 pb-2 text-sm lg:hidden" role="alert">
+          {detail.errorCopy}
+        </p>
+      ) : null}
     </div>
+  );
+}
+
+export function RollDetailPanel() {
+  const detail = useRollDetail();
+  const { roll } = detail;
+  return (
+    <div className="flex w-full min-w-0 flex-col gap-6 p-4 md:p-6">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="app-detail-title-panel text-[32px] leading-none font-semibold tracking-tight break-words">
+            {roll.recipe}
+          </h1>
+          <p className="text-muted-foreground mt-2 font-mono text-xs break-all tabular-nums">
+            rev {roll.revision} · {roll.seed}
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant={detail.starred ? 'secondary' : 'outline'}
+          className="app-detail-desktop-only min-h-11 shrink-0"
+          aria-pressed={detail.starred}
+          aria-label={detail.starred ? `Starred ${roll.recipe}` : `Star ${roll.recipe}`}
+          disabled={detail.pending}
+          onClick={detail.onStar}
+        >
+          <Star className={detail.starred ? 'fill-current' : undefined} />
+          {detail.starred ? 'Starred' : 'Star'}
+        </Button>
+      </div>
+      <p role="status" className="sr-only">
+        {detail.status}
+      </p>
+      <div className="app-detail-desktop-only flex-col gap-3">
+        <DownloadSplit
+          onExport={detail.onExport}
+          width={detail.width}
+          setWidth={detail.setWidth}
+          errorCopy={detail.errorCopy}
+          inputId="export-width"
+        />
+        <Button asChild variant="outline" className="min-h-11">
+          <Link to={`/lab?rollId=${encodeURIComponent(roll.id)}`}>Open in Lab</Link>
+        </Button>
+        {detail.errorCopy ? (
+          <p className="text-destructive text-sm" role="alert">
+            {detail.errorCopy}
+          </p>
+        ) : null}
+      </div>
+      <dl className="grid grid-cols-1 gap-4 text-sm">
+        <div>
+          <dt className="text-muted-foreground text-xs">Engine</dt>
+          <dd className="font-mono text-[13px] break-all tabular-nums">{roll.engineVersion}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground text-xs">Created</dt>
+          <dd>
+            <time dateTime={roll.createdAt} title={roll.createdAt}>
+              {formatCreated(roll.createdAt)}
+            </time>
+          </dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground text-xs">Triangles</dt>
+          <dd className="font-mono text-[13px] tabular-nums">{roll.itemCount}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground text-xs">Stored PNG</dt>
+          <dd className="font-mono text-[13px] tabular-nums">{roll.pngWidth}px wide</dd>
+        </div>
+        <div>
+          <dt className="flex items-center justify-between gap-2 text-muted-foreground text-xs">
+            <span>Roll id</span>
+            <Button type="button" variant="ghost" className="min-h-11 shrink-0" onClick={detail.copyId}>
+              Copy
+            </Button>
+          </dt>
+          <dd>
+            <code className="block font-mono text-xs break-all tabular-nums">{roll.id}</code>
+          </dd>
+        </div>
+      </dl>
+      <section className="rounded-lg border bg-card p-4">
+        <h2 className="text-sm font-medium">Thread</h2>
+        <p className="text-muted-foreground mt-1 text-[13px]">This roll starts a thread…</p>
+      </section>
+    </div>
+  );
+}
+
+/** Story and fallback composition. The route puts the panel in the right AppPanels slot. */
+export function RollDetail({ roll, backHref }: { roll: RollFeedItem; backHref: string }) {
+  return (
+    <RollDetailProvider roll={roll} backHref={backHref}>
+      <div className="app-panels flex min-h-svh flex-col lg:flex-row" data-layout="auto">
+        <RollDetailStage />
+        <div className="w-full min-w-0 lg:w-[360px] lg:shrink-0 lg:border-l">
+          <RollDetailPanel />
+        </div>
+      </div>
+    </RollDetailProvider>
   );
 }
 
@@ -296,7 +388,7 @@ function DownloadSplit({
             <DropdownMenuTrigger asChild>
               <Button
                 type="button"
-                className="min-h-11 rounded-l-none border-l border-primary-foreground/20 px-2"
+                className="min-h-11 min-w-11 rounded-l-none border-l border-primary-foreground/20 px-0"
                 aria-label="More download options"
               >
                 <ChevronDownIcon />
@@ -347,14 +439,14 @@ function WidthFields({
         onExport('png');
       }}
     >
-      <label htmlFor={id} className="flex flex-col gap-1 text-sm">
+      <label htmlFor={id} className="flex flex-col gap-1 text-base">
         Width
         <Input
           id={id}
           value={width}
           inputMode="numeric"
           placeholder="Original"
-          className="h-11"
+          className="h-11 text-base"
           onChange={(event) => setWidth(event.target.value)}
         />
       </label>

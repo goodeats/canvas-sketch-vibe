@@ -72,6 +72,12 @@ test.describe('gallery screenshots', () => {
         });
       });
 
+      test(`/lab ${theme} ${size}`, async ({ page }) => {
+        await openThemed(page, 'http://localhost:5173/lab', theme, viewport);
+        await expect(page.getByRole('heading', { name: 'Editor coming soon' })).toBeVisible();
+        await expect(page).toHaveScreenshot(`lab-${theme}-${size}.png`, { animations: 'disabled' });
+      });
+
       test(`/login ${theme} ${size}`, async ({ page }) => {
         await openThemed(page, 'http://localhost:3101/login', theme, viewport);
         await expect(page.getByRole('button', { name: 'Sign in with GitHub' })).toBeVisible();

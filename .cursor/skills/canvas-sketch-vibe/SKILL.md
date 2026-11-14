@@ -101,6 +101,7 @@ When making non-trivial changes, ask: **what else should move with this?**
 | New sketch type | `shared/sketch/constants.ts`, schemas, defaults, renderer, sample JSON, user-guide |
 | API route/shape | `server/routes/`, Zod schemas, client in `src/features/*/api/`, [api.md](api.md) |
 | New page / external API | `.cursor/skills/add-route-page-api/SKILL.md` |
+| New signed-in page, phone shell, panels | `.cursor/skills/responsive-route/SKILL.md` |
 | Post-merge branch cleanup | `.cursor/skills/post-merge-cleanup/SKILL.md` |
 | Preview behavior | `docs/user-guide.md`, e2e in `e2e/` if stable |
 | Image upload / assets / compression | `.cursor/skills/image-upload/SKILL.md` |

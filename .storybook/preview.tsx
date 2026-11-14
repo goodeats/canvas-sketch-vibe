@@ -64,7 +64,7 @@ const preview: Preview = {
       return (
         <ThemeProvider key={theme} theme={theme}>
           <TooltipProvider delayDuration={300}>
-            <div className="min-h-screen bg-background p-6 text-foreground">
+            <div className="min-h-dvh bg-background p-6 text-foreground">
               <Story />
             </div>
           </TooltipProvider>

@@ -1,64 +1,86 @@
 import type { RollView } from '@shared/rolls/feed';
-import { PanelLeft } from 'lucide-react';
+import { Images, PenTool, Star } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useRouteLoaderData } from 'react-router';
-import { Button } from '@/components/ui/button';
-import { SidebarInset, SidebarProvider, useSidebar } from '@/components/ui/sidebar';
-import { RollSidebar, type RollsSection } from './roll-sidebar';
+import { AppPanels, type AppPanelsLayout, type AppPanelTab } from '@/components/layout/app-panels';
+import { RollSidebarBody, type RollsSection } from './roll-sidebar';
 import { Wordmark } from './wordmark';
-
-function OpenNavigation() {
-  const { toggleSidebar, isMobile, openMobile } = useSidebar();
-  if (!isMobile) return null;
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      className="size-11"
-      aria-label="Open navigation"
-      aria-expanded={openMobile}
-      onClick={toggleSidebar}
-    >
-      <PanelLeft />
-    </Button>
-  );
-}
 
 export function RollsShell({
   section,
   view,
   staging,
   defaultOpen,
-  children
+  defaultRightOpen = false,
+  layout = 'auto',
+  right,
+  children,
+  className
 }: {
   section: RollsSection;
   view: RollView;
   staging: boolean;
   defaultOpen?: boolean;
+  defaultRightOpen?: boolean;
+  layout?: AppPanelsLayout;
+  right?: ReactNode;
   children: ReactNode;
+  className?: string;
 }) {
-  const root = useRouteLoaderData('root') as { sidebarOpen?: boolean } | undefined;
-  const open = defaultOpen ?? root?.sidebarOpen ?? true;
+  const root = useRouteLoaderData('root') as
+    | { sidebarOpen?: boolean; panelRightOpen?: boolean | null }
+    | undefined;
+  const leftOpen = defaultOpen ?? root?.sidebarOpen ?? true;
+  const rightOpen = root?.panelRightOpen ?? defaultRightOpen;
+  const onFeed = section === 'feed' || section === 'detail';
+  const tabs: AppPanelTab[] = [
+    {
+      id: 'rolls',
+      label: 'Rolls',
+      href: '/rolls',
+      icon: <Images aria-hidden="true" />,
+      current: onFeed && view !== 'starred'
+    },
+    {
+      id: 'starred',
+      label: 'Starred',
+      href: '/rolls?view=starred',
+      icon: <Star aria-hidden="true" />,
+      current: onFeed && view === 'starred'
+    },
+    {
+      id: 'lab',
+      label: 'Lab',
+      href: '/lab',
+      icon: <PenTool aria-hidden="true" />,
+      current: section === 'lab'
+    }
+  ];
 
   return (
-    <SidebarProvider defaultOpen={open}>
-      <a
-        href="#rolls-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded-md focus:bg-background focus:px-3 focus:py-2"
-      >
-        Skip to content
-      </a>
-      <RollSidebar section={section} view={view} staging={staging} />
-      <SidebarInset className="min-h-svh md:min-h-[calc(100svh-1rem)]">
-        <header className="flex h-12 items-center gap-2 border-b px-3 md:hidden">
-          <OpenNavigation />
+    <AppPanels
+      layout={layout}
+      className={className}
+      defaultLeftOpen={leftOpen}
+      defaultRightOpen={rightOpen}
+      tabs={tabs}
+      brand={
+        <>
           <Wordmark className="text-foreground" />
           {staging ? <span className="text-muted-foreground text-xs">Staging</span> : null}
-        </header>
-        <div id="rolls-content" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
-          {children}
-        </div>
-      </SidebarInset>
-    </SidebarProvider>
+        </>
+      }
+      left={
+        <RollSidebarBody
+          section={section}
+          recent={section !== 'lab' && view !== 'starred'}
+          starred={section !== 'lab' && view === 'starred'}
+          staging={staging}
+        />
+      }
+      right={right ?? <p className="text-muted-foreground p-4 text-sm">Nothing in this panel yet.</p>}
+    >
+      {children}
+    </AppPanels>
   );
 }

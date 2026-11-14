@@ -26,7 +26,7 @@ npm run verify   # check:structure → lint → typecheck → test:unit → test
 | You changed | Also prove it with |
 | ----------- | ------------------ |
 | `shared/sketch/` model, defaults | `npm run test:unit`. If `/new` defaults changed: `npm run sync:default-new-sketch` and commit the golden |
-| Preview, inspector, routes (`src/`, `app/`) | `npm run dev`, open the route, screenshot it. Run the matching spec in `e2e/` (`npm run test:e2e -- e2e/<spec>.spec.ts`) |
+| Preview, inspector, routes (`src/`, `app/`) | `npm run dev`, open the route, screenshot it. Run the matching spec in `e2e/` (`npm run test:e2e -- e2e/<spec>.spec.ts`). Phone shell: `e2e/responsive-shell.spec.ts` (no overflow at 360 and 390, panels toggle). Service worker: `e2e/service-worker.spec.ts` (`/api/*` is never cache-hit) |
 | Components with stories, Storybook/Vite config | `npm run test:stories` and `npm run build-storybook` |
 | Server routes (`server/`) | `npm run dev` (or `dev:server` for API-only), then `curl` the endpoint and show the JSON. Host contracts: `server/host-contracts.test.ts` (`/healthz`, `/mcp`, `/login` redirect, unknown `/api` JSON 404) |
 | React Router host (`app/`, `server/index.ts`) | `npm run build` (`react-router build` → `build/client` + `build/server`). Then `npm run dev` and hit `/`, `/new`, an unknown path (HTTP 404), `/healthz`, `/login` |
