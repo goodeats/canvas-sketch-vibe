@@ -39,12 +39,14 @@ An org token can touch every app in your Fly org. If this org holds other projec
 
 ## Rules for agents
 
-- **Into `dev` (staging): agents may merge on their own** when all of these are true:
+- **Into `dev` (staging): agents opt into squash auto-merge** when all of these are true:
   - the PR is the agent's own, or the task names it;
   - its base is `dev`;
-  - every check is green, with nothing pending or skipped;
-  - the task's definition of done is met.
-- **Into `main` (production): only when the task says to release.** Open `Release: <summary>` from `dev`, wait for green, merge with a **merge commit** (`--merge`), then watch the production deploy.
+  - every check is green, with nothing pending or skipped (`verify + build`, `branch flow`, `pr-guard`, GitGuardian);
+  - the task's definition of done is met;
+  - the diff does not touch a lockfile, `Dockerfile`, `fly.toml`, `.github/workflows/`, or `reference/`, unless Pat has already added `infra-reviewed`. Agents never add `infra-reviewed`.
+  - Add the `automerge` label (the path that works today) or, once *Allow auto-merge* is on, `gh pr merge --auto --squash`. Do not hand-merge.
+- **Into `main` (production): only when the task says to release.** Open `Release: <summary>` from `dev`, wait for green, merge with a **merge commit** (`--merge`). Never auto-merge `main`. Then watch the production deploy.
 - **Dependabot PRs into `dev` merge themselves** (`dependabot-automerge.yml`, [`shipping.md`](shipping.md#dependabot)). Don't merge them by hand to "help": a PR it left alone (a major, a GitHub Actions bump, a human-touched branch) is waiting for the owner's judgment, not a token.
 - Never merge a PR with red or pending checks, never push directly to `dev` or `main`, and never re-run a deploy to work around a failing `verify`.
 - After every merge, watch the Deploy run and confirm `/healthz` reports the merged commit. If it fails, report the failing step and fix it forward with a new PR into `dev`.
@@ -53,11 +55,12 @@ An org token can touch every app in your Fly org. If this org holds other projec
 
 ```bash
 gh pr checks <n> --watch --fail-fast                        # wait for green (built-in read access)
-GH_TOKEN="$GITHUB_MERGE_TOKEN" gh pr merge <n> --squash     # into dev (or --merge)
+GH_TOKEN="$GITHUB_MERGE_TOKEN" gh pr edit <n> --add-label automerge   # into dev: squash after checks pass
+GH_TOKEN="$GITHUB_MERGE_TOKEN" gh pr merge <n> --auto --squash        # same, once Allow auto-merge is on
 GH_TOKEN="$GITHUB_MERGE_TOKEN" gh pr merge <n> --merge      # release into main: merge commit only
 gh run list --workflow Deploy --branch dev --limit 1        # find the deploy run
 gh run watch <run-id> --exit-status
-curl -fsS https://canvas-sketch-vibe-staging.fly.dev/healthz # {"ok":true,"commit":"<merged sha>"}
+curl -fsS https://staging.traingles.com/healthz             # {"ok":true,"commit":"<merged sha>"}
 GH_TOKEN="$GITHUB_MERGE_TOKEN" gh run rerun <run-id> --failed  # after fixing a secret, not a test
 fly releases --image --app canvas-sketch-vibe               # roll back: fly deploy --image <previous image> --app ...
 ```

@@ -17,6 +17,7 @@ The repo is private on GitHub Free, so GitHub can't block a merge. The checks st
 | Every PR targets `dev` | A PR based on another feature branch is **closed** when that branch is deleted after its own merge (this closed [#15](https://github.com/goodeats/canvas-sketch-vibe/pull/15)) | `branch flow` check goes red (`.github/workflows/branch-flow.yml`); agents follow the `create-pr` skill |
 | `main` only takes PRs from `dev` | Production is always a commit that was on staging first | `branch flow` check goes red. The production deploy refuses any `main` commit that isn't on `dev` or a merge of `dev` |
 | `verify + build` must pass | Tests are the gate, not a habit | `ci.yml` goes red on the PR. The deploy workflow re-runs `verify` + `build` and deploys nothing if they fail |
+| Frozen engines and existing goldens stay put; `dev` merges are squashes | The engine-PR diff check should not be a person | `pr-guard` goes red on those edits. Infra files warn and block the `automerge` label until `infra-reviewed` |
 | No direct pushes or deletes on `dev`/`main` | History and deploys stay reproducible | `dev` is the default branch, so GitHub won't delete it. The rest is habit; see the optional local hook in *Your habits* |
 | Release PRs (`dev` → `main`) use **merge commits** | Squashing would give `main` commits that `dev` doesn't have, and the next release would conflict | The production deploy fails on a squash release |
 
@@ -24,8 +25,8 @@ The repo is private on GitHub Free, so GitHub can't block a merge. The checks st
 
 1. `git switch dev && git pull`, then branch: `git switch -c <prefix>/<topic>`.
 2. Commit in logical steps; `npm run verify` before pushing.
-3. Open the PR **into `dev`**. Merge only when **every check is green**: `verify + build`, `branch flow`, and GitGuardian. Squash or merge commit are both fine.
-4. Release: open a PR `dev` → `main` titled `Release: <what changed>`, wait for green, and choose **Create a merge commit**.
+3. Open the PR **into `dev`** with `Fixes PAT-xxx` in the body (Linear closes the issue on merge). Routine PRs opt into squash auto-merge: add the `automerge` label, or `gh pr merge --auto --squash` once *Allow auto-merge* is on. Merge only when **every check is green**: `verify + build`, `branch flow`, `pr-guard`, and GitGuardian. Into `dev`, **squash**.
+4. Release: open a PR `dev` → `main` titled `Release: <what changed>`, wait for green, and choose **Create a merge commit**. Releases are never auto-merged.
 5. If something breaks in production, fix it on a branch from `dev`, PR into `dev`, then release. There is no direct-to-`main` path.
 
 **Work that depends on an unmerged PR:** don't stack. Either put both changes in one PR as separate commits, or wait until the first merges into `dev` and branch from the new `dev`. Independent PRs should touch different lines so they merge in any order.
@@ -44,6 +45,18 @@ Dependabot PRs into `dev` need no clicks when they are boring. `.github/workflow
 Production is unchanged: `dev` → `main` is still a release PR you or a release task opens.
 
 To see why a PR was or wasn't merged, open the *Dependabot automerge* run for its CI run; the reason is in the log. To dry-run locally: `GH_REPO=goodeats/canvas-sketch-vibe PR_NUMBER=<n> HEAD_SHA=<head sha> DRY_RUN=1 scripts/dependabot-automerge.sh`. To pause it, set the repository variable `DEPENDABOT_AUTOMERGE=off` (*Settings → Secrets and variables → Actions → Variables*). If a merged update breaks staging, `git revert` it on a branch into `dev`; the failed deploy also pauses further automerges until `dev` deploys green.
+
+## Auto-merge into dev
+
+Routine PRs into `dev` (engine work, docs, UI) opt in. Agents do not hand-merge them. Pat still merges infra PRs by hand. `dev` → `main` never takes this path.
+
+1. The PR body contains `Fixes PAT-xxx`.
+2. The author adds the label `automerge` (`gh pr edit <n> --add-label automerge`). `.github/workflows/dev-automerge.yml` runs from `dev` (it does not check out the PR) and squash-merges when every check is green and the last staging deploy is not red, then starts Deploy. A `GITHUB_TOKEN` merge does not start Deploy by itself.
+3. Once *Allow auto-merge* is on, `gh pr merge <n> --auto --squash` does the same wait inside GitHub. That setting is off today; the label is the path that works on this plan.
+
+`pr-guard` (`.github/workflows/pr-guard.yml`) fails the PR when an older frozen engine file changes (other than an additive `does not support` throw) or an existing golden or fixture is modified, deleted, or renamed. New goldens and new engine files are fine. A lockfile, `Dockerfile`, `fly.toml`, `.github/workflows/**`, or `reference/**` change does not fail the check; it warns, and auto-merge refuses the PR until someone adds `infra-reviewed`. Dependabot's own lockfile-only PRs are exempt so they keep merging themselves. Only Pat or a PM adds `infra-reviewed`. Agents do not.
+
+Create the two labels if they are missing: *Settings → Labels → New label*, names `automerge` and `infra-reviewed`.
 
 ## On GitHub Free
 
@@ -69,24 +82,24 @@ To see why a PR was or wasn't merged, open the *Dependabot automerge* run for it
 ### Your habits (what a paid plan would enforce)
 
 - **Merge only when green.** The merge button stays clickable on red, so treat a red or pending check as "not mergeable".
-- **Pick the merge method by base:** use **Create a merge commit** into `main`. Into `dev`, either merge commit or squash is fine.
+- **Pick the merge method by base:** use **Create a merge commit** into `main`. Into `dev`, squash.
 - **Never push to `dev` or `main` from your machine.** Optionally install a local guard once per clone. It only blocks your own pushes; merges through GitHub are unaffected:
   ```bash
   printf '#!/bin/sh\nwhile read -r _ _ ref _; do case "$ref" in refs/heads/main|refs/heads/dev) echo "push to ${ref#refs/heads/} through a PR"; exit 1;; esac; done\n' > .git/hooks/pre-push && chmod +x .git/hooks/pre-push
   ```
 - **Before deleting a branch by hand,** run `gh pr list --base <branch>`.
 
-### Parked: rulesets and environments (need GitHub Pro or a public repo)
+### Parked: rulesets and native auto-merge (need GitHub Pro or a public repo)
 
 `.github/rulesets/dev.json` and `main.json` are kept, ready to import. They make the habits above hard rules:
-- Required checks block the merge button.
+- Required checks block the merge button: `verify + build`, `branch flow`, `pr-guard`, and `GitGuardian Security Checks` (GitGuardian app id `46505`, from the check on PR 79).
 - No deletion or force push on `dev`/`main`.
-- Merge commits only into `main`.
+- Squash only into `dev`. Merge commits only into `main`.
 
-On a private Free repo the API answers `403: Upgrade to GitHub Pro or make this repository public`. The same goes for GitHub environments (per-environment secrets, deployment branch limits, `required_deployments`) and auto-merge.
+Checked again on 2026-11-13. On this private Free repo, `GET /repos/goodeats/canvas-sketch-vibe/rulesets` answers `403: Upgrade to GitHub Pro or make this repository public`. `allow_auto_merge` is false. `PATCH` to turn it on answers `403: Resource not accessible by integration` with the cloud-agent token. The same plan limit applies to GitHub environments. The label workflow above is the substitute that works today; do not invent a second bot to imitate a ruleset.
 
 To un-park, either upgrade to GitHub Pro or make the repo public (review history for anything private first). Then:
-1. Import both files: *Settings → Rules → Rulesets → New ruleset → Import a ruleset*, or `gh api -X POST repos/goodeats/canvas-sketch-vibe/rulesets --input .github/rulesets/<file>.json`.
-2. Turn on auto-merge.
+1. *Settings → General → Pull Requests*: Allow auto-merge on. Keep allow merge commits on (main releases) and allow squash merging on. Leave rebase off.
+2. Import both files: *Settings → Rules → Rulesets → New ruleset → Import a ruleset*, or `gh api -X POST repos/goodeats/canvas-sketch-vibe/rulesets --input .github/rulesets/<file>.json`. If GitGuardian's check does not bind, pick `GitGuardian Security Checks` in the ruleset UI.
 3. Optionally add environments `staging`/`production` and a `required_deployments: ["staging"]` rule on `main`.
 4. Check by opening a throwaway PR from a feature branch into `main`. `branch flow` fails, and the merge button is blocked.

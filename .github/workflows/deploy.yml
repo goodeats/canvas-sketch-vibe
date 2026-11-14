@@ -46,7 +46,7 @@ jobs:
     name: deploy ${{ github.ref_name == 'main' && 'production' || 'staging' }}
     needs: verify
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       APP: ${{ github.ref_name == 'main' && 'canvas-sketch-vibe' || 'canvas-sketch-vibe-staging' }}
       FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
@@ -73,13 +73,20 @@ jobs:
           flyctl deploy --remote-only --app "$APP" \
             --build-arg COMMIT_SHA=${{ github.sha }} \
             --image-label ${{ github.sha }}
-      - name: Smoke check (serving this commit)
+      - name: Smoke check staging
+        if: github.ref_name == 'dev'
+        env:
+          STAGING_SMOKE_SHA: ${{ github.sha }}
+          STAGING_SMOKE_URL: https://staging.traingles.com
+        run: scripts/staging-smoke.sh
+      - name: Smoke check production
+        if: github.ref_name == 'main'
         run: |
           for attempt in 1 2 3 4 5 6; do
-            body=$(curl -fsS "https://$APP.fly.dev/healthz" || true)
+            body=$(curl -fsS "https://traingles.com/healthz" || true)
             echo "attempt $attempt: $body"
             case "$body" in *'"commit":"${{ github.sha }}"'*) exit 0 ;; esac
             sleep 10
           done
-          echo "::error::https://$APP.fly.dev/healthz is not serving ${{ github.sha }}"
+          echo "::error::https://traingles.com/healthz is not serving ${{ github.sha }}"
           exit 1

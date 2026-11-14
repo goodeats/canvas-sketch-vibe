@@ -63,7 +63,10 @@ Record new checks in the table below.
 | Rule | Enforced by |
 | ---- | ----------- |
 | `verify` + `build` pass before merge | CI (`.github/workflows/ci.yml`) shows red; the owner merges only green PRs. `.github/rulesets/` would block merges but is parked on GitHub Free (`docs/shipping.md`) |
-| Dependabot PRs merge only when green, non-breaking, root-lockfile-only | `scripts/dependabot-automerge.sh` + `scripts/classify-lockfile-update.mjs` (unit-tested), run by `.github/workflows/dependabot-automerge.yml` |
+| Frozen engines other than `ENGINE_VERSION`, and existing goldens/fixtures, stay put on PRs into `dev` | `pr-guard` (`.github/workflows/pr-guard.yml`, `scripts/pr-guard.mjs`). Additive `does not support` throws are the only edit allowed on an older engine file. Infra paths warn and block auto-merge until the `infra-reviewed` label |
+| Dependabot PRs merge only when green, non-breaking, root-lockfile-only | `scripts/dependabot-automerge.sh` + `scripts/classify-lockfile-update.mjs` (unit-tested), run by `.github/workflows/dependabot-automerge.yml`. `pr-guard` does not treat that lockfile-only diff as infra |
+| Opted-in dev PRs squash-merge themselves when checks are green | `.github/workflows/dev-automerge.yml` + `scripts/dev-automerge.sh` (label `automerge`). `main` is never auto-merged |
+| Staging deploy serves this commit and the public contracts | `scripts/staging-smoke.sh` after the staging deploy in `.github/workflows/deploy.yml`, against `https://staging.traingles.com` only |
 | PRs target `dev`; `main` only from `dev` | `branch flow` check (`.github/workflows/branch-flow.yml`) |
 | Kebab-case filenames in `src/`, `shared/`, `server/`, `packages/`, `app/` | `check:structure` |
 | `shared/`, `server/`, `packages/` stay headless (no `three`/React/client aliases) | `check:structure` |
