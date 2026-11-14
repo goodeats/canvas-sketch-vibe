@@ -18,6 +18,8 @@ export default [
       route('recipes', `${pages}/api.recipes.ts`),
       route('rolls', `${pages}/api.rolls.ts`),
       route('rolls/:rollId/star', `${pages}/api.rolls.$rollId.star.ts`),
+      route('rolls/:rollId/thread', `${pages}/api.rolls.$rollId.thread.ts`),
+      route('rolls/:rollId/reroll', `${pages}/api.rolls.$rollId.reroll.ts`),
       route('rolls/:rollId.png', `${pages}/api.rolls.$rollId.png.ts`),
       route('rolls/:rollId.svg', `${pages}/api.rolls.$rollId.svg.ts`),
       route('rolls/:rollId', `${pages}/api.rolls.$rollId.ts`)

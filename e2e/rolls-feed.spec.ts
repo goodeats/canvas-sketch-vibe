@@ -30,18 +30,21 @@ test('starred, recipe, engine, and text filters survive a reload', async ({ page
   await expect(page.getByRole('article')).toHaveCount(2);
 
   await page.goto('/rolls');
+  await waitForRolls(page);
   await page.getByRole('combobox', { name: 'Recipe' }).click();
   await page.getByRole('option', { name: 'night-grid' }).click();
   await expect(page).toHaveURL(/recipe=night-grid/);
   await expect(page.getByRole('article')).toHaveCount(2);
 
   await page.goto('/rolls');
+  await waitForRolls(page);
   await page.getByRole('combobox', { name: 'Engine' }).click();
   await page.getByRole('option', { name: '1.0.0' }).click();
   await expect(page.getByRole('article')).toHaveCount(1);
   await expect(page.getByText('gamma-seed')).toBeVisible();
 
   await page.goto('/rolls');
+  await waitForRolls(page);
   await page.getByLabel('Search').fill('alpha-seed');
   await page.getByLabel('Search').press('Enter');
   await expect(page.getByRole('article')).toHaveCount(1);

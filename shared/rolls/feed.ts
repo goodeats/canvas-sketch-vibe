@@ -30,6 +30,8 @@ export interface RollFeedItem {
   canvasWidth: number;
   canvasHeight: number;
   createdAt: string;
+  /** Null when this roll starts a thread. */
+  parentRollId: string | null;
 }
 
 export interface StoredRecipeOption {
@@ -110,10 +112,14 @@ export type RollHttpResult =
   | { kind: 'file'; body: Uint8Array | string; contentType: string; filename: string };
 
 export interface RollFeedApi {
+  /** This build's engine SemVer. Re-roll can pin a child to it without rewriting the parent. */
+  currentEngine: string;
   list(url: URL): RollFeedPage;
   find(rollId: string): RollFeedItem | null;
   listJson(url: URL): RollHttpResult;
   getJson(rollId: string): RollHttpResult;
+  thread(rollId: string): RollHttpResult;
+  reroll(rollId: string, body: unknown): RollHttpResult;
   recipesJson(): RollHttpResult;
   starJson(rollId: string, body: unknown): RollHttpResult;
   png(rollId: string, width: string | null): RollHttpResult;

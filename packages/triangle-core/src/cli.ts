@@ -279,7 +279,8 @@ program
       revision: upgraded.revision.revision,
       engineVersion: upgraded.roll.engineVersion,
       createdRevision: upgraded.createdRevision,
-      seed: upgraded.roll.seed
+      seed: upgraded.roll.seed,
+      parentRollId: upgraded.roll.parentRollId
     });
   });
 

@@ -2,6 +2,7 @@ import { RollDetailPanel, RollDetailProvider, RollDetailStage } from '@features/
 import { RollsShell } from '@features/rolls/components/rolls-shell';
 import type { RollView } from '@shared/rolls/feed';
 import { rollsReturnPath } from '@shared/rolls/feed';
+import type { RollThread } from '@shared/rolls/thread';
 import {
   data,
   Link,
@@ -17,11 +18,15 @@ export function loader({ params, context }: LoaderFunctionArgs) {
   if (!rollId) throw data({ message: 'That roll is not in the library.' }, { status: 404 });
   const roll = context.rollFeed.find(rollId);
   if (!roll) throw data({ message: 'That roll is not in the library.' }, { status: 404 });
-  return { roll };
+  const thread = context.rollFeed.thread(rollId);
+  if (thread.kind !== 'json' || thread.status !== 200) {
+    throw data({ message: 'That roll is not in the library.' }, { status: 404 });
+  }
+  return { roll, thread: thread.body as RollThread, currentEngine: context.rollFeed.currentEngine };
 }
 
 export function RollDetailRoute() {
-  const { roll } = useLoaderData<typeof loader>();
+  const { roll, thread, currentEngine } = useLoaderData<typeof loader>();
   const { staging } = useOutletContext<{ staging: boolean }>();
   const [params] = useSearchParams();
   const backHref = rollsReturnPath(params.get('from'));
@@ -29,7 +34,7 @@ export function RollDetailRoute() {
   const view: RollView =
     from.includes('view=starred') || params.get('view') === 'starred' ? 'starred' : 'recent';
   return (
-    <RollDetailProvider roll={roll} backHref={backHref}>
+    <RollDetailProvider roll={roll} thread={thread} currentEngine={currentEngine} backHref={backHref}>
       <RollsShell section="detail" view={view} staging={staging} defaultRightOpen right={<RollDetailPanel />}>
         <RollDetailStage />
       </RollsShell>

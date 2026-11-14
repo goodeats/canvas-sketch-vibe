@@ -78,6 +78,20 @@ test.describe('gallery screenshots', () => {
         await expect(page).toHaveScreenshot(`lab-${theme}-${size}.png`, { animations: 'disabled' });
       });
 
+      test(`/rolls thread ${theme} ${size}`, async ({ page }) => {
+        const listed = await page.request.get('http://localhost:5173/api/rolls?limit=60');
+        const body = (await listed.json()) as { rolls: { id: string; seed: string }[] };
+        const roll = body.rolls.find((item) => item.seed === 'thread-0');
+        if (!roll) throw new Error('seeded thread root was not listed');
+        await openThemed(page, `http://localhost:5173/rolls/${roll.id}`, theme, viewport);
+        if (size === 'phone') await page.getByRole('button', { name: 'Open details' }).click();
+        const thread = page.getByRole('region', { name: 'Thread' });
+        await thread.scrollIntoViewIfNeeded();
+        await expect(thread).toBeVisible();
+        await expect(thread.getByText('thread-1')).toBeVisible();
+        await expect(thread).toHaveScreenshot(`roll-thread-${theme}-${size}.png`, { animations: 'disabled' });
+      });
+
       test(`/login ${theme} ${size}`, async ({ page }) => {
         await openThemed(page, 'http://localhost:3101/login', theme, viewport);
         await expect(page.getByRole('button', { name: 'Sign in with GitHub' })).toBeVisible();

@@ -633,7 +633,8 @@ describe('triangle MCP server over stdio', () => {
       engineVersion: '1.0.0',
       createdRevision: false,
       revision: 2,
-      seed: 'golden'
+      seed: 'golden',
+      parentRollId: roll.rollId
     });
     expect(upgradedRoll.content.some((block) => block.type === 'image')).toBe(true);
 
@@ -645,6 +646,55 @@ describe('triangle MCP server over stdio', () => {
     expect(missing.isError).toBe(true);
     expect(missing.content[0]?.text).toContain('9.9.9');
     expect(missing.content[0]?.text).not.toContain('certified');
+  });
+
+  it('stores a child roll when parentRollId is set and save stays true', async () => {
+    const { call } = await connect('modern');
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const recipe = presets.find((preset) => preset.name === 'grid-minimal')?.recipe;
+    const saved = await call('roll', { recipe, save: true, seed: 'parent-seed', width: 128 });
+    expect(saved.isError).toBeFalsy();
+    const [parent] = structured<{ rolls: { rollId: string; parentRollId: string | null; recipe: string }[] }>(
+      saved
+    ).rolls;
+    expect(parent?.parentRollId).toBeNull();
+    expect(parent?.recipe).toMatch(/^untitled-[0-9a-f]{16}$/);
+    if (!parent?.rollId) throw new Error('roll returned no rollId');
+
+    const child = await call('roll', {
+      name: parent.recipe,
+      save: true,
+      seed: 'child-seed',
+      width: 128,
+      parentRollId: parent.rollId
+    });
+    expect(child.isError).toBeFalsy();
+    const [childRoll] = structured<{
+      rolls: { rollId: string; parentRollId: string | null; seed: string }[];
+    }>(child).rolls;
+    expect(childRoll?.parentRollId).toBe(parent.rollId);
+    expect(childRoll?.seed).toBe('child-seed');
+
+    const listed = structured<{ rolls: { id: string; parentRollId: string | null }[] }>(
+      await call('list_rolls', { name: parent.recipe })
+    );
+    expect(listed.rolls.find((roll) => roll.id === childRoll?.rollId)?.parentRollId).toBe(parent.rollId);
+    expect(listed.rolls.find((roll) => roll.id === parent.rollId)?.parentRollId).toBeNull();
+
+    const image = structured<{ id: string; parentRollId: string | null }>(
+      await call('get_roll_image', { rollId: childRoll?.rollId })
+    );
+    expect(image.parentRollId).toBe(parent.rollId);
+
+    const rejected = await call('roll', {
+      name: parent.recipe,
+      save: false,
+      parentRollId: parent.rollId,
+      width: 128
+    });
+    expect(rejected.isError).toBe(true);
+    expect(rejected.content[0]?.text).toContain('parentRollId');
+    expect(rejected.content[0]?.text).toContain('save');
   });
 
   it('returns recipe errors the model can act on', async () => {

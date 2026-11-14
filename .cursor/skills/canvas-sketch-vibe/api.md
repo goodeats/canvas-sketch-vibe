@@ -65,6 +65,8 @@ Resource routes (React Router loaders, session + the existing origin check, no H
 | GET | `/api/rolls` | — | `{ rolls, nextCursor, view, recipe, engine, q }` |
 | GET | `/api/rolls/:rollId` | — | `{ roll }` or JSON 404 |
 | POST | `/api/rolls/:rollId/star` | `{ starred: boolean }` | `{ roll }` |
+| GET | `/api/rolls/:rollId/thread` | — | `{ rootId, ancestors, roll, children }`. Children are newest-first. Each node has `summary`. 404 if the roll is missing |
+| POST | `/api/rolls/:rollId/reroll` | `{ engine?: "same" \| "current" }` | 201 `{ roll }`. Child of that roll, new seed. `current` pins the child to this engine (2.0.0) and appends a linear revision when the pin differs. The parent row stays as it was |
 | GET | `/api/rolls/:rollId.png` | — | Stored PNG. `width` (64–4096) re-renders on the roll's pinned engine |
 | GET | `/api/rolls/:rollId.svg` | — | SVG re-render. Same `width` rule |
 | GET | `/api/recipes` | — | `{ recipes }` for the filter control |

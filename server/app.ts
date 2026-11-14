@@ -21,7 +21,7 @@ export type App = express.Express & {
 function isReactRouterApi(pathname: string): boolean {
   if (pathname === '/api/recipes' || pathname === '/api/rolls') return true;
   if (/^\/api\/rolls\/[^/]+(\.(png|svg))?$/.test(pathname)) return true;
-  return /^\/api\/rolls\/[^/]+\/star$/.test(pathname);
+  return /^\/api\/rolls\/[^/]+\/(star|thread|reroll)$/.test(pathname);
 }
 
 function fullPath(request: { baseUrl: string; path: string }): string {

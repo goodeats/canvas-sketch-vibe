@@ -1,4 +1,5 @@
 import { type RollFeedItem, rollDownloadName } from '@shared/rolls/feed';
+import type { RollThread } from '@shared/rolls/thread';
 import { ChevronDownIcon, Ellipsis, Star } from 'lucide-react';
 import { type CSSProperties, createContext, type ReactNode, useContext, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -12,6 +13,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
+import { emptyThread, RerollButton, RollThread as RollThreadPanel } from './roll-thread';
 import { formatCreated, rollTransitionName } from './roll-time';
 
 async function readError(response: Response): Promise<string> {
@@ -21,9 +23,12 @@ async function readError(response: Response): Promise<string> {
 
 type RollDetailState = {
   roll: RollFeedItem;
+  thread: RollThread;
+  currentEngine: string;
   backHref: string;
   starred: boolean;
   pending: boolean;
+  rerolling: boolean;
   status: string;
   width: string;
   setWidth: (width: string) => void;
@@ -35,6 +40,7 @@ type RollDetailState = {
   mobileWidthOpen: boolean;
   setMobileWidthOpen: (open: boolean) => void;
   onStar: () => void;
+  onReroll: (rollId: string, engine: 'same' | 'current') => void;
   onExport: (kind: 'png' | 'svg') => void;
   copyId: () => void;
   errorCopy: string;
@@ -50,16 +56,21 @@ function useRollDetail() {
 
 export function RollDetailProvider({
   roll,
+  thread,
+  currentEngine,
   backHref,
   children
 }: {
   roll: RollFeedItem;
+  thread?: RollThread;
+  currentEngine: string;
   backHref: string;
   children: ReactNode;
 }) {
   const navigate = useNavigate();
   const [starred, setStarred] = useState(roll.starred);
   const [pending, setPending] = useState(false);
+  const [rerolling, setRerolling] = useState(false);
   const [status, setStatus] = useState('');
   const [width, setWidth] = useState('');
   const [exportError, setExportError] = useState('');
@@ -119,6 +130,27 @@ export function RollDetailProvider({
     URL.revokeObjectURL(url);
   }
 
+  async function onReroll(rollId: string, engine: 'same' | 'current') {
+    setRerolling(true);
+    setStatus('');
+    try {
+      const response = await fetch(`/api/rolls/${rollId}/reroll`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ engine })
+      });
+      if (!response.ok) throw new Error(await readError(response));
+      const payload = (await response.json()) as { roll?: { id?: unknown } };
+      const id = payload.roll?.id;
+      if (typeof id !== 'string' || id.length === 0) throw new Error('Re-roll did not return a roll.');
+      navigate(`/rolls/${id}${window.location.search}`);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not re-roll.');
+    } finally {
+      setRerolling(false);
+    }
+  }
+
   async function copyId() {
     try {
       await navigator.clipboard.writeText(roll.id);
@@ -134,9 +166,12 @@ export function RollDetailProvider({
     <RollDetailContext.Provider
       value={{
         roll,
+        thread: thread ?? emptyThread(roll),
+        currentEngine,
         backHref,
         starred,
         pending,
+        rerolling,
         status,
         width,
         setWidth,
@@ -148,6 +183,7 @@ export function RollDetailProvider({
         mobileWidthOpen,
         setMobileWidthOpen,
         onStar: () => void onStar(),
+        onReroll: (rollId, engine) => void onReroll(rollId, engine),
         onExport: (kind) => void onExport(kind),
         copyId: () => void copyId(),
         errorCopy
@@ -204,7 +240,7 @@ export function RollDetailStage() {
         </p>
       </div>
       <div
-        className="app-detail-actions fixed inset-x-0 z-30 flex items-center gap-2 border-t bg-background/80 px-3 py-2 backdrop-blur"
+        className="app-detail-actions fixed inset-x-0 z-30 flex flex-wrap items-center gap-2 border-t bg-background/80 px-3 py-2 backdrop-blur"
         style={{ bottom: 'var(--app-tabbar, 0px)' }}
       >
         <Button
@@ -218,7 +254,13 @@ export function RollDetailStage() {
         >
           <Star className={detail.starred ? 'fill-current' : undefined} />
         </Button>
-        <Button type="button" className="min-h-11 flex-1" onClick={() => detail.onExport('png')}>
+        <RerollButton
+          engineVersion={roll.engineVersion}
+          currentEngine={detail.currentEngine}
+          disabled={detail.rerolling}
+          onReroll={(engine) => detail.onReroll(roll.id, engine)}
+        />
+        <Button type="button" className="min-h-11 min-w-11 flex-1" onClick={() => detail.onExport('png')}>
           Download
         </Button>
         <DropdownMenu>
@@ -292,6 +334,12 @@ export function RollDetailPanel() {
         {detail.status}
       </p>
       <div className="app-detail-desktop-only flex-col gap-3">
+        <RerollButton
+          engineVersion={roll.engineVersion}
+          currentEngine={detail.currentEngine}
+          disabled={detail.rerolling}
+          onReroll={(engine) => detail.onReroll(roll.id, engine)}
+        />
         <DownloadSplit
           onExport={detail.onExport}
           width={detail.width}
@@ -307,6 +355,14 @@ export function RollDetailPanel() {
             {detail.errorCopy}
           </p>
         ) : null}
+      </div>
+      <div className="rounded-lg border bg-card p-4">
+        <RollThreadPanel
+          thread={detail.thread}
+          currentEngine={detail.currentEngine}
+          pending={detail.rerolling}
+          onReroll={detail.onReroll}
+        />
       </div>
       <dl className="grid grid-cols-1 gap-4 text-sm">
         <div>
@@ -341,18 +397,24 @@ export function RollDetailPanel() {
           </dd>
         </div>
       </dl>
-      <section className="rounded-lg border bg-card p-4">
-        <h2 className="text-sm font-medium">Thread</h2>
-        <p className="text-muted-foreground mt-1 text-[13px]">This roll starts a thread…</p>
-      </section>
     </div>
   );
 }
 
 /** Story and fallback composition. The route puts the panel in the right AppPanels slot. */
-export function RollDetail({ roll, backHref }: { roll: RollFeedItem; backHref: string }) {
+export function RollDetail({
+  roll,
+  backHref,
+  thread,
+  currentEngine = '2.0.0'
+}: {
+  roll: RollFeedItem;
+  backHref: string;
+  thread?: RollThread;
+  currentEngine?: string;
+}) {
   return (
-    <RollDetailProvider roll={roll} backHref={backHref}>
+    <RollDetailProvider roll={roll} thread={thread} currentEngine={currentEngine} backHref={backHref}>
       <div className="app-panels flex min-h-svh flex-col lg:flex-row" data-layout="auto">
         <RollDetailStage />
         <div className="w-full min-w-0 lg:w-[360px] lg:shrink-0 lg:border-l">
