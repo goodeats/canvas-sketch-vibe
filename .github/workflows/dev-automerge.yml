@@ -37,6 +37,8 @@ jobs:
       actions: write
     steps:
       # pull_request_target checks out the base branch. Do not pass the PR head ref.
+      # The script waits on verify + build, branch flow, pr-guard, and GitGuardian
+      # only. Watching every check would wait on this job.
       - uses: actions/checkout@v7
       - name: Merge if eligible
         env:

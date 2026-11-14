@@ -53,7 +53,10 @@ function healthy(request, response) {
     return;
   }
   if (request.method === 'GET' && url.pathname === '/login') {
-    response.writeHead(200, { 'content-type': 'text/html' });
+    response.writeHead(200, {
+      'content-type': 'text/html',
+      'content-security-policy': "default-src 'none'"
+    });
     response.end('<html>Sign in</html>');
     return;
   }
@@ -185,6 +188,27 @@ describe('staging smoke', () => {
     });
     expect(refused.code).not.toBe(0);
     expect(refused.stdout + refused.stderr).toContain('fly.dev');
+  });
+
+  it('fails when login omits Content-Security-Policy', async () => {
+    const { server, url } = await listen((request, response) => {
+      const path = new URL(request.url, 'http://127.0.0.1').pathname;
+      if (request.method === 'GET' && path === '/login') {
+        response.writeHead(200, { 'content-type': 'text/html' });
+        response.end('<html>Sign in</html>');
+        return;
+      }
+      healthy(request, response);
+    });
+    try {
+      const started = Date.now();
+      const result = await run(url, { STAGING_SMOKE_DEADLINE_SEC: '5', STAGING_SMOKE_INTERVAL_SEC: '1' });
+      expect(result.code).not.toBe(0);
+      expect(result.stdout + result.stderr).toContain('Content-Security-Policy');
+      expect(Date.now() - started).toBeLessThan(5000);
+    } finally {
+      server.close();
+    }
   });
 
   it('fails when the service worker redirects to login', async () => {

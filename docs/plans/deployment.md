@@ -21,7 +21,7 @@ Merges to `dev` deploy **staging**; release PRs `dev` → `main` deploy **produc
 `.github/workflows/deploy.yml` follows Epic Stack's workflow:
 1. It runs `verify` + `build`.
 2. It runs `flyctl deploy --remote-only` to the matching app, using one repo secret, `FLY_API_TOKEN`.
-3. Staging then runs `scripts/staging-smoke.sh` against **https://staging.traingles.com** (never `*.fly.dev`) until `/healthz` reports the deployed commit, then checks login, MCP, Sentry config, the debug probe, the cross-site POST, signed-out redirects, and the public service worker and manifest. Production checks `https://traingles.com/healthz` for the commit.
+3. Staging then runs `scripts/staging-smoke.sh` against **https://staging.traingles.com** (never `*.fly.dev`) until `/healthz` reports the deployed commit, then checks login (including its Content-Security-Policy header), MCP, Sentry config, the debug probe, the cross-site POST, signed-out redirects, and the public service worker and manifest. Production checks `https://traingles.com/healthz` for the commit. Production serves `/sw.js` with `Cache-Control: no-cache`.
 
 Fly's own health check (`/healthz`) gates the machine swap.
 

@@ -7,7 +7,8 @@
 #
 # Eligible: label `automerge`, base dev, head in this repo, head still HEAD_SHA,
 # trusted pr-guard merge-gate (frozen engines, goldens, infra without
-# `infra-reviewed`), every check green, last staging deploy not red.
+# `infra-reviewed`), the four named gates in success (not this job, and not a
+# skipped or neutral result), last staging deploy not red.
 
 set -euo pipefail
 
@@ -50,13 +51,36 @@ set -e
 last_deploy="$(gh run list --workflow deploy.yml --branch dev --limit 1 --json conclusion --jq '.[0].conclusion // ""')"
 [ "$last_deploy" != failure ] || skip "the last staging deploy failed; fix dev first"
 
-if [ -n "$DRY_RUN" ]; then
-  gh pr checks "$PR_NUMBER" || true
-else
-  timeout 600 gh pr checks "$PR_NUMBER" --watch --interval 10 >/dev/null || true
-fi
-not_green="$(gh pr checks "$PR_NUMBER" --json name,bucket --jq '[.[] | select(.bucket != "pass") | .name] | join(", ")')"
-[ -z "$not_green" ] || skip "checks not green: ${not_green}"
+# Wait on the four gates only. `gh pr checks --watch` also waits for this job.
+deadline=$(( $(date +%s) + 600 ))
+while true; do
+  checks_json="$(gh pr checks "$PR_NUMBER" --json name,state,bucket 2>/dev/null || true)"
+  if [ -z "$checks_json" ]; then
+    status=wait
+    detail="checks unavailable"
+  else
+    line="$(printf '%s' "$checks_json" | node "$here/required-checks.mjs")"
+    status="${line%%$'\t'*}"
+    detail="${line#*$'\t'}"
+    if [ "$status" = "$detail" ]; then
+      detail=""
+    fi
+  fi
+  if [ "$status" = pass ]; then
+    break
+  fi
+  if [ "$status" = blocked ]; then
+    skip "required checks not passed: ${detail}"
+  fi
+  if [ -n "$DRY_RUN" ]; then
+    skip "required checks not passed yet: ${detail}"
+  fi
+  now=$(date +%s)
+  if (( now >= deadline )); then
+    skip "required checks not passed within 600s: ${detail}"
+  fi
+  sleep 10
+done
 
 if [ -n "$DRY_RUN" ]; then
   echo "DRY RUN: PR #${PR_NUMBER} would be squash-merged into dev and staging deployed"

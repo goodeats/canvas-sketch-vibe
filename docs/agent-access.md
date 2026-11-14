@@ -42,7 +42,7 @@ An org token can touch every app in your Fly org. If this org holds other projec
 - **Into `dev` (staging): agents opt into squash auto-merge** when all of these are true:
   - the PR is the agent's own, or the task names it;
   - its base is `dev`;
-  - every check is green, with nothing pending or skipped (`verify + build`, `branch flow`, `pr-guard`, GitGuardian);
+  - `verify + build`, `branch flow`, `pr-guard`, and `GitGuardian Security Checks` are success (skipped or neutral on those four does not count; other checks, including the automerge job, are ignored);
   - the task's definition of done is met;
   - the diff does not touch a lockfile, `Dockerfile`, `fly.toml`, `.github/workflows/`, or `reference/`, unless Pat has already added `infra-reviewed`. Agents never add `infra-reviewed`.
   - Add the `automerge` label (the path that works today) or, once *Allow auto-merge* is on, `gh pr merge --auto --squash`. Do not hand-merge.

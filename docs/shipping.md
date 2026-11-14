@@ -25,7 +25,7 @@ The repo is private on GitHub Free, so GitHub can't block a merge. The checks st
 
 1. `git switch dev && git pull`, then branch: `git switch -c <prefix>/<topic>`.
 2. Commit in logical steps; `npm run verify` before pushing.
-3. Open the PR **into `dev`** with `Fixes PAT-xxx` in the body (Linear closes the issue on merge). Routine PRs opt into squash auto-merge: add the `automerge` label, or `gh pr merge --auto --squash` once *Allow auto-merge* is on. Merge only when **every check is green**: `verify + build`, `branch flow`, `pr-guard`, and GitGuardian. Into `dev`, **squash**.
+3. Open the PR **into `dev`** with `Fixes PAT-xxx` in the body (Linear closes the issue on merge). Routine PRs opt into squash auto-merge: add the `automerge` label, or `gh pr merge --auto --squash` once *Allow auto-merge* is on. The label path merges when `verify + build`, `branch flow`, `pr-guard`, and `GitGuardian Security Checks` are success. Skipped or neutral on those four does not count. Into `dev`, **squash**.
 4. Release: open a PR `dev` → `main` titled `Release: <what changed>`, wait for green, and choose **Create a merge commit**. Releases are never auto-merged.
 5. If something breaks in production, fix it on a branch from `dev`, PR into `dev`, then release. There is no direct-to-`main` path.
 
@@ -51,7 +51,7 @@ To see why a PR was or wasn't merged, open the *Dependabot automerge* run for it
 Routine PRs into `dev` (engine work, docs, UI) opt in. Agents do not hand-merge them. Pat still merges infra PRs by hand. `dev` → `main` never takes this path.
 
 1. The PR body contains `Fixes PAT-xxx`.
-2. The author adds the label `automerge` (`gh pr edit <n> --add-label automerge`). `.github/workflows/dev-automerge.yml` runs from `dev` (it does not check out the PR) and squash-merges when every check is green and the last staging deploy is not red, then starts Deploy. A `GITHUB_TOKEN` merge does not start Deploy by itself.
+2. The author adds the label `automerge` (`gh pr edit <n> --add-label automerge`). `.github/workflows/dev-automerge.yml` runs from `dev` (it does not check out the PR) and squash-merges when `verify + build`, `branch flow`, `pr-guard`, and `GitGuardian Security Checks` are success. Skipped or neutral on those four does not count. Other checks, including the automerge job itself, are ignored. The last staging deploy must not be red. Then it starts Deploy. A `GITHUB_TOKEN` merge does not start Deploy by itself.
 3. Once *Allow auto-merge* is on, `gh pr merge <n> --auto --squash` does the same wait inside GitHub. That setting is off today; the label is the path that works on this plan.
 
 `pr-guard` (`.github/workflows/pr-guard.yml`) fails the PR when an older frozen engine file changes (other than an additive `does not support` throw) or an existing golden or fixture is modified, deleted, or renamed. New goldens and new engine files are fine. A lockfile, `Dockerfile`, `fly.toml`, `.github/workflows/**`, or `reference/**` change does not fail the check; it warns, and auto-merge refuses the PR until someone adds `infra-reviewed`. Dependabot's own lockfile-only PRs are exempt so they keep merging themselves. Only Pat or a PM adds `infra-reviewed`. Agents do not.

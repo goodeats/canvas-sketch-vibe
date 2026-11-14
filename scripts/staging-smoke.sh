@@ -75,8 +75,10 @@ check_login() {
   curl_to GET /login -H 'Accept: text/html'
   local loc
   loc="$(header_value location)"
-  if [[ "$HTTP_CODE" != 200 || -n "$loc" ]]; then
-    echo "::error::GET /login expected 200 with no redirect, got ${HTTP_CODE}"
+  local csp
+  csp="$(header_value content-security-policy)"
+  if [[ "$HTTP_CODE" != 200 || -n "$loc" || -z "$csp" ]]; then
+    echo "::error::GET /login expected 200, no redirect, and a Content-Security-Policy header, got ${HTTP_CODE}"
     return 1
   fi
   echo "GET /login 200"
