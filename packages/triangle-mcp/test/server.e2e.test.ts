@@ -177,6 +177,65 @@ describe('triangle MCP server over stdio', () => {
     ).toHaveLength(1);
   });
 
+  it('saves an unnamed inline recipe under a deterministic untitled name', async () => {
+    const { call } = await connect('modern');
+    const recipe = {
+      schemaVersion: 1,
+      canvas: { width: 64, height: 64, background: '#000000' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'random', count: 1 },
+            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ffffff'],
+            fill: { basis: 'defined', color: '#ffffff' }
+          }
+        }
+      ]
+    };
+    const reordered = {
+      layers: recipe.layers,
+      canvas: recipe.canvas,
+      schemaVersion: recipe.schemaVersion
+    };
+
+    const saved = await call('roll', { recipe, width: 64, seed: 'unnamed-a' });
+    expect(saved.isError).toBeFalsy();
+    const [roll] = structured<{ rolls: Roll[] }>(saved).rolls;
+    expect(roll?.recipe).toMatch(/^untitled-[0-9a-f]{16}$/);
+    expect(roll?.rollId).toEqual(expect.any(String));
+    expect(roll?.revision).toBe(1);
+
+    const again = await call('roll', { recipe: reordered, width: 64, seed: 'unnamed-b' });
+    expect(again.isError).toBeFalsy();
+    const [second] = structured<{ rolls: Roll[] }>(again).rolls;
+    expect(second?.recipe).toBe(roll?.recipe);
+    expect(second?.revision).toBe(1);
+
+    const listed = structured<{ rolls: { id: string }[] }>(
+      await call('list_rolls', { name: roll?.recipe })
+    ).rolls;
+    expect(listed.map((row) => row.id).sort()).toEqual([roll?.rollId, second?.rollId].sort());
+
+    const other = {
+      ...recipe,
+      canvas: { ...recipe.canvas, background: '#111111' }
+    };
+    const different = await call('roll', { recipe: other, width: 64, seed: 'unnamed-c' });
+    const [third] = structured<{ rolls: Roll[] }>(different).rolls;
+    expect(third?.recipe).toMatch(/^untitled-[0-9a-f]{16}$/);
+    expect(third?.recipe).not.toBe(roll?.recipe);
+
+    const preview = await call('roll', { recipe, save: false, seed: 'throwaway', width: 64 });
+    expect(structured<{ rolls: Roll[] }>(preview).rolls[0]).not.toHaveProperty('rollId');
+    expect(
+      structured<{ rolls: unknown[] }>(await call('list_rolls', { name: roll?.recipe })).rolls
+    ).toHaveLength(2);
+    expect(
+      structured<{ recipes: { name: string }[] }>(await call('list_recipes')).recipes.map((row) => row.name)
+    ).toEqual(expect.arrayContaining([roll?.recipe, third?.recipe]));
+  });
+
   it('saves rolls, stars them, and re-renders a stored roll from its seed', async () => {
     const { call } = await connect('modern');
     const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));

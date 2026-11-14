@@ -116,15 +116,35 @@ describe('host contracts (PAT-106)', () => {
       }
     );
 
-    const missing = await fetch(`${base}/api/does-not-exist`);
-    assert.equal(missing.status, 404);
-    assert.equal(missing.headers.get('content-type')?.includes('application/json'), true);
-    assert.deepEqual(await missing.json(), { message: 'Not found.' });
+    for (const path of [
+      '/api/does-not-exist',
+      '/api/rolls/does-not-exist/x',
+      '/api/recipes/nope',
+      '/api/rolls/a/b/c'
+    ]) {
+      const missing = await fetch(`${base}${path}`, { headers: { accept: 'text/html' } });
+      assert.equal(missing.status, 404, path);
+      assert.equal(missing.headers.get('content-type')?.includes('application/json'), true, path);
+      assert.deepEqual(await missing.json(), { message: 'Not found.' });
+    }
     assert.equal(routerHits, 0);
+
+    for (const path of [
+      '/api/rolls',
+      '/api/recipes',
+      '/api/rolls/abc',
+      '/api/rolls/abc.png',
+      '/api/rolls/abc.svg',
+      '/api/rolls/abc/star'
+    ]) {
+      const forwarded = await fetch(`${base}${path}`);
+      assert.equal(forwarded.status, 200, path);
+      assert.equal(await forwarded.text(), '<html><body>rr</body></html>', path);
+    }
 
     const page = await fetch(`${base}/new`);
     assert.equal(page.status, 200);
     assert.equal(await page.text(), '<html><body>rr</body></html>');
-    assert.equal(routerHits, 1);
+    assert.equal(routerHits, 7);
   });
 });
