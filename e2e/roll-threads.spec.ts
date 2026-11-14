@@ -115,11 +115,11 @@ test('re-roll onto the latest engine leaves the parent pin alone', async ({ page
     .getByRole('button', { name: 'Re-roll options for engine 1.0.0' });
   await options.focus();
   await options.press('Enter');
-  await page.getByRole('menuitem', { name: 'Use latest engine (2.0.0)' }).click();
+  await page.getByRole('menuitem', { name: 'Use latest engine (2.1.0)' }).click();
   await page.waitForURL((url) => !url.pathname.endsWith(gamma.id));
   const childId = new URL(page.url()).pathname.split('/').pop() ?? '';
   const child = (await (await page.request.get(`/api/rolls/${childId}`)).json()) as { roll: ListedRoll };
-  expect(child.roll.engineVersion).toBe('2.0.0');
+  expect(child.roll.engineVersion).toBe('2.1.0');
   expect(child.roll.parentRollId).toBe(gamma.id);
   expect(child.roll.seed).not.toBe(gamma.seed);
   const parent = (await (await page.request.get(`/api/rolls/${gamma.id}`)).json()) as { roll: ListedRoll };

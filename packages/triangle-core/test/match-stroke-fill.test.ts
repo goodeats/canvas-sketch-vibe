@@ -135,11 +135,16 @@ describe('match-stroke fill goldens', () => {
   for (const name of ['match-stroke-range', 'match-stroke-defined', 'match-stroke-palette-random'] as const) {
     it(`${name}: scene JSON, SVG, and PNG for seed golden`, async () => {
       const recipe = parseRecipe(JSON.parse(readFileSync(join(recipesRoot, `${name}.json`), 'utf8')));
-      const scene = generate(recipe, goldenSeed);
+      const scene = generate(recipe, goldenSeed, '2.0.0');
       expect(scene.engineVersion).toBe('2.0.0');
-      expect(ENGINE_VERSION).toBe('2.0.0');
+      const current = generate(recipe, goldenSeed);
+      expect(current.engineVersion).toBe(ENGINE_VERSION);
+      expect(ENGINE_VERSION).toBe('2.1.0');
       expect(scene.items.every((item) => item.fill === item.stroke && item.fill !== null)).toBe(true);
-      expect(generate(recipe, goldenSeed)).toEqual(scene);
+      const { engineVersion: _pinned, ...pinnedArt } = scene;
+      const { engineVersion: _current, ...currentArt } = current;
+      expect(currentArt).toEqual(pinnedArt);
+      expect(renderSvg(current)).toBe(renderSvg(scene));
       await expect(`${JSON.stringify(scene, null, 2)}\n`).toMatchFileSnapshot(
         join('__goldens__', 'v1', `${name}.scene.json`)
       );

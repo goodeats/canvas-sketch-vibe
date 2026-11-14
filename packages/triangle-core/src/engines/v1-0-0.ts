@@ -36,6 +36,9 @@ export function generateV1_0_0(recipe: Recipe, seed: string): Scene {
 
 function generateLayer(canvas: Canvas, layer: RecipeLayer, layerIndex: number, seed: string): SceneItem[] {
   const designs = layer.designs;
+  if (designs.placement !== undefined) {
+    throw new Error(`engine ${ENGINE_V1_0_0} does not support placement`);
+  }
   const streams = {
     position: createStream(seed, layerIndex, 'position'),
     size: createStream(seed, layerIndex, 'size'),

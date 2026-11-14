@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "name": "placement-retry-subject",
+  "description": "Scatter that retries off the white background onto the dark subject (engine 2.1.0).",
+  "canvas": {
+    "width": 360,
+    "height": 360,
+    "background": "#f7f4ef"
+  },
+  "layers": [
+    {
+      "designs": {
+        "layout": {
+          "style": "random",
+          "count": 80
+        },
+        "size": {
+          "min": 3,
+          "max": 7,
+          "format": "percent",
+          "basis": "canvas-width"
+        },
+        "palette": [
+          "#c2410c"
+        ],
+        "fill": {
+          "basis": "defined",
+          "color": "#c2410c"
+        },
+        "stroke": {
+          "basis": "none"
+        },
+        "rotate": {
+          "basis": "random",
+          "min": 0,
+          "max": 360
+        },
+        "image": {
+          "source": {
+            "type": "data-uri",
+            "uri": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAOElEQVR4AYXBuxEAEABEwedGCwJl6L8IZQgU4TMjEBi3G8bChzAiR8qFW2+VTRjCEEbk6K3yIowJuuAJsTHcWhoAAAAASUVORK5CYII="
+          },
+          "fit": "cover"
+        },
+        "placement": {
+          "when": {
+            "match": {
+              "type": "color",
+              "color": "#ffffff",
+              "tolerance": 0.02
+            }
+          },
+          "action": "retry",
+          "maxAttempts": 8
+        }
+      }
+    }
+  ]
+}

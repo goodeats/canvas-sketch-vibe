@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ENGINE_VERSION, generate, parseRecipe } from '../src/index.js';
+import { ENGINE_VERSION, generate, parseRecipe, renderSvg } from '../src/index.js';
 
 const run = promisify(execFile);
 const packageRoot = join(import.meta.dirname, '..');
@@ -17,6 +17,7 @@ const posterGrid = join(packageRoot, 'fixtures', 'recipes', 'v1', 'poster-mosaic
 const tessellateGrout = join(packageRoot, 'fixtures', 'recipes', 'v1', 'tessellate-grout.json');
 const strokeWidthRange = join(packageRoot, 'fixtures', 'recipes', 'v1', 'stroke-width-range.json');
 const colorRange = join(packageRoot, 'fixtures', 'recipes', 'v1', 'color-range.json');
+const placementSkip = join(packageRoot, 'fixtures', 'recipes', 'v1', 'placement-skip-quadrant.json');
 
 async function triangle(...args: string[]) {
   try {
@@ -207,10 +208,24 @@ describe('triangle CLI', () => {
       const [roll] = lines(result.stdout);
       expect(roll).toMatchObject({ seed: 'golden', items: 12, engineVersion: ENGINE_VERSION });
       expect(readFileSync(roll.svg, 'utf8')).toBe(readFileSync(join(goldens, `${name}.svg`), 'utf8'));
-      expect(JSON.parse(readFileSync(roll.scene, 'utf8'))).toEqual(
-        JSON.parse(readFileSync(join(goldens, `${name}.scene.json`), 'utf8'))
-      );
+      const rolled = JSON.parse(readFileSync(roll.scene, 'utf8')) as { engineVersion: string };
+      const golden = JSON.parse(readFileSync(join(goldens, `${name}.scene.json`), 'utf8')) as {
+        engineVersion: string;
+      };
+      expect(golden.engineVersion).toBe('2.0.0');
+      expect({ ...rolled, engineVersion: golden.engineVersion }).toEqual(golden);
     }
+  });
+
+  it('rolls a placement skip recipe to the same scene as the engine', async () => {
+    const result = await triangle('roll', placementSkip, '-s', 'golden', '-o', out, '-f', 'svg', '--scene');
+    expect(result.code).toBe(0);
+    const [roll] = lines(result.stdout);
+    expect(roll).toMatchObject({ seed: 'golden', items: 48, engineVersion: ENGINE_VERSION });
+    const recipe = parseRecipe(JSON.parse(readFileSync(placementSkip, 'utf8')));
+    const scene = generate(recipe, 'golden');
+    expect(JSON.parse(readFileSync(roll.scene, 'utf8'))).toEqual(scene);
+    expect(readFileSync(roll.svg, 'utf8')).toBe(renderSvg(scene));
   });
 
   it('rejects a color range whose endpoint is not #rrggbb', async () => {

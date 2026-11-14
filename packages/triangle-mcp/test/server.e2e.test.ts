@@ -291,6 +291,47 @@ describe('triangle MCP server over stdio', () => {
     expect(png?.data).toBe(expected.toString('base64'));
   });
 
+  it('rolls a placement preset and advertises skip/retry in the recipe schema', async () => {
+    const { client, call } = await connect('modern');
+    const { tools } = await client.listTools();
+    const rollSchema = JSON.stringify(tools.find((tool) => tool.name === 'roll')?.inputSchema);
+    expect(rollSchema).toContain('placement');
+    expect(rollSchema).toContain('seed:layerN:placement');
+    expect(rollSchema).toContain('skip');
+
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const preset = presets.find((p) => p.name === 'placement-skip-quadrant');
+    expect(preset?.recipe.layers[0]?.designs.placement).toMatchObject({ action: 'skip' });
+    const recipe = preset?.recipe;
+
+    const valid = await call('validate_recipe', { recipe });
+    expect(valid.isError).toBeFalsy();
+    expect(structured(valid)).toMatchObject({ ok: true, schemaVersion: 1, name: 'placement-skip-quadrant' });
+
+    const seed = 'golden';
+    const rolled = await call('roll', { recipe, seed, save: false, width: 320 });
+    expect(rolled.isError).toBeFalsy();
+    expect(structured<{ rolls: Roll[] }>(rolled).rolls[0]).toMatchObject({
+      seed,
+      items: 48,
+      engineVersion: ENGINE_VERSION
+    });
+    const png = rolled.content.find((block) => block.type === 'image');
+    const expected = renderPng(renderSvg(generate(parseRecipe(recipe), seed)), { width: 320 });
+    expect(png?.data).toBe(expected.toString('base64'));
+
+    const rejected = structuredClone(recipe) as RecipeJson;
+    const [layer] = rejected.layers;
+    if (!layer) throw new Error('placement-skip-quadrant has no layers');
+    layer.designs.placement = {
+      when: { match: { type: 'color', color: '#ffffff', tolerance: 0 } },
+      action: 'retry'
+    };
+    const invalid = await call('validate_recipe', { recipe: rejected });
+    expect(invalid.isError).toBe(true);
+    expect(invalid.content[0]?.text).toContain('layers[0].designs.placement.action');
+  });
+
   it('validates and rolls a pixel mosaic with CLI/MCP same-seed parity', async () => {
     const { call } = await connect('modern');
     const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
