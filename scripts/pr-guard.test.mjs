@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   evaluatePrGuard,
@@ -8,13 +8,10 @@ import {
   readEngineVersion
 } from './pr-guard.mjs';
 
-const root = new URL('..', import.meta.url).pathname;
-
-function diff(rev, filePath) {
-  return execFileSync('git', ['diff', '-U0', `${rev}^`, rev, '--', filePath], {
-    cwd: root,
-    encoding: 'utf8'
-  });
+// CI checks out a shallow clone, so these are the real `git diff -U0 <rev>^ <rev>`
+// patches for the engine commits the allow-list was written against.
+function fixture(name) {
+  return readFileSync(new URL(`./fixtures/pr-guard/${name}`, import.meta.url), 'utf8');
 }
 
 const guardThrow = '+    throw new Error(`engine $' + '{ENGINE_V1_0_0} does not support color basis range`);';
@@ -28,20 +25,20 @@ describe('pr-guard', () => {
 
   it('allows additive does-not-support diffs from shipped engine PRs', () => {
     const allowed = [
-      ['17c6b12', 'packages/triangle-core/src/engines/v1-0-0.ts'],
-      ['17c6b12', 'packages/triangle-core/src/engines/v1-5-0.ts'],
-      ['17c6b12', 'packages/triangle-core/src/engines/v1-6-0.ts'],
-      ['22abbb8', 'packages/triangle-core/src/engines/v1-0-0.ts'],
-      ['7476129', 'packages/triangle-core/src/engines/v1-0-0.ts'],
-      ['7476129', 'packages/triangle-core/src/engines/v1-3-0.ts']
+      '17c6b12-v1-0-0.diff',
+      '17c6b12-v1-5-0.diff',
+      '17c6b12-v1-6-0.diff',
+      '22abbb8-v1-0-0.diff',
+      '7476129-v1-0-0.diff',
+      '7476129-v1-3-0.diff'
     ];
-    for (const [rev, filePath] of allowed) {
-      expect(isAllowedFrozenDiff(diff(rev, filePath)), `${rev} ${filePath}`).toBe(true);
+    for (const name of allowed) {
+      expect(isAllowedFrozenDiff(fixture(name)), name).toBe(true);
     }
   });
 
   it('rejects the 1.6.0 line-width rewrite that edited existing return lines', () => {
-    const rewrite = diff('4b70c9e', 'packages/triangle-core/src/engines/v1-0-0.ts');
+    const rewrite = fixture('4b70c9e-v1-0-0.diff');
     expect(isAllowedFrozenDiff(rewrite)).toBe(false);
     expect(isAllowedFrozenDiff(guardPatch)).toBe(true);
   });

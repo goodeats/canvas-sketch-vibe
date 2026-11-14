@@ -1,0 +1,19 @@
+diff --git a/packages/triangle-core/src/engines/v1-0-0.ts b/packages/triangle-core/src/engines/v1-0-0.ts
+index 2ff56dc..2a3d065 100644
+--- a/packages/triangle-core/src/engines/v1-0-0.ts
++++ b/packages/triangle-core/src/engines/v1-0-0.ts
+@@ -95,0 +96,7 @@ function resolveSize(size: RecipeDesigns['size'], canvas: Canvas, random: Random
++function fixedLineWidth(line: RecipeDesigns['line']): number {
++  if (typeof line.width !== 'number') {
++    throw new Error(`engine ${ENGINE_V1_0_0} does not support line width range`);
++  }
++  return line.width;
++}
++
+@@ -97 +104,2 @@ function resolveLineWidth(line: RecipeDesigns['line'], size: number, canvas: Can
+-  if (line.format === 'pixel') return line.width;
++  const width = fixedLineWidth(line);
++  if (line.format === 'pixel') return width;
+@@ -99 +107 @@ function resolveLineWidth(line: RecipeDesigns['line'], size: number, canvas: Can
+-  return (line.width / 100) * basisLength;
++  return (width / 100) * basisLength;
