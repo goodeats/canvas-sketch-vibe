@@ -139,6 +139,106 @@ const imageDesign = z.strictObject({
   fit: z.enum(['cover', 'contain', 'fill']).default('cover')
 });
 
+const pixelChannel = z.enum(['luminance', 'hsl-h', 'hsl-s', 'hsl-l', 'oklch-l', 'oklch-c', 'oklch-h']);
+
+const channelBounds: Record<z.infer<typeof pixelChannel>, { min: number; max: number; hue: boolean }> = {
+  luminance: { min: 0, max: 1, hue: false },
+  'hsl-h': { min: 0, max: 360, hue: true },
+  'hsl-s': { min: 0, max: 1, hue: false },
+  'hsl-l': { min: 0, max: 1, hue: false },
+  'oklch-l': { min: 0, max: 1, hue: false },
+  'oklch-c': { min: 0, max: 0.5, hue: false },
+  'oklch-h': { min: 0, max: 360, hue: true }
+};
+
+const colorMatch = z.strictObject({
+  type: z.literal('color'),
+  color: hexColor,
+  tolerance: z.number().finite().min(0).max(1)
+});
+
+const channelMatch = z
+  .strictObject({
+    type: z.literal('channel'),
+    channel: pixelChannel,
+    min: z.number().finite(),
+    max: z.number().finite()
+  })
+  .superRefine((value, ctx) => {
+    const bounds = channelBounds[value.channel];
+    if (value.min < bounds.min || value.min > bounds.max) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['min'],
+        message: `${value.channel} min must be between ${bounds.min} and ${bounds.max}`
+      });
+    }
+    if (value.max < bounds.min || value.max > bounds.max) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['max'],
+        message: `${value.channel} max must be between ${bounds.min} and ${bounds.max}`
+      });
+    }
+    if (!bounds.hue && value.min > value.max) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['max'],
+        message: 'max must be >= min'
+      });
+    }
+  });
+
+const pixelAlpha = z
+  .strictObject({
+    min: z.int().min(0).max(255),
+    max: z.int().min(0).max(255)
+  })
+  .refine((alpha) => alpha.max >= alpha.min, { path: ['max'], message: 'max must be >= min' });
+
+/**
+ * Shared pixel-condition grammar (PAT-116). PAT-117 reuses this schema verbatim.
+ * At least one of `match` or `alpha` is required. `invert` defaults to false.
+ */
+export const pixelCondition = z
+  .strictObject({
+    match: z.discriminatedUnion('type', [colorMatch, channelMatch]).optional(),
+    alpha: pixelAlpha.optional(),
+    invert: z.boolean().default(false)
+  })
+  .superRefine((value, ctx) => {
+    if (value.match === undefined && value.alpha === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'condition requires match or alpha'
+      });
+    }
+  })
+  .describe(
+    'Pixel condition (engine 2.1.0). match is a #rrggbb color within OKLab ΔE tolerance 0..1, or a channel range. Channels: luminance, hsl-h, hsl-s, hsl-l, oklch-l, oklch-c, oklch-h. Hue channels (hsl-h, oklch-h) wrap when min > max (330..30); 0 and 360 are the same hue. alpha is an inclusive 0..255 range. Omitted alpha rejects pixels with alpha < 128. invert flips the result. A contain sample outside the image never matches.'
+  );
+
+export type PixelCondition = z.output<typeof pixelCondition>;
+
+const placementDesign = z
+  .strictObject({
+    when: pixelCondition,
+    action: z.enum(['skip', 'retry']),
+    maxAttempts: z.int().min(1).max(16).optional()
+  })
+  .superRefine((placement, ctx) => {
+    if (placement.maxAttempts !== undefined && placement.action !== 'retry') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['maxAttempts'],
+        message: 'maxAttempts is only valid with action "retry"'
+      });
+    }
+  })
+  .describe(
+    'Where triangles may land, from designs.image (engine 2.1.0). when is a pixel condition sampled at the triangle centre (full canvas, the image fit). skip drops a match. retry draws a new position inside the layer frame from seed:layerN:placement, up to maxAttempts (default 4, only with retry, 1..16), and skips the triangle if every attempt matches. Other random draws still happen. Requires designs.image. retry requires layout "random". Engines before 2.1.0 reject placement.'
+  );
+
 const designs = z
   .strictObject({
     template: templateDesign.default({ shape: 'triangle' }),
@@ -149,7 +249,8 @@ const designs = z
     stroke: colorDesign.default({ basis: 'none' }),
     line: lineDesign.default({ width: 1, format: 'pixel', basis: 'size' }),
     rotate: rotateDesign.default({ basis: 'defined', value: 0 }),
-    image: imageDesign.optional()
+    image: imageDesign.optional(),
+    placement: placementDesign.optional()
   })
   .superRefine((value, ctx) => {
     const needsImage = value.fill.basis === 'pixel' || value.stroke.basis === 'pixel';
@@ -158,6 +259,20 @@ const designs = z
         code: 'custom',
         path: ['image'],
         message: 'fill or stroke basis "pixel" requires designs.image'
+      });
+    }
+    if (value.placement !== undefined && value.image === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['image'],
+        message: 'placement requires designs.image'
+      });
+    }
+    if (value.placement?.action === 'retry' && value.layout.style !== 'random') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['placement', 'action'],
+        message: 'placement action "retry" requires layout "random"'
       });
     }
     const fixedRotation = value.rotate.basis === 'defined' && value.rotate.value === 0;
