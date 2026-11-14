@@ -14,7 +14,8 @@ export const fieldRoll: RollFeedItem = {
   pngWidth: 120,
   canvasWidth: 120,
   canvasHeight: 80,
-  createdAt: '2026-11-05T00:00:00.000Z'
+  createdAt: '2026-11-05T00:00:00.000Z',
+  parentRollId: null
 };
 
 export const nightRoll: RollFeedItem = {

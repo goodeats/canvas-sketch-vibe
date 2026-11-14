@@ -70,7 +70,8 @@ const rollRow = z.object({
   itemCount: z.number(),
   starred: z.boolean(),
   pngWidth: z.number(),
-  createdAt: z.string()
+  createdAt: z.string(),
+  parentRollId: z.string().nullable()
 });
 
 export interface CreateServerOptions {
@@ -149,7 +150,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
       description: [
         'Generate and render rolls of a recipe and return each as a PNG you can look at.',
         'Pass an inline "recipe" or the "name" of a stored one. Each roll gets a fresh random seed unless "seed" is given (same recipe + seed + pinned engineVersion = same image). Stored recipes generate with that revision\'s pinned engine; inline recipes use this engine.',
-        'Each roll is saved so it shows up in the hosted /rolls feed. An inline recipe with no "name" is stored as untitled-<hash> of its parsed JSON (same recipe, same name). Pass save=false for a throwaway preview that is not stored. "width" only sizes the preview; stored PNGs stay at full canvas size.'
+        'Each roll is saved so it shows up in the hosted /rolls feed. An inline recipe with no "name" is stored as untitled-<hash> of its parsed JSON (same recipe, same name). Pass save=false for a throwaway preview that is not stored. "width" only sizes the preview; stored PNGs stay at full canvas size. Pass parentRollId to store the roll as a child in that roll\'s thread. parentRollId is only kept when save is true.'
       ].join(' '),
       inputSchema: z.object({
         recipe: recipeInput.optional(),
@@ -162,6 +163,13 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
           .default(true)
           .describe(
             'Store the recipe revision and the rolls. Defaults to true. An inline recipe with no name is stored as untitled-<hash>. Pass false for a preview that is not stored.'
+          ),
+        parentRollId: z
+          .string()
+          .min(1)
+          .optional()
+          .describe(
+            'Store this roll as a child of an existing roll. Requires save=true (the default). The parent roll is not changed.'
           )
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
@@ -171,6 +179,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
             seed: z.string(),
             items: z.number(),
             engineVersion: z.string(),
+            parentRollId: z.string().nullable(),
             rollId: z.string().optional(),
             recipe: z.string().optional(),
             revision: z.number().optional()
@@ -181,6 +190,11 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     withRecipeErrors((args) => {
       if (args.seed !== undefined && args.count > 1)
         throw new Error('"seed" reproduces one roll; drop "count" or "seed"');
+      if (args.parentRollId !== undefined && !args.save) {
+        throw new Error(
+          'parentRollId only applies to a stored roll. Drop parentRollId, or leave save at its default (true) so the child is kept.'
+        );
+      }
       const { recipe, stored: revision, engineVersion } = resolveRecipe(args);
       const stored = args.save ? revision : undefined;
 
@@ -192,20 +206,25 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
         const svg = renderSvg(scene);
         const png = renderPng(svg, { width: args.width });
         images.push(image(png));
-        const saved = stored
+        const savedRoll = stored
+          ? db().addRoll({
+              revisionId: stored.revisionId,
+              seed,
+              engineVersion: scene.engineVersion,
+              itemCount: scene.items.length,
+              png: args.width === recipe.canvas.width ? png : renderPng(svg),
+              pngWidth: recipe.canvas.width,
+              parentRollId: args.parentRollId
+            })
+          : undefined;
+        const saved = savedRoll
           ? {
-              rollId: db().addRoll({
-                revisionId: stored.revisionId,
-                seed,
-                engineVersion: scene.engineVersion,
-                itemCount: scene.items.length,
-                png: args.width === recipe.canvas.width ? png : renderPng(svg),
-                pngWidth: recipe.canvas.width
-              }).id,
-              recipe: stored.name,
-              revision: stored.revision
+              rollId: savedRoll.id,
+              recipe: stored?.name,
+              revision: stored?.revision,
+              parentRollId: savedRoll.parentRollId
             }
-          : {};
+          : { parentRollId: null };
         rolls.push({ seed, items: scene.items.length, engineVersion: scene.engineVersion, ...saved });
       }
       return result({ rolls }, images);
@@ -288,7 +307,8 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     'list_rolls',
     {
       title: 'List stored rolls',
-      description: 'Stored rolls, newest first. Filter by recipe and/or starred.',
+      description:
+        'Stored rolls, newest first, including children. parentRollId is null when the roll starts a thread. Filter by recipe and/or starred.',
       inputSchema: z.object({
         name: storedName.optional(),
         starred: z.boolean().optional(),
@@ -375,7 +395,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     {
       title: 'Upgrade a roll to another engine',
       description:
-        'Re-roll a stored roll with a retained engine into a new roll (default: this engine), creating a new revision when the source pin differs. The original revision, roll, seed, pin, and PNG are unchanged.',
+        'Re-roll a stored roll with a retained engine into a new child roll (default: this engine), creating a new revision when the source pin differs. The new roll keeps the source seed and sets parentRollId to the source. The original revision, roll, seed, pin, and PNG are unchanged.',
       inputSchema: z.object({
         rollId: z.string().min(1),
         engineVersion: z.string().min(1).default(ENGINE_VERSION).describe('Target retained engine SemVer')
@@ -390,7 +410,8 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
         revision: z.number(),
         engineVersion: z.string(),
         createdRevision: z.boolean(),
-        seed: z.string()
+        seed: z.string(),
+        parentRollId: z.string().nullable()
       })
     },
     withRecipeErrors(({ rollId, engineVersion }) => {
@@ -416,7 +437,8 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
           revision: upgraded.revision.revision,
           engineVersion: upgraded.roll.engineVersion,
           createdRevision: upgraded.createdRevision,
-          seed: upgraded.roll.seed
+          seed: upgraded.roll.seed,
+          parentRollId: upgraded.roll.parentRollId
         },
         [image(png)]
       );

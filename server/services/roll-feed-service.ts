@@ -1,7 +1,10 @@
 import {
+  ENGINE_VERSION,
+  generate,
   generatePinned,
   MCP_RERENDER_RECOVERY_HINT,
   MissingEngineError,
+  newSeed,
   renderSvg,
   UnresolvedEnginePinError
 } from '@canvas-sketch-vibe/triangle-core';
@@ -23,6 +26,7 @@ import {
   rollDownloadName,
   type StoredRecipeOption
 } from '../../shared/rolls/feed.js';
+import { parseRerollBody } from '../../shared/rolls/thread.js';
 
 const json = (body: unknown, status = 200, allow?: string): RollHttpResult => ({
   kind: 'json',
@@ -41,7 +45,7 @@ function failure(error: unknown, fallback: string): RollHttpResult {
     return json({ message: error.message }, 409);
   }
   if (error instanceof StoreError) {
-    const status = error.message.includes('cursor') ? 400 : 404;
+    const status = error.message.includes('cursor') ? 400 : error.status;
     return json({ message: error.message }, status);
   }
   return json({ message: messageOf(error, fallback) }, 500);
@@ -111,6 +115,8 @@ function sizedSvg(svg: string, width: number | undefined, canvasWidth: number, c
 
 export function createRollFeed(store: RecipeStore): RollFeedApi {
   return {
+    currentEngine: ENGINE_VERSION,
+
     list(url) {
       const filters = parseRollFilters(url);
       const refreshedAt = new Date().toISOString();
@@ -152,6 +158,48 @@ export function createRollFeed(store: RecipeStore): RollFeedApi {
         return json({ roll: feedItem(store, rollId) });
       } catch (error) {
         return failure(error, 'Could not load that roll.');
+      }
+    },
+
+    thread(rollId) {
+      try {
+        return json(store.getRollThread(rollId));
+      } catch (error) {
+        return failure(error, 'Could not load that thread.');
+      }
+    },
+
+    reroll(rollId, body) {
+      try {
+        const { engine } = parseRerollBody(body);
+        const parent = feedItem(store, rollId);
+        const stored = store.getRevision(parent.recipe, parent.revision);
+        const targetEngine = engine === 'current' ? ENGINE_VERSION : parent.engineVersion;
+        let revisionId = stored.revisionId;
+        let recipe = stored.recipe;
+        if (engine === 'current' && parent.engineVersion !== ENGINE_VERSION) {
+          const upgraded = store.upgradeRevision(parent.recipe, {
+            revision: parent.revision,
+            engineVersion: ENGINE_VERSION
+          });
+          revisionId = upgraded.revision.revisionId;
+          recipe = upgraded.revision.recipe;
+        }
+        const seed = newSeed();
+        const scene = generate(recipe, seed, targetEngine);
+        const png = renderPng(renderSvg(scene));
+        const child = store.addRoll({
+          revisionId,
+          seed,
+          engineVersion: scene.engineVersion,
+          itemCount: scene.items.length,
+          png,
+          pngWidth: recipe.canvas.width,
+          parentRollId: parent.id
+        });
+        return json({ roll: feedItem(store, child.id) }, 201);
+      } catch (error) {
+        return failure(error, 'Could not re-roll that roll.');
       }
     },
 

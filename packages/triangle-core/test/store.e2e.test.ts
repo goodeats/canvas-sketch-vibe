@@ -371,6 +371,56 @@ describe('recipe store via the CLI', () => {
     expect(UNRESOLVED_ENGINE_PIN).toBe('unresolved');
   });
 
+  it('adds parent_roll_id on a DB that already has 0003 and leaves existing rolls as roots', async () => {
+    mkdirSync(join(dir, 'data'), { recursive: true });
+    const sqlite = new Database(dbPath);
+    applyJournaledMigrations(sqlite, [
+      '0000_init',
+      '0001_auth-tables',
+      '0002_oauth-attempts',
+      '0003_revision-engine-version'
+    ]);
+    expect(
+      sqlite.prepare("SELECT 1 AS ok FROM pragma_table_xinfo('rolls') WHERE name = 'parent_roll_id'").get()
+    ).toBeUndefined();
+    sqlite.exec(`
+      INSERT INTO recipes (id, name, created_at, updated_at)
+        VALUES ('kept-recipe', 'kept-recipe', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
+      INSERT INTO recipe_revisions (id, recipe_id, revision, recipe_json, engine_version, created_at)
+        VALUES (
+          'kept-revision',
+          'kept-recipe',
+          1,
+          '{"schemaVersion":1,"name":"kept-recipe","canvas":{"width":64,"height":64,"background":"#111111"},"layers":[{"designs":{"layout":{"style":"random","count":1},"size":{"min":10,"max":10,"format":"percent","basis":"canvas-width"},"palette":["#ffffff"],"fill":{"basis":"defined","color":"#ffffff"}}}]}',
+          '1.0.0',
+          '2026-01-01T00:00:00.000Z'
+        );
+      INSERT INTO rolls (id, revision_id, seed, engine_version, item_count, starred, png, png_width, created_at)
+        VALUES ('kept-roll', 'kept-revision', 'kept-seed', '1.0.0', 1, 0, x'89504e47', 64, '2026-01-01T00:00:00.000Z');
+    `);
+    sqlite.close();
+
+    expect((await triangle('recipes')).code).toBe(0);
+    const upgraded = new Database(dbPath, { readonly: true });
+    const parent = upgraded
+      .prepare('SELECT parent_roll_id AS parentRollId, seed FROM rolls WHERE id = ?')
+      .get('kept-roll');
+    expect(parent).toEqual({ parentRollId: null, seed: 'kept-seed' });
+    const foreignKeys = upgraded.prepare('PRAGMA foreign_key_list(rolls)').all() as {
+      from: string;
+      on_delete: string;
+    }[];
+    expect(foreignKeys.find((key) => key.from === 'parent_roll_id')?.on_delete).toBe('RESTRICT');
+    const { columns } = getTableConfig(rolls);
+    const actual = (
+      upgraded.prepare("SELECT name FROM pragma_table_xinfo('rolls')").all() as { name: string }[]
+    )
+      .map((column) => column.name)
+      .sort();
+    expect(actual).toEqual(columns.map((column) => column.name).sort());
+    upgraded.close();
+  });
+
   it('rolls a stored 1.0.0 revision by name on a 1.1.0 binary', async () => {
     expect((await triangle('save', greenField)).lines[0]).toMatchObject({
       name: 'green-field',

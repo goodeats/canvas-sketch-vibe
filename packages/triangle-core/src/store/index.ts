@@ -19,6 +19,8 @@ export {
   type RollFeedPage,
   type RollFeedQuery,
   type RollRow,
+  type RollThread,
+  type RollThreadNode,
   type StoredRevision,
   StoreError
 } from './recipe-store.js';

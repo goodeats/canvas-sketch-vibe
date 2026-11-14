@@ -1,5 +1,13 @@
 import { sql } from 'drizzle-orm';
-import { blob, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import {
+  type AnySQLiteColumn,
+  blob,
+  index,
+  integer,
+  sqliteTable,
+  text,
+  uniqueIndex
+} from 'drizzle-orm/sqlite-core';
 
 // Changing anything here needs a migration: `npm run db:generate -w @canvas-sketch-vibe/triangle-core -- --name <kebab-name>`.
 // The recipe JSON is the source of truth; columns are metadata or generated from it (plan D4).
@@ -55,9 +63,15 @@ export const rolls = sqliteTable(
     starred: integer('starred', { mode: 'boolean' }).notNull().default(false),
     png: blob('png', { mode: 'buffer' }).notNull(),
     pngWidth: integer('png_width').notNull(),
-    createdAt: text('created_at').notNull()
+    createdAt: text('created_at').notNull(),
+    /** Parent roll in a thread. Null is a root. Existing rows stay roots. */
+    parentRollId: text('parent_roll_id').references((): AnySQLiteColumn => rolls.id, { onDelete: 'restrict' })
   },
-  (table) => [index('rolls_revision').on(table.revisionId), index('rolls_starred').on(table.starred)]
+  (table) => [
+    index('rolls_revision').on(table.revisionId),
+    index('rolls_starred').on(table.starred),
+    index('rolls_parent_roll_id').on(table.parentRollId)
+  ]
 );
 
 // Hosted web-app identity (PAT-99). Epic Stack shape: User, Connection, Session.

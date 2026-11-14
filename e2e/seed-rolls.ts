@@ -57,6 +57,30 @@ export default function seedRolls() {
   const gamma = add(night, 'gamma-seed', nightPng, 64);
   const delta = add(night, 'delta-seed', nightPng, 64);
   const epsilon = add(field, 'epsilon-seed', fieldPng, 120);
+  let parentId: string | undefined;
+  const threadRolls: { id: string; seed: string }[] = [];
+  for (const seedName of ['thread-0', 'thread-1', 'thread-2', 'thread-3', 'thread-4', 'thread-5']) {
+    const roll = store.addRoll({
+      revisionId: field.revisionId,
+      seed: seedName,
+      engineVersion: field.engineVersion,
+      itemCount: 1,
+      png: fieldPng,
+      pngWidth: 120,
+      parentRollId: parentId
+    });
+    threadRolls.push({ id: roll.id, seed: seedName });
+    parentId = roll.id;
+  }
+  const threadSide = store.addRoll({
+    revisionId: field.revisionId,
+    seed: 'thread-side',
+    engineVersion: field.engineVersion,
+    itemCount: 1,
+    png: fieldPng,
+    pngWidth: 120,
+    parentRollId: threadRolls[1]?.id
+  });
   store.setStarred(beta.id, true);
   store.setStarred(delta.id, true);
   store.close();
@@ -68,6 +92,11 @@ export default function seedRolls() {
   stamp.run('2026-11-03T00:00:00.000Z', '1.0.0', gamma.id);
   stamp.run('2026-11-04T00:00:00.000Z', '9.9.9', delta.id);
   stamp.run('2026-11-05T00:00:00.000Z', field.engineVersion, epsilon.id);
+  const threadStamp = sqlite.prepare('UPDATE rolls SET created_at = ? WHERE id = ?');
+  threadRolls.forEach((roll, index) => {
+    threadStamp.run(`2026-10-0${index + 1}T00:00:00.000Z`, roll.id);
+  });
+  threadStamp.run('2026-10-03T12:00:00.000Z', threadSide.id);
   sqlite.close();
 }
 

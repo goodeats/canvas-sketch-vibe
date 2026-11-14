@@ -48,7 +48,7 @@ The engine was built alongside the editor as a spike. The editor still works but
 | `image` | Optional embedded PNG for the `pixel` basis. `source.type` is `data-uri`; `uri` is `data:image/png;base64,…`. `fit` is `cover` (default), `contain`, or `fill`. PNG only, non-interlaced, ≤ 512 KB base64, ≤ 1024×1024 px (one valid IHDR before decode; inflate is bounded). Missing or undecodable image is a hard error. | `designs.image` |
 | **seed** | A string that fixes every random choice in a roll. Random by default; saved so a roll can be rebuilt. | `generate(recipe, seed)` |
 | **stream** | One seeded random sequence per layer and design (`seed:layer0:fill`), so changing fill randomness never moves positions. Frozen per engine. | `createStream()` in `src/engines/rng-v{x}-{y}-{z}.ts` |
-| **roll** | One run of a recipe with one seed, and its image. Saved rolls keep the seed, pinned engine version, and full-size PNG. The MCP `roll` tool stores each roll unless `save` is false. An inline recipe with no name is stored as `untitled-` plus a short hash of the parsed recipe. The hosted feed lists every stored roll. | `roll` command/tool; `rolls` table; `/rolls` |
+| **roll** | One run of a recipe with one seed, and its image. Saved rolls keep the seed, pinned engine version, and full-size PNG. The MCP `roll` tool stores each roll unless `save` is false. An inline recipe with no name is stored as `untitled-` plus a short hash of the parsed recipe. Optional `parentRollId` stores the roll as a child of another roll. The hosted feed lists every stored roll, roots and children. | `roll` command/tool; `rolls` table; `/rolls` |
 | **scene** | The engine's output: canvas plus a list of **items**, one per triangle, with exact `x`, `y`, `size`, `rotation`, `fill`, `stroke`, `lineWidth`. Multi-layer or non-default `opacity`/`blend` also stamps `layers: [{ index, name?, opacity, blend }]`. | `Scene`, `SceneItem` in `src/scene.ts` |
 | **render** | Draw a scene as SVG (`renderSvg`, frozen per `scene.engineVersion`) or PNG (`renderPng`, via resvg). SVG is part of historical identity; PNG bytes follow this lockfile's rasterizer. Rendering never makes random choices. | `src/engines/svg-v*.ts`; `src/render/render-png.ts` |
 | **generate** | The pure function `recipe + seed + engineVersion → scene`. Default engine is this build; a stored pin selects a retained implementation. "Roll" is the user-facing word for generate + render. | `src/generate.ts`; `src/engines/` |
@@ -64,8 +64,10 @@ The engine was built alongside the editor as a spike. The editor still works but
 | **starred** | A roll you marked as a keeper. Your "grid" is the starred rolls. | `rolls.starred`; `star` / `star_roll` |
 | **export** | Write a stored recipe as JSON (`export`) or a roll as PNG at any width (`export-roll`, `get_roll_image`). Resize uses the roll's pinned engine. | CLI / MCP |
 | **pinned engine** | Exact engine SemVer stored on a revision and on each roll. Not present in portable recipe JSON. Re-render dispatches to that retained implementation; a missing version errors. | `engine_version`; `generate(recipe, seed, engineVersion)` |
+| **thread** | The tree of rolls linked by `parentRollId`. A root has no parent. Re-roll adds a child with a new seed. Recipe history stays a straight line of revisions. | `rolls.parent_roll_id`; `GET /api/rolls/:rollId/thread` |
+| **child roll** | A roll whose parent is another roll. Same recipe unless a later edit appends a revision. Re-roll on the site, or MCP `roll` with `parentRollId` and save left on. | `parent_roll_id` |
 | **unresolved pin** | Backfill sentinel when a pre-pinning revision cannot be pinned: 1.1.0 rolls on a non-`match-stroke` recipe, mixed or unavailable roll engines, or `match-stroke` with non-1.1.0 rolls. Generate/roll errors until an explicit upgrade. | `unresolved`; `UnresolvedEnginePinError` |
-| **upgrade** | Opt-in copy of a revision or roll onto a new pin. Originals stay unchanged. | `upgrade`, `upgrade-roll`; `upgrade_recipe`, `upgrade_roll` |
+| **upgrade** | Opt-in copy of a revision or roll onto a new pin. Originals stay unchanged. An upgraded roll is a child of the source and keeps the source seed. | `upgrade`, `upgrade-roll`; `upgrade_recipe`, `upgrade_roll` |
 
 ## Versions: six different things
 
@@ -85,8 +87,8 @@ Never say just "version". Full rules: `versioning` skill.
 | Term | Means |
 | ---- | ----- |
 | **CLI** | `npm run triangle -- <command>`. Commands: `validate`, `save`, `roll`, `recipes`, `rolls`, `star`, `unstar`, `export`, `export-roll`, `upgrade`, `upgrade-roll`. Source: `packages/triangle-core/src/cli.ts`. |
-| **MCP server** | `triangle`, configured in `.cursor/mcp.json` (stdio) or `POST /mcp` on the hosted app (Streamable HTTP, `Authorization: Bearer`). Tools: `list_presets`, `validate_recipe`, `roll`, `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`, `upgrade_recipe`, `upgrade_roll`. `roll` saves unless `save` is false. An unnamed inline recipe is stored as `untitled-<hash>`. Source: `packages/triangle-mcp/src/create-server.ts`. |
-| **rolls feed** | Hosted library of every stored roll, newest first, at `/rolls`, with `/rolls/:rollId` for one roll. Filters are query params. | `src/routes/rolls._index.tsx` |
+| **MCP server** | `triangle`, configured in `.cursor/mcp.json` (stdio) or `POST /mcp` on the hosted app (Streamable HTTP, `Authorization: Bearer`). Tools: `list_presets`, `validate_recipe`, `roll`, `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`, `upgrade_recipe`, `upgrade_roll`. `roll` saves unless `save` is false. An unnamed inline recipe is stored as `untitled-<hash>`. `parentRollId` stores a child roll when save is true. Source: `packages/triangle-mcp/src/create-server.ts`. |
+| **rolls feed** | Hosted library of every stored roll, newest first, at `/rolls`, with `/rolls/:rollId` for one roll and its thread. Filters are query params. | `src/routes/rolls._index.tsx` |
 | **session** (hosted web) | A row in `sessions` plus an httpOnly cookie. Not an MCP session. Created after GitHub OAuth as the allowlisted user. `AuthStore`. |
 | **connection** | A GitHub identity (`provider_name` + `provider_id`) linked to a `users` row. Epic Stack's word. |
 | **guide** | A walkthrough in `docs/guides/<name>/` whose images are real rolls from a manifest (`guide.json`). Re-render with `npm run guide:render`. |
@@ -105,7 +107,8 @@ Never say just "version". Full rules: `versioning` skill.
 | Say | Not | Why |
 | --- | --- | --- |
 | recipe | sketch, artwork, draft, config | "Sketch" is the legacy editor's document. |
-| revision | version, branch, draft | "Version" already means six things; history has no branches. |
+| revision | version, branch, draft | "Version" already means six things; recipe history has no branches. A roll thread is a separate tree. |
+| child roll, thread | branch, reply | Recipe revisions stay linear. A new roll under another roll is a child in a thread. |
 | roll | variation, render, generation, output | A roll is recipe + seed. Rendering is only the drawing step. |
 | seed | random state, id | |
 | design | attribute, property, setting | Original project's word, and the recipe key. |

@@ -135,7 +135,9 @@ describe('host contracts (PAT-106)', () => {
       '/api/rolls/abc',
       '/api/rolls/abc.png',
       '/api/rolls/abc.svg',
-      '/api/rolls/abc/star'
+      '/api/rolls/abc/star',
+      '/api/rolls/abc/thread',
+      '/api/rolls/abc/reroll'
     ]) {
       const forwarded = await fetch(`${base}${path}`);
       assert.equal(forwarded.status, 200, path);
@@ -145,6 +147,6 @@ describe('host contracts (PAT-106)', () => {
     const page = await fetch(`${base}/new`);
     assert.equal(page.status, 200);
     assert.equal(await page.text(), '<html><body>rr</body></html>');
-    assert.equal(routerHits, 7);
+    assert.equal(routerHits, 9);
   });
 });

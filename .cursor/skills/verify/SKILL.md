@@ -87,6 +87,7 @@ Record new checks in the table below.
 | PNG decode resource bounds (single valid IHDR before inflate, no interlaced, bounded inflate); parseRecipe/validate path | `png-data-uri.test.ts` |
 | Frozen RNG/SVG per engine; schema v1 omitted defaults | `engine-freeze.test.ts`; `check:structure` (v*/rng-v*/svg-v* must not import live random/render; each engine has matching rng/svg files) |
 | Pre-pinning backfill uses roll/JSON evidence; unresolved is not guessed | `store.e2e.test.ts` + `fixtures/migrations/pre-pinning/` |
+| Roll threads: `parent_roll_id` on delete restrict, missing/self/cycle rejected, re-roll child gets a new seed, `engine: current` does not rewrite the parent | `roll-thread.test.ts`; `server.e2e.test.ts`; `roll-feed-service.test.ts`; `e2e/roll-threads.spec.ts` |
 | `/new` default sketch golden stays in sync | `default-new-sketch.test.ts` |
 | Old recipes keep loading | Fixture test (planned, `versioning` skill) |
 

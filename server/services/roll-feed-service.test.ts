@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { generate, renderSvg } from '@canvas-sketch-vibe/triangle-core';
+import { ENGINE_VERSION, generate, renderSvg } from '@canvas-sketch-vibe/triangle-core';
 import { renderPng } from '@canvas-sketch-vibe/triangle-core/png';
 import { openStore } from '@canvas-sketch-vibe/triangle-core/store';
 import Database from 'better-sqlite3';
@@ -141,12 +141,113 @@ describe('roll feed service', () => {
       assert.equal(badCursor.kind, 'json');
       if (badCursor.kind === 'json') assert.equal(badCursor.status, 400);
 
+      const one = feed.getJson(roll.id);
+      assert.equal(one.kind, 'json');
+      if (one.kind === 'json') {
+        assert.equal((one.body as { roll: { parentRollId: string | null } }).roll.parentRollId, null);
+      }
+
       const recipes = feed.recipesJson();
       assert.equal(recipes.kind, 'json');
       if (recipes.kind === 'json') {
         assert.equal(recipes.status, 200);
         assert.equal((recipes.body as { recipes: { name: string }[] }).recipes[0]?.name, 'feed-export');
       }
+    } finally {
+      store.close();
+    }
+  });
+
+  it('re-rolls a child of that node and returns the thread newest-first', async () => {
+    const { store, roll, feed } = feedWithRoll();
+    try {
+      const parentBefore = store.getRollFeed(roll.id);
+      const same = feed.reroll(roll.id, {});
+      assert.equal(same.kind, 'json');
+      if (same.kind !== 'json') return;
+      assert.equal(same.status, 201);
+      const child = (
+        same.body as {
+          roll: {
+            id: string;
+            seed: string;
+            parentRollId: string | null;
+            engineVersion: string;
+            revision: number;
+          };
+        }
+      ).roll;
+      assert.equal(child.parentRollId, roll.id);
+      assert.notEqual(child.seed, parentBefore.seed);
+      assert.equal(child.engineVersion, parentBefore.engineVersion);
+      assert.equal(child.revision, parentBefore.revision);
+      assert.deepEqual(store.getRollFeed(roll.id), parentBefore);
+
+      const oldRecipe = { ...recipe, name: 'old-pin' };
+      const oldRevision = store.saveRecipe(oldRecipe, { engineVersion: '1.0.0' }).revision;
+      const oldScene = generate(oldRevision.recipe, 'pinned-old', '1.0.0');
+      const olderPin = store.addRoll({
+        revisionId: oldRevision.revisionId,
+        seed: 'pinned-old',
+        engineVersion: '1.0.0',
+        itemCount: oldScene.items.length,
+        png: renderPng(renderSvg(oldScene)),
+        pngWidth: oldRevision.recipe.canvas.width
+      });
+      const current = feed.reroll(olderPin.id, { engine: 'current' });
+      assert.equal(current.kind, 'json');
+      if (current.kind !== 'json') return;
+      assert.equal(current.status, 201);
+      const upgradedChild = (
+        current.body as {
+          roll: {
+            id: string;
+            seed: string;
+            parentRollId: string | null;
+            engineVersion: string;
+            revision: number;
+          };
+        }
+      ).roll;
+      assert.equal(upgradedChild.parentRollId, olderPin.id);
+      assert.equal(upgradedChild.engineVersion, ENGINE_VERSION);
+      assert.notEqual(upgradedChild.seed, 'pinned-old');
+      assert.equal(upgradedChild.revision, 2);
+      const stillOld = store.getRollFeed(olderPin.id);
+      assert.equal(stillOld.engineVersion, '1.0.0');
+      assert.equal(stillOld.seed, 'pinned-old');
+      assert.equal(stillOld.revision, 1);
+      assert.equal(store.getRevision('old-pin', 1).engineVersion, '1.0.0');
+
+      const thread = feed.thread(olderPin.id);
+      assert.equal(thread.kind, 'json');
+      if (thread.kind !== 'json') return;
+      assert.equal(thread.status, 200);
+      const body = thread.body as {
+        rootId: string;
+        children: { id: string; summary: string | null }[];
+      };
+      assert.equal(body.rootId, olderPin.id);
+      assert.equal(body.children[0]?.id, upgradedChild.id);
+      assert.equal(body.children[0]?.summary, 'new seed · engine 1.0.0 → 2.0.0');
+
+      const rootThread = feed.thread(roll.id);
+      assert.equal(rootThread.kind, 'json');
+      if (rootThread.kind === 'json') {
+        const rooted = rootThread.body as { children: { id: string; summary: string | null }[] };
+        assert.equal(rooted.children[0]?.id, child.id);
+        assert.equal(rooted.children[0]?.summary, 'new seed');
+      }
+
+      const missing = feed.reroll('missing-roll', { engine: 'same' });
+      assert.equal(missing.kind, 'json');
+      if (missing.kind === 'json') assert.equal(missing.status, 404);
+      const bad = feed.reroll(roll.id, { engine: 'latest' });
+      assert.equal(bad.kind, 'json');
+      if (bad.kind === 'json') assert.equal(bad.status, 400);
+      const absent = feed.thread('missing-roll');
+      assert.equal(absent.kind, 'json');
+      if (absent.kind === 'json') assert.equal(absent.status, 404);
     } finally {
       store.close();
     }
