@@ -2,10 +2,11 @@ import './instrument.js';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { config as loadEnv } from 'dotenv';
-import express, { type RequestHandler } from 'express';
+import type { RequestHandler } from 'express';
 import type { ServerBuild } from 'react-router';
 import type { App } from './app.js';
 import { createApp } from './app.js';
+import { clientAssets } from './client-static.js';
 import { skipExpressPaths } from './express-owned.js';
 import { imageGenerationService } from './services/image-generation-service.js';
 import { createRollFeed } from './services/roll-feed-service.js';
@@ -49,13 +50,7 @@ async function listen() {
     );
   } else if (isProduction) {
     const { createRequestHandler } = await import('@react-router/express');
-    const clientAssets = express.Router();
-    clientAssets.use(
-      '/assets',
-      express.static(path.join(clientDir, 'assets'), { immutable: true, maxAge: '1y' })
-    );
-    clientAssets.use(express.static(clientDir, { maxAge: '1h', index: false }));
-    afterRoutes.push(clientAssets);
+    afterRoutes.push(clientAssets(clientDir));
     const build = (await import(pathToFileURL(serverBuildPath).href)) as ServerBuild;
     afterRoutes.push(createRequestHandler({ build, getLoadContext }));
   }

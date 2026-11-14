@@ -1,0 +1,7 @@
+diff --git a/packages/triangle-core/src/engines/v1-0-0.ts b/packages/triangle-core/src/engines/v1-0-0.ts
+index 2a3d065..30dc931 100644
+--- a/packages/triangle-core/src/engines/v1-0-0.ts
++++ b/packages/triangle-core/src/engines/v1-0-0.ts
+@@ -132,0 +133,2 @@ function resolveColor(
++    case 'range':
++      throw new Error(`engine ${ENGINE_V1_0_0} does not support color basis range`);

@@ -1,0 +1,8 @@
+diff --git a/packages/triangle-core/src/engines/v1-0-0.ts b/packages/triangle-core/src/engines/v1-0-0.ts
+index d5ab6a6..2ff56dc 100644
+--- a/packages/triangle-core/src/engines/v1-0-0.ts
++++ b/packages/triangle-core/src/engines/v1-0-0.ts
+@@ -45,0 +46,3 @@ function generateLayer(canvas: Canvas, layer: RecipeLayer, layerIndex: number, s
++  if (designs.layout.style === 'tessellate') {
++    throw new Error(`engine ${ENGINE_V1_0_0} does not support layout tessellate`);
++  }

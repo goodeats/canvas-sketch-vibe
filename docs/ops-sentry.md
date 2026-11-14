@@ -37,7 +37,7 @@ Do not quote those values in Sentry, Slack, or PRs.
 
 After this change is deployed to staging (merge to `dev`):
 
-1. Confirm the machine is the new commit: `curl -fsS https://staging.traingles.com/healthz`
+1. Confirm the machine is the new commit: `curl -fsS https://staging.traingles.com/healthz`. The Deploy workflow does this, plus `GET /sentry-config` (environment `staging`, release equal to the commit, DSN not printed).
 2. Set a probe token **on staging only** if it is not already there:
 
    ```bash

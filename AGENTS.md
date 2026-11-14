@@ -94,11 +94,12 @@ When delegating:
 
 - Kebab-case filenames under `src/`, `shared/`, `server/`, `packages/`, `app/` (enforced by `check:structure`).
 - `shared/`, `server/`, `packages/` are headless: no `three`, React, or `@/`/`@features/` imports (enforced).
-- Never edit a frozen recipe schema, an applied DB migration, or old fixtures. Version instead (`versioning` skill).
+- Never edit a frozen recipe schema, an applied DB migration, old fixtures, or a frozen engine file. Version instead (`versioning` skill). `pr-guard` enforces that on PRs into `dev`.
 - Never loosen or delete a failing check to get green.
 - Spike scope: don't make drastic changes to the current editor while building the engine.
 - Branch from `dev` and open every PR **into `dev`**; never base a PR on another feature branch (it gets closed when that branch is deleted). `main` only takes release PRs from `dev`. Never delete `dev` or `main`. See [`docs/shipping.md`](docs/shipping.md); enforced by the `branch flow` check.
-- Owner's standing permission: agents may merge into `dev` once every check is green (no pending or skipped checks). Merge into `main` only when the task says to release, and only with a merge commit. Watch the deploy after every merge. Details: [`docs/agent-access.md`](docs/agent-access.md).
+- PR bodies include `Fixes PAT-xxx` so Linear marks the issue done on merge (`create-pr` skill).
+- Owner's standing permission: agents land work on `dev` by opting into squash auto-merge (label `automerge`, or `gh pr merge --auto --squash` once that setting is on) when every check is green. They do not hand-merge. They do not opt in when the diff touches a lockfile, `Dockerfile`, `fly.toml`, `.github/workflows/`, or `reference/` unless Pat has added `infra-reviewed`, and they never add that label themselves. Merge into `main` only when the task says to release, and only with a merge commit. Never auto-merge `main`. Watch the deploy after every merge. Details: [`docs/agent-access.md`](docs/agent-access.md) and [`docs/shipping.md`](docs/shipping.md).
 
 ## Keeping this file useful
 
