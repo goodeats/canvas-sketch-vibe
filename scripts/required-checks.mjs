@@ -1,11 +1,16 @@
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-// Decide whether the four merge gates passed. The automerge job is not one of them:
-// `gh pr checks` would otherwise wait on the job that is running this script.
+// Decide whether the four merge gates passed. The automerge job is not one of them.
 // Skipped and neutral count as not passed for these four only. Other checks are ignored.
 //
 //   node scripts/required-checks.mjs < checks.json
+//   node scripts/required-checks.mjs --check-runs runs.json --status status.json
 // Prints `pass`, `wait\t<names>`, or `blocked\t<reasons>` on stdout.
+//
+// `--check-runs` is the REST list-check-runs payload and `--status` is the REST
+// combined commit status. `gh pr checks` is not used: it reads GraphQL
+// statusCheckRollup, which the workflow GITHUB_TOKEN cannot read.
 
 export const REQUIRED_CHECK_NAMES = [
   'verify + build',
@@ -55,6 +60,50 @@ export function classifyRequiredChecks(checks) {
   return { status: 'pass', detail: '' };
 }
 
+/**
+ * Map REST check runs and commit statuses into the `{name, state, bucket}` shape
+ * `classifyRequiredChecks` already understands. A check run wins when a status
+ * shares its name. A finished `stale` conclusion is not the pending `STALE` state.
+ *
+ * @param {{ check_runs?: { name?: string, status?: string, conclusion?: string | null }[] }} checkRunsPayload
+ * @param {{ statuses?: { context?: string, state?: string }[] }} statusPayload
+ * @returns {{ name: string, state: string, bucket: string }[]}
+ */
+export function checksFromRest(checkRunsPayload, statusPayload) {
+  const runs = checkRunsPayload?.check_runs;
+  const statuses = statusPayload?.statuses;
+  if (!Array.isArray(runs) || !Array.isArray(statuses)) {
+    throw new Error('check-runs and status payloads must include arrays');
+  }
+  /** @type {{ name: string, state: string, bucket: string }[]} */
+  const checks = [];
+  const names = new Set();
+  for (const run of runs) {
+    if (!run || typeof run.name !== 'string' || run.name.length === 0) continue;
+    const conclusion = typeof run.conclusion === 'string' ? run.conclusion.toUpperCase() : '';
+    const status = typeof run.status === 'string' ? run.status.toUpperCase() : '';
+    const state = conclusion === 'STALE' ? 'STALE_CHECK' : conclusion || status;
+    checks.push({
+      name: run.name,
+      state,
+      bucket: conclusion === 'SUCCESS' ? 'pass' : conclusion ? 'fail' : 'pending'
+    });
+    names.add(run.name);
+  }
+  for (const status of statuses) {
+    if (!status || typeof status.context !== 'string' || status.context.length === 0) continue;
+    if (names.has(status.context)) continue;
+    const state = String(status.state ?? '').toUpperCase();
+    checks.push({
+      name: status.context,
+      state,
+      bucket: state === 'SUCCESS' ? 'pass' : state === 'PENDING' ? 'pending' : 'fail'
+    });
+    names.add(status.context);
+  }
+  return checks;
+}
+
 function readStdin() {
   return new Promise((resolve, reject) => {
     const chunks = [];
@@ -64,10 +113,29 @@ function readStdin() {
   });
 }
 
+function flagValue(flag) {
+  const index = process.argv.indexOf(flag);
+  if (index === -1) return null;
+  const value = process.argv[index + 1];
+  if (!value || value.startsWith('--')) throw new Error(`${flag} needs a file path`);
+  return value;
+}
+
 async function main() {
-  const text = await readStdin();
-  const checks = JSON.parse(text);
-  if (!Array.isArray(checks)) throw new Error('checks JSON must be an array');
+  const runsPath = flagValue('--check-runs');
+  const statusPath = flagValue('--status');
+  let checks;
+  if (runsPath || statusPath) {
+    if (!runsPath || !statusPath) throw new Error('pass both --check-runs and --status');
+    checks = checksFromRest(
+      JSON.parse(readFileSync(runsPath, 'utf8')),
+      JSON.parse(readFileSync(statusPath, 'utf8'))
+    );
+  } else {
+    const text = await readStdin();
+    checks = JSON.parse(text);
+    if (!Array.isArray(checks)) throw new Error('checks JSON must be an array');
+  }
   const result = classifyRequiredChecks(checks);
   process.stdout.write(result.detail ? `${result.status}\t${result.detail}\n` : `${result.status}\n`);
 }

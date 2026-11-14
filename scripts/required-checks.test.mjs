@@ -1,5 +1,10 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { classifyRequiredChecks } from './required-checks.mjs';
+import { checksFromRest, classifyRequiredChecks } from './required-checks.mjs';
 
 const gates = ['verify + build', 'branch flow', 'pr-guard', 'GitGuardian Security Checks'];
 
@@ -61,5 +66,91 @@ describe('required checks', () => {
     const result = classifyRequiredChecks(checks);
     expect(result.status).toBe('blocked');
     expect(result.detail).toContain('verify + build is FAILURE');
+  });
+});
+
+function restRuns(overrides = {}) {
+  return {
+    check_runs: gates.map((name) => ({
+      name,
+      status: 'completed',
+      conclusion: 'success',
+      ...overrides[name]
+    }))
+  };
+}
+
+describe('checks from REST', () => {
+  it('passes when the four check runs succeeded and ignores other runs', () => {
+    const payload = restRuns();
+    payload.check_runs.push({ name: 'squash-merge labeled PR', status: 'in_progress', conclusion: null });
+    const result = classifyRequiredChecks(checksFromRest(payload, { statuses: [] }));
+    expect(result.status).toBe('pass');
+  });
+
+  it('waits on an unfinished check run and blocks a skipped or neutral one', () => {
+    const running = classifyRequiredChecks(
+      checksFromRest(restRuns({ 'verify + build': { status: 'in_progress', conclusion: null } }), {
+        statuses: []
+      })
+    );
+    expect(running.status).toBe('wait');
+    expect(running.detail).toBe('verify + build');
+
+    const skipped = classifyRequiredChecks(
+      checksFromRest(restRuns({ 'pr-guard': { status: 'completed', conclusion: 'skipped' } }), {
+        statuses: []
+      })
+    );
+    expect(skipped.status).toBe('blocked');
+    expect(skipped.detail).toContain('pr-guard is SKIPPED');
+
+    const neutral = classifyRequiredChecks(
+      checksFromRest(restRuns({ 'GitGuardian Security Checks': { conclusion: 'neutral' } }), { statuses: [] })
+    );
+    expect(neutral.status).toBe('blocked');
+    expect(neutral.detail).toContain('GitGuardian Security Checks is NEUTRAL');
+  });
+
+  it('uses a commit status only when no check run has that name', () => {
+    const runs = restRuns();
+    runs.check_runs = runs.check_runs.filter((run) => run.name !== 'GitGuardian Security Checks');
+    const fromStatus = classifyRequiredChecks(
+      checksFromRest(runs, { statuses: [{ context: 'GitGuardian Security Checks', state: 'success' }] })
+    );
+    expect(fromStatus.status).toBe('pass');
+
+    const checkWins = classifyRequiredChecks(
+      checksFromRest(restRuns({ 'pr-guard': { conclusion: 'failure' } }), {
+        statuses: [{ context: 'pr-guard', state: 'success' }]
+      })
+    );
+    expect(checkWins.status).toBe('blocked');
+    expect(checkWins.detail).toContain('pr-guard is FAILURE');
+  });
+
+  it('treats a finished stale check as blocked', () => {
+    const result = classifyRequiredChecks(
+      checksFromRest(restRuns({ 'branch flow': { conclusion: 'stale' } }), { statuses: [] })
+    );
+    expect(result.status).toBe('blocked');
+    expect(result.detail).toContain('branch flow is STALE_CHECK');
+  });
+
+  it('classifies REST files from the CLI', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'required-checks-'));
+    try {
+      const runs = join(dir, 'runs.json');
+      const status = join(dir, 'status.json');
+      writeFileSync(runs, JSON.stringify(restRuns()));
+      writeFileSync(status, JSON.stringify({ statuses: [] }));
+      const script = fileURLToPath(new URL('./required-checks.mjs', import.meta.url));
+      const out = execFileSync(process.execPath, [script, '--check-runs', runs, '--status', status], {
+        encoding: 'utf8'
+      });
+      expect(out).toBe('pass\n');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
