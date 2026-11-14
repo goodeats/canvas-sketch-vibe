@@ -9,6 +9,7 @@ import { afterEach, describe, it } from 'vitest';
 import { type App, createApp } from './app.js';
 import { readAuthConfig } from './auth/config.js';
 import { GITHUB_TOKEN_URL, GITHUB_USER_URL } from './auth/github.js';
+import { authPageHeaders } from './auth/pages.js';
 
 const envKeys = [
   'NODE_ENV',
@@ -611,6 +612,20 @@ describe('hosted GitHub OAuth gate', () => {
     } finally {
       console.warn = originalWarn;
     }
+  });
+
+  it('lets PWA assets past the gate without a session and leaves /healthz alone', async () => {
+    const base = await serve();
+    for (const path of ['/sw.js', '/manifest.webmanifest', '/offline.html', '/icons/icon-192.png']) {
+      const response = await fetch(`${base}${path}`, { redirect: 'manual', headers: { accept: '*/*' } });
+      assert.notEqual(response.status, 303, path);
+      assert.equal(response.headers.get('location'), null, path);
+    }
+    const login = await fetch(`${base}/login`);
+    assert.equal(login.headers.get('content-security-policy'), authPageHeaders['Content-Security-Policy']);
+    const health = await fetch(`${base}/healthz`);
+    assert.equal(health.status, 200);
+    assert.deepEqual(await health.json(), { ok: true, commit: 'dev' });
   });
 
   it('stays open locally when GitHub auth is not configured', async () => {

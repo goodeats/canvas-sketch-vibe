@@ -47,12 +47,15 @@ const css = `
   html.dark {${darkTokens}}
   html.light {${lightTokens}}
   * { box-sizing: border-box; }
+  html { overflow-x: clip; }
   body {
-    margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 1.5rem;
+    margin: 0; min-height: 100dvh; min-height: 100svh; display: grid; place-items: center; overflow-x: clip;
+    padding: max(1.5rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1.5rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
     background: var(--background);
     color: var(--foreground);
-    font: 15px/1.5 ui-sans-serif, system-ui, sans-serif;
+    font: 16px/1.5 ui-sans-serif, system-ui, sans-serif;
   }
+  input, select, textarea { font-size: 16px; }
   main {
     width: min(22rem, 100%); padding: 2rem 1.75rem; text-align: center;
     background: var(--card); border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.8);
@@ -62,18 +65,24 @@ const css = `
   h1 { margin: 0; font-size: 1.125rem; font-weight: 600; letter-spacing: -0.01em; }
   p { margin: 0.25rem 0 0; color: var(--muted-foreground); font-size: 0.875rem; }
   form { margin-top: 1.5rem; position: relative; }
-  .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+  .hp {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+    clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
   .message { min-height: 1.25rem; margin-top: 1rem; font-size: 0.8125rem; color: var(--muted-foreground); }
   .message.error { color: var(--destructive); }
   button, .btn {
-    margin-top: 1rem; width: 100%; height: 2.5rem; border: 0; border-radius: var(--radius);
+    margin-top: 1rem; width: 100%; min-height: 2.75rem; height: auto; border: 0; border-radius: var(--radius);
     background: var(--foreground); color: var(--background); font: inherit; font-weight: 500;
     cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
     text-decoration: none;
   }
   button:disabled { opacity: 0.5; cursor: not-allowed; }
   button svg { width: 1rem; height: 1rem; }
-  a.secondary { display: inline-block; margin-top: 1rem; color: var(--muted-foreground); font-size: 0.8125rem; }
+  a.secondary {
+    display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem;
+    margin-top: 1rem; color: var(--muted-foreground); font-size: 1rem;
+  }
 `;
 
 const triangleMark = `<svg class="mark" viewBox="0 0 48 48" aria-hidden="true">
@@ -96,7 +105,7 @@ function shell(title: string, body: string, theme: ThemeChoice, extraHead = ''):
 <html lang="en"${htmlClass(theme)}>
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>${escapeHtml(title)}</title>
 <style>${css}</style>

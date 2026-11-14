@@ -186,7 +186,7 @@ export function RollFeed({ page, thumbnailSrc }: { page: RollFeedPage; thumbnail
 
   return (
     <div className="flex flex-col gap-4">
-      <form ref={formRef} method="get" action="/rolls" className="sticky top-0 z-30">
+      <form ref={formRef} method="get" action="/rolls" className="sticky top-[var(--app-topbar,0px)] z-20">
         <noscript>
           <div className="flex flex-wrap items-end gap-2 px-4 py-2">
             {filters.view === 'starred' ? <input type="hidden" name="view" value="starred" /> : null}
@@ -195,7 +195,7 @@ export function RollFeed({ page, thumbnailSrc }: { page: RollFeedPage; thumbnail
               <select
                 name="recipe"
                 defaultValue={filters.recipe}
-                className="border-input bg-background h-11 rounded-lg border px-2"
+                className="border-input bg-background h-11 w-full min-w-0 rounded-lg border px-2 text-base"
               >
                 <option value="">All recipes</option>
                 {recipes.map((recipe) => (
@@ -210,7 +210,7 @@ export function RollFeed({ page, thumbnailSrc }: { page: RollFeedPage; thumbnail
               <select
                 name="engine"
                 defaultValue={filters.engine}
-                className="border-input bg-background h-11 rounded-lg border px-2"
+                className="border-input bg-background h-11 w-full min-w-0 rounded-lg border px-2 text-base"
               >
                 <option value="">All engines</option>
                 {engines.map((engine) => (
@@ -228,11 +228,11 @@ export function RollFeed({ page, thumbnailSrc }: { page: RollFeedPage; thumbnail
         {filters.view === 'starred' ? <input type="hidden" name="view" value="starred" /> : null}
         <input ref={recipeRef} type="hidden" name="recipe" defaultValue={filters.recipe} />
         <input ref={engineRef} type="hidden" name="engine" defaultValue={filters.engine} />
-        <div className="flex min-h-14 flex-wrap items-center gap-2 bg-background/80 px-4 py-2 backdrop-blur">
+        <div className="flex min-h-14 flex-col gap-2 bg-background/80 px-3 py-2 backdrop-blur sm:flex-row sm:flex-wrap sm:items-center sm:px-4">
           <h1 className="text-xl font-medium tracking-tight">
             {filters.view === 'starred' ? 'Starred' : 'Recent'}
           </h1>
-          <div className="ml-auto flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
+          <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
             <Input
               ref={searchRef}
               id="roll-search"
@@ -240,10 +240,14 @@ export function RollFeed({ page, thumbnailSrc }: { page: RollFeedPage; thumbnail
               defaultValue={filters.q}
               placeholder="Name, seed, or id"
               aria-label="Search"
-              className="h-11 w-full max-w-64 min-w-36"
+              className="h-11 w-full min-w-0 text-base sm:max-w-64"
             />
             <Select value={filters.recipe || 'all'} onValueChange={(value) => submitFilter('recipe', value)}>
-              <SelectTrigger aria-label="Recipe" className="h-11 min-w-36">
+              <SelectTrigger
+                type="button"
+                aria-label="Recipe"
+                className="h-11! w-full min-w-0 text-base sm:w-auto sm:min-w-36"
+              >
                 <SelectValue placeholder="All recipes" />
               </SelectTrigger>
               <SelectContent>
@@ -256,7 +260,11 @@ export function RollFeed({ page, thumbnailSrc }: { page: RollFeedPage; thumbnail
               </SelectContent>
             </Select>
             <Select value={filters.engine || 'all'} onValueChange={(value) => submitFilter('engine', value)}>
-              <SelectTrigger aria-label="Engine" className="h-11 min-w-28">
+              <SelectTrigger
+                type="button"
+                aria-label="Engine"
+                className="h-11! w-full min-w-0 text-base sm:w-auto sm:min-w-28"
+              >
                 <SelectValue placeholder="All engines" />
               </SelectTrigger>
               <SelectContent>
@@ -292,7 +300,7 @@ export function RollFeed({ page, thumbnailSrc }: { page: RollFeedPage; thumbnail
           </Link>
         </div>
       ) : null}
-      <div className="flex flex-col gap-4 px-4 pb-6">
+      <div className="flex min-w-0 flex-col gap-4 px-3 pb-6 sm:px-4">
         <p role="status" className="sr-only">
           {status}
         </p>

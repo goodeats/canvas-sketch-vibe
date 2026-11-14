@@ -85,13 +85,13 @@ a {
 }
 
 #app {
-  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .app-shell {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
-  min-height: 100vh;
+  min-height: 100dvh;
   background:
     radial-gradient(circle at top, rgba(104, 78, 160, 0.18), transparent 36%),
     linear-gradient(180deg, #120f1c 0%, #191428 100%);
@@ -183,7 +183,7 @@ a {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  min-height: calc(100vh - 2rem);
+  min-height: calc(100dvh - 2rem);
 }
 
 .preview-meta {
@@ -230,7 +230,7 @@ a {
 .editor-panel {
   padding: 1rem;
   overflow: auto;
-  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
 }
 
 .panel-header {
@@ -574,4 +574,178 @@ a {
 
 .roll-vt {
   view-transition-name: var(--vt);
+}
+
+/* App shell. Display is owned here so a phone never paints the docked sidebars. */
+:root {
+  --app-tabbar: calc(3rem + env(safe-area-inset-bottom, 0px));
+}
+
+.app-panels {
+  position: relative;
+  --app-topbar: calc(3rem + env(safe-area-inset-top, 0px));
+  --app-tabbar: calc(3rem + env(safe-area-inset-bottom, 0px));
+  overflow-x: clip;
+}
+
+.app-topbar {
+  padding-top: env(safe-area-inset-top, 0px);
+  min-height: var(--app-topbar);
+}
+
+.app-top-mark {
+  display: inline-flex;
+}
+
+.app-docked {
+  display: none;
+  flex-direction: column;
+}
+
+.app-tabbar {
+  display: flex;
+  position: fixed;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.app-detail-title-inline {
+  display: block;
+}
+
+.app-detail-title-panel {
+  display: none;
+}
+
+.app-detail-desktop-only {
+  display: none;
+}
+
+.app-panels [data-sidebar="menu-button"] {
+  min-height: 2.75rem;
+}
+
+.app-panels .group[data-collapsible="icon"] [data-sidebar="menu-button"] {
+  width: 2.75rem !important;
+  height: 2.75rem !important;
+  min-width: 2.75rem !important;
+  min-height: 2.75rem !important;
+}
+
+@media (display-mode: standalone) {
+  .app-panels {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+}
+
+@media (min-width: 768px) {
+  :root {
+    --app-tabbar: 0px;
+  }
+
+  .app-panels[data-layout="auto"] {
+    --app-tabbar: 0px;
+  }
+
+  .app-panels[data-layout="auto"] .app-tabbar {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .app-panels[data-layout="auto"] {
+    background: var(--sidebar);
+  }
+
+  .app-panels[data-layout="auto"] .app-docked {
+    display: flex;
+  }
+
+  .app-panels[data-layout="auto"] .app-top-mark {
+    display: none;
+  }
+
+  .app-panels[data-layout="auto"] .app-main {
+    min-height: calc(100svh - 1rem);
+    margin: 0.5rem 0.5rem 0.5rem 0;
+    border-radius: 0.75rem;
+    box-shadow: 0 1px 2px oklch(0 0 0 / 6%);
+  }
+
+  .app-panels[data-layout="auto"] .app-panel-card {
+    border-radius: 0.75rem;
+  }
+
+  .app-panels[data-layout="auto"] .app-detail-title-inline {
+    display: none;
+  }
+
+  .app-panels[data-layout="auto"] .app-detail-title-panel {
+    display: block;
+  }
+
+  .app-panels[data-layout="auto"] .app-detail-desktop-only {
+    display: flex;
+  }
+
+  .app-panels[data-layout="auto"] .app-detail-actions {
+    display: none;
+  }
+}
+
+.app-panels[data-layout="desktop"] {
+  --app-tabbar: 0px;
+  background: var(--sidebar);
+}
+
+.app-panels[data-layout="desktop"] .app-docked {
+  display: flex;
+}
+
+.app-panels[data-layout="desktop"] .app-tabbar {
+  display: none;
+}
+
+.app-panels[data-layout="desktop"] .app-top-mark {
+  display: none;
+}
+
+.app-panels[data-layout="desktop"] .app-main {
+  min-height: calc(100svh - 1rem);
+  margin: 0.5rem 0.5rem 0.5rem 0;
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 2px oklch(0 0 0 / 6%);
+}
+
+.app-panels[data-layout="desktop"] .app-panel-card {
+  border-radius: 0.75rem;
+}
+
+.app-panels[data-layout="desktop"] .app-detail-title-inline {
+  display: none;
+}
+
+.app-panels[data-layout="desktop"] .app-detail-title-panel {
+  display: block;
+}
+
+.app-panels[data-layout="desktop"] .app-detail-desktop-only {
+  display: flex;
+}
+
+.app-panels[data-layout="desktop"] .app-detail-actions {
+  display: none;
+}
+
+.app-panels[data-layout="phone"] .app-tabbar {
+  position: absolute;
+}
+
+.app-panels[data-layout="phone"] .app-detail-title-inline,
+.app-panels[data-layout="phone"] .app-detail-actions {
+  display: flex;
+}
+
+.app-panels[data-layout="phone"] .app-detail-title-inline {
+  display: block;
 }

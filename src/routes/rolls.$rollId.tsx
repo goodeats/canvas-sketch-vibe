@@ -1,6 +1,15 @@
-import { RollDetail } from '@features/rolls/components/roll-detail';
+import { RollDetailPanel, RollDetailProvider, RollDetailStage } from '@features/rolls/components/roll-detail';
+import { RollsShell } from '@features/rolls/components/rolls-shell';
+import type { RollView } from '@shared/rolls/feed';
 import { rollsReturnPath } from '@shared/rolls/feed';
-import { data, Link, type LoaderFunctionArgs, useLoaderData, useSearchParams } from 'react-router';
+import {
+  data,
+  Link,
+  type LoaderFunctionArgs,
+  useLoaderData,
+  useOutletContext,
+  useSearchParams
+} from 'react-router';
 import { GeneralErrorBoundary } from '@/components/error-boundary';
 
 export function loader({ params, context }: LoaderFunctionArgs) {
@@ -13,8 +22,19 @@ export function loader({ params, context }: LoaderFunctionArgs) {
 
 export function RollDetailRoute() {
   const { roll } = useLoaderData<typeof loader>();
+  const { staging } = useOutletContext<{ staging: boolean }>();
   const [params] = useSearchParams();
-  return <RollDetail roll={roll} backHref={rollsReturnPath(params.get('from'))} />;
+  const backHref = rollsReturnPath(params.get('from'));
+  const from = params.get('from') ?? '';
+  const view: RollView =
+    from.includes('view=starred') || params.get('view') === 'starred' ? 'starred' : 'recent';
+  return (
+    <RollDetailProvider roll={roll} backHref={backHref}>
+      <RollsShell section="detail" view={view} staging={staging} defaultRightOpen right={<RollDetailPanel />}>
+        <RollDetailStage />
+      </RollsShell>
+    </RollDetailProvider>
+  );
 }
 
 export function RollDetailErrorBoundary() {
@@ -22,9 +42,9 @@ export function RollDetailErrorBoundary() {
     <GeneralErrorBoundary
       statusHandlers={{
         404: () => (
-          <div className="flex flex-col items-start gap-4 p-6">
+          <div className="flex flex-col items-start gap-4 p-4">
             <h1 className="text-2xl font-semibold tracking-tight">That roll is not in the library.</h1>
-            <Link to="/rolls" className="min-h-11 underline">
+            <Link to="/rolls" className="inline-flex min-h-11 items-center underline">
               Back to Rolls
             </Link>
           </div>

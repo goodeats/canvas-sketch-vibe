@@ -266,6 +266,11 @@ PAT-125. The signed-in app and the login page share one `theme` cookie: `light`,
 
 **Why:** the first paint has to match the saved choice, including on the login page, which cannot run a script. A cookie the server already sees is enough; a client-only theme library flashes the wrong theme. **Alternatives:** `next-themes` (client-only, flashes); `localStorage` (invisible to the login response). **Revisit when:** a second signed-in surface needs a different default, or the cookie must be partitioned.
 
+### T-32 Phone shell and installable PWA (90%)
+PAT-129. Signed-in layout is phone-first: base styles are a 360–430px screen, then `md` 768, `lg` 1024, `xl` 1280. Below 1024 the left nav is a sheet and the right context panel is a sheet; on a phone (below 768) the right panel is a vaul drawer with snap points 55% and 92%. At 1024 and up both are docked and collapse to an icon rail. Open state is the cookies `sidebar_state` and `panel_right_state` (7 days, same writer as the shadcn sidebar) read in the root loader. Overlay open state is not stored. The phone chrome is a 48px top bar plus a bottom tab bar; the inset sidebar stays at `lg`. `vaul` is the drawer. The hand-written `public/sw.js` precaches the offline page, manifest, and icons, cache-first for fonts, network-first for HTML, and does not touch `/api/*`, `/mcp`, `/auth/*`, `/login`, `/logout`, or `/healthz`. It registers only on `traingles.com`, `staging.traingles.com`, and loopback (Lighthouse and Playwright). Never `*.fly.dev`. Login CSP is unchanged.
+
+**Why:** Pat uses the app from his phone and wants it on the home screen. Cookies avoid a flash of the wrong docked panel. A small worker is easier to prove than Workbox, which will cache a route that was not excluded. **Alternatives:** Workbox injectManifest (more moving parts for the same bypass list); one sidebar that becomes a sheet at 768 (the editor breakpoint, and it leaves no place for roll metadata). **Revisit when:** a second installable host is added, or the worker must precache hashed JS for a real offline library.
+
 ---
 
 ## Watchlist
@@ -308,3 +313,4 @@ PAT-125. The signed-in app and the login page share one `theme` cookie: `light`,
 | 2026-11-07 | agent | T-30 HOLD: parse IHDR and reject oversized/interlaced PNGs before `PNG.sync.read`; bound IDAT with `zlib.inflateSync({ maxOutputLength })`. |
 | 2026-11-10 | agent | T-30 HOLD follow-up: reject duplicate/misplaced IHDR and invalid bit-depth/colour-type before inflate; decoded bitmap must match the validated header. |
 | 2026-11-13 | agent | T-31 (PAT-125): `theme` cookie read in the root loader and the login HTML. Removed `next-themes`. Self-hosted Geist and Geist Mono. |
+| 2026-11-14 | agent | T-32 (PAT-129): phone-first `AppPanels`, docked panels at 1024, vaul drawer on the phone, installable PWA on traingles.com and staging only. |

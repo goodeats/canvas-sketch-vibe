@@ -20,7 +20,8 @@ import { TriangleMark, Wordmark } from './wordmark';
 
 export type RollsSection = 'feed' | 'detail' | 'lab';
 
-const itemClass = 'min-h-11 data-active:bg-sidebar-accent data-active:shadow-[inset_2px_0_0_0_var(--brand)]';
+const itemClass =
+  'min-h-11 min-w-11 data-active:bg-sidebar-accent data-active:shadow-[inset_2px_0_0_0_var(--brand)]';
 
 export function RollSidebar({
   section,

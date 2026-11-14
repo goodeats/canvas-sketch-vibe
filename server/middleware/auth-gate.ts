@@ -23,6 +23,13 @@ import {
   renderLoginPage
 } from '../auth/pages.js';
 
+const pwaAsset =
+  /^\/(?:sw\.js|manifest\.webmanifest|offline\.html|pwa-precache\.json|icons\/[A-Za-z0-9._-]+\.png)$/;
+
+function isPwaAsset(pathname: string): boolean {
+  return pwaAsset.test(pathname);
+}
+
 const minute = 60_000;
 export const SESSION_MS = 30 * 24 * 60 * minute;
 const appName = 'Canvas Sketch Vibe';
@@ -93,6 +100,15 @@ export function authGate(options: {
   const { store, config, fetchImpl, secureCookies } = options;
   const router = Router();
   const redirectUri = callbackUrl(config.appOrigin);
+
+  // Manifest, worker, and icons stay public so install and offline do not depend on the session cookie.
+  router.use((request, _response, next) => {
+    if (request.method === 'GET' && isPwaAsset(request.path)) {
+      next('router');
+      return;
+    }
+    next();
+  });
 
   const lockedOut = (request: Request, response: Response) => {
     logAuth({ event: 'oauth_locked', reason: 'rate_limited', ...authMeta(request) });

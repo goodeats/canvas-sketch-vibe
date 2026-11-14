@@ -67,7 +67,7 @@ Add a vendor = new provider file + register in `index.ts` + add models to `share
 2. **HTTP** — reuse `requestJson` / `parseJson` from `@features/sketches/api/http`.
 3. **Query keys** — `src/features/{feature}/api/query-keys.ts` for cache identity.
 4. **Workspace / view** — compose hooks + UI in `src/features/{feature}/components/`; pass an explicit route mode prop instead of sniffing `pathname`.
-5. **Route** — add an Epic-ish module under `src/routes/` with a server `loader` (call services via `context` from `getLoadContext`, not `/api` fetch) and `action`s for saves. Render the workspace with mode + loader data. Register it in `app/routes.ts` with `route()` / `index()` / `layout()` / `prefix()` from `@react-router/dev/routes` (real paths like `/your-path`, not hash). Signed-in pages go under the pathless `_app` layout; login pages will go under `_auth` (PAT-109). Export the page as `default`. Do not wrap the page in `ClientOnly`.
+5. **Route** — add an Epic-ish module under `src/routes/` with a server `loader` (call services via `context` from `getLoadContext`, not `/api` fetch) and `action`s for saves. Render the workspace with mode + loader data. Register it in `app/routes.ts` with `route()` / `index()` / `layout()` / `prefix()` from `@react-router/dev/routes` (real paths like `/your-path`, not hash). Signed-in pages go under the pathless `_app` layout and follow the `responsive-route` skill (copy its template, wrap with `AppPanels` / `RollsShell`). Login pages will go under `_auth` (PAT-109). Export the page as `default`. Do not wrap the page in `ClientOnly`.
 6. **Discoverability** — link from sidebar or relevant panel if users need to find the page.
 
 ## Checklist — Storybook (recommended for pages)

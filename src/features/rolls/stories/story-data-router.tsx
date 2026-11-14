@@ -12,7 +12,7 @@ export function StoryDataRouter({ children }: { children: ReactNode }) {
       {
         id: 'root',
         path: '/',
-        loader: () => ({ sidebarOpen: true, theme: 'system' }),
+        loader: () => ({ sidebarOpen: true, panelRightOpen: null, theme: 'system', pwa: false }),
         HydrateFallback: EmptyHydrateFallback,
         element: children
       }
