@@ -17,6 +17,17 @@ export type App = express.Express & {
   store: RecipeStore;
 };
 
+/** Resource routes in app/routes.ts. Keep this list in step with that file. */
+function isReactRouterApi(pathname: string): boolean {
+  if (pathname === '/api/recipes' || pathname === '/api/rolls') return true;
+  if (/^\/api\/rolls\/[^/]+(\.(png|svg))?$/.test(pathname)) return true;
+  return /^\/api\/rolls\/[^/]+\/star$/.test(pathname);
+}
+
+function fullPath(request: { baseUrl: string; path: string }): string {
+  return `${request.baseUrl}${request.path}`;
+}
+
 export type CreateAppOptions = {
   fetch?: typeof fetch;
   /** Vite (dev) or other middleware that must run before the GitHub gate, e.g. HMR modules. */
@@ -68,10 +79,10 @@ export function createApp(options: CreateAppOptions = {}): App {
     );
   }
 
-  // Leave /api/rolls and /api/recipes for React Router resource routes so their POST bodies
-  // are still readable. express.json() would consume the stream first.
+  // Leave React Router resource routes unread by express.json() so their POST bodies stay readable.
+  // Every other /api path, including unknown /api/rolls/*, is a JSON 404 before the SPA handler.
   app.use((request, response, next) => {
-    if (request.path.startsWith('/api/rolls') || request.path.startsWith('/api/recipes')) {
+    if (isReactRouterApi(fullPath(request))) {
       next();
       return;
     }
@@ -80,7 +91,7 @@ export function createApp(options: CreateAppOptions = {}): App {
   app.use('/api', sketchRoutes);
   app.use('/api', generationRoutes);
   app.use('/api', (request, response, next) => {
-    if (request.path === '/rolls' || request.path.startsWith('/rolls/') || request.path === '/recipes') {
+    if (isReactRouterApi(fullPath(request))) {
       next();
       return;
     }

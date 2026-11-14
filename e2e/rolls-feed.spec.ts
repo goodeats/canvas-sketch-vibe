@@ -127,6 +127,13 @@ test('detail, export, a missing engine, and a missing roll', async ({ page }) =>
   const unknown = await page.request.get('/api/does-not-exist');
   expect(unknown.status()).toBe(404);
   expect(unknown.headers()['content-type']).toContain('application/json');
+
+  const unknownRoll = await page.request.get('/api/rolls/does-not-exist/x', {
+    headers: { accept: 'text/html' }
+  });
+  expect(unknownRoll.status()).toBe(404);
+  expect(unknownRoll.headers()['content-type']).toContain('application/json');
+  expect(await unknownRoll.json()).toEqual({ message: 'Not found.' });
 });
 
 test('empty and error states keep the filters', async ({ page }) => {
