@@ -1,14 +1,20 @@
 import {
+  assertItemBudget,
+  assertReleasedEngine,
   ENGINE_VERSION,
+  engineAppliesItemBudget,
   generate,
   generatePinned,
   MCP_RERENDER_RECOVERY_HINT,
   MissingEngineError,
   newSeed,
+  parseRecipe,
+  RecipeError,
   renderSvg,
   UnresolvedEnginePinError
 } from '@canvas-sketch-vibe/triangle-core';
 import { renderPng } from '@canvas-sketch-vibe/triangle-core/png';
+import { listPresets } from '@canvas-sketch-vibe/triangle-core/presets';
 import {
   type RecipeStore,
   ROLL_FEED_DEFAULT_LIMIT,
@@ -26,6 +32,7 @@ import {
   rollDownloadName,
   type StoredRecipeOption
 } from '../../shared/rolls/feed.js';
+import { type LabOpen, type LabSource, parseCreateRollBody } from '../../shared/rolls/lab.js';
 import { parseRerollBody } from '../../shared/rolls/thread.js';
 
 const json = (body: unknown, status = 200, allow?: string): RollHttpResult => ({
@@ -39,14 +46,31 @@ function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
+function recipeIssues(error: RecipeError): { path: string; message: string }[] {
+  return error.issues.map((issue) => ({
+    path: issue.path.map((part) => String(part)).join('.'),
+    message: issue.message
+  }));
+}
+
 function failure(error: unknown, fallback: string): RollHttpResult {
+  if (error instanceof RecipeError) return json({ message: error.message, issues: recipeIssues(error) }, 400);
   if (error instanceof RollFeedInputError) return json({ message: error.message }, 400);
   if (error instanceof MissingEngineError || error instanceof UnresolvedEnginePinError) {
     return json({ message: error.message }, 409);
   }
+  if (error instanceof StoreError && error.message.includes('needs a name')) {
+    return json(
+      { message: error.message, issues: [{ path: 'name', message: 'Add a name before saving.' }] },
+      400
+    );
+  }
   if (error instanceof StoreError) {
     const status = error.message.includes('cursor') ? 400 : error.status;
     return json({ message: error.message }, status);
+  }
+  if (error instanceof Error && error.message.startsWith('engine ')) {
+    return json({ message: error.message }, 400);
   }
   return json({ message: messageOf(error, fallback) }, 500);
 }
@@ -261,8 +285,99 @@ export function createRollFeed(store: RecipeStore): RollFeedApi {
       } catch (error) {
         return failure(error, 'Could not export that SVG.');
       }
+    },
+
+    openLab(url) {
+      return openLabDocument(store, url);
+    },
+
+    createJson(body) {
+      try {
+        const input = parseCreateRollBody(body);
+        const recipe = parseRecipe(input.recipe);
+        assertReleasedEngine(input.engineVersion);
+        if (engineAppliesItemBudget(input.engineVersion)) assertItemBudget(recipe);
+        const scene = generate(recipe, input.seed, input.engineVersion);
+        const saved = store.saveRecipe(input.recipe, {
+          name: input.name ?? recipe.name,
+          engineVersion: input.engineVersion
+        });
+        const png = renderPng(renderSvg(scene));
+        const roll = store.addRoll({
+          revisionId: saved.revision.revisionId,
+          seed: input.seed,
+          engineVersion: scene.engineVersion,
+          itemCount: scene.items.length,
+          png,
+          pngWidth: recipe.canvas.width,
+          parentRollId: input.parentRollId
+        });
+        return json({ roll: feedItem(store, roll.id) }, 201);
+      } catch (error) {
+        return failure(error, 'Could not save that roll.');
+      }
     }
   };
+}
+
+function withPresetName(recipe: unknown, name: string): unknown {
+  const copy = structuredClone(recipe);
+  if (typeof copy === 'object' && copy !== null && !Array.isArray(copy)) {
+    const record = copy as { name?: unknown };
+    if (typeof record.name !== 'string' || record.name.trim() === '') record.name = name;
+  }
+  return copy;
+}
+
+function openLabDocument(store: RecipeStore, url: URL): LabOpen {
+  const rollId = url.searchParams.get('rollId')?.trim() ?? '';
+  const recipeRef = rollId ? '' : (url.searchParams.get('recipe')?.trim() ?? '');
+  const presetName = rollId || recipeRef ? '' : (url.searchParams.get('preset')?.trim() ?? '');
+  const presets = listPresets().map((preset) => ({ name: preset.name, description: preset.description }));
+  const recipes = recipesOf(store);
+  try {
+    if (rollId) {
+      const roll = feedItem(store, rollId);
+      const stored = store.getRevision(roll.recipe, roll.revision);
+      const source: LabSource = {
+        kind: 'roll',
+        recipe: stored.json,
+        seed: roll.seed,
+        engineVersion: roll.engineVersion,
+        parentRollId: roll.id,
+        name: roll.recipe
+      };
+      return { presets, recipes, source, error: null };
+    }
+    if (recipeRef) {
+      const stored = store.getRevision(recipeRef);
+      const source: LabSource = {
+        kind: 'recipe',
+        recipe: stored.json,
+        seed: newSeed(),
+        engineVersion: stored.engineVersion,
+        parentRollId: null,
+        name: stored.name
+      };
+      return { presets, recipes, source, error: null };
+    }
+    if (presetName) {
+      const preset = listPresets().find((item) => item.name === presetName);
+      if (!preset) return { presets, recipes, source: null, error: `No preset named "${presetName}".` };
+      const source: LabSource = {
+        kind: 'preset',
+        recipe: withPresetName(preset.recipe, preset.name),
+        seed: newSeed(),
+        engineVersion: ENGINE_VERSION,
+        parentRollId: null,
+        name: preset.name
+      };
+      return { presets, recipes, source, error: null };
+    }
+    return { presets, recipes, source: null, error: null };
+  } catch (error) {
+    return { presets, recipes, source: null, error: messageOf(error, 'Could not open Lab.') };
+  }
 }
 
 function sceneFor(

@@ -89,6 +89,7 @@ Never say just "version". Full rules: `versioning` skill.
 | **CLI** | `npm run triangle -- <command>`. Commands: `validate`, `save`, `roll`, `recipes`, `rolls`, `star`, `unstar`, `export`, `export-roll`, `upgrade`, `upgrade-roll`. Source: `packages/triangle-core/src/cli.ts`. |
 | **MCP server** | `triangle`, configured in `.cursor/mcp.json` (stdio) or `POST /mcp` on the hosted app (Streamable HTTP, `Authorization: Bearer`). Tools: `list_presets`, `validate_recipe`, `roll`, `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`, `upgrade_recipe`, `upgrade_roll`. `roll` saves unless `save` is false. An unnamed inline recipe is stored as `untitled-<hash>`. `parentRollId` stores a child roll when save is true. Source: `packages/triangle-mcp/src/create-server.ts`. |
 | **rolls feed** | Hosted library of every stored roll, newest first, at `/rolls`, with `/rolls/:rollId` for one roll and its thread. Filters are query params. | `src/routes/rolls._index.tsx` |
+| **Lab** | The signed-in canvas at `/lab`. Grouped recipe controls, a live SVG preview, Save as roll, and Re-roll. Opening a roll does not change it until one of those writes. | `src/routes/lab.tsx` |
 | **session** (hosted web) | A row in `sessions` plus an httpOnly cookie. Not an MCP session. Created after GitHub OAuth as the allowlisted user. `AuthStore`. |
 | **connection** | A GitHub identity (`provider_name` + `provider_id`) linked to a `users` row. Epic Stack's word. |
 | **guide** | A walkthrough in `docs/guides/<name>/` whose images are real rolls from a manifest (`guide.json`). Re-render with `npm run guide:render`. |
@@ -107,6 +108,7 @@ Never say just "version". Full rules: `versioning` skill.
 | Say | Not | Why |
 | --- | --- | --- |
 | recipe | sketch, artwork, draft, config | "Sketch" is the legacy editor's document. |
+| Lab | editor, tweak mode | The legacy editor is the Three.js sketch page. Lab is the recipe canvas. |
 | revision | version, branch, draft | "Version" already means six things; recipe history has no branches. A roll thread is a separate tree. |
 | child roll, thread | branch, reply | Recipe revisions stay linear. A new roll under another roll is a child in a thread. |
 | roll | variation, render, generation, output | A roll is recipe + seed. Rendering is only the drawing step. |

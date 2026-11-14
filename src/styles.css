@@ -576,6 +576,12 @@ a {
   view-transition-name: var(--vt);
 }
 
+/* Lab inputs sit under `input { font: inherit }`, which outranks layered utilities. */
+.lab-controls input,
+.lab-controls select {
+  font-size: 16px;
+}
+
 /* App shell. Display is owned here so a phone never paints the docked sidebars. */
 :root {
   --app-tabbar: calc(3rem + env(safe-area-inset-bottom, 0px));

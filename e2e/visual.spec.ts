@@ -74,8 +74,30 @@ test.describe('gallery screenshots', () => {
 
       test(`/lab ${theme} ${size}`, async ({ page }) => {
         await openThemed(page, 'http://localhost:5173/lab', theme, viewport);
-        await expect(page.getByRole('heading', { name: 'Editor coming soon' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Lab' })).toBeVisible();
+        if (size === 'phone') {
+          await page.getByRole('button', { name: 'Open details' }).click();
+          await expect(page.getByRole('link', { name: 'Preset grid-minimal' })).toBeVisible();
+        } else {
+          await expect(page.getByRole('heading', { name: 'Presets' })).toBeVisible();
+        }
         await expect(page).toHaveScreenshot(`lab-${theme}-${size}.png`, { animations: 'disabled' });
+      });
+
+      test(`/lab roll ${theme} ${size}`, async ({ page }) => {
+        const listed = await page.request.get('http://localhost:5173/api/rolls');
+        const body = (await listed.json()) as { rolls: { id: string; seed: string }[] };
+        const roll = body.rolls.find((item) => item.seed === 'epsilon-seed');
+        if (!roll) throw new Error('seeded roll was not listed');
+        await openThemed(page, `http://localhost:5173/lab?rollId=${roll.id}`, theme, viewport);
+        await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+        if (size === 'phone') await page.getByRole('button', { name: 'Open details' }).click();
+        const details = page.locator(
+          '#app-details-docked:visible, #app-details-drawer:visible, #app-details-sheet:visible'
+        );
+        await expect(details.getByRole('button', { name: 'Save as roll' })).toBeVisible();
+        await expect(details.getByLabel('Seed', { exact: true })).toHaveValue('epsilon-seed');
+        await expect(page).toHaveScreenshot(`lab-roll-${theme}-${size}.png`, { animations: 'disabled' });
       });
 
       test(`/rolls thread ${theme} ${size}`, async ({ page }) => {

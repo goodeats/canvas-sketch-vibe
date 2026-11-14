@@ -8,7 +8,7 @@ description: >-
 
 # Responsive route
 
-Signed-in pages are phone-first. Base styles target a 360–430px screen. `md` (768), `lg` (1024), and `xl` (1280) only add layout. `src/routes/lab.tsx` is the worked copy of [`template-route.tsx`](template-route.tsx).
+Signed-in pages are phone-first. Base styles target a 360–430px screen. `md` (768), `lg` (1024), and `xl` (1280) only add layout. `src/routes/lab.tsx` is the worked copy of [`template-route.tsx`](template-route.tsx). Its right panel is the recipe controls.
 
 ## Add the page
 

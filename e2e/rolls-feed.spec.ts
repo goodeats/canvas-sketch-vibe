@@ -167,9 +167,9 @@ test('a phone can open the navigation sheet and the grid does not overflow', asy
   await page.screenshot({ path: '/opt/cursor/artifacts/rolls-grid-phone.png', fullPage: true });
 });
 
-test('lab is the editor placeholder and the legacy editor URL still opens', async ({ page }) => {
+test('lab opens and the legacy editor URL still opens', async ({ page }) => {
   await page.goto('/lab');
-  await expect(page.getByRole('heading', { name: 'Editor coming soon' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Lab' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Lab' })).toHaveAttribute('aria-current', 'page');
   await page.goto('/new');
   await expect(page).toHaveURL('/new');

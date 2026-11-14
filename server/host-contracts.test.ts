@@ -93,6 +93,10 @@ describe('host contracts (PAT-106)', () => {
     assert.equal(home.status, 303);
     assert.equal(home.headers.get('location'), '/login?next=%2F');
 
+    const lab = await fetch(`${base}/lab`, { redirect: 'manual', headers: { accept: 'text/html' } });
+    assert.equal(lab.status, 303);
+    assert.equal(lab.headers.get('location'), '/login?next=%2Flab');
+
     const login = await fetch(`${base}/login?next=/`);
     assert.equal(login.status, 200);
     assert.equal(login.headers.get('content-type')?.includes('text/html'), true);
