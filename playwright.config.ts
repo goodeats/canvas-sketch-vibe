@@ -18,9 +18,10 @@ export default defineConfig({
     trace: 'on-first-retry'
   },
   projects: [
-    { name: 'app', testIgnore: ['**/visual.spec.ts', '**/roll-threads.spec.ts'] },
+    { name: 'app', testIgnore: ['**/visual.spec.ts', '**/roll-threads.spec.ts', '**/lab.spec.ts'] },
     { name: 'visual', testMatch: '**/visual.spec.ts', dependencies: ['app'] },
-    { name: 'threads', testMatch: '**/roll-threads.spec.ts', dependencies: ['visual'] }
+    { name: 'threads', testMatch: '**/roll-threads.spec.ts', dependencies: ['visual'] },
+    { name: 'lab', testMatch: '**/lab.spec.ts', dependencies: ['threads'] }
   ],
   webServer: [
     {

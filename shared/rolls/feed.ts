@@ -1,3 +1,5 @@
+import type { LabOpen } from './lab.js';
+
 /** Query contract for the hosted rolls feed. Shared by the page, the API, and tests. */
 
 export const ROLL_FEED_DEFAULT_LIMIT = 24;
@@ -120,6 +122,8 @@ export interface RollFeedApi {
   getJson(rollId: string): RollHttpResult;
   thread(rollId: string): RollHttpResult;
   reroll(rollId: string, body: unknown): RollHttpResult;
+  openLab(url: URL): LabOpen;
+  createJson(body: unknown): RollHttpResult;
   recipesJson(): RollHttpResult;
   starJson(rollId: string, body: unknown): RollHttpResult;
   png(rollId: string, width: string | null): RollHttpResult;

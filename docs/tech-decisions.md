@@ -53,7 +53,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-21 | CI + branch flow | GitHub Actions `verify + build`, `branch flow`, and `pr-guard` on every PR; feature → `dev` → `main`; rulesets in `.github/rulesets/` (parked: GitHub Free, reconfirmed 2026-11-13) | 90% | Repo goes public or Pro, or CI time hurts |
 | S-06 | Cloud agent Node 24 | Make Cloud Agent VMs run Node 24 by default | 55% | Owner call; environment change |
 | S-07 | Contact sheet | `/lab` route in the existing app first; MCP App later | 60% | Owner call; next UI slice |
-| X-01 | Live preview in `/lab` | Inline SVG vs Canvas 2D vs Three.js | 45% | Building `/lab` |
+| X-01 | Live preview in `/lab` | **Decided as T-34:** inline SVG from `generate` + `renderSvg` | 88% | Lab edits pixel, or a recipe is too large for the DOM |
 | T-28 | Resize after engine bumps | **Superseded by T-29.** Interim certified from→current pairs (PR #70). | 88% | — |
 | T-29 | Engine pinning (was X-02) | Exact engine SemVer on each revision and roll; retained implementations + dispatcher; missing version errors; opt-in upgrade. Scene JSON is not stored. | 90% | First engine that cannot ship in-tree |
 | T-22 | Hosting | Fly.io (staging + prod apps, 1 machine + `/data` volume each), Litestream 0.5 → Tigris for the SQLite file | 80% | Need more than one writer machine, or Litestream stops being maintained |
@@ -65,6 +65,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-27 | Sentry SDK | `@sentry/node` + `@sentry/react` v11, errors only, DSN from `SENTRY_DSN` at runtime, no-op when unset | 88% | source maps; `@sentry/react-router` if loader/action tracing is wanted |
 | T-30 | PNG decode (pixel basis) | `pngjs` 7 (pure JS) for embedded recipe data URIs | 92% | Hosted `assets` / sharp, or jpeg/webp |
 | T-31 | Theme | `theme` cookie (`light`/`dark`/`system`), SSR class on `<html>`, blocking head script for system; shadcn/Radix, no `next-themes` | 90% | A second signed-in surface needs a different default, or the cookie must be partitioned |
+| T-34 | Lab preview | Client `generate` + `renderSvg`. Browser bundle stubs PNG decode; pixel stays a server save | 88% | Lab edits pixel fill or stroke |
 
 ---
 
@@ -190,7 +191,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | Canvas 2D renderer in the browser | Fast at 100k+ items; matches the original | A second renderer to keep identical to SVG |
 | Three.js (existing preview) | Path to 3D | Heaviest; current runtime is tied to the legacy model |
 
-Lean: inline SVG first, add Canvas 2D only if counts make it slow.
+Lean: inline SVG first, add Canvas 2D only if counts make it slow. PAT-71 took that lean (T-34).
 
 ### T-28 Certified engine pairs for resize (88%) — superseded by T-29
 Interim gate on PR #70 (PAT-83 Slice A): resize was allowed only for an exact engine match or an explicit certified pair with frozen scene/SVG goldens. Replaced by exact pinning (T-29). Do not revive `CERTIFIED_ENGINE_PAIRS` as a substitute for a missing implementation.
@@ -286,6 +287,12 @@ PAT-128. The repeated engine-PR checklist (green checks, frozen engines and exis
 
 **Revisit when:** the repo is on GitHub Pro or public. Import `.github/rulesets/dev.json` (squash only) and `main.json`, and turn on Allow auto-merge. The label workflow can stay as the opt-in.
 
+### T-34 Lab preview in the browser (88%)
+
+PAT-71. `/lab` edits a recipe in the right panel and previews it in the page with `generate` + `renderSvg` from `@canvas-sketch-vibe/triangle-core`, debounced 160ms. The last good SVG stays up when the recipe is invalid. Save and Re-roll are `POST /api/rolls`, which parses again, checks the item budget and the released engine, generates, then `saveRecipe` and `addRoll`. The client does not import `./png` or `./store`. Frozen engines 1.4.0 and later import `node:zlib` through `png-data-uri.ts`, so the client bundle (and Storybook) resolve that module to `src/lib/browser-png-data-uri.ts`, which throws if a pixel recipe is previewed. Node tests, SSR, and `POST /api/rolls` keep the real decoder. A preset or stored recipe is loaded by the lab loader; the picker does not ship every fixture body.
+
+**Why:** the ticket asks for a live browser preview, and rewriting frozen engines to drop the PNG import would change files that must stay frozen. **Alternatives:** preview via a server PNG (extra round trip, and the ticket says client `generate`); a browser inflate of the real decoder (pixel is out of scope for Lab v1, and a second decoder can drift). **Revisit when:** Lab edits pixel fill or stroke.
+
 ---
 
 ## Watchlist
@@ -330,3 +337,4 @@ PAT-128. The repeated engine-PR checklist (green checks, frozen engines and exis
 | 2026-11-13 | agent | T-31 (PAT-125): `theme` cookie read in the root loader and the login HTML. Removed `next-themes`. Self-hosted Geist and Geist Mono. |
 | 2026-11-14 | agent | T-32 (PAT-129): phone-first `AppPanels`, docked panels at 1024, vaul drawer on the phone, installable PWA on traingles.com and staging only. |
 | 2026-11-14 | agent | T-33 (PAT-128): `pr-guard`, opt-in squash auto-merge into `dev`, staging smoke including the public service worker and manifest. Rulesets stay parked on Free. |
+| 2026-11-14 | agent | T-34 (PAT-71): Lab previews with client `generate` + `renderSvg`. The browser bundle stubs PNG decode so frozen engines can load; pixel preview stays on the server. |

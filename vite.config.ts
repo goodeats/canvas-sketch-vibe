@@ -13,6 +13,26 @@ const isVitest = Boolean(process.env.VITEST);
 const isStorybook = process.argv.some((arg) => arg.includes('storybook'));
 const useReactRouterPlugin = !isVitest && !isStorybook;
 
+/** Browser bundles cannot load `node:zlib`. Non-pixel generate never decodes a PNG. */
+function browserPngStub(): Plugin {
+  const stub = path.resolve(dirname, 'src/lib/browser-png-data-uri.ts');
+  return {
+    name: 'browser-png-stub',
+    enforce: 'pre',
+    resolveId(source, importer, options) {
+      if (!importer || options?.ssr || this.environment?.name === 'ssr') return null;
+      if (isVitest && !isStorybook) return null;
+      const isPngModule =
+        source.endsWith('/image/png-data-uri.js') ||
+        source.endsWith('/image/png-data-uri.ts') ||
+        source.endsWith('\\image\\png-data-uri.js');
+      if (!isPngModule) return null;
+      if (!importer.includes(`${path.sep}triangle-core${path.sep}`)) return null;
+      return stub;
+    }
+  };
+}
+
 function pwaPrecache(): Plugin {
   let fonts: string[] = [];
   return {
@@ -41,7 +61,7 @@ function pwaPrecache(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [tailwindcss(), pwaPrecache(), useReactRouterPlugin ? reactRouter() : react()],
+  plugins: [browserPngStub(), tailwindcss(), pwaPrecache(), useReactRouterPlugin ? reactRouter() : react()],
   resolve: {
     alias: {
       '@': path.resolve(dirname, './src'),

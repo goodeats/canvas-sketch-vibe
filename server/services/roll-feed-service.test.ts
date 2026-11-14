@@ -252,4 +252,111 @@ describe('roll feed service', () => {
       store.close();
     }
   });
+
+  it('creates a roll from recipe JSON, parents it, and refuses an invalid recipe', () => {
+    const { store, roll, feed } = feedWithRoll();
+    try {
+      const revisionBefore = store.getRevision('feed-export').revision;
+      const same = feed.createJson({ recipe, seed: 'seed-b', engineVersion: ENGINE_VERSION });
+      assert.equal(same.kind, 'json');
+      if (same.kind !== 'json') return;
+      assert.equal(same.status, 201);
+      assert.equal(store.getRevision('feed-export').revision, revisionBefore);
+      const saved = (same.body as { roll: { id: string; parentRollId: string | null; seed: string } }).roll;
+      assert.equal(saved.seed, 'seed-b');
+      assert.equal(saved.parentRollId, null);
+
+      const changed = {
+        ...recipe,
+        canvas: { ...recipe.canvas, background: '#abcdef' }
+      };
+      const child = feed.createJson({
+        recipe: changed,
+        seed: 'seed-c',
+        engineVersion: ENGINE_VERSION,
+        parentRollId: roll.id
+      });
+      assert.equal(child.kind, 'json');
+      if (child.kind !== 'json') return;
+      assert.equal(child.status, 201);
+      const childRoll = (child.body as { roll: { parentRollId: string | null } }).roll;
+      assert.equal(childRoll.parentRollId, roll.id);
+      assert.equal(store.getRevision('feed-export').revision, revisionBefore + 1);
+      assert.equal(store.getRollFeed(roll.id).engineVersion, ENGINE_VERSION);
+
+      const invalid = feed.createJson({
+        recipe: { ...recipe, canvas: { ...recipe.canvas, width: 0 } },
+        seed: 'nope',
+        engineVersion: ENGINE_VERSION
+      });
+      assert.equal(invalid.kind, 'json');
+      if (invalid.kind !== 'json') return;
+      assert.equal(invalid.status, 400);
+      const issues = (invalid.body as { issues: { path: string }[] }).issues;
+      assert.equal(
+        issues.some((issue) => issue.path === 'canvas.width'),
+        true
+      );
+      assert.equal(store.getRevision('feed-export').revision, revisionBefore + 1);
+
+      const rejected = feed.createJson({
+        recipe: {
+          ...recipe,
+          layers: [
+            {
+              designs: {
+                ...recipe.layers[0]?.designs,
+                fill: { basis: 'range', from: '#000000', to: '#ffffff' }
+              }
+            }
+          ]
+        },
+        seed: 'range-seed',
+        engineVersion: '1.0.0'
+      });
+      assert.equal(rejected.kind, 'json');
+      if (rejected.kind !== 'json') return;
+      assert.equal(rejected.status, 400);
+      assert.match((rejected.body as { message: string }).message, /engine 1\.0\.0/);
+
+      const missingEngine = feed.createJson({ recipe, seed: 'z', engineVersion: '9.9.9' });
+      assert.equal(missingEngine.kind, 'json');
+      if (missingEngine.kind === 'json') assert.equal(missingEngine.status, 409);
+
+      const missingParent = feed.createJson({
+        recipe,
+        seed: 'z',
+        engineVersion: ENGINE_VERSION,
+        parentRollId: 'missing-parent'
+      });
+      assert.equal(missingParent.kind, 'json');
+      if (missingParent.kind === 'json') assert.equal(missingParent.status, 404);
+
+      const opened = feed.openLab(new URL(`http://127.0.0.1/lab?rollId=${roll.id}`));
+      assert.equal(opened.error, null);
+      assert.equal(opened.source?.kind, 'roll');
+      assert.equal(opened.source?.seed, 'seed-a');
+      assert.equal(opened.source?.parentRollId, roll.id);
+      assert.equal(opened.source?.engineVersion, roll.engineVersion);
+      assert.equal(
+        opened.presets.some((preset) => preset.name === 'green-field'),
+        true
+      );
+      assert.equal(
+        opened.presets.every((preset) => !('recipe' in preset)),
+        true
+      );
+
+      const fresh = feed.openLab(new URL('http://127.0.0.1/lab?recipe=feed-export'));
+      assert.equal(fresh.source?.kind, 'recipe');
+      assert.notEqual(fresh.source?.seed, 'seed-a');
+      assert.equal(fresh.source?.parentRollId, null);
+
+      const bare = feed.openLab(new URL('http://127.0.0.1/lab'));
+      assert.equal(bare.source, null);
+      assert.equal(bare.error, null);
+    } finally {
+      store.close();
+    }
+  });
 });
