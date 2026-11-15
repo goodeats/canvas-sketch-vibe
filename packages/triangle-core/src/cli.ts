@@ -15,6 +15,7 @@ import {
   renderSvg
 } from './index.js';
 import { renderPng } from './render/render-png.js';
+import { DEFAULT_SEQUENCE_FPS, runSequence, SEQUENCE_FRAME_CAP } from './sequence/run-sequence.js';
 import { DEFAULT_DB_PATH, openStore, type RecipeStore } from './store/index.js';
 
 function readJson(file: string): unknown {
@@ -28,6 +29,28 @@ function readJson(file: string): unknown {
 function positiveInt(value: string): number {
   const parsed = Number(value);
   if (!Number.isInteger(parsed) || parsed < 1) throw new InvalidArgumentError('expected a positive integer');
+  return parsed;
+}
+
+function layerIndex(value: string): number {
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < 0) {
+    throw new InvalidArgumentError('expected a layer index (0 or greater)');
+  }
+  return parsed;
+}
+
+function positiveFps(value: string): number {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed <= 0) throw new InvalidArgumentError('expected a positive number');
+  return parsed;
+}
+
+function maxFramesArg(value: string): number {
+  const parsed = positiveInt(value);
+  if (parsed > SEQUENCE_FRAME_CAP) {
+    throw new InvalidArgumentError(`cannot exceed ${SEQUENCE_FRAME_CAP}`);
+  }
   return parsed;
 }
 
@@ -177,6 +200,64 @@ program
 
         print({ seed, items: scene.items.length, engineVersion: scene.engineVersion, ...saved, ...written });
       }
+    }
+  );
+
+program
+  .command('sequence')
+  .description(
+    'rotoscope PNG frames, or a video/GIF via ffmpeg, into one layer at one seed and one exact engine pin. Writes local PNG frames and sequence.json. Does not use the database.'
+  )
+  .argument('<frames>', 'directory of PNG frames, or a video/GIF when ffmpeg is on PATH')
+  .argument('<recipe>', 'base recipe JSON file')
+  .requiredOption(
+    '--engine <semver>',
+    'exact retained engine SemVer. Recipe files have no pin; this command does not fall back to the latest engine'
+  )
+  .option('-s, --seed <seed>', 'seed locked across every frame (default: one fresh seed)')
+  .option('--layer <index>', 'layer whose designs.image receives each frame', layerIndex, 0)
+  .option(
+    '--fps <fps>',
+    'frames per second stored in sequence.json; ffmpeg samples video and GIF input at this rate',
+    positiveFps,
+    DEFAULT_SEQUENCE_FPS
+  )
+  .option(
+    '--max-frames <n>',
+    `maximum frames to render (hard cap ${SEQUENCE_FRAME_CAP})`,
+    maxFramesArg,
+    SEQUENCE_FRAME_CAP
+  )
+  .option('-o, --out <dir>', 'output directory', 'sequence')
+  .action(
+    (
+      framesPath: string,
+      recipeFile: string,
+      options: { engine: string; seed?: string; layer: number; fps: number; maxFrames: number; out: string }
+    ) => {
+      const recipe = parseRecipe(readJson(recipeFile));
+      const seed = options.seed ?? newSeed();
+      const result = runSequence({
+        framesPath,
+        recipe,
+        seed,
+        engineVersion: options.engine,
+        layer: options.layer,
+        fps: options.fps,
+        maxFrames: options.maxFrames,
+        outDir: resolve(options.out)
+      });
+      print({
+        seed: result.manifest.seed,
+        engineVersion: result.manifest.engineVersion,
+        fps: result.manifest.fps,
+        layer: result.manifest.layer,
+        frameCount: result.manifest.frameCount,
+        sourceFrameCount: result.manifest.sourceFrameCount,
+        truncated: result.manifest.truncated,
+        manifest: result.manifestPath,
+        frames: result.framePaths
+      });
     }
   );
 
