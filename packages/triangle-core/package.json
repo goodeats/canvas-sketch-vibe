@@ -19,8 +19,8 @@
   },
   "dependencies": {
     "@resvg/resvg-js": "^2.6.2",
-    "better-sqlite3": "^13.0.3",
-    "commander": "^15.0.0",
+    "better-sqlite3": "^13.1.1",
+    "commander": "^15.1.0",
     "drizzle-orm": "^0.45.4",
     "pngjs": "^7.0.0",
     "pure-rand": "^8.4.2",
