@@ -50,6 +50,7 @@ The engine was built alongside the editor as a spike. The editor still works but
 | **seed** | A string that fixes every random choice in a roll. Random by default; saved so a roll can be rebuilt. | `generate(recipe, seed)` |
 | **stream** | One seeded random sequence per layer and design (`seed:layer0:fill`), so changing fill randomness never moves positions. Frozen per engine. | `createStream()` in `src/engines/rng-v{x}-{y}-{z}.ts` |
 | **roll** | One run of a recipe with one seed, and its image. Saved rolls keep the seed, pinned engine version, and full-size PNG. The MCP `roll` tool stores each roll unless `save` is false. An inline recipe with no name is stored as `untitled-` plus a short hash of the parsed recipe. Optional `parentRollId` stores the roll as a child of another roll. The hosted feed lists every stored roll, roots and children. | `roll` command/tool; `rolls` table; `/rolls` |
+| **sequence** | PNG frames, or a video/GIF via ffmpeg, drawn through one recipe layer at one seed and one exact engine pin. Writes ordered PNG frames and `sequence.json` on disk. Does not store rolls. | `sequence` |
 | **scene** | The engine's output: canvas plus a list of **items**, one per triangle, with exact `x`, `y`, `size`, `rotation`, `fill`, `stroke`, `lineWidth`. Multi-layer or non-default `opacity`/`blend` also stamps `layers: [{ index, name?, opacity, blend }]`. | `Scene`, `SceneItem` in `src/scene.ts` |
 | **render** | Draw a scene as SVG (`renderSvg`, frozen per `scene.engineVersion`) or PNG (`renderPng`, via resvg). SVG is part of historical identity; PNG bytes follow this lockfile's rasterizer. Rendering never makes random choices. | `src/engines/svg-v*.ts`; `src/render/render-png.ts` |
 | **generate** | The pure function `recipe + seed + engineVersion → scene`. Default engine is this build; a stored pin selects a retained implementation. "Roll" is the user-facing word for generate + render. | `src/generate.ts`; `src/engines/` |
@@ -87,7 +88,7 @@ Never say just "version". Full rules: `versioning` skill.
 
 | Term | Means |
 | ---- | ----- |
-| **CLI** | `npm run triangle -- <command>`. Commands: `validate`, `save`, `roll`, `recipes`, `rolls`, `star`, `unstar`, `export`, `export-roll`, `upgrade`, `upgrade-roll`. Source: `packages/triangle-core/src/cli.ts`. |
+| **CLI** | `npm run triangle -- <command>`. Commands: `validate`, `save`, `roll`, `sequence`, `recipes`, `rolls`, `star`, `unstar`, `export`, `export-roll`, `upgrade`, `upgrade-roll`. Source: `packages/triangle-core/src/cli.ts`. |
 | **MCP server** | `triangle`, configured in `.cursor/mcp.json` (stdio) or `POST /mcp` on the hosted app (Streamable HTTP, `Authorization: Bearer`). Tools: `list_presets`, `validate_recipe`, `roll`, `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`, `upgrade_recipe`, `upgrade_roll`. `roll` saves unless `save` is false. An unnamed inline recipe is stored as `untitled-<hash>`. `parentRollId` stores a child roll when save is true. Source: `packages/triangle-mcp/src/create-server.ts`. |
 | **rolls feed** | Hosted library of every stored roll, newest first, at `/rolls`, with `/rolls/:rollId` for one roll and its thread. Filters are query params. | `src/routes/rolls._index.tsx` |
 | **Lab** | The signed-in canvas at `/lab`. Grouped recipe controls, a live SVG preview, Save as roll, and Re-roll. Opening a roll does not change it until one of those writes. | `src/routes/lab.tsx` |
@@ -113,6 +114,7 @@ Never say just "version". Full rules: `versioning` skill.
 | revision | version, branch, draft | "Version" already means six things; recipe history has no branches. A roll thread is a separate tree. |
 | child roll, thread | branch, reply | Recipe revisions stay linear. A new roll under another roll is a child in a thread. |
 | roll | variation, render, generation, output | A roll is recipe + seed. Rendering is only the drawing step. |
+| sequence | timeline, keyframes | A sequence is frames in and frames out at one locked seed. A time axis is a different feature. |
 | seed | random state, id | |
 | design | attribute, property, setting | Original project's word, and the recipe key. |
 | basis | mode, type, strategy | The recipe key. |

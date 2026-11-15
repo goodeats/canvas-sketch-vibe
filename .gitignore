@@ -19,6 +19,7 @@ sketches/assets/*
 # Recipe engine output and local database (docs/tech-decisions.md T-13).
 # Anchored so shared/rolls and src/features/rolls stay tracked.
 /rolls/
+/sequence/
 data/
 
 .playwright-mcp

@@ -69,6 +69,36 @@ npm run triangle -- export my-piece -r 1                  # recipe JSON exactly 
 
 `npm run triangle -- --help` lists every command and option. Add `--db <file>` to use another database.
 
+## Frame sequence (rotoscope)
+
+`sequence` draws one frame after another through a single layer, at one seed and one exact engine pin. Positions stay put (each stream is `seed:layerN:<attr>`, read by triangle index) and only the sampled image changes. It writes local PNG files plus `sequence.json`. It does not open the database and does not save rolls.
+
+```bash
+npm run triangle -- sequence frames/ my-piece.json --engine 2.1.0 --seed lock --fps 12 --out sequence
+npm run triangle -- sequence clip.mp4 my-piece.json --engine 2.1.0 --seed lock --max-frames 120
+```
+
+| Flag | Default | Meaning |
+| ---- | ------- | ------- |
+| `<frames>` | | A directory of PNG files (non-PNG names are ignored; order is numeric filename order, `en`), or a `.gif` / `.mp4` / `.webm` / `.mov` / `.mkv` / `.avi` / `.m4v` file. |
+| `<recipe>` | | Base recipe JSON. `fill` or `stroke` `pixel` is what makes each frame change color. The command replaces `--layer`'s `designs.image` and keeps that layer's `fit` (`cover` when the layer had no image). |
+| `--engine` | required | Exact retained engine SemVer, passed to `generate` as-is. Portable recipe JSON has no pin, and this command does not read the store, so it will not use the latest engine when the flag is omitted or the version is not retained. |
+| `--seed` | one fresh seed, locked for every frame | Same seed on every frame. |
+| `--layer` | `0` | The only layer that receives the frame image. |
+| `--fps` | `12` | Stored on every manifest row. ffmpeg samples video and GIF input at this rate. A PNG directory is not resampled; the number is for a later encoder. |
+| `--max-frames` | `240` | How many frames to render. Integers 1–240 only. A longer PNG directory keeps the first N in filename order and sets `truncated` on the manifest. Video input stops at this count via ffmpeg. |
+| `--out` | `sequence` | `frame-0000.png` … and `sequence.json`. |
+
+`sequence.json` records `seed`, `engineVersion`, `fps`, `layer`, and one row per frame: `index`, `seed`, `engineVersion`, `fps`, and `sourceFrameHash` (sha256 hex of the source file bytes, before downscale).
+
+Each frame is fitted to the embedded-image limits before it is injected: at most 1024 px on the long edge, and at most 512 KiB of base64 text (the limit is that text, so the PNG file itself stays under about 384 KiB). A frame that already fits is left byte-for-byte.
+
+ffmpeg is optional. A PNG directory works when ffmpeg is not installed. A video or GIF fails with `ffmpeg is not on PATH` and does not write frames.
+
+`placement.action: "retry"` on any layer is an error. Retry draws new positions from the image, so frames would flicker. `skip` is stable when the matched pixels do not move.
+
+GIF, MP4, and WebM encoding of the output frames is a separate step. This command stops at the PNG sequence.
+
 ## Recipe reference (schemaVersion 1)
 
 ```json
