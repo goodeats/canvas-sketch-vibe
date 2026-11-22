@@ -19,9 +19,22 @@ No schedule / cron. Only one run per ticket at a time (`concurrency` group).
 | Config | [`opencode.json`](../opencode.json) → provider `deepseek`, model `deepseek/deepseek-flash` (`modelID` `deepseek-flash`), base URL `https://api.deepseek.com` |
 | CLI | `@opencode/cli@2.3.2` via `opencode run --standalone --auto --archived --format json` |
 | Loop | [`scripts/agent-loop.sh`](../scripts/agent-loop.sh) → [`scripts/agent-loop.mjs`](../scripts/agent-loop.mjs) |
-| Branch | `agent/<ticket>` (e.g. `agent/PAT-139`) from `dev` |
-| Success | Push branch, open PR to `dev`, add `automerge` |
+| Branch | `agent/<ticket>` (e.g. `agent/PAT-139`) from a fresh `origin/dev` checkout each run |
+| Success | Push branch, open or update the PR to `dev`, add `automerge` |
 | Log | JSON artifact `agent-build-summary-*` plus the job summary (iterations, tokens, estimated USD, result) |
+
+## Re-runs on the same ticket
+
+Each run starts fresh from `dev` (`git checkout -B agent/<ticket> origin/dev`). Publish logic keeps **one open PR per ticket**:
+
+| Remote state for `agent/<ticket>` | What happens |
+| --------------------------------- | ------------ |
+| No remote branch | `git push` + `gh pr create` + `automerge` |
+| Branch exists, **no** open PR (e.g. push succeeded then `gh pr create` failed) | `git push --force-with-lease` against the fetched remote SHA, then create the PR + `automerge` |
+| Open PR already exists for that head | Force-with-lease push, **update** that PR (no second `gh pr create`), ensure `automerge` |
+| Head already has a **merged** PR | Do not reuse the branch; push `agent/<ticket>-<run_id>` and open a new PR |
+
+`--force-with-lease` (not bare `--force`) refuses to overwrite if someone else advanced the remote tip after the job listed it.
 
 ## Caps
 
