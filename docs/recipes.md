@@ -97,7 +97,28 @@ ffmpeg is optional. A PNG directory works when ffmpeg is not installed. A video 
 
 `placement.action: "retry"` on any layer is an error. Retry draws new positions from the image, so frames would flicker. `skip` is stable when the matched pixels do not move.
 
-GIF, MP4, and WebM encoding of the output frames is a separate step. This command stops at the PNG sequence.
+## Encode a sequence (GIF / MP4)
+
+`encode` turns a directory already written by `sequence` (`frame-NNNN.png` plus `sequence.json`) into a loopable GIF and/or an MP4. It does not re-render frames and does not touch the database.
+
+```bash
+npm run triangle -- encode sequence/ --gif
+npm run triangle -- encode sequence/ --mp4
+npm run triangle -- encode sequence/ --gif --mp4 -o out/
+```
+
+| Flag | Default | Meaning |
+| ---- | ------- | ------- |
+| `<sequence-dir>` | | Directory with `sequence.json` and the PNG files it lists. |
+| `--gif` | off | Write `sequence.gif` with the pure-JS encoder (`gifenc`). No ffmpeg. |
+| `--mp4` | off | Write `sequence.mp4` via ffmpeg (`yuv420p`, `+faststart`). Odd width/height are padded by 1 px (not scaled). |
+| `--dither` | off | Floyd–Steinberg dither when mapping GIF pixels onto the palette. |
+| `--fps` | manifest `fps` | Encoder timing only. Does not rewrite `sequence.json`. |
+| `-o` / `--out` | the sequence directory | Where `sequence.gif` / `sequence.mp4` are written. |
+
+At least one of `--gif` or `--mp4` is required. GIFs loop forever. The same frames + fps + dither flag produce a byte-identical GIF. ffmpeg is optional: missing ffmpeg fails `--mp4` with a clear error and leaves no partial file; `--gif` still works.
+
+WebM is deferred.
 
 ## Recipe reference (schemaVersion 1)
 
