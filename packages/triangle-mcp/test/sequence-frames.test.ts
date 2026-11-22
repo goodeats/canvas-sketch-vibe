@@ -1,13 +1,13 @@
 import { createHash, randomFillSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { parseRecipe } from '@canvas-sketch-vibe/triangle-core';
 import {
   HOSTED_SEQUENCE_FRAME_CAP,
   HOSTED_SEQUENCE_FRAME_MAX_BYTES,
   HOSTED_SEQUENCE_TOTAL_MAX_BYTES,
-  parseRecipe,
   runSequenceFromFrames
-} from '@canvas-sketch-vibe/triangle-core';
+} from '@canvas-sketch-vibe/triangle-core/sequence';
 import jpeg from 'jpeg-js';
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';

@@ -1,26 +1,28 @@
 import {
   assertItemBudget,
   assertReleasedEngine,
-  assertSequenceFps,
   CURRENT_SCHEMA_VERSION,
-  DEFAULT_SEQUENCE_FPS,
   ENGINE_VERSION,
-  encodeGifBytes,
   generate,
   generatePinned,
-  HOSTED_SEQUENCE_FRAME_CAP,
-  HOSTED_SEQUENCE_FRAME_MAX_BYTES,
-  HOSTED_SEQUENCE_TOTAL_MAX_BYTES,
   MCP_RERENDER_RECOVERY_HINT,
   newSeed,
   parseRecipe,
   RecipeError,
   recipeV1,
-  renderSvg,
-  runSequenceFromFrames
+  renderSvg
 } from '@canvas-sketch-vibe/triangle-core';
 import { renderPng } from '@canvas-sketch-vibe/triangle-core/png';
 import { listPresets } from '@canvas-sketch-vibe/triangle-core/presets';
+import {
+  assertSequenceFps,
+  DEFAULT_SEQUENCE_FPS,
+  encodeGifBytes,
+  HOSTED_SEQUENCE_FRAME_CAP,
+  HOSTED_SEQUENCE_FRAME_MAX_BYTES,
+  HOSTED_SEQUENCE_TOTAL_MAX_BYTES,
+  runSequenceFromFrames
+} from '@canvas-sketch-vibe/triangle-core/sequence';
 import { openStore, type RecipeStore } from '@canvas-sketch-vibe/triangle-core/store';
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';

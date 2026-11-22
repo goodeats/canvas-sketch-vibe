@@ -4,7 +4,7 @@ import {
   HOSTED_SEQUENCE_FRAME_MAX_BYTES,
   HOSTED_SEQUENCE_TOTAL_MAX_BYTES,
   type SequenceSourceFrame
-} from '@canvas-sketch-vibe/triangle-core';
+} from '@canvas-sketch-vibe/triangle-core/sequence';
 import jpeg from 'jpeg-js';
 import { PNG } from 'pngjs';
 import { SafeFetchError, safeHttpsFetch } from './safe-https-fetch.js';
