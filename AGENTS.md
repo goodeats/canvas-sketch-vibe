@@ -31,6 +31,8 @@ npm run test:core        # recipe engine: CLI E2E + fixture goldens (Vitest)
 npm run triangle -- roll packages/triangle-core/fixtures/recipes/v1/green-field.json -n 3 -o rolls
 npm run triangle -- roll <file|stored-name> --save   # store rolls in data/art.sqlite (--db / ART_DB_PATH)
 npm run triangle -- rolls --starred                  # also: save, recipes, star, export, export-roll
+npm run triangle -- sequence <frames-dir> <recipe.json> --engine <semver> --seed <seed>
+npm run triangle -- encode <sequence-dir> --gif/--mp4 [-o dir]   # GIF/MP4 from sequence frames
 npm run mcp              # triangle MCP server on stdio (Cursor: .cursor/mcp.json); test:mcp = its E2E
 npm run guide:render -- <guide>   # re-render a docs/guides/<guide> article's images from its manifest
 npm run backup           # snapshot art.sqlite + legacy sketches/assets to $ART_BACKUP_DIR (default data/backups)

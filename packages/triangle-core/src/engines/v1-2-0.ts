@@ -78,6 +78,9 @@ function resolveLayerLayoutFrame(canvas: Canvas, _layer: RecipeLayer): LayoutFra
 
 function generateLayer(canvas: Canvas, layer: RecipeLayer, layerIndex: number, seed: string): SceneItem[] {
   const designs = layer.designs;
+  if (designs.placement !== undefined) {
+    throw new Error(`engine ${ENGINE_V1_2_0} does not support placement`);
+  }
   const frame = resolveLayerLayoutFrame(canvas, layer);
   const streams = {
     position: createStream(seed, layerIndex, 'position'),

@@ -160,8 +160,8 @@ describe('color range basis (engine 1.7.0)', () => {
     const stroke = { basis: 'range' as const, from: '#4cc9f0', to: '#ffd60a' };
     const recipe = parseRecipe(colorRecipe({ fill, stroke, line: { width: 2, format: 'pixel' } }));
     const scene = generate(recipe, goldenSeed);
-    expect(scene.engineVersion).toBe('2.0.0');
-    expect(ENGINE_VERSION).toBe('2.0.0');
+    expect(scene.engineVersion).toBe('2.1.0');
+    expect(ENGINE_VERSION).toBe('2.1.0');
     expect(generate(recipe, goldenSeed)).toEqual(scene);
 
     const fillStream = createStream(goldenSeed, 0, 'fill');
@@ -337,7 +337,7 @@ describe('color range basis (engine 1.7.0)', () => {
     );
     const oldest = generate(defined, goldenSeed, '1.0.0');
     const current = generate(defined, goldenSeed);
-    expect(current.engineVersion).toBe('2.0.0');
+    expect(current.engineVersion).toBe('2.1.0');
     const { engineVersion: _oldest, ...oldestArt } = oldest;
     const { engineVersion: _current, ...currentArt } = current;
     expect(currentArt).toEqual(oldestArt);

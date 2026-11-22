@@ -229,7 +229,7 @@ describe('roll feed service', () => {
       };
       assert.equal(body.rootId, olderPin.id);
       assert.equal(body.children[0]?.id, upgradedChild.id);
-      assert.equal(body.children[0]?.summary, 'new seed · engine 1.0.0 → 2.0.0');
+      assert.equal(body.children[0]?.summary, `new seed · engine 1.0.0 → ${ENGINE_VERSION}`);
 
       const rootThread = feed.thread(roll.id);
       assert.equal(rootThread.kind, 'json');

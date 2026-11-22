@@ -69,6 +69,57 @@ npm run triangle -- export my-piece -r 1                  # recipe JSON exactly 
 
 `npm run triangle -- --help` lists every command and option. Add `--db <file>` to use another database.
 
+## Frame sequence (rotoscope)
+
+`sequence` draws one frame after another through a single layer, at one seed and one exact engine pin. Positions stay put (each stream is `seed:layerN:<attr>`, read by triangle index) and only the sampled image changes. It writes local PNG files plus `sequence.json`. It does not open the database and does not save rolls.
+
+```bash
+npm run triangle -- sequence frames/ my-piece.json --engine 2.1.0 --seed lock --fps 12 --out sequence
+npm run triangle -- sequence clip.mp4 my-piece.json --engine 2.1.0 --seed lock --max-frames 120
+```
+
+| Flag | Default | Meaning |
+| ---- | ------- | ------- |
+| `<frames>` | | A directory of PNG files (non-PNG names are ignored; order is numeric filename order, `en`), or a `.gif` / `.mp4` / `.webm` / `.mov` / `.mkv` / `.avi` / `.m4v` file. |
+| `<recipe>` | | Base recipe JSON. `fill` or `stroke` `pixel` is what makes each frame change color. The command replaces `--layer`'s `designs.image` and keeps that layer's `fit` (`cover` when the layer had no image). |
+| `--engine` | required | Exact retained engine SemVer, passed to `generate` as-is. Portable recipe JSON has no pin, and this command does not read the store, so it will not use the latest engine when the flag is omitted or the version is not retained. |
+| `--seed` | one fresh seed, locked for every frame | Same seed on every frame. |
+| `--layer` | `0` | The only layer that receives the frame image. |
+| `--fps` | `12` | Stored on every manifest row. ffmpeg samples video and GIF input at this rate. A PNG directory is not resampled; the number is for a later encoder. |
+| `--max-frames` | `240` | How many frames to render. Integers 1–240 only. A longer PNG directory keeps the first N in filename order and sets `truncated` on the manifest. Video input stops at this count via ffmpeg. |
+| `--out` | `sequence` | `frame-0000.png` … and `sequence.json`. |
+
+`sequence.json` records `seed`, `engineVersion`, `fps`, `layer`, and one row per frame: `index`, `seed`, `engineVersion`, `fps`, and `sourceFrameHash` (sha256 hex of the source file bytes, before downscale).
+
+Each frame is fitted to the embedded-image limits before it is injected: at most 1024 px on the long edge, and at most 512 KiB of base64 text (the limit is that text, so the PNG file itself stays under about 384 KiB). A frame that already fits is left byte-for-byte.
+
+ffmpeg is optional. A PNG directory works when ffmpeg is not installed. A video or GIF fails with `ffmpeg is not on PATH` and does not write frames.
+
+`placement.action: "retry"` on any layer is an error. Retry draws new positions from the image, so frames would flicker. `skip` is stable when the matched pixels do not move.
+
+## Encode a sequence (GIF / MP4)
+
+`encode` turns a directory already written by `sequence` (`frame-NNNN.png` plus `sequence.json`) into a loopable GIF and/or an MP4. It does not re-render frames and does not touch the database.
+
+```bash
+npm run triangle -- encode sequence/ --gif
+npm run triangle -- encode sequence/ --mp4
+npm run triangle -- encode sequence/ --gif --mp4 -o out/
+```
+
+| Flag | Default | Meaning |
+| ---- | ------- | ------- |
+| `<sequence-dir>` | | Directory with `sequence.json` and the PNG files it lists. |
+| `--gif` | off | Write `sequence.gif` with the pure-JS encoder (`gifenc`). No ffmpeg. |
+| `--mp4` | off | Write `sequence.mp4` via ffmpeg (`yuv420p`, `+faststart`). Odd width/height are padded by 1 px (not scaled). |
+| `--dither` | off | Floyd–Steinberg dither when mapping GIF pixels onto the palette. |
+| `--fps` | manifest `fps` | Encoder timing only. Does not rewrite `sequence.json`. |
+| `-o` / `--out` | the sequence directory | Where `sequence.gif` / `sequence.mp4` are written. |
+
+At least one of `--gif` or `--mp4` is required. GIFs loop forever. The same frames + fps + dither flag produce a byte-identical GIF. ffmpeg is optional: missing ffmpeg fails `--mp4` with a clear error and leaves no partial file; `--gif` still works.
+
+WebM is deferred.
+
 ## Recipe reference (schemaVersion 1)
 
 ```json
@@ -101,7 +152,8 @@ npm run triangle -- export my-piece -r 1                  # recipe JSON exactly 
 | `size` | `min`, `max`; `format` `percent` (default) or `pixel`; `basis` `canvas-width` (default) or `canvas-height` | side length of the triangle; random between min and max. Still required and validated under `tessellate`, but ignored there |
 | `palette` | list of `#rrggbb` | repeat a color to weight it |
 | `fill`, `stroke` | `basis`: `none`, `defined` (+`color`), `random`, `palette-selected` (first color), `palette-random`, `palette-loop`, `palette-loop-reverse`, `pixel`, `range` (+`from`, `to`); fill also `match-stroke` (+`colors`) | `stroke` defaults to `none`. `match-stroke` fills with the sampled outline when that hex is in `colors`, else `fill="none"` (no extra draw). A `range` stroke is copied onto the fill for every triangle (engine 2.0.0); engine 1.7.0 applied the `colors` list to those interpolated hexes and left the interiors empty. `pixel` samples the layer `image` at the triangle centre (nearest pixel, edge clamp; `contain` outside and alpha < 128 are none). `range` (engine 1.7.0) draws one `t` uniform on [0, 1) from `seed:layerN:fill` or `seed:layerN:stroke` only when that side uses it, and mixes `from`→`to` in OKLCH (short-way hue; chroma below `1e-4` uses the other endpoint's hue). Gamut: linear sRGB clip to [0, 1], nearest 8-bit lowercase hex. `t=0` is `from`, `t=1` is `to`, and equal endpoints stay that color. Engines 1.0.0–1.6.0 reject it. Start from `color-range`, `color-range-stroke`, or `color-range-lightness` |
-| `image` | `{ source: { type: "data-uri", uri }, fit }` | optional. Required when fill or stroke is `pixel`. `uri` is a PNG `data:image/png;base64,…` (≤ 512 KB base64, ≤ 1024×1024 px, non-interlaced). A single valid IHDR (spec bit depth and colour type) is checked before decode; inflate output is bounded. `fit` is `cover` (default), `contain`, or `fill`. Maps over the full canvas. |
+| `image` | `{ source: { type: "data-uri", uri }, fit }` | optional. Required when fill or stroke is `pixel`, and when `placement` is set. `uri` is a PNG `data:image/png;base64,…` (≤ 512 KB base64, ≤ 1024×1024 px, non-interlaced). A single valid IHDR (spec bit depth and colour type) is checked before decode; inflate output is bounded. `fit` is `cover` (default), `contain`, or `fill`. Maps over the full canvas. |
+| `placement` | `{ when, action, maxAttempts? }` | optional, engine 2.1.0. Samples `image` at the triangle centre (same fit as `pixel`). `when.match` is `{ type: "color", color, tolerance }` (OKLab ΔE ≤ tolerance, tolerance 0..1) or `{ type: "channel", channel, min, max }`. Channels: `luminance`, `hsl-h`, `hsl-s`, `hsl-l`, `oklch-l`, `oklch-c`, `oklch-h`. Hue wraps when min > max (330..30); 0 and 360 are the same hue. `when.alpha` is `{ min, max }` in 0..255. Omitted alpha skips the match when alpha < 128. `when.invert` flips the result (default false). A `contain` sample outside the image never matches. `action` `skip` drops a match. `action` `retry` (only layout `random`) draws `fx + range(0, fw), fy + range(0, fh)` from `seed:layerN:placement`, up to `maxAttempts` (default 4, range 1..16), and drops the triangle if every attempt matches. Size, rotation, and line stay; a `pixel` fill or stroke is sampled again at the final centre. Engines before 2.1.0 reject the field. Start from `placement-skip-quadrant` or `placement-retry-subject`. |
 | `line` | `width` (a number, or `{ min, max }`); `format` `pixel` (default) or `percent`; `basis` `size` (default), `canvas-width`, `canvas-height` | stroke width; triangles shrink so outlines fit. `{ min, max }` (engine 1.6.0) samples each triangle uniformly on [min, max) from `seed:layerN:line` and does not move position, size, color, or rotation draws. `min` and `max` are finite, `min >= 0`, `max >= min`. `min === max` matches a fixed `width` of that number. Percent of `size` uses that triangle's sampled side. A fixed number draws nothing from the line stream. Engines 1.0.0–1.5.0 reject a range. Start from `stroke-width-range` (0.5%–2% of canvas width) |
 | `rotate` | `defined` (+`value`), `random` (`min`=0, `max`=360), `values-random` / `values-loop` / `values-loop-reverse` (+`values`) | degrees clockwise from pointing up, or `N`, `NE`, … `NW` |
 | `template` | `{ "shape": "triangle" }` (default) | |

@@ -164,4 +164,4 @@ Back up or move everything by copying `data/art.sqlite`.
 
 ---
 
-<sub>Images: `npm run guide:render -- first-mvp-image` (480 px, engine 2.0.0). A test fails if the engine version changes or a recipe, image, or reference here goes missing.</sub>
+<sub>Images: `npm run guide:render -- first-mvp-image` (480 px, engine 2.1.0). A test fails if the engine version changes or a recipe, image, or reference here goes missing.</sub>

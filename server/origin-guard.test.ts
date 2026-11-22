@@ -168,7 +168,7 @@ describe('origin guard (PAT-110)', () => {
     assert.equal(crossSite.status, 403);
   });
 
-  it('falls back to Referer and rejects Origin: null', async () => {
+  it('falls back to Referer; allows Origin: null with same-origin; rejects null without it', async () => {
     const base = await serve();
     const origin = new URL(base).origin;
     const viaReferer = await fetch(`${base}/api/sketches`, {
@@ -182,12 +182,23 @@ describe('origin guard (PAT-110)', () => {
     });
     assert.equal(viaReferer.status, 401);
 
-    const opaque = await fetch(`${base}/api/sketches`, {
+    const opaqueSameOrigin = await fetch(`${base}/api/sketches`, {
       method: 'POST',
       headers: jsonHeaders('null'),
       body: '{}'
     });
-    assert.equal(opaque.status, 403);
+    assert.equal(opaqueSameOrigin.status, 401);
+
+    const opaqueNoFetchSite = await fetch(`${base}/api/sketches`, {
+      method: 'POST',
+      headers: {
+        origin: 'null',
+        accept: 'application/json',
+        'content-type': 'application/json'
+      },
+      body: '{}'
+    });
+    assert.equal(opaqueNoFetchSite.status, 403);
   });
 
   it('logs sanitized origins and never the Referer query', async () => {
@@ -312,7 +323,14 @@ describe('origin guard (PAT-110)', () => {
     });
     assert.equal(okStaging.status, 401);
 
-    for (const origin of ['null', '::::', `${STAGING_ORIGIN}, ${PRODUCTION_ORIGIN}`]) {
+    const nullSameOrigin = await fetch(`${staging}/api/sketches`, {
+      method: 'POST',
+      headers: jsonHeaders('null'),
+      body: '{}'
+    });
+    assert.equal(nullSameOrigin.status, 401);
+
+    for (const origin of ['::::', `${STAGING_ORIGIN}, ${PRODUCTION_ORIGIN}`]) {
       const denied = await fetch(`${staging}/api/sketches`, {
         method: 'POST',
         headers: jsonHeaders(origin),
@@ -320,6 +338,17 @@ describe('origin guard (PAT-110)', () => {
       });
       assert.equal(denied.status, 403, origin);
     }
+
+    const nullNoFetchSite = await fetch(`${staging}/api/sketches`, {
+      method: 'POST',
+      headers: {
+        origin: 'null',
+        accept: 'application/json',
+        'content-type': 'application/json'
+      },
+      body: '{}'
+    });
+    assert.equal(nullNoFetchSite.status, 403);
 
     const logoutGet = await fetch(`${staging}/logout`, {
       redirect: 'manual',
