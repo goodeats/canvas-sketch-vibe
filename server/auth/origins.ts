@@ -83,10 +83,18 @@ export function checkMutatingOrigin(
 
   if (headers.origin !== undefined) {
     const claimed = parseExactOrigin(headers.origin);
-    if (!claimed) return { ok: false, reason: 'origin_invalid' };
+    if (!claimed) {
+      // Browsers send the literal string "null" for opaque origins (e.g. no-referrer form POST).
+      // Only that case is rescued by Sec-Fetch-Site: same-origin; other junk stays origin_invalid.
+      if (fetchSite === 'same-origin' && headers.origin.trim() === 'null') return { ok: true };
+      return { ok: false, reason: 'origin_invalid' };
+    }
     if (!originIsAllowed(claimed, config)) return { ok: false, reason: 'origin_mismatch' };
     return { ok: true };
   }
+
+  // Origin header absent: same-origin attestation is enough (no Referer needed).
+  if (fetchSite === 'same-origin') return { ok: true };
 
   const referer = headers.referer?.trim();
   if (referer) {
