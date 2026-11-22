@@ -121,10 +121,12 @@ describe('triangle MCP server over stdio', () => {
       expect.arrayContaining(['schemaVersion', 'canvas', 'layers'])
     );
     expect(roll?.annotations?.readOnlyHint).toBe(false);
+    expect(JSON.stringify(roll?.inputSchema)).toContain('rollId');
     const sequence = tools.find((tool) => tool.name === 'sequence');
     expect(sequence?.annotations?.readOnlyHint).toBe(true);
     expect(sequence?.annotations?.idempotentHint).toBe(true);
     expect(sequence?.annotations?.openWorldHint).toBe(true);
+    expect(JSON.stringify(sequence?.inputSchema)).toContain('rollId');
     const sequenceProps = sequence?.inputSchema.properties as
       | Record<string, { default?: unknown }>
       | undefined;
@@ -698,6 +700,143 @@ describe('triangle MCP server over stdio', () => {
     expect(missing.isError).toBe(true);
     expect(missing.content[0]?.text).toContain('9.9.9');
     expect(missing.content[0]?.text).not.toContain('certified');
+  });
+
+  it('resolves recipe.base.rollId and locks like an inline base scene', async () => {
+    const { call, dbPath } = await connect('modern');
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const recipe = structuredClone(presets.find((preset) => preset.name === 'green-field')?.recipe);
+    if (!recipe) throw new Error('green-field preset is missing');
+
+    const sourceSeed = 'base-source';
+    const targetSeed = 'base-target';
+    const saved = await call('roll', { recipe, seed: sourceSeed, width: 128 });
+    expect(saved.isError).toBeFalsy();
+    const [source] = structured<{ rolls: Roll[] }>(saved).rolls;
+    if (!source?.rollId) throw new Error('source roll returned no rollId');
+
+    const baseScene = generate(parseRecipe(recipe), sourceSeed);
+    const inlineRecipe = {
+      ...recipe,
+      base: { scene: baseScene, lock: ['position'] }
+    };
+    const expected = renderPng(renderSvg(generate(parseRecipe(inlineRecipe), targetSeed)), { width: 256 });
+
+    const fromRoll = await call('roll', {
+      recipe: { ...recipe, base: { rollId: source.rollId, lock: ['position'] } },
+      seed: targetSeed,
+      save: false,
+      width: 256
+    });
+    expect(fromRoll.isError).toBeFalsy();
+    expect(fromRoll.content.find((block) => block.type === 'image')?.data).toBe(expected.toString('base64'));
+    expect(structured<{ rolls: Roll[] }>(fromRoll).rolls[0]).toMatchObject({
+      seed: targetSeed,
+      engineVersion: ENGINE_VERSION
+    });
+
+    const both = await call('roll', {
+      recipe: {
+        ...recipe,
+        base: { scene: baseScene, rollId: source.rollId, lock: ['position'] }
+      },
+      save: false,
+      width: 64
+    });
+    expect(both.isError).toBe(true);
+    expect(both.content[0]?.text).toContain('exactly one of');
+    expect(both.content[0]?.text).toContain('scene');
+    expect(both.content[0]?.text).toContain('rollId');
+
+    const missing = await call('roll', {
+      recipe: { ...recipe, base: { rollId: 'missing-roll', lock: ['position'] } },
+      save: false,
+      width: 64
+    });
+    expect(missing.isError).toBe(true);
+    expect(missing.content[0]?.text).toContain('no roll with id "missing-roll"');
+
+    const sqlite = openRollsDb(dbPath);
+    try {
+      sqlite.prepare('UPDATE rolls SET scene_json = NULL WHERE id = ?').run(source.rollId);
+    } finally {
+      sqlite.close();
+    }
+    const noScene = await call('roll', {
+      recipe: { ...recipe, base: { rollId: source.rollId, lock: ['position'] } },
+      save: false,
+      width: 64
+    });
+    expect(noScene.isError).toBe(true);
+    expect(noScene.content[0]?.text).toContain('has no stored scene');
+    expect(noScene.content[0]?.text).toContain('2.2.0');
+  });
+
+  it('rejects a resolved base on a pre-2.2.0 pin', async () => {
+    const { call } = await connect('modern');
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const recipe = structuredClone(presets.find((preset) => preset.name === 'green-field')?.recipe);
+    if (!recipe) throw new Error('green-field preset is missing');
+
+    const source = await call('roll', { recipe, seed: 'old-pin-base', width: 64 });
+    const [sourceRoll] = structured<{ rolls: Roll[] }>(source).rolls;
+    if (!sourceRoll?.rollId) throw new Error('source roll returned no rollId');
+
+    const saved = await call('save_recipe', {
+      name: 'pinned-from-roll',
+      recipe: { ...recipe, base: { rollId: sourceRoll.rollId, lock: ['position'] } }
+    });
+    expect(saved.isError).toBeFalsy();
+    const upgraded = await call('upgrade_recipe', {
+      name: 'pinned-from-roll',
+      engineVersion: '2.1.0'
+    });
+    expect(upgraded.isError).toBeFalsy();
+
+    const rejected = await call('roll', {
+      name: 'pinned-from-roll',
+      seed: 'old-pin',
+      save: false,
+      width: 64
+    });
+    expect(rejected.isError).toBe(true);
+    expect(rejected.content[0]?.text).toContain('engine 2.1.0 does not support base');
+  });
+
+  it('accepts recipe.base.rollId in sequence', async () => {
+    const { call } = await connect('modern');
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const recipe = structuredClone(presets.find((preset) => preset.name === 'green-field')?.recipe);
+    if (!recipe) throw new Error('green-field preset is missing');
+
+    const sourceSeed = 'sequence-base-source';
+    const saved = await call('roll', { recipe, seed: sourceSeed, width: 128 });
+    const [source] = structured<{ rolls: Roll[] }>(saved).rolls;
+    if (!source?.rollId) throw new Error('source roll returned no rollId');
+    const sourceScene = generate(parseRecipe(recipe), sourceSeed);
+
+    const frame = new PNG({ width: 2, height: 2 });
+    frame.data.fill(255);
+    const result = await call('sequence', {
+      recipe: { ...recipe, base: { rollId: source.rollId, lock: ['position'] } },
+      seed: 'sequence-base',
+      engineVersion: ENGINE_VERSION,
+      frames: [PNG.sync.write(frame, { deflateLevel: 9 }).toString('base64')],
+      fps: 12,
+      encode: 'none'
+    });
+    expect(result.isError).toBeFalsy();
+    const image = result.content.find((block) => block.type === 'image');
+    const expected = renderPng(
+      renderSvg(
+        generate(
+          parseRecipe({ ...recipe, base: { scene: sourceScene, lock: ['position'] } }),
+          'sequence-base',
+          ENGINE_VERSION
+        )
+      )
+    );
+    expect(image?.data).toBe(expected.toString('base64'));
   });
 
   it('stores a child roll when parentRollId is set and save stays true', async () => {

@@ -12,6 +12,7 @@ import {
   parseRecipe,
   RecipeError,
   renderSvg,
+  resolveRecipeBase,
   type Scene,
   type SceneItem,
   sceneItemId
@@ -271,6 +272,74 @@ describe('trait locking from base scene (engine 2.2.0)', () => {
     await expect(renderSvg(scene)).toMatchFileSnapshot(
       join(import.meta.dirname, '__goldens__', 'v1', 'trait-lock-position.svg')
     );
+  });
+});
+
+describe('recipe.base.rollId boundary resolution', () => {
+  it('loads a stored roll scene and matches the inline base.scene result', () => {
+    const recipeJson = scatterRecipe({ count: 4, fill: { basis: 'random' } });
+    const stored = generate(parseRecipe(recipeJson), goldenSeed);
+    const resolved = resolveRecipeBase(
+      { ...recipeJson, base: { rollId: 'roll-source', lock: ['position'] } },
+      (rollId) => (rollId === 'roll-source' ? stored : null)
+    );
+    const inline = parseRecipe({
+      ...recipeJson,
+      base: { scene: stored, lock: ['position'] }
+    });
+    const fromRoll = generate(parseRecipe(resolved), 'target-seed');
+    const fromInline = generate(inline, 'target-seed');
+    expect(fromRoll).toEqual(fromInline);
+    expect(fromRoll.items.map((item) => [item.x, item.y])).toEqual(
+      stored.items.map((item) => [item.x, item.y])
+    );
+    expect(fromRoll.items.map((item) => item.fill)).not.toEqual(stored.items.map((item) => item.fill));
+  });
+
+  it('rejects both scene and rollId, and an empty rollId', () => {
+    const scene = generate(parseRecipe(scatterRecipe({ count: 1 })), goldenSeed);
+    expect(() =>
+      resolveRecipeBase(
+        {
+          ...scatterRecipe({ count: 1 }),
+          base: { scene, rollId: 'roll-source', lock: ['position'] }
+        },
+        () => scene
+      )
+    ).toThrow(/exactly one of .*scene.*rollId/);
+    expect(() =>
+      resolveRecipeBase(
+        { ...scatterRecipe({ count: 1 }), base: { rollId: '  ', lock: ['position'] } },
+        () => scene
+      )
+    ).toThrow(/non-empty/);
+  });
+
+  it('rejects a roll with no stored scene and surfaces a missing-roll lookup', () => {
+    expect(() =>
+      resolveRecipeBase(
+        { ...scatterRecipe({ count: 1 }), base: { rollId: 'old-roll', lock: ['position'] } },
+        () => null
+      )
+    ).toThrow(/has no stored scene.*2\.2\.0/);
+    expect(() =>
+      resolveRecipeBase(
+        { ...scatterRecipe({ count: 1 }), base: { rollId: 'missing', lock: ['position'] } },
+        () => {
+          throw new Error('no roll with id "missing"');
+        }
+      )
+    ).toThrow(/no roll with id/);
+  });
+
+  it('still rejects resolved base on a pre-2.2.0 pin', () => {
+    const stored = generate(parseRecipe(scatterRecipe({ count: 2 })), goldenSeed);
+    const resolved = resolveRecipeBase(
+      { ...scatterRecipe({ count: 2 }), base: { rollId: 'roll-source', lock: ['position'] } },
+      () => stored
+    ) as Record<string, unknown>;
+    const recipe = parseRecipe(resolved);
+    expect(() => generate(recipe, goldenSeed, '2.1.0')).toThrow(/engine 2\.1\.0 does not support base/);
   });
 });
 

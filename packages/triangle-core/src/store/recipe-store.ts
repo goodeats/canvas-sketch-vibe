@@ -734,11 +734,12 @@ export class RecipeStore {
     return row.sceneJson;
   }
 
-  /** Parsed resolved scene when the roll was saved with one; null for older rolls. */
+  /** Parsed resolved scene when the roll was saved with one; throws for a missing roll. */
   getRollScene(rollId: string): Scene | null {
-    const sceneJson = this.readSceneJson(rollId);
-    if (sceneJson == null) return null;
-    return JSON.parse(sceneJson) as Scene;
+    const row = this.db.select({ sceneJson: rolls.sceneJson }).from(rolls).where(eq(rolls.id, rollId)).get();
+    if (row == null) throw new StoreError(`no roll with id "${rollId}"`);
+    if (row.sceneJson == null || row.sceneJson === '') return null;
+    return JSON.parse(row.sceneJson) as Scene;
   }
 
   /** Reject a missing parent, a self-parent, and a cycle. Does not insert. */

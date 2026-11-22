@@ -11,6 +11,7 @@ import {
   parseRecipe,
   RecipeError,
   renderSvg,
+  resolveRecipeBase,
   UnresolvedEnginePinError
 } from '@canvas-sketch-vibe/triangle-core';
 import { renderPng } from '@canvas-sketch-vibe/triangle-core/png';
@@ -295,11 +296,12 @@ export function createRollFeed(store: RecipeStore): RollFeedApi {
     createJson(body) {
       try {
         const input = parseCreateRollBody(body);
-        const recipe = parseRecipe(input.recipe);
+        const recipeJson = resolveRecipeBase(input.recipe, (rollId) => store.getRollScene(rollId));
+        const recipe = parseRecipe(recipeJson);
         assertReleasedEngine(input.engineVersion);
         if (engineAppliesItemBudget(input.engineVersion)) assertItemBudget(recipe);
         const scene = generate(recipe, input.seed, input.engineVersion);
-        const saved = store.saveRecipe(input.recipe, {
+        const saved = store.saveRecipe(recipeJson, {
           name: input.name ?? recipe.name,
           engineVersion: input.engineVersion
         });

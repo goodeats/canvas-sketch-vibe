@@ -10,7 +10,8 @@ import {
   parseRecipe,
   RecipeError,
   recipeV1,
-  renderSvg
+  renderSvg,
+  resolveRecipeBase
 } from '@canvas-sketch-vibe/triangle-core';
 import { renderPng } from '@canvas-sketch-vibe/triangle-core/png';
 import { listPresets } from '@canvas-sketch-vibe/triangle-core/presets';
@@ -65,10 +66,45 @@ function withRecipeErrors<A, R>(handler: (args: A) => R): (args: A) => R {
 
 // Advertise the full recipe JSON Schema to the model but pass the JSON through untouched: parseRecipe
 // validates it (any supported schemaVersion, readable errors) and the store saves it exactly as given.
-const { $schema: _, ...recipeJsonSchema } = z.toJSONSchema(recipeV1, { io: 'input' });
-const recipeInput = z.unknown().meta({
-  ...recipeJsonSchema,
-  description: `Triangle recipe JSON (schemaVersion ${CURRENT_SCHEMA_VERSION}). Start from list_presets. Every roll re-randomizes positions, sizes, colors, rotations, and (when line.width is {min, max}) stroke widths within the ranges the recipe allows. line.width is a fixed number or {min, max} (engine 1.6.0; older pins accept only a number). Fill and stroke basis "range" (engine 1.7.0) samples each triangle on the OKLCH segment from \`from\` to \`to\` using seed:layerN:fill or seed:layerN:stroke; older pins reject it. Fill basis "match-stroke" copies that sampled stroke when the hex is in colors; a range stroke is copied for every triangle (engine 2.0.0). designs.placement (engine 2.1.0) skips or retries a triangle whose centre matches a pixel condition on designs.image (color ΔE, a channel range, or alpha). skip drops it. retry draws a new position in the layer frame from seed:layerN:placement, up to maxAttempts (default 4). Older pins reject placement. Presets: placement-skip-quadrant, placement-retry-subject.`
+type JsonSchemaObject = Record<string, unknown>;
+const { $schema: _, ...recipeJsonSchema } = z.toJSONSchema(recipeV1, { io: 'input' }) as JsonSchemaObject;
+const recipeDescription = `Triangle recipe JSON (schemaVersion ${CURRENT_SCHEMA_VERSION}). Start from list_presets. Every roll re-randomizes positions, sizes, colors, rotations, and (when line.width is {min, max}) stroke widths within the ranges the recipe allows. line.width is a fixed number or {min, max} (engine 1.6.0; older pins accept only a number). Fill and stroke basis "range" (engine 1.7.0) samples each triangle on the OKLCH segment from \`from\` to \`to\` using seed:layerN:fill or seed:layerN:stroke; older pins reject it. Fill basis "match-stroke" copies that sampled stroke when the hex is in colors; a range stroke is copied for every triangle (engine 2.0.0). designs.placement (engine 2.1.0) skips or retries a triangle whose centre matches a pixel condition on designs.image (color ΔE, a channel range, or alpha). skip drops it. retry draws a new position in the layer frame from seed:layerN:placement, up to maxAttempts (default 4). Older pins reject placement. Presets: placement-skip-quadrant, placement-retry-subject.`;
+
+/**
+ * Generating tools also accept `base.rollId` (PAT-139): the store/API boundary loads that
+ * roll's saved scene and hands generate the canonical inline `base.scene`.
+ */
+function withBaseRollId(schema: JsonSchemaObject): JsonSchemaObject {
+  const properties = schema.properties as JsonSchemaObject;
+  const base = properties.base as JsonSchemaObject;
+  const baseProperties = base.properties as JsonSchemaObject;
+  return {
+    ...schema,
+    properties: {
+      ...properties,
+      base: {
+        ...base,
+        properties: {
+          ...baseProperties,
+          rollId: {
+            type: 'string',
+            minLength: 1,
+            description:
+              'Stored roll id (see list_rolls) whose saved scene becomes base.scene. The hosted boundary resolves it before generate. Exactly one of scene or rollId.'
+          }
+        },
+        required: (base.required as string[] | undefined)?.filter((key) => key !== 'scene') ?? ['lock'],
+        oneOf: [{ required: ['scene'] }, { required: ['rollId'] }],
+        description:
+          `${String(base.description ?? '')} Alternative: pass rollId and the hosted boundary loads that roll's saved scene (rolls saved before engine 2.2.0 have none). Exactly one of scene or rollId.`.trim()
+      }
+    }
+  };
+}
+
+const generationRecipeInput = z.unknown().meta({
+  ...withBaseRollId(recipeJsonSchema),
+  description: `${recipeDescription} This tool also accepts recipe.base: { rollId, lock, ids? } instead of { scene }: the boundary loads that stored roll's saved scene (engine 2.2.0+).`
 });
 const storedName = z.string().min(1).describe('Name (or id) of a stored recipe; see list_recipes');
 const previewWidth = z
@@ -112,19 +148,25 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     return parsed.name ?? untitledRecipeName(parsed);
   };
 
+  /** Load `recipe.base.rollId` from this store before parse/generate (hosted MCP boundary). */
+  const resolveBase = (recipe: unknown): unknown =>
+    resolveRecipeBase(recipe, (rollId) => db().getRollScene(rollId));
+
   /** Inline recipes are written unless the caller passes save=false. Unnamed ones get a stable store name. */
   const resolveRecipe = (input: { recipe?: unknown; name?: string; save: boolean }) => {
     if ((input.recipe === undefined) === (input.name === undefined)) {
       throw new Error('pass exactly one of "recipe" (inline JSON) or "name" (a stored recipe)');
     }
-    if (input.name !== undefined || input.save) {
-      const stored =
-        input.name !== undefined
-          ? db().getRevision(input.name)
-          : db().saveRecipe(input.recipe, { name: inlineStoreName(input.recipe) }).revision;
+    if (input.name !== undefined) {
+      const stored = db().getRevision(input.name);
       return { recipe: stored.recipe, stored, engineVersion: stored.engineVersion };
     }
-    return { recipe: parseRecipe(input.recipe), stored: undefined, engineVersion: ENGINE_VERSION };
+    const resolved = resolveBase(input.recipe);
+    if (input.save) {
+      const stored = db().saveRecipe(resolved, { name: inlineStoreName(resolved) }).revision;
+      return { recipe: stored.recipe, stored, engineVersion: stored.engineVersion };
+    }
+    return { recipe: parseRecipe(resolved), stored: undefined, engineVersion: ENGINE_VERSION };
   };
 
   server.registerTool(
@@ -167,10 +209,11 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
       description: [
         'Generate and render rolls of a recipe and return each as a PNG you can look at.',
         'Pass an inline "recipe" or the "name" of a stored one. Each roll gets a fresh random seed unless "seed" is given (same recipe + seed + pinned engineVersion = same image). Stored recipes generate with that revision\'s pinned engine; inline recipes use this engine.',
+        "Lock traits from a stored roll with recipe.base: { rollId, lock, ids? } instead of an inline base.scene (exactly one). The hosted boundary loads that roll's saved scene before generate; rolls saved before engine 2.2.0 have none, and pinned engines before 2.2.0 reject base.",
         'Each roll is saved so it shows up in the hosted /rolls feed. An inline recipe with no "name" is stored as untitled-<hash> of its parsed JSON (same recipe, same name). Pass save=false for a throwaway preview that is not stored. "width" only sizes the preview; stored PNGs stay at full canvas size. Pass parentRollId to store the roll as a child in that roll\'s thread. parentRollId is only kept when save is true.'
       ].join(' '),
       inputSchema: z.object({
-        recipe: recipeInput.optional(),
+        recipe: generationRecipeInput.optional(),
         name: storedName.optional(),
         seed: z.string().min(1).optional().describe('Reproduce one specific roll'),
         count: z.number().int().min(1).max(8).default(1).describe('Number of rolls with fresh seeds'),
@@ -263,11 +306,12 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
       description: [
         'Rotoscope source frames through one recipe layer at one seed and one exact engine pin (required; no fallback to the latest engine).',
         `Mirrors CLI \`triangle sequence\`. Frames are ephemeral PNGs (or one GIF when encode=gif) plus a sequence.json-shaped manifest; they are not saved as rolls.`,
+        "recipe.base may be { rollId, lock, ids? } instead of { scene } (exactly one): the boundary loads that stored roll's saved scene before generate.",
         `Pass "frames" as an array of base64 PNG/JPEG, data URIs, or https URLs (max ${HOSTED_SEQUENCE_FRAME_CAP}; per-frame max ${HOSTED_SEQUENCE_FRAME_MAX_BYTES} bytes decoded; total max ${HOSTED_SEQUENCE_TOTAL_MAX_BYTES} bytes).`,
         'Refuse recipes that use placement.action "retry" (same message as the CLI). MP4 is not available on the hosted tool.'
       ].join(' '),
       inputSchema: z.object({
-        recipe: recipeInput.optional(),
+        recipe: generationRecipeInput.optional(),
         name: storedName.optional(),
         seed: z.string().min(1).describe('Seed locked across every frame'),
         engineVersion: z
@@ -344,7 +388,9 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
           throw new Error('pass both chainBase and lock together, or neither');
         }
         const recipe =
-          args.name !== undefined ? db().getRevision(args.name).recipe : parseRecipe(args.recipe);
+          args.name !== undefined
+            ? db().getRevision(args.name).recipe
+            : parseRecipe(resolveBase(args.recipe));
         const sources = await resolveSequenceFrames(args.frames);
         const rendered = runSequenceFromFrames({
           frames: sources,
@@ -380,9 +426,9 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     {
       title: 'Save a recipe',
       description:
-        'Save a recipe as a new revision under its name, pinned to this engine. Recipe JSON does not contain engineVersion; the pin is store metadata (export then save elsewhere pins that host current engine). Saving identical JSON is a no-op (created=false, pin unchanged). Revisions are never overwritten.',
+        'Save a recipe as a new revision under its name, pinned to this engine. Recipe JSON does not contain engineVersion; the pin is store metadata (export then save elsewhere pins that host current engine). A hosted base.rollId is resolved to its stored scene before saving. Saving identical JSON is a no-op (created=false, pin unchanged). Revisions are never overwritten.',
       inputSchema: z.object({
-        recipe: recipeInput,
+        recipe: generationRecipeInput,
         name: z.string().min(1).optional().describe('Stored name; defaults to the recipe "name" field')
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
@@ -395,7 +441,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
       })
     },
     withRecipeErrors(({ recipe, name }) => {
-      const { revision, created } = db().saveRecipe(recipe, { name });
+      const { revision, created } = db().saveRecipe(resolveBase(recipe), { name });
       return result({
         name: revision.name,
         recipeId: revision.recipeId,

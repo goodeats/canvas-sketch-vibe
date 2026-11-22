@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ENGINE_VERSION, generate, renderSvg } from '@canvas-sketch-vibe/triangle-core';
+import { ENGINE_VERSION, generate, parseRecipe, renderSvg } from '@canvas-sketch-vibe/triangle-core';
 import { renderPng } from '@canvas-sketch-vibe/triangle-core/png';
 import { openStore } from '@canvas-sketch-vibe/triangle-core/store';
 import Database from 'better-sqlite3';
@@ -38,7 +38,8 @@ function feedWithRoll() {
     engineVersion: scene.engineVersion,
     itemCount: scene.items.length,
     png,
-    pngWidth: parsed.canvas.width
+    pngWidth: parsed.canvas.width,
+    scene
   });
   return { path, store, roll, feed: createRollFeed(store) };
 }
@@ -73,6 +74,90 @@ describe('roll feed service', () => {
       if (bad.kind !== 'json') return;
       assert.equal(bad.status, 400);
       assert.match((bad.body as { message: string }).message, /64 to 4096/);
+    } finally {
+      store.close();
+    }
+  });
+
+  it('resolves recipe.base.rollId in create bodies and rejects unusable bases', () => {
+    const { store, roll, feed } = feedWithRoll();
+    try {
+      const sourceScene = store.getRollScene(roll.id);
+      assert.ok(sourceScene);
+      const seed = 'rollid-target';
+      const inline = parseRecipe({
+        ...recipe,
+        base: { scene: sourceScene, lock: ['position'] }
+      });
+      const expected = renderPng(renderSvg(generate(inline, seed, ENGINE_VERSION)));
+
+      const created = feed.createJson({
+        recipe: { ...recipe, base: { rollId: roll.id, lock: ['position'] } },
+        seed,
+        engineVersion: ENGINE_VERSION
+      });
+      assert.equal(created.kind, 'json');
+      if (created.kind !== 'json') return;
+      assert.equal(created.status, 201);
+      const createdId = (created.body as { roll: { id: string } }).roll.id;
+      assert.deepEqual(store.getRollPng(createdId).png, expected);
+
+      const both = feed.createJson({
+        recipe: {
+          ...recipe,
+          base: { scene: sourceScene, rollId: roll.id, lock: ['position'] }
+        },
+        seed,
+        engineVersion: ENGINE_VERSION
+      });
+      assert.equal(both.kind, 'json');
+      if (both.kind === 'json') {
+        assert.equal(both.status, 400);
+        assert.match((both.body as { message: string }).message, /exactly one of .*scene.*rollId/);
+      }
+
+      const missing = feed.createJson({
+        recipe: { ...recipe, base: { rollId: 'missing-roll', lock: ['position'] } },
+        seed,
+        engineVersion: ENGINE_VERSION
+      });
+      assert.equal(missing.kind, 'json');
+      if (missing.kind === 'json') {
+        assert.equal(missing.status, 404);
+        assert.match((missing.body as { message: string }).message, /no roll with id "missing-roll"/);
+      }
+
+      const oldPin = feed.createJson({
+        recipe: { ...recipe, base: { rollId: roll.id, lock: ['position'] } },
+        seed,
+        engineVersion: '2.1.0'
+      });
+      assert.equal(oldPin.kind, 'json');
+      if (oldPin.kind === 'json') {
+        assert.equal(oldPin.status, 400);
+        assert.match((oldPin.body as { message: string }).message, /engine 2\.1\.0 does not support base/);
+      }
+
+      const revision = store.getRevision('feed-export');
+      const bare = store.addRoll({
+        revisionId: revision.revisionId,
+        seed: 'no-scene',
+        engineVersion: ENGINE_VERSION,
+        itemCount: sourceScene.items.length,
+        png: expected,
+        pngWidth: recipe.canvas.width
+      });
+      const noScene = feed.createJson({
+        recipe: { ...recipe, base: { rollId: bare.id, lock: ['position'] } },
+        seed,
+        engineVersion: ENGINE_VERSION
+      });
+      assert.equal(noScene.kind, 'json');
+      if (noScene.kind === 'json') {
+        assert.equal(noScene.status, 400);
+        assert.match((noScene.body as { message: string }).message, /has no stored scene/);
+        assert.match((noScene.body as { message: string }).message, /2\.2\.0/);
+      }
     } finally {
       store.close();
     }
