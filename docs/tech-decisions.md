@@ -67,6 +67,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-30 | PNG decode (pixel basis) | `pngjs` 7 (pure JS) for embedded recipe data URIs | 92% | Hosted `assets` / sharp, or jpeg/webp |
 | T-31 | Theme | `theme` cookie (`light`/`dark`/`system`), SSR class on `<html>`, blocking head script for system; shadcn/Radix, no `next-themes` | 90% | A second signed-in surface needs a different default, or the cookie must be partitioned |
 | T-34 | Lab preview | Client `generate` + `renderSvg`. Browser bundle stubs PNG decode; pixel stays a server save | 88% | Lab edits pixel fill or stroke |
+| T-36 | Agent-build loop | Label `agent-build` → Actions → OpenCode CLI `@opencode/cli@2.3.2` + DeepSeek `deepseek-flash` Ralph loop → verify+build → PR to `dev` with `automerge`; caps 8 / $2 / 2× same check | 88% | Stage 2 scoreboard (PAT-142) or OpenCode major |
 
 ---
 
@@ -299,6 +300,12 @@ PAT-71. `/lab` edits a recipe in the right panel and previews it in the page wit
 
 **Why:** the ticket asks for a live browser preview, and rewriting frozen engines to drop the PNG import would change files that must stay frozen. **Alternatives:** preview via a server PNG (extra round trip, and the ticket says client `generate`); a browser inflate of the real decoder (pixel is out of scope for Lab v1, and a second decoder can drift). **Revisit when:** Lab edits pixel fill or stroke.
 
+### T-36 Labeled agent-build Ralph loop (88%) (PAT-141)
+
+Event-only GitHub Actions workflow (`.github/workflows/agent-build.yml`): label `agent-build` on an issue or same-repo PR (or `workflow_dispatch` with an issue number) runs OpenCode CLI `@opencode/cli@2.3.2` with `opencode run --standalone --auto --archived --format json` against DeepSeek `deepseek/deepseek-flash` (`opencode.json`, key from `DEEPSEEK_API_KEY` only). [`scripts/agent-loop.mjs`](../scripts/agent-loop.mjs) is the Ralph harness: prompt = ticket + `AGENTS.md`, eval = `npm run verify` + `npm run build`, caps = 8 iterations / $2 estimated (peak Flash rate card, or OpenCode `step_finish.cost`) / stop after two consecutive failures on the same check with an issue comment. Success pushes `agent/<ticket>` and opens a PR to `dev` with `automerge`. Per-run JSON summary is a workflow artifact and job summary. Collaborator write+ required; fork heads refused. Docs: [`agent-build.md`](agent-build.md).
+
+**Why:** cheapest buildable stage toward a repo-orchestrated loop (PAT-140) without burning Cursor/Grok weekly quota; reuses existing CI gates and automerge. **Alternatives:** Cursor cloud agents per ticket (cost/pool); a cron sweeper (rejected — event trigger only). **Revisit when:** stage 2 scoreboard (PAT-142) needs richer telemetry, or OpenCode major changes CLI flags.
+
 ---
 
 ## Watchlist
@@ -348,3 +355,4 @@ PAT-71. `/lab` edits a recipe in the right panel and previews it in the page wit
 | 2026-11-14 | agent | T-33 (PAT-131): dev automerge reads REST check runs and fails when they stay unreadable, and wakes when the last required check completes. |
 | 2026-11-14 | agent | T-34 (PAT-71): Lab previews with client `generate` + `renderSvg`. The browser bundle stubs PNG decode so frozen engines can load; pixel preview stays on the server. |
 | 2026-11-22 | agent | T-35 (PAT-134): engine 2.2.0 trait lock from `recipe.base`; `rolls.scene_json` via `0005_roll-scene-json`; skip stream rule; hosted `base.rollId` deferred (PAT-139). |
+| 2026-11-22 | agent | T-36 (PAT-141): labeled `agent-build` workflow; OpenCode + DeepSeek Flash capped Ralph loop; per-run JSON summary artifact. |
