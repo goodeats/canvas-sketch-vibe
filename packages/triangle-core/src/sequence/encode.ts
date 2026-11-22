@@ -1,0 +1,364 @@
+/// <reference path="../types/gifenc.d.ts" />
+import { spawnSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import gifenc from 'gifenc';
+import { PNG } from 'pngjs';
+import type { SequenceFrameRecord, SequenceManifest } from './run-sequence.js';
+
+const { GIFEncoder, quantize, applyPalette } = gifenc;
+
+export const FFMPEG_ENCODE_MISSING_MESSAGE =
+  'triangle encode: ffmpeg is not on PATH. GIF encoding works without ffmpeg. Install ffmpeg to write MP4.';
+
+const QUANTIZE_FORMAT = 'rgb565' as const;
+const MAX_GIF_COLORS = 256;
+
+export interface EncodeSequenceInput {
+  sequenceDir: string;
+  /** Write GIF when true. At least one of gif/mp4 must be true. */
+  gif?: boolean;
+  /** Write MP4 when true. Requires ffmpeg on PATH. */
+  mp4?: boolean;
+  /** Output directory (default: the sequence directory). */
+  outDir?: string;
+  /** Override manifest fps for encoder timing only. Never rewrites sequence.json. */
+  fps?: number;
+  /** Floyd–Steinberg dither when mapping pixels onto the GIF palette. Off by default. */
+  dither?: boolean;
+}
+
+export interface EncodeSequenceResult {
+  gif?: string;
+  mp4?: string;
+  fps: number;
+  frameCount: number;
+  format: Array<'gif' | 'mp4'>;
+}
+
+export interface EncodeGifInput {
+  framePaths: string[];
+  fps: number;
+  outPath: string;
+  dither?: boolean;
+}
+
+/**
+ * Encode a `triangle sequence` output directory into GIF and/or MP4.
+ * Reads `sequence.json` + listed PNG frames. Does not re-render or touch the database.
+ */
+export function encodeSequence(input: EncodeSequenceInput): EncodeSequenceResult {
+  const wantGif = Boolean(input.gif);
+  const wantMp4 = Boolean(input.mp4);
+  if (!wantGif && !wantMp4) {
+    throw new Error('triangle encode: pass --gif and/or --mp4');
+  }
+
+  const sequenceDir = resolve(input.sequenceDir);
+  if (!existsSync(sequenceDir) || !statSync(sequenceDir).isDirectory()) {
+    throw new Error(`triangle encode: ${sequenceDir} is not a sequence directory`);
+  }
+
+  const manifest = readManifest(join(sequenceDir, 'sequence.json'));
+  const framePaths = resolveFramePaths(sequenceDir, manifest);
+  const fps = resolveFps(input.fps, manifest.fps);
+  const outDir = resolve(input.outDir ?? sequenceDir);
+  mkdirSync(outDir, { recursive: true });
+
+  const format: Array<'gif' | 'mp4'> = [];
+  const result: EncodeSequenceResult = { fps, frameCount: framePaths.length, format };
+
+  if (wantGif) {
+    const gifPath = join(outDir, 'sequence.gif');
+    encodeGif({
+      framePaths,
+      fps,
+      outPath: gifPath,
+      dither: Boolean(input.dither)
+    });
+    result.gif = gifPath;
+    format.push('gif');
+  }
+
+  if (wantMp4) {
+    const mp4Path = join(outDir, 'sequence.mp4');
+    encodeMp4({ framePaths, fps, outPath: mp4Path });
+    result.mp4 = mp4Path;
+    format.push('mp4');
+  }
+
+  return result;
+}
+
+/** Encode PNG frames to an animated GIF, one frame at a time (no full-RGBA batch). */
+export function encodeGif(input: EncodeGifInput): void {
+  if (input.framePaths.length === 0) {
+    throw new Error('triangle encode: sequence has no frames');
+  }
+  if (!Number.isFinite(input.fps) || input.fps <= 0) {
+    throw new Error('triangle encode: --fps must be a positive number');
+  }
+
+  const delayMs = Math.round(1000 / input.fps);
+  const outPath = resolve(input.outPath);
+  mkdirSync(dirname(outPath), { recursive: true });
+  const tempPath = `${outPath}.partial`;
+  rmSync(tempPath, { force: true });
+  rmSync(outPath, { force: true });
+
+  try {
+    const gif = GIFEncoder();
+    let width = 0;
+    let height = 0;
+
+    for (const [index, framePath] of input.framePaths.entries()) {
+      const png = PNG.sync.read(readFileSync(framePath));
+      if (index === 0) {
+        width = png.width;
+        height = png.height;
+      } else if (png.width !== width || png.height !== height) {
+        throw new Error(
+          `triangle encode: frame ${index} is ${png.width}x${png.height}, expected ${width}x${height}`
+        );
+      }
+
+      const rgba = new Uint8Array(png.data.buffer, png.data.byteOffset, png.data.byteLength);
+      const palette = quantize(rgba, MAX_GIF_COLORS, { format: QUANTIZE_FORMAT });
+      const indexBitmap = input.dither
+        ? applyPaletteDithered(rgba, palette, width, height)
+        : applyPalette(rgba, palette, QUANTIZE_FORMAT);
+
+      gif.writeFrame(indexBitmap, width, height, {
+        palette,
+        delay: delayMs,
+        // First frame carries the Netscape loop extension: 0 = forever.
+        repeat: 0
+      });
+    }
+
+    gif.finish();
+    writeFileSync(tempPath, gif.bytes());
+    renameSync(tempPath, outPath);
+  } catch (error) {
+    rmSync(tempPath, { force: true });
+    rmSync(outPath, { force: true });
+    throw error;
+  }
+}
+
+function encodeMp4(input: { framePaths: string[]; fps: number; outPath: string }): void {
+  assertFfmpegOnPath();
+  if (input.framePaths.length === 0) {
+    throw new Error('triangle encode: sequence has no frames');
+  }
+  if (!Number.isFinite(input.fps) || input.fps <= 0) {
+    throw new Error('triangle encode: --fps must be a positive number');
+  }
+
+  const outPath = resolve(input.outPath);
+  mkdirSync(dirname(outPath), { recursive: true });
+  const tempPath = `${outPath}.partial`;
+  rmSync(tempPath, { force: true });
+  rmSync(outPath, { force: true });
+
+  // Stage contiguous frame-%04d.png links so ffmpeg can use the same pattern as the ticket.
+  const staging = mkdtempSync(join(tmpdir(), 'triangle-encode-'));
+  try {
+    for (const [index, framePath] of input.framePaths.entries()) {
+      symlinkSync(resolve(framePath), join(staging, `frame-${String(index).padStart(4, '0')}.png`));
+    }
+    const result = spawnSync(
+      'ffmpeg',
+      [
+        '-hide_banner',
+        '-loglevel',
+        'error',
+        '-y',
+        '-framerate',
+        String(input.fps),
+        '-i',
+        join(staging, 'frame-%04d.png'),
+        '-vf',
+        'pad=ceil(iw/2)*2:ceil(ih/2)*2',
+        '-pix_fmt',
+        'yuv420p',
+        '-movflags',
+        '+faststart',
+        // tempPath ends in `.partial`; force the muxer so ffmpeg does not guess from the suffix.
+        '-f',
+        'mp4',
+        tempPath
+      ],
+      { encoding: 'utf8' }
+    );
+    if (result.error) {
+      if ((result.error as NodeJS.ErrnoException).code === 'ENOENT') {
+        throw new Error(FFMPEG_ENCODE_MISSING_MESSAGE);
+      }
+      throw new Error(`triangle encode: ffmpeg failed (${result.error.message})`);
+    }
+    if (result.status !== 0) {
+      const detail = result.stderr.trim() || `exit ${result.status}`;
+      throw new Error(`triangle encode: ffmpeg could not write MP4 (${detail})`);
+    }
+    renameSync(tempPath, outPath);
+  } catch (error) {
+    rmSync(tempPath, { force: true });
+    rmSync(outPath, { force: true });
+    throw error;
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
+  }
+}
+
+function readManifest(path: string): SequenceManifest {
+  if (!existsSync(path)) {
+    throw new Error(`triangle encode: missing sequence.json in ${dirname(path)}`);
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(path, 'utf8'));
+  } catch (error) {
+    throw new Error(`triangle encode: could not parse sequence.json (${(error as Error).message})`);
+  }
+  if (!raw || typeof raw !== 'object') {
+    throw new Error('triangle encode: sequence.json must be an object');
+  }
+  const manifest = raw as Partial<SequenceManifest>;
+  if (!Number.isFinite(manifest.fps) || (manifest.fps as number) <= 0) {
+    throw new Error('triangle encode: sequence.json must include a positive fps');
+  }
+  if (!Number.isInteger(manifest.frameCount) || (manifest.frameCount as number) < 0) {
+    throw new Error('triangle encode: sequence.json must include frameCount');
+  }
+  if (!Array.isArray(manifest.frames)) {
+    throw new Error('triangle encode: sequence.json must include frames');
+  }
+  if (manifest.frames.length === 0 || manifest.frameCount === 0) {
+    throw new Error('triangle encode: sequence has no frames');
+  }
+  if (manifest.frames.length !== manifest.frameCount) {
+    throw new Error(
+      `triangle encode: frameCount ${manifest.frameCount} does not match frames.length ${manifest.frames.length}`
+    );
+  }
+  return manifest as SequenceManifest;
+}
+
+function resolveFramePaths(sequenceDir: string, manifest: SequenceManifest): string[] {
+  const paths: string[] = [];
+  for (const [index, frame] of manifest.frames.entries()) {
+    const record = frame as SequenceFrameRecord | undefined;
+    if (!record || typeof record.file !== 'string' || record.file.length === 0) {
+      throw new Error(`triangle encode: frames[${index}] is missing file`);
+    }
+    const framePath = join(sequenceDir, record.file);
+    if (!existsSync(framePath)) {
+      throw new Error(`triangle encode: missing frame ${record.file}`);
+    }
+    paths.push(framePath);
+  }
+  return paths;
+}
+
+function resolveFps(override: number | undefined, manifestFps: number): number {
+  if (override === undefined) return manifestFps;
+  if (!Number.isFinite(override) || override <= 0) {
+    throw new Error('triangle encode: --fps must be a positive number');
+  }
+  return override;
+}
+
+function assertFfmpegOnPath(): void {
+  const probe = spawnSync('ffmpeg', ['-version'], { encoding: 'utf8' });
+  if (probe.error && (probe.error as NodeJS.ErrnoException).code === 'ENOENT') {
+    throw new Error(FFMPEG_ENCODE_MISSING_MESSAGE);
+  }
+}
+
+/**
+ * Map RGBA onto a palette with Floyd–Steinberg dithering.
+ * Deterministic for the same pixels + palette; used only when `--dither` is set.
+ */
+function applyPaletteDithered(
+  rgba: Uint8Array,
+  palette: number[][],
+  width: number,
+  height: number
+): Uint8Array {
+  const work = Float64Array.from(rgba);
+  const index = new Uint8Array(width * height);
+
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const pixel = y * width + x;
+      const offset = pixel * 4;
+      const r = clampByte(work[offset]!);
+      const g = clampByte(work[offset + 1]!);
+      const b = clampByte(work[offset + 2]!);
+      const nearest = nearestPaletteIndex(palette, r, g, b);
+      index[pixel] = nearest;
+      const [pr, pg, pb] = palette[nearest]!;
+      const errR = r - (pr ?? 0);
+      const errG = g - (pg ?? 0);
+      const errB = b - (pb ?? 0);
+      distributeError(work, width, height, x + 1, y, errR, errG, errB, 7 / 16);
+      distributeError(work, width, height, x - 1, y + 1, errR, errG, errB, 3 / 16);
+      distributeError(work, width, height, x, y + 1, errR, errG, errB, 5 / 16);
+      distributeError(work, width, height, x + 1, y + 1, errR, errG, errB, 1 / 16);
+    }
+  }
+  return index;
+}
+
+function nearestPaletteIndex(palette: number[][], r: number, g: number, b: number): number {
+  let best = 0;
+  let bestDist = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < palette.length; i += 1) {
+    const color = palette[i]!;
+    const dr = r - (color[0] ?? 0);
+    const dg = g - (color[1] ?? 0);
+    const db = b - (color[2] ?? 0);
+    const dist = dr * dr + dg * dg + db * db;
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = i;
+    }
+  }
+  return best;
+}
+
+function distributeError(
+  work: Float64Array,
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+  errR: number,
+  errG: number,
+  errB: number,
+  weight: number
+): void {
+  if (x < 0 || y < 0 || x >= width || y >= height) return;
+  const offset = (y * width + x) * 4;
+  work[offset]! += errR * weight;
+  work[offset + 1]! += errG * weight;
+  work[offset + 2]! += errB * weight;
+}
+
+function clampByte(value: number): number {
+  if (value <= 0) return 0;
+  if (value >= 255) return 255;
+  return value;
+}

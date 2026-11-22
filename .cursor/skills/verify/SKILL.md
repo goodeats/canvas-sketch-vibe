@@ -86,6 +86,7 @@ Record new checks in the table below.
 | `match-stroke` copies a `range` stroke onto every triangle (engine 2.0.0); 1.7.0 leaves those interiors empty; discrete strokes still honor `colors`; existing goldens byte-identical | `match-stroke-fill.test.ts`; `fixtures.test.ts` goldens; CLI/MCP `match-stroke-range` |
 | Pixel-conditional placement (`designs.placement` skip/retry, shared `PixelCondition`) on engine 2.1.0; absent placement and 1.0.0–2.0.0 scenes stay byte-identical; older pins reject the field | `placement.test.ts`; `fixtures.test.ts` goldens; CLI/MCP `placement-skip-quadrant` |
 | Frame sequence (`triangle sequence`): PNG directory or optional ffmpeg video/GIF, one seed, exact `--engine` pin, no DB writes, retry refused, image downscale | `sequence.test.ts` |
+| Sequence encode (`triangle encode`): GIF (pure JS, deterministic golden hash, optional dither) and/or MP4 (optional ffmpeg, even-dimension pad, no partial file on miss); no DB writes; no re-render | `encode.test.ts` |
 | PNG decode resource bounds (single valid IHDR before inflate, no interlaced, bounded inflate); parseRecipe/validate path | `png-data-uri.test.ts` |
 | Frozen RNG/SVG per engine; schema v1 omitted defaults | `engine-freeze.test.ts`; `check:structure` (v*/rng-v*/svg-v* must not import live random/render; each engine has matching rng/svg files) |
 | Pre-pinning backfill uses roll/JSON evidence; unresolved is not guessed | `store.e2e.test.ts` + `fixtures/migrations/pre-pinning/` |
