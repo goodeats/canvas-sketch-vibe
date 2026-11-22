@@ -9,6 +9,7 @@ import {
   STAGING_ORIGIN,
   sanitizeLoggedOrigin
 } from './origins.js';
+import { authPageHeaders } from './pages.js';
 
 describe('canonicalAppOrigin', () => {
   it('uses APP_ORIGIN and never invents an origin from a Host header', () => {
@@ -98,6 +99,25 @@ describe('checkMutatingOrigin', () => {
     }
   });
 
+  it('allows Origin: null when Sec-Fetch-Site is same-origin', () => {
+    assert.equal(checkMutatingOrigin({ origin: 'null', secFetchSite: 'same-origin' }, prod).ok, true);
+    assert.equal(checkMutatingOrigin({ secFetchSite: 'same-origin' }, prod).ok, true);
+  });
+
+  it('rejects Origin: null without Sec-Fetch-Site, and with cross-site or same-site', () => {
+    const noFetchSite = checkMutatingOrigin({ origin: 'null' }, prod);
+    assert.equal(noFetchSite.ok, false);
+    if (!noFetchSite.ok) assert.equal(noFetchSite.reason, 'origin_invalid');
+
+    const cross = checkMutatingOrigin({ origin: 'null', secFetchSite: 'cross-site' }, prod);
+    assert.equal(cross.ok, false);
+    if (!cross.ok) assert.equal(cross.reason, 'cross_site');
+
+    const sameSite = checkMutatingOrigin({ origin: 'null', secFetchSite: 'same-site' }, prod);
+    assert.equal(sameSite.ok, false);
+    if (!sameSite.ok) assert.equal(sameSite.reason, 'origin_invalid');
+  });
+
   it('falls back to Referer when Origin is missing, and does not fall back when Origin is invalid', () => {
     assert.equal(checkMutatingOrigin({ referer: `${PRODUCTION_ORIGIN}/login?next=/` }, prod).ok, true);
     const evil = checkMutatingOrigin({ referer: 'https://evil.example/login' }, prod);
@@ -117,5 +137,11 @@ describe('checkMutatingOrigin', () => {
     assert.equal(missingProd.ok, false);
     if (!missingProd.ok) assert.equal(missingProd.reason, 'origin_missing');
     assert.equal(checkMutatingOrigin({}, local).ok, true);
+  });
+});
+
+describe('authPageHeaders', () => {
+  it('uses Referrer-Policy: same-origin so same-origin form POSTs keep a Referer', () => {
+    assert.equal(authPageHeaders['Referrer-Policy'], 'same-origin');
   });
 });

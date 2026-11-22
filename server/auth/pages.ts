@@ -12,7 +12,8 @@ export const authPageHeaders = {
   'Content-Security-Policy':
     "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self' https://github.com; frame-ancestors 'none'; base-uri 'none'",
   'X-Frame-Options': 'DENY',
-  'Referrer-Policy': 'no-referrer'
+  // same-origin: form POST to /auth/github keeps a Referer; cross-origin nav to GitHub sends none.
+  'Referrer-Policy': 'same-origin'
 };
 
 const lightTokens = `
