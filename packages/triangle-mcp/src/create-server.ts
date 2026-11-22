@@ -14,18 +14,28 @@ import {
 } from '@canvas-sketch-vibe/triangle-core';
 import { renderPng } from '@canvas-sketch-vibe/triangle-core/png';
 import { listPresets } from '@canvas-sketch-vibe/triangle-core/presets';
+import {
+  assertSequenceFps,
+  DEFAULT_SEQUENCE_FPS,
+  encodeGifBytes,
+  HOSTED_SEQUENCE_FRAME_CAP,
+  HOSTED_SEQUENCE_FRAME_MAX_BYTES,
+  HOSTED_SEQUENCE_TOTAL_MAX_BYTES,
+  runSequenceFromFrames
+} from '@canvas-sketch-vibe/triangle-core/sequence';
 import { openStore, type RecipeStore } from '@canvas-sketch-vibe/triangle-core/store';
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+import { resolveSequenceFrames, SequenceFrameError } from './resolve-sequence-frames.js';
 import { untitledRecipeName } from './untitled-recipe-name.js';
 
 export const SERVER_NAME = 'triangle';
 
-type ImageBlock = { type: 'image'; data: string; mimeType: 'image/png' };
-const image = (png: Buffer): ImageBlock => ({
+type ImageBlock = { type: 'image'; data: string; mimeType: 'image/png' | 'image/gif' };
+const image = (bytes: Buffer, mimeType: ImageBlock['mimeType'] = 'image/png'): ImageBlock => ({
   type: 'image',
-  data: png.toString('base64'),
-  mimeType: 'image/png'
+  data: bytes.toString('base64'),
+  mimeType
 });
 
 function result<T extends object>(structured: T, images: ImageBlock[] = []) {
@@ -38,7 +48,14 @@ function result<T extends object>(structured: T, images: ImageBlock[] = []) {
 function withRecipeErrors<A, R>(handler: (args: A) => R): (args: A) => R {
   return (args) => {
     try {
-      return handler(args);
+      const out = handler(args);
+      if (out instanceof Promise) {
+        return out.catch((error: unknown) => {
+          if (error instanceof RecipeError) throw new Error(`invalid recipe:\n${error.message}`);
+          throw error;
+        }) as R;
+      }
+      return out;
     } catch (error) {
       if (error instanceof RecipeError) throw new Error(`invalid recipe:\n${error.message}`);
       throw error;
@@ -228,6 +245,116 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
         rolls.push({ seed, items: scene.items.length, engineVersion: scene.engineVersion, ...saved });
       }
       return result({ rolls }, images);
+    })
+  );
+
+  const sequenceFrame = z
+    .string()
+    .min(1)
+    .describe(
+      'One source frame: raw base64 PNG/JPEG, a data:image/png|jpeg;base64,… URI, or an https URL fetched server-side (SSRF-safe; size and timeout limited)'
+    );
+
+  server.registerTool(
+    'sequence',
+    {
+      title: 'Render a same-seed frame sequence',
+      description: [
+        'Rotoscope source frames through one recipe layer at one seed and one exact engine pin (required; no fallback to the latest engine).',
+        `Mirrors CLI \`triangle sequence\`. Frames are ephemeral PNGs (or one GIF when encode=gif) plus a sequence.json-shaped manifest; they are not saved as rolls.`,
+        `Pass "frames" as an array of base64 PNG/JPEG, data URIs, or https URLs (max ${HOSTED_SEQUENCE_FRAME_CAP}; per-frame max ${HOSTED_SEQUENCE_FRAME_MAX_BYTES} bytes decoded; total max ${HOSTED_SEQUENCE_TOTAL_MAX_BYTES} bytes).`,
+        'Refuse recipes that use placement.action "retry" (same message as the CLI). MP4 is not available on the hosted tool.'
+      ].join(' '),
+      inputSchema: z.object({
+        recipe: recipeInput.optional(),
+        name: storedName.optional(),
+        seed: z.string().min(1).describe('Seed locked across every frame'),
+        engineVersion: z
+          .string()
+          .min(1)
+          .describe('Exact retained engine SemVer. Required; no fallback to the latest engine'),
+        frames: z
+          .array(sequenceFrame)
+          .min(1)
+          .max(HOSTED_SEQUENCE_FRAME_CAP)
+          .describe(`Source frames in order (1–${HOSTED_SEQUENCE_FRAME_CAP})`),
+        layer: z.number().int().min(0).default(0).describe('Layer whose designs.image receives each frame'),
+        fps: z
+          .number()
+          .min(1)
+          .max(30)
+          .default(DEFAULT_SEQUENCE_FPS)
+          .describe('Frames per second stored in the manifest (1–30)'),
+        encode: z
+          .enum(['none', 'gif'])
+          .default('none')
+          .describe('none returns each frame PNG; gif returns one animated GIF (gifenc) instead')
+      }),
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true
+      },
+      outputSchema: z.object({
+        manifest: z.object({
+          seed: z.string(),
+          engineVersion: z.string(),
+          fps: z.number(),
+          layer: z.number(),
+          input: z.literal('inline'),
+          frameCount: z.number(),
+          sourceFrameCount: z.number(),
+          truncated: z.boolean(),
+          sourceFrameHashAlgorithm: z.literal('sha256'),
+          frames: z.array(
+            z.object({
+              index: z.number(),
+              seed: z.string(),
+              engineVersion: z.string(),
+              fps: z.number(),
+              sourceFrameHash: z.string(),
+              file: z.string()
+            })
+          )
+        }),
+        encode: z.enum(['none', 'gif'])
+      })
+    },
+    withRecipeErrors(async (args) => {
+      try {
+        assertReleasedEngine(args.engineVersion);
+        assertSequenceFps(args.fps, { min: 1, max: 30 });
+        if ((args.recipe === undefined) === (args.name === undefined)) {
+          throw new Error('pass exactly one of "recipe" (inline JSON) or "name" (a stored recipe)');
+        }
+        const recipe =
+          args.name !== undefined ? db().getRevision(args.name).recipe : parseRecipe(args.recipe);
+        const sources = await resolveSequenceFrames(args.frames);
+        const rendered = runSequenceFromFrames({
+          frames: sources,
+          recipe,
+          seed: args.seed,
+          engineVersion: args.engineVersion,
+          layer: args.layer,
+          fps: args.fps,
+          input: 'inline',
+          sourceFrameCount: sources.length,
+          truncated: false
+        });
+        const structured = { manifest: rendered.manifest, encode: args.encode };
+        if (args.encode === 'gif') {
+          const gif = encodeGifBytes({ frames: rendered.framePngs, fps: args.fps });
+          return result(structured, [image(gif, 'image/gif')]);
+        }
+        return result(
+          structured,
+          rendered.framePngs.map((png) => image(png))
+        );
+      } catch (error) {
+        if (error instanceof SequenceFrameError) throw new Error(error.message);
+        throw error;
+      }
     })
   );
 

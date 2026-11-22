@@ -1,0 +1,30 @@
+/** Node-only sequence / encode APIs (PNG render, ffmpeg, gifenc). Not for the browser bundle. */
+export {
+  type EncodeGifBytesInput,
+  type EncodeGifInput,
+  type EncodeSequenceInput,
+  type EncodeSequenceResult,
+  encodeGif,
+  encodeGifBytes,
+  encodeSequence,
+  FFMPEG_ENCODE_MISSING_MESSAGE
+} from './encode.js';
+export { fitPngBytes, pngBytesToDataUri } from './fit-png.js';
+export { FFMPEG_MISSING_MESSAGE, type FrameList, listFrames } from './frame-source.js';
+export {
+  assertSequenceFps,
+  assertSequenceRecipe,
+  DEFAULT_SEQUENCE_FPS,
+  HOSTED_SEQUENCE_FRAME_CAP,
+  HOSTED_SEQUENCE_FRAME_MAX_BYTES,
+  HOSTED_SEQUENCE_TOTAL_MAX_BYTES,
+  type RunSequenceFromFramesInput,
+  type RunSequenceInput,
+  type RunSequenceResult,
+  runSequence,
+  runSequenceFromFrames,
+  SEQUENCE_FRAME_CAP,
+  type SequenceFrameRecord,
+  type SequenceManifest,
+  type SequenceSourceFrame
+} from './run-sequence.js';

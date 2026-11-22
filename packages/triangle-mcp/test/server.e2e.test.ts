@@ -13,6 +13,7 @@ import { renderPng } from '@canvas-sketch-vibe/triangle-core/png';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import Database from 'better-sqlite3';
+import { PNG } from 'pngjs';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const packageRoot = join(import.meta.dirname, '..');
@@ -101,6 +102,7 @@ describe('triangle MCP server over stdio', () => {
       'list_presets',
       'validate_recipe',
       'roll',
+      'sequence',
       'save_recipe',
       'list_recipes',
       'get_recipe',
@@ -119,6 +121,15 @@ describe('triangle MCP server over stdio', () => {
       expect.arrayContaining(['schemaVersion', 'canvas', 'layers'])
     );
     expect(roll?.annotations?.readOnlyHint).toBe(false);
+    const sequence = tools.find((tool) => tool.name === 'sequence');
+    expect(sequence?.annotations?.readOnlyHint).toBe(true);
+    expect(sequence?.annotations?.idempotentHint).toBe(true);
+    expect(sequence?.annotations?.openWorldHint).toBe(true);
+    const sequenceProps = sequence?.inputSchema.properties as
+      | Record<string, { default?: unknown }>
+      | undefined;
+    expect(sequenceProps?.fps?.default).toBe(12);
+    expect(sequenceProps?.encode?.default).toBe('none');
     const upgradeRecipe = tools.find((tool) => tool.name === 'upgrade_recipe');
     expect(upgradeRecipe?.annotations?.idempotentHint).toBe(false);
     expect(upgradeRecipe?.annotations?.destructiveHint).toBe(false);
@@ -769,5 +780,99 @@ describe('triangle MCP server over stdio', () => {
 
     const missing = await call('get_recipe', { name: 'nope' });
     expect(missing.content[0]?.text).toContain('no stored recipe');
+  });
+
+  it('renders an ephemeral same-seed sequence through the MCP handler', async () => {
+    const { call } = await connect('modern');
+    const solid = (rgba: readonly [number, number, number, number]) => {
+      const png = new PNG({ width: 4, height: 4 });
+      for (let index = 0; index < 16; index += 1) {
+        const offset = index * 4;
+        png.data[offset] = rgba[0];
+        png.data[offset + 1] = rgba[1];
+        png.data[offset + 2] = rgba[2];
+        png.data[offset + 3] = rgba[3];
+      }
+      return PNG.sync.write(png, { deflateLevel: 9 }).toString('base64');
+    };
+    const recipe = {
+      schemaVersion: 1,
+      name: 'mcp-sequence-e2e',
+      canvas: { width: 32, height: 32, background: '#101010' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'random', count: 3 },
+            size: { min: 25, max: 25, format: 'percent', basis: 'canvas-width' },
+            palette: ['#000000'],
+            fill: { basis: 'pixel' },
+            stroke: { basis: 'none' },
+            rotate: { basis: 'defined', value: 0 },
+            image: {
+              source: { type: 'data-uri', uri: `data:image/png;base64,${solid([0, 0, 0, 255])}` },
+              fit: 'fill'
+            }
+          }
+        }
+      ]
+    };
+    const frames = [solid([255, 0, 0, 255]), solid([0, 255, 0, 255])];
+    const result = await call('sequence', {
+      recipe,
+      seed: 'mcp-sequence-e2e',
+      engineVersion: ENGINE_VERSION,
+      frames,
+      fps: 12,
+      encode: 'none'
+    });
+    expect(result.isError).toBeFalsy();
+    const images = result.content.filter((block) => block.type === 'image');
+    expect(images).toHaveLength(2);
+    expect(images.every((block) => block.mimeType === 'image/png')).toBe(true);
+    const body = structured<{
+      encode: string;
+      manifest: {
+        seed: string;
+        engineVersion: string;
+        input: string;
+        frameCount: number;
+        frames: { sourceFrameHash: string }[];
+      };
+    }>(result);
+    expect(body.encode).toBe('none');
+    expect(body.manifest.seed).toBe('mcp-sequence-e2e');
+    expect(body.manifest.engineVersion).toBe(ENGINE_VERSION);
+    expect(body.manifest.input).toBe('inline');
+    expect(body.manifest.frameCount).toBe(2);
+    expect(body.manifest.frames).toHaveLength(2);
+
+    const gif = await call('sequence', {
+      recipe,
+      seed: 'mcp-sequence-e2e',
+      engineVersion: ENGINE_VERSION,
+      frames,
+      encode: 'gif'
+    });
+    expect(gif.isError).toBeFalsy();
+    const gifImages = gif.content.filter((block) => block.type === 'image');
+    expect(gifImages).toHaveLength(1);
+    expect(gifImages[0]?.mimeType).toBe('image/gif');
+
+    const retry = structuredClone(recipe) as RecipeJson;
+    const layer = retry.layers[0];
+    if (!layer) throw new Error('missing layer');
+    layer.designs.placement = {
+      when: { match: { type: 'color', color: '#ffffff', tolerance: 0.02 } },
+      action: 'retry',
+      maxAttempts: 2
+    };
+    const refused = await call('sequence', {
+      recipe: retry,
+      seed: 'x',
+      engineVersion: ENGINE_VERSION,
+      frames: [frames[0]]
+    });
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0]?.text).toContain('placement action "retry"');
   });
 });

@@ -12,6 +12,12 @@ import { listFrames } from './frame-source.js';
 
 export const SEQUENCE_FRAME_CAP = 240;
 export const DEFAULT_SEQUENCE_FPS = 12;
+/** Hosted MCP `sequence` tool hard cap (CLI stays at SEQUENCE_FRAME_CAP). */
+export const HOSTED_SEQUENCE_FRAME_CAP = 48;
+/** Max decoded bytes per source frame for the hosted MCP `sequence` tool. */
+export const HOSTED_SEQUENCE_FRAME_MAX_BYTES = 2 * 1024 * 1024;
+/** Max sum of decoded source-frame bytes for one hosted MCP `sequence` call. */
+export const HOSTED_SEQUENCE_TOTAL_MAX_BYTES = 32 * 1024 * 1024;
 
 export interface SequenceFrameRecord {
   index: number;
@@ -28,7 +34,7 @@ export interface SequenceManifest {
   engineVersion: string;
   fps: number;
   layer: number;
-  input: 'png-directory' | 'video';
+  input: 'png-directory' | 'video' | 'inline';
   frameCount: number;
   sourceFrameCount: number;
   truncated: boolean;
@@ -40,6 +46,8 @@ export interface RunSequenceResult {
   manifest: SequenceManifest;
   manifestPath: string;
   framePaths: string[];
+  /** Rendered PNG bytes in frame order (same as framePaths). */
+  framePngs: Buffer[];
   scenes: Scene[];
 }
 
@@ -53,6 +61,32 @@ export interface RunSequenceInput {
   fps: number;
   maxFrames: number;
   outDir: string;
+}
+
+export interface SequenceSourceFrame {
+  /** PNG bytes passed to fitPngBytes (JPEG inputs must be converted first). */
+  bytes: Buffer;
+  label?: string;
+  /**
+   * When set, used as `sourceFrameHash` instead of hashing `bytes`.
+   * Use this when `bytes` were normalized (e.g. JPEG→PNG) so the hash still
+   * covers the original source payload before downscale.
+   */
+  sourceFrameHash?: string;
+}
+
+export interface RunSequenceFromFramesInput {
+  frames: SequenceSourceFrame[];
+  recipe: Recipe;
+  seed: string;
+  engineVersion: string;
+  layer: number;
+  fps: number;
+  input: SequenceManifest['input'];
+  sourceFrameCount: number;
+  truncated: boolean;
+  /** When set, writes `frame-NNNN.png` + `sequence.json` under this directory. */
+  outDir?: string;
 }
 
 export function assertSequenceRecipe(recipe: Recipe, layer: number): void {
@@ -69,73 +103,126 @@ export function assertSequenceRecipe(recipe: Recipe, layer: number): void {
   }
 }
 
+export function assertSequenceFps(fps: number, options: { min?: number; max?: number } = {}): void {
+  const min = options.min ?? Number.EPSILON;
+  const max = options.max;
+  if (!Number.isFinite(fps) || fps < min || (max !== undefined && fps > max)) {
+    if (max !== undefined) {
+      throw new Error(`triangle sequence: --fps must be a number from ${min} to ${max}`);
+    }
+    throw new Error('triangle sequence: --fps must be a positive number');
+  }
+}
+
+/**
+ * Render a same-seed frame sequence from in-memory PNG source frames.
+ * Hashes each source buffer before fitting. Optionally writes CLI-compatible files.
+ */
+export function runSequenceFromFrames(input: RunSequenceFromFramesInput): RunSequenceResult {
+  assertSequenceFps(input.fps);
+  assertReleasedEngine(input.engineVersion);
+  assertSequenceRecipe(input.recipe, input.layer);
+  if (input.frames.length === 0) {
+    throw new Error('triangle sequence: no frames to render');
+  }
+
+  if (input.outDir !== undefined) {
+    mkdirSync(input.outDir, { recursive: true });
+  }
+
+  const frames: SequenceFrameRecord[] = [];
+  const scenes: Scene[] = [];
+  const framePaths: string[] = [];
+  const framePngs: Buffer[] = [];
+
+  for (const [index, source] of input.frames.entries()) {
+    const label = source.label ?? `frame ${index}`;
+    const sourceFrameHash = source.sourceFrameHash ?? createHash('sha256').update(source.bytes).digest('hex');
+    if (source.sourceFrameHash !== undefined && !/^[0-9a-f]{64}$/.test(source.sourceFrameHash)) {
+      throw new Error(`triangle sequence: ${label} sourceFrameHash must be lowercase sha256 hex`);
+    }
+    const uri = pngBytesToDataUri(fitPngBytes(source.bytes, label));
+    let recipe: Recipe;
+    try {
+      recipe = parseRecipe(recipeWithFrameImage(input.recipe, input.layer, uri));
+    } catch (error) {
+      if (error instanceof RecipeError) {
+        throw new Error(`triangle sequence: frame ${index} (${label}) ${error.message}`);
+      }
+      throw error;
+    }
+    const scene = generate(recipe, input.seed, input.engineVersion);
+    if (scene.engineVersion !== input.engineVersion) {
+      throw new Error(
+        `triangle sequence: frame ${index} rendered with engine ${scene.engineVersion}, not the pinned ${input.engineVersion}`
+      );
+    }
+    const file = `frame-${String(index).padStart(4, '0')}.png`;
+    const png = renderPng(renderSvg(scene));
+    framePngs.push(png);
+    if (input.outDir !== undefined) {
+      const framePath = join(input.outDir, file);
+      writeFileSync(framePath, png);
+      framePaths.push(framePath);
+    }
+    scenes.push(scene);
+    frames.push({
+      index,
+      seed: input.seed,
+      engineVersion: scene.engineVersion,
+      fps: input.fps,
+      sourceFrameHash,
+      file
+    });
+  }
+
+  const manifest: SequenceManifest = {
+    seed: input.seed,
+    engineVersion: input.engineVersion,
+    fps: input.fps,
+    layer: input.layer,
+    input: input.input,
+    frameCount: frames.length,
+    sourceFrameCount: input.sourceFrameCount,
+    truncated: input.truncated,
+    sourceFrameHashAlgorithm: 'sha256',
+    frames
+  };
+
+  let manifestPath = '';
+  if (input.outDir !== undefined) {
+    manifestPath = join(input.outDir, 'sequence.json');
+    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+  }
+
+  return { manifest, manifestPath, framePaths, framePngs, scenes };
+}
+
 export function runSequence(input: RunSequenceInput): RunSequenceResult {
   if (!Number.isInteger(input.maxFrames) || input.maxFrames < 1 || input.maxFrames > SEQUENCE_FRAME_CAP) {
     throw new Error(`triangle sequence: --max-frames must be an integer from 1 to ${SEQUENCE_FRAME_CAP}`);
   }
-  if (!Number.isFinite(input.fps) || input.fps <= 0) {
-    throw new Error('triangle sequence: --fps must be a positive number');
-  }
+  assertSequenceFps(input.fps);
   assertReleasedEngine(input.engineVersion);
   assertSequenceRecipe(input.recipe, input.layer);
 
   const listed = listFrames(input.framesPath, { fps: input.fps, maxFrames: input.maxFrames });
   try {
-    mkdirSync(input.outDir, { recursive: true });
-    const frames: SequenceFrameRecord[] = [];
-    const scenes: Scene[] = [];
-    const framePaths: string[] = [];
-
-    for (const [index, sourcePath] of listed.paths.entries()) {
-      const sourceBytes = readFileSync(sourcePath);
-      const sourceFrameHash = createHash('sha256').update(sourceBytes).digest('hex');
-      const label = basename(sourcePath);
-      const uri = pngBytesToDataUri(fitPngBytes(sourceBytes, label));
-      let recipe: Recipe;
-      try {
-        recipe = parseRecipe(recipeWithFrameImage(input.recipe, input.layer, uri));
-      } catch (error) {
-        if (error instanceof RecipeError) {
-          throw new Error(`triangle sequence: frame ${index} (${label}) ${error.message}`);
-        }
-        throw error;
-      }
-      const scene = generate(recipe, input.seed, input.engineVersion);
-      if (scene.engineVersion !== input.engineVersion) {
-        throw new Error(
-          `triangle sequence: frame ${index} rendered with engine ${scene.engineVersion}, not the pinned ${input.engineVersion}`
-        );
-      }
-      const file = `frame-${String(index).padStart(4, '0')}.png`;
-      const framePath = join(input.outDir, file);
-      writeFileSync(framePath, renderPng(renderSvg(scene)));
-      framePaths.push(framePath);
-      scenes.push(scene);
-      frames.push({
-        index,
-        seed: input.seed,
-        engineVersion: scene.engineVersion,
-        fps: input.fps,
-        sourceFrameHash,
-        file
-      });
-    }
-
-    const manifest: SequenceManifest = {
+    return runSequenceFromFrames({
+      frames: listed.paths.map((sourcePath) => ({
+        bytes: readFileSync(sourcePath),
+        label: basename(sourcePath)
+      })),
+      recipe: input.recipe,
       seed: input.seed,
       engineVersion: input.engineVersion,
-      fps: input.fps,
       layer: input.layer,
+      fps: input.fps,
       input: listed.input,
-      frameCount: frames.length,
       sourceFrameCount: listed.sourceFrameCount,
       truncated: listed.truncated,
-      sourceFrameHashAlgorithm: 'sha256',
-      frames
-    };
-    const manifestPath = join(input.outDir, 'sequence.json');
-    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
-    return { manifest, manifestPath, framePaths, scenes };
+      outDir: input.outDir
+    });
   } finally {
     listed.cleanup();
   }

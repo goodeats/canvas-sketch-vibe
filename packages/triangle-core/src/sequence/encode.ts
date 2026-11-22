@@ -54,6 +54,13 @@ export interface EncodeGifInput {
   dither?: boolean;
 }
 
+export interface EncodeGifBytesInput {
+  /** PNG frame bytes in order. */
+  frames: Buffer[];
+  fps: number;
+  dither?: boolean;
+}
+
 /**
  * Encode a `triangle sequence` output directory into GIF and/or MP4.
  * Reads `sequence.json` + listed PNG frames. Does not re-render or touch the database.
@@ -101,9 +108,9 @@ export function encodeSequence(input: EncodeSequenceInput): EncodeSequenceResult
   return result;
 }
 
-/** Encode PNG frames to an animated GIF, one frame at a time (no full-RGBA batch). */
-export function encodeGif(input: EncodeGifInput): void {
-  if (input.framePaths.length === 0) {
+/** Encode PNG frame buffers to an animated GIF, one frame at a time (no full-RGBA batch). */
+export function encodeGifBytes(input: EncodeGifBytesInput): Buffer {
+  if (input.frames.length === 0) {
     throw new Error('triangle encode: sequence has no frames');
   }
   if (!Number.isFinite(input.fps) || input.fps <= 0) {
@@ -111,6 +118,41 @@ export function encodeGif(input: EncodeGifInput): void {
   }
 
   const delayMs = Math.round(1000 / input.fps);
+  const gif = GIFEncoder();
+  let width = 0;
+  let height = 0;
+
+  for (const [index, frameBytes] of input.frames.entries()) {
+    const png = PNG.sync.read(frameBytes);
+    if (index === 0) {
+      width = png.width;
+      height = png.height;
+    } else if (png.width !== width || png.height !== height) {
+      throw new Error(
+        `triangle encode: frame ${index} is ${png.width}x${png.height}, expected ${width}x${height}`
+      );
+    }
+
+    const rgba = new Uint8Array(png.data.buffer, png.data.byteOffset, png.data.byteLength);
+    const palette = quantize(rgba, MAX_GIF_COLORS, { format: QUANTIZE_FORMAT });
+    const indexBitmap = input.dither
+      ? applyPaletteDithered(rgba, palette, width, height)
+      : applyPalette(rgba, palette, QUANTIZE_FORMAT);
+
+    gif.writeFrame(indexBitmap, width, height, {
+      palette,
+      delay: delayMs,
+      // First frame carries the Netscape loop extension: 0 = forever.
+      repeat: 0
+    });
+  }
+
+  gif.finish();
+  return Buffer.from(gif.bytes());
+}
+
+/** Encode PNG frames to an animated GIF, one frame at a time (no full-RGBA batch). */
+export function encodeGif(input: EncodeGifInput): void {
   const outPath = resolve(input.outPath);
   mkdirSync(dirname(outPath), { recursive: true });
   const tempPath = `${outPath}.partial`;
@@ -118,37 +160,12 @@ export function encodeGif(input: EncodeGifInput): void {
   rmSync(outPath, { force: true });
 
   try {
-    const gif = GIFEncoder();
-    let width = 0;
-    let height = 0;
-
-    for (const [index, framePath] of input.framePaths.entries()) {
-      const png = PNG.sync.read(readFileSync(framePath));
-      if (index === 0) {
-        width = png.width;
-        height = png.height;
-      } else if (png.width !== width || png.height !== height) {
-        throw new Error(
-          `triangle encode: frame ${index} is ${png.width}x${png.height}, expected ${width}x${height}`
-        );
-      }
-
-      const rgba = new Uint8Array(png.data.buffer, png.data.byteOffset, png.data.byteLength);
-      const palette = quantize(rgba, MAX_GIF_COLORS, { format: QUANTIZE_FORMAT });
-      const indexBitmap = input.dither
-        ? applyPaletteDithered(rgba, palette, width, height)
-        : applyPalette(rgba, palette, QUANTIZE_FORMAT);
-
-      gif.writeFrame(indexBitmap, width, height, {
-        palette,
-        delay: delayMs,
-        // First frame carries the Netscape loop extension: 0 = forever.
-        repeat: 0
-      });
-    }
-
-    gif.finish();
-    writeFileSync(tempPath, gif.bytes());
+    const bytes = encodeGifBytes({
+      frames: input.framePaths.map((framePath) => readFileSync(framePath)),
+      fps: input.fps,
+      dither: input.dither
+    });
+    writeFileSync(tempPath, bytes);
     renameSync(tempPath, outPath);
   } catch (error) {
     rmSync(tempPath, { force: true });

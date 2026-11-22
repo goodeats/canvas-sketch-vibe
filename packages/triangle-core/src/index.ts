@@ -24,12 +24,4 @@ export {
 export { type RecipeV1Input, recipeV1 } from './recipe/schema-v1.js';
 export { renderSvg } from './render/render-svg.js';
 export type { Scene, SceneBlend, SceneItem, SceneLayer } from './scene.js';
-export {
-  type EncodeGifInput,
-  type EncodeSequenceInput,
-  type EncodeSequenceResult,
-  encodeGif,
-  encodeSequence,
-  FFMPEG_ENCODE_MISSING_MESSAGE
-} from './sequence/encode.js';
 export { CURRENT_SCHEMA_VERSION, ENGINE_VERSION, SCENE_VERSION } from './version.js';

@@ -33,6 +33,7 @@ const tools = [
   'list_presets',
   'validate_recipe',
   'roll',
+  'sequence',
   'save_recipe',
   'list_recipes',
   'get_recipe',
