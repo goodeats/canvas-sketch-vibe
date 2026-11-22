@@ -1,0 +1,170 @@
+import { lookup } from 'node:dns/promises';
+import { isIP } from 'node:net';
+
+export const SAFE_FETCH_TIMEOUT_MS = 10_000;
+export const SAFE_FETCH_MAX_REDIRECTS = 3;
+
+export class SafeFetchError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'SafeFetchError';
+  }
+}
+
+/** True when the host/IP must not be fetched (loopback, link-local, private, CGNAT, etc.). */
+export function isBlockedIp(address: string): boolean {
+  const version = isIP(address);
+  if (version === 4) {
+    const parts = address.split('.').map((part) => Number(part));
+    const [a = 0, b = 0] = parts;
+    if (a === 0) return true; // 0.0.0.0/8
+    if (a === 10) return true; // 10.0.0.0/8
+    if (a === 127) return true; // 127.0.0.0/8
+    if (a === 169 && b === 254) return true; // link-local
+    if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
+    if (a === 192 && b === 168) return true; // 192.168.0.0/16
+    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
+    if (a >= 224) return true; // multicast / reserved
+    return false;
+  }
+  if (version === 6) {
+    const normalized = address.toLowerCase();
+    if (normalized === '::' || normalized === '::1') return true;
+    if (normalized.startsWith('fc') || normalized.startsWith('fd')) return true; // ULA
+    if (normalized.startsWith('fe80')) return true; // link-local
+    if (normalized.startsWith('ff')) return true; // multicast
+    // IPv4-mapped IPv6
+    if (normalized.startsWith('::ffff:')) {
+      const mapped = normalized.slice('::ffff:'.length);
+      if (isIP(mapped) === 4) return isBlockedIp(mapped);
+    }
+    return false;
+  }
+  return true;
+}
+
+async function assertSafeHostname(hostname: string): Promise<void> {
+  if (hostname === 'localhost' || hostname.endsWith('.localhost')) {
+    throw new SafeFetchError('triangle sequence: frame URL host is not allowed');
+  }
+  if (isIP(hostname)) {
+    if (isBlockedIp(hostname)) {
+      throw new SafeFetchError('triangle sequence: frame URL host is not allowed');
+    }
+    return;
+  }
+  let records: Array<{ address: string; family: number }>;
+  try {
+    records = await lookup(hostname, { all: true, verbatim: true });
+  } catch {
+    throw new SafeFetchError(`triangle sequence: could not resolve frame URL host ${hostname}`);
+  }
+  if (records.length === 0) {
+    throw new SafeFetchError(`triangle sequence: could not resolve frame URL host ${hostname}`);
+  }
+  for (const record of records) {
+    if (isBlockedIp(record.address)) {
+      throw new SafeFetchError('triangle sequence: frame URL host is not allowed');
+    }
+  }
+}
+
+function assertHttpsUrl(value: string): URL {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new SafeFetchError('triangle sequence: frame URL is not a valid https URL');
+  }
+  if (url.protocol !== 'https:') {
+    throw new SafeFetchError('triangle sequence: frame URLs must use https');
+  }
+  if (url.username || url.password) {
+    throw new SafeFetchError('triangle sequence: frame URLs must not include credentials');
+  }
+  return url;
+}
+
+/**
+ * Fetch https bytes with SSRF guards: https only, DNS private-IP block, redirect re-check,
+ * timeout, and a hard max byte length while streaming the body.
+ */
+export async function safeHttpsFetch(
+  urlString: string,
+  options: { maxBytes: number; timeoutMs?: number; label?: string } = { maxBytes: 0 }
+): Promise<Buffer> {
+  const label = options.label ?? 'frame';
+  const timeoutMs = options.timeoutMs ?? SAFE_FETCH_TIMEOUT_MS;
+  if (!Number.isInteger(options.maxBytes) || options.maxBytes < 1) {
+    throw new SafeFetchError(`triangle sequence: ${label} fetch maxBytes must be a positive integer`);
+  }
+
+  let current = assertHttpsUrl(urlString);
+  for (let redirect = 0; redirect <= SAFE_FETCH_MAX_REDIRECTS; redirect += 1) {
+    await assertSafeHostname(current.hostname);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let response: Response;
+    try {
+      response = await fetch(current, {
+        method: 'GET',
+        redirect: 'manual',
+        signal: controller.signal,
+        headers: { Accept: 'image/png,image/jpeg,*/*' }
+      });
+    } catch (error) {
+      if ((error as Error).name === 'AbortError') {
+        throw new SafeFetchError(`triangle sequence: timed out fetching ${label}`);
+      }
+      throw new SafeFetchError(`triangle sequence: failed to fetch ${label} (${(error as Error).message})`);
+    } finally {
+      clearTimeout(timer);
+    }
+
+    if ([301, 302, 303, 307, 308].includes(response.status)) {
+      const location = response.headers.get('location');
+      if (!location) {
+        throw new SafeFetchError(`triangle sequence: ${label} redirect missing Location`);
+      }
+      if (redirect === SAFE_FETCH_MAX_REDIRECTS) {
+        throw new SafeFetchError(`triangle sequence: ${label} exceeded redirect limit`);
+      }
+      current = assertHttpsUrl(new URL(location, current).toString());
+      continue;
+    }
+
+    if (!response.ok) {
+      throw new SafeFetchError(`triangle sequence: ${label} fetch returned HTTP ${response.status}`);
+    }
+
+    const lengthHeader = response.headers.get('content-length');
+    if (lengthHeader !== null) {
+      const length = Number(lengthHeader);
+      if (Number.isFinite(length) && length > options.maxBytes) {
+        throw new SafeFetchError(`triangle sequence: ${label} exceeds ${options.maxBytes} byte limit`);
+      }
+    }
+
+    if (!response.body) {
+      throw new SafeFetchError(`triangle sequence: ${label} response had no body`);
+    }
+
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > options.maxBytes) {
+        await reader.cancel().catch(() => {});
+        throw new SafeFetchError(`triangle sequence: ${label} exceeds ${options.maxBytes} byte limit`);
+      }
+      chunks.push(value);
+    }
+    return Buffer.concat(chunks, total);
+  }
+
+  throw new SafeFetchError(`triangle sequence: ${label} exceeded redirect limit`);
+}
