@@ -121,15 +121,32 @@ const rotateDesign = z.discriminatedUnion('basis', [
 ]);
 
 const PNG_DATA_URI_PREFIX = 'data:image/png;base64,';
+const PNG_BASE64_PAYLOAD = /^[A-Za-z0-9+/]+={0,2}$/;
 const MAX_PNG_BASE64_BYTES = 512 * 1024;
 
-const pngDataUri = z
-  .string()
-  .startsWith(PNG_DATA_URI_PREFIX, 'expected a PNG data URI (data:image/png;base64,...)')
-  .regex(/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/, 'PNG data URI must be standard base64')
-  .refine((uri) => uri.length - PNG_DATA_URI_PREFIX.length <= MAX_PNG_BASE64_BYTES, {
-    message: `PNG data URI base64 must be at most ${MAX_PNG_BASE64_BYTES} bytes`
-  });
+// One issue per failure: a wrong prefix otherwise re-fails the base64 check and reports a
+// misleading "must be standard base64" for an otherwise valid JPEG/WebP payload (PAT-119).
+const pngDataUri = z.string().superRefine((uri, ctx) => {
+  if (!uri.startsWith(PNG_DATA_URI_PREFIX)) {
+    ctx.addIssue({
+      code: 'custom',
+      message:
+        'expected a PNG data URI (data:image/png;base64,...); only PNG is supported in v1, convert JPEG or WebP to PNG'
+    });
+    return;
+  }
+  const payload = uri.slice(PNG_DATA_URI_PREFIX.length);
+  if (!PNG_BASE64_PAYLOAD.test(payload)) {
+    ctx.addIssue({ code: 'custom', message: 'PNG data URI must be standard base64' });
+    return;
+  }
+  if (payload.length > MAX_PNG_BASE64_BYTES) {
+    ctx.addIssue({
+      code: 'custom',
+      message: `PNG data URI base64 must be at most ${MAX_PNG_BASE64_BYTES} bytes`
+    });
+  }
+});
 
 const imageDesign = z.strictObject({
   source: z.strictObject({
