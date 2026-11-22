@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import { ENGINE_VERSION, generate, parseRecipe, RecipeError, renderSvg } from '../src/index.js';
+import { artwork } from './artwork.js';
 import { quadrant2x2Uri, rgbaPngDataUri } from './png-uri.js';
 
 const recipesRoot = join(import.meta.dirname, '..', 'fixtures', 'recipes', 'v1');
@@ -390,9 +391,7 @@ describe('pixel basis image sampling (engine 1.4.0)', () => {
       const svg = renderSvg(scene);
       expect(svg.match(/<polygon /g)?.length).toBe(scene.items.length);
       const pinned = generate(recipe, goldenSeed, '1.4.0');
-      const { engineVersion: _pinned, ...pinnedArtwork } = pinned;
-      const { engineVersion: _current, ...currentArtwork } = scene;
-      expect(currentArtwork).toEqual(pinnedArtwork);
+      expect(artwork(scene)).toEqual(artwork(pinned));
       expect(renderSvg(pinned)).toBe(svg);
       await expect(`${JSON.stringify(pinned, null, 2)}\n`).toMatchFileSnapshot(
         join('__goldens__', 'v1', `${name}.scene.json`)

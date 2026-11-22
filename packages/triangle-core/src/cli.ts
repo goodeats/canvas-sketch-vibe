@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { Command, InvalidArgumentError, Option } from 'commander';
 import {
   assertItemBudget,
@@ -53,6 +53,28 @@ function maxFramesArg(value: string): number {
     throw new InvalidArgumentError(`cannot exceed ${SEQUENCE_FRAME_CAP}`);
   }
   return parsed;
+}
+
+const LOCK_TRAITS = ['position', 'size', 'rotation', 'fill', 'stroke', 'line'] as const;
+
+function parseLockList(value: string): Array<(typeof LOCK_TRAITS)[number]> {
+  const parts = value
+    .split(',')
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+  if (parts.length === 0) throw new InvalidArgumentError('expected at least one lock trait');
+  const allowed = new Set<string>(LOCK_TRAITS);
+  for (const part of parts) {
+    if (!allowed.has(part)) {
+      throw new InvalidArgumentError(`unknown lock trait "${part}" (expected ${LOCK_TRAITS.join(', ')})`);
+    }
+  }
+  return parts as Array<(typeof LOCK_TRAITS)[number]>;
+}
+
+function chainBaseMode(value: string): 'first' | 'previous' {
+  if (value === 'first' || value === 'previous') return value;
+  throw new InvalidArgumentError('expected first or previous');
 }
 
 const print = (value: unknown) => console.log(JSON.stringify(value));
@@ -115,10 +137,13 @@ program
       .default('both')
   )
   .option('-w, --width <px>', 'PNG width in pixels (default: canvas width)', positiveInt)
-  .option('--scene', 'also write the scene JSON')
+  .option('--scene', 'also write the scene JSON next to the other outputs')
+  .option('--scene-out <file>', 'write the resolved scene JSON to this path')
+  .option('--base <scene.json>', 'resolved scene JSON used as recipe.base.scene (engine 2.2.0)')
+  .option('--lock <traits>', `comma-separated traits to pin from --base (${LOCK_TRAITS.join(',')})`)
   .option(
     '--save',
-    'store each roll (PNG + seed + engine version); a recipe file is saved as a revision first'
+    'store each roll (PNG + seed + engine version + scene); a recipe file is saved as a revision first'
   )
   .action(
     (
@@ -130,11 +155,20 @@ program
         format: 'svg' | 'png' | 'both' | 'none';
         width?: number;
         scene?: boolean;
+        sceneOut?: string;
+        base?: string;
+        lock?: string;
         save?: boolean;
       }
     ) => {
       if (options.seed !== undefined && options.count > 1) {
         throw new InvalidArgumentError('--seed reproduces one roll; drop --count or --seed');
+      }
+      if (options.base !== undefined && options.lock === undefined) {
+        throw new InvalidArgumentError('--base requires --lock');
+      }
+      if (options.lock !== undefined && options.base === undefined) {
+        throw new InvalidArgumentError('--lock requires --base');
       }
 
       let recipe: Recipe;
@@ -146,7 +180,9 @@ program
         recipe = parseRecipe(json);
         name = recipe.name ?? basename(ref, '.json');
         if (options.save) {
-          stored = db().saveRecipe(json, { name }).revision;
+          // Do not persist generate-time base on the stored revision.
+          const { base: _base, ...withoutBase } = json as Record<string, unknown>;
+          stored = db().saveRecipe(withoutBase, { name }).revision;
           engineVersion = stored.engineVersion;
         }
       } else {
@@ -156,8 +192,21 @@ program
         if (options.save) stored = revision;
       }
 
+      if (options.base !== undefined && options.lock !== undefined) {
+        const baseScene = readJson(options.base);
+        recipe = parseRecipe({
+          ...recipe,
+          base: {
+            scene: baseScene,
+            lock: parseLockList(options.lock)
+          }
+        });
+      }
+
       const outDir = resolve(options.out);
-      if (options.format !== 'none' || options.scene) mkdirSync(outDir, { recursive: true });
+      if (options.format !== 'none' || options.scene || options.sceneOut) {
+        mkdirSync(outDir, { recursive: true });
+      }
 
       for (let roll = 0; roll < options.count; roll += 1) {
         const seed = options.seed ?? newSeed();
@@ -167,20 +216,26 @@ program
           options.format === 'png' || options.format === 'both' || options.save
             ? renderPng(svg, { width: options.width })
             : undefined;
-        const base = join(outDir, `${name}-${seed}`);
+        const fileBase = join(outDir, `${name}-${seed}`);
         const written: Record<string, string> = {};
 
         if (options.format === 'svg' || options.format === 'both') {
-          written.svg = `${base}.svg`;
+          written.svg = `${fileBase}.svg`;
           writeFileSync(written.svg, svg);
         }
         if (png && (options.format === 'png' || options.format === 'both')) {
-          written.png = `${base}.png`;
+          written.png = `${fileBase}.png`;
           writeFileSync(written.png, png);
         }
         if (options.scene) {
-          written.scene = `${base}.scene.json`;
+          written.scene = `${fileBase}.scene.json`;
           writeFileSync(written.scene, JSON.stringify(scene));
+        }
+        if (options.sceneOut) {
+          const sceneOut = resolve(options.sceneOut);
+          mkdirSync(dirname(sceneOut), { recursive: true });
+          writeFileSync(sceneOut, `${JSON.stringify(scene, null, 2)}\n`);
+          written.sceneOut = sceneOut;
         }
 
         const saved =
@@ -192,7 +247,8 @@ program
                   engineVersion: scene.engineVersion,
                   itemCount: scene.items.length,
                   png,
-                  pngWidth: options.width ?? recipe.canvas.width
+                  pngWidth: options.width ?? recipe.canvas.width,
+                  scene
                 }).id,
                 recipe: name,
                 revision: stored.revision
@@ -229,13 +285,34 @@ program
     maxFramesArg,
     SEQUENCE_FRAME_CAP
   )
+  .option(
+    '--chain-base <mode>',
+    'lock later frames to frame 0 (first) or the previous frame (previous); requires --lock (engine 2.2.0)',
+    chainBaseMode
+  )
+  .option('--lock <traits>', `comma-separated traits for --chain-base (${LOCK_TRAITS.join(',')})`)
   .option('-o, --out <dir>', 'output directory', 'sequence')
   .action(
     (
       framesPath: string,
       recipeFile: string,
-      options: { engine: string; seed?: string; layer: number; fps: number; maxFrames: number; out: string }
+      options: {
+        engine: string;
+        seed?: string;
+        layer: number;
+        fps: number;
+        maxFrames: number;
+        out: string;
+        chainBase?: 'first' | 'previous';
+        lock?: string;
+      }
     ) => {
+      if (options.chainBase !== undefined && options.lock === undefined) {
+        throw new InvalidArgumentError('--chain-base requires --lock');
+      }
+      if (options.lock !== undefined && options.chainBase === undefined) {
+        throw new InvalidArgumentError('--lock requires --chain-base');
+      }
       const recipe = parseRecipe(readJson(recipeFile));
       const seed = options.seed ?? newSeed();
       const result = runSequence({
@@ -246,7 +323,10 @@ program
         layer: options.layer,
         fps: options.fps,
         maxFrames: options.maxFrames,
-        outDir: resolve(options.out)
+        outDir: resolve(options.out),
+        ...(options.chainBase !== undefined && options.lock !== undefined
+          ? { chainBase: options.chainBase, lock: parseLockList(options.lock) }
+          : {})
       });
       print({
         seed: result.manifest.seed,
@@ -256,6 +336,8 @@ program
         frameCount: result.manifest.frameCount,
         sourceFrameCount: result.manifest.sourceFrameCount,
         truncated: result.manifest.truncated,
+        chainBase: options.chainBase ?? null,
+        lock: options.lock ? parseLockList(options.lock) : null,
         manifest: result.manifestPath,
         frames: result.framePaths
       });
@@ -381,7 +463,8 @@ program
       engineVersion: scene.engineVersion,
       itemCount: scene.items.length,
       png,
-      pngWidth: sourceRevision.recipe.canvas.width
+      pngWidth: sourceRevision.recipe.canvas.width,
+      scene
     });
     print({
       originalRollId: source.id,

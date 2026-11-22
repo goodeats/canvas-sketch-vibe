@@ -393,7 +393,7 @@ describe('placement generation (engine 2.1.0)', () => {
     expect(full.items).toHaveLength(4);
     expect(full.items.map((item) => item.fill)).toEqual(['#ff0000', '#00ff00', '#0000ff', '#ffffff']);
     expect(placed.items).toEqual(full.items.filter((item) => item.fill !== '#ffffff'));
-    expect(placed.engineVersion).toBe('2.1.0');
+    expect(placed.engineVersion).toBe('2.2.0');
     expect(generate(withPlacement, goldenSeed)).toEqual(placed);
   });
 
@@ -590,7 +590,7 @@ describe('placement generation (engine 2.1.0)', () => {
         new RegExp(`engine ${pin.replaceAll('.', '\\.')} does not support placement`)
       );
     }
-    expect(ENGINE_VERSION).toBe('2.1.0');
+    expect(ENGINE_VERSION).toBe('2.2.0');
     expect(placed.engineVersion).toBe(ENGINE_VERSION);
   });
 });
@@ -600,7 +600,7 @@ describe('placement fixture goldens', () => {
     it(`${name}: scene JSON, SVG, and PNG for seed golden`, async () => {
       const recipe = parseRecipe(JSON.parse(readFileSync(join(recipesRoot, `${name}.json`), 'utf8')));
       const scene = generate(recipe, goldenSeed);
-      expect(scene.engineVersion).toBe('2.1.0');
+      expect(scene.engineVersion).toBe('2.2.0');
       expect(generate(recipe, goldenSeed)).toEqual(scene);
       expect(scene.items.length).toBeGreaterThan(0);
       if (name === 'placement-skip-quadrant') {

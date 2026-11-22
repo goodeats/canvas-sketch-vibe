@@ -63,6 +63,11 @@ export const rolls = sqliteTable(
     starred: integer('starred', { mode: 'boolean' }).notNull().default(false),
     png: blob('png', { mode: 'buffer' }).notNull(),
     pngWidth: integer('png_width').notNull(),
+    /**
+     * Resolved scene JSON for this roll (PAT-134). Null on rolls saved before
+     * engine 2.2.0 persistence. Used as an inline base for trait locking.
+     */
+    sceneJson: text('scene_json'),
     createdAt: text('created_at').notNull(),
     /** Parent roll in a thread. Null is a root. Existing rows stay roots. */
     parentRollId: text('parent_roll_id').references((): AnySQLiteColumn => rolls.id, { onDelete: 'restrict' })

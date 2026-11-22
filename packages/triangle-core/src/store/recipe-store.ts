@@ -13,6 +13,7 @@ import {
   parseRecipe,
   type Recipe
 } from '../recipe/parse-recipe.js';
+import type { Scene } from '../scene.js';
 import { ENGINE_VERSION } from '../version.js';
 import { AuthStore } from './auth-store.js';
 import { summarizeRollChange } from './roll-thread-summary.js';
@@ -328,6 +329,9 @@ export class RecipeStore {
     itemCount: number;
     png: Buffer;
     pngWidth: number;
+    /** Resolved scene for the upgraded roll. Prefer this over copying the source scene. */
+    scene?: Scene;
+    sceneJson?: string | null;
   }): {
     original: RollRow;
     originalRevision: StoredRevision;
@@ -338,6 +342,10 @@ export class RecipeStore {
     assertReleasedEngine(input.engineVersion);
     const original = this.getRollRow(input.rollId);
     const originalRevision = this.getRevision(original.recipe, original.revision);
+    const sceneJson =
+      input.scene !== undefined
+        ? JSON.stringify(input.scene)
+        : (input.sceneJson ?? this.readSceneJson(input.rollId) ?? null);
     return this.db.transaction((tx) => {
       const { revision, created } = this.copyRevisionAtEngine(tx, originalRevision, input.engineVersion);
       const id = randomUUID();
@@ -351,6 +359,7 @@ export class RecipeStore {
           itemCount: input.itemCount,
           png: input.png,
           pngWidth: input.pngWidth,
+          sceneJson,
           parentRollId: input.rollId,
           createdAt: now()
         })
@@ -464,6 +473,9 @@ export class RecipeStore {
     itemCount: number;
     png: Buffer;
     pngWidth: number;
+    /** Resolved scene to persist beside the PNG (PAT-134). Serialized to `scene_json`. */
+    scene?: Scene;
+    sceneJson?: string | null;
     /** Child of this roll. Omit for a root. A new roll is inserted; the parent row is not changed. */
     parentRollId?: string | null;
     /** Omit to let the store assign an id. Tests pass one to prove a self-parent is rejected. */
@@ -472,6 +484,7 @@ export class RecipeStore {
     const id = input.id ?? randomUUID();
     const parentRollId = input.parentRollId ?? null;
     if (parentRollId !== null) this.assertParentLink(id, parentRollId);
+    const sceneJson = input.scene !== undefined ? JSON.stringify(input.scene) : (input.sceneJson ?? null);
     this.db
       .insert(rolls)
       .values({
@@ -482,6 +495,7 @@ export class RecipeStore {
         itemCount: input.itemCount,
         png: input.png,
         pngWidth: input.pngWidth,
+        sceneJson,
         parentRollId,
         createdAt: now()
       })
@@ -694,6 +708,7 @@ export class RecipeStore {
   }
 
   private rollQuery(db: StoreDb = this.db) {
+    // Intentionally omit scene_json: list/CLI JSON lines must stay small (PAT-134).
     return db
       .select({
         id: rolls.id,
@@ -711,6 +726,19 @@ export class RecipeStore {
       .innerJoin(recipeRevisions, eq(rolls.revisionId, recipeRevisions.id))
       .innerJoin(recipes, eq(recipeRevisions.recipeId, recipes.id))
       .$dynamic();
+  }
+
+  private readSceneJson(rollId: string, db: StoreDb = this.db): string | null {
+    const row = db.select({ sceneJson: rolls.sceneJson }).from(rolls).where(eq(rolls.id, rollId)).get();
+    if (row == null || row.sceneJson == null || row.sceneJson === '') return null;
+    return row.sceneJson;
+  }
+
+  /** Parsed resolved scene when the roll was saved with one; null for older rolls. */
+  getRollScene(rollId: string): Scene | null {
+    const sceneJson = this.readSceneJson(rollId);
+    if (sceneJson == null) return null;
+    return JSON.parse(sceneJson) as Scene;
   }
 
   /** Reject a missing parent, a self-parent, and a cycle. Does not insert. */

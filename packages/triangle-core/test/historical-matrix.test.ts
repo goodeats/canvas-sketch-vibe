@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ENGINE_VERSION, generate, parseRecipe, renderSvg } from '../src/index.js';
 import type { Scene } from '../src/scene.js';
+import { artwork } from './artwork.js';
 import { historicalMatrixCases, seedsFor } from './historical-matrix-cases.js';
 
 const matrix = JSON.parse(
@@ -54,9 +55,7 @@ describe('historical engine 1.0.0 fixture matrix', () => {
       expect(renderSvg(scene)).toBe(frozen.svg);
       const current = generate(parseRecipe(frozen.recipe), frozen.seed);
       expect(current.engineVersion).toBe(ENGINE_VERSION);
-      const { engineVersion: _pinned, ...pinnedArtwork } = scene;
-      const { engineVersion: _current, ...currentArtwork } = current;
-      expect(currentArtwork).toEqual(pinnedArtwork);
+      expect(artwork(current)).toEqual(artwork(scene));
       expect(renderSvg(current)).toBe(frozen.svg);
     });
   }

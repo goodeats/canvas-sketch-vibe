@@ -15,6 +15,7 @@ import {
   renderSvg
 } from '../src/index.js';
 import type { Scene } from '../src/scene.js';
+import { artwork } from './artwork.js';
 
 const packageRoot = join(import.meta.dirname, '..');
 const compatRoot = join(packageRoot, 'fixtures', 'engine-compat');
@@ -23,14 +24,9 @@ const cyanOutlines = JSON.parse(
   readFileSync(join(recipesRoot, 'v1', 'cyan-outlines.json'), 'utf8')
 ) as unknown;
 
-function artwork(scene: Scene) {
-  const { engineVersion: _engineVersion, ...rest } = scene;
-  return rest;
-}
-
 describe('exact engine dispatcher', () => {
   it('retains current and historical engines as literal SemVer, not ranges', () => {
-    expect(ENGINE_VERSION).toBe('2.1.0');
+    expect(ENGINE_VERSION).toBe('2.2.0');
     expect(RELEASED_ENGINE_VERSIONS).toEqual([
       '1.0.0',
       '1.1.0',
@@ -41,7 +37,8 @@ describe('exact engine dispatcher', () => {
       '1.6.0',
       '1.7.0',
       '2.0.0',
-      '2.1.0'
+      '2.1.0',
+      '2.2.0'
     ]);
     expect(RELEASED_ENGINE_VERSIONS).toContain(ENGINE_VERSION);
     expect(isReleasedEngine('1.0.0')).toBe(true);
@@ -54,6 +51,7 @@ describe('exact engine dispatcher', () => {
     expect(isReleasedEngine('1.7.0')).toBe(true);
     expect(isReleasedEngine('2.0.0')).toBe(true);
     expect(isReleasedEngine('2.1.0')).toBe(true);
+    expect(isReleasedEngine('2.2.0')).toBe(true);
     expect(isReleasedEngine('1.0.1')).toBe(false);
     expect(isReleasedEngine('0.9.0')).toBe(false);
     expect(isReleasedEngine('^1.0.0')).toBe(false);
@@ -106,7 +104,8 @@ describe('exact engine dispatcher', () => {
         '1.6.0',
         '1.7.0',
         '2.0.0',
-        '2.1.0'
+        '2.1.0',
+        '2.2.0'
       ]);
       expect(missing.message).toContain('1.0.1');
       expect(missing.message).not.toContain('certified');

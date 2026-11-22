@@ -1,0 +1,1 @@
+ALTER TABLE `rolls` ADD `scene_json` text;
