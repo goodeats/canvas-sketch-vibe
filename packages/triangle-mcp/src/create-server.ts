@@ -231,6 +231,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
               itemCount: scene.items.length,
               png: args.width === recipe.canvas.width ? png : renderPng(svg),
               pngWidth: recipe.canvas.width,
+              scene,
               parentRollId: args.parentRollId
             })
           : undefined;
@@ -288,7 +289,18 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
         encode: z
           .enum(['none', 'gif'])
           .default('none')
-          .describe('none returns each frame PNG; gif returns one animated GIF (gifenc) instead')
+          .describe('none returns each frame PNG; gif returns one animated GIF (gifenc) instead'),
+        chainBase: z
+          .enum(['first', 'previous'])
+          .optional()
+          .describe(
+            'Lock later frames to frame 0 (first) or the previous frame (previous). Requires lock. Engine 2.2.0+.'
+          ),
+        lock: z
+          .array(z.enum(['position', 'size', 'rotation', 'fill', 'stroke', 'line']))
+          .min(1)
+          .optional()
+          .describe('Traits to pin when chainBase is set (engine 2.2.0+)')
       }),
       annotations: {
         readOnlyHint: true,
@@ -328,6 +340,9 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
         if ((args.recipe === undefined) === (args.name === undefined)) {
           throw new Error('pass exactly one of "recipe" (inline JSON) or "name" (a stored recipe)');
         }
+        if ((args.chainBase === undefined) !== (args.lock === undefined)) {
+          throw new Error('pass both chainBase and lock together, or neither');
+        }
         const recipe =
           args.name !== undefined ? db().getRevision(args.name).recipe : parseRecipe(args.recipe);
         const sources = await resolveSequenceFrames(args.frames);
@@ -340,7 +355,9 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
           fps: args.fps,
           input: 'inline',
           sourceFrameCount: sources.length,
-          truncated: false
+          truncated: false,
+          chainBase: args.chainBase,
+          lock: args.lock
         });
         const structured = { manifest: rendered.manifest, encode: args.encode };
         if (args.encode === 'gif') {
@@ -552,7 +569,8 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
         engineVersion: scene.engineVersion,
         itemCount: scene.items.length,
         png,
-        pngWidth: sourceRevision.recipe.canvas.width
+        pngWidth: sourceRevision.recipe.canvas.width,
+        scene
       });
       return result(
         {

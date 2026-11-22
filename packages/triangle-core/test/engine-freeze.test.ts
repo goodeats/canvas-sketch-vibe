@@ -11,6 +11,7 @@ import { createStream as createStreamV1_6_0, hashSeed as hashSeedV1_6_0 } from '
 import { createStream as createStreamV1_7_0, hashSeed as hashSeedV1_7_0 } from '../src/engines/rng-v1-7-0.js';
 import { createStream as createStreamV2_0_0, hashSeed as hashSeedV2_0_0 } from '../src/engines/rng-v2-0-0.js';
 import { createStream as createStreamV2_1_0, hashSeed as hashSeedV2_1_0 } from '../src/engines/rng-v2-1-0.js';
+import { createStream as createStreamV2_2_0, hashSeed as hashSeedV2_2_0 } from '../src/engines/rng-v2-2-0.js';
 import { renderSvgV1_0_0 } from '../src/engines/svg-v1-0-0.js';
 import { renderSvgV1_1_0 } from '../src/engines/svg-v1-1-0.js';
 import { renderSvgV1_2_0 } from '../src/engines/svg-v1-2-0.js';
@@ -66,7 +67,8 @@ describe('frozen RNG, SVG, and schema defaults', () => {
       '1.6.0',
       '1.7.0',
       '2.0.0',
-      '2.1.0'
+      '2.1.0',
+      '2.2.0'
     ]) {
       const frozen = readVectors(engineVersion);
       expect(frozen.engineVersion).toBe(engineVersion);
@@ -116,6 +118,10 @@ describe('frozen RNG, SVG, and schema defaults', () => {
     sample(hashSeedV2_1_0, createStreamV2_1_0, readVectors('2.1.0'));
   });
 
+  it('keeps 2.2.0 hashSeed and stream floats unchanged', () => {
+    sample(hashSeedV2_2_0, createStreamV2_2_0, readVectors('2.2.0'));
+  });
+
   it('does not let live generate/random/render modules feed historical engines', () => {
     const forbidden = ['../random.js', '../render/render-svg.js', '../render/render-png.js'];
     for (const file of [
@@ -129,9 +135,12 @@ describe('frozen RNG, SVG, and schema defaults', () => {
       'v1-7-0.ts',
       'v2-0-0.ts',
       'v2-1-0.ts',
+      'v2-2-0.ts',
       'color-v1-7-0.ts',
       'pixel-condition-v2-1-0.ts',
-      'image-v2-1-0.ts'
+      'pixel-condition-v2-2-0.ts',
+      'image-v2-1-0.ts',
+      'image-v2-2-0.ts'
     ]) {
       const source = readFileSync(join(enginesDir, file), 'utf8');
       for (const spec of forbidden) {

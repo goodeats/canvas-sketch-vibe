@@ -6,7 +6,7 @@ import { generate } from '../generate.js';
 import { parseRecipe, type Recipe, RecipeError } from '../recipe/parse-recipe.js';
 import { renderPng } from '../render/render-png.js';
 import { renderSvg } from '../render/render-svg.js';
-import type { Scene } from '../scene.js';
+import type { LockTrait, Scene } from '../scene.js';
 import { fitPngBytes, pngBytesToDataUri } from './fit-png.js';
 import { listFrames } from './frame-source.js';
 
@@ -61,6 +61,9 @@ export interface RunSequenceInput {
   fps: number;
   maxFrames: number;
   outDir: string;
+  /** Frame 0 rolls normally; later frames lock traits from first or previous scene (engine 2.2.0). */
+  chainBase?: 'first' | 'previous';
+  lock?: LockTrait[];
 }
 
 export interface SequenceSourceFrame {
@@ -87,6 +90,9 @@ export interface RunSequenceFromFramesInput {
   truncated: boolean;
   /** When set, writes `frame-NNNN.png` + `sequence.json` under this directory. */
   outDir?: string;
+  /** Frame 0 rolls normally; later frames lock traits from first or previous scene (engine 2.2.0). */
+  chainBase?: 'first' | 'previous';
+  lock?: LockTrait[];
 }
 
 export function assertSequenceRecipe(recipe: Recipe, layer: number): void {
@@ -135,6 +141,13 @@ export function runSequenceFromFrames(input: RunSequenceFromFramesInput): RunSeq
   const framePaths: string[] = [];
   const framePngs: Buffer[] = [];
 
+  if (input.chainBase !== undefined && (input.lock === undefined || input.lock.length === 0)) {
+    throw new Error('triangle sequence: --chain-base requires --lock');
+  }
+  if (input.lock !== undefined && input.chainBase === undefined) {
+    throw new Error('triangle sequence: --lock requires --chain-base');
+  }
+
   for (const [index, source] of input.frames.entries()) {
     const label = source.label ?? `frame ${index}`;
     const sourceFrameHash = source.sourceFrameHash ?? createHash('sha256').update(source.bytes).digest('hex');
@@ -144,7 +157,29 @@ export function runSequenceFromFrames(input: RunSequenceFromFramesInput): RunSeq
     const uri = pngBytesToDataUri(fitPngBytes(source.bytes, label));
     let recipe: Recipe;
     try {
-      recipe = parseRecipe(recipeWithFrameImage(input.recipe, input.layer, uri));
+      let withImage = recipeWithFrameImage(input.recipe, input.layer, uri);
+      if (index > 0 && input.chainBase !== undefined && input.lock !== undefined) {
+        const baseScene = input.chainBase === 'first' ? scenes[0] : scenes[index - 1];
+        if (baseScene === undefined) {
+          throw new Error(`triangle sequence: missing base scene for frame ${index}`);
+        }
+        const items = baseScene.items.map((item) => {
+          if (item.id === undefined) {
+            throw new Error(
+              `triangle sequence: base scene for frame ${index} is missing item ids (engine 2.2.0+)`
+            );
+          }
+          return { ...item, id: item.id };
+        });
+        withImage = {
+          ...withImage,
+          base: {
+            scene: { ...baseScene, items },
+            lock: input.lock
+          }
+        };
+      }
+      recipe = parseRecipe(withImage);
     } catch (error) {
       if (error instanceof RecipeError) {
         throw new Error(`triangle sequence: frame ${index} (${label}) ${error.message}`);
@@ -221,7 +256,9 @@ export function runSequence(input: RunSequenceInput): RunSequenceResult {
       input: listed.input,
       sourceFrameCount: listed.sourceFrameCount,
       truncated: listed.truncated,
-      outDir: input.outDir
+      outDir: input.outDir,
+      chainBase: input.chainBase,
+      lock: input.lock
     });
   } finally {
     listed.cleanup();

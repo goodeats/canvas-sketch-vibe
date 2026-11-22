@@ -36,6 +36,13 @@
       "when": 1794677065932,
       "tag": "0004_parent-roll-id",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1795318496290,
+      "tag": "0005_roll-scene-json",
+      "breakpoints": true
     }
   ]
 }

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { createStream } from '../src/engines/rng-v1-6-0.js';
 import { ENGINE_VERSION, generate, parseRecipe, RecipeError, renderSvg } from '../src/index.js';
 import type { Recipe } from '../src/recipe/parse-recipe.js';
+import { artwork } from './artwork.js';
 
 const recipesRoot = join(import.meta.dirname, '..', 'fixtures', 'recipes', 'v1');
 const goldenSeed = 'golden';
@@ -44,18 +45,13 @@ function issueText(input: unknown): { paths: string[]; message: string } {
   throw new Error('expected a RecipeError');
 }
 
-function artwork(scene: ReturnType<typeof generate>) {
-  const { engineVersion: _engineVersion, ...rest } = scene;
-  return rest;
-}
-
 describe('line width ranges (engine 1.6.0)', () => {
   it('keeps a fixed width on the number form and draws nothing from the line stream', () => {
     const recipe = parseRecipe(lineRecipe({ width: 4, format: 'pixel' }));
     const pinned = generate(recipe, goldenSeed, '1.5.0');
     const current = generate(recipe, goldenSeed);
-    expect(current.engineVersion).toBe('2.1.0');
-    expect(ENGINE_VERSION).toBe('2.1.0');
+    expect(current.engineVersion).toBe('2.2.0');
+    expect(ENGINE_VERSION).toBe('2.2.0');
     expect(artwork(current)).toEqual(artwork(pinned));
     expect(current.items.every((item) => item.lineWidth === 4)).toBe(true);
   });
@@ -238,9 +234,7 @@ describe('stroke-width-range goldens', () => {
     expect(pinned.engineVersion).toBe('1.6.0');
     const current = generate(recipe, goldenSeed);
     expect(current.engineVersion).toBe(ENGINE_VERSION);
-    const { engineVersion: _pinned, ...pinnedArt } = pinned;
-    const { engineVersion: _current, ...currentArt } = current;
-    expect(currentArt).toEqual(pinnedArt);
+    expect(artwork(current)).toEqual(artwork(pinned));
     expect(renderSvg(current)).toBe(renderSvg(pinned));
     await expect(`${JSON.stringify(pinned, null, 2)}\n`).toMatchFileSnapshot(
       join('__goldens__', 'v1', 'stroke-width-range.scene.json')

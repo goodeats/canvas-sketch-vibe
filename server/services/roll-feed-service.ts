@@ -219,6 +219,7 @@ export function createRollFeed(store: RecipeStore): RollFeedApi {
           itemCount: scene.items.length,
           png,
           pngWidth: recipe.canvas.width,
+          scene,
           parentRollId: parent.id
         });
         return json({ roll: feedItem(store, child.id) }, 201);
@@ -310,6 +311,7 @@ export function createRollFeed(store: RecipeStore): RollFeedApi {
           itemCount: scene.items.length,
           png,
           pngWidth: recipe.canvas.width,
+          scene,
           parentRollId: input.parentRollId
         });
         return json({ roll: feedItem(store, roll.id) }, 201);

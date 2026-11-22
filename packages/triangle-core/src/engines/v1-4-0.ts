@@ -63,6 +63,9 @@ function sceneLayers(recipe: Recipe): SceneLayer[] | undefined {
 }
 
 export function generateV1_4_0(recipe: Recipe, seed: string): Scene {
+  if (recipe.base !== undefined) {
+    throw new Error(`engine ${ENGINE_V1_4_0} does not support base`);
+  }
   const layers = sceneLayers(recipe);
   return {
     sceneVersion: SCENE_V1_4_0,

@@ -6,6 +6,7 @@ import { resolveLayerLayoutFrame } from '../src/engines/v1-3-0.js';
 import { ENGINE_VERSION, generate, parseRecipe, RecipeError, renderSvg } from '../src/index.js';
 import type { Recipe, RecipeLayer } from '../src/recipe/parse-recipe.js';
 import type { SceneItem } from '../src/scene.js';
+import { artwork } from './artwork.js';
 
 const packageRoot = join(import.meta.dirname, '..');
 const recipesRoot = join(packageRoot, 'fixtures', 'recipes', 'v1');
@@ -303,9 +304,7 @@ describe('absent and default frames keep 1.2.0 output', () => {
       const pinned = generate(recipe, goldenSeed, '1.2.0');
       const current = generate(recipe, goldenSeed);
       expect(current.engineVersion).toBe(ENGINE_VERSION);
-      const { engineVersion: _pinned, ...pinnedArtwork } = pinned;
-      const { engineVersion: _current, ...currentArtwork } = current;
-      expect(currentArtwork).toEqual(pinnedArtwork);
+      expect(artwork(current)).toEqual(artwork(pinned));
       expect(renderSvg(current)).toBe(renderSvg(pinned));
     }
   });
@@ -342,9 +341,7 @@ describe('layout-frame goldens (scene JSON stamped 1.4.0; current engine draws t
       const current = generate(recipe, goldenSeed);
       expect(current.engineVersion).toBe(ENGINE_VERSION);
       for (const pin of ['1.3.0', '1.4.0'] as const) {
-        const { engineVersion: _pinned, ...pinnedArtwork } = generate(recipe, goldenSeed, pin);
-        const { engineVersion: _current, ...currentArtwork } = current;
-        expect(currentArtwork).toEqual(pinnedArtwork);
+        expect(artwork(current)).toEqual(artwork(generate(recipe, goldenSeed, pin)));
       }
       expect(renderSvg(current)).toBe(renderSvg(scene));
       await expect(`${JSON.stringify(scene, null, 2)}\n`).toMatchFileSnapshot(
