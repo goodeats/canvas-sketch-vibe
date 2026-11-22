@@ -10,10 +10,11 @@
  *     --title "..." \
  *     --body-file /tmp/ticket.md \
  *     --summary-out /tmp/agent-build-summary.json \
- *     --branch agent/PAT-139
+ *     --branch agent/PAT-139 \
+ *     --run-id 123456789
  *
  * Env: DEEPSEEK_API_KEY (required unless --dry-run), GH_TOKEN / GITHUB_TOKEN for PR,
- *      GH_REPO (owner/name). Never print secrets.
+ *      GH_REPO (owner/name), GITHUB_RUN_ID (fallback for --run-id). Never print secrets.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -227,6 +228,240 @@ export function formatJobSummaryMarkdown(summary) {
   return `${lines.join('\n')}\n`;
 }
 
+/**
+ * Pick the publish branch for a successful agent-build run.
+ * Prefer a stable `agent/<ticket>` so there is at most one open PR per ticket.
+ * Only move to `agent/<ticket>-<runId>` when that head already has a merged PR.
+ *
+ * @param {{
+ *   ticketBranch: string,
+ *   runId?: string | null,
+ *   openPrUrl?: string | null,
+ *   hasMergedPr?: boolean
+ * }} input
+ * @returns {{ branch: string | null, reason: string }}
+ */
+export function pickAgentPublishBranch(input) {
+  const ticketBranch = String(input.ticketBranch || '').trim();
+  if (!ticketBranch) {
+    return { branch: null, reason: 'ticket branch is empty' };
+  }
+  if (input.openPrUrl) {
+    return {
+      branch: ticketBranch,
+      reason: 'open PR exists for ticket branch; reuse it (one PR per ticket)'
+    };
+  }
+  if (input.hasMergedPr) {
+    const runId = input.runId != null ? String(input.runId).trim() : '';
+    if (!runId) {
+      return {
+        branch: null,
+        reason: 'ticket branch has a merged PR but run id is missing'
+      };
+    }
+    return {
+      branch: `${ticketBranch}-${runId}`,
+      reason: 'ticket branch already has a merged PR; use a per-run branch'
+    };
+  }
+  return { branch: ticketBranch, reason: 'use stable ticket branch' };
+}
+
+/**
+ * Decide push mode and PR create vs update for a chosen head branch.
+ * Stale remote heads (no open PR) are overwritten with --force-with-lease against
+ * the fetched SHA so a re-run after a failed `gh pr create` does not non-fast-forward.
+ *
+ * @param {{
+ *   remoteBranchExists?: boolean,
+ *   remoteBranchSha?: string | null,
+ *   openPrUrl?: string | null
+ * }} input
+ * @returns {{
+ *   pushMode: 'create' | 'force-with-lease' | 'none',
+ *   expectedRemoteSha: string | null,
+ *   prAction: 'create' | 'update' | 'none',
+ *   existingPrUrl: string | null,
+ *   reason: string
+ * }}
+ */
+export function decidePushAndPrAction(input) {
+  const openPrUrl = input.openPrUrl || null;
+  const remoteBranchExists = Boolean(input.remoteBranchExists);
+  const remoteBranchSha = remoteBranchExists && input.remoteBranchSha ? String(input.remoteBranchSha) : null;
+
+  if (openPrUrl) {
+    return {
+      pushMode: remoteBranchExists ? 'force-with-lease' : 'create',
+      expectedRemoteSha: remoteBranchSha,
+      prAction: 'update',
+      existingPrUrl: openPrUrl,
+      reason: 'open PR exists; update head and skip gh pr create'
+    };
+  }
+
+  if (remoteBranchExists) {
+    return {
+      pushMode: 'force-with-lease',
+      expectedRemoteSha: remoteBranchSha,
+      prAction: 'create',
+      existingPrUrl: null,
+      reason: 'remote branch exists without an open PR; force-with-lease then create PR'
+    };
+  }
+
+  return {
+    pushMode: 'create',
+    expectedRemoteSha: null,
+    prAction: 'create',
+    existingPrUrl: null,
+    reason: 'fresh remote branch; push and create PR'
+  };
+}
+
+/**
+ * Full publish plan for the ticket branch (and optional per-run remote state).
+ *
+ * @param {{
+ *   ticketBranch: string,
+ *   runId?: string | null,
+ *   ticketRemoteExists?: boolean,
+ *   ticketRemoteSha?: string | null,
+ *   ticketOpenPrUrl?: string | null,
+ *   ticketHasMergedPr?: boolean,
+ *   perRunRemoteExists?: boolean,
+ *   perRunRemoteSha?: string | null,
+ *   perRunOpenPrUrl?: string | null
+ * }} input
+ */
+export function planAgentPublish(input) {
+  const picked = pickAgentPublishBranch({
+    ticketBranch: input.ticketBranch,
+    runId: input.runId,
+    openPrUrl: input.ticketOpenPrUrl,
+    hasMergedPr: input.ticketHasMergedPr
+  });
+  if (!picked.branch) {
+    return {
+      ok: false,
+      branch: null,
+      pushMode: 'none',
+      expectedRemoteSha: null,
+      prAction: 'none',
+      existingPrUrl: null,
+      reason: picked.reason,
+      pushArgs: null
+    };
+  }
+
+  const isPerRun = picked.branch !== String(input.ticketBranch || '').trim();
+  const pushDecision = decidePushAndPrAction({
+    remoteBranchExists: isPerRun ? input.perRunRemoteExists : input.ticketRemoteExists,
+    remoteBranchSha: isPerRun ? input.perRunRemoteSha : input.ticketRemoteSha,
+    openPrUrl: isPerRun ? input.perRunOpenPrUrl : input.ticketOpenPrUrl
+  });
+
+  const pushArgs = buildGitPushArgs({
+    branch: picked.branch,
+    pushMode: pushDecision.pushMode,
+    expectedRemoteSha: pushDecision.expectedRemoteSha
+  });
+
+  return {
+    ok: true,
+    branch: picked.branch,
+    pushMode: pushDecision.pushMode,
+    expectedRemoteSha: pushDecision.expectedRemoteSha,
+    prAction: pushDecision.prAction,
+    existingPrUrl: pushDecision.existingPrUrl,
+    reason: `${picked.reason}; ${pushDecision.reason}`,
+    pushArgs
+  };
+}
+
+/**
+ * @param {{
+ *   branch: string,
+ *   pushMode: 'create' | 'force-with-lease' | 'none',
+ *   expectedRemoteSha?: string | null
+ * }} input
+ * @returns {string[] | null}
+ */
+export function buildGitPushArgs(input) {
+  const branch = String(input.branch || '').trim();
+  if (!branch || input.pushMode === 'none') return null;
+  const refspec = `HEAD:refs/heads/${branch}`;
+  if (input.pushMode === 'force-with-lease') {
+    if (input.expectedRemoteSha) {
+      return [
+        'push',
+        `--force-with-lease=refs/heads/${branch}:${input.expectedRemoteSha}`,
+        '-u',
+        'origin',
+        refspec
+      ];
+    }
+    return ['push', '--force-with-lease', '-u', 'origin', refspec];
+  }
+  return ['push', '-u', 'origin', refspec];
+}
+
+/**
+ * Read remote branch SHA and open/merged PRs for a head branch name.
+ *
+ * @param {{
+ *   repoRoot: string,
+ *   headBranch: string,
+ *   runGit?: typeof run,
+ *   runGh?: typeof gh
+ * }} opts
+ */
+export function inspectRemotePublishState(opts) {
+  const runGit = opts.runGit || run;
+  const runGh = opts.runGh || gh;
+  const { repoRoot, headBranch } = opts;
+
+  const ls = runGit('git', ['ls-remote', '--heads', 'origin', headBranch], { cwd: repoRoot });
+  const line = String(ls.stdout || '')
+    .trim()
+    .split('\n')
+    .map((l) => l.trim())
+    .find(Boolean);
+  let remoteBranchSha = null;
+  if (line) {
+    const sha = line.split(/\s+/)[0];
+    if (sha && /^[0-9a-f]{7,40}$/i.test(sha)) remoteBranchSha = sha;
+  }
+  const remoteBranchExists = Boolean(remoteBranchSha);
+
+  const open = runGh(
+    ['pr', 'list', '--head', headBranch, '--state', 'open', '--json', 'url', '--limit', '1'],
+    { cwd: repoRoot }
+  );
+  let openPrUrl = null;
+  try {
+    const arr = JSON.parse(open.stdout || '[]');
+    if (Array.isArray(arr) && arr[0]?.url) openPrUrl = String(arr[0].url);
+  } catch {
+    openPrUrl = null;
+  }
+
+  const merged = runGh(
+    ['pr', 'list', '--head', headBranch, '--state', 'merged', '--json', 'url', '--limit', '1'],
+    { cwd: repoRoot }
+  );
+  let hasMergedPr = false;
+  try {
+    const arr = JSON.parse(merged.stdout || '[]');
+    hasMergedPr = Array.isArray(arr) && arr.length > 0;
+  } catch {
+    hasMergedPr = false;
+  }
+
+  return { remoteBranchExists, remoteBranchSha, openPrUrl, hasMergedPr };
+}
+
 function parseArgs(argv) {
   /** @type {Record<string, string | boolean>} */
   const out = {};
@@ -287,7 +522,12 @@ export async function runAgentLoop(args) {
     : resolve(repoRoot, 'AGENTS.md');
   const agentsMd = existsSync(agentsPath) ? readFileSync(agentsPath, 'utf8') : '';
   const summaryOut = resolve(String(args['summary-out'] || 'agent-build-summary.json'));
-  const branch = String(args.branch || `agent/${ticket}`);
+  let branch = String(args.branch || `agent/${ticket}`);
+  const ticketBranch = branch;
+  const runId =
+    args['run-id'] != null && String(args['run-id']).trim() !== ''
+      ? String(args['run-id']).trim()
+      : process.env.GITHUB_RUN_ID || null;
   const dryRun = Boolean(args['dry-run']);
   const skipPr = Boolean(args['skip-pr']) || dryRun;
   const maxIterations = Number(args['max-iterations'] || MAX_ITERATIONS);
@@ -505,51 +745,88 @@ export async function runAgentLoop(args) {
       result = 'failed';
       stopReason = 'checks passed but there is no commit difference from origin/dev';
     } else {
-      const push = run('git', ['push', '-u', 'origin', `HEAD:refs/heads/${branch}`], {
-        cwd: repoRoot
+      const ticketState = inspectRemotePublishState({ repoRoot, headBranch: ticketBranch });
+      /** @type {ReturnType<typeof inspectRemotePublishState> | null} */
+      let perRunState = null;
+      const picked = pickAgentPublishBranch({
+        ticketBranch,
+        runId,
+        openPrUrl: ticketState.openPrUrl,
+        hasMergedPr: ticketState.hasMergedPr
       });
-      if (push.status !== 0) {
+      if (picked.branch && picked.branch !== ticketBranch) {
+        perRunState = inspectRemotePublishState({ repoRoot, headBranch: picked.branch });
+      }
+      const plan = planAgentPublish({
+        ticketBranch,
+        runId,
+        ticketRemoteExists: ticketState.remoteBranchExists,
+        ticketRemoteSha: ticketState.remoteBranchSha,
+        ticketOpenPrUrl: ticketState.openPrUrl,
+        ticketHasMergedPr: ticketState.hasMergedPr,
+        perRunRemoteExists: perRunState?.remoteBranchExists,
+        perRunRemoteSha: perRunState?.remoteBranchSha,
+        perRunOpenPrUrl: perRunState?.openPrUrl
+      });
+
+      if (!plan.ok || !plan.pushArgs || !plan.branch) {
         result = 'error';
-        stopReason = `git push failed: ${push.stderr || push.stdout}`;
+        stopReason = `publish plan failed: ${plan.reason}`;
       } else {
-        const prBody = [
-          `## Summary`,
-          `- Agent-build Ralph loop for \`${ticket}\`: ${title}`,
-          `- Iterations: ${iterationsRun}`,
-          `- Tokens in/out: ${tokens.input} / ${tokens.output + tokens.reasoning}`,
-          `- Estimated USD: $${estimatedUsd.toFixed(4)} (DeepSeek Flash peak rate card; see run artifact)`,
-          '',
-          `Fixes ${ticket}`,
-          '',
-          `## Test plan`,
-          `- [ ] \`npm run verify\``,
-          `- [ ] \`npm run build\``,
-          `- [ ] Review agent-build summary artifact on the workflow run`
-        ].join('\n');
-        const created = gh(
-          [
-            'pr',
-            'create',
-            '--base',
-            'dev',
-            '--head',
-            branch,
-            '--title',
-            `${ticket}: ${title}`.slice(0, 120),
-            '--body',
-            prBody
-          ],
-          { cwd: repoRoot }
-        );
-        const urlMatch = `${created.stdout}\n${created.stderr}`.match(
-          /https:\/\/github\.com\/[^\s]+\/pull\/\d+/
-        );
-        prUrl = urlMatch ? urlMatch[0] : null;
-        if (created.status !== 0 || !prUrl) {
+        branch = plan.branch;
+        const push = run('git', plan.pushArgs, { cwd: repoRoot });
+        if (push.status !== 0) {
           result = 'error';
-          stopReason = `gh pr create failed: ${created.stderr || created.stdout}`;
+          stopReason = `git push failed: ${push.stderr || push.stdout}`;
+        } else if (plan.prAction === 'update' && plan.existingPrUrl) {
+          prUrl = plan.existingPrUrl;
+          const labeled = gh(['pr', 'edit', prUrl, '--add-label', 'automerge'], {
+            cwd: repoRoot
+          });
+          if (labeled.status !== 0) {
+            result = 'error';
+            stopReason = `gh pr edit automerge failed: ${labeled.stderr || labeled.stdout}`;
+          }
         } else {
-          gh(['pr', 'edit', prUrl, '--add-label', 'automerge'], { cwd: repoRoot });
+          const prBody = [
+            `## Summary`,
+            `- Agent-build Ralph loop for \`${ticket}\`: ${title}`,
+            `- Iterations: ${iterationsRun}`,
+            `- Tokens in/out: ${tokens.input} / ${tokens.output + tokens.reasoning}`,
+            `- Estimated USD: $${estimatedUsd.toFixed(4)} (DeepSeek Flash peak rate card; see run artifact)`,
+            '',
+            `Fixes ${ticket}`,
+            '',
+            `## Test plan`,
+            `- [ ] \`npm run verify\``,
+            `- [ ] \`npm run build\``,
+            `- [ ] Review agent-build summary artifact on the workflow run`
+          ].join('\n');
+          const created = gh(
+            [
+              'pr',
+              'create',
+              '--base',
+              'dev',
+              '--head',
+              branch,
+              '--title',
+              `${ticket}: ${title}`.slice(0, 120),
+              '--body',
+              prBody
+            ],
+            { cwd: repoRoot }
+          );
+          const urlMatch = `${created.stdout}\n${created.stderr}`.match(
+            /https:\/\/github\.com\/[^\s]+\/pull\/\d+/
+          );
+          prUrl = urlMatch ? urlMatch[0] : null;
+          if (created.status !== 0 || !prUrl) {
+            result = 'error';
+            stopReason = `gh pr create failed: ${created.stderr || created.stdout}`;
+          } else {
+            gh(['pr', 'edit', prUrl, '--add-label', 'automerge'], { cwd: repoRoot });
+          }
         }
       }
     }

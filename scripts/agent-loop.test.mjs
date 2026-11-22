@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildAgentPrompt,
+  buildGitPushArgs,
   classifyFailingCheck,
   decideLoopAction,
+  decidePushAndPrAction,
   estimateUsdFromTokens,
   formatJobSummaryMarkdown,
   parseOpenCodeJsonl,
+  pickAgentPublishBranch,
+  planAgentPublish,
   ticketSlugFrom
 } from './agent-loop.mjs';
 
@@ -173,5 +177,183 @@ describe('formatJobSummaryMarkdown', () => {
     expect(md).toContain('PAT-139');
     expect(md).toContain('$0.0123');
     expect(md).toContain('Tokens out:** 5');
+  });
+});
+
+describe('pickAgentPublishBranch', () => {
+  it('keeps the stable ticket branch by default', () => {
+    expect(
+      pickAgentPublishBranch({
+        ticketBranch: 'agent/PAT-119',
+        runId: '45047181346'
+      })
+    ).toEqual({
+      branch: 'agent/PAT-119',
+      reason: 'use stable ticket branch'
+    });
+  });
+
+  it('reuses the ticket branch when an open PR already exists', () => {
+    const picked = pickAgentPublishBranch({
+      ticketBranch: 'agent/PAT-119',
+      runId: '1',
+      openPrUrl: 'https://github.com/goodeats/canvas-sketch-vibe/pull/99',
+      hasMergedPr: false
+    });
+    expect(picked.branch).toBe('agent/PAT-119');
+    expect(picked.reason).toMatch(/open PR/i);
+  });
+
+  it('switches to a per-run branch when the ticket head was already merged', () => {
+    expect(
+      pickAgentPublishBranch({
+        ticketBranch: 'agent/PAT-119',
+        runId: '45047181346',
+        hasMergedPr: true
+      })
+    ).toEqual({
+      branch: 'agent/PAT-119-45047181346',
+      reason: 'ticket branch already has a merged PR; use a per-run branch'
+    });
+  });
+
+  it('refuses a merged head when run id is missing', () => {
+    const picked = pickAgentPublishBranch({
+      ticketBranch: 'agent/PAT-119',
+      hasMergedPr: true
+    });
+    expect(picked.branch).toBeNull();
+    expect(picked.reason).toMatch(/run id/i);
+  });
+});
+
+describe('decidePushAndPrAction', () => {
+  it('creates on a fresh remote', () => {
+    expect(decidePushAndPrAction({ remoteBranchExists: false })).toEqual({
+      pushMode: 'create',
+      expectedRemoteSha: null,
+      prAction: 'create',
+      existingPrUrl: null,
+      reason: 'fresh remote branch; push and create PR'
+    });
+  });
+
+  it('uses force-with-lease on a stale remote then creates the PR', () => {
+    const decision = decidePushAndPrAction({
+      remoteBranchExists: true,
+      remoteBranchSha: 'abc1234deadbeef'
+    });
+    expect(decision.pushMode).toBe('force-with-lease');
+    expect(decision.expectedRemoteSha).toBe('abc1234deadbeef');
+    expect(decision.prAction).toBe('create');
+    expect(decision.existingPrUrl).toBeNull();
+  });
+
+  it('updates an existing open PR instead of creating a duplicate', () => {
+    const decision = decidePushAndPrAction({
+      remoteBranchExists: true,
+      remoteBranchSha: 'abc1234deadbeef',
+      openPrUrl: 'https://github.com/goodeats/canvas-sketch-vibe/pull/99'
+    });
+    expect(decision.pushMode).toBe('force-with-lease');
+    expect(decision.prAction).toBe('update');
+    expect(decision.existingPrUrl).toBe('https://github.com/goodeats/canvas-sketch-vibe/pull/99');
+  });
+});
+
+describe('buildGitPushArgs', () => {
+  it('emits a normal push for create mode', () => {
+    expect(buildGitPushArgs({ branch: 'agent/PAT-119', pushMode: 'create' })).toEqual([
+      'push',
+      '-u',
+      'origin',
+      'HEAD:refs/heads/agent/PAT-119'
+    ]);
+  });
+
+  it('pins force-with-lease to the fetched remote SHA', () => {
+    expect(
+      buildGitPushArgs({
+        branch: 'agent/PAT-119',
+        pushMode: 'force-with-lease',
+        expectedRemoteSha: 'abc1234deadbeef'
+      })
+    ).toEqual([
+      'push',
+      '--force-with-lease=refs/heads/agent/PAT-119:abc1234deadbeef',
+      '-u',
+      'origin',
+      'HEAD:refs/heads/agent/PAT-119'
+    ]);
+  });
+});
+
+describe('planAgentPublish', () => {
+  it('matches the PAT-119 re-run failure: stale remote, no open PR → force-with-lease + create', () => {
+    const plan = planAgentPublish({
+      ticketBranch: 'agent/PAT-119',
+      runId: '45047181346',
+      ticketRemoteExists: true,
+      ticketRemoteSha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      ticketOpenPrUrl: null,
+      ticketHasMergedPr: false
+    });
+    expect(plan.ok).toBe(true);
+    expect(plan.branch).toBe('agent/PAT-119');
+    expect(plan.pushMode).toBe('force-with-lease');
+    expect(plan.prAction).toBe('create');
+    expect(plan.pushArgs?.[1]).toBe(
+      '--force-with-lease=refs/heads/agent/PAT-119:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+    );
+  });
+
+  it('updates an open PR on the stable ticket branch', () => {
+    const plan = planAgentPublish({
+      ticketBranch: 'agent/PAT-119',
+      runId: '9',
+      ticketRemoteExists: true,
+      ticketRemoteSha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      ticketOpenPrUrl: 'https://github.com/goodeats/canvas-sketch-vibe/pull/99',
+      ticketHasMergedPr: false
+    });
+    expect(plan.branch).toBe('agent/PAT-119');
+    expect(plan.prAction).toBe('update');
+    expect(plan.existingPrUrl).toContain('/pull/99');
+    expect(plan.pushMode).toBe('force-with-lease');
+  });
+
+  it('uses a per-run branch after the ticket head was merged, and can force-with-lease that too', () => {
+    const plan = planAgentPublish({
+      ticketBranch: 'agent/PAT-119',
+      runId: '45047181346',
+      ticketRemoteExists: true,
+      ticketRemoteSha: 'cccccccccccccccccccccccccccccccccccccccc',
+      ticketOpenPrUrl: null,
+      ticketHasMergedPr: true,
+      perRunRemoteExists: true,
+      perRunRemoteSha: 'dddddddddddddddddddddddddddddddddddddddd',
+      perRunOpenPrUrl: null
+    });
+    expect(plan.ok).toBe(true);
+    expect(plan.branch).toBe('agent/PAT-119-45047181346');
+    expect(plan.pushMode).toBe('force-with-lease');
+    expect(plan.prAction).toBe('create');
+    expect(plan.pushArgs?.[1]).toBe(
+      '--force-with-lease=refs/heads/agent/PAT-119-45047181346:dddddddddddddddddddddddddddddddddddddddd'
+    );
+  });
+
+  it('creates a fresh per-run branch when the merged ticket head has no leftover remote tip', () => {
+    const plan = planAgentPublish({
+      ticketBranch: 'agent/PAT-119',
+      runId: '45047181346',
+      ticketRemoteExists: false,
+      ticketOpenPrUrl: null,
+      ticketHasMergedPr: true,
+      perRunRemoteExists: false
+    });
+    expect(plan.branch).toBe('agent/PAT-119-45047181346');
+    expect(plan.pushMode).toBe('create');
+    expect(plan.prAction).toBe('create');
   });
 });

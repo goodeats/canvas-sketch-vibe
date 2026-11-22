@@ -147,6 +147,7 @@ jobs:
             --title "${{ steps.ticket.outputs.title }}" \
             --body-file /tmp/ticket-body.md \
             --branch "${{ steps.ticket.outputs.branch }}" \
+            --run-id "${{ github.run_id }}" \
             --issue-number "${{ steps.ticket.outputs.number }}" \
             --comment-target "${{ steps.ticket.outputs.comment_target }}" \
             --summary-out /tmp/agent-build/summary.json
