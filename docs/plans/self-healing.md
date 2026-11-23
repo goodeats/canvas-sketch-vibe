@@ -2,24 +2,25 @@
 
 Design for bounded diagnosis + fix PRs when hosted errors show up. Depends on [PAT-104](https://linear.app/patndev/issue/PAT-104/error-monitoring-sentry-exceptions-grafana-metricslogsalerts-for) (Sentry + Grafana). No autonomous production deploy and no unreviewed merge: **incident-fix PRs merge only on the owner's word**.
 
-**Status:** design for PAT-105 Phase 1 (Automations still off). Updated 2026-11-22: Mac setup is done, Sentry SDK shipped (#66 / T-27), PAT-106 framework mode is on `dev`, org `patn-dev` receives releases. Checked originally 2026-11-07 against Fly docs, Fly org `personal`, and self-heal practice (Sentry Seer, Cursor Automations, Copilot coding agent, Grafana alerting, pstack / software-factory workflows).
+**Status:** design for PAT-105 Phase 1 (Automations still off). Updated 2026-11-23 ([PAT-153](https://linear.app/patndev/issue/PAT-153/correct-self-healing-plan-doc-to-match-actual-sentry-setup)): the setup table now matches the real Sentry org (GitHub App not installed, Sentry → Slack skipped, channel `#alerts-traingles`). Also 2026-11-22: Sentry SDK shipped (#66 / T-27), PAT-106 framework mode is on `dev`, org `patn-dev` receives releases. Checked originally 2026-11-07 against Fly docs, Fly org `personal`, and self-heal practice (Sentry Seer, Cursor Automations, Copilot coding agent, Grafana alerting, pstack / software-factory workflows).
 
-**How to use this doc:** setup is complete ([Mac setup completed](#mac-setup-completed)); read [Recommendation](#recommendation), then [Phased rollout](#phased-rollout) for Phase 1. Lasting choices are T-37 / T-38 in [`../tech-decisions.md`](../tech-decisions.md). SDK ops: [`../ops-sentry.md`](../ops-sentry.md).
+**How to use this doc:** setup status is in [Setup status](#setup-status-corrected-2026-11-23); read [Recommendation](#recommendation), then [Phased rollout](#phased-rollout) for Phase 1. Lasting choices are T-37 / T-38 in [`../tech-decisions.md`](../tech-decisions.md). SDK ops: [`../ops-sentry.md`](../ops-sentry.md).
 
 ---
 
-## Mac setup (completed)
+## Setup status (corrected 2026-11-23)
 
-Owner confirmed 2026-11-22: Sentry projects, Fly secrets, and Sentry GitHub / Slack / Linear integrations are done. **Cursor Automations stay off** until PAT-105 Phase 1.
+Owner confirmed 2026-11-22 and the status was corrected on 2026-11-23: Sentry projects, Fly secrets, and the Sentry → Linear integration are done; the Sentry GitHub App is not installed and Sentry → Slack is skipped on the free plan. **Cursor Automations stay off** until PAT-105 Phase 1.
 
 | Step | Result |
 | --- | --- |
 | Fly-SSO Sentry org | Reused existing org (do not `fly ext sentry create`; API still rejects new integrations). |
 | Sentry projects | Org `patn-dev`: `canvas-sketch-vibe-staging` and `canvas-sketch-vibe`, receiving releases. |
 | `SENTRY_DSN` on Fly | Set on both `canvas-sketch-vibe-staging` and `canvas-sketch-vibe`. |
-| Sentry GitHub App | Installed on `goodeats/canvas-sketch-vibe` (commit/release tracking, suspect commits, stack-trace linking). Seer Autofix PR creation left off. |
-| Sentry → Slack + Linear | Connected. Staging new-issue alerts can notify Slack; Linear optional. |
-| Cursor integrations | Sentry + Slack available. Automations **off** (kill switch #1). |
+| Sentry GitHub App | **Not installed.** The `goodeats` GitHub account is already linked to another Sentry org and the free plan blocks sharing it. No suspect commits or GitHub linking for now. |
+| Sentry → Linear | Connected (Sentry org `patn-dev` → Linear `Patn`); staging new-issue alerts can open Linear issues. |
+| Sentry → Slack | **Skipped** (Sentry's Slack integration needs the Team plan; we are on the free plan). Target channel when it lands: `#alerts-traingles`. A custom route (Sentry webhook → our own automation) may replace it later. |
+| Cursor integrations | Sentry (patn-dev), Slack, and Linear (Patn) connected. Automations **off** (kill switch #1). |
 | fly-metrics.net | Org dashboards for both apps; Grafana log search (7-day) from the Fly app dashboard. No Grafana Cloud. |
 
 Optional later (not blocking Phase 1): Sentry Uptime on `https://staging.traingles.com/healthz`; Cursor spend cap review; Cursor iOS for phone merges.
@@ -34,13 +35,13 @@ Public hosts only: **https://staging.traingles.com** and **https://traingles.com
 
 Hosted staging ([staging.traingles.com](https://staging.traingles.com)) and production ([traingles.com](https://traingles.com)) had no exception capture when the 2026-11-06 GitHub sign-in failure happened. PAT-104 (Sentry SDK + fly-metrics.net) has shipped. PAT-105 is the next loop: a **new, deduplicated** Sentry issue above a threshold starts a **bounded** cloud-agent run that diagnoses, writes a regression test, and opens a fix PR to `dev`. The owner merges. Production still only moves through a release PR (`dev` → `main`).
 
-The owner works hosted-only and is often phone-only, so the loop has to notify on Slack/Linear and stay reviewable from GitHub Mobile / Cursor iOS.
+The owner works hosted-only and is often phone-only, so the loop has to notify on Linear (and Slack via Cursor) and stay reviewable from GitHub Mobile / Cursor iOS.
 
 ---
 
 ## Where the repo is today
 
-| Piece | State (2026-11-22) |
+| Piece | State (2026-11-23) |
 | --- | --- |
 | App | Express 5 + React Router v7 **framework mode** (PAT-106 done): `app/routes.ts`, loaders/actions, Express host. |
 | Host | Fly.io, 1 machine per app, SQLite + Litestream → Tigris. Staging = `dev`, prod = `main`. Public: https://staging.traingles.com / https://traingles.com. |
@@ -48,7 +49,7 @@ The owner works hosted-only and is often phone-only, so the loop has to notify o
 | Errors | `server/errors.ts` (`AppError` 4xx). Sentry SDK shipped (#66 / T-27): `@sentry/node` + `@sentry/react`, `server/instrument.ts`, runtime `GET /sentry-config`, staging `GET /debug-sentry`. Ops: [`../ops-sentry.md`](../ops-sentry.md). |
 | CI | GitHub Actions `verify + build`, `branch flow`, `pr-guard`, GitGuardian. Opt-in `automerge` into `dev` (T-33). GitHub Free: no rulesets. |
 | Agents | Cursor Cloud Agents open PRs to `dev`. [`../agent-access.md`](../agent-access.md) lets them auto-merge green feature PRs; **incident-fix / `self-heal` PRs never auto-merge** (owner only). |
-| Monitoring | Org `patn-dev` projects `canvas-sketch-vibe-staging` / `canvas-sketch-vibe` receive releases. Fly has `SENTRY_DSN` on both apps. fly-metrics.net for dashboards/log search. Cursor Automations **off**. |
+| Monitoring | Org `patn-dev` projects `canvas-sketch-vibe-staging` / `canvas-sketch-vibe` receive releases. Fly has `SENTRY_DSN` on both apps. Sentry → Linear connected; Sentry → Slack skipped (Team plan); no Sentry GitHub App. fly-metrics.net for dashboards/log search. Cursor Automations **off**. |
 | PAT-104 | Done (SDK + secrets + projects). This design PR does not re-implement the SDK. |
 | PAT-105 | Design (this doc). Phase 1 implementation not started; Automations stay off. |
 
@@ -121,7 +122,7 @@ fly extensions sentry create --app canvas-sketch-vibe-staging --yes
 | Release / env tags | Sentry environments + `COMMIT_SHA` | — | Already set by T-27 SDK |
 | Dashboards | fly-metrics.net | — | Use it |
 | Log access | `fly logs` + Grafana search (7d) | Short retention | Accept |
-| Alert on exception spike | Not Grafana | Sentry issue alerts | Sentry → Slack (+ Linear) |
+| Alert on exception spike | Not Grafana | Sentry issue alerts | Sentry → Linear; Sentry → Slack skipped (Team plan) |
 | Alert on `/healthz` | Fly HTTP check (machine health) | No Slack from Fly checks | Optional Sentry Uptime; Grafana Cloud later |
 | Self-heal trigger | Not Fly | Needs Sentry issue events | Cursor Automations Sentry trigger |
 
@@ -159,9 +160,9 @@ Grafana (Fly or Cloud) sees proxy 5xx, CPU, volume, OOM. It does not see a stack
 
 **Path A, with D as the Saturday human path, E as a documented fallback.** Confidence **82%** (T-38).
 
-1. **PAT-104 (done):** Sentry SDK + `SENTRY_DSN` Fly secret + fly-metrics.net + Sentry Slack/Linear. No Grafana Cloud. No `fly ext sentry create`.
+1. **PAT-104 (done):** Sentry SDK + `SENTRY_DSN` Fly secret + fly-metrics.net + Sentry → Linear. Sentry → Slack skipped (Team plan); no Sentry GitHub App. No Grafana Cloud. No `fly ext sentry create`.
 2. **PAT-105 phase 1 (not started):** Cursor Automation on staging **Issue created**. Keep **off** until Phase 1 implementation. Prompt below. Opens a PR to `dev` or a Slack "cannot safely fix" note. **Never merges.**
-3. **Human path:** Sentry/Slack ping → owner on the phone `@Cursor` in the thread, or `@cursor` on the Linear issue.
+3. **Human path:** Linear notification → owner on the phone `@Cursor` in Slack, or `@cursor` on the Linear issue.
 4. **Fallback:** if Automations' Sentry trigger is missing on this Cursor plan, Sentry webhook → GitHub `repository_dispatch` → Cursor Cloud Agents API (path E). Do not build it until A is blocked.
 5. **Not now:** Seer as the coder (B), Copilot (F), Grok Bot (G), Grafana-driven code PRs.
 
@@ -191,8 +192,9 @@ Fly proxy metrics ──► fly-metrics.net (dashboards, log search)
                                                        │
                     ┌──────────────────────────────────┼──────────────────────────┐
                     ▼                                  ▼                          ▼
-             Slack #traingles-alerts            Linear (optional)         Cursor Automation
-             (always; phone)                    (optional ticket)         (staging, Issue created)
+             Slack #alerts-traingles            Linear (connected)        Cursor Automation
+             (Sentry → Slack skipped;           (issue per alert)         (staging, Issue created)
+              custom webhook route later)
                     │                                                          │
                     │  Saturday: owner @Cursor                                 │  Cloud Agent
                     └─────────────────────────────┬────────────────────────────┘
@@ -234,7 +236,7 @@ Hard rules:
 - One logical change. `npm run verify` must pass.
 - Add a regression test that failed on this error, then passes.
 - Follow AGENTS.md, the verify skill, kebab-case filenames, headless import boundary.
-- If the issue is auth, secrets, OAuth, Litestream, or you are not ≥80% sure of the root cause: do not write a fix. Slack #traingles-alerts with the diagnosis and stop.
+- If the issue is auth, secrets, OAuth, Litestream, or you are not ≥80% sure of the root cause: do not write a fix. Slack #alerts-traingles with the diagnosis and stop.
 - If a PR already exists whose body contains this Sentry issue URL, stop.
 - Redact cookies, Authorization, MCP bearer, OAuth codes from anything you quote.
 
@@ -255,7 +257,7 @@ Steps:
 
 - SDK on server + client, DSN from env, no-op when unset — shipped #66 / T-27. Details: [`../ops-sentry.md`](../ops-sentry.md).
 - `environment` = `staging` | `production`; `release` = `COMMIT_SHA`.
-- Sentry Slack/Linear integrations connected; Automations still off.
+- Sentry → Linear connected; Sentry → Slack skipped (Team plan); Sentry GitHub App not installed. Automations still off.
 - fly-metrics.net confirmed for both apps.
 - Kill switch remains "don't enable the automation."
 - **Exit (met):** staging probe / releases visible in `canvas-sketch-vibe-staging` with env + SHA; secrets scrubbed.
@@ -269,7 +271,7 @@ Steps:
 
 ### Phase 2 — Production notify; still no auto PR from prod
 
-- Production Sentry → Slack (and Linear if useful).
+- Production Sentry → Linear (Sentry → Slack needs the Team plan; a custom Sentry-webhook route could add Slack later).
 - Production Cursor automation **off**. Owner may `@Cursor` from Slack.
 - Optional: Sentry Uptime on both `/healthz` URLs.
 
@@ -302,14 +304,15 @@ Full ops, verify steps, and kill switch: [`../ops-sentry.md`](../ops-sentry.md).
 
 Where it is set, and whether it needs the Mac.
 
-| Item | Where | Status (2026-11-22) | Notes |
+| Item | Where | Status (2026-11-23) | Notes |
 | --- | --- | --- | --- |
 | Sentry org (existing Fly SSO) | sentry.io / Fly SSO | **Done** | Org `patn-dev`; do not `fly ext sentry create` |
 | Two Sentry projects + DSNs | Sentry UI | **Done** | `canvas-sketch-vibe-staging`, `canvas-sketch-vibe` |
 | `SENTRY_DSN` | Fly secrets, both apps | **Done** | Same name as the old extension |
-| Sentry GitHub App | GitHub.com install | **Done** | Repo `goodeats/canvas-sketch-vibe` only |
-| Sentry Slack + Linear apps | Sentry integrations | **Done** | Channel `#traingles-alerts` (or equivalent) |
-| Cursor ↔ Sentry, Slack | cursor.com integrations | **Done** | |
+| Sentry GitHub App | GitHub.com install | **Skip** | Not installed: `goodeats` is already linked to another Sentry org and the free plan blocks sharing. No suspect commits / GitHub linking. |
+| Sentry → Linear | Sentry integrations | **Done** | Sentry org `patn-dev` → Linear `Patn` |
+| Sentry → Slack | Sentry integrations | **Skip** | Needs Team plan (free plan). Channel `#alerts-traingles` when it lands; a custom Sentry-webhook route is an alternative. |
+| Cursor ↔ Sentry, Slack, Linear | cursor.com integrations | **Done** | Sentry (patn-dev), Slack, Linear (Patn) |
 | Cursor spend cap | Cursor dashboard | Optional | Kill switch #4 |
 | Cursor Automation (**off**) | cursor.com/automations | **Off** (keep) | Kill switch #1; Phase 1 turns it on |
 | fly-metrics.net | Fly login | **Done** | No new account |
@@ -373,17 +376,18 @@ PAT-105 is not done until these pass on **staging**. They are the definition of 
 | 2026-11-07 | Evaluated Fly first. `fly ext sentry create` rejected on `canvas-sketch-vibe-staging` (`Sentry is no longer accepting new Fly.io integrations`). Reuse the existing Fly-SSO Sentry org; set `SENTRY_DSN` by hand. fly-metrics.net + Grafana log search are the Grafana/logs solution; Grafana Cloud deferred until we want PromQL alerts. |
 | 2026-11-07 | Self-heal coder = Cursor Cloud Agent via Automations Sentry trigger (T-38). Slack `@Cursor` is the human path. GitHub Actions + Cursor API is the fallback. Seer/Copilot/Grok Bot are not the default. Incident-fix PRs never auto-merge, including into `dev`. |
 | 2026-11-07 | Design PR deferred the SDK (Express `--import`, OAuth redaction, Vite build-time DSN, PAT-106). SDK later shipped separately as T-27 / #66. |
-| 2026-11-22 | Rebase onto `dev`: T-25/T-26 are React Router; self-heal decisions renumbered to T-37/T-38. Mac setup confirmed done; Automations stay off. PAT-106 done. Point SDK ops at [`../ops-sentry.md`](../ops-sentry.md). |
+| 2026-11-22 | Rebase onto `dev`: T-25/T-26 are React Router; self-heal decisions renumbered to T-37/T-38. Mac setup confirmed (GitHub App / Slack status corrected 2026-11-23); Automations stay off. PAT-106 done. Point SDK ops at [`../ops-sentry.md`](../ops-sentry.md). |
+| 2026-11-23 | PAT-153 corrects the setup to match the real org: Sentry GitHub App **not installed** (`goodeats` is linked to another Sentry org; free plan blocks sharing), Sentry → Slack **skipped** (needs Team plan; custom webhook route may replace it), channel `#alerts-traingles`. `SENTRY_DSN`, Sentry → Linear, and Cursor integrations stay as recorded. |
 
 ## Open questions
 
 - Does this Cursor plan show **Sentry** under Automations triggers? If not, path E. (Still open; Automations stay off until Phase 1.)
-- Fly-SSO Sentry: still Team (sponsored year) or already Developer quota? Affects retention, not the architecture.
+- Fly-SSO Sentry plan: confirmed **free** as of 2026-11-23 (no Team plan), so Sentry → Slack stays skipped. Retention/quotas affect the Team-plan revisit, not the architecture.
 - Two projects already chosen (`canvas-sketch-vibe-staging` / `canvas-sketch-vibe`). Confirm alert routing still matches that split.
 
 ## Related
 
-- Linear: [PAT-105](https://linear.app/patndev/issue/PAT-105/self-healing-bug-fixes-sentry-incidents-trigger-bounded-diagnosis-fix), [PAT-104](https://linear.app/patndev/issue/PAT-104/error-monitoring-sentry-exceptions-grafana-metricslogsalerts-for), [PAT-106](https://linear.app/patndev/issue/PAT-106/adopt-react-router-v7-framework-mode-with-explicit-approutests-config)
+- Linear: [PAT-105](https://linear.app/patndev/issue/PAT-105/self-healing-bug-fixes-sentry-incidents-trigger-bounded-diagnosis-fix), [PAT-104](https://linear.app/patndev/issue/PAT-104/error-monitoring-sentry-exceptions-grafana-metricslogsalerts-for), [PAT-106](https://linear.app/patndev/issue/PAT-106/adopt-react-router-v7-framework-mode-with-explicit-approutests-config), [PAT-153](https://linear.app/patndev/issue/PAT-153/correct-self-healing-plan-doc-to-match-actual-sentry-setup)
 - Fly: [Sentry extension](https://fly.io/docs/monitoring/sentry), [Metrics](https://fly.io/docs/monitoring/metrics), [Search logs](https://fly.io/docs/monitoring/search-logs), [Export logs](https://fly.io/docs/monitoring/exporting-logs)
 - Cursor: [Automations](https://cursor.com/docs/cloud-agent/automations.md), [Investigate Sentry issues](https://cursor.com/workflows/autonomous-agents/investigate-sentry-issues), [Slack](https://cursor.com/docs/integrations/slack), [Cloud Agents API](https://cursor.com/docs/cloud-agent/api/endpoints.md)
 - Sentry: [Cursor Agent](https://docs.sentry.io/integrations/coding-agents/cursor/), [Seer Autofix](https://docs.sentry.io/product/ai-in-sentry/seer/autofix/), [GitHub](https://docs.sentry.io/integrations/source-code-mgmt/github/), [Linear](https://linear.app/docs/sentry), [Copilot](https://docs.sentry.io/integrations/coding-agents/copilot/)
