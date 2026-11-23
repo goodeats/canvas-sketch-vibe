@@ -71,6 +71,7 @@ Skills live in `.cursor/skills/<name>/SKILL.md`. Read the ones that match. Don't
 | Product direction review | `product-review` |
 | Hosting, deploys, backups on Fly | `docs/plans/deployment.md` |
 | Sentry exceptions (hosted) | `docs/ops-sentry.md` |
+| Sentry, Grafana, incident-fix / self-heal PRs | `docs/plans/self-healing.md` |
 | Merging PRs, watching deploys, agent secrets | `docs/agent-access.md` |
 | Labeled DeepSeek / OpenCode Ralph builds | `docs/agent-build.md` |
 | Stress-testing a plan with the user | `grilling` |
@@ -102,7 +103,7 @@ When delegating:
 - Spike scope: don't make drastic changes to the current editor while building the engine.
 - Branch from `dev` and open every PR **into `dev`**; never base a PR on another feature branch (it gets closed when that branch is deleted). `main` only takes release PRs from `dev`. Never delete `dev` or `main`. See [`docs/shipping.md`](docs/shipping.md); enforced by the `branch flow` check.
 - PR bodies include `Fixes PAT-xxx` so Linear marks the issue done on merge (`create-pr` skill).
-- Owner's standing permission: agents land work on `dev` by opting into squash auto-merge (label `automerge`, or `gh pr merge --auto --squash` once that setting is on) when every check is green. They do not hand-merge. They do not opt in when the diff touches a lockfile, `Dockerfile`, `fly.toml`, `.github/workflows/`, or `reference/` unless Pat has added `infra-reviewed`, and they never add that label themselves. Merge into `main` only when the task says to release, and only with a merge commit. Never auto-merge `main`. Watch the deploy after every merge. Details: [`docs/agent-access.md`](docs/agent-access.md) and [`docs/shipping.md`](docs/shipping.md).
+- Owner's standing permission: agents land work on `dev` by opting into squash auto-merge (label `automerge`, or `gh pr merge --auto --squash` once that setting is on) when every check is green. They do not hand-merge. They do not opt in when the diff touches a lockfile, `Dockerfile`, `fly.toml`, `.github/workflows/`, or `reference/` unless Pat has added `infra-reviewed`, and they never add that label themselves. Incident-fix / `self-heal` PRs (Sentry-triggered) never auto-merge — owner merges only ([`docs/plans/self-healing.md`](docs/plans/self-healing.md)). Merge into `main` only when the task says to release, and only with a merge commit. Never auto-merge `main`. Watch the deploy after every merge. Details: [`docs/agent-access.md`](docs/agent-access.md) and [`docs/shipping.md`](docs/shipping.md).
 
 ## Keeping this file useful
 

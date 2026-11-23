@@ -68,6 +68,8 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-31 | Theme | `theme` cookie (`light`/`dark`/`system`), SSR class on `<html>`, blocking head script for system; shadcn/Radix, no `next-themes` | 90% | A second signed-in surface needs a different default, or the cookie must be partitioned |
 | T-34 | Lab preview | Client `generate` + `renderSvg`. Browser bundle stubs PNG decode; pixel stays a server save | 88% | Lab edits pixel fill or stroke |
 | T-36 | Agent-build loop | Label `agent-build` → Actions → OpenCode CLI `@opencode/cli@2.3.2` + DeepSeek `deepseek-flash` Ralph loop → verify+build → reuse/update `agent/<ticket>` (force-with-lease) or `agent/<ticket>-<run_id>` after merge → `automerge`; caps 8 / $2 / 2× same check | 88% | Stage 2 scoreboard (PAT-142) or OpenCode major |
+| T-37 | Hosted monitoring | Sentry via the existing Fly-SSO org (`patn-dev`) + hand-set `SENTRY_DSN` Fly secret (not `fly ext sentry create`); dashboards/logs on Fly Grafana (`fly-metrics.net`) and Grafana log search | 88% | Fly restores Sentry provisioning; we need PromQL Slack alerts (then Grafana Cloud) |
+| T-38 | Incident-fix loop | Cursor Automations Sentry trigger → Cloud Agent PR to `dev`, never merged by agents; Slack `@Cursor` is the human path | 82% | First forced-error drill fails; Automations lacks Sentry triggers on this plan (fall back to GitHub Actions + Cursor API) |
 
 ---
 
@@ -306,6 +308,27 @@ Event-only GitHub Actions workflow (`.github/workflows/agent-build.yml`): label 
 
 **Why:** cheapest buildable stage toward a repo-orchestrated loop (PAT-140) without burning Cursor/Grok weekly quota; reuses existing CI gates and automerge. Stable `agent/<ticket>` keeps one PR per ticket across Actions re-runs (force-with-lease over a per-run branch name). **Alternatives:** Cursor cloud agents per ticket (cost/pool); a cron sweeper (rejected — event trigger only); always `agent/<ticket>-<run_id>` (works, but duplicates PRs for the same ticket). **Revisit when:** stage 2 scoreboard (PAT-142) needs richer telemetry, or OpenCode major changes CLI flags.
 
+### T-37 Hosted monitoring: Sentry DSN + Fly Grafana (88%)
+PAT-104. Exception capture is Sentry; machine/proxy health and log search are Fly's managed stack. Checked 2026-11-07 against [Fly Sentry docs](https://fly.io/docs/monitoring/sentry), [Fly metrics](https://fly.io/docs/monitoring/metrics), [log search](https://fly.io/docs/monitoring/search-logs), and the live org:
+
+- `fly ext sentry create --app canvas-sketch-vibe-staging` returns `createAddOn Sentry is no longer accepting new Fly.io integrations`. The Sentry partnership post is deprecated (August 2026). Existing Fly-provisioned projects (`patn-dev-stack`, `epic-pppaaattt-c2a6`, `emma-app-6496`, plus stagings) still list and still have `SENTRY_DSN`. Org `patn-dev` now also has `canvas-sketch-vibe-staging` and `canvas-sketch-vibe`, with `SENTRY_DSN` on both Fly apps.
+- Reuse that Fly-SSO Sentry org (`patn-dev`): projects created in the UI; `fly secrets set SENTRY_DSN=…` on each app (same env var the old extension injected). Do not open a second Sentry org unless SSO is dead.
+- Grafana: [fly-metrics.net](https://fly-metrics.net) is already the org dashboard (built-in `fly_edge_*` / `fly_instance_*` / `fly_volume_*`, ~15 day retention, no extra charge). Grafana log search is 7 days, beta, free during beta. Fly's managed Grafana has **no alerting**.
+- Alerts: Sentry issue/uptime rules → Slack. Grafana Cloud (or a self-hosted Grafana scraping `https://api.fly.io/prometheus/<org>/`) only if we want PromQL-threshold alerts. No Fly Log Shipper until 7-day search is not enough.
+
+SDK shipped as T-27 (`@sentry/node` + `@sentry/react`, runtime `/sentry-config`). Source maps remain a later slice. Ops: [`docs/ops-sentry.md`](ops-sentry.md). Plan: [`docs/plans/self-healing.md`](plans/self-healing.md).
+- **Alternatives:** Grafana Cloud as the primary dashboard (duplicates fly-metrics.net); new sentry.io signup (splits orgs); `fly ext sentry create` (API rejects it).
+- **Hesitation:** Fly-SSO sponsored Team plan may already have fallen back to Developer quota (30-day retention). Architecture is the same.
+
+### T-38 Incident-fix loop: Cursor Automations → PR to `dev` (82%)
+PAT-105. A new Sentry issue on **staging** starts a Cursor Cloud Agent (Automations Sentry *Issue created* trigger, or the marketplace "Investigate Sentry issues" template). The agent diagnoses, writes a regression test, opens a PR to `dev` labeled `self-heal`, and Slacks the link. **It never merges.** Production Sentry only notifies. The owner merges from GitHub Mobile / Cursor iOS. Saturday human path: Slack `@Cursor` on the alert thread (bot-posted `@Cursor` mentions are unreliable, so they are not the auto-router).
+
+Why not the other coders: Seer Autofix does not follow this repo's `verify` / kebab-case / `dev` base and is a paid Sentry add-on (price model changing 2026-12-08). Copilot coding agent needs Copilot Pro+, not Copilot Free, and also does not know the skills. A Grok Bot / BDK Slack coordinator is a hosted service this one-person app does not need. GitHub Actions + Cursor API is the fallback if Automations has no Sentry trigger on this plan. Grafana alerts never open code PRs (no stack trace).
+
+pstack / "software factory" here means the invariants (one owner per PR, proof via `verify`, human only on merge), not a coordinator bot. Plan: [`docs/plans/self-healing.md`](plans/self-healing.md). Agent rule: [`docs/agent-access.md`](agent-access.md).
+- **Alternatives:** Seer opens the PR; Seer RCA then Cursor; Sentry Slack → `@Cursor`; Actions webhook; Copilot; Grok Bot.
+- **Hesitation:** Automations Sentry triggers have not been exercised on this repo yet. First forced-error drill is the revisit.
+
 ---
 
 ## Watchlist
@@ -321,6 +344,8 @@ Event-only GitHub Actions workflow (`.github/workflows/agent-build.yml`): label 
 | `@napi-rs/canvas` | Fallback rasterizer / Canvas 2D in Node | npm, releases |
 | `npm audit` dev-only leftovers | `braces` DoS (no fixed release) via `shadcn` CLI; old `esbuild` via `drizzle-kit`'s `@esbuild-kit`. Both dev CLIs; the offered fixes are downgrades | `npm audit`; drizzle-kit 1.0 drops `@esbuild-kit` |
 | MCP spec / SDK | Next revision after `2026-07-28`; SDK v2 minors | modelcontextprotocol.io changelog, SDK releases |
+| Fly Sentry extension | `create` is retired; `list`/`dashboard` still work for old apps (T-37) | `fly ext sentry create`; fly.io/docs/monitoring/sentry |
+| fly-metrics.net alerting | Managed Grafana still has no alert rules (T-37) | fly.io/docs/monitoring/metrics *Alerting* |
 
 ## Review log
 
@@ -340,6 +365,7 @@ Event-only GitHub Actions workflow (`.github/workflows/agent-build.yml`): label 
 | 2026-11-07 | owner + agent | T-25 (PAT-106): React Router v7 framework mode, explicit `app/routes.ts`, Express host. |
 | 2026-11-07 | agent | T-26 (PAT-107): UI pages as route modules with loaders/actions, pathless `_app`/`_auth`, real HTTP 404s. `ClientOnly` removed. |
 | 2026-11-07 | agent | T-27: Sentry SDK errors-only (`@sentry/node` + `@sentry/react`), runtime `/sentry-config`, staging `/debug-sentry`. Client init in `app/entry.client.tsx` after PAT-106. |
+| 2026-11-07 | agent | T-37 (Sentry DSN + Fly Grafana; `fly ext sentry create` is retired) and T-38 (Cursor Automations incident-fix PRs to `dev`, never auto-merged). Plan: `docs/plans/self-healing.md`. Rebased 2026-11-22 onto `dev` after T-25/T-26 were taken by React Router.
 | 2026-11-07 | agent | T-23 (PAT-110): Epic Stack 035 CSRF — SameSite=Lax + no mutating GET + origin allowlist middleware; OAuth state/PKCE in AuthStore; login honeypot; `redirect_uri` from canonical origin. |
 | 2026-11-07 | agent | T-23 HOLD: each deploy trusts only its own canonical origin; origin-guard logs sanitize scheme+host (never Referer/Origin query); malformed/`null`/multi-value Origin rejected in production. |
 | 2026-11-22 | agent | T-23 HOLD (PAT-138): allow `Sec-Fetch-Site: same-origin` even when `Origin` is `null`/missing (plain HTML login form POST); auth pages use `Referrer-Policy: same-origin`. |
