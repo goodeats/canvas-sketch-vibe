@@ -21,6 +21,21 @@ Never hardcode a DSN. Never commit one. Fly already has `SENTRY_DSN` as a secret
 | `SENTRY_PROBE_TOKEN` | Fly secret, **staging only** | Optional. Enables `GET /debug-sentry` only when `FLY_APP_NAME` is `canvas-sketch-vibe-staging` (or `SENTRY_ENVIRONMENT=staging` off Fly). Do **not** set this on production. |
 | `SENTRY_ENVIRONMENT` | optional override | Leave unset on Fly; `FLY_APP_NAME` is enough. |
 | `SENTRY_AUTH_TOKEN` | not used yet | Source maps / release registry are a later slice. |
+| `SENTRY_WEBHOOK_SECRET` | Fly secret, set by the owner later | HMAC key for `POST /hooks/sentry`. Unset → the route answers `503` and the app still boots. Never commit it. |
+| `SLACK_ALERTS_WEBHOOK_URL` | Fly secret, set by the owner later | Slack incoming webhook for `#alerts-traingles`. Unset → `503`. Never commit it. |
+
+## Sentry → Slack webhook (PAT-154)
+
+Free-plan replacement for Sentry's Slack integration: Sentry calls our endpoint, and we post a short message to Slack.
+
+- **Webhook URL:** `https://staging.traingles.com/hooks/sentry` (the same path on production when it is enabled).
+- **Internal Integration:** `traingles-alerts` in org `patn-dev`, subscribed to **Issue** webhooks. Add **Alert** webhooks if you also want `event_alert` relays.
+- **Route:** `POST /hooks/sentry` is public and stateless: it runs before the GitHub auth gate (PAT-99 removed the old PIN guard) and before the origin guard, and it never reads the session.
+- **Verification:** the raw body is hashed with HMAC-SHA256 keyed by `SENTRY_WEBHOOK_SECRET` and compared in constant time to `Sentry-Hook-Signature`. Missing or mismatched → `401`. Missing either env var → `503` (logged per request, no boot failure).
+- **Relay:** `Sentry-Hook-Resource: issue` with `action=created`, and `event_alert`. The Slack message carries the issue title, project, environment, level, and web URL (issue webhooks carry no environment field, so that line reads `unknown environment`). Slack is called fire-and-forget after the `200`; a Slack failure is logged, never returned to Sentry.
+- **Ignored:** every other resource and other `issue` actions (`resolved`, `assigned`, …) → `200` with no Slack call.
+
+Tests: `server/sentry-hook-routes.test.ts` mocks Slack `fetch` and covers a valid signature, bad/missing signature, missing env, and an ignored resource.
 
 ## Scrubbing
 

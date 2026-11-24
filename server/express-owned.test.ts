@@ -8,6 +8,7 @@ describe('expressOwned (Vite combined-server skip list)', () => {
     '/mcp',
     '/sentry-config',
     '/debug-sentry',
+    '/hooks/sentry',
     '/api/sketches',
     '/login',
     '/logout',
@@ -18,7 +19,10 @@ describe('expressOwned (Vite combined-server skip list)', () => {
     assert.equal(expressOwned.test(path), true);
   });
 
-  it.each(['/', '/sketches/foo', '/new', '/debug-sentry-nope'])('lets Vite handle %s', (path) => {
-    assert.equal(expressOwned.test(path), false);
-  });
+  it.each(['/', '/sketches/foo', '/new', '/debug-sentry-nope', '/hooks/other'])(
+    'lets Vite handle %s',
+    (path) => {
+      assert.equal(expressOwned.test(path), false);
+    }
+  );
 });

@@ -19,7 +19,7 @@ Owner confirmed 2026-11-22 and the status was corrected on 2026-11-23: Sentry pr
 | `SENTRY_DSN` on Fly | Set on both `canvas-sketch-vibe-staging` and `canvas-sketch-vibe`. |
 | Sentry GitHub App | **Not installed.** The `goodeats` GitHub account is already linked to another Sentry org and the free plan blocks sharing it. No suspect commits or GitHub linking for now. |
 | Sentry → Linear | Connected (Sentry org `patn-dev` → Linear `Patn`); staging new-issue alerts can open Linear issues. |
-| Sentry → Slack | **Skipped** (Sentry's Slack integration needs the Team plan; we are on the free plan). Target channel when it lands: `#alerts-traingles`. A custom route (Sentry webhook → our own automation) may replace it later. |
+| Sentry → Slack | **Skipped** (Sentry's Slack integration needs the Team plan; we are on the free plan). Target channel when it lands: `#alerts-traingles`. A custom route (Sentry webhook → our own automation) may replace it later. PAT-154 adds `POST /hooks/sentry` (owner sets its secrets). |
 | Cursor integrations | Sentry (patn-dev), Slack, and Linear (Patn) connected. Automations **off** (kill switch #1). |
 | fly-metrics.net | Org dashboards for both apps; Grafana log search (7-day) from the Fly app dashboard. No Grafana Cloud. |
 
@@ -378,6 +378,7 @@ PAT-105 is not done until these pass on **staging**. They are the definition of 
 | 2026-11-07 | Design PR deferred the SDK (Express `--import`, OAuth redaction, Vite build-time DSN, PAT-106). SDK later shipped separately as T-27 / #66. |
 | 2026-11-22 | Rebase onto `dev`: T-25/T-26 are React Router; self-heal decisions renumbered to T-37/T-38. Mac setup confirmed (GitHub App / Slack status corrected 2026-11-23); Automations stay off. PAT-106 done. Point SDK ops at [`../ops-sentry.md`](../ops-sentry.md). |
 | 2026-11-23 | PAT-153 corrects the setup to match the real org: Sentry GitHub App **not installed** (`goodeats` is linked to another Sentry org; free plan blocks sharing), Sentry → Slack **skipped** (needs Team plan; custom webhook route may replace it), channel `#alerts-traingles`. `SENTRY_DSN`, Sentry → Linear, and Cursor integrations stay as recorded. |
+| 2026-11-24 | PAT-154 ships the free-plan Slack relay: `POST /hooks/sentry` verifies Sentry's `Sentry-Hook-Signature` (HMAC-SHA256) and forwards `issue`/`created` plus `event_alert` to a Slack incoming webhook. Public and stateless; `503` when `SENTRY_WEBHOOK_SECRET` or `SLACK_ALERTS_WEBHOOK_URL` is unset. No PAT-105 trigger yet. |
 
 ## Open questions
 
