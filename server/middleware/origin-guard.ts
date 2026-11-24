@@ -4,7 +4,7 @@ import { checkMutatingOrigin, type OriginConfig, sanitizeLoggedOrigin } from '..
 const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 function isExemptPath(path: string): boolean {
-  return path === '/mcp' || path.startsWith('/mcp/') || path === '/healthz';
+  return path === '/mcp' || path.startsWith('/mcp/') || path === '/healthz' || path === '/hooks/sentry';
 }
 
 function logBlocked(request: Request, reason: string): void {
