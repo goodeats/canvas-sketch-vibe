@@ -70,6 +70,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-36 | Agent-build loop | Label `agent-build` → Actions → OpenCode CLI `@opencode/cli@2.3.2` + DeepSeek `deepseek-flash` Ralph loop → verify+build → reuse/update `agent/<ticket>` (force-with-lease) or `agent/<ticket>-<run_id>` after merge → `automerge`; caps 8 / $2 / 2× same check | 88% | Stage 2 scoreboard (PAT-142) or OpenCode major |
 | T-37 | Hosted monitoring | Sentry via the existing Fly-SSO org (`patn-dev`) + hand-set `SENTRY_DSN` Fly secret (not `fly ext sentry create`); dashboards/logs on Fly Grafana (`fly-metrics.net`) and Grafana log search | 88% | Fly restores Sentry provisioning; we need PromQL Slack alerts (then Grafana Cloud) |
 | T-38 | Incident-fix loop | Cursor Automations Sentry trigger → Cloud Agent PR to `dev`, never merged by agents; Slack `@Cursor` is the human path | 82% | First forced-error drill fails; Automations lacks Sentry triggers on this plan (fall back to GitHub Actions + Cursor API) |
+| T-39 | MCP list cursors + payload budgets | App-level opaque keyset `cursor`/`nextCursor` on `list_rolls`/`list_recipes`; `roll` `count × width` ≤ 8192; sequence output ≤ 8 MiB; remote preview default 384px | 88% | Remote MCP moves to OAuth and needs per-user cursors, or a tool returns stored assets instead of inline bytes (PAT-88) |
 
 ---
 
@@ -329,6 +330,16 @@ pstack / "software factory" here means the invariants (one owner per PR, proof v
 - **Alternatives:** Seer opens the PR; Seer RCA then Cursor; Sentry Slack → `@Cursor`; Actions webhook; Copilot; Grok Bot.
 - **Hesitation:** Automations Sentry triggers have not been exercised on this repo yet. First forced-error drill is the revisit.
 
+### T-39 MCP list cursors and payload budgets (88%) (PAT-84)
+
+App-level pagination, not protocol pagination: MCP protocol `cursor` applies to `tools/list` and `resources/list`, not custom tool result lists. `list_rolls` and `list_recipes` accept an opaque base64url keyset cursor and return `nextCursor`. The roll cursor is the same `(createdAt, id)` shape as the hosted `/rolls` feed; recipes use `(updatedAt, id)`. The store decodes and validates both, so a tampered value is a normal tool error (`isError`) rather than a crash, and the same contract works over stdio and Streamable HTTP.
+
+Payload bounds are hard limits at the tool boundary, not suggestions. `roll` rejects `count × width` > 8192 preview pixels before generating; that keeps 8×512 and 4×1024 working while cutting the worst case (8×4096) by 4×. Hosted `sequence` stops rendering at 8 MiB of returned PNG/GIF bytes; input frames already had a 48-frame / 2 MiB / 32 MiB cap. Remote HTTP uses 384px `roll` previews by default (stdio stays 512px) because the main cost is bytes over the wire. Docs: [`docs/recipes.md`](../recipes.md); skill: `make-art`.
+
+- **Why:** once PAT-80 exposes the server over HTTP, unbounded lists and multi-PNG results are remote timeout/DoS risks; a documented bound gives the model a fixable error instead of a dropped connection.
+- **Alternatives:** protocol pagination (does not cover custom tool results); offset/limit cursors (unstable when matching rows change); deriving `count` from width alone (the response size is `count × width`).
+- **Revisit when:** PAT-88 links stored frames instead of inlining them, or remote MCP needs per-user cursors and its own quota.
+
 ---
 
 ## Watchlist
@@ -384,3 +395,4 @@ pstack / "software factory" here means the invariants (one owner per PR, proof v
 | 2026-11-22 | agent | T-35 (PAT-139): hosted `roll` / `sequence` / `save_recipe` and `POST /api/rolls` resolve `base.rollId` to `rolls.scene_json` before generate; exactly one of `scene` / `rollId`; no schema/engine/DB change. |
 | 2026-11-22 | agent | T-36 (PAT-141): labeled `agent-build` workflow; OpenCode + DeepSeek Flash capped Ralph loop; per-run JSON summary artifact. |
 | 2026-11-22 | agent | T-36 HOLD: re-runs reuse `agent/<ticket>` with `--force-with-lease` / open-PR update; merged heads get `agent/<ticket>-<run_id>`. |
+| 2026-11-26 | agent | T-39 (PAT-84): opaque `cursor`/`nextCursor` on MCP `list_rolls` and `list_recipes`; `roll` count × width budget 8192 px; hosted `sequence` output budget 8 MiB; remote preview default 384px. |

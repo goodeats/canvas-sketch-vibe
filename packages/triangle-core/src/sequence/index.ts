@@ -13,10 +13,12 @@ export { fitPngBytes, pngBytesToDataUri } from './fit-png.js';
 export { FFMPEG_MISSING_MESSAGE, type FrameList, listFrames } from './frame-source.js';
 export {
   assertSequenceFps,
+  assertSequenceOutputBudget,
   assertSequenceRecipe,
   DEFAULT_SEQUENCE_FPS,
   HOSTED_SEQUENCE_FRAME_CAP,
   HOSTED_SEQUENCE_FRAME_MAX_BYTES,
+  HOSTED_SEQUENCE_OUTPUT_MAX_BYTES,
   HOSTED_SEQUENCE_TOTAL_MAX_BYTES,
   type RunSequenceFromFramesInput,
   type RunSequenceInput,

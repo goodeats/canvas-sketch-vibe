@@ -17,10 +17,12 @@ import { renderPng } from '@canvas-sketch-vibe/triangle-core/png';
 import { listPresets } from '@canvas-sketch-vibe/triangle-core/presets';
 import {
   assertSequenceFps,
+  assertSequenceOutputBudget,
   DEFAULT_SEQUENCE_FPS,
   encodeGifBytes,
   HOSTED_SEQUENCE_FRAME_CAP,
   HOSTED_SEQUENCE_FRAME_MAX_BYTES,
+  HOSTED_SEQUENCE_OUTPUT_MAX_BYTES,
   HOSTED_SEQUENCE_TOTAL_MAX_BYTES,
   runSequenceFromFrames
 } from '@canvas-sketch-vibe/triangle-core/sequence';
@@ -31,6 +33,19 @@ import { resolveSequenceFrames, SequenceFrameError } from './resolve-sequence-fr
 import { untitledRecipeName } from './untitled-recipe-name.js';
 
 export const SERVER_NAME = 'triangle';
+
+/** Local (stdio) preview width default. */
+export const ROLL_PREVIEW_DEFAULT_WIDTH = 512;
+/** Remote (Streamable HTTP) preview width default; smaller PNGs keep the response light. */
+export const REMOTE_ROLL_PREVIEW_DEFAULT_WIDTH = 384;
+/**
+ * Hosted MCP `roll` response budget: `count × width` may not exceed this many pixels.
+ * Keeps a multi-PNG response from becoming a remote timeout/DoS (PAT-84).
+ */
+export const MCP_ROLL_PREVIEW_WIDTH_BUDGET = 8192;
+/** Default and maximum page size for the `list_rolls` / `list_recipes` cursors. */
+export const MCP_LIST_DEFAULT_LIMIT = 20;
+export const MCP_LIST_MAX_LIMIT = 200;
 
 type ImageBlock = { type: 'image'; data: string; mimeType: 'image/png' | 'image/gif' };
 const image = (bytes: Buffer, mimeType: ImageBlock['mimeType'] = 'image/png'): ImageBlock => ({
@@ -113,6 +128,10 @@ const previewWidth = z
   .min(64)
   .max(4096)
   .describe('PNG width in pixels (height keeps the canvas aspect ratio)');
+const listCursor = z
+  .string()
+  .min(1)
+  .describe('Opaque cursor from a previous response nextCursor. Omit for the first page.');
 
 const rollRow = z.object({
   id: z.string(),
@@ -130,11 +149,17 @@ const rollRow = z.object({
 export interface CreateServerOptions {
   /** SQLite file; defaults to $ART_DB_PATH or data/art.sqlite. Opened on first use. */
   dbPath?: string;
+  /**
+   * Streamable HTTP / remote client. Uses a smaller `roll` preview width by default and
+   * documents the response budgets the same way, but the hard limits apply everywhere.
+   */
+  remote?: boolean;
 }
 
 /** One server instance per connection; the store is opened lazily and closed with the server. */
 export function createServer(options: CreateServerOptions = {}): McpServer {
   const server = new McpServer({ name: SERVER_NAME, version: ENGINE_VERSION });
+  const defaultPreviewWidth = options.remote ? REMOTE_ROLL_PREVIEW_DEFAULT_WIDTH : ROLL_PREVIEW_DEFAULT_WIDTH;
 
   let store: RecipeStore | undefined;
   const db = () => {
@@ -210,14 +235,15 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
         'Generate and render rolls of a recipe and return each as a PNG you can look at.',
         'Pass an inline "recipe" or the "name" of a stored one. Each roll gets a fresh random seed unless "seed" is given (same recipe + seed + pinned engineVersion = same image). Stored recipes generate with that revision\'s pinned engine; inline recipes use this engine.',
         "Lock traits from a stored roll with recipe.base: { rollId, lock, ids? } instead of an inline base.scene (exactly one). The hosted boundary loads that roll's saved scene before generate; rolls saved before engine 2.2.0 have none, and pinned engines before 2.2.0 reject base.",
-        'Each roll is saved so it shows up in the hosted /rolls feed. An inline recipe with no "name" is stored as untitled-<hash> of its parsed JSON (same recipe, same name). Pass save=false for a throwaway preview that is not stored. "width" only sizes the preview; stored PNGs stay at full canvas size. Pass parentRollId to store the roll as a child in that roll\'s thread. parentRollId is only kept when save is true.'
+        'Each roll is saved so it shows up in the hosted /rolls feed. An inline recipe with no "name" is stored as untitled-<hash> of its parsed JSON (same recipe, same name). Pass save=false for a throwaway preview that is not stored. "width" only sizes the preview; stored PNGs stay at full canvas size. Pass parentRollId to store the roll as a child in that roll\'s thread. parentRollId is only kept when save is true.',
+        `Response budget: count × width must be ≤ ${MCP_ROLL_PREVIEW_WIDTH_BUDGET} px (for example 8×512 or 4×1024). Larger previews fail with isError; split the request, lower width, or save the rolls and fetch them with get_roll_image.`
       ].join(' '),
       inputSchema: z.object({
         recipe: generationRecipeInput.optional(),
         name: storedName.optional(),
         seed: z.string().min(1).optional().describe('Reproduce one specific roll'),
         count: z.number().int().min(1).max(8).default(1).describe('Number of rolls with fresh seeds'),
-        width: previewWidth.default(512),
+        width: previewWidth.default(defaultPreviewWidth),
         save: z
           .boolean()
           .default(true)
@@ -253,6 +279,12 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
       })
     },
     withRecipeErrors((args) => {
+      const previewPixels = args.count * args.width;
+      if (previewPixels > MCP_ROLL_PREVIEW_WIDTH_BUDGET) {
+        throw new Error(
+          `roll response budget exceeded: count × width is ${args.count} × ${args.width} = ${previewPixels} px, over the ${MCP_ROLL_PREVIEW_WIDTH_BUDGET} px budget. Lower count or width and call again, split the rolls across calls, or save them and fetch each with get_roll_image.`
+        );
+      }
       if (args.seed !== undefined && args.count > 1)
         throw new Error('"seed" reproduces one roll; drop "count" or "seed"');
       if (args.parentRollId !== undefined && !args.save) {
@@ -313,6 +345,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
         `Mirrors CLI \`triangle sequence\`. Frames are ephemeral PNGs (or one GIF when encode=gif) plus a sequence.json-shaped manifest; they are not saved as rolls.`,
         "recipe.base may be { rollId, lock, ids? } instead of { scene } (exactly one): the boundary loads that stored roll's saved scene before generate.",
         `Pass "frames" as an array of base64 PNG/JPEG, data URIs, or https URLs (max ${HOSTED_SEQUENCE_FRAME_CAP}; per-frame max ${HOSTED_SEQUENCE_FRAME_MAX_BYTES} bytes decoded; total max ${HOSTED_SEQUENCE_TOTAL_MAX_BYTES} bytes).`,
+        `Output budget: rendered PNG frames (or the one GIF) may total at most ${HOSTED_SEQUENCE_OUTPUT_MAX_BYTES} bytes. Over that, the call fails with isError; send fewer frames, use a smaller canvas, or use encode "gif".`,
         'Refuse recipes that use placement.action "retry" (same message as the CLI). MP4 is not available on the hosted tool.'
       ].join(' '),
       inputSchema: z.object({
@@ -408,11 +441,13 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
           sourceFrameCount: sources.length,
           truncated: false,
           chainBase: args.chainBase,
-          lock: args.lock
+          lock: args.lock,
+          maxOutputBytes: args.encode === 'none' ? HOSTED_SEQUENCE_OUTPUT_MAX_BYTES : undefined
         });
         const structured = { manifest: rendered.manifest, encode: args.encode };
         if (args.encode === 'gif') {
           const gif = encodeGifBytes({ frames: rendered.framePngs, fps: args.fps });
+          assertSequenceOutputBudget(gif.length);
           return result(structured, [image(gif, 'image/gif')]);
         }
         return result(
@@ -466,15 +501,23 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     'list_recipes',
     {
       title: 'List stored recipes',
-      description: 'Stored recipes, most recently updated first, with their latest revision number.',
+      description: [
+        'Stored recipes, most recently updated first, with their latest revision number.',
+        `Paged: pass "limit" (1–${MCP_LIST_MAX_LIMIT}) and the previous response's opaque "nextCursor" as "cursor" until nextCursor is null. An invalid or tampered cursor returns isError.`
+      ].join(' '),
+      inputSchema: z.object({
+        cursor: listCursor.optional(),
+        limit: z.number().int().min(1).max(MCP_LIST_MAX_LIMIT).default(MCP_LIST_DEFAULT_LIMIT)
+      }),
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
       outputSchema: z.object({
         recipes: z.array(
           z.object({ id: z.string(), name: z.string(), revision: z.number(), updatedAt: z.string() })
-        )
+        ),
+        nextCursor: z.string().nullable()
       })
     },
-    () => result({ recipes: db().listRecipes() })
+    ({ cursor, limit }) => result(db().listRecipePage({ cursor, limit }))
   );
 
   server.registerTool(
@@ -507,17 +550,20 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     'list_rolls',
     {
       title: 'List stored rolls',
-      description:
+      description: [
         'Stored rolls, newest first, including children. parentRollId is null when the roll starts a thread. Filter by recipe and/or starred.',
+        `Paged: pass "limit" (1–${MCP_LIST_MAX_LIMIT}) and the previous response's opaque "nextCursor" as "cursor" until nextCursor is null. Cursors work the same over stdio and hosted HTTP; an invalid or tampered cursor returns isError.`
+      ].join(' '),
       inputSchema: z.object({
         name: storedName.optional(),
         starred: z.boolean().optional(),
-        limit: z.number().int().min(1).max(200).default(20)
+        cursor: listCursor.optional(),
+        limit: z.number().int().min(1).max(MCP_LIST_MAX_LIMIT).default(MCP_LIST_DEFAULT_LIMIT)
       }),
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-      outputSchema: z.object({ rolls: z.array(rollRow) })
+      outputSchema: z.object({ rolls: z.array(rollRow), nextCursor: z.string().nullable() })
     },
-    ({ name, starred, limit }) => result({ rolls: db().listRolls({ recipe: name, starred, limit }) })
+    ({ name, starred, cursor, limit }) => result(db().listRollPage({ recipe: name, starred, cursor, limit }))
   );
 
   server.registerTool(

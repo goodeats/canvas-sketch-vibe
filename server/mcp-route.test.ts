@@ -132,6 +132,121 @@ describe('hosted Streamable HTTP MCP', () => {
     assert.ok(structured.presets.some((preset) => preset.name === 'green-field'));
   });
 
+  it('pages list_recipes over HTTP with the same opaque cursor contract', async () => {
+    const base = await serve();
+    const client = await connect(base, token, 'modern');
+    const recipe = {
+      schemaVersion: 1,
+      name: 'http-page-a',
+      canvas: { width: 64, height: 64, background: '#000000' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'random', count: 1 },
+            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ffffff'],
+            fill: { basis: 'defined', color: '#ffffff' }
+          }
+        }
+      ]
+    };
+    for (const name of ['http-page-a', 'http-page-b']) {
+      const saved = await client.callTool({
+        name: 'save_recipe',
+        arguments: { recipe: { ...recipe, name }, name }
+      });
+      assert.ok(!saved.isError);
+    }
+
+    const first = await client.callTool({ name: 'list_recipes', arguments: { limit: 1 } });
+    const firstPage = first.structuredContent as {
+      recipes: { name: string }[];
+      nextCursor: string | null;
+    };
+    assert.equal(firstPage.recipes.length, 1);
+    assert.equal(typeof firstPage.nextCursor, 'string');
+
+    const second = await client.callTool({
+      name: 'list_recipes',
+      arguments: { limit: 1, cursor: firstPage.nextCursor }
+    });
+    const secondPage = second.structuredContent as {
+      recipes: { name: string }[];
+      nextCursor: string | null;
+    };
+    assert.equal(secondPage.recipes.length, 1);
+    assert.equal(secondPage.nextCursor, null);
+    assert.deepEqual([firstPage.recipes[0]?.name, secondPage.recipes[0]?.name].sort(), [
+      'http-page-a',
+      'http-page-b'
+    ]);
+
+    for (const seed of ['http-roll-a', 'http-roll-b']) {
+      const rolled = await client.callTool({
+        name: 'roll',
+        arguments: { name: 'http-page-a', seed, save: true, width: 64 }
+      });
+      assert.ok(!rolled.isError);
+    }
+
+    const firstRolls = await client.callTool({ name: 'list_rolls', arguments: { limit: 1 } });
+    const firstRollsPage = firstRolls.structuredContent as {
+      rolls: { id: string }[];
+      nextCursor: string | null;
+    };
+    assert.equal(firstRollsPage.rolls.length, 1);
+    assert.equal(typeof firstRollsPage.nextCursor, 'string');
+
+    const secondRolls = await client.callTool({
+      name: 'list_rolls',
+      arguments: { limit: 1, cursor: firstRollsPage.nextCursor }
+    });
+    const secondRollsPage = secondRolls.structuredContent as {
+      rolls: { id: string }[];
+      nextCursor: string | null;
+    };
+    assert.equal(secondRollsPage.rolls.length, 1);
+    assert.equal(secondRollsPage.nextCursor, null);
+    assert.notEqual(firstRollsPage.rolls[0]?.id, secondRollsPage.rolls[0]?.id);
+
+    const invalid = await client.callTool({
+      name: 'list_recipes',
+      arguments: { cursor: 'nope' }
+    });
+    assert.equal(invalid.isError, true);
+    assert.match((invalid.content[0] as { text: string }).text, /invalid recipes cursor/);
+  });
+
+  it('uses the smaller remote roll preview width by default', async () => {
+    const base = await serve();
+    const client = await connect(base, token, 'modern');
+    const result = await client.callTool({
+      name: 'roll',
+      arguments: {
+        recipe: {
+          schemaVersion: 1,
+          name: 'http-preview-width',
+          canvas: { width: 64, height: 64, background: '#000000' },
+          layers: [
+            {
+              designs: {
+                layout: { style: 'random', count: 1 },
+                size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+                palette: ['#ffffff'],
+                fill: { basis: 'defined', color: '#ffffff' }
+              }
+            }
+          ]
+        },
+        save: false
+      }
+    });
+    assert.ok(!result.isError);
+    const image = result.content.find((block) => block.type === 'image') as { data: string } | undefined;
+    assert.ok(image);
+    assert.equal(Buffer.from(image.data, 'base64').readUInt32BE(16), 384);
+  });
+
   it('still serves 2025-era clients (initialize handshake) over HTTP', async () => {
     const base = await serve();
     const client = await connect(base, token, 'legacy');
