@@ -126,31 +126,83 @@ export interface RollFeedPage {
 export const ROLL_FEED_DEFAULT_LIMIT = 24;
 export const ROLL_FEED_MAX_LIMIT = 60;
 
+/** One page of `list_rolls` rows. */
+export interface RollRowPage {
+  rolls: RollRow[];
+  nextCursor: string | null;
+}
+
+export interface RollListQuery {
+  recipe?: string;
+  starred?: boolean;
+  /** Opaque keyset cursor from a previous page. Invalid values throw StoreError. */
+  cursor?: string;
+  limit?: number;
+}
+
+export const ROLL_LIST_DEFAULT_LIMIT = 50;
+export const ROLL_LIST_MAX_LIMIT = 200;
+
+/** One page of `list_recipes` rows. */
+export interface RecipeRow {
+  id: string;
+  name: string;
+  revision: number;
+  updatedAt: string;
+}
+
+export interface RecipePage {
+  recipes: RecipeRow[];
+  nextCursor: string | null;
+}
+
+export interface RecipeListQuery {
+  /** Opaque keyset cursor from a previous page. Invalid values throw StoreError. */
+  cursor?: string;
+  limit?: number;
+}
+
+export const RECIPE_LIST_DEFAULT_LIMIT = 50;
+export const RECIPE_LIST_MAX_LIMIT = 200;
+
+function encodeKeysetCursor(timeKey: 'createdAt' | 'updatedAt', at: string, id: string): string {
+  return Buffer.from(JSON.stringify({ [timeKey]: at, id }), 'utf8').toString('base64url');
+}
+
+function decodeKeysetCursor(
+  cursor: string,
+  timeKey: 'createdAt' | 'updatedAt',
+  errorMessage: string
+): { at: string; id: string } {
+  try {
+    const parsed: unknown = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
+    const at = (parsed as Record<string, unknown> | null)?.[timeKey];
+    const id = (parsed as { id?: unknown } | null)?.id;
+    if (typeof at !== 'string' || at.length === 0 || typeof id !== 'string' || id.length === 0) {
+      throw new Error('invalid');
+    }
+    return { at, id };
+  } catch {
+    throw new StoreError(errorMessage);
+  }
+}
+
 export function encodeRollCursor(createdAt: string, id: string): string {
-  return Buffer.from(JSON.stringify({ createdAt, id }), 'utf8').toString('base64url');
+  return encodeKeysetCursor('createdAt', createdAt, id);
 }
 
 export function decodeRollCursor(cursor: string): { createdAt: string; id: string } {
-  try {
-    const parsed: unknown = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
-    if (
-      !parsed ||
-      typeof parsed !== 'object' ||
-      typeof (parsed as { createdAt?: unknown }).createdAt !== 'string' ||
-      typeof (parsed as { id?: unknown }).id !== 'string' ||
-      (parsed as { createdAt: string }).createdAt.length === 0 ||
-      (parsed as { id: string }).id.length === 0
-    ) {
-      throw new Error('invalid');
-    }
-    return {
-      createdAt: (parsed as { createdAt: string }).createdAt,
-      id: (parsed as { id: string }).id
-    };
-  } catch (error) {
-    if (error instanceof StoreError) throw error;
-    throw new StoreError('invalid rolls cursor');
-  }
+  const { at, id } = decodeKeysetCursor(cursor, 'createdAt', 'invalid rolls cursor');
+  return { createdAt: at, id };
+}
+
+export function encodeRecipeCursor(updatedAt: string, id: string): string {
+  return encodeKeysetCursor('updatedAt', updatedAt, id);
+}
+
+export function decodeRecipeCursor(cursor: string): { updatedAt: string; id: string } {
+  const { at, id } = decodeKeysetCursor(cursor, 'updatedAt', 'invalid recipes cursor');
+  return { updatedAt: at, id };
 }
 
 const now = () => new Date().toISOString();
@@ -158,6 +210,11 @@ const now = () => new Date().toISOString();
 function clampFeedLimit(limit: number | undefined): number {
   if (limit === undefined || !Number.isFinite(limit)) return ROLL_FEED_DEFAULT_LIMIT;
   return Math.min(ROLL_FEED_MAX_LIMIT, Math.max(1, Math.trunc(limit)));
+}
+
+function clampListLimit(limit: number | undefined, fallback: number, max: number): number {
+  if (limit === undefined || !Number.isFinite(limit)) return fallback;
+  return Math.min(max, Math.max(1, Math.trunc(limit)));
 }
 
 function toFeedItem(row: {
@@ -451,7 +508,7 @@ export class RecipeStore {
     return this.toStored(recipe.name, row);
   }
 
-  listRecipes() {
+  listRecipes(): RecipeRow[] {
     return this.db
       .select({
         id: recipes.id,
@@ -464,6 +521,39 @@ export class RecipeStore {
       .groupBy(recipes.id)
       .orderBy(desc(recipes.updatedAt))
       .all();
+  }
+
+  /**
+   * Stored recipes most recently updated first, one page at a time. The cursor is an
+   * opaque keyset (`updated_at`, `id`) so `list_recipes` can page over stdio and HTTP.
+   */
+  listRecipePage(options: RecipeListQuery = {}): RecipePage {
+    const limit = clampListLimit(options.limit, RECIPE_LIST_DEFAULT_LIMIT, RECIPE_LIST_MAX_LIMIT);
+    const cursor = options.cursor === undefined ? undefined : decodeRecipeCursor(options.cursor);
+    const rows = this.db
+      .select({
+        id: recipes.id,
+        name: recipes.name,
+        revision: sql<number>`max(${recipeRevisions.revision})`,
+        updatedAt: recipes.updatedAt
+      })
+      .from(recipes)
+      .innerJoin(recipeRevisions, eq(recipeRevisions.recipeId, recipes.id))
+      .where(
+        cursor === undefined
+          ? undefined
+          : sql`(${recipes.updatedAt} < ${cursor.updatedAt} or (${recipes.updatedAt} = ${cursor.updatedAt} and ${recipes.id} < ${cursor.id}))`
+      )
+      .groupBy(recipes.id)
+      .orderBy(desc(recipes.updatedAt), desc(recipes.id))
+      .limit(limit + 1)
+      .all();
+    const recipesPage = rows.slice(0, limit);
+    const last = recipesPage.at(-1);
+    return {
+      recipes: recipesPage,
+      nextCursor: rows.length > limit && last ? encodeRecipeCursor(last.updatedAt, last.id) : null
+    };
   }
 
   addRoll(input: {
@@ -601,18 +691,37 @@ export class RecipeStore {
     };
   }
 
-  listRolls(options: { recipe?: string; starred?: boolean; limit?: number } = {}): RollRow[] {
+  listRolls(options: Omit<RollListQuery, 'cursor'> = {}): RollRow[] {
+    return this.listRollPage(options).rolls;
+  }
+
+  /**
+   * Newest stored rolls first, one page at a time. The cursor is the same opaque keyset
+   * (`created_at`, `id`) as the hosted roll feed.
+   */
+  listRollPage(options: RollListQuery = {}): RollRowPage {
+    const limit = clampListLimit(options.limit, ROLL_LIST_DEFAULT_LIMIT, ROLL_LIST_MAX_LIMIT);
+    const cursor = options.cursor === undefined ? undefined : decodeRollCursor(options.cursor);
     const filters = [
       options.recipe === undefined
         ? undefined
         : or(eq(recipes.name, options.recipe), eq(recipes.id, options.recipe)),
-      options.starred === undefined ? undefined : eq(rolls.starred, options.starred)
-    ];
-    return this.rollQuery()
-      .where(and(...filters))
+      options.starred === undefined ? undefined : eq(rolls.starred, options.starred),
+      cursor === undefined
+        ? undefined
+        : sql`(${rolls.createdAt} < ${cursor.createdAt} or (${rolls.createdAt} = ${cursor.createdAt} and ${rolls.id} < ${cursor.id}))`
+    ].filter((filter) => filter !== undefined);
+    const rows = this.rollQuery()
+      .where(filters.length > 0 ? and(...filters) : undefined)
       .orderBy(desc(rolls.createdAt), desc(rolls.id))
-      .limit(options.limit ?? 50)
+      .limit(limit + 1)
       .all();
+    const rollsPage = rows.slice(0, limit);
+    const last = rollsPage.at(-1);
+    return {
+      rolls: rollsPage,
+      nextCursor: rows.length > limit && last ? encodeRollCursor(last.createdAt, last.id) : null
+    };
   }
 
   /**

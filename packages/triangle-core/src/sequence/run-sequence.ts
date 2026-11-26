@@ -18,6 +18,20 @@ export const HOSTED_SEQUENCE_FRAME_CAP = 48;
 export const HOSTED_SEQUENCE_FRAME_MAX_BYTES = 2 * 1024 * 1024;
 /** Max sum of decoded source-frame bytes for one hosted MCP `sequence` call. */
 export const HOSTED_SEQUENCE_TOTAL_MAX_BYTES = 32 * 1024 * 1024;
+/** Max rendered output bytes (PNG frames, or one GIF) returned by one hosted MCP `sequence` call. */
+export const HOSTED_SEQUENCE_OUTPUT_MAX_BYTES = 8 * 1024 * 1024;
+
+/** Reject a hosted sequence response that would exceed the documented output budget. */
+export function assertSequenceOutputBudget(
+  bytes: number,
+  maxBytes: number = HOSTED_SEQUENCE_OUTPUT_MAX_BYTES
+): void {
+  if (bytes > maxBytes) {
+    throw new Error(
+      `triangle sequence: rendered output is ${bytes} bytes, over the ${maxBytes}-byte hosted budget. Send fewer frames, use a smaller canvas, or use encode "gif", which usually shrinks a sequence.`
+    );
+  }
+}
 
 export interface SequenceFrameRecord {
   index: number;
@@ -93,6 +107,11 @@ export interface RunSequenceFromFramesInput {
   /** Frame 0 rolls normally; later frames lock traits from first or previous scene (engine 2.2.0). */
   chainBase?: 'first' | 'previous';
   lock?: LockTrait[];
+  /**
+   * Hosted output budget in bytes. Omit for CLI/local calls. Frames stop rendering as soon
+   * as the collected PNG bytes exceed this, so an oversized request fails instead of hanging.
+   */
+  maxOutputBytes?: number;
 }
 
 export function assertSequenceRecipe(recipe: Recipe, layer: number): void {
@@ -195,6 +214,10 @@ export function runSequenceFromFrames(input: RunSequenceFromFramesInput): RunSeq
     const file = `frame-${String(index).padStart(4, '0')}.png`;
     const png = renderPng(renderSvg(scene));
     framePngs.push(png);
+    if (input.maxOutputBytes !== undefined) {
+      const outputBytes = framePngs.reduce((total, frame) => total + frame.length, 0);
+      assertSequenceOutputBudget(outputBytes, input.maxOutputBytes);
+    }
     if (input.outDir !== undefined) {
       const framePath = join(input.outDir, file);
       writeFileSync(framePath, png);

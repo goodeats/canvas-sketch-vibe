@@ -10,11 +10,13 @@ import {
   type Scene
 } from '@canvas-sketch-vibe/triangle-core';
 import { renderPng } from '@canvas-sketch-vibe/triangle-core/png';
+import { HOSTED_SEQUENCE_OUTPUT_MAX_BYTES } from '@canvas-sketch-vibe/triangle-core/sequence';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import Database from 'better-sqlite3';
 import { PNG } from 'pngjs';
 import { afterEach, describe, expect, it } from 'vitest';
+import { MCP_ROLL_PREVIEW_WIDTH_BUDGET } from '../src/create-server.js';
 
 const packageRoot = join(import.meta.dirname, '..');
 const tsx = join(packageRoot, '..', '..', 'node_modules', '.bin', 'tsx');
@@ -1017,5 +1019,187 @@ describe('triangle MCP server over stdio', () => {
     });
     expect(refused.isError).toBe(true);
     expect(refused.content[0]?.text).toContain('placement action "retry"');
+  });
+
+  it('pages list_recipes and list_rolls with opaque cursors', async () => {
+    const { call } = await connect('modern');
+    const recipe = {
+      schemaVersion: 1,
+      name: 'paged-recipes',
+      canvas: { width: 64, height: 64, background: '#000000' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'random', count: 1 },
+            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ffffff'],
+            fill: { basis: 'defined', color: '#ffffff' }
+          }
+        }
+      ]
+    };
+
+    for (const name of ['page-a', 'page-b', 'page-c']) {
+      const saved = await call('save_recipe', { recipe: { ...recipe, name }, name });
+      expect(saved.isError).toBeFalsy();
+    }
+
+    const firstRecipes = await call('list_recipes', { limit: 2 });
+    expect(firstRecipes.isError).toBeFalsy();
+    const recipesPage = structured<{ recipes: { name: string }[]; nextCursor: string | null }>(firstRecipes);
+    expect(recipesPage.recipes).toHaveLength(2);
+    expect(recipesPage.nextCursor).toEqual(expect.any(String));
+
+    const secondRecipes = await call('list_recipes', {
+      limit: 2,
+      cursor: recipesPage.nextCursor
+    });
+    const nextRecipesPage = structured<{ recipes: { name: string }[]; nextCursor: string | null }>(
+      secondRecipes
+    );
+    expect(nextRecipesPage.recipes).toHaveLength(1);
+    expect(nextRecipesPage.nextCursor).toBeNull();
+    expect([...recipesPage.recipes, ...nextRecipesPage.recipes].map((row) => row.name).sort()).toEqual([
+      'page-a',
+      'page-b',
+      'page-c'
+    ]);
+
+    for (const seed of ['page-roll-1', 'page-roll-2', 'page-roll-3']) {
+      const rolled = await call('roll', { name: 'page-a', seed, save: true, width: 64 });
+      expect(rolled.isError).toBeFalsy();
+    }
+
+    const firstRolls = await call('list_rolls', { name: 'page-a', limit: 2 });
+    expect(firstRolls.isError).toBeFalsy();
+    const rollsPage = structured<{ rolls: { id: string }[]; nextCursor: string | null }>(firstRolls);
+    expect(rollsPage.rolls).toHaveLength(2);
+    expect(rollsPage.nextCursor).toEqual(expect.any(String));
+
+    const secondRolls = await call('list_rolls', {
+      name: 'page-a',
+      limit: 2,
+      cursor: rollsPage.nextCursor
+    });
+    const nextRollsPage = structured<{ rolls: { id: string }[]; nextCursor: string | null }>(secondRolls);
+    expect(nextRollsPage.rolls).toHaveLength(1);
+    expect(nextRollsPage.nextCursor).toBeNull();
+    expect(new Set([...rollsPage.rolls, ...nextRollsPage.rolls].map((row) => row.id)).size).toBe(3);
+  });
+
+  it('rejects invalid and tampered cursors as tool errors', async () => {
+    const { call } = await connect('modern');
+    const tampered = Buffer.from(JSON.stringify({ createdAt: 'not-a-time', id: '' })).toString('base64url');
+
+    for (const cursor of ['not-a-cursor', tampered]) {
+      const rolls = await call('list_rolls', { cursor });
+      expect(rolls.isError).toBe(true);
+      expect(rolls.content[0]?.text).toContain('invalid rolls cursor');
+
+      const recipes = await call('list_recipes', { cursor });
+      expect(recipes.isError).toBe(true);
+      expect(recipes.content[0]?.text).toContain('invalid recipes cursor');
+    }
+
+    // A roll cursor is not a recipe cursor.
+    const recipe = {
+      schemaVersion: 1,
+      name: 'cursor-source',
+      canvas: { width: 64, height: 64, background: '#000000' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'random', count: 1 },
+            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ffffff'],
+            fill: { basis: 'defined', color: '#ffffff' }
+          }
+        }
+      ]
+    };
+    for (const seed of ['cursor-1', 'cursor-2']) {
+      expect((await call('roll', { recipe, seed, width: 64 })).isError).toBeFalsy();
+    }
+    const rolls = structured<{ nextCursor: string | null }>(await call('list_rolls', { limit: 1 }));
+    expect(rolls.nextCursor).toEqual(expect.any(String));
+    const wrongKind = await call('list_recipes', { cursor: rolls.nextCursor });
+    expect(wrongKind.isError).toBe(true);
+    expect(wrongKind.content[0]?.text).toContain('invalid recipes cursor');
+  });
+
+  it('rejects a roll preview over the documented count × width budget', async () => {
+    const { call } = await connect('modern');
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const recipe = presets.find((p) => p.name === 'green-field')?.recipe;
+
+    const overBudget = await call('roll', { recipe, count: 8, width: 4096, save: false });
+    expect(overBudget.isError).toBe(true);
+    expect(overBudget.content[0]?.text).toContain(String(MCP_ROLL_PREVIEW_WIDTH_BUDGET));
+    expect(overBudget.content[0]?.text).toContain('count × width');
+    expect(overBudget.content[0]?.text).toContain('8 × 4096');
+    expect(overBudget.content.some((block) => block.type === 'image')).toBe(false);
+
+    const simple = {
+      schemaVersion: 1,
+      name: 'roll-budget',
+      canvas: { width: 64, height: 64, background: '#000000' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'random', count: 10 },
+            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ffffff'],
+            fill: { basis: 'defined', color: '#ffffff' },
+            stroke: { basis: 'none' },
+            line: { width: 0, format: 'pixel', basis: 'size' },
+            rotate: { basis: 'defined', value: 0 }
+          }
+        }
+      ]
+    };
+    const atLimit = await call('roll', { recipe: simple, count: 8, width: 1024, save: false });
+    expect(atLimit.isError).toBeFalsy();
+    expect(atLimit.content.filter((block) => block.type === 'image')).toHaveLength(8);
+  });
+
+  it('rejects a sequence whose rendered output exceeds the documented byte budget', async () => {
+    const { call } = await connect('modern');
+    const solid = (() => {
+      const png = new PNG({ width: 4, height: 4 });
+      png.data.fill(255);
+      return PNG.sync.write(png, { deflateLevel: 9 }).toString('base64');
+    })();
+    const recipe = {
+      schemaVersion: 1,
+      name: 'sequence-output-budget',
+      canvas: { width: 1080, height: 1080, background: '#101010' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'random', count: 12_000 },
+            size: { min: 0.5, max: 2, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ff0055', '#00ffaa', '#ffffff', '#3355ff'],
+            fill: { basis: 'palette-random' },
+            stroke: { basis: 'none' },
+            line: { width: 0, format: 'pixel', basis: 'size' },
+            rotate: { basis: 'random' }
+          }
+        }
+      ]
+    };
+
+    const result = await call('sequence', {
+      recipe,
+      seed: 'sequence-output-budget',
+      engineVersion: ENGINE_VERSION,
+      frames: Array.from({ length: 8 }, () => solid),
+      fps: 12,
+      encode: 'none'
+    });
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain(String(HOSTED_SEQUENCE_OUTPUT_MAX_BYTES));
+    expect(result.content[0]?.text).toContain('hosted budget');
+    expect(result.content[0]?.text).toContain('gif');
+    expect(result.content.some((block) => block.type === 'image')).toBe(false);
   });
 });
