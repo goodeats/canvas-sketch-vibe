@@ -23,6 +23,18 @@ No schedule / cron. Only one run per ticket at a time (`concurrency` group).
 | Success | Push branch, open or update the PR to `dev`, add `automerge` |
 | Log | JSON artifact `agent-build-summary-*` plus the job summary (iterations, tokens, estimated USD, result) |
 
+## PR title and body
+
+Helpers in [`scripts/agent-loop.mjs`](../scripts/agent-loop.mjs) (`formatAgentPrTitle`, `summarizeAgentPrChange`, `buildAgentPrBody`):
+
+| Piece | Rule |
+| ----- | ---- |
+| Title | `{ticket}: {issue title}`, but if the issue title already starts with `{ticket}:`, do not prefix again (avoids `PAT-150: PAT-150: Foo`) |
+| `## What this does` | 1–3 plain-English sentences. Prefer the model's final OpenCode text; else the issue's first paragraph plus `git diff --stat`; else the issue title. Never empty |
+| Links | `Linear: [PAT-n](https://linear.app/patndev/issue/PAT-n)` when the ticket is a Linear id; `Source issue: #<n>` for the GitHub issue/PR number |
+| Closing | `Fixes <ticket>` (Linear closes on merge) |
+| Details | Loop stats (iterations, tokens, estimated USD, Actions run URL) and the test plan sit in a collapsed `<details><summary>Agent-build details</summary>` block |
+
 ## Re-runs on the same ticket
 
 Each run starts fresh from `dev` (`git checkout -B agent/<ticket> origin/dev`). Publish logic keeps **one open PR per ticket**:
@@ -31,7 +43,7 @@ Each run starts fresh from `dev` (`git checkout -B agent/<ticket> origin/dev`). 
 | --------------------------------- | ------------ |
 | No remote branch | `git push` + `gh pr create` + `automerge` |
 | Branch exists, **no** open PR (e.g. push succeeded then `gh pr create` failed) | `git push --force-with-lease` against the fetched remote SHA, then create the PR + `automerge` |
-| Open PR already exists for that head | Force-with-lease push, **update** that PR (no second `gh pr create`), ensure `automerge` |
+| Open PR already exists for that head | Force-with-lease push, **update** that PR's title/body (no second `gh pr create`), ensure `automerge` |
 | Head already has a **merged** PR | Do not reuse the branch; push `agent/<ticket>-<run_id>` and open a new PR |
 
 `--force-with-lease` (not bare `--force`) refuses to overwrite if someone else advanced the remote tip after the job listed it.

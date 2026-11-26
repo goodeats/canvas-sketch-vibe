@@ -229,6 +229,200 @@ export function formatJobSummaryMarkdown(summary) {
 }
 
 /**
+ * Build the PR title without duplicating a leading `<KEY>:` already present in the issue title.
+ *
+ * @param {string} ticket
+ * @param {string} title
+ * @param {number} [maxLen=120]
+ */
+export function formatAgentPrTitle(ticket, title, maxLen = 120) {
+  const key = String(ticket || '').trim();
+  const raw = String(title || '').trim() || key;
+  if (!key) return raw.slice(0, maxLen);
+  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const alreadyPrefixed = new RegExp(`^${escaped}\\s*:`, 'i').test(raw);
+  const formatted = alreadyPrefixed ? raw : `${key}: ${raw}`;
+  return formatted.slice(0, maxLen);
+}
+
+/**
+ * First non-empty paragraph of an issue body (skips markdown headings and blank lines).
+ *
+ * @param {string} body
+ */
+export function firstIssueParagraph(body) {
+  const text = String(body ?? '')
+    .replace(/\r\n/g, '\n')
+    .trim();
+  if (!text) return '';
+  const blocks = text.split(/\n\s*\n/);
+  for (const block of blocks) {
+    const lines = block
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line && !/^#{1,6}\s/.test(line) && !/^[-*]\s*$/.test(line));
+    if (lines.length === 0) continue;
+    const paragraph = lines.join(' ').replace(/\s+/g, ' ').trim();
+    if (paragraph) return paragraph;
+  }
+  return '';
+}
+
+/**
+ * Collapse model final text into 1–3 plain-English sentences for the PR summary.
+ *
+ * @param {string} text
+ * @param {number} [maxChars=480]
+ */
+export function plainSummaryFromModelText(text, maxChars = 480) {
+  let cleaned = String(text ?? '')
+    .replace(/\r\n/g, '\n')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/^\s*#{1,6}\s+.+$/gm, ' ')
+    .replace(/^\s*[-*+]\s+/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return '';
+  // Drop common agent wrap-up noise that is not user-facing.
+  cleaned = cleaned
+    .replace(/\b(npm run verify|npm run build)\b/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (cleaned.length < 12) return '';
+
+  const sentences = cleaned.match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [cleaned];
+  const kept = [];
+  for (const sentence of sentences) {
+    const piece = sentence.trim();
+    if (!piece) continue;
+    const next = kept.length === 0 ? piece : `${kept.join(' ')} ${piece}`;
+    if (kept.length >= 3 || next.length > maxChars) break;
+    kept.push(piece);
+  }
+  if (kept.length === 0) return cleaned.slice(0, maxChars).trim();
+  return kept.join(' ').trim();
+}
+
+/**
+ * Prefer the model's final output; else issue first paragraph (+ optional diff stat); never empty.
+ *
+ * @param {{
+ *   modelFinalText?: string | null,
+ *   issueBody?: string | null,
+ *   issueTitle?: string | null,
+ *   diffStat?: string | null,
+ *   ticket?: string | null
+ * }} input
+ */
+export function summarizeAgentPrChange(input) {
+  const fromModel = plainSummaryFromModelText(input.modelFinalText ?? '');
+  if (fromModel) return fromModel;
+
+  const paragraph = firstIssueParagraph(input.issueBody ?? '');
+  const statLine = String(input.diffStat ?? '')
+    .trim()
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .at(-1);
+  if (paragraph && statLine) {
+    return `${paragraph} (${statLine})`;
+  }
+  if (paragraph) return paragraph;
+
+  const title = String(input.issueTitle ?? '').trim();
+  if (title) return title;
+
+  const ticket = String(input.ticket ?? '').trim();
+  return ticket ? `Agent-build completed for ${ticket}.` : 'Agent-build completed.';
+}
+
+/**
+ * Structured agent-build PR body: cold-reader summary first, loop stats collapsed.
+ *
+ * @param {{
+ *   ticket: string,
+ *   summary: string,
+ *   issueNumber?: string | number | null,
+ *   iterations: number,
+ *   tokens: { input?: number, output?: number, reasoning?: number },
+ *   estimatedUsd: number,
+ *   runUrl?: string | null
+ * }} input
+ */
+export function buildAgentPrBody(input) {
+  const ticket = String(input.ticket || '').trim();
+  const summary = String(input.summary || '').trim() || summarizeAgentPrChange({ ticket });
+  const tokensIn = Number(input.tokens?.input) || 0;
+  const tokensOut = (Number(input.tokens?.output) || 0) + (Number(input.tokens?.reasoning) || 0);
+  const usd = Number(input.estimatedUsd) || 0;
+  const issueNumber =
+    input.issueNumber != null && String(input.issueNumber).trim() !== ''
+      ? String(input.issueNumber).trim()
+      : null;
+  const runUrl = input.runUrl ? String(input.runUrl).trim() : '';
+
+  const lines = [`## What this does`, '', summary, ''];
+
+  if (/^PAT-\d+$/i.test(ticket)) {
+    const key = ticket.toUpperCase();
+    lines.push(`Linear: [${key}](https://linear.app/patndev/issue/${key})`);
+  }
+  if (issueNumber) {
+    lines.push(`Source issue: #${issueNumber}`);
+  }
+  lines.push('');
+  if (ticket) {
+    lines.push(`Fixes ${ticket}`);
+    lines.push('');
+  }
+
+  const detailLines = [
+    `<details>`,
+    `<summary>Agent-build details</summary>`,
+    '',
+    `- Iterations: ${input.iterations}`,
+    `- Tokens in/out: ${tokensIn} / ${tokensOut}`,
+    `- Estimated USD: $${usd.toFixed(4)} (DeepSeek Flash peak rate card; see run artifact)`
+  ];
+  if (runUrl) {
+    detailLines.push(`- Run: ${runUrl}`);
+  }
+  detailLines.push(
+    '',
+    `## Test plan`,
+    `- [ ] \`npm run verify\``,
+    `- [ ] \`npm run build\``,
+    `- [ ] Review agent-build summary artifact on the workflow run`,
+    '',
+    `</details>`,
+    ''
+  );
+
+  return `${lines.join('\n').trimEnd()}\n\n${detailLines.join('\n')}`;
+}
+
+/**
+ * Actions run URL when GitHub env is present.
+ *
+ * @param {{
+ *   serverUrl?: string | null,
+ *   repository?: string | null,
+ *   runId?: string | number | null
+ * }} [env]
+ */
+export function agentBuildRunUrl(env = {}) {
+  const server = String(env.serverUrl || process.env.GITHUB_SERVER_URL || 'https://github.com').replace(
+    /\/$/,
+    ''
+  );
+  const repo = String(env.repository || process.env.GITHUB_REPOSITORY || '').trim();
+  const runId = env.runId != null && String(env.runId).trim() !== '' ? String(env.runId).trim() : '';
+  if (!repo || !runId) return null;
+  return `${server}/${repo}/actions/runs/${runId}`;
+}
+
+/**
  * Pick the publish branch for a successful agent-build run.
  * Prefer a stable `agent/<ticket>` so there is at most one open PR per ticket.
  * Only move to `agent/<ticket>-<runId>` when that head already has a merged PR.
@@ -549,6 +743,7 @@ export async function runAgentLoop(args) {
   let escalateReason = '';
   let prUrl = null;
   let iterationsRun = 0;
+  let lastModelText = '';
 
   const writeSummary = () => {
     const summary = {
@@ -649,6 +844,9 @@ export async function runAgentLoop(args) {
         }
       );
       const parsed = parseOpenCodeJsonl(`${oc.stdout}\n${oc.stderr}`);
+      if (parsed.lastText) {
+        lastModelText = parsed.lastText;
+      }
       tokens = {
         input: tokens.input + parsed.tokens.input,
         output: tokens.output + parsed.tokens.output,
@@ -778,54 +976,51 @@ export async function runAgentLoop(args) {
         if (push.status !== 0) {
           result = 'error';
           stopReason = `git push failed: ${push.stderr || push.stdout}`;
-        } else if (plan.prAction === 'update' && plan.existingPrUrl) {
-          prUrl = plan.existingPrUrl;
-          const labeled = gh(['pr', 'edit', prUrl, '--add-label', 'automerge'], {
+        } else {
+          const diffStat = run('git', ['diff', '--stat', 'origin/dev...HEAD'], {
             cwd: repoRoot
           });
-          if (labeled.status !== 0) {
-            result = 'error';
-            stopReason = `gh pr edit automerge failed: ${labeled.stderr || labeled.stdout}`;
-          }
-        } else {
-          const prBody = [
-            `## Summary`,
-            `- Agent-build Ralph loop for \`${ticket}\`: ${title}`,
-            `- Iterations: ${iterationsRun}`,
-            `- Tokens in/out: ${tokens.input} / ${tokens.output + tokens.reasoning}`,
-            `- Estimated USD: $${estimatedUsd.toFixed(4)} (DeepSeek Flash peak rate card; see run artifact)`,
-            '',
-            `Fixes ${ticket}`,
-            '',
-            `## Test plan`,
-            `- [ ] \`npm run verify\``,
-            `- [ ] \`npm run build\``,
-            `- [ ] Review agent-build summary artifact on the workflow run`
-          ].join('\n');
-          const created = gh(
-            [
-              'pr',
-              'create',
-              '--base',
-              'dev',
-              '--head',
-              branch,
-              '--title',
-              `${ticket}: ${title}`.slice(0, 120),
-              '--body',
-              prBody
-            ],
-            { cwd: repoRoot }
-          );
-          const urlMatch = `${created.stdout}\n${created.stderr}`.match(
-            /https:\/\/github\.com\/[^\s]+\/pull\/\d+/
-          );
-          prUrl = urlMatch ? urlMatch[0] : null;
-          if (created.status !== 0 || !prUrl) {
-            result = 'error';
-            stopReason = `gh pr create failed: ${created.stderr || created.stdout}`;
+          const prTitle = formatAgentPrTitle(ticket, title);
+          const prBody = buildAgentPrBody({
+            ticket,
+            summary: summarizeAgentPrChange({
+              modelFinalText: lastModelText,
+              issueBody: body,
+              issueTitle: title,
+              diffStat: diffStat.stdout,
+              ticket
+            }),
+            issueNumber,
+            iterations: iterationsRun,
+            tokens,
+            estimatedUsd,
+            runUrl: agentBuildRunUrl({ runId })
+          });
+          if (plan.prAction === 'update' && plan.existingPrUrl) {
+            prUrl = plan.existingPrUrl;
+            const edited = gh(
+              ['pr', 'edit', prUrl, '--title', prTitle, '--body', prBody, '--add-label', 'automerge'],
+              { cwd: repoRoot }
+            );
+            if (edited.status !== 0) {
+              result = 'error';
+              stopReason = `gh pr edit failed: ${edited.stderr || edited.stdout}`;
+            }
           } else {
-            gh(['pr', 'edit', prUrl, '--add-label', 'automerge'], { cwd: repoRoot });
+            const created = gh(
+              ['pr', 'create', '--base', 'dev', '--head', branch, '--title', prTitle, '--body', prBody],
+              { cwd: repoRoot }
+            );
+            const urlMatch = `${created.stdout}\n${created.stderr}`.match(
+              /https:\/\/github\.com\/[^\s]+\/pull\/\d+/
+            );
+            prUrl = urlMatch ? urlMatch[0] : null;
+            if (created.status !== 0 || !prUrl) {
+              result = 'error';
+              stopReason = `gh pr create failed: ${created.stderr || created.stdout}`;
+            } else {
+              gh(['pr', 'edit', prUrl, '--add-label', 'automerge'], { cwd: repoRoot });
+            }
           }
         }
       }
