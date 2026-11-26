@@ -1,15 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import {
+  agentBuildRunUrl,
+  buildAgentPrBody,
   buildAgentPrompt,
   buildGitPushArgs,
   classifyFailingCheck,
   decideLoopAction,
   decidePushAndPrAction,
   estimateUsdFromTokens,
+  firstIssueParagraph,
+  formatAgentPrTitle,
   formatJobSummaryMarkdown,
   parseOpenCodeJsonl,
   pickAgentPublishBranch,
+  plainSummaryFromModelText,
   planAgentPublish,
+  summarizeAgentPrChange,
   ticketSlugFrom
 } from './agent-loop.mjs';
 
@@ -177,6 +183,116 @@ describe('formatJobSummaryMarkdown', () => {
     expect(md).toContain('PAT-139');
     expect(md).toContain('$0.0123');
     expect(md).toContain('Tokens out:** 5');
+  });
+});
+
+describe('formatAgentPrTitle', () => {
+  it('prefixes the ticket when the issue title has no key', () => {
+    expect(formatAgentPrTitle('PAT-150', 'Set openWorldHint false')).toBe('PAT-150: Set openWorldHint false');
+  });
+
+  it('does not duplicate a leading KEY: already in the issue title', () => {
+    expect(formatAgentPrTitle('PAT-150', 'PAT-150: Foo')).toBe('PAT-150: Foo');
+    expect(formatAgentPrTitle('PAT-150', 'pat-150: Foo')).toBe('pat-150: Foo');
+  });
+});
+
+describe('firstIssueParagraph', () => {
+  it('skips headings and returns the first prose block', () => {
+    expect(firstIssueParagraph('## Goal\n\nShip the PR format fix.\n\n## Details\n\nMore later.')).toBe(
+      'Ship the PR format fix.'
+    );
+  });
+});
+
+describe('plainSummaryFromModelText', () => {
+  it('keeps the first few sentences and drops fenced code', () => {
+    const text =
+      'Sets openWorldHint false on closed tools.\n\n```ts\nconst x = 1\n```\nLeaves sequence open-world.';
+    expect(plainSummaryFromModelText(text)).toBe(
+      'Sets openWorldHint false on closed tools. Leaves sequence open-world.'
+    );
+  });
+
+  it('returns empty for tiny or blank text', () => {
+    expect(plainSummaryFromModelText('ok')).toBe('');
+    expect(plainSummaryFromModelText('')).toBe('');
+  });
+});
+
+describe('summarizeAgentPrChange', () => {
+  it('prefers the model final text', () => {
+    expect(
+      summarizeAgentPrChange({
+        modelFinalText: 'Closes the MCP tools to the art DB. Sequence stays open-world.',
+        issueBody: '## Problem\n\nFallback paragraph.',
+        ticket: 'PAT-150'
+      })
+    ).toBe('Closes the MCP tools to the art DB. Sequence stays open-world.');
+  });
+
+  it('falls back to the issue first paragraph plus diff stat', () => {
+    expect(
+      summarizeAgentPrChange({
+        modelFinalText: '',
+        issueBody: '## Problem\n\nTools never set openWorldHint.\n\n## Fix\n\nSet it false.',
+        diffStat: ' create-server.ts | 10 +++\n 1 file changed, 10 insertions(+)',
+        ticket: 'PAT-150'
+      })
+    ).toBe('Tools never set openWorldHint. (1 file changed, 10 insertions(+))');
+  });
+
+  it('never returns empty', () => {
+    expect(summarizeAgentPrChange({ ticket: 'PAT-0' })).toBe('Agent-build completed for PAT-0.');
+  });
+});
+
+describe('buildAgentPrBody', () => {
+  it('puts the cold-reader summary first and collapses loop stats', () => {
+    const body = buildAgentPrBody({
+      ticket: 'PAT-150',
+      summary: 'Advertise closed-world MCP tools except sequence.',
+      issueNumber: 84,
+      iterations: 2,
+      tokens: { input: 100, output: 20, reasoning: 5 },
+      estimatedUsd: 0.0123,
+      runUrl: 'https://github.com/goodeats/canvas-sketch-vibe/actions/runs/1'
+    });
+    expect(body.startsWith('## What this does\n\nAdvertise closed-world MCP tools except sequence.')).toBe(
+      true
+    );
+    expect(body).toContain('Linear: [PAT-150](https://linear.app/patndev/issue/PAT-150)');
+    expect(body).toContain('Source issue: #84');
+    expect(body).toContain('Fixes PAT-150');
+    expect(body).toContain('<summary>Agent-build details</summary>');
+    expect(body).toContain('Iterations: 2');
+    expect(body).toContain('Tokens in/out: 100 / 25');
+    expect(body).toContain('$0.0123');
+    expect(body).toContain('Run: https://github.com/goodeats/canvas-sketch-vibe/actions/runs/1');
+    expect(body).toContain('## Test plan');
+    expect(body.indexOf('## What this does')).toBeLessThan(body.indexOf('<details>'));
+    expect(body.indexOf('Fixes PAT-150')).toBeLessThan(body.indexOf('<details>'));
+  });
+});
+
+describe('agentBuildRunUrl', () => {
+  it('builds the Actions run URL when repo and run id are present', () => {
+    expect(
+      agentBuildRunUrl({
+        serverUrl: 'https://github.com',
+        repository: 'goodeats/canvas-sketch-vibe',
+        runId: '123'
+      })
+    ).toBe('https://github.com/goodeats/canvas-sketch-vibe/actions/runs/123');
+  });
+
+  it('returns null without a run id', () => {
+    expect(
+      agentBuildRunUrl({
+        repository: 'goodeats/canvas-sketch-vibe',
+        runId: null
+      })
+    ).toBeNull();
   });
 });
 
