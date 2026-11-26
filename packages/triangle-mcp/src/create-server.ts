@@ -175,7 +175,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
       title: 'List preset recipes',
       description:
         'Starting-point recipes to copy and modify. Returns each preset name, description, and full recipe JSON.',
-      annotations: { readOnlyHint: true, idempotentHint: true },
+      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
       outputSchema: z.object({
         presets: z.array(
           z.object({ name: z.string(), description: z.string().nullable(), recipe: z.unknown() })
@@ -192,7 +192,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
       description:
         'Check a recipe against the schema and the current engine item budget without rendering. Errors name the exact path to fix (e.g. layers[0].designs.fill.color).',
       inputSchema: z.object({ recipe: z.unknown().describe('Recipe JSON to check') }),
-      annotations: { readOnlyHint: true, idempotentHint: true },
+      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
       outputSchema: z.object({ ok: z.literal(true), schemaVersion: z.number(), name: z.string().nullable() })
     },
     withRecipeErrors(({ recipe }) => {
@@ -232,7 +232,12 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
             'Store this roll as a child of an existing roll. Requires save=true (the default). The parent roll is not changed.'
           )
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false
+      },
       outputSchema: z.object({
         rolls: z.array(
           z.object({
@@ -431,7 +436,12 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
         recipe: generationRecipeInput,
         name: z.string().min(1).optional().describe('Stored name; defaults to the recipe "name" field')
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
       outputSchema: z.object({
         name: z.string(),
         recipeId: z.string(),
@@ -457,7 +467,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     {
       title: 'List stored recipes',
       description: 'Stored recipes, most recently updated first, with their latest revision number.',
-      annotations: { readOnlyHint: true, idempotentHint: true },
+      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
       outputSchema: z.object({
         recipes: z.array(
           z.object({ id: z.string(), name: z.string(), revision: z.number(), updatedAt: z.string() })
@@ -474,7 +484,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
       description:
         'Return a stored recipe revision exactly as saved (latest unless "revision" is given), including its pinned engineVersion.',
       inputSchema: z.object({ name: storedName, revision: z.number().int().min(1).optional() }),
-      annotations: { readOnlyHint: true, idempotentHint: true },
+      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
       outputSchema: z.object({
         name: z.string(),
         revision: z.number(),
@@ -504,7 +514,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
         starred: z.boolean().optional(),
         limit: z.number().int().min(1).max(200).default(20)
       }),
-      annotations: { readOnlyHint: true, idempotentHint: true },
+      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
       outputSchema: z.object({ rolls: z.array(rollRow) })
     },
     ({ name, starred, limit }) => result({ rolls: db().listRolls({ recipe: name, starred, limit }) })
@@ -516,7 +526,12 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
       title: 'Star or unstar a roll',
       description: 'Mark a stored roll as a keeper (starred=true) or remove the mark.',
       inputSchema: z.object({ rollId: z.string().min(1), starred: z.boolean().default(true) }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
       outputSchema: rollRow
     },
     ({ rollId, starred }) => result(db().setStarred(rollId, starred))
@@ -529,7 +544,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
       description:
         'Return the PNG stored with a roll. Pass "width" to re-render at another size from its recipe revision and seed using the roll\'s exact pinned engine. A missing engine fails with isError (omit width to retrieve stored PNG). This does not upgrade or rewrite the stored roll.',
       inputSchema: z.object({ rollId: z.string().min(1), width: previewWidth.optional() }),
-      annotations: { readOnlyHint: true, idempotentHint: true },
+      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
       outputSchema: rollRow
     },
     withRecipeErrors(({ rollId, width }) => {
@@ -556,7 +571,12 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
         revision: z.number().int().min(1).optional(),
         engineVersion: z.string().min(1).default(ENGINE_VERSION).describe('Target retained engine SemVer')
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false
+      },
       outputSchema: z.object({
         name: z.string(),
         originalRevision: z.number(),
@@ -590,7 +610,12 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
         rollId: z.string().min(1),
         engineVersion: z.string().min(1).default(ENGINE_VERSION).describe('Target retained engine SemVer')
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false
+      },
       outputSchema: z.object({
         originalRollId: z.string(),
         originalRevision: z.number(),

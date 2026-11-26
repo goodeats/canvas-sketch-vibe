@@ -112,6 +112,10 @@ describe('triangle MCP server over stdio', () => {
       'upgrade_recipe',
       'upgrade_roll'
     ]);
+    // This server reads a closed art database; only sequence fetches arbitrary https frames.
+    for (const tool of tools) {
+      expect(tool.annotations?.openWorldHint, tool.name).toBe(tool.name === 'sequence');
+    }
     const roll = tools.find((tool) => tool.name === 'roll');
     const properties = roll?.inputSchema.properties as
       | Record<string, { properties?: object; default?: unknown }>
