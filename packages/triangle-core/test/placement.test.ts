@@ -370,6 +370,18 @@ describe('placement schema', () => {
     const empty = issueText(baseRecipe({ placement: { when: {}, action: 'skip' } }));
     expect(empty.message).toContain('condition requires match or alpha');
 
+    const missingAlphaMax = issueText(
+      baseRecipe({ placement: { when: { alpha: { min: 10 } }, action: 'skip' } })
+    );
+    expect(missingAlphaMax.paths).toEqual(['layers.0.designs.placement.when.alpha.max']);
+    expect(missingAlphaMax.message).toContain('max is required');
+    expect(missingAlphaMax.message).not.toContain('expected number, received undefined');
+
+    const validAlpha = parseRecipe(
+      baseRecipe({ placement: { when: { alpha: { min: 0, max: 255 } }, action: 'skip' } })
+    ).layers[0]?.designs.placement?.when;
+    expect(validAlpha).toEqual({ alpha: { min: 0, max: 255 }, invert: false });
+
     expect(
       parseRecipe(
         baseRecipe({

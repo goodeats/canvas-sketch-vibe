@@ -209,7 +209,10 @@ const channelMatch = z
 const pixelAlpha = z
   .strictObject({
     min: z.int().min(0).max(255),
-    max: z.int().min(0).max(255)
+    max: z
+      .int({ error: (issue) => (issue.input === undefined ? 'max is required' : undefined) })
+      .min(0)
+      .max(255)
   })
   .refine((alpha) => alpha.max >= alpha.min, { path: ['max'], message: 'max must be >= min' });
 
