@@ -14,7 +14,7 @@ Signed-in pages are phone-first. Base styles target a 360–430px screen. `md` (
 
 1. Copy `template-route.tsx` to `src/routes/<name>.tsx` (kebab-case). Export the page as `default`.
 2. Register it in `app/routes.ts` under the pathless `_app` layout: `route('your-path', '../src/routes/<name>.tsx')`.
-3. Wrap the page in `AppPanels` (the template) or `RollsShell` (the library nav, tabs, and wordmark already wired through `AppPanels`). Pass `right` for the context panel; the roll detail route puts metadata and the thread there, and the feed shows a short "open a roll" empty state. The `/rolls` feed keeps search and filters in a popover behind the quiet sticky bar so the art leads.
+3. Wrap the page in `AppPanels` (the template) or `RollsShell` (the library nav, tabs, and wordmark already wired through `AppPanels`). Pass `right` for the context panel; the roll detail route puts metadata and the thread there, and the feed shows a short "open a roll" empty state. The `/rolls` feed keeps search and filters behind the quiet sticky bar: a popover on desktop and a full-width bottom sheet on phones so the art leads.
 4. Add a bottom-tab and sidebar entry in `src/features/rolls/components/rolls-shell.tsx` (`tabs`) and `src/features/rolls/components/roll-sidebar.tsx` when the page is a primary destination. Both lists must use the same href and label.
 5. Read cookies in the root loader if the page has docked panel state. `sidebar_state` and `panel_right_state` are already on the root loader so the first paint matches. Do not read `localStorage` for layout.
 
@@ -39,7 +39,8 @@ Write the small-screen classes first, then the breakpoint:
 - Tap targets are at least 44px (`min-h-11`, `size-11`). The top bar content row is 48px (`h-12`) plus `env(safe-area-inset-top)`.
 - Use `svh` / `dvh`, never `vh`.
 - Inputs, including search, are at least 16px (`text-base`). Smaller text zooms iOS.
-- Safe area: the shell sets `--app-tabbar` and `--app-topbar`. Fixed bars use those variables. Do not add a second `env(safe-area-inset-bottom)` on top of the tab bar.
+- Safe area: the shell sets `--app-tabbar` to the 3.25rem tab bar plus `env(safe-area-inset-bottom)` and `.app-main` pads its content by that variable. Fixed bars use it too. Do not add a second `env(safe-area-inset-bottom)` on top of the tab bar.
+- The `/rolls` gallery is a two-column square grid below `md`; the justified wall returns at 768. Pin a story with `data-layout="phone"` when the grid must follow the phone shell in a desktop browser.
 - Below `lg`, panels are overlays. The left one is a sheet. On a phone the right one is a bottom drawer with snap points. `AppPanels` already traps focus, closes on Escape or swipe, and returns focus to the button that opened it. Shortcuts are Cmd/Ctrl+B and Cmd/Ctrl+. Do not add another listener for those keys.
 - Every icon button has an `aria-label`.
 

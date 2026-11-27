@@ -223,6 +223,68 @@ test('a phone can open the navigation sheet and the grid does not overflow', asy
   await page.screenshot({ path: '/opt/cursor/artifacts/rolls-grid-phone.png', fullPage: true });
 });
 
+test('the phone feed is a two-column gallery clearing the tab bar, and search is a bottom sheet', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/rolls');
+  await waitForRolls(page);
+
+  const cards = page.locator('.justified-item');
+  await expect(cards.first()).toBeVisible();
+  const firstRow = await cards.evaluateAll((items) =>
+    items.slice(0, 2).map((item) => {
+      const rect = item.getBoundingClientRect();
+      return {
+        x: Math.round(rect.x),
+        y: Math.round(rect.y),
+        width: Math.round(rect.width),
+        height: Math.round(rect.height)
+      };
+    })
+  );
+  const [left, right] = firstRow;
+  if (!left || !right) throw new Error('the phone feed did not render two cards');
+  expect(left.y).toBe(right.y);
+  expect(left.width).toBe(right.width);
+  expect(left.width).toBeGreaterThan(150);
+  expect(right.x).toBeGreaterThan(left.x + left.width);
+  expect(left.x).toBeGreaterThanOrEqual(0);
+  expect(right.x + right.width).toBeLessThanOrEqual(390);
+
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const lastCard = await cards.last().boundingBox();
+  const tabbar = await page.getByRole('navigation', { name: 'Primary' }).boundingBox();
+  if (!lastCard || !tabbar) throw new Error('the feed or tab bar was not measured');
+  expect(lastCard.y + lastCard.height).toBeLessThanOrEqual(tabbar.y);
+
+  await openFilters(page);
+  const sheet = page.getByRole('dialog', { name: 'Find rolls' });
+  await expect(sheet).toBeVisible();
+  await expect
+    .poll(async () => {
+      const current = await sheet.boundingBox();
+      return current ? Math.round(current.y + current.height) : null;
+    })
+    .toBe(844);
+  const box = await sheet.boundingBox();
+  if (!box) throw new Error('the search sheet was not measured');
+  expect(Math.round(box.x)).toBe(0);
+  expect(Math.round(box.width)).toBe(390);
+  expect(box.height).toBeLessThanOrEqual(844 * 0.85 + 1);
+  const scrolls = await sheet.evaluate((dialog) => {
+    const region = dialog.querySelector('[data-scroll-region="search"]');
+    return region ? getComputedStyle(region).overflowY : null;
+  });
+  expect(scrolls).toBe('auto');
+
+  await page.getByRole('textbox', { name: 'Search' }).fill('alpha-seed');
+  await page.getByRole('button', { name: 'Apply' }).click();
+  await expect(page).toHaveURL(/q=alpha-seed/);
+  await expect(sheet).toBeHidden();
+  await page.screenshot({ path: '/opt/cursor/artifacts/rolls-grid-phone-two-columns.png', fullPage: true });
+});
+
 test('lab opens and the legacy editor URL still opens', async ({ page }) => {
   await page.goto('/lab');
   await expect(page.getByRole('heading', { name: 'Lab' })).toBeVisible();

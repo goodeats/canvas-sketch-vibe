@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react';
+import type { ReactNode } from 'react';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { feedPage, nightRoll, tallRoll, thumbnail, wideRoll } from '../stories/fixtures';
 import { StoryDataRouter } from '../stories/story-data-router';
@@ -67,3 +68,19 @@ export const Loading: Story = {
   render: () => <RollSkeletonGrid />
 };
 export const LoadingDark: Story = { ...Loading, globals: { theme: 'dark' } };
+
+const phoneFrame = (Story: () => ReactNode) => (
+  <div
+    data-layout="phone"
+    className="app-panels mx-auto min-h-[844px] w-[390px] max-w-full overflow-hidden border bg-background"
+  >
+    <Story />
+  </div>
+);
+
+export const Phone: Story = {
+  args: { page: mixed, thumbnailSrc: thumbnail, phone: true },
+  globals: { theme: 'light' },
+  decorators: [phoneFrame]
+};
+export const PhoneDark: Story = { ...Phone, globals: { theme: 'dark' } };
