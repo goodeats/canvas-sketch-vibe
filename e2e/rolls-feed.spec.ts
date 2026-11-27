@@ -135,7 +135,18 @@ test('detail, export, a missing engine, and a missing roll', async ({ page }) =>
 
   await page.goto('/rolls/does-not-exist');
   await expect(page.getByRole('heading', { name: 'That roll is not in the library.' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Back to Rolls' })).toHaveAttribute('href', '/rolls');
   await page.screenshot({ path: '/opt/cursor/artifacts/rolls-missing-desktop.png', fullPage: true });
+
+  await page.goto('/does-not-exist');
+  const notFound = page.getByRole('heading', { name: "We can't find this page" });
+  await expect(notFound).toBeVisible();
+  await expect(notFound).toHaveCSS('font-weight', '600');
+  await expect(page.getByText('/does-not-exist')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Back to Rolls' })).toHaveAttribute('href', '/rolls');
+  await page.screenshot({ path: '/opt/cursor/artifacts/rolls-not-found-desktop.png', fullPage: true });
+  await page.getByRole('link', { name: 'Back to Rolls' }).click();
+  await expect(page).toHaveURL('/rolls');
 
   const unknown = await page.request.get('/api/does-not-exist');
   expect(unknown.status()).toBe(404);
