@@ -93,7 +93,7 @@ test.describe('gallery screenshots', () => {
         await expect(page.locator('[data-lab-preview] img')).toBeVisible();
         if (size === 'phone') await page.getByRole('button', { name: 'Open details' }).click();
         const details = page.locator(
-          '#app-details-docked:visible, #app-details-drawer:visible, #app-details-sheet:visible'
+          '#app-details-docked:visible, #app-details-panel:visible, #app-details-sheet:visible'
         );
         await expect(details.getByRole('button', { name: 'Save as roll' })).toBeVisible();
         await expect(details.getByLabel('Seed', { exact: true })).toHaveValue('epsilon-seed');

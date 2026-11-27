@@ -645,6 +645,11 @@ a {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+/* The keyboard and the tab bar would compete for the same bottom edge. */
+.app-tabbar[data-keyboard-open="true"] {
+  display: none;
+}
+
 .app-detail-title-inline {
   display: block;
 }

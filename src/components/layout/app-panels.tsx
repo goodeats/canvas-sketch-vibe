@@ -11,9 +11,8 @@ import {
   useState,
   useSyncExternalStore
 } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { Button } from '@/components/ui/button';
-import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { SidebarProvider, useSidebar } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
@@ -28,8 +27,6 @@ export type AppPanelTab = {
 
 export type AppPanelsLayout = 'auto' | 'phone' | 'desktop';
 
-const RIGHT_SNAPS = [0.55, 0.92];
-
 function useMediaQuery(query: string) {
   return useSyncExternalStore(
     (onChange) => {
@@ -40,6 +37,65 @@ function useMediaQuery(query: string) {
     () => window.matchMedia(query).matches,
     () => false
   );
+}
+
+/** On phones the visual viewport shrinks when the keyboard opens; `dvh` does not follow it. */
+function useVisualViewport() {
+  const [viewport, setViewport] = useState({
+    height: null as number | null,
+    offsetTop: 0,
+    keyboardOpen: false
+  });
+
+  useEffect(() => {
+    const visual = window.visualViewport;
+    if (!visual) return;
+    const update = () => {
+      setViewport({
+        height: visual.height,
+        offsetTop: visual.offsetTop,
+        keyboardOpen: window.innerHeight - visual.height > 120
+      });
+    };
+    update();
+    visual.addEventListener('resize', update);
+    visual.addEventListener('scroll', update);
+    window.addEventListener('resize', update);
+    return () => {
+      visual.removeEventListener('resize', update);
+      visual.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, []);
+
+  return viewport;
+}
+
+function isTextEntry(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  return target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT';
+}
+
+function useTextEntryFocus(): [boolean, (focused: boolean) => void] {
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    function onFocusIn() {
+      setFocused(isTextEntry(document.activeElement));
+    }
+    function onFocusOut(event: FocusEvent) {
+      setFocused(isTextEntry(event.relatedTarget));
+    }
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('focusout', onFocusOut);
+    return () => {
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusout', onFocusOut);
+    };
+  }, []);
+
+  return [focused, setFocused];
 }
 
 function useSwipeClose(axis: 'x' | 'y', onClose: () => void) {
@@ -136,19 +192,24 @@ function AppPanelsFrame({
   layout: AppPanelsLayout;
 }) {
   const { open: leftOpen, setOpen: setLeftOpen } = useSidebar();
+  const location = useLocation();
   const [rightOpen, setRightOpen] = useState(defaultRightOpen);
   const [leftOverlay, setLeftOverlay] = useState(false);
   const [rightOverlay, setRightOverlay] = useState(false);
-  const [snap, setSnap] = useState<number | string | null>(RIGHT_SNAPS[0] ?? 0.55);
   const leftOpener = useRef<HTMLElement | null>(null);
   const rightOpener = useRef<HTMLElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const lastLocationKey = useRef(location.key);
   const [ready, setReady] = useState(false);
   const navTitleId = useId();
   const detailsTitleId = useId();
   const belowLg = useMediaQuery('(max-width: 1023px)');
   const belowMd = useMediaQuery('(max-width: 767px)');
+  const viewport = useVisualViewport();
+  const [textEntryFocused, setTextEntryFocused] = useTextEntryFocus();
   const overlay = layout === 'phone' ? true : layout === 'desktop' ? false : belowLg;
   const phone = layout === 'phone' ? true : layout === 'desktop' ? false : belowMd;
+  const hideTabbar = textEntryFocused || viewport.keyboardOpen;
 
   useEffect(() => {
     setReady(true);
@@ -160,6 +221,23 @@ function AppPanelsFrame({
       setRightOverlay(false);
     }
   }, [overlay]);
+
+  // A mobile nav is a modal overlay; leaving it open would cover the next page.
+  useEffect(() => {
+    if (lastLocationKey.current === location.key) return;
+    lastLocationKey.current = location.key;
+    setLeftOverlay(false);
+    setTextEntryFocused(false);
+  }, [location.key, setTextEntryFocused]);
+
+  // The keyboard shrinks the visual viewport without scrolling the field; keep it in view.
+  useEffect(() => {
+    if (!rightOverlay || viewport.height === null) return;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && panelRef.current?.contains(active)) {
+      active.scrollIntoView({ block: 'nearest' });
+    }
+  }, [rightOverlay, viewport.height]);
 
   function toggleLeft(opener: HTMLElement) {
     leftOpener.current = opener;
@@ -174,7 +252,6 @@ function AppPanelsFrame({
     rightOpener.current = opener;
     if (overlay) {
       setRightOverlay((open) => !open);
-      if (!rightOverlay) setSnap(RIGHT_SNAPS[0] ?? 0.55);
       return;
     }
     setRightOpen((open) => {
@@ -268,7 +345,7 @@ function AppPanelsFrame({
                 aria-label={rightLabel}
                 aria-expanded={rightExpanded}
                 aria-controls={
-                  phone ? 'app-details-drawer' : overlay ? 'app-details-sheet' : 'app-details-docked'
+                  phone ? 'app-details-panel' : overlay ? 'app-details-sheet' : 'app-details-docked'
                 }
                 onClick={(event) => toggleRight(event.currentTarget)}
               >
@@ -340,29 +417,44 @@ function AppPanelsFrame({
         </SheetContent>
       </Sheet>
       {phone ? (
-        <Drawer
-          open={rightOverlay}
-          onOpenChange={setRightOverlay}
-          snapPoints={[...RIGHT_SNAPS]}
-          activeSnapPoint={snap}
-          setActiveSnapPoint={setSnap}
-          dismissible
-          modal
-        >
-          <DrawerContent
-            id="app-details-drawer"
-            data-presentation="drawer"
-            className="h-[100dvh] pb-[env(safe-area-inset-bottom)]"
+        <Sheet open={rightOverlay} onOpenChange={setRightOverlay}>
+          <SheetContent
+            ref={panelRef}
+            id="app-details-panel"
+            side="right"
+            showCloseButton={false}
+            data-presentation="fullscreen"
+            className="inset-x-0 inset-y-auto w-full gap-0 border-0 p-0 data-[side=right]:inset-y-auto data-[side=right]:h-auto data-[side=right]:w-full data-[side=right]:max-w-none data-[side=right]:border-l-0 data-[side=right]:sm:max-w-none"
+            style={
+              viewport.height
+                ? { height: `${viewport.height}px`, top: `${viewport.offsetTop}px` }
+                : { height: '100dvh' }
+            }
             onCloseAutoFocus={returnFocus(rightOpener)}
             aria-describedby={detailsTitleId}
           >
-            <DrawerHeader className="sr-only">
-              <DrawerTitle>Details</DrawerTitle>
-              <DrawerDescription id={detailsTitleId}>Context for this page.</DrawerDescription>
-            </DrawerHeader>
-            <div className="min-h-0 flex-1 overflow-y-auto">{right}</div>
-          </DrawerContent>
-        </Drawer>
+            <div className="flex h-full min-h-0 flex-col pt-[env(safe-area-inset-top,0px)]">
+              <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b px-2">
+                <SheetTitle className="px-2">Details</SheetTitle>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="size-11"
+                  aria-label="Close details"
+                  onClick={() => setRightOverlay(false)}
+                >
+                  <X />
+                </Button>
+              </div>
+              <p id={detailsTitleId} className="sr-only">
+                Context for this page.
+              </p>
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom,0px)]">
+                {right}
+              </div>
+            </div>
+          </SheetContent>
+        </Sheet>
       ) : (
         <Sheet open={overlay && rightOverlay} onOpenChange={setRightOverlay}>
           <SheetContent
@@ -393,7 +485,11 @@ function AppPanelsFrame({
           </SheetContent>
         </Sheet>
       )}
-      <nav className="app-tabbar inset-x-0 bottom-0 z-40 border-t bg-background/95" aria-label="Primary">
+      <nav
+        className="app-tabbar inset-x-0 bottom-0 z-40 border-t bg-background/95"
+        aria-label="Primary"
+        data-keyboard-open={hideTabbar ? 'true' : 'false'}
+      >
         {tabs.map((tab) => (
           <Link
             key={tab.id}
@@ -417,7 +513,6 @@ function AppPanelsFrame({
           onClick={(event) => {
             leftOpener.current = event.currentTarget;
             setLeftOverlay(true);
-            setSnap(RIGHT_SNAPS[0] ?? 0.55);
           }}
         >
           <Menu />
