@@ -1,3 +1,4 @@
+import { ENGINE_VERSION } from '@canvas-sketch-vibe/triangle-core';
 import { expect, type Page, test } from '@playwright/test';
 
 type ListedRoll = { id: string; seed: string; engineVersion: string; parentRollId: string | null };
@@ -50,12 +51,18 @@ test('a deep thread expands, continues, and stays on screen', async ({ page }) =
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/rolls/${root.id}`);
+  const rootThumb = page.locator('[data-seed="thread-0"] [data-thread-thumb]').first();
+  await expect(rootThumb).toBeVisible();
+  await expect
+    .poll(() => rootThumb.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
   const expander = page.getByRole('button', { name: /replies to thread-3/ });
   await expander.focus();
   await expander.press('Enter');
   await expect(expander).toHaveAttribute('aria-expanded', 'true');
   await expect(expander).toBeFocused();
   await expect(page.getByRole('link', { name: 'thread-4' })).toBeVisible();
+  await expect(page.locator('[data-seed="thread-4"] [data-thread-thumb]').first()).toBeVisible();
   const thread4 = await rollBySeed(page, 'thread-4');
   await page.locator('[data-seed="thread-4"]').getByRole('link', { name: 'Continue thread' }).click();
   await expect(page).toHaveURL(new RegExp(`/rolls/${thread4.id}`));
@@ -73,6 +80,11 @@ test('a deep thread expands, continues, and stays on screen', async ({ page }) =
   await page.goto(`/rolls/${thread4.id}`);
   await page.getByRole('button', { name: 'Open details' }).click();
   await expect(page.getByRole('link', { name: 'thread-5' })).toBeVisible();
+  const trail = page.getByRole('navigation', { name: 'Ancestor trail' });
+  await expect(trail.locator('[data-thread-thumb]')).toHaveCount(4);
+  await expect
+    .poll(() => trail.locator('[data-thread-thumb]').first().evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
   await assertNoOverflow(page);
 });
 
@@ -94,6 +106,9 @@ test('re-roll branches from a mid-thread node and focuses the child', async ({ p
   expect(childBody.roll.parentRollId).toBe(mid.id);
   expect(childBody.roll.seed).not.toBe(mid.seed);
   await expect(page.getByText('new seed').first()).toBeVisible();
+  await expect(
+    page.locator(`[data-seed="${childBody.roll.seed}"] [data-thread-thumb]`).first()
+  ).toBeVisible();
 
   const parent = await page.request.get(`/api/rolls/${mid.id}`);
   const parentBody = (await parent.json()) as { roll: ListedRoll };
@@ -115,11 +130,11 @@ test('re-roll onto the latest engine leaves the parent pin alone', async ({ page
     .getByRole('button', { name: 'Re-roll options for engine 1.0.0' });
   await options.focus();
   await options.press('Enter');
-  await page.getByRole('menuitem', { name: 'Use latest engine (2.1.0)' }).click();
+  await page.getByRole('menuitem', { name: `Use latest engine (${ENGINE_VERSION})` }).click();
   await page.waitForURL((url) => !url.pathname.endsWith(gamma.id));
   const childId = new URL(page.url()).pathname.split('/').pop() ?? '';
   const child = (await (await page.request.get(`/api/rolls/${childId}`)).json()) as { roll: ListedRoll };
-  expect(child.roll.engineVersion).toBe('2.1.0');
+  expect(child.roll.engineVersion).toBe(ENGINE_VERSION);
   expect(child.roll.parentRollId).toBe(gamma.id);
   expect(child.roll.seed).not.toBe(gamma.seed);
   const parent = (await (await page.request.get(`/api/rolls/${gamma.id}`)).json()) as { roll: ListedRoll };

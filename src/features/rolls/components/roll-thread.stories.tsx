@@ -1,6 +1,6 @@
 import type { RollThread, RollThreadNode } from '@shared/rolls/thread';
 import type { Meta, StoryObj } from '@storybook/react';
-import { fieldRoll } from '../stories/fixtures';
+import { fieldRoll, thumbnail } from '../stories/fixtures';
 import { StoryDataRouter } from '../stories/story-data-router';
 import { RollDetailProvider, RollDetailStage } from './roll-detail';
 import { RollThread as RollThreadPanel } from './roll-thread';
@@ -35,14 +35,29 @@ const thread: RollThread = {
   children: thread0.children
 };
 
-function threadPanel() {
-  return <RollThreadPanel thread={thread} currentEngine="2.0.0" onReroll={() => undefined} />;
+/** Mid-thread view: the ancestor trail and other branches both render as a gallery. */
+const deepThread: RollThread = {
+  rootId: 'thread-0',
+  ancestors: [thread0, thread1, thread2],
+  roll: { ...thread3, children: [] },
+  children: thread3.children
+};
+
+function threadPanel(deep = false) {
+  return (
+    <RollThreadPanel
+      thread={deep ? deepThread : thread}
+      currentEngine="2.0.0"
+      thumbnailSrc={() => thumbnail}
+      onReroll={() => undefined}
+    />
+  );
 }
 
-function ThreadStory({ layout }: { layout: 'phone' | 'desktop' }) {
+function ThreadStory({ layout, deep = false }: { layout: 'phone' | 'desktop'; deep?: boolean }) {
   return (
     <RollDetailProvider
-      roll={{ ...fieldRoll, id: 'thread-0', seed: 'thread-0', engineVersion: '1.5.0' }}
+      roll={{ ...fieldRoll, id: deep ? 'thread-3' : 'thread-0', seed: 'thread-0', engineVersion: '1.5.0' }}
       currentEngine="2.0.0"
       backHref="/rolls"
     >
@@ -53,9 +68,9 @@ function ThreadStory({ layout }: { layout: 'phone' | 'desktop' }) {
         layout={layout}
         defaultRightOpen
         className={layout === 'phone' ? 'min-h-[844px] w-[390px]' : 'min-h-[900px]'}
-        right={layout === 'desktop' ? threadPanel() : undefined}
+        right={layout === 'desktop' ? threadPanel(deep) : undefined}
       >
-        {layout === 'phone' ? threadPanel() : <RollDetailStage />}
+        {layout === 'phone' ? threadPanel(deep) : <RollDetailStage />}
       </RollsShell>
     </RollDetailProvider>
   );
@@ -81,3 +96,11 @@ export const DesktopLight: Story = { args: { layout: 'desktop' }, globals: { the
 export const DesktopDark: Story = { args: { layout: 'desktop' }, globals: { theme: 'dark' } };
 export const PhoneLight: Story = { args: { layout: 'phone' }, globals: { theme: 'light' } };
 export const PhoneDark: Story = { args: { layout: 'phone' }, globals: { theme: 'dark' } };
+export const AncestorTrailLight: Story = {
+  args: { layout: 'desktop', deep: true },
+  globals: { theme: 'light' }
+};
+export const AncestorTrailDark: Story = {
+  args: { layout: 'desktop', deep: true },
+  globals: { theme: 'dark' }
+};

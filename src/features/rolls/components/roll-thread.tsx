@@ -90,11 +90,14 @@ export function RollThread({
   thread,
   currentEngine,
   pending = false,
+  thumbnailSrc,
   onReroll
 }: {
   thread: RollThreadData;
   currentEngine: string;
   pending?: boolean;
+  /** Optional per-roll image override, e.g. a data URI in Storybook. Defaults to the roll PNG. */
+  thumbnailSrc?: (rollId: string) => string | undefined;
   onReroll: (rollId: string, engine: 'same' | 'current') => void;
 }) {
   const [params] = useSearchParams();
@@ -122,15 +125,10 @@ export function RollThread({
         <div className="mt-3 flex min-w-0 flex-col gap-3">
           {thread.ancestors.length > 0 ? (
             <nav aria-label="Ancestor trail">
-              <ol className="flex min-w-0 flex-wrap gap-x-3">
+              <ol className="flex min-w-0 flex-wrap gap-2">
                 {thread.ancestors.map((node) => (
                   <li key={node.id} className="min-w-0">
-                    <Link
-                      to={href(node.id)}
-                      className="inline-flex min-h-11 max-w-full items-center font-mono text-xs break-all tabular-nums underline-offset-4 hover:underline"
-                    >
-                      {node.seed}
-                    </Link>
+                    <ThreadPreview node={node} href={href(node.id)} thumbnailSrc={thumbnailSrc} size="sm" />
                   </li>
                 ))}
               </ol>
@@ -142,6 +140,7 @@ export function RollThread({
               href={href}
               currentEngine={currentEngine}
               pending={pending}
+              thumbnailSrc={thumbnailSrc}
               onReroll={onReroll}
             />
           ) : null}
@@ -152,6 +151,7 @@ export function RollThread({
             href={href}
             currentEngine={currentEngine}
             pending={pending}
+            thumbnailSrc={thumbnailSrc}
             onReroll={onReroll}
           />
         </div>
@@ -165,12 +165,14 @@ function OtherBranches({
   href,
   currentEngine,
   pending,
+  thumbnailSrc,
   onReroll
 }: {
   branches: RollThreadNode[];
   href: (id: string) => string;
   currentEngine: string;
   pending: boolean;
+  thumbnailSrc?: (rollId: string) => string | undefined;
   onReroll: (rollId: string, engine: 'same' | 'current') => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -196,6 +198,7 @@ function OtherBranches({
               href={href}
               currentEngine={currentEngine}
               pending={pending}
+              thumbnailSrc={thumbnailSrc}
               onReroll={onReroll}
             />
           ))}
@@ -212,6 +215,7 @@ function ThreadNodes({
   href,
   currentEngine,
   pending,
+  thumbnailSrc,
   onReroll
 }: {
   nodes: RollThreadNode[];
@@ -220,6 +224,7 @@ function ThreadNodes({
   href: (id: string) => string;
   currentEngine: string;
   pending: boolean;
+  thumbnailSrc?: (rollId: string) => string | undefined;
   onReroll: (rollId: string, engine: 'same' | 'current') => void;
 }) {
   if (nodes.length === 0) return null;
@@ -234,6 +239,7 @@ function ThreadNodes({
           href={href}
           currentEngine={currentEngine}
           pending={pending}
+          thumbnailSrc={thumbnailSrc}
           onReroll={onReroll}
         />
       ))}
@@ -248,6 +254,7 @@ function ThreadNode({
   href,
   currentEngine,
   pending,
+  thumbnailSrc,
   onReroll
 }: {
   node: RollThreadNode;
@@ -256,6 +263,7 @@ function ThreadNode({
   href: (id: string) => string;
   currentEngine: string;
   pending: boolean;
+  thumbnailSrc?: (rollId: string) => string | undefined;
   onReroll: (rollId: string, engine: 'same' | 'current') => void;
 }) {
   const [forced, setForced] = useState<boolean | null>(null);
@@ -314,13 +322,13 @@ function ThreadNode({
             />
           </button>
         ) : null}
-        <Link
-          to={href(node.id)}
-          aria-current={focused ? 'page' : undefined}
-          className="inline-flex min-h-11 min-w-0 items-center font-mono text-xs break-all tabular-nums underline-offset-4 hover:underline"
-        >
-          {node.seed}
-        </Link>
+        <ThreadPreview
+          node={node}
+          href={href(node.id)}
+          current={focused}
+          thumbnailSrc={thumbnailSrc}
+          showSummary
+        />
         <RerollButton
           engineVersion={node.engineVersion}
           currentEngine={currentEngine}
@@ -328,7 +336,6 @@ function ThreadNode({
           onReroll={(engine) => onReroll(node.id, engine)}
         />
       </div>
-      {node.summary ? <p className="text-muted-foreground text-xs">{node.summary}</p> : null}
       {hasChildren && capped ? (
         <Link
           to={href(node.id)}
@@ -345,10 +352,75 @@ function ThreadNode({
           href={href}
           currentEngine={currentEngine}
           pending={pending}
+          thumbnailSrc={thumbnailSrc}
           onReroll={onReroll}
         />
       ) : null}
     </li>
+  );
+}
+
+/** A roll's art as the primary preview, with its seed kept as a small caption. */
+function ThreadPreview({
+  node,
+  href,
+  current = false,
+  thumbnailSrc,
+  size = 'md',
+  showSummary = false
+}: {
+  node: RollThreadNode;
+  href: string;
+  current?: boolean;
+  thumbnailSrc?: (rollId: string) => string | undefined;
+  size?: 'sm' | 'md';
+  showSummary?: boolean;
+}) {
+  const [failed, setFailed] = useState(false);
+  const box = size === 'sm' ? 'size-12' : 'size-16';
+  const caption = size === 'sm' ? 'max-w-12' : 'max-w-20';
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-1">
+      <Link
+        to={href}
+        aria-current={current ? 'page' : undefined}
+        className="group inline-flex min-h-11 min-w-0 flex-col items-start gap-1 underline-offset-4"
+      >
+        <span
+          className={cn(
+            'block shrink-0 overflow-hidden rounded-[4px] bg-mat ring-1 ring-mat-ring ring-inset',
+            box
+          )}
+        >
+          {failed ? (
+            <span aria-hidden="true" className="block size-full bg-muted" />
+          ) : (
+            <img
+              data-thread-thumb=""
+              src={thumbnailSrc?.(node.id) ?? `/api/rolls/${node.id}.png`}
+              alt=""
+              width={64}
+              height={64}
+              className="size-full object-cover motion-safe:transition-transform motion-safe:group-hover:scale-[1.03] motion-safe:group-focus-within:scale-[1.03]"
+              style={{ transitionDuration: 'var(--dur-fast)' }}
+              onError={() => setFailed(true)}
+            />
+          )}
+        </span>
+        <span
+          title={node.seed}
+          className={cn(
+            'truncate font-mono text-[11px] text-muted-foreground tabular-nums group-hover:text-foreground group-hover:underline',
+            caption
+          )}
+        >
+          {node.seed}
+        </span>
+      </Link>
+      {showSummary && node.summary ? (
+        <p className="max-w-32 text-[11px] text-muted-foreground">{node.summary}</p>
+      ) : null}
+    </div>
   );
 }
 
