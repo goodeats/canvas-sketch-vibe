@@ -1,4 +1,11 @@
-import { type RollFeedItem, type RollFeedPage, rollDownloadName, rollFeedHref } from '@shared/rolls/feed';
+import {
+  ROLLS_PATH,
+  type RollFeedItem,
+  type RollFeedPage,
+  rollDownloadName,
+  rollFeedHref,
+  STARRED_ROLLS_PATH
+} from '@shared/rolls/feed';
 import { SearchIcon } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useNavigation, useRevalidator } from 'react-router';
@@ -73,10 +80,10 @@ function emptyCopy(
     return {
       title: 'No rolls match these filters',
       body: 'Try a different recipe, engine, or search.',
-      action: { href: rollFeedHref({ view: page.filters.view }), label: 'Clear filters' }
+      action: { href: rollFeedHref({ starred: page.filters.starred }), label: 'Clear filters' }
     };
   }
-  if (page.filters.view === 'starred') {
+  if (page.filters.starred) {
     return {
       title: 'No starred rolls',
       body: 'Stars you set on Recent show up here.',
@@ -158,14 +165,15 @@ export function RollFeed({
 
   function applyFilters(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
-    const params = new URLSearchParams();
-    if (filters.view === 'starred') params.set('view', 'starred');
-    if (searchValue.trim()) params.set('q', searchValue.trim());
-    if (recipeValue) params.set('recipe', recipeValue);
-    if (engineValue) params.set('engine', engineValue);
-    const query = params.toString();
     setFiltersOpen(false);
-    navigate(query ? `/rolls?${query}` : '/rolls');
+    navigate(
+      rollFeedHref({
+        starred: filters.starred,
+        q: searchValue.trim(),
+        recipe: recipeValue,
+        engine: engineValue
+      })
+    );
   }
 
   async function onStar(roll: RollFeedItem, starred: boolean) {
@@ -312,7 +320,7 @@ export function RollFeed({
       </div>
       <div className="flex items-center justify-between gap-2 pt-0.5">
         <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
-          <Link to={rollFeedHref({ view: filters.view })} onClick={() => setFiltersOpen(false)}>
+          <Link to={rollFeedHref({ starred: filters.starred })} onClick={() => setFiltersOpen(false)}>
             Clear
           </Link>
         </Button>
@@ -328,13 +336,12 @@ export function RollFeed({
       <form
         ref={formRef}
         method="get"
-        action="/rolls"
+        action={filters.starred ? STARRED_ROLLS_PATH : ROLLS_PATH}
         onSubmit={applyFilters}
         className="sticky top-[var(--app-topbar,0px)] z-20"
       >
         <noscript>
           <div className="flex flex-wrap items-end gap-2 px-4 py-2">
-            {filters.view === 'starred' ? <input type="hidden" name="view" value="starred" /> : null}
             <label className="flex flex-col gap-1 text-sm">
               Recipe
               <select
@@ -370,12 +377,11 @@ export function RollFeed({
             </Button>
           </div>
         </noscript>
-        {filters.view === 'starred' ? <input type="hidden" name="view" value="starred" /> : null}
         <input type="hidden" name="recipe" defaultValue={filters.recipe} />
         <input type="hidden" name="engine" defaultValue={filters.engine} />
         <div className="border-border/60 bg-background/80 flex min-h-12 items-center gap-2 border-b px-3 py-1 backdrop-blur sm:px-4">
           <h1 className="min-w-0 truncate text-lg font-medium tracking-tight">
-            {filters.view === 'starred' ? 'Starred' : 'Recent'}
+            {filters.starred ? 'Starred' : 'Recent'}
           </h1>
           <div className="ml-auto flex shrink-0 items-center gap-1">
             {phoneSheet ? (
@@ -435,7 +441,7 @@ export function RollFeed({
             </Link>
           ))}
           <Link
-            to={rollFeedHref({ view: filters.view })}
+            to={rollFeedHref({ starred: filters.starred })}
             className="text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center px-1.5 text-xs underline"
           >
             Clear

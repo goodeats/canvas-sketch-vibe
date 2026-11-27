@@ -1,7 +1,6 @@
 import { RollDetailPanel, RollDetailProvider, RollDetailStage } from '@features/rolls/components/roll-detail';
 import { RollsShell } from '@features/rolls/components/rolls-shell';
-import type { RollView } from '@shared/rolls/feed';
-import { rollsReturnPath } from '@shared/rolls/feed';
+import { isStarredFeedHref, rollsReturnPath } from '@shared/rolls/feed';
 import type { RollThread } from '@shared/rolls/thread';
 import {
   data,
@@ -29,12 +28,15 @@ export function RollDetailRoute() {
   const { staging } = useOutletContext<{ staging: boolean }>();
   const [params] = useSearchParams();
   const backHref = rollsReturnPath(params.get('from'));
-  const from = params.get('from') ?? '';
-  const view: RollView =
-    from.includes('view=starred') || params.get('view') === 'starred' ? 'starred' : 'recent';
   return (
     <RollDetailProvider roll={roll} thread={thread} currentEngine={currentEngine} backHref={backHref}>
-      <RollsShell section="detail" view={view} staging={staging} defaultRightOpen right={<RollDetailPanel />}>
+      <RollsShell
+        section="detail"
+        starred={isStarredFeedHref(backHref)}
+        staging={staging}
+        defaultRightOpen
+        right={<RollDetailPanel />}
+      >
         <RollDetailStage />
       </RollsShell>
     </RollDetailProvider>

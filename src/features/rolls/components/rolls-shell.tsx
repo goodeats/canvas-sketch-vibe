@@ -1,4 +1,4 @@
-import type { RollView } from '@shared/rolls/feed';
+import { ROLLS_PATH, STARRED_ROLLS_PATH } from '@shared/rolls/feed';
 import { Images, PenTool, Star } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useRouteLoaderData } from 'react-router';
@@ -8,7 +8,7 @@ import { Wordmark } from './wordmark';
 
 export function RollsShell({
   section,
-  view,
+  starred,
   staging,
   defaultOpen,
   defaultRightOpen = false,
@@ -18,7 +18,7 @@ export function RollsShell({
   className
 }: {
   section: RollsSection;
-  view: RollView;
+  starred: boolean;
   staging: boolean;
   defaultOpen?: boolean;
   defaultRightOpen?: boolean;
@@ -37,16 +37,16 @@ export function RollsShell({
     {
       id: 'rolls',
       label: 'Rolls',
-      href: '/rolls',
+      href: ROLLS_PATH,
       icon: <Images aria-hidden="true" />,
-      current: onFeed && view !== 'starred'
+      current: onFeed && !starred
     },
     {
       id: 'starred',
       label: 'Starred',
-      href: '/rolls?view=starred',
+      href: STARRED_ROLLS_PATH,
       icon: <Star aria-hidden="true" />,
-      current: onFeed && view === 'starred'
+      current: onFeed && starred
     },
     {
       id: 'lab',
@@ -73,8 +73,8 @@ export function RollsShell({
       left={
         <RollSidebarBody
           section={section}
-          recent={section !== 'lab' && view !== 'starred'}
-          starred={section !== 'lab' && view === 'starred'}
+          recent={section !== 'lab' && !starred}
+          starred={section !== 'lab' && starred}
           staging={staging}
         />
       }

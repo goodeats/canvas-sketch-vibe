@@ -1,4 +1,4 @@
-import type { RollView } from '@shared/rolls/feed';
+import { ROLLS_PATH, STARRED_ROLLS_PATH } from '@shared/rolls/feed';
 import { Images, LogOut, PenTool, Star } from 'lucide-react';
 import { Link } from 'react-router';
 import { ModeToggle } from '@/components/mode-toggle';
@@ -25,19 +25,19 @@ const itemClass =
 
 export function RollSidebar({
   section,
-  view,
+  starred,
   staging
 }: {
   section: RollsSection;
-  view: RollView;
+  starred: boolean;
   staging: boolean;
 }) {
-  const recent = section === 'feed' && view === 'recent';
-  const starred = section === 'feed' && view === 'starred';
+  const recent = section !== 'lab' && !starred;
+  const starredActive = section !== 'lab' && starred;
 
   return (
     <Sidebar variant="inset" collapsible="icon">
-      <RollSidebarBody section={section} recent={recent} starred={starred} staging={staging} />
+      <RollSidebarBody section={section} recent={recent} starred={starredActive} staging={staging} />
       <SidebarRail />
     </Sidebar>
   );
@@ -74,7 +74,7 @@ export function RollSidebarBody({
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={recent} tooltip="Recent" className={itemClass}>
-                  <Link to="/rolls" aria-current={recent ? 'page' : undefined}>
+                  <Link to={ROLLS_PATH} aria-current={recent ? 'page' : undefined}>
                     <Images />
                     <span>Recent</span>
                   </Link>
@@ -82,7 +82,7 @@ export function RollSidebarBody({
               </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={starred} tooltip="Starred" className={itemClass}>
-                  <Link to="/rolls?view=starred" aria-current={starred ? 'page' : undefined}>
+                  <Link to={STARRED_ROLLS_PATH} aria-current={starred ? 'page' : undefined}>
                     <Star />
                     <span>Starred</span>
                   </Link>

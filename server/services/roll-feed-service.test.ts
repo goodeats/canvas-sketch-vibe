@@ -212,13 +212,13 @@ describe('roll feed service', () => {
       const listed = feed.listJson(new URL('http://localhost/api/rolls'));
       assert.equal(listed.kind, 'json');
       if (listed.kind === 'json') {
-        const body = listed.body as { rolls: { id: string }[]; view: string };
+        const body = listed.body as { rolls: { id: string }[]; starred: boolean };
         assert.equal(listed.status, 200);
         assert.equal(body.rolls[0]?.id, roll.id);
-        assert.equal(body.view, 'recent');
+        assert.equal(body.starred, false);
       }
 
-      const starred = feed.listJson(new URL('http://localhost/api/rolls?view=starred'));
+      const starred = feed.listJson(new URL('http://localhost/api/rolls?starred=true'));
       assert.equal(starred.kind, 'json');
       if (starred.kind === 'json') assert.equal((starred.body as { rolls: unknown[] }).rolls.length, 0);
 
