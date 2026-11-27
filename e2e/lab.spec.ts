@@ -21,7 +21,7 @@ function idsOf(rolls: ListedRoll[]): string[] {
 }
 
 function shown(page: Page) {
-  return page.locator('#app-details-docked:visible, #app-details-drawer:visible, #app-details-sheet:visible');
+  return page.locator('#app-details-docked:visible, #app-details-panel:visible, #app-details-sheet:visible');
 }
 
 function seedField(page: Page) {

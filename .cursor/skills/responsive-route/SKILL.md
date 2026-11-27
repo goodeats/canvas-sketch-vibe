@@ -41,7 +41,7 @@ Write the small-screen classes first, then the breakpoint:
 - Inputs, including search, are at least 16px (`text-base`). Smaller text zooms iOS.
 - Safe area: the shell sets `--app-tabbar` to the 3.25rem tab bar plus `env(safe-area-inset-bottom)` and `.app-main` pads its content by that variable. Fixed bars use it too. Do not add a second `env(safe-area-inset-bottom)` on top of the tab bar.
 - The `/rolls` gallery is a two-column square grid below `md`; the justified wall returns at 768. Pin a story with `data-layout="phone"` when the grid must follow the phone shell in a desktop browser.
-- Below `lg`, panels are overlays. The left one is a sheet. On a phone the right one is a bottom drawer with snap points. `AppPanels` already traps focus, closes on Escape or swipe, and returns focus to the button that opened it. Shortcuts are Cmd/Ctrl+B and Cmd/Ctrl+. Do not add another listener for those keys.
+- Below `lg`, panels are overlays. The left one is a sheet. On a phone the right one is a full-screen panel with its own scroll and a visible close button; it sizes to the visual viewport so a focused input stays above the keyboard. The bottom tab bar hides while a text field has focus or the visual viewport shrinks for the keyboard. `AppPanels` already traps focus, closes on Escape or swipe (left sheet), and returns focus to the button that opened it. On a phone the left nav closes when the route changes. Shortcuts are Cmd/Ctrl+B and Cmd/Ctrl+. Do not add another listener for those keys.
 - Every icon button has an `aria-label`.
 
 ## Stories

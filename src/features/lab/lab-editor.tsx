@@ -33,7 +33,7 @@ function LabSession({
   staging: boolean;
   layout?: AppPanelsLayout;
   className?: string;
-  /** Phone stories keep the controls in the page so they are visible without the drawer portal. */
+  /** Phone stories keep the controls in the page so they are visible without the panel portal. */
   panel?: 'dock' | 'flow';
 }) {
   const navigate = useNavigate();
