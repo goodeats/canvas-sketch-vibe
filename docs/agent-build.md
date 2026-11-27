@@ -25,15 +25,23 @@ No schedule / cron. Only one run per ticket at a time (`concurrency` group).
 
 ## PR title and body
 
-Helpers in [`scripts/agent-loop.mjs`](../scripts/agent-loop.mjs) (`formatAgentPrTitle`, `summarizeAgentPrChange`, `buildAgentPrBody`):
+Human PRs use [`.github/pull_request_template.md`](../.github/pull_request_template.md): short **What this does**, **Why**, **Linear**, and **How it was tested** sections. GitHub applies it to PRs opened in the UI; `gh pr create` and the API do not, so the loop fills the same file itself.
+
+Helpers in [`scripts/agent-loop.mjs`](../scripts/agent-loop.mjs) (`formatAgentPrTitle`, `readPrTemplate`, `parseFilledPrSections`, `buildPrBodyPrompt`, `buildAgentPrBody`):
 
 | Piece | Rule |
 | ----- | ---- |
 | Title | `{ticket}: {issue title}`, but if the issue title already starts with `{ticket}:`, do not prefix again (avoids `PAT-150: PAT-150: Foo`) |
-| `## What this does` | 1–3 plain-English sentences. Prefer the model's final OpenCode text; else the issue's first paragraph plus `git diff --stat`; else the issue title. Never empty |
-| Links | `Linear: [PAT-n](https://linear.app/patndev/issue/PAT-n)` when the ticket is a Linear id; `Source issue: #<n>` for the GitHub issue/PR number |
-| Closing | `Fixes <ticket>` (Linear closes on merge) |
-| Details | Loop stats (iterations, tokens, estimated USD, Actions run URL) and the test plan sit in a collapsed `<details><summary>Agent-build details</summary>` block |
+| Template | `readPrTemplate` reads `.github/pull_request_template.md`; a built-in copy keeps the loop working if the file is missing |
+| `## What this does` | One extra model call after checks pass fills the template from the diff and issue: 2-4 complete sentences in plain English. Paths (`scripts/agent-loop.mjs`) and inline code (`npm run verify`) stay exact, and nothing is cut at a period |
+| `## Why` | Filled by the same call, or "Addresses the problem described in the linked issue." |
+| `## Linear` | Linear link and `Source issue: #<n>`; `Fixes <ticket>` stays above the collapsed details block |
+| `## How it was tested` | Filled by the same call (the checks that passed); defaults to checked `npm run verify` / `npm run build` |
+| Fallback | If the filled sections are empty (or the call fails), the issue's first paragraph + last `git diff --stat` line, then the issue title. Never empty |
+| Details | Loop stats (iterations, tokens, estimated USD, Actions run URL) sit in a collapsed `<details><summary>Agent-build details</summary>` block |
+| Cost | The template fill is the only extra model call per run; its tokens are added to the run summary |
+
+The old first-sentence/period truncation and the `npm run verify` noise stripping are gone — they turned `scripts/agent-loop.mjs` and inline code into empty backticks.
 
 ## Re-runs on the same ticket
 

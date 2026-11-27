@@ -40,20 +40,33 @@ Avoid: `Update files` or a laundry list of paths.
 
 ## Body template
 
+`.github/pull_request_template.md` holds the shared shape, and GitHub fills it in for PRs opened in the UI. `gh pr create` does not apply it, so paste the same sections:
+
 ```markdown
-## Summary
-- [What changed for users — 1–3 bullets]
-- [Key technical hook if non-obvious — optional second bullet]
+## What this does
+
+[2-4 complete sentences in plain English; a reviewer should understand it cold.]
+
+## Why
+
+[The problem or motivation.]
+
+## Linear
+
+[PAT-xxx](https://linear.app/patndev/issue/PAT-xxx)
 
 Fixes PAT-xxx
 
-## Test plan
+## How it was tested
+
 - [ ] `npm run verify` (CI runs it too; the PR can't merge red)
 - [ ] [Route or flow to click through]
 - [ ] [Preview/export or API check if relevant]
 ```
 
 `Fixes PAT-xxx` is the line Linear's GitHub integration reads. On merge it moves that issue to Done. Omit it only when the PR has no Linear issue. Keep the id exact (`Fixes PAT-128`).
+
+Keep file paths and inline code exactly as written. Do not cut a sentence at a period inside a path like `scripts/agent-loop.mjs`.
 
 ## Auto-merge into dev
 
@@ -81,10 +94,23 @@ Create:
 
 ```bash
 gh pr create --base dev --title "..." --body "$(cat <<'EOF'
-## Summary
+## What this does
+
 ...
 
-## Test plan
+## Why
+
+...
+
+## Linear
+
+[PAT-xxx](https://linear.app/patndev/issue/PAT-xxx)
+
+Fixes PAT-xxx
+
+## How it was tested
+
+- [ ] `npm run verify`
 - [ ] ...
 
 EOF
