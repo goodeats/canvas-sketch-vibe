@@ -10,6 +10,10 @@ async function waitForRolls(page: Page) {
   );
 }
 
+async function openFilters(page: Page) {
+  await page.getByRole('button', { name: 'Search and filter rolls' }).click();
+}
+
 test('the signed-in home is the newest-first rolls feed', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
@@ -31,25 +35,31 @@ test('starred, recipe, engine, and text filters survive a reload', async ({ page
 
   await page.goto('/rolls');
   await waitForRolls(page);
+  await openFilters(page);
   await page.getByRole('combobox', { name: 'Recipe' }).click();
   await page.getByRole('option', { name: 'night-grid' }).click();
+  await page.getByRole('button', { name: 'Apply' }).click();
   await expect(page).toHaveURL(/recipe=night-grid/);
   await expect(page.getByRole('article')).toHaveCount(2);
 
   await page.goto('/rolls');
   await waitForRolls(page);
+  await openFilters(page);
   await page.getByRole('combobox', { name: 'Engine' }).click();
   await page.getByRole('option', { name: '1.0.0' }).click();
+  await page.getByRole('button', { name: 'Apply' }).click();
   await expect(page.getByRole('article')).toHaveCount(1);
   await expect(page.getByText('gamma-seed')).toBeVisible();
 
   await page.goto('/rolls');
   await waitForRolls(page);
-  await page.getByLabel('Search').fill('alpha-seed');
-  await page.getByLabel('Search').press('Enter');
+  await openFilters(page);
+  await page.getByRole('textbox', { name: 'Search' }).fill('alpha-seed');
+  await page.getByRole('textbox', { name: 'Search' }).press('Enter');
   await expect(page.getByRole('article')).toHaveCount(1);
   await page.reload();
-  await expect(page.getByLabel('Search')).toHaveValue('alpha-seed');
+  await openFilters(page);
+  await expect(page.getByRole('textbox', { name: 'Search' })).toHaveValue('alpha-seed');
 });
 
 test('pagination keeps its place across reload and browser back', async ({ page }) => {
@@ -175,11 +185,13 @@ test('the roll picture opens fullscreen and Escape returns to the detail page', 
 test('empty and error states keep the filters', async ({ page }) => {
   await page.goto('/rolls?recipe=field-notes&q=zzzz-no-match');
   await expect(page.getByRole('heading', { name: 'No rolls match these filters' })).toBeVisible();
-  await expect(page.getByLabel('Search')).toHaveValue('zzzz-no-match');
   await page.screenshot({ path: '/opt/cursor/artifacts/rolls-empty-desktop.png', fullPage: true });
+  await openFilters(page);
+  await expect(page.getByRole('textbox', { name: 'Search' })).toHaveValue('zzzz-no-match');
 
   await page.goto('/rolls?view=starred&engine=1.5.0&cursor=not-a-cursor');
   await expect(page.getByRole('alert')).toContainText('cursor');
+  await openFilters(page);
   await expect(page.getByRole('combobox', { name: 'Engine' })).toContainText('1.5.0');
 });
 

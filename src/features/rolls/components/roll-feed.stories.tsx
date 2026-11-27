@@ -30,6 +30,15 @@ export const Recent: Story = {
 };
 export const RecentDark: Story = { ...Recent, globals: { theme: 'dark' } };
 
+export const FiltersActive: Story = {
+  args: {
+    page: feedPage({ filters: { ...feedPage().filters, recipe: 'night-grid' } }),
+    thumbnailSrc: thumbnail
+  },
+  globals: { theme: 'light' }
+};
+export const FiltersActiveDark: Story = { ...FiltersActive, globals: { theme: 'dark' } };
+
 export const EmptyLibrary: Story = { args: { page: feedPage({ rolls: [] }) }, globals: { theme: 'light' } };
 export const EmptyLibraryDark: Story = { ...EmptyLibrary, globals: { theme: 'dark' } };
 

@@ -18,9 +18,7 @@ export function RollsIndex() {
       right={
         <section className="flex flex-col gap-2 p-4">
           <h2 className="text-sm font-medium">Details</h2>
-          <p className="text-muted-foreground text-sm">
-            Open a roll to see its metadata. Threads and lab controls will plug in here.
-          </p>
+          <p className="text-muted-foreground text-sm">Open a roll to see its recipe, seed, and thread.</p>
         </section>
       }
     >
