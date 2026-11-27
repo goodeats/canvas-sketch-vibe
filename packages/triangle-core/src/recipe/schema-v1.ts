@@ -224,7 +224,12 @@ export const pixelCondition = z
   .strictObject({
     match: z.discriminatedUnion('type', [colorMatch, channelMatch]).optional(),
     alpha: pixelAlpha.optional(),
-    invert: z.boolean().default(false)
+    invert: z
+      .boolean()
+      .default(false)
+      .describe(
+        'Default false. The condition describes the pixels to avoid; invert: true flips it, so the triangle matches the described pixels instead.'
+      )
   })
   .superRefine((value, ctx) => {
     if (value.match === undefined && value.alpha === undefined) {
@@ -235,7 +240,7 @@ export const pixelCondition = z
     }
   })
   .describe(
-    'Pixel condition (engine 2.1.0). match is a #rrggbb color within OKLab ΔE tolerance 0..1, or a channel range. Channels: luminance, hsl-h, hsl-s, hsl-l, oklch-l, oklch-c, oklch-h. Hue channels (hsl-h, oklch-h) wrap when min > max (330..30); 0 and 360 are the same hue. alpha is an inclusive 0..255 range. Omitted alpha rejects pixels with alpha < 128. invert flips the result. A contain sample outside the image never matches.'
+    'Pixel condition (engine 2.1.0). The condition describes the pixels to avoid: the engine skips or retries a triangle while it matches. match is a #rrggbb color within OKLab ΔE tolerance 0..1, or a channel range. Channels: luminance, hsl-h, hsl-s, hsl-l, oklch-l, oklch-c, oklch-h. Hue channels (hsl-h, oklch-h) wrap when min > max (330..30); 0 and 360 are the same hue. alpha is an inclusive 0..255 range. Omitted alpha rejects pixels with alpha < 128. invert: true flips it, so the triangle matches the described pixels instead (default false). A contain sample outside the image never matches.'
   );
 
 export type PixelCondition = z.output<typeof pixelCondition>;
