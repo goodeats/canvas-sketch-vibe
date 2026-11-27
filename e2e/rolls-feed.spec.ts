@@ -139,6 +139,39 @@ test('detail, export, a missing engine, and a missing roll', async ({ page }) =>
   expect(await unknownRoll.json()).toEqual({ message: 'Not found.' });
 });
 
+test('the roll picture opens fullscreen and Escape returns to the detail page', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const listed = await page.request.get('/api/rolls');
+  const body = (await listed.json()) as { rolls: { id: string; seed: string }[] };
+  const roll = body.rolls.find((item) => item.seed === 'epsilon-seed');
+  if (!roll) throw new Error('seeded roll was not listed');
+
+  await page.goto(`/rolls/${roll.id}`);
+  await waitForRolls(page);
+  await page.getByRole('button', { name: 'View field-notes fullscreen' }).click();
+  const dialog = page.getByRole('dialog', { name: 'field-notes, seed epsilon-seed' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('img', { name: 'field-notes, seed epsilon-seed, fullscreen' })).toBeVisible();
+  await expect
+    .poll(async () => {
+      const box = await dialog.boundingBox();
+      return box
+        ? {
+            x: Math.round(box.x),
+            y: Math.round(box.y),
+            width: Math.round(box.width),
+            height: Math.round(box.height)
+          }
+        : null;
+    })
+    .toEqual({ x: 0, y: 0, width: 1440, height: 900 });
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'field-notes', level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/rolls/${roll.id}`));
+});
+
 test('empty and error states keep the filters', async ({ page }) => {
   await page.goto('/rolls?recipe=field-notes&q=zzzz-no-match');
   await expect(page.getByRole('heading', { name: 'No rolls match these filters' })).toBeVisible();

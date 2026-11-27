@@ -1,9 +1,10 @@
 import { type RollFeedItem, rollDownloadName } from '@shared/rolls/feed';
 import type { RollThread } from '@shared/rolls/thread';
-import { ChevronDownIcon, Ellipsis, Star } from 'lucide-react';
+import { ChevronDownIcon, Ellipsis, Star, X } from 'lucide-react';
 import { type CSSProperties, createContext, type ReactNode, useContext, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,6 +40,9 @@ type RollDetailState = {
   setFailed: (failed: boolean) => void;
   mobileWidthOpen: boolean;
   setMobileWidthOpen: (open: boolean) => void;
+  artSrc: string;
+  fullscreen: boolean;
+  setFullscreen: (open: boolean) => void;
   onStar: () => void;
   onReroll: (rollId: string, engine: 'same' | 'current') => void;
   onExport: (kind: 'png' | 'svg') => void;
@@ -59,12 +63,17 @@ export function RollDetailProvider({
   thread,
   currentEngine,
   backHref,
+  artSrc,
+  defaultFullscreen = false,
   children
 }: {
   roll: RollFeedItem;
   thread?: RollThread;
   currentEngine: string;
   backHref: string;
+  /** Storybook and tests pass a data URL; the real route reads the PNG endpoint. */
+  artSrc?: string;
+  defaultFullscreen?: boolean;
   children: ReactNode;
 }) {
   const navigate = useNavigate();
@@ -77,10 +86,12 @@ export function RollDetailProvider({
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [mobileWidthOpen, setMobileWidthOpen] = useState(false);
+  const [fullscreen, setFullscreen] = useState(defaultFullscreen);
+  const imageSrc = artSrc ?? `/api/rolls/${roll.id}.png`;
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (event.key !== 'Escape' || event.defaultPrevented || fullscreen) return;
       const target = event.target;
       if (target instanceof HTMLElement) {
         const tag = target.tagName;
@@ -90,7 +101,7 @@ export function RollDetailProvider({
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [backHref, navigate]);
+  }, [backHref, navigate, fullscreen]);
 
   async function onStar() {
     const previous = starred;
@@ -182,6 +193,9 @@ export function RollDetailProvider({
         setFailed,
         mobileWidthOpen,
         setMobileWidthOpen,
+        artSrc: imageSrc,
+        fullscreen,
+        setFullscreen,
         onStar: () => void onStar(),
         onReroll: (rollId, engine) => void onReroll(rollId, engine),
         onExport: (kind) => void onExport(kind),
@@ -190,7 +204,41 @@ export function RollDetailProvider({
       }}
     >
       {children}
+      <RollDetailFullscreen />
     </RollDetailContext.Provider>
+  );
+}
+
+function RollDetailFullscreen() {
+  const detail = useRollDetail();
+  const { roll } = detail;
+  const label = `${roll.recipe}, seed ${roll.seed}`;
+  return (
+    <Dialog open={detail.fullscreen} onOpenChange={detail.setFullscreen}>
+      <DialogContent
+        showCloseButton={false}
+        aria-describedby={undefined}
+        className="top-0 left-0 grid h-svh w-screen max-w-none translate-x-0 translate-y-0 place-items-center gap-0 rounded-none bg-black p-0 ring-0 sm:max-w-none"
+      >
+        <DialogTitle className="sr-only">{label}</DialogTitle>
+        <img
+          src={detail.artSrc}
+          alt={`${label}, fullscreen`}
+          width={roll.canvasWidth}
+          height={roll.canvasHeight}
+          className="absolute inset-0 size-full object-contain"
+        />
+        <Button
+          type="button"
+          variant="ghost"
+          className="absolute top-[calc(env(safe-area-inset-top,0px)+0.75rem)] right-3 min-h-11 min-w-11 text-white hover:bg-white/15 hover:text-white"
+          aria-label="Exit fullscreen"
+          onClick={() => detail.setFullscreen(false)}
+        >
+          <X />
+        </Button>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -208,29 +256,36 @@ export function RollDetailStage() {
         {detail.failed ? (
           <p className="text-muted-foreground px-4 py-16 text-center">Preview unavailable for this roll.</p>
         ) : (
-          <img
-            src={`/api/rolls/${roll.id}.png`}
-            alt={`${roll.recipe}, seed ${roll.seed}`}
-            width={roll.canvasWidth}
-            height={roll.canvasHeight}
-            className={cn(
-              'roll-vt h-auto max-h-[calc(100svh-var(--app-topbar,3rem)-var(--app-tabbar,0px)-4rem)] max-w-full object-contain',
-              detail.loaded ? 'opacity-100' : 'opacity-0'
-            )}
-            style={
-              {
-                '--vt': rollTransitionName(roll.id),
-                aspectRatio: `${roll.canvasWidth} / ${roll.canvasHeight}`,
-                width: `min(100%, calc((100svh - var(--app-topbar, 3rem) - var(--app-tabbar, 0px) - 4rem) * ${roll.canvasWidth} / ${roll.canvasHeight}))`,
-                transition: 'opacity var(--dur-image) var(--ease-out)'
-              } as CSSProperties
-            }
-            ref={(image) => {
-              if (image?.complete && image.naturalWidth > 0) detail.setLoaded(true);
-            }}
-            onLoad={() => detail.setLoaded(true)}
-            onError={() => detail.setFailed(true)}
-          />
+          <button
+            type="button"
+            className="flex max-h-full max-w-full cursor-zoom-in items-center justify-center rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            aria-label={`View ${roll.recipe} fullscreen`}
+            onClick={() => detail.setFullscreen(true)}
+          >
+            <img
+              src={detail.artSrc}
+              alt={`${roll.recipe}, seed ${roll.seed}`}
+              width={roll.canvasWidth}
+              height={roll.canvasHeight}
+              className={cn(
+                'roll-vt h-auto max-h-[calc(100svh-var(--app-topbar,3rem)-var(--app-tabbar,0px)-4rem)] max-w-full object-contain',
+                detail.loaded ? 'opacity-100' : 'opacity-0'
+              )}
+              style={
+                {
+                  '--vt': rollTransitionName(roll.id),
+                  aspectRatio: `${roll.canvasWidth} / ${roll.canvasHeight}`,
+                  width: `min(100%, calc((100svh - var(--app-topbar, 3rem) - var(--app-tabbar, 0px) - 4rem) * ${roll.canvasWidth} / ${roll.canvasHeight}))`,
+                  transition: 'opacity var(--dur-image) var(--ease-out)'
+                } as CSSProperties
+              }
+              ref={(image) => {
+                if (image?.complete && image.naturalWidth > 0) detail.setLoaded(true);
+              }}
+              onLoad={() => detail.setLoaded(true)}
+              onError={() => detail.setFailed(true)}
+            />
+          </button>
         )}
       </div>
       <div className="app-detail-title-inline min-w-0 px-4 pt-4 pb-[calc(4.5rem+var(--app-tabbar,0px))]">
@@ -406,15 +461,26 @@ export function RollDetail({
   roll,
   backHref,
   thread,
+  artSrc,
+  defaultFullscreen = false,
   currentEngine = '2.0.0'
 }: {
   roll: RollFeedItem;
   backHref: string;
   thread?: RollThread;
+  artSrc?: string;
+  defaultFullscreen?: boolean;
   currentEngine?: string;
 }) {
   return (
-    <RollDetailProvider roll={roll} thread={thread} currentEngine={currentEngine} backHref={backHref}>
+    <RollDetailProvider
+      roll={roll}
+      thread={thread}
+      currentEngine={currentEngine}
+      backHref={backHref}
+      artSrc={artSrc}
+      defaultFullscreen={defaultFullscreen}
+    >
       <div className="app-panels flex min-h-svh flex-col lg:flex-row" data-layout="auto">
         <RollDetailStage />
         <div className="w-full min-w-0 lg:w-[360px] lg:shrink-0 lg:border-l">
