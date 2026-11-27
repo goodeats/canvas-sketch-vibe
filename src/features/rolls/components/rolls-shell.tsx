@@ -78,7 +78,7 @@ export function RollsShell({
           staging={staging}
         />
       }
-      right={right ?? <p className="text-muted-foreground p-4 text-sm">Nothing in this panel yet.</p>}
+      right={right ?? <p className="text-muted-foreground p-4 text-sm">Open a roll to see its details.</p>}
     >
       {children}
     </AppPanels>

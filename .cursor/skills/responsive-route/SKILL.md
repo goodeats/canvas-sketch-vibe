@@ -14,7 +14,7 @@ Signed-in pages are phone-first. Base styles target a 360–430px screen. `md` (
 
 1. Copy `template-route.tsx` to `src/routes/<name>.tsx` (kebab-case). Export the page as `default`.
 2. Register it in `app/routes.ts` under the pathless `_app` layout: `route('your-path', '../src/routes/<name>.tsx')`.
-3. Wrap the page in `AppPanels` (the template) or `RollsShell` (the library nav, tabs, and wordmark already wired through `AppPanels`). Pass `right` for the context panel. Thread and lab controls belong there later.
+3. Wrap the page in `AppPanels` (the template) or `RollsShell` (the library nav, tabs, and wordmark already wired through `AppPanels`). Pass `right` for the context panel; the roll detail route puts metadata and the thread there, and the feed shows a short "open a roll" empty state. The `/rolls` feed keeps search and filters in a popover behind the quiet sticky bar so the art leads.
 4. Add a bottom-tab and sidebar entry in `src/features/rolls/components/rolls-shell.tsx` (`tabs`) and `src/features/rolls/components/roll-sidebar.tsx` when the page is a primary destination. Both lists must use the same href and label.
 5. Read cookies in the root loader if the page has docked panel state. `sidebar_state` and `panel_right_state` are already on the root loader so the first paint matches. Do not read `localStorage` for layout.
 
