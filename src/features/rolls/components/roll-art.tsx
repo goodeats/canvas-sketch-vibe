@@ -92,12 +92,12 @@ export function RollArt({
           {formatRelativeTime(roll.createdAt)}
         </p>
       </div>
-      <div className="absolute top-2 right-2 z-20 flex items-center gap-1">
+      <div className="absolute top-1.5 right-1.5 z-20 flex items-center gap-0.5 sm:top-2 sm:right-2 sm:gap-1">
         <Button
           type="button"
           variant="secondary"
           className={cn(
-            'size-11 bg-background/80 text-foreground',
+            'size-9 bg-background/80 text-foreground sm:size-11',
             starred
               ? 'opacity-100'
               : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100'
@@ -114,7 +114,7 @@ export function RollArt({
             <Button
               type="button"
               variant="secondary"
-              className="size-11 bg-background/80 text-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
+              className="size-9 bg-background/80 text-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100 sm:size-11"
               aria-label={`Actions for ${roll.recipe}`}
             >
               <Ellipsis />

@@ -3,6 +3,14 @@ import { SearchIcon } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useNavigation, useRevalidator } from 'react-router';
 import { Button } from '@/components/ui/button';
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerTrigger
+} from '@/components/ui/drawer';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -15,6 +23,7 @@ import {
 } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { JustifiedGrid, JustifiedItem } from './justified-grid';
 import { RollArt } from './roll-art';
 
@@ -86,10 +95,21 @@ function withCurrent(values: string[], current: string): string[] {
   return [current, ...values];
 }
 
-export function RollFeed({ page, thumbnailSrc }: { page: RollFeedPage; thumbnailSrc?: string }) {
+export function RollFeed({
+  page,
+  thumbnailSrc,
+  phone
+}: {
+  page: RollFeedPage;
+  thumbnailSrc?: string;
+  /** Stories pin the phone chrome; production follows the viewport. */
+  phone?: boolean;
+}) {
   const navigation = useNavigation();
   const revalidator = useRevalidator();
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
+  const phoneSheet = phone ?? isMobile;
   const loading = navigation.state === 'loading' || revalidator.state === 'loading';
   const [stars, setStars] = useState<Record<string, boolean>>({});
   const [pending, setPending] = useState<Record<string, boolean>>({});
@@ -209,6 +229,100 @@ export function RollFeed({ page, thumbnailSrc }: { page: RollFeedPage; thumbnail
       : null
   ].filter((chip): chip is { key: string; label: string; href: string } => chip !== null);
 
+  const searchTrigger = (
+    <Button
+      type="button"
+      variant="ghost"
+      aria-label={
+        chips.length > 0 ? `Search and filter rolls, ${chips.length} active` : 'Search and filter rolls'
+      }
+      className="text-muted-foreground hover:text-foreground min-h-11 px-2 sm:min-h-9"
+    >
+      <SearchIcon />
+      <span className="hidden sm:inline">Search</span>
+      {chips.length > 0 ? <span aria-hidden="true" className="bg-primary size-1.5 rounded-full" /> : null}
+    </Button>
+  );
+
+  const filterFields = (
+    <div className="grid gap-3">
+      <div className="grid gap-1.5">
+        <Label htmlFor="roll-search">Search</Label>
+        <Input
+          ref={searchRef}
+          id="roll-search"
+          value={searchValue}
+          onChange={(event) => setSearchValue(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            applyFilters();
+          }}
+          placeholder="Name, seed, or id"
+          className="h-11 text-base"
+        />
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="roll-recipe-filter">Recipe</Label>
+        <Select
+          value={recipeValue || 'all'}
+          onValueChange={(value) => setRecipeValue(value === 'all' ? '' : value)}
+        >
+          <SelectTrigger
+            type="button"
+            id="roll-recipe-filter"
+            aria-label="Recipe"
+            className="h-11! w-full text-base"
+          >
+            <SelectValue placeholder="All recipes" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All recipes</SelectItem>
+            {recipes.map((recipe) => (
+              <SelectItem key={recipe} value={recipe}>
+                {recipe}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="roll-engine-filter">Engine</Label>
+        <Select
+          value={engineValue || 'all'}
+          onValueChange={(value) => setEngineValue(value === 'all' ? '' : value)}
+        >
+          <SelectTrigger
+            type="button"
+            id="roll-engine-filter"
+            aria-label="Engine"
+            className="h-11! w-full text-base"
+          >
+            <SelectValue placeholder="All engines" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All engines</SelectItem>
+            {engines.map((engine) => (
+              <SelectItem key={engine} value={engine}>
+                {engine}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="flex items-center justify-between gap-2 pt-0.5">
+        <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
+          <Link to={rollFeedHref({ view: filters.view })} onClick={() => setFiltersOpen(false)}>
+            Clear
+          </Link>
+        </Button>
+        <Button type="button" onClick={() => formRef.current?.requestSubmit()} className="min-h-10">
+          Apply
+        </Button>
+      </div>
+    </div>
+  );
+
   return (
     <div className="flex flex-col gap-4">
       <form
@@ -264,122 +378,46 @@ export function RollFeed({ page, thumbnailSrc }: { page: RollFeedPage; thumbnail
             {filters.view === 'starred' ? 'Starred' : 'Recent'}
           </h1>
           <div className="ml-auto flex shrink-0 items-center gap-1">
-            <Popover open={filtersOpen} onOpenChange={setFiltersOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  aria-label={
-                    chips.length > 0
-                      ? `Search and filter rolls, ${chips.length} active`
-                      : 'Search and filter rolls'
-                  }
-                  className="text-muted-foreground hover:text-foreground min-h-11 px-2 sm:min-h-9"
+            {phoneSheet ? (
+              <Drawer open={filtersOpen} onOpenChange={setFiltersOpen}>
+                <DrawerTrigger asChild>{searchTrigger}</DrawerTrigger>
+                <DrawerContent className="max-h-[85dvh]">
+                  <DrawerHeader>
+                    <DrawerTitle>Find rolls</DrawerTitle>
+                    <DrawerDescription>
+                      Search by name, seed, or id, then narrow by recipe or engine.
+                    </DrawerDescription>
+                  </DrawerHeader>
+                  <div
+                    data-scroll-region="search"
+                    className="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]"
+                  >
+                    {filterFields}
+                  </div>
+                </DrawerContent>
+              </Drawer>
+            ) : (
+              <Popover open={filtersOpen} onOpenChange={setFiltersOpen}>
+                <PopoverTrigger asChild>{searchTrigger}</PopoverTrigger>
+                <PopoverContent
+                  align="end"
+                  aria-label="Find rolls"
+                  className="w-[min(20rem,calc(100vw-1.5rem))]"
+                  onOpenAutoFocus={(event) => {
+                    event.preventDefault();
+                    searchRef.current?.focus();
+                  }}
                 >
-                  <SearchIcon />
-                  <span className="hidden sm:inline">Search</span>
-                  {chips.length > 0 ? (
-                    <span aria-hidden="true" className="bg-primary size-1.5 rounded-full" />
-                  ) : null}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent
-                align="end"
-                aria-label="Find rolls"
-                className="w-[min(20rem,calc(100vw-1.5rem))]"
-                onOpenAutoFocus={(event) => {
-                  event.preventDefault();
-                  searchRef.current?.focus();
-                }}
-              >
-                <PopoverHeader>
-                  <PopoverTitle>Find rolls</PopoverTitle>
-                  <PopoverDescription>
-                    Search by name, seed, or id, then narrow by recipe or engine.
-                  </PopoverDescription>
-                </PopoverHeader>
-                <div className="grid gap-3">
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="roll-search">Search</Label>
-                    <Input
-                      ref={searchRef}
-                      id="roll-search"
-                      value={searchValue}
-                      onChange={(event) => setSearchValue(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key !== 'Enter') return;
-                        event.preventDefault();
-                        applyFilters();
-                      }}
-                      placeholder="Name, seed, or id"
-                      className="h-11 text-base"
-                    />
-                  </div>
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="roll-recipe-filter">Recipe</Label>
-                    <Select
-                      value={recipeValue || 'all'}
-                      onValueChange={(value) => setRecipeValue(value === 'all' ? '' : value)}
-                    >
-                      <SelectTrigger
-                        type="button"
-                        id="roll-recipe-filter"
-                        aria-label="Recipe"
-                        className="h-11! w-full text-base"
-                      >
-                        <SelectValue placeholder="All recipes" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All recipes</SelectItem>
-                        {recipes.map((recipe) => (
-                          <SelectItem key={recipe} value={recipe}>
-                            {recipe}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="roll-engine-filter">Engine</Label>
-                    <Select
-                      value={engineValue || 'all'}
-                      onValueChange={(value) => setEngineValue(value === 'all' ? '' : value)}
-                    >
-                      <SelectTrigger
-                        type="button"
-                        id="roll-engine-filter"
-                        aria-label="Engine"
-                        className="h-11! w-full text-base"
-                      >
-                        <SelectValue placeholder="All engines" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All engines</SelectItem>
-                        {engines.map((engine) => (
-                          <SelectItem key={engine} value={engine}>
-                            {engine}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 pt-0.5">
-                    <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
-                      <Link to={rollFeedHref({ view: filters.view })} onClick={() => setFiltersOpen(false)}>
-                        Clear
-                      </Link>
-                    </Button>
-                    <Button
-                      type="button"
-                      onClick={() => formRef.current?.requestSubmit()}
-                      className="min-h-10"
-                    >
-                      Apply
-                    </Button>
-                  </div>
-                </div>
-              </PopoverContent>
-            </Popover>
+                  <PopoverHeader>
+                    <PopoverTitle>Find rolls</PopoverTitle>
+                    <PopoverDescription>
+                      Search by name, seed, or id, then narrow by recipe or engine.
+                    </PopoverDescription>
+                  </PopoverHeader>
+                  {filterFields}
+                </PopoverContent>
+              </Popover>
+            )}
           </div>
         </div>
       </form>
