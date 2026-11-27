@@ -5,12 +5,13 @@ import { parseRecipe } from '@canvas-sketch-vibe/triangle-core';
 import {
   HOSTED_SEQUENCE_FRAME_CAP,
   HOSTED_SEQUENCE_FRAME_MAX_BYTES,
+  HOSTED_SEQUENCE_OUTPUT_MAX_BYTES,
   HOSTED_SEQUENCE_TOTAL_MAX_BYTES,
   runSequenceFromFrames
 } from '@canvas-sketch-vibe/triangle-core/sequence';
 import jpeg from 'jpeg-js';
 import { PNG } from 'pngjs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   jpegToPngBytes,
   normalizeSourceFrameBytes,
@@ -18,6 +19,27 @@ import {
   SequenceFrameError
 } from '../src/resolve-sequence-frames.js';
 import { isBlockedIp, SafeFetchError, safeHttpsFetch } from '../src/safe-https-fetch.js';
+
+// Serve https frames from memory so the 48-URL case never touches the network; every other URL
+// still goes through the real SSRF-safe fetch so its guard tests keep their meaning.
+const urlFrameFixtures = vi.hoisted(() => new Map<string, Buffer>());
+
+vi.mock('../src/safe-https-fetch.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/safe-https-fetch.js')>();
+  return {
+    ...actual,
+    safeHttpsFetch: async (url: string, options: { maxBytes: number; label?: string }) => {
+      const fixture = urlFrameFixtures.get(url);
+      if (fixture === undefined) return actual.safeHttpsFetch(url, options);
+      if (fixture.byteLength > options.maxBytes) {
+        throw new actual.SafeFetchError(
+          `triangle sequence: ${options.label ?? 'frame'} exceeds ${options.maxBytes} byte limit`
+        );
+      }
+      return fixture;
+    }
+  };
+});
 
 const sha256 = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 const goldenPath = join(import.meta.dirname, '__goldens__', 'sequence-2frame.sha256');
@@ -140,6 +162,44 @@ describe('hosted sequence frame resolution', () => {
     expect(count).toBeLessThanOrEqual(HOSTED_SEQUENCE_FRAME_CAP);
     const frames = Array.from({ length: count }, () => chunk.toString('base64'));
     await expect(resolveSequenceFrames(frames)).rejects.toThrow('total limit');
+  });
+
+  it('accepts 48 https URL frames within the per-frame, total, and output budgets', async () => {
+    const png = new PNG({ width: 300, height: 300 });
+    randomFillSync(png.data);
+    const bytes = PNG.sync.write(png, { deflateLevel: 0 });
+    expect(bytes.byteLength).toBeLessThanOrEqual(HOSTED_SEQUENCE_FRAME_MAX_BYTES);
+    expect(bytes.byteLength * HOSTED_SEQUENCE_FRAME_CAP).toBeLessThanOrEqual(HOSTED_SEQUENCE_TOTAL_MAX_BYTES);
+
+    const urls = Array.from(
+      { length: HOSTED_SEQUENCE_FRAME_CAP },
+      (_, index) => `https://frames.example/frame-${index}.png`
+    );
+    for (const url of urls) urlFrameFixtures.set(url, bytes);
+
+    try {
+      const sources = await resolveSequenceFrames(urls);
+      expect(sources).toHaveLength(HOSTED_SEQUENCE_FRAME_CAP);
+      expect(new Set(sources.map((source) => source.sourceFrameHash))).toEqual(new Set([sha256(bytes)]));
+
+      const rendered = runSequenceFromFrames({
+        frames: sources,
+        recipe: parseRecipe(pixelRecipe()),
+        seed: 'sequence-mcp-48-urls',
+        engineVersion: '2.1.0',
+        layer: 0,
+        fps: 12,
+        input: 'inline',
+        sourceFrameCount: sources.length,
+        truncated: false,
+        maxOutputBytes: HOSTED_SEQUENCE_OUTPUT_MAX_BYTES
+      });
+      expect(rendered.manifest.frames).toHaveLength(HOSTED_SEQUENCE_FRAME_CAP);
+      const outputBytes = rendered.framePngs.reduce((sum, frame) => sum + frame.byteLength, 0);
+      expect(outputBytes).toBeLessThanOrEqual(HOSTED_SEQUENCE_OUTPUT_MAX_BYTES);
+    } finally {
+      for (const url of urls) urlFrameFixtures.delete(url);
+    }
   });
 
   it('rejects http URLs', async () => {

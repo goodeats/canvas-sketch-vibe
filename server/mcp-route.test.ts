@@ -4,6 +4,7 @@ import http, { type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { MCP_HTTP_MAX_REQUEST_BODY_BYTES } from '@canvas-sketch-vibe/triangle-mcp';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { afterEach, describe, it } from 'vitest';
 import { type App, createApp } from './app.js';
@@ -130,6 +131,72 @@ describe('hosted Streamable HTTP MCP', () => {
     assert.ok(!result.isError);
     const structured = result.structuredContent as { presets: { name: string }[] };
     assert.ok(structured.presets.some((preset) => preset.name === 'green-field'));
+  });
+
+  it('rejects a request body over 4 MiB with 413 before sequence runs', async () => {
+    const base = await serve();
+    const recipe = {
+      schemaVersion: 1,
+      name: 'http-body-cap',
+      canvas: { width: 32, height: 32, background: '#000000' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'random', count: 1 },
+            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ffffff'],
+            fill: { basis: 'defined', color: '#ffffff' }
+          }
+        }
+      ]
+    };
+    const call = (frame: string) =>
+      JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'sequence',
+          arguments: { recipe, seed: 'http-body-cap', engineVersion: '2.1.0', frames: [frame] }
+        }
+      });
+    const auth = { authorization: `Bearer ${token}` };
+
+    // Valid base64 that decodes past the 2 MiB per-frame cap: if sequence ran, this would be a
+    // tool-level isError, not a transport-level 413.
+    const oversized = call('A'.repeat(4 * 1024 * 1024));
+    assert.ok(Buffer.byteLength(oversized) > MCP_HTTP_MAX_REQUEST_BODY_BYTES);
+    // `connection: close` is honest client behavior and keeps the test fast: the SDK answers 413
+    // without draining the body, so a keep-alive socket would sit until the server timeout.
+    const rejected = await mcpPost(base, {
+      body: oversized,
+      headers: { ...auth, connection: 'close' }
+    });
+    assert.equal(rejected.status, 413);
+    const rpc = (await rejected.json()) as { error: { code: number; message: string } };
+    assert.equal(rpc.error.code, -32000);
+    assert.match(
+      rpc.error.message,
+      new RegExp(`Request body must not exceed ${MCP_HTTP_MAX_REQUEST_BODY_BYTES} bytes`)
+    );
+
+    // The same call under the cap reaches the tool and fails on the frame, proving the request
+    // shape is valid and only the body size kept sequence from running.
+    const small = call('AAAAAAAAAAAAAAAA');
+    assert.ok(Buffer.byteLength(small) < MCP_HTTP_MAX_REQUEST_BODY_BYTES);
+    const reached = await mcpPost(base, { body: small, headers: auth });
+    assert.equal(reached.status, 200);
+    const sse = await reached.text();
+    const data = sse
+      .split('\n')
+      .filter((line) => line.startsWith('data: '))
+      .map((line) => line.slice('data: '.length))
+      .join('');
+    const result = JSON.parse(data) as {
+      result?: { isError?: boolean; content?: { text?: string }[] };
+    };
+    assert.equal(result.result?.isError, true);
+    assert.match(result.result?.content?.[0]?.text ?? '', /must be PNG or JPEG/);
   });
 
   it('pages list_recipes over HTTP with the same opaque cursor contract', async () => {
