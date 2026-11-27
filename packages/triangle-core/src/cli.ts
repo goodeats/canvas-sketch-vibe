@@ -2,7 +2,6 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { Command, InvalidArgumentError, Option } from 'commander';
 import {
-  assertItemBudget,
   assertReleasedEngine,
   CLI_RERENDER_RECOVERY_HINT,
   ENGINE_VERSION,
@@ -12,7 +11,8 @@ import {
   parseRecipe,
   type Recipe,
   RecipeError,
-  renderSvg
+  renderSvg,
+  validateRecipe
 } from './index.js';
 import { renderPng } from './render/render-png.js';
 import { encodeSequence } from './sequence/encode.js';
@@ -100,9 +100,8 @@ program
   .description('check a recipe against the schema and the current engine item budget')
   .argument('<recipe>', 'recipe JSON file')
   .action((file: string) => {
-    const recipe = parseRecipe(readJson(file));
-    assertItemBudget(recipe);
-    print({ ok: true, schemaVersion: recipe.schemaVersion, name: recipe.name ?? null });
+    const { recipe, warnings } = validateRecipe(readJson(file));
+    print({ ok: true, schemaVersion: recipe.schemaVersion, name: recipe.name ?? null, warnings });
   });
 
 program

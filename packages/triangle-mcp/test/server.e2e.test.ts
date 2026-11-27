@@ -325,7 +325,32 @@ describe('triangle MCP server over stdio', () => {
 
     const valid = await call('validate_recipe', { recipe });
     expect(valid.isError).toBeFalsy();
-    expect(structured(valid)).toMatchObject({ ok: true, schemaVersion: 1, name: 'placement-skip-quadrant' });
+    expect(structured(valid)).toMatchObject({
+      ok: true,
+      schemaVersion: 1,
+      name: 'placement-skip-quadrant',
+      warnings: []
+    });
+
+    const letterboxed = structuredClone(recipe) as RecipeJson;
+    const [letterboxLayer] = letterboxed.layers;
+    if (!letterboxLayer) throw new Error('placement-skip-quadrant has no layers');
+    const widePng = new PNG({ width: 2, height: 1 });
+    widePng.data.fill(255);
+    letterboxLayer.designs.image = {
+      source: {
+        type: 'data-uri',
+        uri: `data:image/png;base64,${PNG.sync.write(widePng).toString('base64')}`
+      },
+      fit: 'contain'
+    };
+    const warned = await call('validate_recipe', { recipe: letterboxed });
+    expect(warned.isError).toBeFalsy();
+    const { warnings } = structured<{ warnings: { path: (string | number)[]; message: string }[] }>(warned);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]?.path).toEqual(['layers', 0, 'designs', 'image', 'fit']);
+    expect(warnings[0]?.message).toContain('letterbox');
+    expect(warnings[0]?.message).toContain('margin outside the image');
 
     const seed = 'golden';
     const rolled = await call('roll', { recipe, seed, save: false, width: 320 });

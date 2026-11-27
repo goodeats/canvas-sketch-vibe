@@ -14,7 +14,14 @@ import {
 } from '../src/engines/pixel-condition-v2-1-0.js';
 import { createStream } from '../src/engines/rng-v2-1-0.js';
 import { decodePngDataUri } from '../src/image/png-data-uri.js';
-import { ENGINE_VERSION, generate, parseRecipe, RecipeError, renderSvg } from '../src/index.js';
+import {
+  ENGINE_VERSION,
+  generate,
+  parseRecipe,
+  RecipeError,
+  renderSvg,
+  validateRecipe
+} from '../src/index.js';
 import type { PixelCondition } from '../src/recipe/schema-v1.js';
 import type { SceneItem } from '../src/scene.js';
 import { quadrant2x2Uri, rgbaPngDataUri } from './png-uri.js';
@@ -392,6 +399,48 @@ describe('placement schema', () => {
         })
       ).layers[0]?.designs.placement?.when.invert
     ).toBe(false);
+  });
+});
+
+describe('placement warnings', () => {
+  const wideImage = rgbaPngDataUri(2, 1, [
+    [255, 0, 0, 255],
+    [0, 0, 255, 255]
+  ]);
+
+  it('warns about a contain letterbox but still validates and generates', () => {
+    const inputs = [
+      baseRecipe({
+        uri: wideImage,
+        fit: 'contain',
+        placement: { when: { match: whiteMatch }, action: 'skip' }
+      }),
+      baseRecipe({
+        uri: wideImage,
+        fit: 'contain',
+        layout: { style: 'random', count: 2 },
+        placement: { when: { match: whiteMatch }, action: 'retry', maxAttempts: 4 }
+      })
+    ];
+    for (const input of inputs) {
+      const { recipe, warnings } = validateRecipe(input);
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]?.path).toEqual(['layers', 0, 'designs', 'image', 'fit']);
+      expect(warnings[0]?.message).toContain('layers[0].designs.image.fit');
+      expect(warnings[0]?.message).toContain('letterbox');
+      expect(warnings[0]?.message).toContain('margin outside the image');
+      expect(generate(recipe, goldenSeed).items.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('does not warn when the image fills the frame', () => {
+    const placement = { when: { match: whiteMatch }, action: 'skip' as const };
+    // Square image on a square canvas: contain leaves no margin.
+    expect(validateRecipe(baseRecipe({ fit: 'contain', placement })).warnings).toEqual([]);
+    // A wide image is only letterboxed by contain; cover and fill map it edge to edge.
+    for (const fit of ['cover', 'fill'] as const) {
+      expect(validateRecipe(baseRecipe({ uri: wideImage, fit, placement })).warnings).toEqual([]);
+    }
   });
 });
 
