@@ -111,6 +111,11 @@ test.describe('gallery screenshots', () => {
         await thread.scrollIntoViewIfNeeded();
         await expect(thread).toBeVisible();
         await expect(thread.getByText('thread-1')).toBeVisible();
+        const thumb = thread.locator('[data-thread-thumb]').first();
+        await expect(thumb).toBeVisible();
+        await expect
+          .poll(() => thumb.evaluate((image: HTMLImageElement) => image.naturalWidth))
+          .toBeGreaterThan(0);
         await expect(thread).toHaveScreenshot(`roll-thread-${theme}-${size}.png`, { animations: 'disabled' });
       });
 
