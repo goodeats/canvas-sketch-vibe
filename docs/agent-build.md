@@ -27,17 +27,19 @@ No schedule / cron. Only one run per ticket at a time (`concurrency` group).
 
 Human PRs use [`.github/pull_request_template.md`](../.github/pull_request_template.md): short **What this does**, **Why**, **Linear**, and **How it was tested** sections. GitHub applies it to PRs opened in the UI; `gh pr create` and the API do not, so the loop fills the same file itself.
 
-Helpers in [`scripts/agent-loop.mjs`](../scripts/agent-loop.mjs) (`formatAgentPrTitle`, `readPrTemplate`, `parseFilledPrSections`, `buildPrBodyPrompt`, `buildAgentPrBody`):
+Helpers in [`scripts/agent-loop.mjs`](../scripts/agent-loop.mjs) (`formatAgentPrTitle`, `readPrTemplate`, `parseFilledPrSections`, `buildPrBodyPrompt`, `buildAgentPrBody`, `buildGhPrCreateArgs`, `buildGhPrEditArgs`):
 
 | Piece | Rule |
 | ----- | ---- |
-| Title | `{ticket}: {issue title}`, but if the issue title already starts with `{ticket}:`, do not prefix again (avoids `PAT-150: PAT-150: Foo`) |
+| Title | `{ticket}: {issue title}`, but if the issue title already starts with `{ticket}:`, do not prefix again (avoids `PAT-150: PAT-150: Foo`). Backticks stay intact (`when`, `invert: true`) |
+| Title input | Workflow writes the issue title to `/tmp/ticket-title.txt` and passes `--title-file`. Never paste the title into a bash `"${{ … }}"` string — that ran backticks as command substitution and turned PR #121's title into `placement  describes … ( flips it)` |
 | Template | `readPrTemplate` reads `.github/pull_request_template.md`; a built-in copy keeps the loop working if the file is missing |
 | `## What this does` | One extra model call after checks pass fills the template from the diff and issue: 2-4 complete sentences in plain English. Paths (`scripts/agent-loop.mjs`) and inline code (`npm run verify`) stay exact, and nothing is cut at a period |
 | `## Why` | Filled by the same call, or "Addresses the problem described in the linked issue." |
 | `## Linear` | Linear link and `Source issue: #<n>`; `Fixes <ticket>` stays above the collapsed details block |
 | `## How it was tested` | Filled by the same call (the checks that passed); defaults to checked `npm run verify` / `npm run build` |
-| Fallback | If the filled sections are empty (or the call fails), the issue's first paragraph + last `git diff --stat` line, then the issue title. Never empty |
+| Fallback | If the filled sections are empty (or the fill call fails), the issue's first paragraph + last `git diff --stat` line, then the issue title. Never empty. Never lift the model's final "done" report |
+| Publish | `gh pr create` / `gh pr edit` use `--body-file` (and argv `--title`) via `spawnSync`, so body backticks and newlines do not go through a shell word |
 | Details | Loop stats (iterations, tokens, estimated USD, Actions run URL) sit in a collapsed `<details><summary>Agent-build details</summary>` block |
 | Cost | The template fill is the only extra model call per run; its tokens are added to the run summary |
 
@@ -87,5 +89,6 @@ Workflow / lockfile PRs still need Pat’s `infra-reviewed` before `automerge` c
 ```bash
 node --test  # not used; unit project:
 npm run test:unit -- scripts/agent-loop.test.mjs
-scripts/agent-loop.sh --dry-run --ticket PAT-0 --title "dry run" --body-file /dev/null --skip-pr --summary-out /tmp/summary.json
+printf 'dry run\n' > /tmp/ticket-title.txt
+scripts/agent-loop.sh --dry-run --ticket PAT-0 --title-file /tmp/ticket-title.txt --body-file /dev/null --skip-pr --summary-out /tmp/summary.json
 ```

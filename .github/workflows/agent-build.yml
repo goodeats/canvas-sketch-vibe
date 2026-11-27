@@ -122,6 +122,9 @@ jobs:
             '
           )"
           BRANCH="agent/${TICKET}"
+          # Title/body stay in files so bash never sees backticks as command substitution
+          # (PR #121 title lost `when` / `invert: true` via `"${{ steps.ticket.outputs.title }}"`).
+          printf '%s\n' "$TITLE" > /tmp/ticket-title.txt
           git config user.name "agent-build"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH" origin/dev
@@ -130,9 +133,6 @@ jobs:
             echo "branch=$BRANCH"
             echo "number=$NUMBER"
             echo "comment_target=$COMMENT_TARGET"
-            echo "title<<TITLE_EOF"
-            printf '%s\n' "$TITLE"
-            echo "TITLE_EOF"
           } >> "$GITHUB_OUTPUT"
           echo "Building $TICKET on $BRANCH"
 
@@ -144,7 +144,7 @@ jobs:
           set +e
           scripts/agent-loop.sh \
             --ticket "${{ steps.ticket.outputs.ticket }}" \
-            --title "${{ steps.ticket.outputs.title }}" \
+            --title-file /tmp/ticket-title.txt \
             --body-file /tmp/ticket-body.md \
             --branch "${{ steps.ticket.outputs.branch }}" \
             --run-id "${{ github.run_id }}" \

@@ -1,8 +1,13 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   agentBuildRunUrl,
   buildAgentPrBody,
   buildAgentPrompt,
+  buildGhPrCreateArgs,
+  buildGhPrEditArgs,
   buildGitPushArgs,
   buildPrBodyPrompt,
   classifyFailingCheck,
@@ -19,6 +24,7 @@ import {
   plainSummaryFromModelText,
   planAgentPublish,
   readPrTemplate,
+  readTitleFile,
   summarizeAgentPrChange,
   ticketSlugFrom
 } from './agent-loop.mjs';
@@ -198,6 +204,71 @@ describe('formatAgentPrTitle', () => {
   it('does not duplicate a leading KEY: already in the issue title', () => {
     expect(formatAgentPrTitle('PAT-150', 'PAT-150: Foo')).toBe('PAT-150: Foo');
     expect(formatAgentPrTitle('PAT-150', 'pat-150: Foo')).toBe('pat-150: Foo');
+  });
+
+  it('keeps backticks and inline code in the title intact', () => {
+    const issueTitle = 'Docs: placement `when` describes pixels to avoid (`invert: true` flips it)';
+    expect(formatAgentPrTitle('PAT-148', issueTitle)).toBe(`PAT-148: ${issueTitle}`);
+    expect(formatAgentPrTitle('PAT-148', `PAT-148: ${issueTitle}`)).toBe(`PAT-148: ${issueTitle}`);
+  });
+});
+
+describe('readTitleFile', () => {
+  it('reads the first line without stripping backticks', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'agent-loop-title-'));
+    const file = join(dir, 'title.txt');
+    writeFileSync(
+      file,
+      'PAT-148: Docs: placement `when` describes pixels to avoid (`invert: true` flips it)\n'
+    );
+    expect(readTitleFile(file)).toBe(
+      'PAT-148: Docs: placement `when` describes pixels to avoid (`invert: true` flips it)'
+    );
+  });
+});
+
+describe('buildGhPrCreateArgs / buildGhPrEditArgs', () => {
+  it('uses --body-file so the body never goes through a shell word', () => {
+    expect(
+      buildGhPrCreateArgs({
+        base: 'dev',
+        head: 'agent/PAT-157',
+        title: 'PAT-157: keep `scripts/agent-loop.mjs` intact',
+        bodyFile: '/tmp/pr-body.md'
+      })
+    ).toEqual([
+      'pr',
+      'create',
+      '--base',
+      'dev',
+      '--head',
+      'agent/PAT-157',
+      '--title',
+      'PAT-157: keep `scripts/agent-loop.mjs` intact',
+      '--body-file',
+      '/tmp/pr-body.md'
+    ]);
+  });
+
+  it('edits with --body-file and optional automerge label', () => {
+    expect(
+      buildGhPrEditArgs({
+        prUrl: 'https://github.com/goodeats/canvas-sketch-vibe/pull/99',
+        title: 'PAT-157: `npm run verify` stays backticked',
+        bodyFile: '/tmp/pr-body.md',
+        addLabels: ['automerge']
+      })
+    ).toEqual([
+      'pr',
+      'edit',
+      'https://github.com/goodeats/canvas-sketch-vibe/pull/99',
+      '--title',
+      'PAT-157: `npm run verify` stays backticked',
+      '--body-file',
+      '/tmp/pr-body.md',
+      '--add-label',
+      'automerge'
+    ]);
   });
 });
 

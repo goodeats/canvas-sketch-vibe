@@ -7,11 +7,14 @@
  *
  *   node scripts/agent-loop.mjs \
  *     --ticket PAT-139 \
- *     --title "..." \
+ *     --title-file /tmp/ticket-title.txt \
  *     --body-file /tmp/ticket.md \
  *     --summary-out /tmp/agent-build-summary.json \
  *     --branch agent/PAT-139 \
  *     --run-id 123456789
+ *
+ * Prefer --title-file / --body-file so backticks in the issue title never pass through
+ * bash command substitution. `gh pr create|edit` also uses --body-file.
  *
  * Env: DEEPSEEK_API_KEY (required unless --dry-run), GH_TOKEN / GITHUB_TOKEN for PR,
  *      GH_REPO (owner/name), GITHUB_RUN_ID (fallback for --run-id). Never print secrets.
@@ -263,12 +266,67 @@ export function formatJobSummaryMarkdown(summary) {
  */
 export function formatAgentPrTitle(ticket, title, maxLen = 120) {
   const key = String(ticket || '').trim();
+  // Keep backticks / inline code exactly; never strip or shell-evaluate them.
   const raw = String(title || '').trim() || key;
   if (!key) return raw.slice(0, maxLen);
   const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const alreadyPrefixed = new RegExp(`^${escaped}\\s*:`, 'i').test(raw);
   const formatted = alreadyPrefixed ? raw : `${key}: ${raw}`;
   return formatted.slice(0, maxLen);
+}
+
+/**
+ * Read a one-line (or first-line) title from a file so the workflow never pastes
+ * the title into a bash double-quoted string (which would run backticks).
+ *
+ * @param {string} filePath
+ */
+export function readTitleFile(filePath) {
+  const text = readFileSync(String(filePath), 'utf8').replace(/^\uFEFF/, '');
+  const firstLine = text.split(/\r?\n/)[0] ?? '';
+  return firstLine.trimEnd();
+}
+
+/**
+ * Args for `gh pr create` that pass the body via `--body-file` so backticks,
+ * quotes, and newlines in the body never go through a shell word.
+ *
+ * @param {{ base: string, head: string, title: string, bodyFile: string }} input
+ */
+export function buildGhPrCreateArgs(input) {
+  return [
+    'pr',
+    'create',
+    '--base',
+    String(input.base || 'dev'),
+    '--head',
+    String(input.head || ''),
+    '--title',
+    String(input.title || ''),
+    '--body-file',
+    String(input.bodyFile || '')
+  ];
+}
+
+/**
+ * Args for `gh pr edit` with `--body-file` (same quoting rationale as create).
+ *
+ * @param {{ prUrl: string, title: string, bodyFile: string, addLabels?: string[] }} input
+ */
+export function buildGhPrEditArgs(input) {
+  const args = [
+    'pr',
+    'edit',
+    String(input.prUrl || ''),
+    '--title',
+    String(input.title || ''),
+    '--body-file',
+    String(input.bodyFile || '')
+  ];
+  for (const label of input.addLabels ?? []) {
+    if (label) args.push('--add-label', String(label));
+  }
+  return args;
 }
 
 /**
@@ -938,7 +996,8 @@ function appendFailure(history, iteration, check, log) {
 export async function runAgentLoop(args) {
   const ticket = String(args.ticket || '');
   if (!ticket) throw new Error('--ticket is required');
-  const title = String(args.title || ticket);
+  const titleFile = args['title-file'] ? resolve(String(args['title-file'])) : null;
+  const title = titleFile ? readTitleFile(titleFile) : String(args.title || ticket);
   const bodyFile = args['body-file'] ? resolve(String(args['body-file'])) : null;
   const body = bodyFile ? readFileSync(bodyFile, 'utf8') : String(args.body || '');
   const repoRoot = resolve(String(args.cwd || process.cwd()));
@@ -1212,7 +1271,11 @@ export async function runAgentLoop(args) {
           const fillParsed = parseOpenCodeJsonl(`${fill.stdout}\n${fill.stderr}`);
           tokens = mergeTokenUsage(tokens, fillParsed);
           estimatedUsd = Math.round((estimatedUsd + fillParsed.estimatedUsd) * 1e6) / 1e6;
-          const sections = parseFilledPrSections(fillParsed.lastText);
+          // Failed fill → empty sections → issue paragraph + diffstat fallback.
+          const sections =
+            fill.status === 0
+              ? parseFilledPrSections(fillParsed.lastText)
+              : { whatThisDoes: '', why: '', linear: '', howTested: '' };
           const prTitle = formatAgentPrTitle(ticket, title);
           const prBody = buildAgentPrBody({
             ticket,
@@ -1226,10 +1289,18 @@ export async function runAgentLoop(args) {
             estimatedUsd,
             runUrl: agentBuildRunUrl({ runId })
           });
+          const prBodyPath = resolve(repoRoot, '.git', 'agent-build-pr-body.md');
+          mkdirSync(dirname(prBodyPath), { recursive: true });
+          writeFileSync(prBodyPath, prBody);
           if (plan.prAction === 'update' && plan.existingPrUrl) {
             prUrl = plan.existingPrUrl;
             const edited = gh(
-              ['pr', 'edit', prUrl, '--title', prTitle, '--body', prBody, '--add-label', 'automerge'],
+              buildGhPrEditArgs({
+                prUrl,
+                title: prTitle,
+                bodyFile: prBodyPath,
+                addLabels: ['automerge']
+              }),
               { cwd: repoRoot }
             );
             if (edited.status !== 0) {
@@ -1238,7 +1309,12 @@ export async function runAgentLoop(args) {
             }
           } else {
             const created = gh(
-              ['pr', 'create', '--base', 'dev', '--head', branch, '--title', prTitle, '--body', prBody],
+              buildGhPrCreateArgs({
+                base: 'dev',
+                head: branch,
+                title: prTitle,
+                bodyFile: prBodyPath
+              }),
               { cwd: repoRoot }
             );
             const urlMatch = `${created.stdout}\n${created.stderr}`.match(
