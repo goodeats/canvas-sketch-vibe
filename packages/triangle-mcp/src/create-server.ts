@@ -43,6 +43,14 @@ export const REMOTE_ROLL_PREVIEW_DEFAULT_WIDTH = 384;
  * Keeps a multi-PNG response from becoming a remote timeout/DoS (PAT-84).
  */
 export const MCP_ROLL_PREVIEW_WIDTH_BUDGET = 8192;
+/**
+ * Hosted Streamable HTTP request-body ceiling, in bytes (4 MiB). This is the MCP SDK's default
+ * `maxRequestBodySize`; `createHttpHandler` deliberately leaves it unset, and the SDK refuses a
+ * larger body with 413 before any tool runs. Inline base64 frames plus the JSON around them
+ * share this budget, so https URL frames (fetched server-side, outside the body) are the way to
+ * send a larger frame set. Decoded frame limits below are separate.
+ */
+export const MCP_HTTP_MAX_REQUEST_BODY_BYTES = 4 * 1024 * 1024;
 /** Default and maximum page size for the `list_rolls` / `list_recipes` cursors. */
 export const MCP_LIST_DEFAULT_LIMIT = 20;
 export const MCP_LIST_MAX_LIMIT = 200;
@@ -347,7 +355,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     .string()
     .min(1)
     .describe(
-      'One source frame: raw base64 PNG/JPEG, a data:image/png|jpeg;base64,… URI, or an https URL fetched server-side (SSRF-safe; size and timeout limited)'
+      'One source frame: raw base64 PNG/JPEG, a data:image/png|jpeg;base64,… URI, or an https URL fetched server-side (SSRF-safe; size and timeout limited). Prefer https URLs: inline base64 shares the hosted 4 MiB request body with the JSON.'
     );
 
   server.registerTool(
@@ -358,7 +366,8 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
         'Rotoscope source frames through one recipe layer at one seed and one exact engine pin (required; no fallback to the latest engine).',
         `Mirrors CLI \`triangle sequence\`. Frames are ephemeral PNGs (or one GIF when encode=gif) plus a sequence.json-shaped manifest; they are not saved as rolls.`,
         "recipe.base may be { rollId, lock, ids? } instead of { scene } (exactly one): the boundary loads that stored roll's saved scene before generate.",
-        `Pass "frames" as an array of base64 PNG/JPEG, data URIs, or https URLs (max ${HOSTED_SEQUENCE_FRAME_CAP}; per-frame max ${HOSTED_SEQUENCE_FRAME_MAX_BYTES} bytes decoded; total max ${HOSTED_SEQUENCE_TOTAL_MAX_BYTES} bytes).`,
+        `Hosted transport cap: a single POST /mcp request body must stay under ${MCP_HTTP_MAX_REQUEST_BODY_BYTES} bytes (4 MiB, the MCP SDK default; the server does not raise it). Inline base64 frames and the JSON around them share that budget (base64 is 4/3 the decoded size), so a request that would fit the decoded caps below can still get 413 before this tool runs. Send https URL frames instead: the server fetches them, so they do not count toward the body. Stored frame references are planned in PAT-88.`,
+        `Pass "frames" as an array of base64 PNG/JPEG, data URIs, or https URLs (max ${HOSTED_SEQUENCE_FRAME_CAP}; per-frame max ${HOSTED_SEQUENCE_FRAME_MAX_BYTES} bytes decoded; total max ${HOSTED_SEQUENCE_TOTAL_MAX_BYTES} bytes decoded). These decoded budgets are separate from the 4 MiB HTTP body cap.`,
         `Output budget: rendered PNG frames (or the one GIF) may total at most ${HOSTED_SEQUENCE_OUTPUT_MAX_BYTES} bytes. Over that, the call fails with isError; send fewer frames, use a smaller canvas, or use encode "gif".`,
         'Refuse recipes that use placement.action "retry" (same message as the CLI). MP4 is not available on the hosted tool.'
       ].join(' '),
