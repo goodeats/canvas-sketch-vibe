@@ -29,6 +29,32 @@ export const MAX_USD = 2;
 export const MAX_CONSECUTIVE_SAME_CHECK = 2;
 export const DEFAULT_CHECKS = ['verify', 'build'];
 
+/**
+ * Mirrors `.github/pull_request_template.md` so a missing template still gives the
+ * loop a complete set of sections to fill. Keep the headings in sync.
+ */
+export const DEFAULT_PR_TEMPLATE = `## What this does
+
+<!-- 2-4 complete sentences in plain English. -->
+
+## Why
+
+<!-- The problem or motivation. -->
+
+## Linear
+
+<!-- [PAT-123](https://linear.app/patndev/issue/PAT-123) -->
+
+Fixes PAT-xxx
+
+## How it was tested
+
+- [ ] \`npm run verify\`
+- [ ] \`npm run build\`
+`;
+
+export const PR_TEMPLATE_PATHS = ['.github/pull_request_template.md', '.github/PULL_REQUEST_TEMPLATE.md'];
+
 /** Peak DeepSeek Flash rates ($ / 1M tokens). Conservative for the $2 cap. */
 export const PEAK_RATES_PER_MILLION = Object.freeze({
   inputCacheMiss: 0.3,
@@ -269,45 +295,131 @@ export function firstIssueParagraph(body) {
 }
 
 /**
- * Collapse model final text into 1–3 plain-English sentences for the PR summary.
+ * Read the shared PR template so the loop and human PRs describe changes the same way.
+ *
+ * @param {string} repoRoot
+ */
+export function readPrTemplate(repoRoot) {
+  for (const rel of PR_TEMPLATE_PATHS) {
+    const file = resolve(String(repoRoot), rel);
+    if (existsSync(file)) return readFileSync(file, 'utf8');
+  }
+  return DEFAULT_PR_TEMPLATE;
+}
+
+const PR_SECTION_ALIASES = [
+  { key: 'whatThisDoes', re: /^what this does$/i },
+  { key: 'why', re: /^why$/i },
+  { key: 'linear', re: /^linear$/i },
+  { key: 'howTested', re: /^how (?:it|this) was tested$/i }
+];
+
+function sectionKeyForHeading(heading) {
+  const clean = String(heading ?? '')
+    .replace(/[#*_`]/g, '')
+    .replace(/[:：]\s*$/, '')
+    .trim();
+  return PR_SECTION_ALIASES.find(({ re }) => re.test(clean))?.key ?? null;
+}
+
+function cleanSectionText(lines) {
+  const text = lines
+    .join('\n')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/\r/g, '');
+  return text
+    .split('\n')
+    .map((line) => line.replace(/\s+$/g, ''))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/**
+ * Parse a model-filled PR template into named sections.
+ * A model that returns prose without headings is treated as `What this does`.
+ *
+ * @param {string} markdown
+ * @returns {{ whatThisDoes: string, why: string, linear: string, howTested: string }}
+ */
+export function parseFilledPrSections(markdown) {
+  const sections = { whatThisDoes: '', why: '', linear: '', howTested: '' };
+  const text = String(markdown ?? '')
+    .replace(/\r\n/g, '\n')
+    .trim();
+  if (!text) return sections;
+
+  // Some models still wrap the whole answer in a fence; unwrap one layer.
+  const unfenced = text.replace(/^```(?:markdown|md)?\s*\n([\s\S]*?)\n```$/i, '$1').trim();
+  const buckets = { whatThisDoes: [], why: [], linear: [], howTested: [] };
+  let current = null;
+  let sawKnownHeading = false;
+
+  for (const line of unfenced.split('\n')) {
+    const heading = line.match(/^#{1,6}\s+(.+?)\s*$/);
+    if (heading) {
+      const key = sectionKeyForHeading(heading[1]);
+      if (key) {
+        current = key;
+        sawKnownHeading = true;
+      } else {
+        current = null;
+      }
+      continue;
+    }
+    if (current) buckets[current].push(line);
+  }
+
+  if (!sawKnownHeading) {
+    sections.whatThisDoes = cleanSectionText(unfenced.split('\n'));
+    return sections;
+  }
+  for (const [key, lines] of Object.entries(buckets)) {
+    sections[key] = cleanSectionText(lines);
+  }
+  return sections;
+}
+
+/**
+ * Clean a model's final message without cutting it at a period.
+ * Periods inside paths (`scripts/agent-loop.mjs`) and inline code stay intact.
  *
  * @param {string} text
- * @param {number} [maxChars=480]
  */
-export function plainSummaryFromModelText(text, maxChars = 480) {
-  let cleaned = String(text ?? '')
+export function plainSummaryFromModelText(text) {
+  const cleaned = String(text ?? '')
     .replace(/\r\n/g, '\n')
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/^\s*#{1,6}\s+.+$/gm, ' ')
     .replace(/^\s*[-*+]\s+/gm, '')
     .replace(/\s+/g, ' ')
     .trim();
-  if (!cleaned) return '';
-  // Drop common agent wrap-up noise that is not user-facing.
-  cleaned = cleaned
-    .replace(/\b(npm run verify|npm run build)\b/gi, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (cleaned.length < 12) return '';
+  return cleaned.length >= 12 ? cleaned : '';
+}
 
-  const sentences = cleaned.match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [cleaned];
-  const kept = [];
-  for (const sentence of sentences) {
-    const piece = sentence.trim();
-    if (!piece) continue;
-    const next = kept.length === 0 ? piece : `${kept.join(' ')} ${piece}`;
-    if (kept.length >= 3 || next.length > maxChars) break;
-    kept.push(piece);
-  }
-  if (kept.length === 0) return cleaned.slice(0, maxChars).trim();
-  return kept.join(' ').trim();
+function ensureSentence(text) {
+  const value = String(text ?? '').trim();
+  if (!value) return '';
+  return /[.!?]$/.test(value) ? value : `${value}.`;
+}
+
+function lastDiffStatLine(diffStat) {
+  return (
+    String(diffStat ?? '')
+      .trim()
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .at(-1) ?? ''
+  );
 }
 
 /**
- * Prefer the model's final output; else issue first paragraph (+ optional diff stat); never empty.
+ * Fallback description: issue first paragraph (+ optional diff stat); never empty.
+ * This is used only when the model-filled template is empty, never the model's
+ * final "done" message.
  *
  * @param {{
- *   modelFinalText?: string | null,
  *   issueBody?: string | null,
  *   issueTitle?: string | null,
  *   diffStat?: string | null,
@@ -315,34 +427,92 @@ export function plainSummaryFromModelText(text, maxChars = 480) {
  * }} input
  */
 export function summarizeAgentPrChange(input) {
-  const fromModel = plainSummaryFromModelText(input.modelFinalText ?? '');
-  if (fromModel) return fromModel;
-
   const paragraph = firstIssueParagraph(input.issueBody ?? '');
-  const statLine = String(input.diffStat ?? '')
-    .trim()
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .at(-1);
-  if (paragraph && statLine) {
-    return `${paragraph} (${statLine})`;
+  const statLine = lastDiffStatLine(input.diffStat);
+  if (paragraph) {
+    const sentence = ensureSentence(paragraph);
+    return statLine ? `${sentence} (${statLine})` : sentence;
   }
-  if (paragraph) return paragraph;
 
   const title = String(input.issueTitle ?? '').trim();
-  if (title) return title;
+  if (title) return ensureSentence(title);
 
   const ticket = String(input.ticket ?? '').trim();
   return ticket ? `Agent-build completed for ${ticket}.` : 'Agent-build completed.';
 }
 
+function truncateForPrompt(text, maxChars) {
+  const value = String(text ?? '');
+  if (value.length <= maxChars) return value;
+  return `${value.slice(0, maxChars)}\n... (diff truncated; see the branch for the rest)`;
+}
+
 /**
- * Structured agent-build PR body: cold-reader summary first, loop stats collapsed.
+ * One extra model call per run: fill the shared template from the diff and issue.
+ *
+ * @param {{
+ *   template?: string | null,
+ *   ticket: string,
+ *   title: string,
+ *   issueBody?: string | null,
+ *   diff?: string | null,
+ *   diffStat?: string | null,
+ *   iterations?: number
+ * }} input
+ */
+export function buildPrBodyPrompt(input) {
+  const template = String(input.template || DEFAULT_PR_TEMPLATE).trim();
+  const ticket = String(input.ticket ?? '').trim();
+  const title = String(input.title ?? '').trim();
+  const issueBody = String(input.issueBody ?? '').trim() || '(no body)';
+  const diffStat = String(input.diffStat ?? '').trim() || '(no diffstat)';
+  const diff = truncateForPrompt(input.diff, 12000) || '(no diff)';
+  const iterations = Number(input.iterations) || 1;
+
+  return `You are writing the pull request description for the canvas-sketch-vibe change on ${ticket}: ${title}.
+
+## Ticket
+
+${issueBody}
+
+## PR template to fill in
+
+${template}
+
+## What changed
+
+The loop passed \`npm run verify\` and \`npm run build\` after ${iterations} iteration(s).
+
+Diffstat:
+
+${diffStat}
+
+Diff:
+
+${diff}
+
+## Rules
+
+1. Reply with the filled markdown template only. No preamble, no explanation, and no wrapping code fence.
+2. "What this does": 2-4 complete sentences in plain English, understandable without reading the diff. Do not cut a sentence at a period inside a file path.
+3. "Why": 1-3 sentences explaining the problem or motivation.
+4. "Linear": keep a single link to ${ticket} and leave the "Fixes ${ticket}" line in place.
+5. "How it was tested": state the checks that actually passed (the loop ran \`npm run verify\` and \`npm run build\`). Add manual checks only if the diff makes them obvious.
+6. Keep file paths (e.g. \`scripts/agent-loop.mjs\`) and inline code exactly as written, including backticks.
+7. Do not modify files or run tools. This call only writes the PR description.`;
+}
+
+/**
+ * Structured agent-build PR body: template sections first, loop stats collapsed.
+ * Missing sections fall back to the issue's first paragraph plus diffstat, then
+ * the issue title, so the body is never empty.
  *
  * @param {{
  *   ticket: string,
- *   summary: string,
+ *   sections?: { whatThisDoes?: string, why?: string, linear?: string, howTested?: string } | null,
+ *   issueBody?: string | null,
+ *   issueTitle?: string | null,
+ *   diffStat?: string | null,
  *   issueNumber?: string | number | null,
  *   iterations: number,
  *   tokens: { input?: number, output?: number, reasoning?: number },
@@ -352,7 +522,7 @@ export function summarizeAgentPrChange(input) {
  */
 export function buildAgentPrBody(input) {
   const ticket = String(input.ticket || '').trim();
-  const summary = String(input.summary || '').trim() || summarizeAgentPrChange({ ticket });
+  const sections = input.sections ?? {};
   const tokensIn = Number(input.tokens?.input) || 0;
   const tokensOut = (Number(input.tokens?.output) || 0) + (Number(input.tokens?.reasoning) || 0);
   const usd = Number(input.estimatedUsd) || 0;
@@ -362,24 +532,68 @@ export function buildAgentPrBody(input) {
       : null;
   const runUrl = input.runUrl ? String(input.runUrl).trim() : '';
 
-  const lines = [`## What this does`, '', summary, ''];
+  const issueParagraph = firstIssueParagraph(input.issueBody ?? '');
+  const fallback = summarizeAgentPrChange({
+    issueBody: input.issueBody,
+    issueTitle: input.issueTitle,
+    diffStat: input.diffStat,
+    ticket
+  });
+  const whatThisDoes = ensureSentence(String(sections.whatThisDoes ?? '').trim()) || fallback;
+  const why =
+    String(sections.why ?? '').trim() ||
+    (issueParagraph
+      ? 'Addresses the problem described in the linked issue.'
+      : `Addresses the ${ticket || 'linked'} work described below.`);
+  const linearFromModel = String(sections.linear ?? '')
+    .split('\n')
+    .filter((line) => !/^fixes\s+/i.test(line.trim()))
+    .join('\n')
+    .trim();
+  const howTested =
+    String(sections.howTested ?? '').trim() ||
+    [
+      `- [x] \`npm run verify\` (agent-build iteration ${input.iterations})`,
+      `- [x] \`npm run build\``,
+      `- [ ] Review the agent-build summary artifact on the workflow run`
+    ].join('\n');
 
+  const linearLines = [];
   if (/^PAT-\d+$/i.test(ticket)) {
     const key = ticket.toUpperCase();
-    lines.push(`Linear: [${key}](https://linear.app/patndev/issue/${key})`);
+    linearLines.push(`[${key}](https://linear.app/patndev/issue/${key})`);
+  } else if (linearFromModel) {
+    linearLines.push(linearFromModel);
   }
   if (issueNumber) {
-    lines.push(`Source issue: #${issueNumber}`);
+    linearLines.push(`Source issue: #${issueNumber}`);
   }
-  lines.push('');
-  if (ticket) {
-    lines.push(`Fixes ${ticket}`);
-    lines.push('');
+  if (linearLines.length === 0) {
+    linearLines.push('No linked ticket.');
   }
 
+  const lines = [
+    '## What this does',
+    '',
+    whatThisDoes,
+    '',
+    '## Why',
+    '',
+    why,
+    '',
+    '## Linear',
+    '',
+    ...linearLines,
+    ''
+  ];
+  if (ticket) {
+    lines.push(`Fixes ${ticket}`, '');
+  }
+  lines.push('## How it was tested', '', howTested, '');
+
   const detailLines = [
-    `<details>`,
-    `<summary>Agent-build details</summary>`,
+    '<details>',
+    '<summary>Agent-build details</summary>',
     '',
     `- Iterations: ${input.iterations}`,
     `- Tokens in/out: ${tokensIn} / ${tokensOut}`,
@@ -388,16 +602,7 @@ export function buildAgentPrBody(input) {
   if (runUrl) {
     detailLines.push(`- Run: ${runUrl}`);
   }
-  detailLines.push(
-    '',
-    `## Test plan`,
-    `- [ ] \`npm run verify\``,
-    `- [ ] \`npm run build\``,
-    `- [ ] Review agent-build summary artifact on the workflow run`,
-    '',
-    `</details>`,
-    ''
-  );
+  detailLines.push('', '</details>', '');
 
   return `${lines.join('\n').trimEnd()}\n\n${detailLines.join('\n')}`;
 }
@@ -696,6 +901,32 @@ function gh(args, opts = {}) {
   });
 }
 
+function opencodeArgs(prompt) {
+  return [
+    'run',
+    '--standalone',
+    '--auto',
+    '--archived',
+    '--format',
+    'json',
+    '--model',
+    OPENCODE_MODEL,
+    prompt
+  ];
+}
+
+function mergeTokenUsage(total, parsed) {
+  return {
+    input: total.input + parsed.tokens.input,
+    output: total.output + parsed.tokens.output,
+    reasoning: total.reasoning + parsed.tokens.reasoning,
+    cache: {
+      read: total.cache.read + parsed.tokens.cache.read,
+      write: total.cache.write + parsed.tokens.cache.write
+    }
+  };
+}
+
 function appendFailure(history, iteration, check, log) {
   const snippet = String(log).slice(-4000);
   return `${history}\n\n### Iteration ${iteration} failed on \`${check}\`\n\`\`\`\n${snippet}\n\`\`\`\n`;
@@ -743,7 +974,6 @@ export async function runAgentLoop(args) {
   let escalateReason = '';
   let prUrl = null;
   let iterationsRun = 0;
-  let lastModelText = '';
 
   const writeSummary = () => {
     const summary = {
@@ -822,40 +1052,15 @@ export async function runAgentLoop(args) {
         lastCheck = { status: 0, stdout: 'ok', stderr: '' };
       }
     } else {
-      const oc = run(
-        'opencode',
-        [
-          'run',
-          '--standalone',
-          '--auto',
-          '--archived',
-          '--format',
-          'json',
-          '--model',
-          OPENCODE_MODEL,
-          prompt
-        ],
-        {
-          cwd: repoRoot,
-          env: {
-            ...process.env,
-            DEEPSEEK_API_KEY: process.env.DEEPSEEK_API_KEY
-          }
+      const oc = run('opencode', opencodeArgs(prompt), {
+        cwd: repoRoot,
+        env: {
+          ...process.env,
+          DEEPSEEK_API_KEY: process.env.DEEPSEEK_API_KEY
         }
-      );
+      });
       const parsed = parseOpenCodeJsonl(`${oc.stdout}\n${oc.stderr}`);
-      if (parsed.lastText) {
-        lastModelText = parsed.lastText;
-      }
-      tokens = {
-        input: tokens.input + parsed.tokens.input,
-        output: tokens.output + parsed.tokens.output,
-        reasoning: tokens.reasoning + parsed.tokens.reasoning,
-        cache: {
-          read: tokens.cache.read + parsed.tokens.cache.read,
-          write: tokens.cache.write + parsed.tokens.cache.write
-        }
-      };
+      tokens = mergeTokenUsage(tokens, parsed);
       estimatedUsd = Math.round((estimatedUsd + parsed.estimatedUsd) * 1e6) / 1e6;
 
       lastCheck = run('npm', ['run', 'verify'], { cwd: repoRoot, shell: false });
@@ -980,16 +1185,41 @@ export async function runAgentLoop(args) {
           const diffStat = run('git', ['diff', '--stat', 'origin/dev...HEAD'], {
             cwd: repoRoot
           });
+          const diff = run('git', ['diff', 'origin/dev...HEAD'], { cwd: repoRoot });
+          const prTemplate = readPrTemplate(repoRoot);
+          // At most one extra model call per run: fill the shared template.
+          const fill = run(
+            'opencode',
+            opencodeArgs(
+              buildPrBodyPrompt({
+                template: prTemplate,
+                ticket,
+                title,
+                issueBody: body,
+                diff: diff.stdout,
+                diffStat: diffStat.stdout,
+                iterations: iterationsRun
+              })
+            ),
+            {
+              cwd: repoRoot,
+              env: {
+                ...process.env,
+                DEEPSEEK_API_KEY: process.env.DEEPSEEK_API_KEY
+              }
+            }
+          );
+          const fillParsed = parseOpenCodeJsonl(`${fill.stdout}\n${fill.stderr}`);
+          tokens = mergeTokenUsage(tokens, fillParsed);
+          estimatedUsd = Math.round((estimatedUsd + fillParsed.estimatedUsd) * 1e6) / 1e6;
+          const sections = parseFilledPrSections(fillParsed.lastText);
           const prTitle = formatAgentPrTitle(ticket, title);
           const prBody = buildAgentPrBody({
             ticket,
-            summary: summarizeAgentPrChange({
-              modelFinalText: lastModelText,
-              issueBody: body,
-              issueTitle: title,
-              diffStat: diffStat.stdout,
-              ticket
-            }),
+            sections,
+            issueBody: body,
+            issueTitle: title,
+            diffStat: diffStat.stdout,
             issueNumber,
             iterations: iterationsRun,
             tokens,

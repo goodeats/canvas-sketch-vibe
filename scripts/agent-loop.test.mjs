@@ -4,17 +4,21 @@ import {
   buildAgentPrBody,
   buildAgentPrompt,
   buildGitPushArgs,
+  buildPrBodyPrompt,
   classifyFailingCheck,
+  DEFAULT_PR_TEMPLATE,
   decideLoopAction,
   decidePushAndPrAction,
   estimateUsdFromTokens,
   firstIssueParagraph,
   formatAgentPrTitle,
   formatJobSummaryMarkdown,
+  parseFilledPrSections,
   parseOpenCodeJsonl,
   pickAgentPublishBranch,
   plainSummaryFromModelText,
   planAgentPublish,
+  readPrTemplate,
   summarizeAgentPrChange,
   ticketSlugFrom
 } from './agent-loop.mjs';
@@ -206,12 +210,18 @@ describe('firstIssueParagraph', () => {
 });
 
 describe('plainSummaryFromModelText', () => {
-  it('keeps the first few sentences and drops fenced code', () => {
+  it('keeps sentences and drops fenced code', () => {
     const text =
       'Sets openWorldHint false on closed tools.\n\n```ts\nconst x = 1\n```\nLeaves sequence open-world.';
     expect(plainSummaryFromModelText(text)).toBe(
       'Sets openWorldHint false on closed tools. Leaves sequence open-world.'
     );
+  });
+
+  it('does not cut at a period inside a path or inline code', () => {
+    const text =
+      'Updates `buildAgentPrBody` in scripts/agent-loop.mjs so the body keeps `npm run verify` intact. The diff is small and the checks passed.';
+    expect(plainSummaryFromModelText(text)).toBe(text);
   });
 
   it('returns empty for tiny or blank text', () => {
@@ -221,20 +231,9 @@ describe('plainSummaryFromModelText', () => {
 });
 
 describe('summarizeAgentPrChange', () => {
-  it('prefers the model final text', () => {
-    expect(
-      summarizeAgentPrChange({
-        modelFinalText: 'Closes the MCP tools to the art DB. Sequence stays open-world.',
-        issueBody: '## Problem\n\nFallback paragraph.',
-        ticket: 'PAT-150'
-      })
-    ).toBe('Closes the MCP tools to the art DB. Sequence stays open-world.');
-  });
-
   it('falls back to the issue first paragraph plus diff stat', () => {
     expect(
       summarizeAgentPrChange({
-        modelFinalText: '',
         issueBody: '## Problem\n\nTools never set openWorldHint.\n\n## Fix\n\nSet it false.',
         diffStat: ' create-server.ts | 10 +++\n 1 file changed, 10 insertions(+)',
         ticket: 'PAT-150'
@@ -242,16 +241,108 @@ describe('summarizeAgentPrChange', () => {
     ).toBe('Tools never set openWorldHint. (1 file changed, 10 insertions(+))');
   });
 
+  it('completes a paragraph that has no final period', () => {
+    expect(
+      summarizeAgentPrChange({
+        issueBody: 'Loop PR summaries are cut at the first period',
+        diffStat: ' 1 file changed, 2 insertions(+), 1 deletion(-)',
+        ticket: 'PAT-157'
+      })
+    ).toBe('Loop PR summaries are cut at the first period. (1 file changed, 2 insertions(+), 1 deletion(-))');
+  });
+
   it('never returns empty', () => {
     expect(summarizeAgentPrChange({ ticket: 'PAT-0' })).toBe('Agent-build completed for PAT-0.');
   });
 });
 
+describe('parseFilledPrSections', () => {
+  it('reads the template headings and keeps inline code plus dotted paths', () => {
+    const sections = parseFilledPrSections(`## What this does
+
+Fill the shared PR template from \`scripts/agent-loop.mjs\` so paths like \`package.json\` survive.
+
+## Why
+
+Loop PRs were garbled.
+
+## Linear
+
+[PAT-157](https://linear.app/patndev/issue/PAT-157)
+
+Fixes PAT-157
+
+## How it was tested
+
+- [x] \`npm run verify\``);
+
+    expect(sections.whatThisDoes).toBe(
+      'Fill the shared PR template from `scripts/agent-loop.mjs` so paths like `package.json` survive.'
+    );
+    expect(sections.why).toBe('Loop PRs were garbled.');
+    expect(sections.linear).toContain('https://linear.app/patndev/issue/PAT-157');
+    expect(sections.howTested).toBe('- [x] `npm run verify`');
+  });
+
+  it('treats heading-free prose as What this does', () => {
+    expect(parseFilledPrSections('A plain summary in scripts/agent-loop.mjs.').whatThisDoes).toBe(
+      'A plain summary in scripts/agent-loop.mjs.'
+    );
+  });
+
+  it('returns empty sections for empty input', () => {
+    expect(parseFilledPrSections('')).toEqual({
+      whatThisDoes: '',
+      why: '',
+      linear: '',
+      howTested: ''
+    });
+  });
+});
+
+describe('readPrTemplate', () => {
+  it('reads the shared template from the repo', () => {
+    const template = readPrTemplate(process.cwd());
+    expect(template).toContain('## What this does');
+    expect(template).toContain('## Why');
+    expect(template).toContain('## Linear');
+    expect(template).toContain('## How it was tested');
+  });
+
+  it('falls back to the built-in template when the file is missing', () => {
+    expect(readPrTemplate('/tmp/definitely-not-this-repo')).toBe(DEFAULT_PR_TEMPLATE);
+  });
+});
+
+describe('buildPrBodyPrompt', () => {
+  it('asks for the template sections and includes the diff', () => {
+    const prompt = buildPrBodyPrompt({
+      template: DEFAULT_PR_TEMPLATE,
+      ticket: 'PAT-157',
+      title: 'Shared PR template',
+      issueBody: 'Loop PR summaries are garbled.',
+      diff: 'diff --git a/scripts/agent-loop.mjs b/scripts/agent-loop.mjs',
+      diffStat: ' scripts/agent-loop.mjs | 40 +++--',
+      iterations: 2
+    });
+    expect(prompt).toContain('PAT-157');
+    expect(prompt).toContain('## What this does');
+    expect(prompt).toContain('scripts/agent-loop.mjs');
+    expect(prompt).toContain('Keep file paths');
+    expect(prompt).toContain('Do not modify files or run tools');
+  });
+});
+
 describe('buildAgentPrBody', () => {
-  it('puts the cold-reader summary first and collapses loop stats', () => {
+  it('renders the template sections, Linear link, Fixes line, and collapsed stats', () => {
     const body = buildAgentPrBody({
       ticket: 'PAT-150',
-      summary: 'Advertise closed-world MCP tools except sequence.',
+      sections: {
+        whatThisDoes: 'Advertise closed-world MCP tools except sequence.',
+        why: 'Cursors leaked open-world hints.',
+        linear: '[PAT-150](https://linear.app/patndev/issue/PAT-150)',
+        howTested: '- [x] `npm run test:mcp`'
+      },
       issueNumber: 84,
       iterations: 2,
       tokens: { input: 100, output: 20, reasoning: 5 },
@@ -261,17 +352,55 @@ describe('buildAgentPrBody', () => {
     expect(body.startsWith('## What this does\n\nAdvertise closed-world MCP tools except sequence.')).toBe(
       true
     );
-    expect(body).toContain('Linear: [PAT-150](https://linear.app/patndev/issue/PAT-150)');
+    expect(body).toContain('## Why\n\nCursors leaked open-world hints.');
+    expect(body).toContain('## Linear\n\n[PAT-150](https://linear.app/patndev/issue/PAT-150)');
     expect(body).toContain('Source issue: #84');
     expect(body).toContain('Fixes PAT-150');
+    expect(body).toContain('## How it was tested\n\n- [x] `npm run test:mcp`');
     expect(body).toContain('<summary>Agent-build details</summary>');
     expect(body).toContain('Iterations: 2');
     expect(body).toContain('Tokens in/out: 100 / 25');
     expect(body).toContain('$0.0123');
     expect(body).toContain('Run: https://github.com/goodeats/canvas-sketch-vibe/actions/runs/1');
-    expect(body).toContain('## Test plan');
     expect(body.indexOf('## What this does')).toBeLessThan(body.indexOf('<details>'));
     expect(body.indexOf('Fixes PAT-150')).toBeLessThan(body.indexOf('<details>'));
+  });
+
+  it('keeps a dotted path and inline code intact with no mid-sentence cut', () => {
+    const summary =
+      'Updates `buildAgentPrBody` in scripts/agent-loop.mjs and package.json so `npm run verify` keeps inline code intact. It also fills the shared template.';
+    const body = buildAgentPrBody({
+      ticket: 'PAT-157',
+      sections: { whatThisDoes: summary },
+      iterations: 1,
+      tokens: {},
+      estimatedUsd: 0
+    });
+    expect(body).toContain(summary);
+    expect(body).toContain('scripts/agent-loop.mjs');
+    expect(body).toContain('`npm run verify`');
+    expect(body).not.toContain('scripts.agent-loop');
+  });
+
+  it('falls back to the issue first paragraph plus diffstat when sections are empty', () => {
+    const body = buildAgentPrBody({
+      ticket: 'PAT-157',
+      sections: { whatThisDoes: '', why: '', linear: '', howTested: '' },
+      issueBody:
+        '## Problem\n\nLoop PR summaries are cut at the first period, even one inside scripts/agent-loop.mjs.\n\n## Fix\n\nUse a template.',
+      diffStat:
+        ' .github/pull_request_template.md | 14 +++++\n scripts/agent-loop.mjs | 40 ++++++----\n 2 files changed, 45 insertions(+), 9 deletions(-)',
+      iterations: 3,
+      tokens: { input: 10, output: 5 },
+      estimatedUsd: 0
+    });
+    expect(body).toContain(
+      'Loop PR summaries are cut at the first period, even one inside scripts/agent-loop.mjs. (2 files changed, 45 insertions(+), 9 deletions(-))'
+    );
+    expect(body).toContain('- [x] `npm run verify` (agent-build iteration 3)');
+    expect(body).toContain('## Why');
+    expect(body).toContain('## Linear');
+    expect(body).not.toContain('undefined');
   });
 });
 
