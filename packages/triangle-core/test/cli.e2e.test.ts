@@ -85,7 +85,12 @@ describe('triangle CLI', () => {
   it('validates a good recipe', async () => {
     const result = await triangle('validate', greenField);
     expect(result.code).toBe(0);
-    expect(JSON.parse(result.stdout)).toEqual({ ok: true, schemaVersion: 1, name: 'green-field' });
+    expect(JSON.parse(result.stdout)).toEqual({
+      ok: true,
+      schemaVersion: 1,
+      name: 'green-field',
+      warnings: []
+    });
   });
 
   it('rejects a bad recipe with the path of each problem', async () => {

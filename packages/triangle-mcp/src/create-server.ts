@@ -1,5 +1,4 @@
 import {
-  assertItemBudget,
   assertReleasedEngine,
   CURRENT_SCHEMA_VERSION,
   ENGINE_VERSION,
@@ -11,7 +10,8 @@ import {
   RecipeError,
   recipeV1,
   renderSvg,
-  resolveRecipeBase
+  resolveRecipeBase,
+  validateRecipe
 } from '@canvas-sketch-vibe/triangle-core';
 import { renderPng } from '@canvas-sketch-vibe/triangle-core/png';
 import { listPresets } from '@canvas-sketch-vibe/triangle-core/presets';
@@ -215,15 +215,29 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     {
       title: 'Validate a recipe',
       description:
-        'Check a recipe against the schema and the current engine item budget without rendering. Errors name the exact path to fix (e.g. layers[0].designs.fill.color).',
+        'Check a recipe against the schema and the current engine item budget without rendering. Errors name the exact path to fix (e.g. layers[0].designs.fill.color). Warnings flag footguns that still render, such as a contain-fit image that letterboxes under placement.',
       inputSchema: z.object({ recipe: z.unknown().describe('Recipe JSON to check') }),
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-      outputSchema: z.object({ ok: z.literal(true), schemaVersion: z.number(), name: z.string().nullable() })
+      outputSchema: z.object({
+        ok: z.literal(true),
+        schemaVersion: z.number(),
+        name: z.string().nullable(),
+        warnings: z.array(
+          z.object({
+            path: z.array(z.union([z.string(), z.number()])),
+            message: z.string()
+          })
+        )
+      })
     },
     withRecipeErrors(({ recipe }) => {
-      const parsed = parseRecipe(recipe);
-      assertItemBudget(parsed);
-      return result({ ok: true as const, schemaVersion: parsed.schemaVersion, name: parsed.name ?? null });
+      const { recipe: parsed, warnings } = validateRecipe(recipe);
+      return result({
+        ok: true as const,
+        schemaVersion: parsed.schemaVersion,
+        name: parsed.name ?? null,
+        warnings
+      });
     })
   );
 
