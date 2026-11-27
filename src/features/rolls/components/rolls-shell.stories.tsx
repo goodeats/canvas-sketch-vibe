@@ -32,7 +32,7 @@ type Story = StoryObj<typeof meta>;
 
 const shellArgs = {
   section: 'feed' as const,
-  view: 'recent' as const,
+  starred: false,
   staging: true,
   children: <p className="p-4 text-sm">Recent</p>
 };
@@ -50,6 +50,22 @@ export const DesktopDark: Story = {
 export const DesktopCollapsed: Story = {
   args: { ...shellArgs, layout: 'desktop', defaultOpen: false, defaultRightOpen: false },
   globals: { theme: 'light' }
+};
+
+export const DesktopStarred: Story = {
+  args: {
+    ...shellArgs,
+    starred: true,
+    layout: 'desktop',
+    defaultOpen: true,
+    children: <p className="p-4 text-sm">Starred</p>
+  },
+  globals: { theme: 'light' }
+};
+
+export const DesktopStarredDark: Story = {
+  ...DesktopStarred,
+  globals: { theme: 'dark' }
 };
 
 export const PhoneLight: Story = {

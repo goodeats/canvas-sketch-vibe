@@ -60,9 +60,10 @@ Resource routes (React Router loaders, session + the existing origin check, no H
 
 | Method | Path | Body | Response |
 |--------|------|------|----------|
-| GET | `/rolls` | — | Recency feed. `view=starred` is the starred channel. `recipe`, `engine`, `q`, `cursor`, `limit` filter it. Unknown `view` is recent. |
+| GET | `/rolls` | — | Recency feed. `recipe`, `engine`, `q`, `cursor`, `limit` filter it. |
+| GET | `/rolls/starred` | — | Starred feed on its own route, with the same query filters. Old `/rolls?view=starred` URLs 302 here with the other params kept. |
 | GET | `/rolls/:rollId` | — | One stored roll, or a page 404 |
-| GET | `/api/rolls` | — | `{ rolls, nextCursor, view, recipe, engine, q }` |
+| GET | `/api/rolls` | — | `{ rolls, nextCursor, starred, recipe, engine, q }`. `starred=true` lists only starred rolls. |
 | GET | `/api/rolls/:rollId` | — | `{ roll }` or JSON 404 |
 | POST | `/api/rolls/:rollId/star` | `{ starred: boolean }` | `{ roll }` |
 | GET | `/api/rolls/:rollId/thread` | — | `{ rootId, ancestors, roll, children }`. Children are newest-first. Each node has `summary`. 404 if the roll is missing |

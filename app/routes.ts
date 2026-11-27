@@ -11,6 +11,8 @@ export default [
     ...prefix('rolls', [
       layout(`${pages}/rolls.tsx`, [
         index(`${pages}/rolls._index.tsx`),
+        // Static path before :rollId so "starred" is never read as a roll id.
+        route('starred', `${pages}/rolls.starred.tsx`),
         route(':rollId', `${pages}/rolls.$rollId.tsx`)
       ])
     ]),

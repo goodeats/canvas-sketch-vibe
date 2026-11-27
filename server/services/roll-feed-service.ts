@@ -99,7 +99,7 @@ function pageOf(
   }
   const page = store.listRollFeed({
     recipe: filters.recipe || undefined,
-    starred: filters.view === 'starred' ? true : undefined,
+    starred: filters.starred ? true : undefined,
     engine: filters.engine || undefined,
     q: filters.q || undefined,
     cursor: filters.cursor || undefined,
@@ -168,7 +168,7 @@ export function createRollFeed(store: RecipeStore): RollFeedApi {
         return json({
           rolls: page.rolls,
           nextCursor: page.nextCursor,
-          view: page.filters.view,
+          starred: page.filters.starred,
           recipe: page.filters.recipe,
           engine: page.filters.engine,
           q: page.filters.q

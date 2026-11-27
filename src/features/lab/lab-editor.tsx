@@ -143,7 +143,7 @@ function LabSession({
   return (
     <RollsShell
       section="lab"
-      view="recent"
+      starred={false}
       staging={staging}
       layout={layout}
       defaultRightOpen

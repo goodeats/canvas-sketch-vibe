@@ -56,7 +56,7 @@ export function feedPage(overrides: Partial<RollFeedPage> = {}): RollFeedPage {
   return {
     rolls: [fieldRoll, nightRoll],
     nextCursor: null,
-    filters: { view: 'recent', recipe: '', engine: '', q: '', cursor: '', prev: '', limit: null },
+    filters: { starred: false, recipe: '', engine: '', q: '', cursor: '', prev: '', limit: null },
     recipes: [
       { id: 'recipe-field', name: 'field-notes', revision: 2, updatedAt: '2026-11-05T00:00:00.000Z' },
       { id: 'recipe-night', name: 'night-grid', revision: 1, updatedAt: '2026-11-04T00:00:00.000Z' }

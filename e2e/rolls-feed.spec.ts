@@ -21,17 +21,22 @@ test('the signed-in home is the newest-first rolls feed', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Recent' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Recent' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('link', { name: 'Starred' })).not.toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('link', { name: 'Starred' })).toHaveAttribute('href', '/rolls/starred');
   await expect(page.getByRole('article').first()).toContainText('epsilon-seed');
   await page.screenshot({ path: '/opt/cursor/artifacts/rolls-grid-desktop.png', fullPage: true });
 });
 
 test('starred, recipe, engine, and text filters survive a reload', async ({ page }) => {
-  await page.goto('/rolls?view=starred');
+  await page.goto('/rolls/starred');
   await expect(page.getByRole('link', { name: 'Starred' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('article')).toHaveCount(2);
   await page.reload();
-  await expect(page).toHaveURL(/view=starred/);
+  await expect(page).toHaveURL('/rolls/starred');
   await expect(page.getByRole('article')).toHaveCount(2);
+
+  await page.goto('/rolls?view=starred&engine=1.5.0');
+  await expect(page).toHaveURL('/rolls/starred?engine=1.5.0');
+  await expect(page.getByRole('link', { name: 'Starred' })).toHaveAttribute('aria-current', 'page');
 
   await page.goto('/rolls');
   await waitForRolls(page);
@@ -200,7 +205,7 @@ test('empty and error states keep the filters', async ({ page }) => {
   await openFilters(page);
   await expect(page.getByRole('textbox', { name: 'Search' })).toHaveValue('zzzz-no-match');
 
-  await page.goto('/rolls?view=starred&engine=1.5.0&cursor=not-a-cursor');
+  await page.goto('/rolls/starred?engine=1.5.0&cursor=not-a-cursor');
   await expect(page.getByRole('alert')).toContainText('cursor');
   await openFilters(page);
   await expect(page.getByRole('combobox', { name: 'Engine' })).toContainText('1.5.0');
@@ -221,6 +226,15 @@ test('a phone can open the navigation sheet and the grid does not overflow', asy
   );
   expect(overflows).toBe(false);
   await page.screenshot({ path: '/opt/cursor/artifacts/rolls-grid-phone.png', fullPage: true });
+});
+
+test('the phone bottom tabs mark Starred active on the starred route', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/rolls/starred');
+  const tabs = page.getByRole('navigation', { name: 'Primary' });
+  await expect(tabs.getByRole('link', { name: 'Starred' })).toHaveAttribute('href', '/rolls/starred');
+  await expect(tabs.getByRole('link', { name: 'Starred' })).toHaveAttribute('aria-current', 'page');
+  await expect(tabs.getByRole('link', { name: 'Rolls' })).not.toHaveAttribute('aria-current', 'page');
 });
 
 test('the phone feed is a two-column gallery clearing the tab bar, and search is a bottom sheet', async ({

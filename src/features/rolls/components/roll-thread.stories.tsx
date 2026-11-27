@@ -63,7 +63,7 @@ function ThreadStory({ layout, deep = false }: { layout: 'phone' | 'desktop'; de
     >
       <RollsShell
         section="detail"
-        view="recent"
+        starred={false}
         staging={false}
         layout={layout}
         defaultRightOpen

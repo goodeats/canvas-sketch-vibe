@@ -43,8 +43,17 @@ export const FiltersActiveDark: Story = { ...FiltersActive, globals: { theme: 'd
 export const EmptyLibrary: Story = { args: { page: feedPage({ rolls: [] }) }, globals: { theme: 'light' } };
 export const EmptyLibraryDark: Story = { ...EmptyLibrary, globals: { theme: 'dark' } };
 
+export const Starred: Story = {
+  args: {
+    page: feedPage({ rolls: [nightRoll], filters: { ...feedPage().filters, starred: true } }),
+    thumbnailSrc: thumbnail
+  },
+  globals: { theme: 'light' }
+};
+export const StarredDark: Story = { ...Starred, globals: { theme: 'dark' } };
+
 export const EmptyStarred: Story = {
-  args: { page: feedPage({ rolls: [], filters: { ...feedPage().filters, view: 'starred' } }) },
+  args: { page: feedPage({ rolls: [], filters: { ...feedPage().filters, starred: true } }) },
   globals: { theme: 'light' }
 };
 export const EmptyStarredDark: Story = { ...EmptyStarred, globals: { theme: 'dark' } };
