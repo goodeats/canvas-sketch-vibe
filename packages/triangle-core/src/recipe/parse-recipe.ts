@@ -1,7 +1,12 @@
 import { z } from 'zod';
-import { decodePngDataUri } from '../image/png-data-uri.js';
-import { CURRENT_SCHEMA_VERSION } from '../version.js';
+import { decodePngDataUri, PNG_DATA_URI_PREFIX } from '../image/png-data-uri.js';
+import { CURRENT_SCHEMA_VERSION, ENGINE_VERSION } from '../version.js';
 import { type RecipeV1, recipeV1 } from './schema-v1.js';
+
+/** Engines before this SemVer enforced the PAT-76 base64-character cap. */
+export const PNG_DECODED_LIMIT_ENGINE = '2.3.0';
+/** Frozen PAT-76 limit still used by engines 1.4.0–2.2.0. */
+export const LEGACY_MAX_PNG_BASE64_CHARS = 512 * 1024;
 
 export type Recipe = RecipeV1;
 export type RecipeLayer = Recipe['layers'][number];
@@ -53,6 +58,29 @@ export function layerItemCount(canvas: Recipe['canvas'], layer: RecipeLayer): nu
 export function engineAppliesItemBudget(engineVersion: string): boolean {
   const [major, minor] = engineVersion.split('.').map(Number);
   return (major ?? 0) > 1 || ((major ?? 0) === 1 && (minor ?? 0) >= 2);
+}
+
+/** True for 2.3.0 and later (decoded-byte PNG cap). Older pins keep the base64-character cap. */
+export function engineUsesDecodedPngLimit(engineVersion: string): boolean {
+  const [major, minor] = engineVersion.split('.').map(Number);
+  return (major ?? 0) > 2 || ((major ?? 0) === 2 && (minor ?? 0) >= 3);
+}
+
+/**
+ * When a revision is pinned below {@link PNG_DECODED_LIMIT_ENGINE}, reject PNGs that
+ * exceed the frozen base64-character cap with an upgrade hint. Never silently re-pins.
+ */
+export function assertPngLimitsForEngine(recipe: Recipe, engineVersion: string): void {
+  if (engineUsesDecodedPngLimit(engineVersion)) return;
+  for (const [index, layer] of recipe.layers.entries()) {
+    const uri = layer.designs.image?.source.uri;
+    if (uri === undefined || !uri.startsWith(PNG_DATA_URI_PREFIX)) continue;
+    const payload = uri.slice(PNG_DATA_URI_PREFIX.length);
+    if (payload.length <= LEGACY_MAX_PNG_BASE64_CHARS) continue;
+    const path = ['layers', index, 'designs', 'image', 'source', 'uri'] as const;
+    const message = `engine ${engineVersion} caps PNG data URIs at ${LEGACY_MAX_PNG_BASE64_CHARS} base64 characters (got ${payload.length}); upgrade explicitly to engine ${ENGINE_VERSION} or later for the ${LEGACY_MAX_PNG_BASE64_CHARS}-byte decoded limit`;
+    throw new RecipeError(message, [{ code: 'custom', path: [...path], message } as z.core.$ZodIssue]);
+  }
 }
 
 export function assertItemBudget(recipe: Recipe): void {

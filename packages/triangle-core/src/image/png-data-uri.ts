@@ -1,8 +1,16 @@
 import { inflateSync } from 'node:zlib';
 import { PNG } from 'pngjs';
 
-/** v1 pixel-image limits (PAT-76). */
-export const MAX_PNG_BASE64_BYTES = 512 * 1024;
+/**
+ * Live PNG decoder (engine 2.3.0+ / parse-time validation). Decoded payload ≤ 512 KiB
+ * (PAT-118). Historical engines 1.4.0–2.2.0 keep the base64-length check in
+ * `engines/png-v1-4-0.ts`.
+ */
+export const MAX_PNG_DECODED_BYTES = 512 * 1024;
+/** `ceil(MAX_PNG_DECODED_BYTES / 3) * 4` — reject huge strings before decode. */
+export const MAX_PNG_BASE64_CHARS = 699_052;
+/** @deprecated Alias kept for sequence fit callers; equals {@link MAX_PNG_DECODED_BYTES}. */
+export const MAX_PNG_BASE64_BYTES = MAX_PNG_DECODED_BYTES;
 export const MAX_PNG_EDGE = 1024;
 export const PNG_DATA_URI_PREFIX = 'data:image/png;base64,';
 
@@ -43,6 +51,29 @@ function pngInflateBound(width: number, height: number, bitDepth: number, colorT
   if (channels === undefined) throw decodeError('unsupported color type');
   const rowBytes = ((width * channels * bitDepth + 7) >> 3) + 1;
   return rowBytes * height;
+}
+
+/**
+ * Decoded byte length of a standard base64 payload without allocating.
+ * `floor(len · 3 / 4) − padding`, where padding is the number of trailing `=` (0–2).
+ */
+export function decodedPngByteLength(base64: string): number {
+  const len = base64.length;
+  let padding = 0;
+  if (len >= 1 && base64.charAt(len - 1) === '=') padding += 1;
+  if (len >= 2 && base64.charAt(len - 2) === '=') padding += 1;
+  return Math.floor((len * 3) / 4) - padding;
+}
+
+export function assertDecodedPngSize(base64: string): void {
+  if (base64.length > MAX_PNG_BASE64_CHARS) {
+    const got = decodedPngByteLength(base64);
+    throw new Error(`PNG must be at most ${MAX_PNG_DECODED_BYTES} bytes (512 KiB) decoded; got ${got}`);
+  }
+  const decoded = decodedPngByteLength(base64);
+  if (decoded > MAX_PNG_DECODED_BYTES) {
+    throw new Error(`PNG must be at most ${MAX_PNG_DECODED_BYTES} bytes (512 KiB) decoded; got ${decoded}`);
+  }
 }
 
 function parseIhdr(data: Buffer): Omit<PngHeader, 'idat'> {
@@ -102,9 +133,7 @@ export function decodePngDataUri(uri: string): RgbaBuffer {
     throw new Error('PNG data URI must start with data:image/png;base64,');
   }
   const payload = uri.slice(PNG_DATA_URI_PREFIX.length);
-  if (payload.length > MAX_PNG_BASE64_BYTES) {
-    throw new Error(`PNG data URI base64 exceeds ${MAX_PNG_BASE64_BYTES} bytes`);
-  }
+  assertDecodedPngSize(payload);
   let bytes: Buffer;
   try {
     bytes = Buffer.from(payload, 'base64');

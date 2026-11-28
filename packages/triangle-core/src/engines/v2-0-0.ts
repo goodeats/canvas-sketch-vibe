@@ -1,4 +1,3 @@
-import { decodePngDataUri, type RgbaBuffer } from '../image/png-data-uri.js';
 import {
   type ColorDesign,
   type FillDesign,
@@ -10,6 +9,7 @@ import {
 import type { Scene, SceneItem, SceneLayer } from '../scene.js';
 import { interpolateRangeHex } from './color-v1-7-0.js';
 import { type ImageFit, samplePixelColor } from './image-v1-4-0.js';
+import { decodePngDataUri, type RgbaBuffer } from './png-v1-4-0.js';
 import { createStream, type RandomStream } from './rng-v2-0-0.js';
 
 /**
@@ -113,6 +113,9 @@ function generateLayer(canvas: Canvas, layer: RecipeLayer, layerIndex: number, s
   const designs = layer.designs;
   if (designs.placement !== undefined) {
     throw new Error(`engine ${ENGINE_V2_0_0} does not support placement`);
+  }
+  if (designs.tone !== undefined) {
+    throw new Error(`engine ${ENGINE_V2_0_0} does not support tone`);
   }
   const frame = resolveLayerLayoutFrame(canvas, layer);
   const streams = {

@@ -3,7 +3,8 @@
 // payload) and refuses edits that the engine-PR reviews kept doing by hand:
 //   - an existing frozen engine file other than the current ENGINE_VERSION
 //     (vX-Y-Z.ts, rng-v*, svg-v*, color-v*, image-v*), unless the diff is only
-//     additive `does not support` throws
+//     additive `does not support` throws and/or a PAT-118 PNG-decoder import
+//     retarget onto engines/png-v1-4-0.ts
 //   - an existing golden or fixture (additions are fine)
 // Infra paths (lockfile, Dockerfile, fly.toml, .github/workflows, reference/) do not
 // fail CI. They warn, and `--mode merge-gate` fails so auto-merge stays off until
@@ -36,6 +37,11 @@ const LOCKFILE_NAMES = new Set([
 // old line stays, and TypeScript narrows the union for the rest of the function.
 const GUARD_LINE =
   /^(?:throw new Error\(`engine \$\{[A-Za-z0-9_]+\} does not support [^`]+`\);|if \([^{}]+\) \{|else if \([^{}]+\) \{|else \{|case '(?:\\.|[^'\\])+':|case "(?:\\.|[^"\\])+":|default:|\{|\})$/;
+
+// PAT-118: freeze the shared PNG decoder by retargeting historical engines onto
+// engines/png-v1-4-0.ts before the live module switches to a decoded-byte limit.
+const PNG_FREEZE_IMPORT =
+  /^import \{ decodePngDataUri(?:, type RgbaBuffer)? \} from '(?:\.\.\/image\/png-data-uri|\.\/png-v1-4-0)\.js';$/;
 
 export function engineVersionFromPath(filePath) {
   const match = ENGINE_FILE.exec(filePath);
@@ -104,6 +110,7 @@ export function parseNameStatus(text) {
 
 export function isAllowedFrozenDiff(diff) {
   let addedThrow = false;
+  let pngFreezeImport = false;
   let changed = false;
   for (const line of diff.split('\n')) {
     if (
@@ -120,10 +127,14 @@ export function isAllowedFrozenDiff(diff) {
     const body = line.slice(1).trim();
     if (body === '') continue;
     changed = true;
+    if (PNG_FREEZE_IMPORT.test(body)) {
+      pngFreezeImport = true;
+      continue;
+    }
     if (!GUARD_LINE.test(body)) return false;
     if (line.startsWith('+') && body.includes('does not support')) addedThrow = true;
   }
-  return changed && addedThrow;
+  return changed && (addedThrow || pngFreezeImport);
 }
 
 function splitLabels(labels) {

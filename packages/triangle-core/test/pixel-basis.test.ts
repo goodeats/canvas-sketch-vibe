@@ -186,7 +186,10 @@ describe('pixel basis image sampling (engine 1.4.0)', () => {
       })
     ).toThrow(/PNG data URI/);
 
-    const tooLong = `data:image/png;base64,${'A'.repeat(512 * 1024 + 4)}`;
+    // Decoded-byte cap (PAT-118): base64 length that decodes to 512 KiB + 1.
+    const overDecodedChars = Math.ceil(((512 * 1024 + 1) * 4) / 3);
+    const padded = overDecodedChars + ((4 - (overDecodedChars % 4)) % 4);
+    const tooLong = `data:image/png;base64,${'A'.repeat(padded)}`;
     expect(() =>
       parseRecipe({
         schemaVersion: 1,
@@ -203,7 +206,7 @@ describe('pixel basis image sampling (engine 1.4.0)', () => {
           }
         ]
       })
-    ).toThrow(/524288/);
+    ).toThrow(/512 KiB\) decoded/);
 
     const huge = new PNG({ width: 1025, height: 1, fill: true });
     huge.data.fill(255);

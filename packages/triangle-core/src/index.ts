@@ -13,8 +13,12 @@ export { generate, generatePinned } from './generate.js';
 export { newSeed } from './random.js';
 export {
   assertItemBudget,
+  assertPngLimitsForEngine,
   engineAppliesItemBudget,
+  engineUsesDecodedPngLimit,
   ITEM_BUDGET,
+  LEGACY_MAX_PNG_BASE64_CHARS,
+  PNG_DECODED_LIMIT_ENGINE,
   parseRecipe,
   type Recipe,
   type RecipeDesigns,
