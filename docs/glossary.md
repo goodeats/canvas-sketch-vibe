@@ -65,7 +65,7 @@ The engine was built alongside the editor as a spike. The editor still works but
 
 | Term | Means | In code |
 | ---- | ----- | ------- |
-| **store** | The SQLite file holding recipes, revisions, rolls, and hosted-web `users` / `connections` / `sessions`. Default `data/art.sqlite`; override with `--db` or `ART_DB_PATH`. Copy it to move everything; `npm run backup` snapshots it. | `openStore()`, `RecipeStore`, `AuthStore` |
+| **store** | The SQLite file holding recipes, revisions, rolls, hosted-web `users` / `connections` / `sessions`, and the Studio selling tables. Default `data/art.sqlite`; override with `--db` or `ART_DB_PATH`. Copy it to move everything; `npm run backup` snapshots it. | `openStore()`, `RecipeStore`, `AuthStore`, `ArtworkStore` |
 | **save** | Store a recipe under its `name`. Saving changed JSON adds a revision; saving identical JSON does nothing. | `saveRecipe()`; `save` / `save_recipe` |
 | **revision** | One saved state of a recipe, numbered 1, 2, 3… History is a straight line: no branches. Never edited after saving. Each revision is pinned to an exact engine SemVer. | `recipe_revisions` |
 | **starred** | A roll you marked as a keeper. Your "grid" is the starred rolls. | `rolls.starred`; `star` / `star_roll` |
@@ -75,6 +75,20 @@ The engine was built alongside the editor as a spike. The editor still works but
 | **child roll** | A roll whose parent is another roll. Same recipe unless a later edit appends a revision. Re-roll on the site, or MCP `roll` with `parentRollId` and save left on. | `parent_roll_id` |
 | **unresolved pin** | Backfill sentinel when a pre-pinning revision cannot be pinned: 1.1.0 rolls on a non-`match-stroke` recipe, mixed or unavailable roll engines, or `match-stroke` with non-1.1.0 rolls. Generate/roll errors until an explicit upgrade. | `unresolved`; `UnresolvedEnginePinError` |
 | **upgrade** | Opt-in copy of a revision or roll onto a new pin. Originals stay unchanged. An upgraded roll is a child of the source and keeps the source seed. | `upgrade`, `upgrade-roll`; `upgrade_recipe`, `upgrade_roll` |
+
+## Selling (Studio)
+
+A roll is still the artwork. These rows only reference `rolls.id`; none of them copies seed, engine, PNG, or recipe JSON.
+
+| Term | Means | In code |
+| ---- | ----- | ------- |
+| **artwork** | The sell-side view of one roll at `/artworks` and `/artworks/:rollId`. Provenance is read from the roll row; curation notes live on the roll; variants and selling rows reference it. Not a second artwork table. | `rolls` + `artwork_variants`; `ArtworkStore` |
+| **curation notes** | Free-text selection, authorship, and copyright notes entered by hand for posting or listing. | `rolls.curation_notes` |
+| **file variant** | Metadata for a file made from an artwork: label, pixel width/height, aspect ratio, print size, DPI. No second PNG blob. | `artwork_variants` |
+| **collection** | A style series; many-to-many with rolls. Carries listing SEO tags/keywords. | `collections`, `collection_rolls` |
+| **offer** | A sellable pack built from one or more rolls, with format (`digital`/`physical`), license (`personal`/`commercial`), standard size set, optional compliance status, and base price in cents. | `offers`, `offer_rolls` |
+| **publication** | One offer or one roll on one channel: type (`sale`/`promo`), channel, URL, status, dates, price/fees/net, visits, favorites, orders, clicks, referral tag, notes. A promo links to the offer it advertises. Entered by hand; no storefront sync. | `publications` |
+
 
 ## Versions: six different things
 
@@ -126,6 +140,7 @@ Never say just "version". Full rules: `versioning` skill.
 | basis | mode, type, strategy | The recipe key. |
 | starred | favorite, pinned, liked | Matches the column and command. |
 | pinned engine | certified pair, compatible engine | Resize runs the exact retained implementation; there is no certified-pair substitution. |
+| artwork (Studio only) | artwork (for a piece in creative work) | Studio's sell-side name for one roll. Everywhere else, say roll. |
 | `values-random` (engine) | `visible-random` | The original project and legacy editor say `visible-*`. Recipes use `values-*`. |
 
 ## How names are spelled
