@@ -29,6 +29,9 @@ const components: Components = {
       </a>
     );
   },
+  img: ({ src, alt }) => (
+    <img src={src ?? ''} alt={alt ?? ''} loading="lazy" className="w-full rounded-lg border object-contain" />
+  ),
   strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
   code: ({ children }) => <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">{children}</code>,
   pre: ({ children }) => (
@@ -48,10 +51,24 @@ const components: Components = {
   td: ({ children }) => <td className="border-b px-3 py-2 align-top last:border-b-0">{children}</td>
 };
 
-export function MarkdownDoc({ source }: { source: string }) {
+export function MarkdownDoc({ source, images }: { source: string; images?: Record<string, string> }) {
+  const componentsWithImages: Components = images
+    ? {
+        ...components,
+        img: ({ src, alt }) => (
+          <img
+            src={images[src ?? ''] ?? src ?? ''}
+            alt={alt ?? ''}
+            loading="lazy"
+            className="w-full rounded-lg border object-contain"
+          />
+        )
+      }
+    : components;
+
   return (
     <div className="flex flex-col gap-4">
-      <Markdown remarkPlugins={[remarkGfm]} components={components}>
+      <Markdown remarkPlugins={[remarkGfm]} components={componentsWithImages}>
         {source}
       </Markdown>
     </div>

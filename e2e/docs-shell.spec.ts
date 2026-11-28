@@ -21,7 +21,10 @@ test.describe('docs shell', () => {
       '/docs/recipes'
     );
     await expect(page.getByRole('link', { name: 'Presets' })).toHaveAttribute('href', '/docs/presets');
-    await expect(page.getByRole('link', { name: 'MCP server' })).toHaveAttribute('href', '/docs/mcp');
+    await expect(page.getByRole('link', { name: 'MCP server', exact: true })).toHaveAttribute(
+      'href',
+      '/docs/mcp'
+    );
     await expect(page.getByRole('link', { name: 'Sketch editor (legacy)' })).toHaveAttribute(
       'href',
       '/docs/sketch-editor'
@@ -40,10 +43,57 @@ test.describe('docs shell', () => {
       'href',
       '/docs/lab/fields'
     );
+    await expect(page.getByRole('link', { name: 'Make your first image in Lab' })).toHaveAttribute(
+      'href',
+      '/guides/first-image'
+    );
+    await expect(page.getByRole('link', { name: 'Connect the MCP server' })).toHaveAttribute(
+      'href',
+      '/guides/connect-mcp'
+    );
+    await expect(page.getByRole('link', { name: 'Export and print' })).toHaveAttribute(
+      'href',
+      '/guides/export-and-print'
+    );
 
     await page.goto('/guides');
     await expect(page.getByRole('heading', { name: 'Guides', level: 1 })).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'Your first MVP image' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Make your first image in Lab' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Make your first image in Lab' })).toHaveAttribute(
+      'href',
+      '/guides/first-image'
+    );
+    await expect(page.getByRole('link', { name: 'Connect the MCP server' })).toHaveAttribute(
+      'href',
+      '/guides/connect-mcp'
+    );
+    await expect(page.getByRole('link', { name: 'Export and print' })).toHaveAttribute(
+      'href',
+      '/guides/export-and-print'
+    );
+  });
+
+  test('guide articles render with real paths and images', async ({ page }) => {
+    for (const [path, heading, text] of [
+      ['/guides/first-image', 'Make your first image in Lab', 'Save as roll'],
+      ['/guides/connect-mcp', 'Connect the triangle MCP server', 'Bearer token'],
+      ['/guides/export-and-print', 'Export and print', 'Custom width']
+    ] as const) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
+      await expect(page.getByText(text).first()).toBeVisible();
+      const hrefs = await page.locator('article a').evaluateAll((links) =>
+        links.map((link) => link.getAttribute('href') ?? '')
+      );
+      expect(hrefs.some((href) => href.includes('view=')), path).toBe(false);
+    }
+
+    await page.goto('/guides/first-image');
+    const firstImage = page.locator('article img').first();
+    await expect(firstImage).toBeVisible();
+    await expect
+      .poll(() => firstImage.evaluate((image) => (image as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0);
   });
 
   test('getting started can be followed from the hosted app', async ({ page }) => {
@@ -54,6 +104,10 @@ test.describe('docs shell', () => {
     await expect(page.getByRole('heading', { name: 'Put it on your phone', level: 2 })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Lab' }).first()).toHaveAttribute('href', '/lab');
     await expect(page.getByRole('link', { name: 'Rolls' }).first()).toHaveAttribute('href', '/rolls');
+    const hrefs = await page.locator('article a').evaluateAll((links) =>
+      links.map((link) => link.getAttribute('href') ?? '')
+    );
+    expect(hrefs.filter((href) => href.includes('traingles.com'))).toEqual([]);
   });
 
   test('glossary uses the app words and current engine', async ({ page }) => {
@@ -155,7 +209,11 @@ test.describe('docs shell', () => {
       ['/docs/presets', 'Presets'],
       ['/docs/mcp', 'MCP server'],
       ['/docs/sketch-editor', 'Sketch editor (legacy)'],
-      ['/docs/tech-stack', 'Tech stack']
+      ['/docs/tech-stack', 'Tech stack'],
+      ['/guides', 'Guides'],
+      ['/guides/first-image', 'Make your first image in Lab'],
+      ['/guides/connect-mcp', 'Connect the triangle MCP server'],
+      ['/guides/export-and-print', 'Export and print']
     ] as const) {
       await page.goto(path);
       await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();

@@ -24,7 +24,7 @@ You drive it from **Cursor chat** (the `triangle` MCP server) or the **terminal*
 | Where | `packages/triangle-core/`, `packages/triangle-mcp/` | `src/`, `shared/`, `server/`, `sketches/` |
 | Main noun | **recipe** | **sketch** |
 | Stored in | `data/art.sqlite` | `sketches/*.json` |
-| Use it | `docs/guides/first-mvp-image/` | `npm run dev`, `docs/user-guide.md` |
+| Use it | `docs/guides/first-image/` | `npm run dev`, `docs/user-guide.md` |
 
 The engine was built alongside the editor as a spike. The editor still works but isn't where new work goes. The two share design ideas (layout, fill, rotate, …), not code.
 
@@ -173,6 +173,6 @@ Only needed when working in `src/`, `shared/`, or `server/`. Details: `canvas-sk
 ## Back in after a break
 
 1. `nvm use && npm install && npm run verify`
-2. Read [`docs/guides/first-mvp-image/`](guides/first-mvp-image/README.md) and make one image.
+2. Read [`docs/guides/first-image/`](guides/first-image/README.md) and make one image.
 3. Check open work: the checklist in [`docs/plans/headless-recipe-engine.md`](plans/headless-recipe-engine.md), the watchlist in [`docs/tech-decisions.md`](tech-decisions.md), and `git log --oneline -15`.
 4. Working with an agent: point it at `AGENTS.md`. It routes to the right skill.

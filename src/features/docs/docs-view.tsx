@@ -20,6 +20,17 @@ const learnItems = [
   icon: typeof BookOpen;
 }>;
 
+const guideDocKeys: ReadonlyArray<InAppDocKey> = [
+  'guides',
+  'guideFirstImage',
+  'guideConnectMcp',
+  'guideExportAndPrint'
+];
+
+function isGuideDoc(doc: InAppDocKey) {
+  return guideDocKeys.includes(doc);
+}
+
 function LearnPanel({ current }: { current: InAppDocKey }) {
   return (
     <section className="flex flex-col gap-3 p-4">
@@ -48,14 +59,14 @@ export function DocsView({ doc, staging }: { doc: InAppDocKey; staging: boolean 
   const page = IN_APP_DOCS[doc];
   return (
     <RollsShell
-      section={doc === 'guides' ? 'guides' : 'docs'}
+      section={isGuideDoc(doc) ? 'guides' : 'docs'}
       starred={false}
       staging={staging}
-      right={<LearnPanel current={doc} />}
+      right={<LearnPanel current={isGuideDoc(doc) ? 'guides' : doc} />}
     >
       <main className="flex min-w-0 flex-col gap-4 p-4 md:p-6">
         <article className="mx-auto w-full min-w-0 max-w-3xl">
-          <MarkdownDoc source={page.source} />
+          <MarkdownDoc source={page.source} images={page.images} />
         </article>
       </main>
     </RollsShell>

@@ -8,7 +8,7 @@ description: >-
 
 # Make art
 
-The owner thinks in looks ("fewer, bigger, pinker"); you translate that into recipe edits and show results. Reference for every field: [`docs/recipes.md`](../../../docs/recipes.md). A worked example of this loop, preset to exported piece: [`docs/guides/first-mvp-image/`](../../../docs/guides/first-mvp-image/README.md).
+The owner thinks in looks ("fewer, bigger, pinker"); you translate that into recipe edits and show results. Reference for every field: [`docs/recipes.md`](../../../docs/recipes.md). A worked example of this loop, preset to exported piece: [`docs/guides/first-image/`](../../../docs/guides/first-image/README.md).
 
 If your MCP client shows prompts, the server's **`make-art`** prompt (`idea`, `preset`) returns this same loop as a starting message. It is guidance only; the tools still do the work.
 

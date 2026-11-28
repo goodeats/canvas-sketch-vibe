@@ -71,8 +71,9 @@ is older than the app's engine. The original roll is not changed.
 
 ## Shape the piece
 
-Each layer has its own controls for layout, size, palette, fill, stroke, line,
-and rotation. Optional attachments add more:
+Each layer has its own controls for layout, size, palette, fill, stroke, and
+line. Rotation is a recipe field today; Lab has no control for it yet. Optional
+attachments add more:
 
 - [Images and pixel fill](/docs/lab/images) — attach a PNG, choose a fit, and
   sample its pixels.

@@ -2,11 +2,16 @@
  * The allowlist of Markdown that may render in the app.
  *
  * Vite inlines each `?raw` import at build time, so the page never reads files
- * from disk in the browser. Operator docs (`docs/plans`, `docs/agent-*`,
- * `docs/ops-*`, `docs/shipping.md`, `docs/tech-decisions.md`) deliberately live
- * outside `docs/web/` and can never be requested as an in-app route.
+ * from disk in the browser. Guide articles come from `docs/guides/` so the app
+ * and their golden-image test read the same source. Operator docs (`docs/plans`,
+ * `docs/agent-*`, `docs/ops-*`, `docs/shipping.md`, `docs/tech-decisions.md`)
+ * deliberately stay outside these files and can never be requested as an in-app
+ * route.
  */
 
+import guideConnectMcp from '../../../docs/guides/connect-mcp/README.md?raw';
+import guideExportAndPrint from '../../../docs/guides/export-and-print/README.md?raw';
+import guideFirstImage from '../../../docs/guides/first-image/README.md?raw';
 import docsGettingStarted from '../../../docs/web/getting-started.md?raw';
 import docsGlossary from '../../../docs/web/glossary.md?raw';
 import guidesIndex from '../../../docs/web/guides.md?raw';
@@ -23,8 +28,15 @@ import docsRecipes from '../../../docs/web/recipes.md?raw';
 import docsRolls from '../../../docs/web/rolls.md?raw';
 import docsSketchEditor from '../../../docs/web/sketch-editor.md?raw';
 import docsTechStack from '../../../docs/web/tech-stack.md?raw';
+import { guideImages } from './guide-images';
 
-export const IN_APP_DOCS = {
+export type InAppDoc = {
+  title: string;
+  source: string;
+  images?: Record<string, string>;
+};
+
+const IN_APP_DOC_SOURCES = {
   docs: {
     title: 'Docs',
     source: docsIndex
@@ -88,7 +100,22 @@ export const IN_APP_DOCS = {
   guides: {
     title: 'Guides',
     source: guidesIndex
+  },
+  guideFirstImage: {
+    title: 'Your first image',
+    source: guideFirstImage,
+    images: guideImages('first-image')
+  },
+  guideConnectMcp: {
+    title: 'Connect MCP',
+    source: guideConnectMcp
+  },
+  guideExportAndPrint: {
+    title: 'Export and print',
+    source: guideExportAndPrint
   }
-} as const;
+};
 
-export type InAppDocKey = keyof typeof IN_APP_DOCS;
+export type InAppDocKey = keyof typeof IN_APP_DOC_SOURCES;
+
+export const IN_APP_DOCS: Record<InAppDocKey, InAppDoc> = IN_APP_DOC_SOURCES;
