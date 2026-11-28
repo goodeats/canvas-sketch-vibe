@@ -104,6 +104,24 @@ test.describe('docs shell', () => {
     await expect(page.getByRole('heading', { name: 'Pins and portable JSON', level: 2 })).toBeVisible();
   });
 
+  test('tech stack renders and is reachable from the in-docs Learn list', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/docs');
+    await expect(page.locator('header[data-panels-ready="true"]')).toBeAttached();
+    await page.getByRole('button', { name: 'Open details' }).first().click();
+    const learn = page.getByRole('navigation', { name: 'Learn' });
+    await learn.getByRole('link', { name: 'Tech stack' }).click();
+    await expect(page).toHaveURL('/docs/tech-stack');
+    await expect(page.getByRole('heading', { name: 'Tech stack', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Improve next', level: 2 })).toBeVisible();
+    await expect(page.getByText('React Router v7')).toBeVisible();
+    await expect(page.getByText('triangle-core', { exact: true })).toBeVisible();
+    const hrefs = await page.locator('article a').evaluateAll((links) =>
+      links.map((link) => link.getAttribute('href') ?? '')
+    );
+    expect(hrefs.some((href) => href.includes('view='))).toBe(false);
+  });
+
   test('presets page names every fixture preset', async ({ page }) => {
     await page.goto('/docs/presets');
     for (const preset of listPresets()) {
@@ -111,10 +129,12 @@ test.describe('docs shell', () => {
     }
   });
 
-  test('MCP page has no secrets or token-minting commands', async ({ page }) => {
-    await page.goto('/docs/mcp');
-    for (const text of [/fly secrets set/i, /openssl/i, /MCP_BEARER_TOKEN/]) {
-      await expect(page.getByText(text)).toHaveCount(0);
+  test('MCP and tech stack pages have no secrets or token-minting commands', async ({ page }) => {
+    for (const path of ['/docs/mcp', '/docs/tech-stack']) {
+      await page.goto(path);
+      for (const text of [/fly secrets set/i, /openssl/i, /MCP_BEARER_TOKEN/, /fly\.dev/i]) {
+        await expect(page.getByText(text)).toHaveCount(0);
+      }
     }
   });
 
@@ -134,7 +154,8 @@ test.describe('docs shell', () => {
       ['/docs/recipes', 'Recipes'],
       ['/docs/presets', 'Presets'],
       ['/docs/mcp', 'MCP server'],
-      ['/docs/sketch-editor', 'Sketch editor (legacy)']
+      ['/docs/sketch-editor', 'Sketch editor (legacy)'],
+      ['/docs/tech-stack', 'Tech stack']
     ] as const) {
       await page.goto(path);
       await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
@@ -143,11 +164,11 @@ test.describe('docs shell', () => {
     }
   });
 
-  test('dashboard is a placeholder with the shared chrome', async ({ page }) => {
+  test('dashboard shows Studio and the shared chrome', async ({ page }) => {
     await page.goto('/dashboard');
     await expect(page.getByRole('heading', { name: 'Studio', level: 1 })).toBeVisible();
-    await expect(page.getByText('Studio is coming soon.')).toBeVisible();
-    await expect(page.getByText('Coming soon', { exact: true })).toBeVisible();
+    await expect(page.getByText(/manage the selling side of your art/)).toBeVisible();
+    await expect(page.getByText('In progress', { exact: true })).toBeVisible();
     await expect(page.getByRole('complementary', { name: 'Navigation' })).toBeVisible();
     await expect(page.getByText(/selling tables/i)).toHaveCount(0);
   });
