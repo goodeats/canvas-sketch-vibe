@@ -1,0 +1,217 @@
+import type { LabThreadFrame } from '@shared/rolls/lab';
+import { ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
+
+const FPS_OPTIONS = [4, 8, 12, 24] as const;
+const DEFAULT_FPS = 8;
+
+export function frameImageSrc(frame: LabThreadFrame): string {
+  return `/api/rolls/${frame.id}.png`;
+}
+
+/**
+ * Loops the stored PNGs on a roll lineage in thread order. It only reads the
+ * roll endpoints: playback never re-rolls, re-renders, or writes a roll.
+ */
+export function ThreadFlipbook({
+  frames,
+  title,
+  onClose,
+  autoPlay = true,
+  imageSrc = frameImageSrc
+}: {
+  frames: LabThreadFrame[];
+  title: string;
+  onClose: () => void;
+  autoPlay?: boolean;
+  /** Tests can swap in a data URI; the real app reads the stored roll PNG. */
+  imageSrc?: (frame: LabThreadFrame) => string;
+}) {
+  const count = frames.length;
+  const canPlay = count > 1;
+  const [index, setIndex] = useState(0);
+  const [playing, setPlaying] = useState(autoPlay && canPlay);
+  const [fps, setFps] = useState<number>(DEFAULT_FPS);
+  const [loop, setLoop] = useState(true);
+
+  const frame = frames[Math.min(index, count - 1)];
+
+  useEffect(() => {
+    for (const item of frames) {
+      const image = new Image();
+      image.src = imageSrc(item);
+    }
+  }, [frames, imageSrc]);
+
+  useEffect(() => {
+    if (index < count) return;
+    setIndex(Math.max(0, count - 1));
+  }, [count, index]);
+
+  useEffect(() => {
+    if (!playing || !canPlay || !frame) return;
+    const timer = window.setTimeout(
+      () => {
+        if (index + 1 < count) {
+          setIndex(index + 1);
+        } else if (loop) {
+          setIndex(0);
+        } else {
+          setPlaying(false);
+        }
+      },
+      Math.max(16, Math.round(1000 / fps))
+    );
+    return () => window.clearTimeout(timer);
+  }, [canPlay, count, fps, frame, index, loop, playing]);
+
+  if (!frame) {
+    return (
+      <main data-thread-flipbook className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="flex items-center justify-between gap-2 px-4 pt-4 md:px-6">
+          <h1 className="font-semibold text-lg tracking-tight">{title}</h1>
+          <Button type="button" variant="ghost" className="min-h-11" onClick={onClose}>
+            <X />
+            Back to preview
+          </Button>
+        </div>
+        <p className="text-muted-foreground p-4 text-sm">This thread has no stored stills to play.</p>
+      </main>
+    );
+  }
+
+  return (
+    <main data-thread-flipbook className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-4 md:px-6">
+        <h1 className="min-w-0 truncate font-semibold text-lg tracking-tight">
+          {title}
+          <span className="text-muted-foreground ml-2 hidden font-normal text-sm sm:inline">
+            thread flipbook
+          </span>
+        </h1>
+        <Button type="button" variant="ghost" className="min-h-11 shrink-0" onClick={onClose}>
+          <X />
+          Back to preview
+        </Button>
+      </div>
+      <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden p-4 md:p-6">
+        <img
+          data-thread-frame
+          data-frame-id={frame.id}
+          data-frame-index={index}
+          alt={`${title}, seed ${frame.seed}, frame ${index + 1} of ${count}`}
+          src={imageSrc(frame)}
+          width={frame.canvasWidth}
+          height={frame.canvasHeight}
+          className="h-auto max-h-[calc(100svh-var(--app-topbar)-var(--app-tabbar)-16rem)] w-auto max-w-full object-contain lg:max-h-[calc(100svh-var(--app-topbar)-14rem)]"
+          style={{ aspectRatio: `${frame.canvasWidth} / ${frame.canvasHeight}` }}
+        />
+      </div>
+      <div
+        data-thread-controls
+        className="flex shrink-0 flex-col gap-3 border-t bg-background/95 px-3 py-3 backdrop-blur"
+      >
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="size-11 shrink-0"
+            aria-label="Previous frame"
+            disabled={!canPlay}
+            onClick={() => {
+              setPlaying(false);
+              setIndex((current) => (current - 1 + count) % count);
+            }}
+          >
+            <ChevronLeft />
+          </Button>
+          <Button
+            type="button"
+            className="min-h-11 min-w-24 flex-1"
+            aria-label={playing ? 'Pause' : 'Play'}
+            disabled={!canPlay}
+            onClick={() => {
+              // With loop off, Play after the last frame starts the thread again.
+              if (!playing && !loop && index >= count - 1) setIndex(0);
+              setPlaying((value) => !value);
+            }}
+          >
+            {playing ? <Pause /> : <Play />}
+            {playing ? 'Pause' : 'Play'}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="size-11 shrink-0"
+            aria-label="Next frame"
+            disabled={!canPlay}
+            onClick={() => {
+              setPlaying(false);
+              setIndex((current) => (current + 1) % count);
+            }}
+          >
+            <ChevronRight />
+          </Button>
+        </div>
+        <label className="flex min-h-11 min-w-0 items-center gap-3 text-sm">
+          <span className="sr-only">Frame</span>
+          <input
+            type="range"
+            min={0}
+            max={Math.max(0, count - 1)}
+            step={1}
+            value={Math.min(index, count - 1)}
+            disabled={!canPlay}
+            aria-label="Frame"
+            aria-valuetext={`Frame ${index + 1} of ${count}, seed ${frame.seed}`}
+            className="h-11 min-w-0 flex-1 accent-foreground"
+            onChange={(event) => {
+              setPlaying(false);
+              setIndex(event.target.valueAsNumber);
+            }}
+          />
+        </label>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <span>FPS</span>
+            <select
+              className="h-11 rounded-lg border border-input bg-background px-2.5 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60 dark:bg-input/30"
+              value={fps}
+              disabled={!canPlay}
+              aria-label="Frames per second"
+              onChange={(event) => setFps(Number(event.target.value))}
+            >
+              {FPS_OPTIONS.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="size-5 rounded border border-input"
+              checked={loop}
+              disabled={!canPlay}
+              onChange={(event) => setLoop(event.target.checked)}
+            />
+            Loop
+          </label>
+          <p
+            data-frame-counter
+            className="text-muted-foreground min-w-0 font-mono text-xs break-all tabular-nums"
+          >
+            {index + 1} / {count} · {frame.seed}
+          </p>
+        </div>
+        {!canPlay ? (
+          <p className="text-muted-foreground text-sm">
+            This roll starts a thread. Re-roll it to add a second frame before playing.
+          </p>
+        ) : null}
+      </div>
+    </main>
+  );
+}

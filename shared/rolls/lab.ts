@@ -19,10 +19,20 @@ export interface LabSource {
   name: string;
 }
 
+/** One stored still in the thread Lab opened. Frames are never re-rendered for playback. */
+export interface LabThreadFrame {
+  id: string;
+  seed: string;
+  canvasWidth: number;
+  canvasHeight: number;
+}
+
 export interface LabOpen {
   presets: LabPresetOption[];
   recipes: StoredRecipeOption[];
   source: LabSource | null;
+  /** Ancestors from the root, then the focused roll and its replies; empty otherwise. */
+  threadFrames?: LabThreadFrame[];
   error: string | null;
 }
 
