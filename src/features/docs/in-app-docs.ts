@@ -17,7 +17,11 @@ import docsLabFields from '../../../docs/web/lab-fields.md?raw';
 import docsLabImages from '../../../docs/web/lab-images.md?raw';
 import docsLabPlacement from '../../../docs/web/lab-placement.md?raw';
 import docsLabTone from '../../../docs/web/lab-tone.md?raw';
+import docsMcp from '../../../docs/web/mcp.md?raw';
+import docsPresets from '../../../docs/web/presets.md?raw';
+import docsRecipes from '../../../docs/web/recipes.md?raw';
 import docsRolls from '../../../docs/web/rolls.md?raw';
+import docsSketchEditor from '../../../docs/web/sketch-editor.md?raw';
 
 export const IN_APP_DOCS = {
   docs: {
@@ -47,6 +51,22 @@ export const IN_APP_DOCS = {
   rolls: {
     title: 'Rolls',
     source: docsRolls
+  },
+  recipes: {
+    title: 'Recipes',
+    source: docsRecipes
+  },
+  presets: {
+    title: 'Presets',
+    source: docsPresets
+  },
+  mcp: {
+    title: 'MCP',
+    source: docsMcp
+  },
+  sketchEditor: {
+    title: 'Sketch editor',
+    source: docsSketchEditor
   },
   labPlacement: {
     title: 'Placement',

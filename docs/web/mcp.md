@@ -1,0 +1,142 @@
+# MCP server
+
+The **triangle** MCP server lets an agent work with the same engine and library
+as the app. It can list presets, validate a recipe, roll and save art, star
+rolls, and return images back into the chat.
+
+There are two ways to connect:
+
+- **Cursor, local (stdio)** — the repository's `.cursor/mcp.json` starts the
+  server on your machine and uses your local `data/art.sqlite`.
+- **Hosted (HTTP)** — `POST /mcp` on the deployed app. It shares the hosted
+  library, so rolls saved through it appear on [Rolls](/rolls).
+
+Both speak the same tools and share the same engine pins.
+
+## In Cursor (stdio)
+
+The repository ships `.cursor/mcp.json`, so the **triangle** server appears under
+**Customize → MCP**. Enable it, then ask in chat. For example:
+
+- "Show me the triangle presets, then roll green-field 4 times." Those rolls are
+  stored. Pass `save: false` on the `roll` tool for a throwaway preview.
+- "Make it pink on navy with fewer, bigger triangles. Roll 4."
+- "Save that recipe as `navy-pink` and save 6 rolls." Then "Star the second and
+  fifth."
+- "Show my starred rolls."
+- "Give me roll `<id>` at 3000px."
+
+The checked-in config looks like this:
+
+```json
+{
+  "mcpServers": {
+    "triangle": {
+      "type": "stdio",
+      "command": "${workspaceFolder}/node_modules/.bin/tsx",
+      "args": ["${workspaceFolder}/packages/triangle-mcp/src/server.ts"],
+      "env": {
+        "ART_DB_PATH": "${workspaceFolder}/data/art.sqlite"
+      }
+    }
+  }
+}
+```
+
+Other MCP clients can run `npm run mcp` for the same stdio server. It speaks MCP
+protocol `2026-07-28` and still serves clients on the older `initialize`
+handshake. Set `ART_DB_PATH` to choose another database file.
+
+## Hosted (POST /mcp)
+
+The deployed app exposes the same server over Streamable HTTP at:
+
+```text
+https://traingles.com/mcp
+```
+
+Staging uses `https://staging.traingles.com/mcp`. The endpoint is POST-only and
+stateless, and it shares `/data/art.sqlite` with the hosted app.
+
+The browser GitHub session does not apply here. Send a **Bearer token** instead:
+
+```json
+{
+  "mcpServers": {
+    "triangle-hosted": {
+      "url": "https://traingles.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:MCP_TOKEN}"
+      }
+    }
+  }
+}
+```
+
+Ask the app owner for the token and put it in your local `MCP_TOKEN`
+environment variable. The token itself is a server-side secret; it never appears
+in this page or in a recipe.
+
+If the server has no token configured, `/mcp` answers `503` with
+`WWW-Authenticate: Bearer` while the rest of the app keeps running. A missing or
+wrong token is `401` with the same challenge. Browser requests from an origin
+other than the app's own, or one not explicitly allowed, get `403`. Clients that
+send no `Origin` header, such as Cursor and curl, are allowed.
+
+## Tools
+
+| Tool | What it does |
+| ---- | ------------ |
+| `list_presets` | The same starting recipes as [Presets](/docs/presets). |
+| `validate_recipe` | Returns `{ ok, schemaVersion, name, warnings }`. Warnings flag footguns the schema allows, such as a `contain` image that letterboxes under `placement`. |
+| `roll` | Rolls a recipe. It saves the revision and the rolls unless `save` is false. Accepts an inline recipe, a stored name, or `recipe.base: { rollId, lock, ids? }` to start from a saved roll's scene. |
+| `sequence` | Rotoscopes frames through one layer at one seed and an exact `engineVersion`. Frames are ephemeral and are not saved as rolls. |
+| `save_recipe` | Saves or updates a recipe by name. Identical JSON adds no revision. |
+| `list_recipes` | Lists stored recipes, newest first. |
+| `get_recipe` | Returns a stored recipe and its pin. |
+| `list_rolls` | Lists rolls. |
+| `star_roll` | Adds or removes a roll from Starred. |
+| `get_roll_image` | Returns a roll's PNG. Omit `width` to get the stored image; a width re-renders with the roll's pinned engine. |
+| `upgrade_recipe` | Copies a revision onto a newer pin. The original stays. |
+| `upgrade_roll` | Copies a roll onto a newer pin, keeps the source seed, and sets `parentRollId` to the source. |
+
+A few behaviours worth knowing:
+
+- An inline recipe with no `name` is stored as `untitled-` plus a short hash of
+  the parsed recipe, so the roll still shows up in the feed.
+- `parentRollId` on `roll` stores the result as a child of that roll when saving
+  stays on.
+- `roll` and `sequence` accept `recipe.base: { rollId, lock, ids? }` instead of
+  an inline `scene`. The hosted boundary loads that stored roll's saved scene
+  before generate. Rolls saved before engine 2.2.0 have no stored scene, and
+  older pins reject `base`.
+- `list_recipes` and `list_rolls` are paged: pass `limit` (default 20, max 200)
+  and the previous response's opaque `nextCursor` as `cursor`. An invalid or
+  tampered cursor returns a tool error.
+- `roll` has a response budget of `count × width` ≤ 8192 preview pixels, such as
+  8×512 or 4×1024. Larger requests fail with `isError`; save the rolls and use
+  `get_roll_image` instead. Local previews default to 512 px wide and hosted
+  previews to 384 px. Saved rolls are still stored at full canvas size.
+
+## Sequences over MCP
+
+`sequence` draws one frame after another through a single layer at one seed and
+an exact engine pin. Positions stay put; only the sampled image changes.
+
+- Pass `frames` as base64 PNG/JPEG, data URIs, or HTTPS URLs. Hosted decoded
+  caps are 48 frames, 2 MB per frame, and 32 MB total.
+- The hosted request body is capped at 4 MiB. Inline base64 shares that budget
+  with the JSON around it, so prefer HTTPS URLs for larger sets; the server
+  fetches them and the decoded caps still apply.
+- At most 8 MiB of rendered output comes back per call. Over that, use fewer
+  frames, a smaller canvas, or `encode: "gif"`.
+- `encode: "gif"` returns one GIF. There is no hosted MP4.
+- Recipes with `placement.action: "retry"` are refused, because retrying would
+  make frames flicker.
+
+## Related
+
+- [Recipes](/docs/recipes) — the JSON these tools read and write.
+- [Presets](/docs/presets) — what `list_presets` returns.
+- [Engine pins](/docs/lab/engines) — why a roll keeps its engine version.
+- [Glossary](/docs/glossary) — recipe, roll, revision, pin, and base.

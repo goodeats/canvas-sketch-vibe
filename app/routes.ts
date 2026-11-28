@@ -18,6 +18,10 @@ export default [
     route('docs/lab/placement', `${pages}/docs.lab.placement.tsx`),
     route('docs/lab/fields', `${pages}/docs.lab.fields.tsx`),
     route('docs/rolls', `${pages}/docs.rolls.tsx`),
+    route('docs/recipes', `${pages}/docs.recipes.tsx`),
+    route('docs/presets', `${pages}/docs.presets.tsx`),
+    route('docs/mcp', `${pages}/docs.mcp.tsx`),
+    route('docs/sketch-editor', `${pages}/docs.sketch-editor.tsx`),
     route('guides', `${pages}/guides.tsx`),
     route('dashboard', `${pages}/dashboard.tsx`),
     ...prefix('rolls', [

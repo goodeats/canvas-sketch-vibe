@@ -23,7 +23,7 @@ would silently change the art. Existing pins never move; a new engine is a new
 opt-in choice.
 
 Engine versions follow SemVer, and `schemaVersion` stays 1 when a field is
-added. The current build draws with `2.4.0`, and older pins remain available.
+added. The current build draws with `2.5.0`, and older pins remain available.
 The [Glossary](/docs/glossary) lists what each engine version added.
 
 ## When to upgrade

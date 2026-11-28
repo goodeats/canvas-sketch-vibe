@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { ENGINE_VERSION } from '@canvas-sketch-vibe/triangle-core';
+import { listPresets } from '@canvas-sketch-vibe/triangle-core/presets';
 
 test.describe('docs shell', () => {
   test('docs and guides render allowlisted Markdown', async ({ page }) => {
@@ -15,6 +16,16 @@ test.describe('docs shell', () => {
     await expect(page.getByRole('link', { name: 'Rolls' }).first()).toHaveAttribute('href', '/rolls');
     await expect(page.getByRole('link', { name: 'Lab reference' })).toHaveAttribute('href', '/docs/lab');
     await expect(page.getByRole('link', { name: 'Rolls reference' })).toHaveAttribute('href', '/docs/rolls');
+    await expect(page.getByRole('link', { name: 'Recipe reference' })).toHaveAttribute(
+      'href',
+      '/docs/recipes'
+    );
+    await expect(page.getByRole('link', { name: 'Presets' })).toHaveAttribute('href', '/docs/presets');
+    await expect(page.getByRole('link', { name: 'MCP server' })).toHaveAttribute('href', '/docs/mcp');
+    await expect(page.getByRole('link', { name: 'Sketch editor (legacy)' })).toHaveAttribute(
+      'href',
+      '/docs/sketch-editor'
+    );
     await expect(page.getByRole('link', { name: 'Engine pins' })).toHaveAttribute('href', '/docs/lab/engines');
     await expect(page.getByRole('link', { name: 'Images and pixel fill' })).toHaveAttribute(
       'href',
@@ -63,11 +74,47 @@ test.describe('docs shell', () => {
       ['/docs/lab/tone', 'Tone', 'Tone needs engine 2.3.0 or later'],
       ['/docs/rolls', 'Rolls', 'Find a roll'],
       ['/docs/lab/placement', 'Placement (stub)', 'Stub.'],
-      ['/docs/lab/fields', 'Fields (stub)', 'Seeded fields are not available in this app yet']
+      ['/docs/lab/fields', 'Fields (stub)', 'Seeded fields are in the recipe schema but not in Lab yet']
     ] as const) {
       await page.goto(path);
       await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
       await expect(page.getByText(text).first()).toBeVisible();
+    }
+  });
+
+  test('recipe, preset, MCP, and sketch editor references render with real paths', async ({ page }) => {
+    for (const [path, heading, text] of [
+      ['/docs/recipes', 'Recipes', 'Field reference'],
+      ['/docs/presets', 'Presets', 'green-field'],
+      ['/docs/mcp', 'MCP server', 'Bearer token'],
+      ['/docs/sketch-editor', 'Sketch editor (legacy)', 'New work happens in Lab']
+    ] as const) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
+      await expect(page.getByText(text).first()).toBeVisible();
+      const hrefs = await page.locator('article a').evaluateAll((links) =>
+        links.map((link) => link.getAttribute('href') ?? '')
+      );
+      expect(hrefs.some((href) => href.includes('view=')), path).toBe(false);
+    }
+
+    await page.goto('/docs/recipes');
+    await expect(page.getByText(/engine 2\.3\.0/i).first()).toBeVisible();
+    await expect(page.getByText(/engine 2\.1\.0/i).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Pins and portable JSON', level: 2 })).toBeVisible();
+  });
+
+  test('presets page names every fixture preset', async ({ page }) => {
+    await page.goto('/docs/presets');
+    for (const preset of listPresets()) {
+      await expect(page.getByText(preset.name, { exact: true }).first()).toBeVisible();
+    }
+  });
+
+  test('MCP page has no secrets or token-minting commands', async ({ page }) => {
+    await page.goto('/docs/mcp');
+    for (const text of [/fly secrets set/i, /openssl/i, /MCP_BEARER_TOKEN/]) {
+      await expect(page.getByText(text)).toHaveCount(0);
     }
   });
 
@@ -83,7 +130,11 @@ test.describe('docs shell', () => {
       ['/docs/lab/tone', 'Tone'],
       ['/docs/rolls', 'Rolls'],
       ['/docs/lab/placement', 'Placement (stub)'],
-      ['/docs/lab/fields', 'Fields (stub)']
+      ['/docs/lab/fields', 'Fields (stub)'],
+      ['/docs/recipes', 'Recipes'],
+      ['/docs/presets', 'Presets'],
+      ['/docs/mcp', 'MCP server'],
+      ['/docs/sketch-editor', 'Sketch editor (legacy)']
     ] as const) {
       await page.goto(path);
       await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();

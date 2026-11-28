@@ -22,10 +22,10 @@ opens, but it does not show the block.
 
 ## What engine 2.4.0 adds
 
-The current engine pin is **2.4.0**. It adds `placement.sample` (`centroid`,
-`vertices`, or `all`) so the whole triangle can be tested inside the subject,
-and `contain` letterbox points now count as transparent. Recipes without
-`sample` keep their earlier output.
+The current engine pin is **2.5.0**. Engine 2.4.0 added `placement.sample`
+(`centroid`, `vertices`, or `all`) so the whole triangle can be tested inside the
+subject, and `contain` letterbox points now count as transparent. Recipes
+without `sample` keep their earlier output.
 
 The engine changes have landed; the Lab follow-ups that expose them are not
 shipped. Do not expect a placement panel in the app yet.

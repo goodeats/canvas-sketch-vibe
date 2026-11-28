@@ -1,0 +1,79 @@
+# Presets
+
+A **preset** is a ready-made recipe to start from. Open one in [Lab](/lab),
+change the seed, and edit the layers. Presets are starting points, not locked
+templates.
+
+The names below are the files in
+`packages/triangle-core/fixtures/recipes/v1/`; MCP `list_presets` returns the
+same list. The version in parentheses is the **oldest** pin that accepts the
+preset. Newer pins also roll it, and may draw it differently. If the **Engine**
+dropdown is older than the version shown, the preset fails validation — move the
+pin forward or pick a simpler preset.
+
+## Fields and grids
+
+- **green-field** — a dense green field with a few coral triangles; the simplest
+  random field.
+- **grid-minimal** — a small, tidy two-color grid with four fixed directions.
+- **layered-stroke** — a filled field under a translucent stroke-only haze for
+  depth (1.2.0, layer opacity).
+- **offset-grids** — two oversized grids that sit slightly off-register and
+  bleed past the canvas (1.3.0, layout frames).
+- **undersized-centered-grid** — a grid inset 20% from every canvas edge, with a
+  wide border (1.3.0, layout frames).
+- **multiply-over-light** — a light ground with red overlaps that darken like
+  ink (1.2.0, `multiply` blend).
+- **screen-over-dark** — a dark ground with cyan and gold overlaps that glow
+  (1.2.0, `screen` blend).
+
+## Color and stroke
+
+- **color-range** — a grid whose fills sweep the OKLCH arc from magenta to
+  orange (1.7.0, `range` fill).
+- **color-range-stroke** — bright cyan-to-gold outlines around dark triangles
+  (1.7.0, `range` stroke).
+- **color-range-lightness** — a black-to-white lightness ramp with no hue shift
+  (1.7.0, achromatic `range`).
+- **cyan-outlines** — a dense outline field where only the cyan outlines get a
+  matching cyan fill (1.1.0, `match-stroke`).
+- **match-stroke-defined** — every fill matches the outline's defined color
+  (1.1.0, `match-stroke`).
+- **match-stroke-palette-random** — fill and stroke agree on a random palette
+  color (1.1.0, `match-stroke`).
+- **match-stroke-range** — a range stroke is copied into the fill, so no
+  triangle is left with an empty interior (2.0.0).
+- **stroke-width-range** — outline weight varies per triangle from 0.5% to 2% of
+  the canvas width (1.6.0, `line` range).
+
+## Tiling
+
+- **tessellate-palette-loop** — an ordered diagonal march of four palette colors
+  across a triangular tiling (1.5.0).
+- **tessellate-palette-random** — a gap-free triangular tiling with a random
+  warm or cool tile color (1.5.0).
+- **tessellate-grout** — a full-bleed tiling with dark outlines that read as
+  grout lines (1.5.0).
+
+## Images and pixels
+
+- **poster-mosaic-grid** — an even grid mosaic sampled from a poster; swap the
+  embedded image for your own (1.4.0, pixel fill).
+- **poster-mosaic-random** — a looser, scattered mosaic from an image (1.4.0,
+  pixel fill).
+- **placement-skip-quadrant** — a grid mosaic that skips one region of the image
+  (2.1.0, placement `skip`).
+- **placement-retry-subject** — scatter that retries off the background and lands
+  on the subject (2.1.0, placement `retry`).
+- **placement-sample-vertices** — a mosaic that keeps the whole triangle inside
+  the subject, not just its centre (2.4.0, `sample: "vertices"`).
+- **tone-darken-quadrant** — a grid mosaic that darkens its fill over one region
+  of the image (2.3.0, tone).
+
+## Related
+
+- [Recipes](/docs/recipes) — the full recipe field reference.
+- [Lab](/docs/lab) — open a preset, change the seed, and save a roll.
+- [Images and pixel fill](/docs/lab/images) — attach your own PNG.
+- [Placement](/docs/lab/placement) — what the image-aware presets do.
+- [Tone](/docs/lab/tone) — conditional lightness on fill or stroke.

@@ -17,6 +17,9 @@ New here? Read [Getting started](/docs/getting-started), then make something.
 
 ## Reference
 
+- [Recipe reference](/docs/recipes) — every schema v1 field, its options, and
+  its engine gate.
+- [Presets](/docs/presets) — the starting recipes, and when to use each.
 - [Lab reference](/docs/lab) — open, preview, save, re-roll, and threads.
 - [Rolls reference](/docs/rolls) — the feed, stars, filters, detail, and export.
 - [Engine pins](/docs/lab/engines) — why old rolls stay frozen and when to
@@ -26,12 +29,15 @@ New here? Read [Getting started](/docs/getting-started), then make something.
 - [Tone](/docs/lab/tone) — conditional lightness on fill or stroke.
 - [Placement (stub)](/docs/lab/placement) — what is in recipes today and what
   engine 2.4.0 adds.
-- [Fields (stub)](/docs/lab/fields) — seeded fields land in engine 2.5.0.
+- [Fields (stub)](/docs/lab/fields) — seeded fields are in engine 2.5.0; Lab
+  controls are still coming.
 
 ## More
 
-- [MCP and the CLI](/docs/glossary) — let an agent roll, save, and list through
-  the `triangle` server.
+- [MCP server](/docs/mcp) — connect the `triangle` server in Cursor or over the
+  hosted endpoint, and see its tools.
+- [Sketch editor (legacy)](/docs/sketch-editor) — the older editor at `/new` and
+  `/sketches/:id`.
 - [Guides](/guides) — step-by-step walkthroughs that end with a real image.
 - [Glossary](/docs/glossary) — the words the app uses, in one place.
 
