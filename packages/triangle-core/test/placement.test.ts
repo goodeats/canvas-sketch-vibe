@@ -428,9 +428,20 @@ describe('placement warnings', () => {
       expect(warnings[0]?.path).toEqual(['layers', 0, 'designs', 'image', 'fit']);
       expect(warnings[0]?.message).toContain('layers[0].designs.image.fit');
       expect(warnings[0]?.message).toContain('letterbox');
-      expect(warnings[0]?.message).toContain('margin outside the image');
+      expect(warnings[0]?.message).toContain('transparent');
       expect(generate(recipe, goldenSeed).items.length).toBeGreaterThan(0);
     }
+  });
+
+  it('hints when retry omits maxAttempts', () => {
+    const { warnings } = validateRecipe(
+      baseRecipe({
+        layout: { style: 'random', count: 2 },
+        placement: { when: { match: whiteMatch }, action: 'retry' }
+      })
+    );
+    expect(warnings.some((warning) => warning.path.includes('maxAttempts'))).toBe(true);
+    expect(warnings.some((warning) => warning.message.includes('default of 4'))).toBe(true);
   });
 
   it('does not warn when the image fills the frame', () => {
@@ -454,7 +465,7 @@ describe('placement generation (engine 2.1.0)', () => {
     expect(full.items).toHaveLength(4);
     expect(full.items.map((item) => item.fill)).toEqual(['#ff0000', '#00ff00', '#0000ff', '#ffffff']);
     expect(placed.items).toEqual(full.items.filter((item) => item.fill !== '#ffffff'));
-    expect(placed.engineVersion).toBe('2.3.0');
+    expect(placed.engineVersion).toBe('2.4.0');
     expect(generate(withPlacement, goldenSeed)).toEqual(placed);
   });
 
@@ -592,7 +603,7 @@ describe('placement generation (engine 2.1.0)', () => {
     expect(generate(emptied, 'other').items).toEqual([]);
   });
 
-  it('keeps contain letterbox samples unmatched when invert is set, and retries inside the layer frame', () => {
+  it('keeps contain letterbox samples unmatched when invert is set on pins before 2.4.0', () => {
     const wide = rgbaPngDataUri(2, 1, [
       [255, 0, 0, 255],
       [0, 0, 255, 255]
@@ -608,13 +619,19 @@ describe('placement generation (engine 2.1.0)', () => {
         }
       })
     );
-    const scene = generate(kept, goldenSeed);
-    expect(scene.items.map((item) => ({ x: item.x, y: item.y }))).toEqual([
+    // Pre-2.4.0: letterbox is no-sample and never matches, even with invert.
+    const frozen = generate(kept, goldenSeed, '2.3.0');
+    expect(frozen.items.map((item) => ({ x: item.x, y: item.y }))).toEqual([
       { x: 0, y: 0 },
       { x: 100, y: 0 },
       { x: 0, y: 100 },
       { x: 100, y: 100 }
     ]);
+    // 2.4.0+: letterbox is transparent alpha 0. These four centres sit in the margin, so invert skips them all.
+    const scene = generate(kept, goldenSeed);
+    expect(scene.engineVersion).toBe(ENGINE_VERSION);
+    expect(scene.items).toEqual([]);
+    expect(frozen.items.length).toBe(4);
 
     const half = rgbaPngDataUri(2, 1, [
       [255, 0, 0, 255],
@@ -651,8 +668,87 @@ describe('placement generation (engine 2.1.0)', () => {
         new RegExp(`engine ${pin.replaceAll('.', '\\.')} does not support placement`)
       );
     }
-    expect(ENGINE_VERSION).toBe('2.3.0');
+    expect(ENGINE_VERSION).toBe('2.4.0');
     expect(placed.engineVersion).toBe(ENGINE_VERSION);
+  });
+
+  it('rejects placement.sample on every pin that supports placement before 2.4.0', () => {
+    const recipe = parseRecipe(
+      baseRecipe({
+        placement: { when: { match: whiteMatch }, action: 'skip', sample: 'centroid' }
+      })
+    );
+    for (const pin of ['2.1.0', '2.2.0', '2.3.0'] as const) {
+      expect(() => generate(recipe, goldenSeed, pin)).toThrow(
+        new RegExp(`engine ${pin.replaceAll('.', '\\.')} does not support placement sample`)
+      );
+    }
+    expect(generate(recipe, goldenSeed).engineVersion).toBe(ENGINE_VERSION);
+  });
+
+  it('sample vertices drops overhanging triangles that centroid would keep', () => {
+    // Large triangles on a half-white / half-red fill: centres on red can still overhang into white.
+    const half = rgbaPngDataUri(2, 1, [
+      [255, 0, 0, 255],
+      [255, 255, 255, 255]
+    ]);
+    const shared = {
+      uri: half,
+      fit: 'fill' as const,
+      width: 100,
+      height: 100,
+      layout: { style: 'grid' as const, rows: 2, columns: 2 },
+      size: { min: 100, max: 100, format: 'percent' as const, basis: 'canvas-width' as const },
+      rotate: { basis: 'defined' as const, value: 0 },
+      fill: { basis: 'defined' as const, color: '#00aa88' }
+    };
+    const centroid = generate(
+      parseRecipe(
+        baseRecipe({
+          ...shared,
+          placement: { when: { match: whiteMatch }, action: 'skip', sample: 'centroid' }
+        })
+      ),
+      goldenSeed
+    );
+    const vertices = generate(
+      parseRecipe(
+        baseRecipe({
+          ...shared,
+          placement: { when: { match: whiteMatch }, action: 'skip', sample: 'vertices' }
+        })
+      ),
+      goldenSeed
+    );
+    const all = generate(
+      parseRecipe(
+        baseRecipe({
+          ...shared,
+          placement: { when: { match: whiteMatch }, action: 'skip', sample: 'all' }
+        })
+      ),
+      goldenSeed
+    );
+    expect(centroid.items).toHaveLength(2);
+    expect(vertices.items).toHaveLength(0);
+    expect(all.items).toHaveLength(0);
+  });
+
+  it('treats contain letterbox as transparent alpha 0 so alpha when can skip the margin', () => {
+    const wide = rgbaPngDataUri(2, 1, [
+      [255, 0, 0, 255],
+      [0, 0, 255, 255]
+    ]);
+    const recipe = parseRecipe(
+      baseRecipe({
+        uri: wide,
+        fit: 'contain',
+        layout: { style: 'grid', rows: 2, columns: 2 },
+        placement: { when: { alpha: { min: 0, max: 0 } }, action: 'skip' }
+      })
+    );
+    expect(generate(recipe, goldenSeed, '2.3.0').items).toHaveLength(4);
+    expect(generate(recipe, goldenSeed).items).toEqual([]);
   });
 });
 
@@ -688,4 +784,32 @@ describe('placement fixture goldens', () => {
       await expect(png).toMatchFileSnapshot(join('__goldens__', 'v1', `${name}.png`));
     });
   }
+
+  it('placement-sample-vertices: scene JSON, SVG, and PNG for seed golden', async () => {
+    const raw = JSON.parse(readFileSync(join(recipesRoot, 'placement-sample-vertices.json'), 'utf8')) as {
+      layers: Array<{ designs: { placement: Record<string, unknown> } }>;
+    };
+    const recipe = parseRecipe(raw);
+    const scene = generate(recipe, goldenSeed);
+    expect(scene.engineVersion).toBe(ENGINE_VERSION);
+    expect(scene.items.length).toBeGreaterThan(0);
+    expect(scene.items.length).toBeLessThan(48);
+    expect(scene.items.every((item) => item.fill !== '#ffffff')).toBe(true);
+    const centroidRaw = structuredClone(raw);
+    centroidRaw.layers[0]!.designs.placement = {
+      ...centroidRaw.layers[0]!.designs.placement,
+      sample: 'centroid'
+    };
+    const centroid = generate(parseRecipe(centroidRaw), goldenSeed);
+    expect(scene.items.length).toBeLessThan(centroid.items.length);
+    await expect(`${JSON.stringify(scene, null, 2)}\n`).toMatchFileSnapshot(
+      join('__goldens__', 'v1', 'placement-sample-vertices.scene.json')
+    );
+    const svg = renderSvg(scene);
+    await expect(svg).toMatchFileSnapshot(join('__goldens__', 'v1', 'placement-sample-vertices.svg'));
+    const png = new Resvg(svg, { fitTo: { mode: 'original' }, font: { loadSystemFonts: false } })
+      .render()
+      .asPng();
+    await expect(png).toMatchFileSnapshot(join('__goldens__', 'v1', 'placement-sample-vertices.png'));
+  });
 });

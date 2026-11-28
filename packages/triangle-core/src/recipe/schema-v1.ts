@@ -264,16 +264,23 @@ export const pixelCondition = z
     }
   })
   .describe(
-    'Pixel condition (engine 2.1.0). The condition describes the pixels to avoid: the engine skips or retries a triangle while it matches. match is a #rrggbb color within OKLab ΔE tolerance 0..1, or a channel range. Channels: luminance, hsl-h, hsl-s, hsl-l, oklch-l, oklch-c, oklch-h. Hue channels (hsl-h, oklch-h) wrap when min > max (330..30); 0 and 360 are the same hue. alpha is an inclusive 0..255 range. Omitted alpha rejects pixels with alpha < 128. invert: true flips it, so the triangle matches the described pixels instead (default false). A contain sample outside the image never matches.'
+    'Pixel condition (engine 2.1.0). The condition describes the pixels to avoid: the engine skips or retries a triangle while it matches. match is a #rrggbb color within OKLab ΔE tolerance 0..1, or a channel range. Channels: luminance, hsl-h, hsl-s, hsl-l, oklch-l, oklch-c, oklch-h. Hue channels (hsl-h, oklch-h) wrap when min > max (330..30); 0 and 360 are the same hue. alpha is an inclusive 0..255 range. Omitted alpha rejects pixels with alpha < 128. invert: true flips it, so the triangle matches the described pixels instead (default false). Engines before 2.4.0: a contain sample outside the image is no-sample and never matches. Engine 2.4.0+: outside the image is transparent (alpha 0).'
   );
 
 export type PixelCondition = z.output<typeof pixelCondition>;
+
+const placementSample = z
+  .enum(['centroid', 'vertices', 'all'])
+  .describe(
+    'Which points of the equilateral triangle must stay outside the avoided pixels (engine 2.4.0). centroid (default when omitted) samples the centre only. vertices samples the three corners. all samples the centre and the three corners. A triangle matches when any sampled point matches when. Engines before 2.4.0 reject sample.'
+  );
 
 const placementDesign = z
   .strictObject({
     when: pixelCondition,
     action: z.enum(['skip', 'retry']),
-    maxAttempts: z.int().min(1).max(16).optional()
+    maxAttempts: z.int().min(1).max(16).optional(),
+    sample: placementSample.optional()
   })
   .superRefine((placement, ctx) => {
     if (placement.maxAttempts !== undefined && placement.action !== 'retry') {
@@ -285,7 +292,7 @@ const placementDesign = z
     }
   })
   .describe(
-    'Where triangles may land, from designs.image (engine 2.1.0). when is a pixel condition sampled at the triangle centre (full canvas, the image fit). skip drops a match. retry draws a new position inside the layer frame from seed:layerN:placement, up to maxAttempts (default 4, only with retry, 1..16), and skips the triangle if every attempt matches. Other random draws still happen. Requires designs.image. retry requires layout "random". Engines before 2.1.0 reject placement.'
+    'Where triangles may land, from designs.image (engine 2.1.0). when describes the pixels to avoid (retry or skip while it matches); invert: true flips it. Sampled over the full canvas with the image fit. Default sample is the triangle centre; engine 2.4.0 adds sample "vertices" or "all" so the whole triangle must sit outside the avoided pixels. skip drops a match. retry draws a new position inside the layer frame from seed:layerN:placement, up to maxAttempts (default 4, only with retry, 1..16), and skips the triangle if every attempt matches. Subjects that cover about half the frame often need maxAttempts 8–16. Other random draws still happen. Requires designs.image. retry requires layout "random". Engines before 2.1.0 reject placement; engines before 2.4.0 reject sample.'
   );
 
 const toneTarget = z.enum(['fill', 'stroke']);

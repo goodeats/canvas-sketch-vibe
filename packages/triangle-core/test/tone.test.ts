@@ -175,8 +175,8 @@ describe('tone generation (engine 2.3.0)', () => {
     const tonedScene = generate(toned, goldenSeed);
     expect(geometry(tonedScene.items)).toEqual(geometry(plainScene.items));
     expect(generate(withoutTone(toned), goldenSeed)).toEqual(plainScene);
-    expect(plainScene.engineVersion).toBe('2.3.0');
-    expect(ENGINE_VERSION).toBe('2.3.0');
+    expect(plainScene.engineVersion).toBe('2.4.0');
+    expect(ENGINE_VERSION).toBe('2.4.0');
   });
 
   it('darkens only the matched quadrant fill', () => {
@@ -266,11 +266,16 @@ describe('tone generation (engine 2.3.0)', () => {
     const recipe = parseRecipe(
       JSON.parse(readFileSync(join(recipesRoot, 'tone-darken-quadrant.json'), 'utf8'))
     );
-    const scene = generate(recipe, goldenSeed);
-    expect(scene.engineVersion).toBe(ENGINE_VERSION);
+    // Pin 2.3.0: tone landed there; scene stays byte-identical on later minors without sample/letterbox.
+    const scene = generate(recipe, goldenSeed, '2.3.0');
+    expect(scene.engineVersion).toBe('2.3.0');
+    const current = generate(recipe, goldenSeed);
+    expect(current.engineVersion).toBe(ENGINE_VERSION);
+    expect(current.items).toEqual(scene.items);
+    expect(renderSvg(current)).toBe(renderSvg(scene));
     const svg = renderSvg(scene);
     const goldenDir = join(import.meta.dirname, '__goldens__', 'v1');
-    expect(JSON.stringify(scene, null, 2) + '\n').toBe(
+    expect(`${JSON.stringify(scene, null, 2)}\n`).toBe(
       readFileSync(join(goldenDir, 'tone-darken-quadrant.scene.json'), 'utf8')
     );
     expect(svg).toBe(readFileSync(join(goldenDir, 'tone-darken-quadrant.svg'), 'utf8'));

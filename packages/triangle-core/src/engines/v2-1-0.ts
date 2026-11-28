@@ -119,6 +119,9 @@ function generateLayer(canvas: Canvas, layer: RecipeLayer, layerIndex: number, s
   if (designs.tone !== undefined) {
     throw new Error(`engine ${ENGINE_V2_1_0} does not support tone`);
   }
+  if (designs.placement?.sample !== undefined) {
+    throw new Error(`engine ${ENGINE_V2_1_0} does not support placement sample`);
+  }
   const frame = resolveLayerLayoutFrame(canvas, layer);
   const streams = {
     position: createStream(seed, layerIndex, 'position'),
