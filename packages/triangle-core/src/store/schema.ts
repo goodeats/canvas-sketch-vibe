@@ -107,12 +107,13 @@ export const artworkVariants = sqliteTable(
   (table) => [index('artwork_variants_roll').on(table.rollId)]
 );
 
-/** A style series. `tags` are listing keywords for SEO (PAT-183). */
+/** A style series (PAT-183). `tags` are short theme labels; `keywords` are listing SEO phrases. */
 export const collections = sqliteTable('collections', {
   id: text('id').primaryKey(),
   name: text('name').notNull().unique(),
   description: text('description').notNull().default(''),
   tags: text('tags', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
+  keywords: text('keywords', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 });
