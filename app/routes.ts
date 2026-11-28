@@ -22,6 +22,7 @@ export default [
     route('docs/presets', `${pages}/docs.presets.tsx`),
     route('docs/mcp', `${pages}/docs.mcp.tsx`),
     route('docs/sketch-editor', `${pages}/docs.sketch-editor.tsx`),
+    route('docs/tech-stack', `${pages}/docs.tech-stack.tsx`),
     route('guides', `${pages}/guides.tsx`),
     route('dashboard', `${pages}/dashboard.tsx`),
     ...prefix('rolls', [
@@ -35,6 +36,10 @@ export default [
     ...prefix('artworks', [
       index(`${pages}/artworks._index.tsx`),
       route(':artworkId', `${pages}/artworks.$artworkId.tsx`)
+    ]),
+    ...prefix('collections', [
+      index(`${pages}/collections._index.tsx`),
+      route(':collectionId', `${pages}/collections.$collectionId.tsx`)
     ]),
     ...prefix('api', [
       route('recipes', `${pages}/api.recipes.ts`),

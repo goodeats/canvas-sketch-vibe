@@ -19,6 +19,8 @@ pin forward or pick a simpler preset.
 - **green-field** — a dense green field with a few coral triangles; the simplest
   random field.
 - **grid-minimal** — a small, tidy two-color grid with four fixed directions.
+- **grid-jitter** — an 8×8 grid whose cells keep their indices but drift on a
+  seeded jitter (2.6.0, layout `jitter`).
 - **layered-stroke** — a filled field under a translucent stroke-only haze for
   depth (1.2.0, layer opacity).
 - **offset-grids** — two oversized grids that sit slightly off-register and
@@ -29,6 +31,23 @@ pin forward or pick a simpler preset.
   ink (1.2.0, `multiply` blend).
 - **screen-over-dark** — a dark ground with cyan and gold overlaps that glow
   (1.2.0, `screen` blend).
+
+## Seeded fields
+
+Fields sample one scalar per triangle at its normalized canvas position and use
+it to modulate size, rotation, fill lightness, or density (engine 2.5.0).
+
+- **fields-flow-gradient** — a coherent flow piece with all four field types and
+  targets: noise sizes, a wave turn, a linear lightness ramp, and a radial
+  density falloff (2.5.0).
+- **fields-noise-size** — fractal noise clouds drive triangle size across a grid
+  (2.5.0, noise → size).
+- **fields-radial-rotation** — triangles turn by their distance from the centre,
+  making rings of rotation (2.5.0, radial → rotation).
+- **fields-linear-colour** — a downward ramp from dark to light fill, with no hue
+  shift (2.5.0, linear → colour).
+- **fields-wave-density** — a wave keeps triangles in vertical bands and thins
+  them between (2.5.0, wave → density).
 
 ## Color and stroke
 
@@ -57,6 +76,8 @@ pin forward or pick a simpler preset.
   warm or cool tile color (1.5.0).
 - **tessellate-grout** — a full-bleed tiling with dark outlines that read as
   grout lines (1.5.0).
+- **tessellate-jitter** — an edge-sharing tessellation whose mesh cells keep
+  their indices but drift on a small seeded jitter (2.6.0, layout `jitter`).
 
 ## Images and pixels
 
