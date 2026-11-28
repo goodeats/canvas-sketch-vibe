@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "name": "fields-linear-colour",
+  "description": "A downward linear field ramps the fill's OKLCH lightness from dark at the top to light at the bottom (engine 2.5.0, field type linear, target colour).",
+  "canvas": {
+    "width": 640,
+    "height": 480,
+    "background": "#0b0b10"
+  },
+  "layers": [
+    {
+      "name": "ramp",
+      "designs": {
+        "layout": {
+          "style": "grid",
+          "rows": 12,
+          "columns": 16
+        },
+        "size": {
+          "min": 5.5,
+          "max": 5.5,
+          "format": "percent",
+          "basis": "canvas-width"
+        },
+        "palette": ["#3366cc"],
+        "fill": {
+          "basis": "defined",
+          "color": "#3366cc"
+        },
+        "stroke": {
+          "basis": "none"
+        },
+        "rotate": {
+          "basis": "defined",
+          "value": 0
+        },
+        "fields": [
+          {
+            "type": "linear",
+            "target": "colour",
+            "range": {
+              "min": -0.45,
+              "max": 0.45
+            },
+            "angle": 180
+          }
+        ]
+      }
+    }
+  ]
+}

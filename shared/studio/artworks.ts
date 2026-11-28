@@ -43,6 +43,7 @@ export interface ArtworkCollection {
   name: string;
   description: string;
   tags: string[];
+  keywords: string[];
 }
 
 export interface ArtworkOffer {

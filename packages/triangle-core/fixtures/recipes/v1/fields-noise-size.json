@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "name": "fields-noise-size",
+  "description": "Fractal noise clouds drive triangle size across a grid (engine 2.5.0, field type noise, target size).",
+  "canvas": {
+    "width": 480,
+    "height": 480,
+    "background": "#101018"
+  },
+  "layers": [
+    {
+      "name": "clouds",
+      "designs": {
+        "layout": {
+          "style": "grid",
+          "rows": 18,
+          "columns": 18
+        },
+        "size": {
+          "min": 1.5,
+          "max": 8,
+          "format": "percent",
+          "basis": "canvas-width"
+        },
+        "palette": ["#8ecae6", "#219ebc", "#ffb703"],
+        "fill": {
+          "basis": "palette-random"
+        },
+        "stroke": {
+          "basis": "none"
+        },
+        "rotate": {
+          "basis": "defined",
+          "value": 0
+        },
+        "fields": [
+          {
+            "type": "noise",
+            "target": "size",
+            "range": {
+              "min": 1.5,
+              "max": 8
+            },
+            "scale": 2.5,
+            "octaves": 3
+          }
+        ]
+      }
+    }
+  ]
+}
