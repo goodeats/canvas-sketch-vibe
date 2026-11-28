@@ -137,6 +137,23 @@ describe('recipe store via the CLI', () => {
     expect(readFileSync(large.path).readUInt32BE(16)).toBe(2000);
   });
 
+  it('exports a stored roll as a deterministic plot SVG', async () => {
+    const rolled = await triangle('roll', greenField, '--save', '-s', 'plot-roll', '-f', 'none');
+    expect(rolled.code).toBe(0);
+    const rollId = rolled.lines[0].rollId as string;
+
+    const first = await triangle('export-roll', rollId, '--plot', '-o', 'plot-a');
+    expect(first.code).toBe(0);
+    expect(first.lines[0]).toMatchObject({ id: rollId, plot: true });
+    const plot = readFileSync(first.lines[0].path as string, 'utf8');
+    expect(plot).toContain('inkscape:groupmode="layer"');
+    expect(plot).not.toContain('<rect');
+
+    const second = await triangle('export-roll', rollId, '--plot', '-o', 'plot-b');
+    expect(second.code).toBe(0);
+    expect(readFileSync(second.lines[0].path as string, 'utf8')).toBe(plot);
+  });
+
   it('rejects an invalid recipe without storing anything', async () => {
     const bad = join(dir, 'bad.json');
     writeFileSync(bad, JSON.stringify({ ...greenFieldJson, canvas: { width: 0 } }));
