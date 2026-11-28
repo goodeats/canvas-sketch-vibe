@@ -171,7 +171,7 @@ describe('designs.fields engine pin gate', () => {
 
   it('rejects fields on every released pin before 2.5.0', () => {
     const parsed = parseRecipe(fieldsRecipe);
-    for (const pin of ['1.0.0', '1.7.0', '2.0.0', '2.1.0', '2.2.0', '2.3.0']) {
+    for (const pin of ['1.0.0', '1.7.0', '2.0.0', '2.1.0', '2.2.0', '2.3.0', '2.4.0']) {
       expect(() => generate(parsed, 'golden', pin)).toThrow(/requires engine 2\.5\.0/);
     }
   });
@@ -179,18 +179,18 @@ describe('designs.fields engine pin gate', () => {
   it('names the field path and the current pin in the error', () => {
     const parsed = parseRecipe(fieldsRecipe);
     try {
-      generate(parsed, 'golden', '2.3.0');
+      generate(parsed, 'golden', '2.4.0');
       throw new Error('expected a RecipeError');
     } catch (error) {
       expect(error).toBeInstanceOf(RecipeError);
       const recipeError = error as RecipeError;
       expect(recipeError.message).toContain('requires engine 2.5.0');
-      expect(recipeError.message).toContain('2.3.0');
+      expect(recipeError.message).toContain('2.4.0');
       expect(recipeError.issues[0]?.path).toEqual(['layers', 0, 'designs', 'fields']);
     }
   });
 
-  it('also gates the unreleased 2.4.0 pin in shared validation', () => {
+  it('gates the released 2.4.0 pin in shared validation', () => {
     const parsed = parseRecipe(fieldsRecipe);
     expect(engineSupportsFields('2.4.0')).toBe(false);
     expect(engineSupportsFields('2.5.0')).toBe(true);
@@ -199,7 +199,7 @@ describe('designs.fields engine pin gate', () => {
   });
 
   it('keeps the current engine pin below the fields gate', () => {
-    expect(ENGINE_VERSION).toBe('2.3.0');
+    expect(ENGINE_VERSION).toBe('2.4.0');
   });
 });
 
