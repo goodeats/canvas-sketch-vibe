@@ -656,7 +656,6 @@ program
     }
   );
 
-
 try {
   await program.parseAsync();
 } catch (error) {
