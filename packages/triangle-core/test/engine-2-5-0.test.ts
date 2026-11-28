@@ -12,6 +12,7 @@ import {
   type Scene
 } from '../src/index.js';
 import { applyToneHex } from '../src/tone.js';
+import { quadrant2x2Uri } from './png-uri.js';
 
 const recipesRoot = join(import.meta.dirname, '..', 'fixtures', 'recipes', 'v1');
 const goldenSeed = 'golden';
@@ -22,6 +23,9 @@ interface GridOptions {
   layout?: Record<string, unknown>;
   stroke?: Record<string, unknown>;
   fill?: Record<string, unknown>;
+  image?: Record<string, unknown>;
+  placement?: Record<string, unknown>;
+  rotate?: Record<string, unknown>;
 }
 
 function gridRecipe(options: GridOptions = {}): Record<string, unknown> {
@@ -36,7 +40,9 @@ function gridRecipe(options: GridOptions = {}): Record<string, unknown> {
           palette: ['#ffffff'],
           fill: options.fill ?? { basis: 'defined', color: '#ffffff' },
           stroke: options.stroke ?? { basis: 'none' },
-          rotate: { basis: 'defined', value: 0 },
+          rotate: options.rotate ?? { basis: 'defined', value: 0 },
+          ...(options.image === undefined ? {} : { image: options.image }),
+          ...(options.placement === undefined ? {} : { placement: options.placement }),
           ...(options.fields === undefined ? {} : { fields: options.fields })
         }
       }
@@ -64,7 +70,28 @@ function round(value: number): number {
   return Math.round(value * 1e6) / 1e6;
 }
 
-describe('engine 2.5.0 fields → size, rotation, and colour', () => {
+/** Generation index encoded in a scene item id (`${seed}:L${layer}:I${index}`). */
+function itemIndex(item: Scene['items'][number]): number {
+  const match = /:I(\d+)$/.exec(item.id ?? '');
+  if (match?.[1] === undefined) throw new Error(`unexpected item id ${item.id}`);
+  return Number(match[1]);
+}
+
+function clamp01(value: number): number {
+  return Math.min(1, Math.max(0, value));
+}
+
+/**
+ * Replays the `seed:layerN:field` stream for a layer with density: one salt per
+ * field first, then one draw per generation slot.
+ */
+function densityDraws(seed: string, layerIndex: number, fieldCount: number, slots: number): number[] {
+  const stream = createStream(seed, layerIndex, 'field');
+  for (let index = 0; index < fieldCount; index += 1) stream.float();
+  return Array.from({ length: slots }, () => stream.float());
+}
+
+describe('engine 2.5.0 fields → size, rotation, colour, and density', () => {
   it('is a released pin and the current engine', () => {
     expect(ENGINE_VERSION).toBe('2.5.0');
     expect(isReleasedEngine('2.5.0')).toBe(true);
@@ -403,14 +430,152 @@ describe('engine 2.5.0 fields → size, rotation, and colour', () => {
     );
   });
 
-  it('ignores a density-only field, which stays unwired', () => {
+  it('treats a density field value as a keep probability and culls deterministically', () => {
     const plain = parse(gridRecipe());
     const density = parse(
       gridRecipe({
-        fields: [{ type: 'wave', target: 'density', range: { min: 0.2, max: 0.8 }, angle: 90 }]
+        fields: [{ type: 'linear', target: 'density', range: { min: 0, max: 1 }, angle: 180 }]
       })
     );
-    expect(generate(density, goldenSeed)).toEqual(generate(plain, goldenSeed));
+    const full = generate(plain, goldenSeed);
+    const scene = generate(density, goldenSeed);
+    const field = density.layers[0]!.designs.fields![0]!;
+    const stream = createStream(goldenSeed, 0, 'field');
+    const salt = stream.float();
+    // angle 180 ramps down the canvas, so the keep probability is each row's y:
+    // top 0 (cull), middle 0.5, bottom 1 (keep). Each slot gets one draw after the salt.
+    const expected = full.items.filter((item) => {
+      const draw = stream.float();
+      const value = evaluateFieldV2_5_0(field, item.x / 100, item.y / 100, `${goldenSeed}:0:${salt}`);
+      return draw >= 1 - clamp01(value);
+    });
+    expect(scene.items).toEqual(expected);
+    expect(scene.items.length).toBeGreaterThan(0);
+    expect(scene.items.length).toBeLessThan(full.items.length);
+    expect(generate(density, goldenSeed)).toEqual(scene);
+  });
+
+  it('keeps every triangle at keep 1 and none at keep 0, clamping out-of-range values', () => {
+    const plain = generate(parse(gridRecipe()), goldenSeed);
+    const cases = [
+      { range: { min: 1, max: 1 }, keepAll: true },
+      { range: { min: 2, max: 3 }, keepAll: true },
+      { range: { min: 0, max: 0 }, keepAll: false },
+      { range: { min: -3, max: -1 }, keepAll: false }
+    ];
+    for (const { range, keepAll } of cases) {
+      const recipe = parse(gridRecipe({ fields: [{ type: 'wave', target: 'density', range, angle: 0 }] }));
+      expect(generate(recipe, goldenSeed).items).toEqual(keepAll ? plain.items : []);
+    }
+  });
+
+  it('lets every field type drive density deterministically', () => {
+    const layout = { style: 'grid', rows: 5, columns: 5 };
+    const plain = generate(parse(gridRecipe({ layout })), goldenSeed);
+    const fields = [
+      { type: 'noise', target: 'density', range: { min: 0.3, max: 0.7 }, scale: 2, octaves: 3 },
+      { type: 'radial', target: 'density', range: { min: 0.3, max: 0.7 } },
+      { type: 'linear', target: 'density', range: { min: 0.3, max: 0.7 }, angle: 90 },
+      { type: 'wave', target: 'density', range: { min: 0.3, max: 0.7 }, angle: 0 }
+    ];
+    const fullIds = new Set(plain.items.map((item) => item.id));
+    for (const field of fields) {
+      const recipe = parse(gridRecipe({ layout, fields: [field] }));
+      const first = generate(recipe, goldenSeed);
+      const second = generate(recipe, goldenSeed);
+      expect(first.items).toEqual(second.items);
+      expect(first.items.length).toBeGreaterThan(0);
+      expect(first.items.length).toBeLessThan(plain.items.length);
+      expect(first.items.every((item) => fullIds.has(item.id))).toBe(true);
+    }
+  });
+
+  it('culls after placement retry and leaves survivors at their placed positions', () => {
+    const layout = { style: 'random', count: 24 };
+    const image = { source: { type: 'data-uri', uri: quadrant2x2Uri }, fit: 'fill' };
+    const shared = {
+      layout,
+      image,
+      fill: { basis: 'pixel' },
+      size: { min: 10, max: 20, format: 'percent', basis: 'canvas-width' },
+      rotate: { basis: 'random', min: 0, max: 360 },
+      placement: {
+        when: { match: { type: 'color', color: '#ffffff', tolerance: 0 } },
+        action: 'retry',
+        maxAttempts: 8,
+        sample: 'vertices'
+      }
+    };
+    const placedOnly = parse(gridRecipe(shared));
+    const density = parse(
+      gridRecipe({
+        ...shared,
+        fields: [{ type: 'radial', target: 'density', range: { min: 0.3, max: 0.7 } }]
+      })
+    );
+    const placed = generate(placedOnly, goldenSeed);
+    const scene = generate(density, goldenSeed);
+    const field = density.layers[0]!.designs.fields![0]!;
+    const salt = createStream(goldenSeed, 0, 'field').float();
+    const draws = densityDraws(goldenSeed, 0, 1, layout.count);
+    // Placement and all other draws happened for every slot, including culled ones,
+    // so survivors are exactly the placement survivors whose own slot draw passes.
+    const expected = placed.items.filter((item) => {
+      const value = evaluateFieldV2_5_0(field, item.x / 100, item.y / 100, `${goldenSeed}:0:${salt}`);
+      return draws[itemIndex(item)]! >= 1 - clamp01(value);
+    });
+    expect(scene.items).toEqual(expected);
+    expect(scene.items.length).toBeGreaterThan(0);
+    expect(scene.items.length).toBeLessThan(placed.items.length);
+  });
+
+  it('never culls a pinned item with a locked position', () => {
+    const baseScene = generate(parse(gridRecipe()), 'base-seed');
+    const locked = parse({
+      ...gridRecipe({ fields: [{ type: 'radial', target: 'density', range: { min: 0, max: 0 } }] }),
+      base: { scene: baseScene, lock: ['position'] }
+    });
+    const scene = generate(locked, 'new-seed');
+    expect(scene.items).toHaveLength(baseScene.items.length);
+    expect(scene.items.map(({ x, y }) => ({ x, y }))).toEqual(baseScene.items.map(({ x, y }) => ({ x, y })));
+  });
+
+  it('applies density under tessellate', () => {
+    const layout = { style: 'tessellate', columns: 4 };
+    const plain = generate(parse(gridRecipe({ layout })), goldenSeed);
+    const keepAll = parse(
+      gridRecipe({ layout, fields: [{ type: 'radial', target: 'density', range: { min: 1, max: 1 } }] })
+    );
+    expect(generate(keepAll, goldenSeed).items).toEqual(plain.items);
+    const none = parse(
+      gridRecipe({ layout, fields: [{ type: 'radial', target: 'density', range: { min: 0, max: 0 } }] })
+    );
+    expect(generate(none, goldenSeed).items).toEqual([]);
+    const mixed = parse(
+      gridRecipe({ layout, fields: [{ type: 'radial', target: 'density', range: { min: 0.3, max: 0.7 } }] })
+    );
+    const scene = generate(mixed, goldenSeed);
+    expect(scene.items.length).toBeGreaterThan(0);
+    expect(scene.items.length).toBeLessThan(plain.items.length);
+    expect(generate(mixed, goldenSeed)).toEqual(scene);
+  });
+
+  it('charges density-culled slots to the unchanged declared item budget', () => {
+    const designs = {
+      layout: { style: 'random', count: 200_000 },
+      size: { min: 10, max: 30, format: 'percent', basis: 'canvas-width' },
+      palette: ['#ffffff'],
+      fill: { basis: 'defined', color: '#ffffff' },
+      stroke: { basis: 'none' },
+      rotate: { basis: 'defined', value: 0 },
+      fields: [{ type: 'wave', target: 'density', range: { min: 0, max: 0 }, angle: 0 }]
+    };
+    const recipe = parse({
+      schemaVersion: 1,
+      canvas: { width: 100, height: 100, background: '#101014' },
+      layers: [{ designs }, { designs: { ...designs, layout: { style: 'random', count: 1 } } }]
+    });
+    expect(() => generate(recipe, goldenSeed)).toThrow(/item count across layers exceeds 200000/);
   });
 
   it('ignores size fields under tessellate, which already fixes every side', () => {

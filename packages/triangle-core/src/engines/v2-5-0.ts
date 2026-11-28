@@ -34,12 +34,20 @@ import { createStream, type RandomStream } from './rng-v2-5-0.js';
  * `target: "colour"` samples at the same point and adds its value to the fill's
  * OKLCH lightness through tone's 2.3.0 `shift` mapping (C and h are kept,
  * clamped to [0, 1]); the fill is tone's default target, so no second colour
- * path is invented. `density` is accepted but ignored until its own ticket.
+ * path is invented. `target: "density"` samples at the same point and treats the
+ * value as a keep probability clamped to [0, 1]: 0 keeps no triangles, 1 keeps
+ * all. Each slot draws one uniform from `seed:layerN:field` after the field
+ * salts and is culled when that draw is below `1 - keep`, so density only
+ * removes items. Density runs after placement (including retry and whole-triangle
+ * sampling) resolves, so it never changes placement invariants: a culled slot
+ * still consumed its position/placement draws and still counts against the
+ * declared item count and item budget.
  *
  * A locked `size`, `rotation`, or `fill` trait from `recipe.base` wins over its
- * field. Tessellate fixes every side and rotation, so it ignores size and
- * rotation fields the same way it ignores `size` and `rotate`; colour fields
- * still apply there.
+ * field. A pinned item with a locked `position` is the presence hook, so density
+ * never culls it. Tessellate fixes every side and rotation, so it ignores size and
+ * rotation fields the same way it ignores `size` and `rotate`; colour and density
+ * fields still apply there.
  *
  * Field sampling is pure (the frozen evaluator in `field-v2-5-0.ts`). Each field
  * draws one salt from its own `seed:layerN:field` stream at layer start; noise
@@ -59,6 +67,8 @@ import { createStream, type RandomStream } from './rng-v2-5-0.js';
  * Streams are independent per trait (`position`, `size`, `fill`, `stroke`, `rotate`,
  * `line`, `placement`, `field`), so locking one never advances another. Within a
  * locked trait's stream, only unlocked slots consume draws, in generation order.
+ * A density field then takes one extra `field` draw per slot, in generation order,
+ * even when that slot is placement-skipped or density-culled.
  */
 export const ENGINE_V2_5_0 = '2.5.0';
 const SCENE_V2_5_0 = 1;
@@ -230,25 +240,39 @@ function needsImage(designs: RecipeDesigns): boolean {
  * Only noise reads it; geometric fields ignore the seed but still take part so
  * every field has an independent lattice if it becomes noise. Returns undefined
  * when the layer has no fields, so no field stream is ever created without them.
+ * The same stream then supplies one density draw per slot (only when a density
+ * field exists); other transforms never advance it further.
  */
-function resolveFieldSeeds(designs: RecipeDesigns, layerIndex: number, seed: string): string[] | undefined {
+interface FieldContext {
+  seeds: string[];
+  random: RandomStream;
+}
+
+function resolveFieldSeeds(
+  designs: RecipeDesigns,
+  layerIndex: number,
+  seed: string
+): FieldContext | undefined {
   if (designs.fields === undefined) return undefined;
   const random = createStream(seed, layerIndex, 'field');
-  return designs.fields.map((_field, index) => `${seed}:${index}:${random.float()}`);
+  return {
+    seeds: designs.fields.map((_field, index) => `${seed}:${index}:${random.float()}`),
+    random
+  };
 }
 
 /** The single field for one target and its evaluator seed, if the layer has one. */
 function targetField(
   designs: RecipeDesigns,
-  fieldSeeds: string[] | undefined,
+  fieldContext: FieldContext | undefined,
   target: FieldDesign['target']
 ): { field: FieldDesign; seed: string } | undefined {
   const fields = designs.fields;
-  if (fields === undefined || fieldSeeds === undefined) return undefined;
+  if (fields === undefined || fieldContext === undefined) return undefined;
   const index = fields.findIndex((field) => field.target === target);
   if (index < 0) return undefined;
   const field = fields[index];
-  const seed = fieldSeeds[index];
+  const seed = fieldContext.seeds[index];
   return field === undefined || seed === undefined ? undefined : { field, seed };
 }
 
@@ -307,6 +331,26 @@ function resolveFieldColour(field: FieldDesign, seed: string, canvas: Canvas, x:
 /** Null colours stay null, exactly as tone does. */
 function applyFieldColour(fill: string | null, lightnessOffset: number): string | null {
   return fill === null ? null : applyToneHex(fill, 'shift', lightnessOffset, 0);
+}
+
+/**
+ * A density field's output is a keep probability, clamped to [0, 1]: values at or
+ * below 0 keep nothing and values at or above 1 keep everything. Each slot has
+ * one uniform draw from `seed:layerN:field`; it is culled when the draw is below
+ * `1 - keep`. This runs after placement resolves, so culling never moves a
+ * surviving triangle and never changes placement retry accounting.
+ */
+function densitySkips(
+  field: FieldDesign,
+  seed: string,
+  canvas: Canvas,
+  x: number,
+  y: number,
+  draw: number
+): boolean {
+  const sampled = evaluateFieldV2_5_0(field, x / canvas.width, y / canvas.height, seed);
+  const keep = Math.min(1, Math.max(0, sampled));
+  return draw < 1 - keep;
 }
 
 /** True when the layer declares a field for `target`, without creating a stream. */
@@ -375,15 +419,19 @@ function generateLayer(
     designs.layout.style === 'grid' ? designs.layout.rows * designs.layout.columns : designs.layout.count;
 
   // Created only for layers with fields; each field takes one `field`-stream salt.
-  const fieldSeeds = resolveFieldSeeds(designs, layerIndex, seed);
-  const sizeTarget = targetField(designs, fieldSeeds, 'size');
-  const rotationTarget = targetField(designs, fieldSeeds, 'rotation');
-  const colourTarget = targetField(designs, fieldSeeds, 'colour');
+  const fieldContext = resolveFieldSeeds(designs, layerIndex, seed);
+  const sizeTarget = targetField(designs, fieldContext, 'size');
+  const rotationTarget = targetField(designs, fieldContext, 'rotation');
+  const colourTarget = targetField(designs, fieldContext, 'colour');
+  const densityTarget = targetField(designs, fieldContext, 'density');
 
   const items: SceneItem[] = [];
   const placement = designs.placement;
 
   for (let index = 0; index < count; index += 1) {
+    // One density draw per slot, whether or not it survives placement or is culled.
+    // The field value itself is sampled later at the final (possibly relocated) centre.
+    const densityDraw = densityTarget === undefined ? undefined : fieldContext?.random.float();
     const id = sceneItemId(seed, layerIndex, index);
     const pinned = resolveBaseItem(base, layerIndex, index);
     const traits = pinned?.traits;
@@ -500,6 +548,17 @@ function generateLayer(
       }
     }
 
+    // Density is a post-placement cull at the final centre. A pinned item with a
+    // locked position is the presence hook, so density never removes it.
+    if (
+      densityTarget !== undefined &&
+      densityDraw !== undefined &&
+      !(lockPosition && pinned) &&
+      densitySkips(densityTarget.field, densityTarget.seed, canvas, x, y, densityDraw)
+    ) {
+      continue;
+    }
+
     // A locked fill wins over a colour field, like locked size and rotation.
     if (fieldLightness !== undefined) {
       fill = applyFieldColour(fill, fieldLightness);
@@ -545,15 +604,21 @@ function tessellateLayer(
   const rows = Math.ceil(frame.height / rowHeight);
   const items: SceneItem[] = [];
 
-  // Tessellate fixes size and rotation, so only colour fields apply here. Salts
-  // are drawn only when a colour field exists; size/rotation-only tessellate
-  // recipes keep the exact field-free path.
-  const colourTarget = hasFieldTarget(designs, 'colour')
-    ? targetField(designs, resolveFieldSeeds(designs, layerIndex, seed), 'colour')
-    : undefined;
+  // Tessellate fixes size and rotation, so only colour and density fields apply
+  // here. Salts are drawn only when one of those exists; size/rotation-only
+  // tessellate recipes keep the exact field-free path.
+  const fieldContext =
+    hasFieldTarget(designs, 'colour') || hasFieldTarget(designs, 'density')
+      ? resolveFieldSeeds(designs, layerIndex, seed)
+      : undefined;
+  const colourTarget = fieldContext === undefined ? undefined : targetField(designs, fieldContext, 'colour');
+  const densityTarget =
+    fieldContext === undefined ? undefined : targetField(designs, fieldContext, 'density');
 
   for (let row = 0; row < rows; row += 1) {
     for (let column = 0; column <= columns; column += 1) {
+      // One density draw per slot, even when placement skips the slot or the cull drops it.
+      const densityDraw = densityTarget === undefined ? undefined : fieldContext?.random.float();
       const index = row * (columns + 1) + column;
       const id = sceneItemId(seed, layerIndex, index);
       const pinned = resolveBaseItem(base, layerIndex, index);
@@ -602,6 +667,17 @@ function tessellateLayer(
           placement.when,
           placementSamplePoints(x, y, size, rotation, placement.sample ?? 'centroid')
         )
+      ) {
+        continue;
+      }
+
+      // Density is a post-placement cull at the final centre. A pinned item with
+      // a locked position is the presence hook, so density never removes it.
+      if (
+        densityTarget !== undefined &&
+        densityDraw !== undefined &&
+        !(lockPosition && pinned) &&
+        densitySkips(densityTarget.field, densityTarget.seed, canvas, x, y, densityDraw)
       ) {
         continue;
       }
