@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "name": "fields-radial-rotation",
+  "description": "A radial field turns each triangle by its distance from the centre, making rings of rotation (engine 2.5.0, field type radial, target rotation).",
+  "canvas": {
+    "width": 480,
+    "height": 480,
+    "background": "#101018"
+  },
+  "layers": [
+    {
+      "name": "rings",
+      "designs": {
+        "layout": {
+          "style": "grid",
+          "rows": 20,
+          "columns": 20
+        },
+        "size": {
+          "min": 4,
+          "max": 4,
+          "format": "percent",
+          "basis": "canvas-width"
+        },
+        "palette": ["#f2c14e"],
+        "fill": {
+          "basis": "defined",
+          "color": "#f2c14e"
+        },
+        "stroke": {
+          "basis": "none"
+        },
+        "rotate": {
+          "basis": "defined",
+          "value": 0
+        },
+        "fields": [
+          {
+            "type": "radial",
+            "target": "rotation",
+            "range": {
+              "min": 0,
+              "max": 360
+            },
+            "centre": {
+              "x": 0.5,
+              "y": 0.5
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

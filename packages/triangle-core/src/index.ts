@@ -21,9 +21,11 @@ export { newSeed } from './random.js';
 export {
   assertFieldsForEngine,
   assertItemBudget,
+  assertLayoutForEngine,
   assertPngLimitsForEngine,
   engineAppliesItemBudget,
   engineSupportsFields,
+  engineSupportsStructuredLayouts,
   engineUsesDecodedPngLimit,
   engineVersionAtLeast,
   FIELDS_ENGINE_VERSION,
@@ -34,7 +36,8 @@ export {
   type Recipe,
   type RecipeDesigns,
   RecipeError,
-  type RecipeLayer
+  type RecipeLayer,
+  STRUCTURED_LAYOUT_ENGINE_VERSION
 } from './recipe/parse-recipe.js';
 export { type BaseSceneLookup, resolveRecipeBase } from './recipe/resolve-base.js';
 export { type FieldDesign, type FieldTarget, type RecipeV1Input, recipeV1 } from './recipe/schema-v1.js';

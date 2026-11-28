@@ -69,6 +69,9 @@ export function engineUsesDecodedPngLimit(engineVersion: string): boolean {
 /** First engine pin that understands `designs.fields` (PAT-168). */
 export const FIELDS_ENGINE_VERSION = '2.5.0';
 
+/** First engine pin that understands structured-layout `jitter` (PAT-194). */
+export const STRUCTURED_LAYOUT_ENGINE_VERSION = '2.6.0';
+
 function parseEngineSemver(value: string): [number, number, number] | undefined {
   const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(value);
   if (match === null) return undefined;
@@ -106,6 +109,27 @@ export function assertFieldsForEngine(recipe: Recipe, engineVersion: string): vo
     const path = ['layers', index, 'designs', 'fields'] as const;
     const message = `layers[${index}].designs.fields requires engine 2.5.0 or later; engine ${engineVersion} does not support fields`;
     throw new RecipeError(message, [{ code: 'custom', path: [...path], message } as z.core.$ZodIssue]);
+  }
+}
+
+/** True for 2.6.0 and later. Older pins reject structured-layout jitter. */
+export function engineSupportsStructuredLayouts(engineVersion: string): boolean {
+  return engineVersionAtLeast(engineVersion, STRUCTURED_LAYOUT_ENGINE_VERSION);
+}
+
+/**
+ * Reject the 2.6.0 structured-layout jitter on an older pin. Shared, like the
+ * fields gate, so frozen engine files never learn about a later feature.
+ */
+export function assertLayoutForEngine(recipe: Recipe, engineVersion: string): void {
+  if (engineSupportsStructuredLayouts(engineVersion)) return;
+  for (const [index, layer] of recipe.layers.entries()) {
+    const layout = layer.designs.layout;
+    if ('jitter' in layout && layout.jitter !== undefined) {
+      const path = ['layers', index, 'designs', 'layout', 'jitter'] as const;
+      const message = `layers[${index}].designs.layout.jitter requires engine 2.6.0 or later; engine ${engineVersion} does not support layout jitter`;
+      throw new RecipeError(message, [{ code: 'custom', path: [...path], message } as z.core.$ZodIssue]);
+    }
   }
 }
 
