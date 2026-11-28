@@ -190,7 +190,7 @@ describe('designs.fields engine pin gate', () => {
     }
   });
 
-  it('gates the released 2.4.0 pin in shared validation', () => {
+  it('gates pins before 2.5.0 in shared validation', () => {
     const parsed = parseRecipe(fieldsRecipe);
     expect(engineSupportsFields('2.4.0')).toBe(false);
     expect(engineSupportsFields('2.5.0')).toBe(true);
@@ -198,8 +198,10 @@ describe('designs.fields engine pin gate', () => {
     expect(() => assertFieldsForEngine(parsed, '2.5.0')).not.toThrow();
   });
 
-  it('keeps the current engine pin below the fields gate', () => {
-    expect(ENGINE_VERSION).toBe('2.4.0');
+  it('lets the current engine pin accept fields', () => {
+    expect(ENGINE_VERSION).toBe('2.5.0');
+    expect(engineSupportsFields(ENGINE_VERSION)).toBe(true);
+    expect(() => generate(parseRecipe(fieldsRecipe), 'golden')).not.toThrow();
   });
 });
 
