@@ -24,7 +24,7 @@ You drive it from **Cursor chat** (the `triangle` MCP server) or the **terminal*
 | Where | `packages/triangle-core/`, `packages/triangle-mcp/` | `src/`, `shared/`, `server/`, `sketches/` |
 | Main noun | **recipe** | **sketch** |
 | Stored in | `data/art.sqlite` | `sketches/*.json` |
-| Use it | `docs/guides/first-mvp-image/` | `npm run dev`, `docs/user-guide.md` |
+| Use it | `docs/guides/first-image/` | `npm run dev`, `docs/user-guide.md` |
 
 The engine was built alongside the editor as a spike. The editor still works but isn't where new work goes. The two share design ideas (layout, fill, rotate, …), not code.
 
@@ -69,7 +69,8 @@ The engine was built alongside the editor as a spike. The editor still works but
 | **save** | Store a recipe under its `name`. Saving changed JSON adds a revision; saving identical JSON does nothing. | `saveRecipe()`; `save` / `save_recipe` |
 | **revision** | One saved state of a recipe, numbered 1, 2, 3… History is a straight line: no branches. Never edited after saving. Each revision is pinned to an exact engine SemVer. | `recipe_revisions` |
 | **starred** | A roll you marked as a keeper. Your "grid" is the starred rolls. | `rolls.starred`; `star` / `star_roll` |
-| **export** | Write a stored recipe as JSON (`export`) or a roll as PNG at any width (`export-roll`, `get_roll_image`). Resize uses the roll's pinned engine. | CLI / MCP |
+| **export** | Write a stored recipe as JSON (`export`) or a roll as PNG/SVG (`export-roll`, `get_roll_image`, `/api/rolls/:id.png|.svg`). Resize uses the roll's pinned engine. | CLI / MCP |
+| **print export** | Export-only physical size on an existing roll: preset (`8x10`, `11x14`, `16x20`, `18x24`, `a4`, `a3`) × DPI → pixels, optional 0.125 in bleed and crop marks. The SVG root uses real units. Stored recipe, scene, and canvas are unchanged; art is fitted inside the trim. | `PRINT_PRESETS`, `resolvePrintSize`, `renderPrintSvg` |
 | **plot SVG** | Outlines-only SVG for pen plotters and print separation. `renderPlotSvg(scene)` groups each triangle edge by ink (stroke, else fill), dedupes shared edges within an ink using a snap tolerance, stitches the rest into trails, and greedily orders them by nearest endpoint. One `<g>` per ink with Inkscape layer attrs; no fills or hatching. No hidden-line/occlusion removal, so overlapping random layouts show stacked outlines; grid and tessellate are the intended audience. CLI `--plot` on `roll` / `export-roll`; optional `widthIn`/`heightIn` switch the SVG size attributes to inches. | `renderPlotSvg` in `src/render/render-plot-svg.ts` |
 | **pinned engine** | Exact engine SemVer stored on a revision and on each roll. Not present in portable recipe JSON. Re-render dispatches to that retained implementation; a missing version errors. | `engine_version`; `generate(recipe, seed, engineVersion)` |
 | **thread** | The tree of rolls linked by `parentRollId`. A root has no parent. Re-roll adds a child with a new seed. Recipe history stays a straight line of revisions. | `rolls.parent_roll_id`; `GET /api/rolls/:rollId/thread` |
@@ -173,6 +174,6 @@ Only needed when working in `src/`, `shared/`, or `server/`. Details: `canvas-sk
 ## Back in after a break
 
 1. `nvm use && npm install && npm run verify`
-2. Read [`docs/guides/first-mvp-image/`](guides/first-mvp-image/README.md) and make one image.
+2. Read [`docs/guides/first-image/`](guides/first-image/README.md) and make one image.
 3. Check open work: the checklist in [`docs/plans/headless-recipe-engine.md`](plans/headless-recipe-engine.md), the watchlist in [`docs/tech-decisions.md`](tech-decisions.md), and `git log --oneline -15`.
 4. Working with an agent: point it at `AGENTS.md`. It routes to the right skill.

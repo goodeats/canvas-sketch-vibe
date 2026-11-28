@@ -17,7 +17,7 @@ The owner returns after long gaps and wants to get going without wading through 
 
 1. Answer from the glossary's **one-minute version** and its diagram. Use its words.
 2. Say which of the two apps the question is about (recipe engine or legacy sketch editor).
-3. Give one next action: usually make an image with [`docs/guides/first-mvp-image/`](../../../docs/guides/first-mvp-image/README.md), or the "Back in after a break" steps.
+3. Give one next action: usually make an image with [`docs/guides/first-image/`](../../../docs/guides/first-image/README.md), or the "Back in after a break" steps.
 4. Go deeper only when asked: point to the glossary section or skill, don't paste it.
 
 ## Before naming anything

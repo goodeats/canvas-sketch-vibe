@@ -9,7 +9,7 @@ description: >-
 
 # Write a guide
 
-Guides show **real engine output**: every image is rendered from a committed recipe + seed by the real CLI, so a reader who runs the command gets the same picture. Model guide: [`docs/guides/first-mvp-image/`](../../../docs/guides/first-mvp-image/README.md).
+Guides show **real engine output**: every image is rendered from a committed recipe + seed by the real CLI, so a reader who runs the command gets the same picture. Model guide: [`docs/guides/first-image/`](../../../docs/guides/first-image/README.md). Its primary path is Lab in the hosted app, with CLI and MCP as alternates.
 
 ## Layout
 
@@ -21,7 +21,13 @@ docs/guides/<kebab-name>/
   images/<recipe name>-<seed>.png   generated; never hand-edited
 ```
 
-Add the guide to [`docs/guides/README.md`](../../../docs/guides/README.md).
+A narrative guide with no rendered images (for example connect MCP or export)
+may omit `guide.json`, `recipes/`, and `images/`. The test still requires its
+`README.md`, and `guide:render` skips it. Do not add a token manifest just to
+satisfy the test.
+
+Add the guide to [`docs/guides/README.md`](../../../docs/guides/README.md) and
+the in-app index at [`docs/web/guides.md`](../../../docs/web/guides.md).
 
 ## Steps
 
@@ -29,7 +35,7 @@ Add the guide to [`docs/guides/README.md`](../../../docs/guides/README.md).
 2. **Plan the steps as recipe revisions.** One idea per step, smallest possible diff from the previous step. Copy the previous step's file and change only what the section is about. Start from a preset, not a blank file.
 3. **Render**: list each step in `guide.json` with a readable seed (`step-1`, `pick-a`), then `npm run guide:render -- <name>`. Width 480 keeps the repo light (about 200 KB per image).
 4. **Look at every image** before writing about it. Describe what is actually there. If a step doesn't visibly change, change the recipe, not the prose.
-5. **Write each step** as: one sentence of why, a `**Chat:**` prompt (the MCP path), a `diff` of the recipe change, the exact CLI command with `-s <seed>`, the image, then one or two sentences on what to notice.
+5. **Write each step** as: one sentence of why, the Lab controls to change (the primary path), a `**Chat:**` prompt (the MCP path), a `diff` of the recipe change, the exact CLI command with `-s <seed>`, the image, then one or two sentences on what to notice. If Lab has no control for a field yet, say so and mark that step as the CLI/MCP alternate.
 6. **Run every command in the article** in order against a scratch DB (`ART_DB_PATH=/tmp/x.sqlite`) and check the outputs match the text.
 7. `npm run verify`. `test/guides.test.ts` (in `test:core`) checks: manifest `engineVersion` is current, every recipe parses, every image exists and is shown in README.md, and there are no orphan recipes or images.
 
@@ -37,7 +43,7 @@ Add the guide to [`docs/guides/README.md`](../../../docs/guides/README.md).
 
 - Blog voice for a non-developer artist: second person, short sentences, the *why* before the *how*.
 - Terms from [`docs/recipes.md`](../../../docs/recipes.md): recipe, roll, seed, revision, star. Define each the first time.
-- Chat path and CLI path side by side; never one without the other.
+- Lead with Lab and [Rolls](/rolls); the reader should finish without a clone. Chat and CLI paths are alternates, never a replacement.
 - No emojis. No time estimates.
 
 ## When the engine changes

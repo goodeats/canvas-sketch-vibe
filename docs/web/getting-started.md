@@ -2,15 +2,15 @@
 
 Canvas Sketch Vibe turns a **recipe** into triangle art. You **roll** the recipe
 with a random **seed**, look at the result, and keep the ones you like. This page
-follows the hosted app at [traingles.com](https://traingles.com). You do not need
-to clone the repository or install anything on a computer.
+follows the hosted app. You do not need to clone the repository or install
+anything on a computer.
 
 ## 1. Sign in
 
-Open [traingles.com](https://traingles.com) and choose **Sign in with GitHub**.
-The app is private, so use the GitHub account the owner gave access to. The app
-remembers you on that browser; choose **Sign out** in the sidebar when you are
-finished on a shared computer.
+Open [the app](/) and choose **Sign in with GitHub**. The app is private, so use
+the GitHub account the owner gave access to. The app remembers you on that
+browser; choose **Sign out** in the sidebar when you are finished on a shared
+computer.
 
 ## 2. Look through Rolls
 
@@ -53,8 +53,7 @@ does not change the saved roll until you save a new one.
 
 ## 5. Put it on your phone
 
-Open [traingles.com](https://traingles.com) in your phone's browser, then add it
-to the home screen:
+Open [the app](/) in your phone's browser, then add it to the home screen:
 
 - **iPhone or iPad (Safari):** Share → **Add to Home Screen**.
 - **Android (Chrome):** menu → **Install app** (or **Add to Home screen**).
@@ -68,5 +67,5 @@ light, dark, and system.
 - [Lab reference](/docs/lab) — open, preview, save, re-roll, and threads.
 - [Rolls reference](/docs/rolls) — filters, stars, detail, and export.
 - [Glossary](/docs/glossary) — recipe, roll, seed, revision, and pinned engine.
-- [Guides](/guides) — a full walkthrough that ends with a real image.
+- [Guides](/guides) — step-by-step walkthroughs, starting in Lab.
 - [Docs](/docs) — the short index.

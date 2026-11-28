@@ -47,7 +47,26 @@ export {
   recipeWarnings,
   validateRecipe
 } from './recipe/validate-recipe.js';
+export {
+  findPrintPreset,
+  PRINT_BLEED_INCHES,
+  PRINT_CROP_MARK_INCHES,
+  PRINT_DPI_DEFAULT,
+  PRINT_DPI_MAX,
+  PRINT_DPI_MIN,
+  PRINT_MAX_DIMENSION,
+  PRINT_PRESET_IDS,
+  PRINT_PRESETS,
+  type PrintPreset,
+  type PrintPresetId,
+  type PrintPresetUnit,
+  type PrintSize,
+  PrintSizeError,
+  type PrintSizeOptions,
+  resolvePrintSize
+} from './render/print-size.js';
 export { type PlotSvgOptions, renderPlotSvg } from './render/render-plot-svg.js';
+export { type PrintSvgOptions, type PrintSvgUnit, renderPrintSvg } from './render/render-print.js';
 export { renderSvg } from './render/render-svg.js';
 export type { LockTrait, Scene, SceneBlend, SceneItem, SceneLayer } from './scene.js';
 export { parseSceneItemId, sceneItemId, sceneItemSlotKey } from './scene.js';
