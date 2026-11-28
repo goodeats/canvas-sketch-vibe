@@ -1,5 +1,7 @@
 /** Working recipe JSON. Numbers may be strings while a field is mid-edit so Zod can point at it. */
 
+import { RELEASED_ENGINE_VERSIONS } from '@canvas-sketch-vibe/triangle-core';
+
 export interface RecipeDraft {
   schemaVersion: 1;
   name?: string;
@@ -27,6 +29,45 @@ export interface ImageDraft {
 /** Decoded PNG byte cap enforced by recipeV1 (engine 2.3.0+). */
 export const MAX_IMAGE_DECODED_BYTES = 512 * 1024;
 
+/** First engine release that accepts `designs.tone`. */
+export const TONE_MIN_ENGINE_VERSION = '2.3.0';
+
+/** Amount snap target when a tone slider lands on zero. recipeV1 rejects amount 0. */
+export const TONE_AMOUNT_STEP = 0.01;
+
+export type ToneTarget = 'fill' | 'stroke';
+export type ToneMode = 'shift' | 'proportional';
+export type TonePreset = 'shadows' | 'highlights' | 'hue-range';
+
+export const TONE_PRESETS = [
+  { value: 'shadows', label: 'Shadows' },
+  { value: 'highlights', label: 'Highlights' },
+  { value: 'hue-range', label: 'Hue range' }
+] as const satisfies readonly { value: TonePreset; label: string }[];
+
+export interface ToneChannelMatch {
+  type: 'channel';
+  channel: 'luminance' | 'oklch-h';
+  min: number | string;
+  max: number | string;
+}
+
+export interface ToneColorMatch {
+  type: 'color';
+  color: string;
+  tolerance: number | string;
+}
+
+export type ToneMatch = ToneChannelMatch | ToneColorMatch;
+
+/** recipeV1 `designs.tone` (engine 2.3.0). Extra condition fields are preserved as-is. */
+export interface ToneDraft {
+  when: { match?: ToneMatch; alpha?: unknown; invert?: boolean };
+  targets?: ToneTarget[];
+  mode?: ToneMode;
+  amount: number | string;
+}
+
 export interface DesignsDraft {
   template?: { shape: 'triangle' };
   layout:
@@ -50,7 +91,7 @@ export interface DesignsDraft {
   rotate?: { basis: string; value?: unknown };
   image?: ImageDraft;
   placement?: unknown;
-  tone?: unknown;
+  tone?: ToneDraft;
 }
 
 export function asDraft(recipe: unknown): RecipeDraft {
@@ -121,6 +162,99 @@ export function setImage(layer: LayerDraft, uri: string, fit: ImageFit = 'cover'
 
 export function setImageFit(layer: LayerDraft, fit: ImageFit) {
   if (layer.designs.image) layer.designs.image.fit = fit;
+}
+
+/** True when the pinned engine is 2.3.0 or later in `RELEASED_ENGINE_VERSIONS`. */
+export function engineSupportsTone(engineVersion: string): boolean {
+  const versions: readonly string[] = RELEASED_ENGINE_VERSIONS;
+  const first = versions.indexOf(TONE_MIN_ENGINE_VERSION);
+  return first >= 0 && versions.indexOf(engineVersion) >= first;
+}
+
+export function toneMatchFor(
+  preset: TonePreset,
+  hue: { min: number | string; max: number | string } = { min: 200, max: 260 }
+): ToneChannelMatch {
+  if (preset === 'shadows') {
+    return { type: 'channel', channel: 'luminance', min: 0, max: 0.4 };
+  }
+  if (preset === 'highlights') {
+    return { type: 'channel', channel: 'luminance', min: 0.6, max: 1 };
+  }
+  return { type: 'channel', channel: 'oklch-h', min: hue.min, max: hue.max };
+}
+
+/** Default written when the Tone toggle turns on: shadows + fill + shift −0.2. */
+export function defaultTone(): ToneDraft {
+  return { when: { match: toneMatchFor('shadows') }, targets: ['fill'], mode: 'shift', amount: -0.2 };
+}
+
+export function setTone(layer: LayerDraft, enabled: boolean) {
+  if (enabled) layer.designs.tone = defaultTone();
+  else delete layer.designs.tone;
+}
+
+/** Which preset matches the current condition, or `custom` for imported conditions (e.g. color). */
+export function tonePresetOf(tone: ToneDraft): TonePreset | 'custom' {
+  const match = tone.when.match;
+  if (match?.type !== 'channel') return 'custom';
+  if (match.channel === 'oklch-h') return 'hue-range';
+  if (Number(match.min) === 0 && Number(match.max) === 0.4) return 'shadows';
+  if (Number(match.min) === 0.6 && Number(match.max) === 1) return 'highlights';
+  return 'custom';
+}
+
+/**
+ * Swap the condition preset while keeping targets, mode, amount, hue bounds, and
+ * any condition fields Lab does not edit (alpha, invert).
+ */
+export function setTonePreset(layer: LayerDraft, preset: TonePreset) {
+  const tone = layer.designs.tone;
+  if (!tone) return;
+  const current = tone.when.match;
+  const hue =
+    current?.type === 'channel' && current.channel === 'oklch-h'
+      ? { min: current.min, max: current.max }
+      : { min: 200, max: 260 };
+  tone.when = { ...tone.when, match: toneMatchFor(preset, hue) };
+}
+
+export function setToneHueRange(layer: LayerDraft, part: 'min' | 'max', value: number | string) {
+  const match = layer.designs.tone?.when.match;
+  if (match?.type !== 'channel' || match.channel !== 'oklch-h') return;
+  match[part] = value;
+}
+
+/** Keeps `targets` non-empty and unique; turning off the last target is a no-op. */
+export function setToneTarget(layer: LayerDraft, target: ToneTarget, enabled: boolean) {
+  const tone = layer.designs.tone;
+  if (!tone) return;
+  const current = tone.targets ?? ['fill'];
+  if (enabled) {
+    if (!current.includes(target)) tone.targets = [...current, target];
+    return;
+  }
+  if (current.length <= 1) return;
+  tone.targets = current.filter((item) => item !== target);
+}
+
+export function setToneMode(layer: LayerDraft, mode: ToneMode) {
+  if (layer.designs.tone) layer.designs.tone.mode = mode;
+}
+
+/** recipeV1 rejects amount 0, so a slider landing there snaps back toward its previous sign. */
+export function snapToneAmount(value: number, previous: number): number {
+  if (!Number.isFinite(value)) return previous;
+  const clamped = Math.min(1, Math.max(-1, value));
+  if (clamped !== 0) return clamped;
+  return previous < 0 ? -TONE_AMOUNT_STEP : TONE_AMOUNT_STEP;
+}
+
+export function setToneAmount(layer: LayerDraft, value: number) {
+  const tone = layer.designs.tone;
+  if (!tone) return;
+  const previous = Number(tone.amount);
+  tone.amount = snapToneAmount(value, Number.isFinite(previous) ? previous : -0.2);
 }
 
 /**
