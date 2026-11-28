@@ -8,6 +8,7 @@ import type { App } from './app.js';
 import { createApp } from './app.js';
 import { clientAssets } from './client-static.js';
 import { skipExpressPaths } from './express-owned.js';
+import { createArtworks } from './services/artwork-service.js';
 import { imageGenerationService } from './services/image-generation-service.js';
 import { createRollFeed } from './services/roll-feed-service.js';
 import { sketchService } from './services/sketch-service.js';
@@ -24,7 +25,12 @@ const serverBuildPath = path.join(projectRoot, 'build', 'server', 'index.js');
 let app: App;
 
 function getLoadContext() {
-  return { sketchService, imageGenerationService, rollFeed: createRollFeed(app.store) };
+  return {
+    sketchService,
+    imageGenerationService,
+    rollFeed: createRollFeed(app.store),
+    artworks: createArtworks(app.store)
+  };
 }
 
 async function listen() {

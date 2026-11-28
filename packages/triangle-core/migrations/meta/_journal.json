@@ -43,6 +43,13 @@
       "when": 1795318496290,
       "tag": "0005_roll-scene-json",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1795866578796,
+      "tag": "0006_studio-selling-tables",
+      "breakpoints": true
     }
   ]
 }
