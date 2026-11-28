@@ -14,21 +14,29 @@ export interface RecipeValidation {
 }
 
 /**
- * Footguns the schema cannot reject without breaking valid art. Today: placement samples the
- * image over the full canvas, so a `contain` fit whose aspect ratio differs from the canvas
- * leaves letterbox margins where no sample matches and triangles can land in the letterbox.
+ * Footguns the schema cannot reject without breaking valid art: contain letterboxing under
+ * placement, and a low default maxAttempts on retry.
  */
 export function recipeWarnings(recipe: Recipe): RecipeWarning[] {
   const warnings: RecipeWarning[] = [];
   for (const [index, layer] of recipe.layers.entries()) {
     const { image, placement } = layer.designs;
-    if (placement === undefined || image === undefined || image.fit !== 'contain') continue;
-    const { width, height } = decodePngDataUri(image.source.uri);
-    if (width * recipe.canvas.height === height * recipe.canvas.width) continue;
-    warnings.push({
-      path: ['layers', index, 'designs', 'image', 'fit'],
-      message: `layers[${index}].designs.image.fit: contain letterboxes a ${width}×${height} image on a ${recipe.canvas.width}×${recipe.canvas.height} canvas. Placement samples in the margin outside the image never match the condition, so triangles can land in the letterbox. Use fit "cover" or "fill", or an image with the canvas aspect ratio.`
-    });
+    if (placement === undefined) continue;
+    if (image !== undefined && image.fit === 'contain') {
+      const { width, height } = decodePngDataUri(image.source.uri);
+      if (width * recipe.canvas.height !== height * recipe.canvas.width) {
+        warnings.push({
+          path: ['layers', index, 'designs', 'image', 'fit'],
+          message: `layers[${index}].designs.image.fit: contain letterboxes a ${width}×${height} image on a ${recipe.canvas.width}×${recipe.canvas.height} canvas. Engines before 2.4.0 treat margin samples as no-sample (they never match), so triangles can land in the letterbox. Engine 2.4.0+ samples the margin as transparent (alpha 0), so an alpha condition can catch it; a color-only when still may not. Use fit "cover" or "fill", an image with the canvas aspect ratio, or when.alpha that includes 0.`
+        });
+      }
+    }
+    if (placement.action === 'retry' && placement.maxAttempts === undefined) {
+      warnings.push({
+        path: ['layers', index, 'designs', 'placement', 'maxAttempts'],
+        message: `layers[${index}].designs.placement.maxAttempts: omitted, so retry uses the default of 4. Subjects that cover about half the frame often drop triangles at 4; demos that filled the silhouette used 16 (the schema max). Set maxAttempts explicitly (8–16) when you need denser coverage.`
+      });
+    }
   }
   return warnings;
 }

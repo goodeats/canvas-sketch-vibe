@@ -172,6 +172,9 @@ function generateLayer(
   base: BaseLockContext | undefined
 ): SceneItem[] {
   const designs = layer.designs;
+  if (designs.placement?.sample !== undefined) {
+    throw new Error(`engine ${ENGINE_V2_3_0} does not support placement sample`);
+  }
   const frame = resolveLayerLayoutFrame(canvas, layer);
   const streams = {
     position: createStream(seed, layerIndex, 'position'),

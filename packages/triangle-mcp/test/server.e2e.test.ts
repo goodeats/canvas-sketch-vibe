@@ -350,7 +350,7 @@ describe('triangle MCP server over stdio', () => {
     expect(warnings).toHaveLength(1);
     expect(warnings[0]?.path).toEqual(['layers', 0, 'designs', 'image', 'fit']);
     expect(warnings[0]?.message).toContain('letterbox');
-    expect(warnings[0]?.message).toContain('margin outside the image');
+    expect(warnings[0]?.message).toContain('transparent');
 
     const seed = 'golden';
     const rolled = await call('roll', { recipe, seed, save: false, width: 320 });

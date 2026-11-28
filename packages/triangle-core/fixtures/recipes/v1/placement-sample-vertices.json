@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "name": "placement-sample-vertices",
+  "description": "Grid mosaic that skips white when any triangle vertex matches (engine 2.4.0 sample vertices).",
+  "canvas": {
+    "width": 320,
+    "height": 320,
+    "background": "#101014"
+  },
+  "layers": [
+    {
+      "designs": {
+        "layout": {
+          "style": "grid",
+          "rows": 8,
+          "columns": 8
+        },
+        "size": {
+          "min": 28,
+          "max": 28,
+          "format": "percent",
+          "basis": "canvas-width"
+        },
+        "palette": [
+          "#000000"
+        ],
+        "fill": {
+          "basis": "pixel"
+        },
+        "stroke": {
+          "basis": "none"
+        },
+        "rotate": {
+          "basis": "defined",
+          "value": 0
+        },
+        "image": {
+          "source": {
+            "type": "data-uri",
+            "uri": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAGUlEQVR4AQXBAQ0AAAzDIJbcv+UeRNJNwgM+/wYAjSzeDQAAAABJRU5ErkJggg=="
+          },
+          "fit": "fill"
+        },
+        "placement": {
+          "when": {
+            "match": {
+              "type": "color",
+              "color": "#ffffff",
+              "tolerance": 0
+            }
+          },
+          "action": "skip",
+          "sample": "vertices"
+        }
+      }
+    }
+  ]
+}
