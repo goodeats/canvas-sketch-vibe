@@ -1,9 +1,7 @@
 import type { SketchListItem } from '@shared/sketch';
-import { useMemo, useRef } from 'react';
-import type { ReactZoomPanPinchRef } from 'react-zoom-pan-pinch';
-import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch';
+import { useMemo } from 'react';
+import { PanZoomCanvas } from '@/components/canvas/pan-zoom-canvas';
 import { resolveBoardGridColumns } from '../utils/board-layout';
-import { PreviewZoomControls } from './preview-zoom-controls';
 import { SketchBoardTile } from './sketch-board-tile';
 
 const BOARD_TILE_WIDTH_PX = 160;
@@ -23,7 +21,6 @@ export function SketchBoardView({
   onSelectSketch,
   onOpenInFocus
 }: SketchBoardViewProps) {
-  const transformRef = useRef<ReactZoomPanPinchRef | null>(null);
   const gridColumns = useMemo(() => resolveBoardGridColumns(sketches.length), [sketches.length]);
 
   if (sketches.length === 0) {
@@ -35,47 +32,36 @@ export function SketchBoardView({
   }
 
   return (
-    <div
-      className="relative flex min-h-[420px] flex-1 overflow-hidden rounded-2xl border border-border/70 bg-muted/10"
-      data-board-view
+    <PanZoomCanvas
+      className="min-h-[420px] flex-1 rounded-2xl border border-border/70 bg-muted/10"
+      label="Sketch board"
+      controlsLabel="Board zoom controls"
+      minScale={0.1}
+      maxScale={2.5}
     >
-      <TransformWrapper
-        ref={transformRef}
-        minScale={0.25}
-        maxScale={2.5}
-        initialScale={0.9}
-        centerOnInit
-        wheel={{ step: 0.08 }}
-        doubleClick={{ mode: 'reset' }}
-        panning={{ velocityDisabled: true }}
+      <div
+        data-board-view
+        className="bg-[radial-gradient(circle_at_center,transparent_0%,transparent_55%,hsl(var(--muted)/0.35)_100%)]"
+        style={{ padding: BOARD_CANVAS_PADDING_PX }}
       >
-        <TransformComponent wrapperClass="!h-full !w-full" contentClass="!h-max !w-max">
-          <div
-            className="bg-[radial-gradient(circle_at_center,transparent_0%,transparent_55%,hsl(var(--muted)/0.35)_100%)]"
-            style={{ padding: BOARD_CANVAS_PADDING_PX }}
-          >
-            <div
-              className="grid"
-              style={{
-                gridTemplateColumns: `repeat(${gridColumns}, ${BOARD_TILE_WIDTH_PX}px)`,
-                gap: BOARD_GRID_GAP_PX
-              }}
-            >
-              {sketches.map((sketch) => (
-                <SketchBoardTile
-                  key={sketch.id}
-                  sketch={sketch}
-                  isSelected={sketch.id === selectedSketchId}
-                  onSelect={() => onSelectSketch(sketch.id)}
-                  onOpenInFocus={() => onOpenInFocus(sketch.id)}
-                />
-              ))}
-            </div>
-          </div>
-        </TransformComponent>
-      </TransformWrapper>
-
-      <PreviewZoomControls transformRef={transformRef} ariaLabel="Board zoom controls" />
-    </div>
+        <div
+          className="grid"
+          style={{
+            gridTemplateColumns: `repeat(${gridColumns}, ${BOARD_TILE_WIDTH_PX}px)`,
+            gap: BOARD_GRID_GAP_PX
+          }}
+        >
+          {sketches.map((sketch) => (
+            <SketchBoardTile
+              key={sketch.id}
+              sketch={sketch}
+              isSelected={sketch.id === selectedSketchId}
+              onSelect={() => onSelectSketch(sketch.id)}
+              onOpenInFocus={() => onOpenInFocus(sketch.id)}
+            />
+          ))}
+        </div>
+      </div>
+    </PanZoomCanvas>
   );
 }
