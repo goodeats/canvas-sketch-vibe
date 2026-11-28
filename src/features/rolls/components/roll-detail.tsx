@@ -2,7 +2,7 @@ import { type RollFeedItem, rollDownloadName } from '@shared/rolls/feed';
 import { PRINT_PRESETS, printExportSuffix, resolvePrintSize } from '@shared/rolls/print';
 import type { ShareListItem } from '@shared/rolls/shares';
 import type { RollThread } from '@shared/rolls/thread';
-import { ChevronDownIcon, Ellipsis, Star, X } from 'lucide-react';
+import { ChevronDownIcon, Ellipsis, Play, Star, X } from 'lucide-react';
 import { type CSSProperties, createContext, type ReactNode, useContext, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
@@ -375,6 +375,12 @@ export function RollDetailStage() {
             <DropdownMenuItem asChild className="min-h-11">
               <Link to={`/lab?rollId=${encodeURIComponent(roll.id)}`}>Open in Lab</Link>
             </DropdownMenuItem>
+            <DropdownMenuItem asChild className="min-h-11">
+              <Link to={`/lab?rollId=${encodeURIComponent(roll.id)}&flipbook=1`}>
+                <Play />
+                Play thread
+              </Link>
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
         <Popover open={detail.mobileWidthOpen} onOpenChange={detail.setMobileWidthOpen}>
@@ -433,6 +439,12 @@ export function RollDetailPanel({ share = null }: { share?: ShareListItem | null
         <DownloadSplit onExport={detail.onExport} inputId="export-width" />
         <Button asChild variant="outline" className="min-h-11">
           <Link to={`/lab?rollId=${encodeURIComponent(roll.id)}`}>Open in Lab</Link>
+        </Button>
+        <Button asChild variant="outline" className="min-h-11">
+          <Link to={`/lab?rollId=${encodeURIComponent(roll.id)}&flipbook=1`}>
+            <Play />
+            Play thread
+          </Link>
         </Button>
         {detail.errorCopy ? (
           <p className="text-destructive text-sm" role="alert">

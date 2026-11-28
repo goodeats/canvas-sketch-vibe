@@ -364,7 +364,7 @@ describe('roll feed service', () => {
       assert.equal(child.kind, 'json');
       if (child.kind !== 'json') return;
       assert.equal(child.status, 201);
-      const childRoll = (child.body as { roll: { parentRollId: string | null } }).roll;
+      const childRoll = (child.body as { roll: { id: string; parentRollId: string | null } }).roll;
       assert.equal(childRoll.parentRollId, roll.id);
       assert.equal(store.getRevision('feed-export').revision, revisionBefore + 1);
       assert.equal(store.getRollFeed(roll.id).engineVersion, ENGINE_VERSION);
@@ -423,6 +423,14 @@ describe('roll feed service', () => {
       assert.equal(opened.source?.seed, 'seed-a');
       assert.equal(opened.source?.parentRollId, roll.id);
       assert.equal(opened.source?.engineVersion, roll.engineVersion);
+      assert.deepEqual(
+        opened.threadFrames?.map((frame) => frame.id),
+        [roll.id, childRoll.id]
+      );
+      assert.equal(opened.threadFrames?.[0]?.seed, 'seed-a');
+      assert.equal(opened.threadFrames?.[1]?.seed, 'seed-c');
+      assert.equal(opened.threadFrames?.[0]?.canvasWidth, recipe.canvas.width);
+      assert.equal(opened.threadFrames?.[0]?.canvasHeight, recipe.canvas.height);
       assert.equal(
         opened.presets.some((preset) => preset.name === 'green-field'),
         true

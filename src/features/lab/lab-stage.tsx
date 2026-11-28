@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { PanZoomCanvas } from '@/components/canvas/pan-zoom-canvas';
 
 export function LabStage({
@@ -5,20 +6,26 @@ export function LabStage({
   svg,
   error,
   width,
-  height
+  height,
+  action
 }: {
   title: string;
   svg: string | null;
   error: string | null;
   width: number;
   height: number;
+  /** Optional thread-playback entry, placed beside the title. */
+  action?: ReactNode;
 }) {
   const previewWidth = Number.isFinite(width) && width > 0 ? width : 1;
   const previewHeight = Number.isFinite(height) && height > 0 ? height : 1;
 
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <h1 className="px-4 pt-4 font-semibold text-lg tracking-tight md:px-6">{title}</h1>
+      <div className="flex items-center justify-between gap-2 px-4 pt-4 md:px-6">
+        <h1 className="min-w-0 font-semibold text-lg tracking-tight">{title}</h1>
+        {action}
+      </div>
       <div className="flex min-h-0 min-w-0 flex-1 p-4 md:p-6">
         {svg ? (
           <PanZoomCanvas
