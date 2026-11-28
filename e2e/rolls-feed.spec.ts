@@ -228,13 +228,16 @@ test('a phone can open the navigation sheet and the grid does not overflow', asy
   await page.screenshot({ path: '/opt/cursor/artifacts/rolls-grid-phone.png', fullPage: true });
 });
 
-test('the phone bottom tabs mark Starred active on the starred route', async ({ page }) => {
+test('the phone bottom tabs show Rolls, Lab, Docs, and More', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/rolls/starred');
   const tabs = page.getByRole('navigation', { name: 'Primary' });
-  await expect(tabs.getByRole('link', { name: 'Starred' })).toHaveAttribute('href', '/rolls/starred');
-  await expect(tabs.getByRole('link', { name: 'Starred' })).toHaveAttribute('aria-current', 'page');
-  await expect(tabs.getByRole('link', { name: 'Rolls' })).not.toHaveAttribute('aria-current', 'page');
+  await expect(tabs.getByRole('link', { name: 'Rolls' })).toHaveAttribute('href', '/rolls');
+  await expect(tabs.getByRole('link', { name: 'Lab' })).toHaveAttribute('href', '/lab');
+  await expect(tabs.getByRole('link', { name: 'Docs' })).toHaveAttribute('href', '/docs');
+  await expect(tabs.getByRole('button', { name: 'More' })).toBeVisible();
+  await expect(tabs.getByRole('link', { name: 'Starred' })).toHaveCount(0);
+  await expect(tabs.getByRole('link', { name: 'Rolls' })).toHaveAttribute('aria-current', 'page');
 });
 
 test('the phone feed is a two-column gallery clearing the tab bar, and search is a bottom sheet', async ({

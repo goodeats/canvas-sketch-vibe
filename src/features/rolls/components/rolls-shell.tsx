@@ -1,5 +1,5 @@
-import { ROLLS_PATH, STARRED_ROLLS_PATH } from '@shared/rolls/feed';
-import { Images, PenTool, Star } from 'lucide-react';
+import { ROLLS_PATH } from '@shared/rolls/feed';
+import { BookOpen, Images, PenTool } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useRouteLoaderData } from 'react-router';
 import { AppPanels, type AppPanelsLayout, type AppPanelTab } from '@/components/layout/app-panels';
@@ -33,20 +33,14 @@ export function RollsShell({
   const leftOpen = defaultOpen ?? root?.sidebarOpen ?? true;
   const rightOpen = root?.panelRightOpen ?? defaultRightOpen;
   const onFeed = section === 'feed' || section === 'detail';
+  const onLearn = section === 'docs' || section === 'guides';
   const tabs: AppPanelTab[] = [
     {
       id: 'rolls',
       label: 'Rolls',
       href: ROLLS_PATH,
       icon: <Images aria-hidden="true" />,
-      current: onFeed && !starred
-    },
-    {
-      id: 'starred',
-      label: 'Starred',
-      href: STARRED_ROLLS_PATH,
-      icon: <Star aria-hidden="true" />,
-      current: onFeed && starred
+      current: onFeed
     },
     {
       id: 'lab',
@@ -54,6 +48,13 @@ export function RollsShell({
       href: '/lab',
       icon: <PenTool aria-hidden="true" />,
       current: section === 'lab'
+    },
+    {
+      id: 'docs',
+      label: 'Docs',
+      href: '/docs',
+      icon: <BookOpen aria-hidden="true" />,
+      current: onLearn
     }
   ];
 
@@ -73,8 +74,8 @@ export function RollsShell({
       left={
         <RollSidebarBody
           section={section}
-          recent={section !== 'lab' && !starred}
-          starred={section !== 'lab' && starred}
+          recent={onFeed && !starred}
+          starred={onFeed && starred}
           staging={staging}
         />
       }
