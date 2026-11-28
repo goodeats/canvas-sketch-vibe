@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "name": "tessellate-jitter",
+  "description": "Edge-sharing tessellation (14 columns) with seeded jitter 0.2: triangle N keeps its mesh cell index while its centre drifts (engine 2.6.0).",
+  "canvas": { "width": 840, "height": 840, "background": "#0b132b" },
+  "layers": [
+    {
+      "designs": {
+        "layout": { "style": "tessellate", "columns": 14, "jitter": 0.2 },
+        "size": { "min": 1, "max": 1 },
+        "palette": ["#5bc0be", "#3a506b", "#1c2541", "#ffffff"],
+        "fill": { "basis": "palette-loop" }
+      }
+    }
+  ]
+}

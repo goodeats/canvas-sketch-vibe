@@ -41,7 +41,7 @@ the engine in `packages/triangle-core/`.
 | **design** | One aspect of how a layer's triangles are drawn. A layer has eight: `template`, `layout`, `size`, `palette`, `fill`, `stroke`, `line`, `rotate`, plus optional `image`, optional `placement`, optional `tone`, and optional `fields`. | `layer.designs` |
 | **basis** | Which rule a design uses, e.g. fill `palette-random` vs `defined`. Names come from the original project. | `basis` field |
 | `template` | The shape. Only `triangle` (equilateral) today. | `designs.template.shape` |
-| `layout` | Where triangles go: `random` (a `count` scattered), `grid` (`rows` × `columns`), or `tessellate` (an edge-to-edge lattice of alternating up/down triangles, `columns` across; fixes side and rotation, so `size` is ignored and `rotate` must stay `defined` 0; engine 1.5.0+), inside the layer's **layout frame**. | `designs.layout.style` |
+| `layout` | Where triangles go: `random` (a `count` scattered), `grid` (`rows` × `columns`), or `tessellate` (an edge-sharing tessellation of alternating up/down triangles, `columns` across; fixes side and rotation, so `size` is ignored and `rotate` must stay `defined` 0; engine 1.5.0+), inside the layer's **layout frame**. Structured layouts give triangle N a stable cell index: it keeps that cell across frames and, at jitter 0, across seeds. Engine 2.6.0 adds optional `jitter` (0..1): 0 or omitted is exact cell placement, and a positive value blends the cell centre toward a seeded random point (drawn from `seed:layerN:position` only when jitter is above 0) without changing N, colours, size, or rotation. Older pins reject jitter. | `designs.layout.style` |
 | **layout frame** / `frame` | Optional per-layer rectangle the layout fills, in `percent` of the canvas (default) or `pixel`. Fields: `x`, `y`, `width`, `height`, `format`. Omitted `frame` fills the canvas at (0, 0). Negative and oversized frames are allowed; only the outer canvas clips. Size and line percent bases still use the canvas, not the frame. | `layers[].frame` |
 | `size` | Side length range `min`–`max`, in `percent` of `canvas-width`/`canvas-height`, or `pixel`. | `designs.size` |
 | `palette` | The list of colors that `palette-*` bases pick from. Repeat a color to weight it. | `designs.palette` |
@@ -73,7 +73,8 @@ the engine in `packages/triangle-core/`.
 | **save** | Store a recipe under its `name`. Saving changed JSON adds a revision; saving identical JSON does nothing. | `saveRecipe()`; `save` / `save_recipe` |
 | **revision** | One saved state of a recipe, numbered 1, 2, 3… History is a straight line: no branches. Never edited after saving. Each revision is pinned to an exact engine SemVer. | `recipe_revisions` |
 | **starred** | A roll you marked as a keeper. Your "grid" is the starred rolls. | `rolls.starred`; `star` / `star_roll` |
-| **export** | Write a stored recipe as JSON (`export`) or a roll as PNG at any width (`export-roll`, `get_roll_image`). Resize uses the roll's pinned engine. | CLI / MCP |
+| **export** | Write a stored recipe as JSON (`export`) or a roll as PNG/SVG (`export-roll`, `get_roll_image`, `/api/rolls/:id.png|.svg`). Resize uses the roll's pinned engine. | CLI / MCP |
+| **print export** | Export-only physical size on an existing roll: preset (`8x10`, `11x14`, `16x20`, `18x24`, `a4`, `a3`) × DPI → pixels, optional 0.125 in bleed and crop marks. The SVG root uses real units. Stored recipe, scene, and canvas are unchanged; art is fitted inside the trim. | `PRINT_PRESETS`, `resolvePrintSize`, `renderPrintSvg` |
 | **pinned engine** | Exact engine SemVer stored on a revision and on each roll. Not present in portable recipe JSON. Re-render dispatches to that retained implementation; a missing version errors. | `engine_version`; `generate(recipe, seed, engineVersion)` |
 | **thread** | The tree of rolls linked by `parentRollId`. A root has no parent. Re-roll adds a child with a new seed. Recipe history stays a straight line of revisions. | `rolls.parent_roll_id`; `GET /api/rolls/:rollId/thread` |
 | **child roll** | A roll whose parent is another roll. Same recipe unless a later edit appends a revision. Re-roll on the site, or MCP `roll` with `parentRollId` and save left on. | `parent_roll_id` |
@@ -87,7 +88,7 @@ Never say just "version".
 | Term | Tracks | Changes when |
 | ---- | ------ | ------------ |
 | `schemaVersion` | Recipe shape. Inside every recipe (currently `1`). | A recipe field is renamed, removed, or changes meaning. Old recipes are migrated on read, never rewritten. |
-| `engineVersion` | What a recipe + seed produces (semver, currently `2.5.0`). Pinned on every revision and roll. | Major: the same seed now draws something different. Existing pins never change. |
+| `engineVersion` | What a recipe + seed produces (semver, currently `2.6.0`). Pinned on every revision and roll. | Major: the same seed now draws something different. Existing pins never change. |
 | `sceneVersion` | Scene shape (currently `1`). | A scene field is renamed or changes unit. |
 | DB migration | SQLite tables. | A table, column, or index changes (Drizzle, `packages/triangle-core/migrations/`). |
 | tool contract | CLI / MCP inputs and outputs. | A command or tool's arguments or results change shape. |

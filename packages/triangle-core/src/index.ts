@@ -21,9 +21,11 @@ export { newSeed } from './random.js';
 export {
   assertFieldsForEngine,
   assertItemBudget,
+  assertLayoutForEngine,
   assertPngLimitsForEngine,
   engineAppliesItemBudget,
   engineSupportsFields,
+  engineSupportsStructuredLayouts,
   engineUsesDecodedPngLimit,
   engineVersionAtLeast,
   FIELDS_ENGINE_VERSION,
@@ -34,7 +36,8 @@ export {
   type Recipe,
   type RecipeDesigns,
   RecipeError,
-  type RecipeLayer
+  type RecipeLayer,
+  STRUCTURED_LAYOUT_ENGINE_VERSION
 } from './recipe/parse-recipe.js';
 export { type BaseSceneLookup, resolveRecipeBase } from './recipe/resolve-base.js';
 export { type FieldDesign, type FieldTarget, type RecipeV1Input, recipeV1 } from './recipe/schema-v1.js';
@@ -44,6 +47,25 @@ export {
   recipeWarnings,
   validateRecipe
 } from './recipe/validate-recipe.js';
+export {
+  findPrintPreset,
+  PRINT_BLEED_INCHES,
+  PRINT_CROP_MARK_INCHES,
+  PRINT_DPI_DEFAULT,
+  PRINT_DPI_MAX,
+  PRINT_DPI_MIN,
+  PRINT_MAX_DIMENSION,
+  PRINT_PRESET_IDS,
+  PRINT_PRESETS,
+  type PrintPreset,
+  type PrintPresetId,
+  type PrintPresetUnit,
+  type PrintSize,
+  PrintSizeError,
+  type PrintSizeOptions,
+  resolvePrintSize
+} from './render/print-size.js';
+export { type PrintSvgOptions, type PrintSvgUnit, renderPrintSvg } from './render/render-print.js';
 export { renderSvg } from './render/render-svg.js';
 export type { LockTrait, Scene, SceneBlend, SceneItem, SceneLayer } from './scene.js';
 export { parseSceneItemId, sceneItemId, sceneItemSlotKey } from './scene.js';
