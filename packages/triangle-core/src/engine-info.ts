@@ -19,7 +19,8 @@ export const RELEASED_ENGINE_VERSIONS = [
   '2.1.0',
   '2.2.0',
   '2.3.0',
-  '2.4.0'
+  '2.4.0',
+  '2.5.0'
 ] as const;
 
 export type ReleasedEngineVersion = (typeof RELEASED_ENGINE_VERSIONS)[number];
