@@ -23,6 +23,9 @@ export default [
     route('docs/mcp', `${pages}/docs.mcp.tsx`),
     route('docs/sketch-editor', `${pages}/docs.sketch-editor.tsx`),
     route('guides', `${pages}/guides.tsx`),
+    route('guides/first-image', `${pages}/guides.first-image.tsx`),
+    route('guides/connect-mcp', `${pages}/guides.connect-mcp.tsx`),
+    route('guides/export-and-print', `${pages}/guides.export-and-print.tsx`),
     route('dashboard', `${pages}/dashboard.tsx`),
     ...prefix('rolls', [
       layout(`${pages}/rolls.tsx`, [

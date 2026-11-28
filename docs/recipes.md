@@ -2,7 +2,7 @@
 
 A **recipe** is JSON that describes a triangle piece: the canvas plus one to eight layers of design rules with ranges. Every **roll** re-randomizes positions, sizes, colors, and rotations inside those ranges. A roll's **seed** reproduces it exactly with the same pinned engine. Keep the rolls you like by saving and starring them.
 
-New here? Follow the walkthrough first: [Your first MVP image](guides/first-mvp-image/README.md). Plan and reasoning: [`plans/headless-recipe-engine.md`](plans/headless-recipe-engine.md).
+New here? Follow the walkthrough first: [Make your first image in Lab](guides/first-image/README.md). Plan and reasoning: [`plans/headless-recipe-engine.md`](plans/headless-recipe-engine.md).
 
 ## Setup (once)
 
