@@ -50,7 +50,15 @@ function sizes(scene: Scene): number[] {
   return scene.items.map((item) => item.size);
 }
 
-describe('engine 2.5.0 fields → size', () => {
+function rotations(scene: Scene): number[] {
+  return scene.items.map((item) => item.rotation);
+}
+
+function round(value: number): number {
+  return Math.round(value * 1e6) / 1e6;
+}
+
+describe('engine 2.5.0 fields → size and rotation', () => {
   it('is a released pin and the current engine', () => {
     expect(ENGINE_VERSION).toBe('2.5.0');
     expect(isReleasedEngine('2.5.0')).toBe(true);
@@ -152,12 +160,106 @@ describe('engine 2.5.0 fields → size', () => {
     expect(sizes(scene)).toEqual(sizes(baseScene));
   });
 
-  it('accepts rotation, colour, and density targets but ignores them in this slice', () => {
+  it('drives rotation from a linear field as absolute degrees', () => {
+    const recipe = parse(
+      gridRecipe({
+        fields: [{ type: 'linear', target: 'rotation', range: { min: 0, max: 180 }, angle: 180 }]
+      })
+    );
+    const scene = generate(recipe, goldenSeed);
+    expect(scene.engineVersion).toBe('2.5.0');
+    // Field output is the angle in degrees clockwise from up: top row 0,
+    // middle row 90, bottom row 180. The rotate draw is replaced, not offset.
+    expect(rotations(scene).map(round)).toEqual([0, 0, 0, 90, 90, 90, 180, 180, 180]);
+    expect(generate(recipe, goldenSeed)).toEqual(scene);
+  });
+
+  it('lets every field type drive rotation, deterministically and inside the field range', () => {
+    const fields = [
+      { type: 'noise', target: 'rotation', range: { min: -180, max: 180 }, scale: 2, octaves: 3 },
+      { type: 'radial', target: 'rotation', range: { min: -180, max: 180 } },
+      { type: 'linear', target: 'rotation', range: { min: -180, max: 180 }, angle: 90 },
+      { type: 'wave', target: 'rotation', range: { min: -180, max: 180 }, angle: 0 }
+    ];
+    for (const field of fields) {
+      const recipe = parse(gridRecipe({ fields: [field] }));
+      const first = generate(recipe, goldenSeed);
+      const second = generate(recipe, goldenSeed);
+      expect(rotations(first)).toEqual(rotations(second));
+      expect(new Set(rotations(first)).size).toBeGreaterThan(1);
+      expect(rotations(first).every((rotation) => rotation >= -180 && rotation <= 180)).toBe(true);
+    }
+  });
+
+  it('takes one salt per field from seed:layerN:field for noise rotation sampling', () => {
+    const field = { type: 'noise', target: 'rotation', range: { min: 0, max: 360 }, scale: 2, octaves: 2 };
+    const recipe = parse(gridRecipe({ fields: [field] }));
+    const scene = generate(recipe, goldenSeed);
+    const salt = createStream(goldenSeed, 0, 'field').float();
+    const expected = evaluateFieldV2_5_0(
+      parse(gridRecipe({ fields: [field] })).layers[0]!.designs.fields![0]!,
+      0,
+      0,
+      `${goldenSeed}:0:${salt}`
+    );
+    expect(scene.items[0]!.rotation).toBeCloseTo(expected, 12);
+  });
+
+  it('leaves positions, sizes, and fills on their own streams when rotation is field-driven', () => {
+    const plain = parse(gridRecipe());
+    const fielded = parse(
+      gridRecipe({
+        fields: [{ type: 'linear', target: 'rotation', range: { min: 0, max: 180 }, angle: 180 }]
+      })
+    );
+    const composition = (scene: Scene) => scene.items.map(({ x, y, size, fill }) => ({ x, y, size, fill }));
+    expect(composition(generate(fielded, goldenSeed))).toEqual(composition(generate(plain, goldenSeed)));
+    expect(rotations(generate(fielded, goldenSeed))).not.toEqual(rotations(generate(plain, goldenSeed)));
+  });
+
+  it('lets a locked rotation trait override a rotation field', () => {
+    const unfielded = parse(gridRecipe());
+    const baseScene = generate(unfielded, 'base-seed');
+    const locked = parse({
+      ...gridRecipe({
+        fields: [{ type: 'linear', target: 'rotation', range: { min: 1, max: 2 }, angle: 180 }]
+      }),
+      base: { scene: baseScene, lock: ['rotation'] }
+    });
+    const scene = generate(locked, 'new-seed');
+    expect(rotations(scene)).toEqual(rotations(baseScene));
+  });
+
+  it('applies size and rotation fields together on independent targets', () => {
+    const recipe = parse(
+      gridRecipe({
+        size: { min: 10, max: 30 },
+        fields: [
+          { type: 'linear', target: 'size', range: { min: 10, max: 30 }, angle: 180 },
+          { type: 'linear', target: 'rotation', range: { min: 0, max: 180 }, angle: 180 }
+        ]
+      })
+    );
+    const scene = generate(recipe, goldenSeed);
+    expect(sizes(scene).map(round)).toEqual([10, 10, 10, 20, 20, 20, 30, 30, 30]);
+    expect(rotations(scene).map(round)).toEqual([0, 0, 0, 90, 90, 90, 180, 180, 180]);
+  });
+
+  it('keeps recipes with only size fields byte-identical when rotation is not targeted', () => {
+    const sizeOnly = parse(
+      gridRecipe({
+        fields: [{ type: 'linear', target: 'size', range: { min: 10, max: 30 }, angle: 180 }]
+      })
+    );
+    const plain = parse(gridRecipe());
+    expect(rotations(generate(sizeOnly, goldenSeed))).toEqual(rotations(generate(plain, goldenSeed)));
+  });
+
+  it('accepts colour and density targets but ignores them in this engine', () => {
     const plain = parse(gridRecipe());
     const ignored = parse(
       gridRecipe({
         fields: [
-          { type: 'linear', target: 'rotation', range: { min: 0, max: 180 }, angle: 0 },
           { type: 'radial', target: 'colour', range: { min: 0, max: 1 } },
           { type: 'wave', target: 'density', range: { min: 0, max: 1 }, angle: 90 }
         ]
@@ -175,6 +277,20 @@ describe('engine 2.5.0 fields → size', () => {
         layout: { style: 'tessellate', columns: 4 },
         size: { min: 10, max: 30 },
         fields: [{ type: 'linear', target: 'size', range: { min: 10, max: 30 }, angle: 180 }]
+      })
+    );
+    expect(generate(fielded, goldenSeed)).toEqual(generate(plain, goldenSeed));
+  });
+
+  it('ignores rotation fields under tessellate, which already fixes rotation', () => {
+    const plain = parse(
+      gridRecipe({ layout: { style: 'tessellate', columns: 4 }, size: { min: 10, max: 30 } })
+    );
+    const fielded = parse(
+      gridRecipe({
+        layout: { style: 'tessellate', columns: 4 },
+        size: { min: 10, max: 30 },
+        fields: [{ type: 'linear', target: 'rotation', range: { min: 0, max: 180 }, angle: 180 }]
       })
     );
     expect(generate(fielded, goldenSeed)).toEqual(generate(plain, goldenSeed));
