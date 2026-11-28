@@ -14,7 +14,7 @@ interface WorkspaceModeOption {
 }
 
 export const WORKSPACE_MODE_OPTIONS: WorkspaceModeOption[] = [
-  { id: 'sketches', label: 'Sketches', path: '/', icon: FileImageIcon },
+  { id: 'sketches', label: 'Sketches', path: '/new', icon: FileImageIcon },
   { id: 'prompts', label: 'Prompts', path: '/prompts', icon: SparklesIcon },
   { id: 'templates', label: 'Templates', path: '/templates', icon: ShapesIcon }
 ];
