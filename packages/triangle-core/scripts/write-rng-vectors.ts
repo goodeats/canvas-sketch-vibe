@@ -31,7 +31,7 @@ const sourceCommits: Record<string, string> = {
   '2.0.0': '17c6b1229e24b1451afcdffdaf6c1497c0b9a50f',
   '2.1.0': 'a6f0ae50468498b7922ea953a8852dd2aac39b4c',
   '2.2.0': '35c6120e11a389b2f05918af9dbecde4755b0992',
-  '2.3.0': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+  '2.3.0': '57ea8afeca58b32ee57335b9a74d0ab7a463a991'
 };
 
 function vectors(
