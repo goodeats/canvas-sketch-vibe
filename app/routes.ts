@@ -8,6 +8,9 @@ export default [
   layout(`${pages}/_app.tsx`, { id: 'app' }, [
     index(`${pages}/_index.tsx`),
     route('lab', `${pages}/lab.tsx`),
+    route('docs', `${pages}/docs.tsx`),
+    route('guides', `${pages}/guides.tsx`),
+    route('dashboard', `${pages}/dashboard.tsx`),
     ...prefix('rolls', [
       layout(`${pages}/rolls.tsx`, [
         index(`${pages}/rolls._index.tsx`),

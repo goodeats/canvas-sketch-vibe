@@ -19,7 +19,7 @@ test.describe('responsive shell', () => {
 
     for (const width of [360, 390]) {
       await page.setViewportSize({ width, height: 800 });
-      for (const url of ['/rolls', `/rolls/${rollId}`, '/lab']) {
+      for (const url of ['/rolls', `/rolls/${rollId}`, '/lab', '/docs', '/guides', '/dashboard']) {
         await page.goto(url);
         await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
         await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
