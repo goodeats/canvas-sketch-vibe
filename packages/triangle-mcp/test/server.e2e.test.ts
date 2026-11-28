@@ -16,7 +16,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import Database from 'better-sqlite3';
 import { PNG } from 'pngjs';
 import { afterEach, describe, expect, it } from 'vitest';
-import { MCP_ROLL_PREVIEW_WIDTH_BUDGET } from '../src/create-server.js';
+import { LOCAL_PUBLIC_BASE_URL, MCP_ROLL_PREVIEW_WIDTH_BUDGET } from '../src/create-server.js';
 
 const packageRoot = join(import.meta.dirname, '..');
 const tsx = join(packageRoot, '..', '..', 'node_modules', '.bin', 'tsx');
@@ -28,7 +28,7 @@ const goldenScene = JSON.parse(
   )
 ) as Scene;
 
-type Content = { type: string; text?: string; data?: string; mimeType?: string };
+type Content = { type: string; text?: string; data?: string; mimeType?: string; uri?: string; name?: string };
 type ToolResult = { content: Content[]; structuredContent?: unknown; isError?: boolean };
 type RecipeJson = { layers: { designs: Record<string, unknown> }[] };
 type Preset = { name: string; recipe: RecipeJson };
@@ -47,11 +47,14 @@ async function connect(
     { name: 'triangle-e2e', version: '1.0.0' },
     era === 'modern' ? { versionNegotiation: { mode: { pin: '2026-07-28' } } } : {}
   );
+  const env = { ...process.env, ART_DB_PATH: dbPath } as Record<string, string>;
+  // The link assertions expect the local default; a developer shell may set APP_ORIGIN.
+  delete env.APP_ORIGIN;
   await client.connect(
     new StdioClientTransport({
       command: tsx,
       args: [server],
-      env: { ...process.env, ART_DB_PATH: dbPath } as Record<string, string>
+      env
     })
   );
   clients.push(client);
@@ -162,7 +165,51 @@ describe('triangle MCP server over stdio', () => {
     const { rolls } = structured<{ rolls: Roll[] }>(result);
     expect(new Set(rolls.map((roll) => roll.seed)).size).toBe(2);
     expect(rolls[0]).not.toHaveProperty('rollId');
+    expect(result.content.some((block) => block.type === 'resource_link')).toBe(false);
     expect(structured<{ recipes: unknown[] }>(await call('list_recipes')).recipes).toEqual([]);
+  });
+
+  it('returns HTTPS resource links and serves them through resources/read, plus the make-art prompt', async () => {
+    const { client, call } = await connect('modern');
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const preset = presets.find((p) => p.name === 'green-field');
+    const rolled = await call('roll', { recipe: preset?.recipe, count: 1, width: 128 });
+    const [roll] = structured<{ rolls: Roll[] }>(rolled).rolls;
+    expect(roll?.rollId).toEqual(expect.any(String));
+
+    const links = rolled.content.filter((block) => block.type === 'resource_link') as Content[];
+    const pngLink = links.find((block) => block.mimeType === 'image/png');
+    const svgLink = links.find((block) => block.mimeType === 'image/svg+xml');
+    expect(pngLink?.uri).toBe(`${LOCAL_PUBLIC_BASE_URL}/api/rolls/${roll?.rollId}.png`);
+    expect(svgLink?.uri).toBe(`${LOCAL_PUBLIC_BASE_URL}/api/rolls/${roll?.rollId}.svg`);
+
+    const listed = await client.listResources();
+    expect(listed.resources.map((resource) => resource.uri)).toEqual(
+      expect.arrayContaining([pngLink?.uri, svgLink?.uri])
+    );
+    const templates = await client.listResourceTemplates();
+    expect(templates.resourceTemplates.map((template) => template.uriTemplate)).toContain(
+      `${LOCAL_PUBLIC_BASE_URL}/api/rolls/{rollId}.{format}`
+    );
+
+    const png = await client.readResource({ uri: pngLink?.uri ?? '' });
+    const pngBlob = png.contents[0] as { mimeType?: string; blob?: string };
+    expect(pngBlob.mimeType).toBe('image/png');
+    expect(Buffer.from(pngBlob.blob ?? '', 'base64').readUInt32BE(16)).toBeGreaterThan(0);
+    const svg = await client.readResource({ uri: svgLink?.uri ?? '' });
+    expect((svg.contents[0] as { text?: string }).text).toContain('<svg');
+
+    const shown = await call('get_roll_image', { rollId: roll?.rollId });
+    expect(shown.content.filter((block) => block.type === 'resource_link').map((block) => block.uri)).toEqual(
+      [pngLink?.uri, svgLink?.uri]
+    );
+
+    const { prompts } = await client.listPrompts();
+    expect(prompts.map((prompt) => prompt.name)).toContain('make-art');
+    const prompt = await client.getPrompt({ name: 'make-art', arguments: { idea: 'navy with two pinks' } });
+    const promptText = (prompt.messages[0]?.content as { text?: string } | undefined)?.text ?? '';
+    expect(promptText).toContain('navy with two pinks');
+    expect(promptText).toContain('green-field');
   });
 
   it('saves a roll by default and skips the store when save is false', async () => {

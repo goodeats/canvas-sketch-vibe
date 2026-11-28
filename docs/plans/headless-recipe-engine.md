@@ -169,7 +169,7 @@ CREATE TABLE assets (id TEXT PRIMARY KEY, name TEXT, mime TEXT, bytes BLOB);
 - [x] Fixture folder `fixtures/recipes/v1/` + "all fixtures validate and render" test (golden SVGs in `test/__goldens__/`)
 - [x] CLI `roll <recipe> [--seed] [--count] [--format] [--width] [--scene]` and `validate` (`npm run triangle -- …`)
 - [x] SQLite store (tables in D4) + CLI: `save`, `roll --save` / `roll <stored name>`, `recipes`, `rolls`, `star`/`unstar`, `export`, `export-roll` (`assets` table deferred until images arrive)
-- [x] MCP server `packages/triangle-mcp/` (protocol `2026-07-28`, SDK v2 `serveStdio` + hosted `POST /mcp` Streamable HTTP): `list_presets`, `validate_recipe`, `roll` (returns PNGs; `render` folded in), `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`, `upgrade_recipe`, `upgrade_roll`; project `.cursor/mcp.json`. `variations` deferred
+- [x] MCP server `packages/triangle-mcp/` (protocol `2026-07-28`, SDK v2 `serveStdio` + hosted `POST /mcp` Streamable HTTP): `list_presets`, `validate_recipe`, `roll` (returns PNGs; `render` folded in), `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`, `upgrade_recipe`, `upgrade_roll`; roll PNG/SVG resources and `resource_link` blocks; `make-art` prompt; project `.cursor/mcp.json`. `variations` deferred
 - [ ] Minimal `/lab` route showing latest rolls in a grid
 - [x] Acceptance: recreate the top-left piece of `ig-grid-random-fields.jpg` + convincing new variations on refresh (`fixtures/recipes/v1/green-field.json`; owner to confirm the look)
 

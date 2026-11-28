@@ -28,6 +28,8 @@ Recipe JSON is portable (`schemaVersion`, canvas, layers) and does **not** inclu
 
 Other MCP clients: run `npm run mcp` (stdio). It speaks MCP protocol `2026-07-28` and still serves clients on the older `initialize` handshake. Set `ART_DB_PATH` to choose the database file.
 
+The MCP server also advertises the `make-art` prompt (`idea`, `preset`) for the guided loop, and roll images as resources at the app's own HTTPS paths, `/api/rolls/<rollId>.png` and `.svg`. A saved `roll` or `get_roll_image` result includes `resource_link` blocks for both; pass either URI to `resources/read` for the bytes. See [MCP server](web/mcp.md).
+
 ## Remote MCP (hosted)
 
 The Fly app exposes the same triangle server over Streamable HTTP (protocol `2026-07-28`, POST-only, stateless) at `/mcp`. It shares `/data/art.sqlite` with the hosted CLI. The browser GitHub session does not apply; send a Bearer token instead.
