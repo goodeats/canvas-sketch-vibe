@@ -25,15 +25,18 @@ import { pixelConditionMatches, srgb8ToOklab } from './pixel-condition-v2-4-0.js
 import { createStream, type RandomStream } from './rng-v2-5-0.js';
 
 /**
- * Frozen engine 2.5.0. Same as 2.4.0 plus `designs.fields` (PAT-89, PAT-170):
- * a field with `target: "size"` samples its value at the triangle centre in
- * normalized canvas space and clamps it to the recipe's `designs.size` min/max
- * before the existing format/basis conversion. `rotation`, `colour`, and
- * `density` targets are accepted but ignored in this engine until their own
- * tickets wire them.
+ * Frozen engine 2.5.0. Same as 2.4.0 plus `designs.fields` (PAT-89, PAT-170,
+ * PAT-171): a field with `target: "size"` samples its value at the triangle
+ * centre in normalized canvas space and clamps it to the recipe's `designs.size`
+ * min/max before the existing format/basis conversion. A field with
+ * `target: "rotation"` samples at the same point and sets the angle in degrees
+ * clockwise from up, matching `designs.rotate`; it replaces the rotate draw.
+ * `colour` and `density` targets are accepted but ignored in this engine until
+ * their own tickets wire them.
  *
- * A locked `size` trait from `recipe.base` wins over a size field. Tessellate
- * fixes every side, so it ignores size fields the same way it ignores `size`.
+ * A locked `size` or `rotation` trait from `recipe.base` wins over its field.
+ * Tessellate fixes every side and rotation, so it ignores size and rotation
+ * fields the same way it ignores `size` and `rotate`.
  *
  * Field sampling is pure (the frozen evaluator in `field-v2-5-0.ts`). Each field
  * draws one salt from its own `seed:layerN:field` stream at layer start; noise
@@ -227,14 +230,15 @@ function resolveFieldSeeds(designs: RecipeDesigns, layerIndex: number, seed: str
   return designs.fields.map((_field, index) => `${seed}:${index}:${random.float()}`);
 }
 
-/** The single size-target field and its evaluator seed, if the layer has one. */
-function sizeField(
+/** The single field for one target and its evaluator seed, if the layer has one. */
+function targetField(
   designs: RecipeDesigns,
-  fieldSeeds: string[] | undefined
+  fieldSeeds: string[] | undefined,
+  target: FieldDesign['target']
 ): { field: FieldDesign; seed: string } | undefined {
   const fields = designs.fields;
   if (fields === undefined || fieldSeeds === undefined) return undefined;
-  const index = fields.findIndex((field) => field.target === 'size');
+  const index = fields.findIndex((field) => field.target === target);
   if (index < 0) return undefined;
   const field = fields[index];
   const seed = fieldSeeds[index];
@@ -263,6 +267,22 @@ function resolveFieldSize(
   const sampled = evaluateFieldV2_5_0(field, x / canvas.width, y / canvas.height, seed);
   const clamped = Math.min(size.max, Math.max(size.min, sampled));
   return sizeToCanvasPixels(clamped, size, canvas);
+}
+
+/**
+ * A rotation field's output is already degrees clockwise from up, the same units
+ * as `designs.rotate`, so it sets the angle absolutely. It replaces the rotate
+ * draw (no draw from `seed:layerN:rotate`); the field output is used as-is, so a
+ * range like -180..180 points as written. A locked rotation wins.
+ */
+function resolveFieldRotation(
+  field: FieldDesign,
+  seed: string,
+  canvas: Canvas,
+  x: number,
+  y: number
+): number {
+  return evaluateFieldV2_5_0(field, x / canvas.width, y / canvas.height, seed);
 }
 
 function generateLayer(
@@ -327,7 +347,8 @@ function generateLayer(
 
   // Created only for layers with fields; each field takes one `field`-stream salt.
   const fieldSeeds = resolveFieldSeeds(designs, layerIndex, seed);
-  const sizeTarget = sizeField(designs, fieldSeeds);
+  const sizeTarget = targetField(designs, fieldSeeds, 'size');
+  const rotationTarget = targetField(designs, fieldSeeds, 'rotation');
 
   const items: SceneItem[] = [];
   const placement = designs.placement;
@@ -386,8 +407,14 @@ function generateLayer(
       size = Math.max(0, rawSize - (lineWidth / 2 + 2 * lineWidth * miterOverhangPerLineWidth));
     }
 
+    // A locked rotation wins over a field. A rotation field sets the angle in
+    // degrees and replaces the random rotate draw (`seed:layerN:rotate` is untouched).
     const rotation =
-      lockRotation && pinned ? pinned.item.rotation : resolveRotation(designs.rotate, index, streams.rotate);
+      lockRotation && pinned
+        ? pinned.item.rotation
+        : rotationTarget !== undefined
+          ? resolveFieldRotation(rotationTarget.field, rotationTarget.seed, canvas, x, y)
+          : resolveRotation(designs.rotate, index, streams.rotate);
 
     let fill: string | null;
     if (lockFill && pinned) {
