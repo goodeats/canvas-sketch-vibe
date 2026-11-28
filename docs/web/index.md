@@ -15,6 +15,15 @@ New here? Read [Getting started](/docs/getting-started), then make something.
 - [Rolls](/rolls) — every saved roll, newest first. Star a keeper or download
   the PNG or SVG.
 
+## Guides
+
+- [Make your first image in Lab](/guides/first-image) — pick a preset, change
+  the palette and scale, roll, star, and export.
+- [Connect the MCP server](/guides/connect-mcp) — enable the triangle server in
+  Cursor, using the hosted endpoint or a local clone.
+- [Export and print](/guides/export-and-print) — 1080 px for the web and a
+  print-size PNG from the same saved roll.
+
 ## Reference
 
 - [Recipe reference](/docs/recipes) — every schema v1 field, its options, and

@@ -6,7 +6,7 @@ Sketches are stored as real JSON files in `sketches/`, and the UI lets you creat
 
 ## Make art (headless recipe engine)
 
-The newer, headless path: JSON recipe in, layered triangles out as PNG/SVG, stored in a portable SQLite file, driven from Cursor chat (MCP) or the CLI. Start with the walkthrough [Your first MVP image](docs/guides/first-mvp-image/README.md), then [`docs/recipes.md`](docs/recipes.md) for reference. Back after a break, or unsure what a word means? [`docs/glossary.md`](docs/glossary.md) explains the whole system in a minute.
+The newer, headless path: JSON recipe in, layered triangles out as PNG/SVG, stored in a portable SQLite file, driven from Cursor chat (MCP) or the CLI. Start with the walkthrough [Make your first image in Lab](docs/guides/first-image/README.md), then [`docs/recipes.md`](docs/recipes.md) for reference. Back after a break, or unsure what a word means? [`docs/glossary.md`](docs/glossary.md) explains the whole system in a minute.
 
 ```sh
 nvm use && npm install

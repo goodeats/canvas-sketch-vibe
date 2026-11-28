@@ -3,7 +3,7 @@
 // Images are `images/<recipe name>-<seed>.png`, produced by the real CLI so guides show exactly what users get.
 
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = process.cwd();
@@ -24,6 +24,13 @@ if (guides.length === 0) {
 
 for (const guide of guides) {
   const manifestPath = join(guide, 'guide.json');
+  if (!existsSync(manifestPath)) {
+    if (requested) {
+      console.error(`render-guide: ${guide} is a narrative guide with no guide.json`);
+      process.exit(1);
+    }
+    continue;
+  }
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
   for (const { recipe, seed, width } of manifest.images) {
     const line = execFileSync(

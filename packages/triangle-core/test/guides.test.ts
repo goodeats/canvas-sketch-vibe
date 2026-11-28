@@ -4,13 +4,17 @@ import { describe, expect, it } from 'vitest';
 import { ENGINE_VERSION, parseRecipe } from '../src/index.js';
 
 // Guides in docs/guides/ show real engine output. Keep them honest: every recipe parses, every image was
-// rendered by this engine version, and the article references exactly what the manifest renders.
+// rendered by this engine version, and the article references exactly what the manifest renders. Guides
+// without a guide.json are narrative and only need their README.
 const guidesDir = join(import.meta.dirname, '..', '..', '..', 'docs', 'guides');
 const guides = existsSync(guidesDir)
   ? readdirSync(guidesDir, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name)
   : [];
+const hasManifest = (guide: string) => existsSync(join(guidesDir, guide, 'guide.json'));
+const imageGuides = guides.filter(hasManifest);
+const narrativeGuides = guides.filter((guide) => !hasManifest(guide));
 
 interface Manifest {
   engineVersion: string;
@@ -18,7 +22,7 @@ interface Manifest {
   images: { recipe: string; seed: string; width?: number }[];
 }
 
-describe.each(guides)('guide %s', (guide) => {
+describe.each(imageGuides)('guide %s', (guide) => {
   const dir = join(guidesDir, guide);
   const manifest = JSON.parse(readFileSync(join(dir, 'guide.json'), 'utf8')) as Manifest;
   const article = readFileSync(join(dir, 'README.md'), 'utf8');
@@ -54,5 +58,13 @@ describe.each(guides)('guide %s', (guide) => {
         true
       );
     }
+  });
+});
+
+describe.each(narrativeGuides)('narrative guide %s', (guide) => {
+  it('has a README and no stray image manifest', () => {
+    const dir = join(guidesDir, guide);
+    expect(existsSync(join(dir, 'README.md')), `${guide}/README.md missing`).toBe(true);
+    expect(existsSync(join(dir, 'guide.json')), `${guide}/guide.json needs a full image guide`).toBe(false);
   });
 });

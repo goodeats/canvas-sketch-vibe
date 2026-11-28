@@ -24,7 +24,7 @@ You drive it from **Cursor chat** (the `triangle` MCP server) or the **terminal*
 | Where | `packages/triangle-core/`, `packages/triangle-mcp/` | `src/`, `shared/`, `server/`, `sketches/` |
 | Main noun | **recipe** | **sketch** |
 | Stored in | `data/art.sqlite` | `sketches/*.json` |
-| Use it | `docs/guides/first-mvp-image/` | `npm run dev`, `docs/user-guide.md` |
+| Use it | `docs/guides/first-image/` | `npm run dev`, `docs/user-guide.md` |
 
 The engine was built alongside the editor as a spike. The editor still works but isn't where new work goes. The two share design ideas (layout, fill, rotate, …), not code.
 
@@ -54,6 +54,7 @@ The engine was built alongside the editor as a spike. The editor still works but
 | **roll** | One run of a recipe with one seed, and its image. Saved rolls keep the seed, pinned engine version, full-size PNG, and (from engine 2.2.0) the resolved scene JSON. Older rows may have a null scene. The MCP `roll` tool stores each roll unless `save` is false. An inline recipe with no name is stored as `untitled-` plus a short hash of the parsed recipe. Optional `parentRollId` stores the roll as a child of another roll. The hosted feed lists every stored roll, roots and children. | `roll` command/tool; `rolls` table; `/rolls` |
 | **sequence** | PNG frames, or a video/GIF via ffmpeg, drawn through one recipe layer at one seed and one exact engine pin. CLI writes ordered PNG frames and `sequence.json` on disk. Optional `--chain-base first\|previous` with `--lock` pins traits from frame 0 or the previous frame (engine 2.2.0). The hosted MCP `sequence` tool takes inline base64/data-URI/https frames (caps apply), returns ephemeral PNGs or one GIF, and does not store rolls; it accepts the same `chainBase` / `lock` pair. | `sequence` command/tool |
 | **encode** | Turn a `sequence` directory into `sequence.gif` and/or `sequence.mp4`. GIF is pure JS; MP4 needs ffmpeg. Does not re-render or use the database. | `encode` |
+| **sweep** | Hold one seed and vary one recipe JSON path across a comma-separated list of values. Writes one PNG per value plus a labeled contact-sheet PNG on disk. Ephemeral: no rolls are saved. 1D only; accepts a recipe file or a stored recipe (whose pin is used). | `sweep` command; `sweep()` in `src/sweep/` |
 | **scene** | The engine's output: canvas plus a list of **items**, one per triangle, with exact `x`, `y`, `size`, `rotation`, `fill`, `stroke`, `lineWidth`. Engine 2.2.0 also stamps a stable `id` (`${seed}:L${layer}:I${index}`). Multi-layer or non-default `opacity`/`blend` also stamps `layers: [{ index, name?, opacity, blend }]`. | `Scene`, `SceneItem` in `src/scene.ts` |
 | **base** | Optional recipe field that starts generate from a previous resolved scene and pins chosen **lock** traits per matched item (engine 2.2.0). Shape: `{ scene, lock, ids? }`. Hosted MCP `roll` / `sequence` and `POST /api/rolls` also accept `{ rollId, lock, ids? }`; the boundary loads that stored roll's `scene_json` and passes an inline `scene` to generate (exactly one of `scene` or `rollId`). Match is by item `id` / layer+index slot, never array position alone. Unlocked traits (including pixel sampling) generate as usual. Engines before 2.2.0 reject `base`; rolls saved before 2.2.0 have no stored scene to load. | `recipe.base` in `schema-v1.ts`; CLI `--base` / `--lock`; `resolveRecipeBase` |
 | **lock** | The list of traits copied from `base.scene` for matched items: `position`, `size`, `rotation`, `fill`, `stroke`, `line`. A locked trait skips its RNG stream draw for that item (skip rule); streams stay independent per trait. | `recipe.base.lock`; sequence `--lock` |
@@ -109,7 +110,7 @@ Never say just "version". Full rules: `versioning` skill.
 
 | Term | Means |
 | ---- | ----- |
-| **CLI** | `npm run triangle -- <command>`. Commands: `validate`, `save`, `roll`, `sequence`, `encode`, `recipes`, `rolls`, `star`, `unstar`, `export`, `export-roll`, `upgrade`, `upgrade-roll`. Source: `packages/triangle-core/src/cli.ts`. |
+| **CLI** | `npm run triangle -- <command>`. Commands: `validate`, `save`, `roll`, `sequence`, `sweep`, `encode`, `recipes`, `rolls`, `star`, `unstar`, `export`, `export-roll`, `upgrade`, `upgrade-roll`. Source: `packages/triangle-core/src/cli.ts`. |
 | **MCP server** | `triangle`, configured in `.cursor/mcp.json` (stdio) or `POST /mcp` on the hosted app (Streamable HTTP, `Authorization: Bearer`). Tools: `list_presets`, `validate_recipe`, `roll`, `sequence`, `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`, `upgrade_recipe`, `upgrade_roll`. `roll` saves unless `save` is false. An unnamed inline recipe is stored as `untitled-<hash>`. `parentRollId` stores a child roll when save is true. `sequence` is ephemeral (no rolls); requires an exact `engineVersion` pin; optional `encode: "gif"`. Prompt `make-art` mirrors the guide. Roll PNG/SVG are **resources** at the app's `/api/rolls/<id>.png` and `.svg`; `roll` / `get_roll_image` return `resource_link` blocks. Source: `packages/triangle-mcp/src/create-server.ts`. |
 | **rolls feed** | Hosted library of every stored roll, newest first, at `/rolls`, with `/rolls/starred` for the starred channel and `/rolls/:rollId` for one roll and its thread. Filters are query params; the channel is the path. | `src/routes/rolls._index.tsx`, `src/routes/rolls.starred.tsx` |
 | **Lab** | The signed-in canvas at `/lab`. Grouped recipe controls, a live SVG preview, Save as roll, Re-roll, and a thread flipbook. Opening a roll does not change it until one of those writes. | `src/routes/lab.tsx` |
@@ -175,6 +176,6 @@ Only needed when working in `src/`, `shared/`, or `server/`. Details: `canvas-sk
 ## Back in after a break
 
 1. `nvm use && npm install && npm run verify`
-2. Read [`docs/guides/first-mvp-image/`](guides/first-mvp-image/README.md) and make one image.
+2. Read [`docs/guides/first-image/`](guides/first-image/README.md) and make one image.
 3. Check open work: the checklist in [`docs/plans/headless-recipe-engine.md`](plans/headless-recipe-engine.md), the watchlist in [`docs/tech-decisions.md`](tech-decisions.md), and `git log --oneline -15`.
 4. Working with an agent: point it at `AGENTS.md`. It routes to the right skill.
