@@ -1,6 +1,7 @@
 import type { LabOpen } from '@shared/rolls/lab';
 import type { Meta, StoryObj } from '@storybook/react';
 import { StoryDataRouter } from '../rolls/stories/story-data-router';
+import { defaultTone } from './lab-draft';
 import { LabEditor } from './lab-editor';
 
 const storyRecipe = {
@@ -49,10 +50,34 @@ const open: LabOpen = {
   }
 };
 
-function LabStory({ layout }: { layout: 'phone' | 'desktop' }) {
+const toneRecipe = {
+  ...storyRecipe,
+  layers: storyRecipe.layers.map((layer) => ({
+    ...layer,
+    designs: { ...layer.designs, tone: defaultTone() }
+  }))
+};
+
+function openFor(engineVersion: string, withTone: boolean): LabOpen {
+  if (!open.source) return open;
+  return {
+    ...open,
+    source: { ...open.source, recipe: withTone ? toneRecipe : storyRecipe, engineVersion }
+  };
+}
+
+function LabStory({
+  layout,
+  engineVersion = '2.0.0',
+  tone = false
+}: {
+  layout: 'phone' | 'desktop';
+  engineVersion?: string;
+  tone?: boolean;
+}) {
   return (
     <LabEditor
-      open={open}
+      open={openFor(engineVersion, tone)}
       staging={false}
       layout={layout}
       panel={layout === 'phone' ? 'flow' : 'dock'}
@@ -81,3 +106,23 @@ export const DesktopLight: Story = { args: { layout: 'desktop' }, globals: { the
 export const DesktopDark: Story = { args: { layout: 'desktop' }, globals: { theme: 'dark' } };
 export const PhoneLight: Story = { args: { layout: 'phone' }, globals: { theme: 'light' } };
 export const PhoneDark: Story = { args: { layout: 'phone' }, globals: { theme: 'dark' } };
+
+/** Engine 2.3.0 with an image layer and tone enabled: all controls are live. */
+export const DesktopToneEnabled: Story = {
+  args: { layout: 'desktop', engineVersion: '2.3.0', tone: true },
+  globals: { theme: 'light' }
+};
+export const PhoneToneEnabled: Story = {
+  args: { layout: 'phone', engineVersion: '2.3.0', tone: true },
+  globals: { theme: 'dark' }
+};
+
+/** Older pin with an image: Tone stays visible but disabled, with the upgrade note. */
+export const DesktopToneNeedsUpgrade: Story = {
+  args: { layout: 'desktop', engineVersion: '2.2.0' },
+  globals: { theme: 'light' }
+};
+export const PhoneToneNeedsUpgrade: Story = {
+  args: { layout: 'phone', engineVersion: '2.2.0' },
+  globals: { theme: 'dark' }
+};

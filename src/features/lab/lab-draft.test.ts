@@ -1,15 +1,25 @@
 import assert from 'node:assert/strict';
-import { parseRecipe } from '@canvas-sketch-vibe/triangle-core';
+import { parseRecipe, RELEASED_ENGINE_VERSIONS } from '@canvas-sketch-vibe/triangle-core';
 import { describe, it } from 'vitest';
 import {
   blankLayer,
+  defaultTone,
+  engineSupportsTone,
   MAX_IMAGE_DECODED_BYTES,
   pngFileError,
   removeImage,
   setFillBasis,
   setImage,
   setImageFit,
-  setStrokeBasis
+  setStrokeBasis,
+  setTone,
+  setToneAmount,
+  setToneHueRange,
+  setToneMode,
+  setTonePreset,
+  setToneTarget,
+  snapToneAmount,
+  tonePresetOf
 } from './lab-draft';
 
 /** 2×2 PNG from fixtures/recipes/v1/tone-darken-quadrant.json. */
@@ -76,7 +86,7 @@ describe('lab draft image helpers', () => {
     setImage(layer, PNG_URI);
     setFillBasis(layer, 'pixel');
     setStrokeBasis(layer, 'pixel');
-    layer.designs.tone = { amount: -0.2 };
+    layer.designs.tone = defaultTone();
     layer.designs.placement = { action: 'skip' };
 
     removeImage(layer);
@@ -115,5 +125,131 @@ describe('lab draft image helpers', () => {
       pngFileError({ type: 'image/png', name: 'big.png', size: MAX_IMAGE_DECODED_BYTES + 1 }) ?? '',
       /512/
     );
+  });
+});
+
+describe('lab draft tone helpers', () => {
+  function toneLayer() {
+    const layer = blankLayer();
+    setImage(layer, PNG_URI);
+    setTone(layer, true);
+    return layer;
+  }
+
+  it('engineSupportsTone starts at 2.3.0 in the released list', () => {
+    assert.equal(engineSupportsTone('2.3.0'), true);
+    assert.equal(engineSupportsTone(RELEASED_ENGINE_VERSIONS.at(-1) ?? ''), true);
+    assert.equal(engineSupportsTone('2.2.0'), false);
+    assert.equal(engineSupportsTone('1.7.0'), false);
+    assert.equal(engineSupportsTone('unresolved'), false);
+  });
+
+  it('setTone(true) writes the shadows + fill + shift default and parses', () => {
+    const layer = toneLayer();
+
+    assert.deepEqual(layer.designs.tone, {
+      when: { match: { type: 'channel', channel: 'luminance', min: 0, max: 0.4 } },
+      targets: ['fill'],
+      mode: 'shift',
+      amount: -0.2
+    });
+    assert.doesNotThrow(() => parseRecipe(recipeWith(layer)));
+  });
+
+  it('setTone(false) removes designs.tone', () => {
+    const layer = toneLayer();
+    setTone(layer, false);
+
+    assert.equal(layer.designs.tone, undefined);
+    assert.doesNotThrow(() => parseRecipe(recipeWith(layer)));
+  });
+
+  it('presets map to the pixel condition grammar and parse', () => {
+    const layer = toneLayer();
+
+    setTonePreset(layer, 'highlights');
+    assert.deepEqual(layer.designs.tone?.when.match, {
+      type: 'channel',
+      channel: 'luminance',
+      min: 0.6,
+      max: 1
+    });
+
+    setTonePreset(layer, 'hue-range');
+    assert.deepEqual(layer.designs.tone?.when.match, {
+      type: 'channel',
+      channel: 'oklch-h',
+      min: 200,
+      max: 260
+    });
+    setToneHueRange(layer, 'min', 180);
+    setToneHueRange(layer, 'max', 250);
+    assert.deepEqual(layer.designs.tone?.when.match, {
+      type: 'channel',
+      channel: 'oklch-h',
+      min: 180,
+      max: 250
+    });
+
+    setTonePreset(layer, 'shadows');
+    assert.deepEqual(layer.designs.tone?.when.match, {
+      type: 'channel',
+      channel: 'luminance',
+      min: 0,
+      max: 0.4
+    });
+    assert.doesNotThrow(() => parseRecipe(recipeWith(layer)));
+  });
+
+  it('targets stay unique and never empty', () => {
+    const layer = toneLayer();
+
+    setToneTarget(layer, 'stroke', true);
+    setToneTarget(layer, 'stroke', true);
+    assert.deepEqual(layer.designs.tone?.targets, ['fill', 'stroke']);
+
+    setToneTarget(layer, 'fill', false);
+    assert.deepEqual(layer.designs.tone?.targets, ['stroke']);
+
+    setToneTarget(layer, 'stroke', false);
+    assert.deepEqual(layer.designs.tone?.targets, ['stroke']);
+    assert.doesNotThrow(() => parseRecipe(recipeWith(layer)));
+  });
+
+  it('mode writes shift and proportional', () => {
+    const layer = toneLayer();
+    setToneMode(layer, 'proportional');
+    assert.equal(layer.designs.tone?.mode, 'proportional');
+    assert.doesNotThrow(() => parseRecipe(recipeWith(layer)));
+  });
+
+  it('amount snaps away from zero toward its previous sign and parses', () => {
+    const layer = toneLayer();
+
+    setToneAmount(layer, 0.5);
+    assert.equal(layer.designs.tone?.amount, 0.5);
+
+    setToneAmount(layer, 0);
+    assert.equal(layer.designs.tone?.amount, 0.01);
+
+    setToneAmount(layer, -0.4);
+    setToneAmount(layer, 0);
+    assert.equal(layer.designs.tone?.amount, -0.01);
+
+    assert.equal(snapToneAmount(2, 0.2), 1);
+    assert.equal(snapToneAmount(-2, -0.2), -1);
+    assert.notEqual(layer.designs.tone?.amount, 0);
+    assert.doesNotThrow(() => parseRecipe(recipeWith(layer)));
+  });
+
+  it('tonePresetOf reports imported conditions as custom', () => {
+    const layer = toneLayer();
+    const tone = layer.designs.tone;
+    assert.ok(tone);
+    assert.equal(tonePresetOf(tone), 'shadows');
+
+    tone.when.match = { type: 'color', color: '#ffffff', tolerance: 0 };
+    assert.equal(tonePresetOf(tone), 'custom');
+    assert.doesNotThrow(() => parseRecipe(recipeWith(layer)));
   });
 });
