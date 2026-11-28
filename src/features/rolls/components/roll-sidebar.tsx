@@ -3,6 +3,7 @@ import {
   BookOpen,
   GraduationCap,
   Images,
+  Layers,
   LayoutDashboard,
   LayoutTemplate,
   Link2,
@@ -30,7 +31,16 @@ import {
 } from '@/components/ui/sidebar';
 import { TriangleMark, Wordmark } from './wordmark';
 
-export type RollsSection = 'feed' | 'detail' | 'lab' | 'docs' | 'guides' | 'studio' | 'artworks' | 'shares';
+export type RollsSection =
+  | 'feed'
+  | 'detail'
+  | 'lab'
+  | 'docs'
+  | 'guides'
+  | 'studio'
+  | 'artworks'
+  | 'shares'
+  | 'collections';
 
 const itemClass =
   'min-h-11 min-w-11 data-active:bg-sidebar-accent data-active:shadow-[inset_2px_0_0_0_var(--brand)]';
@@ -161,6 +171,19 @@ export function RollSidebarBody({
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'collections'}
+                  tooltip="Collections"
+                  className={itemClass}
+                >
+                  <Link to="/collections" aria-current={section === 'collections' ? 'page' : undefined}>
+                    <Layers />
+                    <span>Collections</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -225,6 +248,14 @@ export function RollSidebarBody({
                   <Link to="/artworks">
                     <Palette />
                     <span>Artworks</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Collections" className={itemClass}>
+                  <Link to="/collections">
+                    <Layers />
+                    <span>Collections</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

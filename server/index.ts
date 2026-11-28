@@ -9,6 +9,7 @@ import { createApp } from './app.js';
 import { clientAssets } from './client-static.js';
 import { skipExpressPaths } from './express-owned.js';
 import { createArtworks } from './services/artwork-service.js';
+import { createCollections } from './services/collection-service.js';
 import { imageGenerationService } from './services/image-generation-service.js';
 import { createRollFeed } from './services/roll-feed-service.js';
 import { createShares } from './services/share-service.js';
@@ -31,7 +32,8 @@ function getLoadContext() {
     imageGenerationService,
     rollFeed: createRollFeed(app.store),
     artworks: createArtworks(app.store),
-    shares: createShares(app.store)
+    shares: createShares(app.store),
+    collections: createCollections(app.store)
   };
 }
 

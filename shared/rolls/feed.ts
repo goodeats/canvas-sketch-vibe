@@ -45,6 +45,17 @@ export interface StoredRecipeOption {
   updatedAt: string;
 }
 
+/**
+ * Raw print-export query values from `/api/rolls/:id.png` / `.svg`. `size` is a
+ * print preset id; `dpi`, `bleed`, and `crop` are validated by the print module.
+ */
+export interface PrintExportQuery {
+  size: string | null;
+  dpi: string | null;
+  bleed: string | null;
+  crop: string | null;
+}
+
 export interface RollFeedPage {
   rolls: RollFeedItem[];
   nextCursor: string | null;
@@ -144,11 +155,17 @@ export interface RollFeedApi {
   createJson(body: unknown): RollHttpResult;
   recipesJson(): RollHttpResult;
   starJson(rollId: string, body: unknown): RollHttpResult;
-  png(rollId: string, width: string | null): RollHttpResult;
-  svg(rollId: string, width: string | null): RollHttpResult;
+  png(rollId: string, width: string | null, print?: PrintExportQuery | null): RollHttpResult;
+  svg(rollId: string, width: string | null, print?: PrintExportQuery | null): RollHttpResult;
 }
 
-export function rollDownloadName(recipe: string, seed: string, extension: 'png' | 'svg'): string {
+export function rollDownloadName(
+  recipe: string,
+  seed: string,
+  extension: 'png' | 'svg',
+  suffix?: string
+): string {
   const safe = (value: string) => value.replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'roll';
-  return `${safe(recipe)}-${safe(seed)}.${extension}`;
+  const extra = suffix ? `-${safe(suffix)}` : '';
+  return `${safe(recipe)}-${safe(seed)}${extra}.${extension}`;
 }

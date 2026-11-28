@@ -24,7 +24,8 @@ function args(intent: string, payload: unknown, pathname = '/prompts/p1') {
     },
     rollFeed: {} as HostServices['rollFeed'],
     artworks: {} as HostServices['artworks'],
-    shares: {} as HostServices['shares']
+    shares: {} as HostServices['shares'],
+    collections: {} as HostServices['collections']
   };
 
   return {

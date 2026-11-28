@@ -17,6 +17,12 @@ test.describe('responsive shell', () => {
     const rollId = body.rolls[0]?.id;
     if (!rollId) throw new Error('seeded roll was not listed');
 
+    await page.goto('/collections');
+    const collectionHref = await page
+      .getByRole('link', { name: 'nursery-palette', exact: true })
+      .getAttribute('href');
+    if (!collectionHref) throw new Error('seeded collection was not listed');
+
     for (const width of [360, 390]) {
       await page.setViewportSize({ width, height: 800 });
       for (const url of [
@@ -24,6 +30,8 @@ test.describe('responsive shell', () => {
         `/rolls/${rollId}`,
         '/artworks',
         `/artworks/${rollId}`,
+        '/collections',
+        collectionHref,
         '/lab',
         '/docs',
         '/guides',

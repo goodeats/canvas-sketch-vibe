@@ -26,13 +26,21 @@ import {
   HOSTED_SEQUENCE_TOTAL_MAX_BYTES,
   runSequenceFromFrames
 } from '@canvas-sketch-vibe/triangle-core/sequence';
-import { openStore, type RecipeStore } from '@canvas-sketch-vibe/triangle-core/store';
-import { McpServer } from '@modelcontextprotocol/server';
+import { openStore, type RecipeStore, StoreError } from '@canvas-sketch-vibe/triangle-core/store';
+import {
+  McpServer,
+  type ResourceLink,
+  ResourceNotFoundError,
+  ResourceTemplate
+} from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { resolveSequenceFrames, SequenceFrameError } from './resolve-sequence-frames.js';
 import { untitledRecipeName } from './untitled-recipe-name.js';
 
 export const SERVER_NAME = 'triangle';
+
+/** Default public origin used by stdio links when `APP_ORIGIN` is unset (the local `npm run dev` host). */
+export const LOCAL_PUBLIC_BASE_URL = 'http://localhost:5173';
 
 /** Local (stdio) preview width default. */
 export const ROLL_PREVIEW_DEFAULT_WIDTH = 512;
@@ -54,6 +62,12 @@ export const MCP_HTTP_MAX_REQUEST_BODY_BYTES = 4 * 1024 * 1024;
 /** Default and maximum page size for the `list_rolls` / `list_recipes` cursors. */
 export const MCP_LIST_DEFAULT_LIMIT = 20;
 export const MCP_LIST_MAX_LIMIT = 200;
+/**
+ * `resources/list` returns the newest rolls (PNG and SVG each) and stored recipes. It is a
+ * discovery view, not a feed: `resources/read` still works for any stored roll id, so the cap
+ * keeps a large library from turning `resources/list` into a multi-megabyte response.
+ */
+export const MCP_RESOURCE_LIST_LIMIT = 50;
 
 type ImageBlock = { type: 'image'; data: string; mimeType: 'image/png' | 'image/gif' };
 const image = (bytes: Buffer, mimeType: ImageBlock['mimeType'] = 'image/png'): ImageBlock => ({
@@ -62,11 +76,22 @@ const image = (bytes: Buffer, mimeType: ImageBlock['mimeType'] = 'image/png'): I
   mimeType
 });
 
-function result<T extends object>(structured: T, images: ImageBlock[] = []) {
+function result<T extends object>(structured: T, images: ImageBlock[] = [], links: ResourceLink[] = []) {
   return {
-    content: [{ type: 'text' as const, text: JSON.stringify(structured) }, ...images],
+    content: [{ type: 'text' as const, text: JSON.stringify(structured) }, ...images, ...links],
     structuredContent: structured
   };
+}
+
+/** Canonical origin for links the API exposes over HTTPS; never includes a path or trailing slash. */
+function canonicalBaseUrl(value: string | undefined): string {
+  if (!value) return LOCAL_PUBLIC_BASE_URL;
+  try {
+    const { origin } = new URL(value);
+    return origin === 'null' ? LOCAL_PUBLIC_BASE_URL : origin;
+  } catch {
+    return LOCAL_PUBLIC_BASE_URL;
+  }
 }
 
 function withRecipeErrors<A, R>(handler: (args: A) => R): (args: A) => R {
@@ -91,7 +116,7 @@ function withRecipeErrors<A, R>(handler: (args: A) => R): (args: A) => R {
 // validates it (any supported schemaVersion, readable errors) and the store saves it exactly as given.
 type JsonSchemaObject = Record<string, unknown>;
 const { $schema: _, ...recipeJsonSchema } = z.toJSONSchema(recipeV1, { io: 'input' }) as JsonSchemaObject;
-const recipeDescription = `Triangle recipe JSON (schemaVersion ${CURRENT_SCHEMA_VERSION}). Start from list_presets. Every roll re-randomizes positions, sizes, colors, rotations, and (when line.width is {min, max}) stroke widths within the ranges the recipe allows. line.width is a fixed number or {min, max} (engine 1.6.0; older pins accept only a number). Fill and stroke basis "range" (engine 1.7.0) samples each triangle on the OKLCH segment from \`from\` to \`to\` using seed:layerN:fill or seed:layerN:stroke; older pins reject it. Fill basis "match-stroke" copies that sampled stroke when the hex is in colors; a range stroke is copied for every triangle (engine 2.0.0). designs.placement (engine 2.1.0) skips or retries a triangle whose sampled points match a pixel condition on designs.image (color ΔE, a channel range, or alpha). when describes the pixels to avoid; invert: true flips it. Default sample is the centre; engine 2.4.0 adds sample centroid|vertices|all (older pins reject sample). Engine 2.4.0 treats contain letterbox samples as transparent alpha 0. skip drops a match. retry draws a new position in the layer frame from seed:layerN:placement, up to maxAttempts (default 4; prefer 8–16 for half-frame subjects). Older pins reject placement. designs.tone (engine 2.3.0) darkens or brightens fill/stroke OKLCH lightness where the same pixel condition matches (shift or proportional; no RNG). Embedded PNGs are capped at 512 KiB decoded (engine 2.3.0+; older pins keep the base64-character cap). designs.fields (engine 2.5.0) samples a noise, radial, linear, or wave field at each triangle centre; target "size" sets the side in designs.size units (clamped to min/max, then format/basis), target "rotation" sets the angle in degrees clockwise from up (absolute, replacing the rotate draw), target "colour" shifts fill OKLCH lightness by the sampled value through tone's shift mapping, and target "density" is a keep probability clamped to 0..1 that culls triangles after placement using one draw per slot from seed:layerN:field. Older pins reject fields. Presets: placement-skip-quadrant, placement-retry-subject, placement-sample-vertices, tone-darken-quadrant.`;
+const recipeDescription = `Triangle recipe JSON (schemaVersion ${CURRENT_SCHEMA_VERSION}). Start from list_presets. Every roll re-randomizes positions, sizes, colors, rotations, and (when line.width is {min, max}) stroke widths within the ranges the recipe allows. line.width is a fixed number or {min, max} (engine 1.6.0; older pins accept only a number). Fill and stroke basis "range" (engine 1.7.0) samples each triangle on the OKLCH segment from \`from\` to \`to\` using seed:layerN:fill or seed:layerN:stroke; older pins reject it. Fill basis "match-stroke" copies that sampled stroke when the hex is in colors; a range stroke is copied for every triangle (engine 2.0.0). designs.placement (engine 2.1.0) skips or retries a triangle whose sampled points match a pixel condition on designs.image (color ΔE, a channel range, or alpha). when describes the pixels to avoid; invert: true flips it. Default sample is the centre; engine 2.4.0 adds sample centroid|vertices|all (older pins reject sample). Engine 2.4.0 treats contain letterbox samples as transparent alpha 0. skip drops a match. retry draws a new position in the layer frame from seed:layerN:placement, up to maxAttempts (default 4; prefer 8–16 for half-frame subjects). Older pins reject placement. designs.tone (engine 2.3.0) darkens or brightens fill/stroke OKLCH lightness where the same pixel condition matches (shift or proportional; no RNG). Embedded PNGs are capped at 512 KiB decoded (engine 2.3.0+; older pins keep the base64-character cap). designs.fields (engine 2.5.0) samples a noise, radial, linear, or wave field at each triangle centre; target "size" sets the side in designs.size units (clamped to min/max, then format/basis), target "rotation" sets the angle in degrees clockwise from up (absolute, replacing the rotate draw), target "colour" shifts fill OKLCH lightness by the sampled value through tone's shift mapping, and target "density" is a keep probability clamped to 0..1 that culls triangles after placement using one draw per slot from seed:layerN:field. Older pins reject fields. Layout (engine 2.6.0): "grid" rows × columns and "tessellate" mesh give triangle N a stable cell index across frames and, at jitter 0, across seeds; the optional layout "jitter" (0..1, omitted = 0) blends the cell centre toward a seeded random point inside the layer frame and is drawn from seed:layerN:position only when greater than 0. Colours, size, rotation, and fields stay seeded. Old pins reject jitter. Presets: placement-skip-quadrant, placement-retry-subject, placement-sample-vertices, tone-darken-quadrant, grid-jitter, tessellate-jitter.`;
 
 /**
  * Generating tools also accept `base.rollId` (PAT-139): the store/API boundary loads that
@@ -162,12 +187,19 @@ export interface CreateServerOptions {
    * documents the response budgets the same way, but the hard limits apply everywhere.
    */
   remote?: boolean;
+  /**
+   * Public origin used to build `resource_link` URLs and HTTPS roll resources, for example
+   * `https://traingles.com`. HTTP sets it from the request (trusted proxy aware); stdio falls
+   * back to `APP_ORIGIN` or the local dev host.
+   */
+  publicBaseUrl?: string;
 }
 
 /** One server instance per connection; the store is opened lazily and closed with the server. */
 export function createServer(options: CreateServerOptions = {}): McpServer {
   const server = new McpServer({ name: SERVER_NAME, version: ENGINE_VERSION });
   const defaultPreviewWidth = options.remote ? REMOTE_ROLL_PREVIEW_DEFAULT_WIDTH : ROLL_PREVIEW_DEFAULT_WIDTH;
+  const publicBaseUrl = canonicalBaseUrl(options.publicBaseUrl ?? process.env.APP_ORIGIN);
 
   let store: RecipeStore | undefined;
   const db = () => {
@@ -175,6 +207,163 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     return store;
   };
   server.server.onclose = () => store?.close();
+
+  const rollLink = (rollId: string, format: 'png' | 'svg'): ResourceLink => ({
+    type: 'resource_link',
+    uri: `${publicBaseUrl}/api/rolls/${encodeURIComponent(rollId)}.${format}`,
+    name: `${rollId}.${format}`,
+    description: `Stored roll ${rollId} as ${format.toUpperCase()}`,
+    mimeType: format === 'png' ? 'image/png' : 'image/svg+xml'
+  });
+
+  /**
+   * Hosted app routes own the bytes (`/api/rolls/:id.png` and `.svg`, same as `/lab` and the
+   * roll detail page). MCP resources mirror those paths, so a `resource_link` can be read
+   * through `resources/read` even when the browser session already gates the direct URL.
+   */
+  server.registerResource(
+    'roll-assets',
+    new ResourceTemplate(`${publicBaseUrl}/api/rolls/{rollId}.{format}`, {
+      list: () => ({
+        resources: db()
+          .listRollPage({ limit: MCP_RESOURCE_LIST_LIMIT })
+          .rolls.flatMap((roll) => [
+            {
+              uri: `${publicBaseUrl}/api/rolls/${encodeURIComponent(roll.id)}.png`,
+              name: `${roll.id}.png`,
+              title: `${roll.recipe} roll ${roll.id} (PNG)`,
+              description: `Stored PNG for seed ${roll.seed}, engine ${roll.engineVersion}.`,
+              mimeType: 'image/png'
+            },
+            {
+              uri: `${publicBaseUrl}/api/rolls/${encodeURIComponent(roll.id)}.svg`,
+              name: `${roll.id}.svg`,
+              title: `${roll.recipe} roll ${roll.id} (SVG)`,
+              description: `SVG re-rendered with the roll's pinned engine ${roll.engineVersion}.`,
+              mimeType: 'image/svg+xml'
+            }
+          ])
+      })
+    }),
+    {
+      title: 'Roll images',
+      description:
+        'Stored roll PNG and SVG at the same HTTPS paths the app serves. Read either URI to get the bytes.'
+    },
+    (uri, variables) => {
+      const rollId = String(variables.rollId ?? '');
+      const format = String(variables.format ?? '');
+      if (!rollId || (format !== 'png' && format !== 'svg')) {
+        throw new ResourceNotFoundError(uri.href, `Unknown roll resource format "${format}"`);
+      }
+      try {
+        if (format === 'png') {
+          const { png } = db().getRollPng(rollId);
+          return {
+            contents: [{ uri: uri.href, mimeType: 'image/png' as const, blob: png.toString('base64') }]
+          };
+        }
+        const { roll } = db().getRollPng(rollId);
+        const { recipe } = db().getRevision(roll.recipe, roll.revision);
+        const scene = generatePinned(recipe, roll.seed, roll.engineVersion, {
+          rollId,
+          width: roll.pngWidth,
+          recoveryHint: MCP_RERENDER_RECOVERY_HINT
+        });
+        return {
+          contents: [{ uri: uri.href, mimeType: 'image/svg+xml' as const, text: renderSvg(scene) }]
+        };
+      } catch (error) {
+        if (error instanceof StoreError) throw new ResourceNotFoundError(uri.href, error.message);
+        throw error;
+      }
+    }
+  );
+
+  server.registerResource(
+    'recipes',
+    new ResourceTemplate('triangle://recipes/{recipeId}', {
+      list: () => ({
+        resources: db()
+          .listRecipes()
+          .map((recipe) => ({
+            uri: `triangle://recipes/${encodeURIComponent(recipe.id)}`,
+            name: recipe.name,
+            title: recipe.name,
+            description: `Latest saved revision ${recipe.revision}.`,
+            mimeType: 'application/json'
+          }))
+      })
+    }),
+    {
+      title: 'Stored recipes',
+      description: 'Recipe JSON by stored recipe id (the same library as list_recipes and get_recipe).'
+    },
+    (uri, variables) => {
+      const recipeId = String(variables.recipeId ?? '');
+      try {
+        const stored = db().getRevision(recipeId);
+        return {
+          contents: [
+            {
+              uri: uri.href,
+              mimeType: 'application/json' as const,
+              text: JSON.stringify(stored.json, null, 2)
+            }
+          ]
+        };
+      } catch (error) {
+        if (error instanceof StoreError) throw new ResourceNotFoundError(uri.href, error.message);
+        throw error;
+      }
+    }
+  );
+
+  server.registerPrompt(
+    'make-art',
+    {
+      title: 'Make triangle art',
+      description:
+        'The make-art loop: start from a preset, edit the fewest recipe fields, roll 3–4 previews, look at them, keep and star a keeper, then export. Mirrors docs/guides/first-mvp-image.',
+      argsSchema: z.object({
+        idea: z
+          .string()
+          .optional()
+          .describe(
+            'What the piece should look like in plain words, e.g. "navy with two pinks, fewer bigger triangles"'
+          ),
+        preset: z
+          .string()
+          .optional()
+          .describe('Starting preset name from list_presets (default: green-field)')
+      })
+    },
+    ({ idea, preset }) => ({
+      messages: [
+        {
+          role: 'user' as const,
+          content: {
+            type: 'text' as const,
+            text: [
+              'Make a triangle piece with me using the triangle MCP tools.',
+              `Idea: ${idea?.trim() || 'pick a look from a preset and make it ours'}.`,
+              `Start from the ${preset?.trim() || 'green-field'} preset.`,
+              '',
+              'Loop:',
+              '1. Call list_presets and copy the starting recipe. Do not invent one from nothing.',
+              '2. Edit the fewest recipe fields for the idea. Prefer ranges (size.min/max, rotate.min/max, palette weighting by repeating colors) over fixed values.',
+              '3. Call roll with count 3–4 and width 512 (384 hosted), then actually look at the images before replying. count × width must stay ≤ 8192 preview pixels.',
+              '4. Say what changed and what you see. If it misses the ask, adjust and roll again without asking me first.',
+              '5. Keep the recipe and rolls (save defaults to true). Star the keeper with star_roll; list_rolls with starred true is the portfolio.',
+              '6. Export with get_roll_image (omit width for the stored PNG, or pass a width for print size). A seed only reproduces with the same recipe revision and its pinned engine, so quote the roll id and seed.',
+              '',
+              'Rules: never edit stored revisions or fixtures; save a new revision. Tool errors name the exact recipe path to fix. Read docs/recipes.md for fields and docs/guides/first-mvp-image for the worked example.'
+            ].join('\n')
+          }
+        }
+      ]
+    })
+  );
 
   const inlineStoreName = (recipe: unknown): string => {
     const parsed = parseRecipe(recipe);
@@ -258,6 +447,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
         'Pass an inline "recipe" or the "name" of a stored one. Each roll gets a fresh random seed unless "seed" is given (same recipe + seed + pinned engineVersion = same image). Stored recipes generate with that revision\'s pinned engine; inline recipes use this engine.',
         "Lock traits from a stored roll with recipe.base: { rollId, lock, ids? } instead of an inline base.scene (exactly one). The hosted boundary loads that roll's saved scene before generate; rolls saved before engine 2.2.0 have none, and pinned engines before 2.2.0 reject base.",
         'Each roll is saved so it shows up in the hosted /rolls feed. An inline recipe with no "name" is stored as untitled-<hash> of its parsed JSON (same recipe, same name). Pass save=false for a throwaway preview that is not stored. "width" only sizes the preview; stored PNGs stay at full canvas size. Pass parentRollId to store the roll as a child in that roll\'s thread. parentRollId is only kept when save is true.',
+        'Every stored roll also comes back with resource_link blocks for its HTTPS PNG and SVG (the same /api/rolls/:id.png and .svg paths as the app); read them with resources/read. A save=false preview has no stored asset, so it has no link.',
         `Response budget: count × width must be ≤ ${MCP_ROLL_PREVIEW_WIDTH_BUDGET} px (for example 8×512 or 4×1024). Larger previews fail with isError; split the request, lower width, or save the rolls and fetch them with get_roll_image.`
       ].join(' '),
       inputSchema: z.object({
@@ -319,6 +509,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
 
       const rolls = [];
       const images = [];
+      const links: ResourceLink[] = [];
       for (let index = 0; index < args.count; index += 1) {
         const seed = args.seed ?? newSeed();
         const scene = generate(recipe, seed, engineVersion);
@@ -337,6 +528,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
               parentRollId: args.parentRollId
             })
           : undefined;
+        if (savedRoll) links.push(rollLink(savedRoll.id, 'png'), rollLink(savedRoll.id, 'svg'));
         const saved = savedRoll
           ? {
               rollId: savedRoll.id,
@@ -347,7 +539,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
           : { parentRollId: null };
         rolls.push({ seed, items: scene.items.length, engineVersion: scene.engineVersion, ...saved });
       }
-      return result({ rolls }, images);
+      return result({ rolls }, images, links);
     })
   );
 
@@ -611,21 +803,22 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     {
       title: 'Show a stored roll',
       description:
-        'Return the PNG stored with a roll. Pass "width" to re-render at another size from its recipe revision and seed using the roll\'s exact pinned engine. A missing engine fails with isError (omit width to retrieve stored PNG). This does not upgrade or rewrite the stored roll.',
+        'Return the PNG stored with a roll plus resource_link blocks for its HTTPS PNG and SVG at /api/rolls/:id.png and .svg (read either with resources/read). Pass "width" to re-render at another size from its recipe revision and seed using the roll\'s exact pinned engine. A missing engine fails with isError (omit width to retrieve stored PNG). This does not upgrade or rewrite the stored roll.',
       inputSchema: z.object({ rollId: z.string().min(1), width: previewWidth.optional() }),
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
       outputSchema: rollRow
     },
     withRecipeErrors(({ rollId, width }) => {
       const { roll, png } = db().getRollPng(rollId);
-      if (width === undefined || width === roll.pngWidth) return result(roll, [image(png)]);
+      const links = [rollLink(rollId, 'png'), rollLink(rollId, 'svg')];
+      if (width === undefined || width === roll.pngWidth) return result(roll, [image(png)], links);
       const { recipe } = db().getRevision(roll.recipe, roll.revision);
       const scene = generatePinned(recipe, roll.seed, roll.engineVersion, {
         rollId,
         width,
         recoveryHint: MCP_RERENDER_RECOVERY_HINT
       });
-      return result(roll, [image(renderPng(renderSvg(scene), { width }))]);
+      return result(roll, [image(renderPng(renderSvg(scene), { width }))], links);
     })
   );
 

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "f187b554-d760-4ee9-86dd-fbef8fd542b6",
+  "id": "8017db81-f73b-459e-af45-f775365eb743",
   "prevId": "e281be27-8201-46d6-be28-9c0092cef352",
   "tables": {
     "artwork_variants": {
@@ -203,6 +203,14 @@
         },
         "tags": {
           "name": "tags",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'[]'"
+        },
+        "keywords": {
+          "name": "keywords",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -928,74 +936,6 @@
         }
       },
       "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "roll_shares": {
-      "name": "roll_shares",
-      "columns": {
-        "slug": {
-          "name": "slug",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "roll_id": {
-          "name": "roll_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "include_recipe": {
-          "name": "include_recipe",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "roll_shares_roll": {
-          "name": "roll_shares_roll",
-          "columns": [
-            "roll_id"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "roll_shares_roll_id_rolls_id_fk": {
-          "name": "roll_shares_roll_id_rolls_id_fk",
-          "tableFrom": "roll_shares",
-          "tableTo": "rolls",
-          "columnsFrom": [
-            "roll_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
