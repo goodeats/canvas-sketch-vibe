@@ -11,6 +11,13 @@ export default [
     route('docs', `${pages}/docs.tsx`),
     route('docs/getting-started', `${pages}/docs.getting-started.tsx`),
     route('docs/glossary', `${pages}/docs.glossary.tsx`),
+    route('docs/lab', `${pages}/docs.lab.tsx`),
+    route('docs/lab/engines', `${pages}/docs.lab.engines.tsx`),
+    route('docs/lab/images', `${pages}/docs.lab.images.tsx`),
+    route('docs/lab/tone', `${pages}/docs.lab.tone.tsx`),
+    route('docs/lab/placement', `${pages}/docs.lab.placement.tsx`),
+    route('docs/lab/fields', `${pages}/docs.lab.fields.tsx`),
+    route('docs/rolls', `${pages}/docs.rolls.tsx`),
     route('guides', `${pages}/guides.tsx`),
     route('dashboard', `${pages}/dashboard.tsx`),
     ...prefix('rolls', [

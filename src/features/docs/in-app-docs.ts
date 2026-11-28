@@ -11,6 +11,13 @@ import docsGettingStarted from '../../../docs/web/getting-started.md?raw';
 import docsGlossary from '../../../docs/web/glossary.md?raw';
 import guidesIndex from '../../../docs/web/guides.md?raw';
 import docsIndex from '../../../docs/web/index.md?raw';
+import docsLab from '../../../docs/web/lab.md?raw';
+import docsLabEngines from '../../../docs/web/lab-engines.md?raw';
+import docsLabFields from '../../../docs/web/lab-fields.md?raw';
+import docsLabImages from '../../../docs/web/lab-images.md?raw';
+import docsLabPlacement from '../../../docs/web/lab-placement.md?raw';
+import docsLabTone from '../../../docs/web/lab-tone.md?raw';
+import docsRolls from '../../../docs/web/rolls.md?raw';
 
 export const IN_APP_DOCS = {
   docs: {
@@ -20,6 +27,34 @@ export const IN_APP_DOCS = {
   gettingStarted: {
     title: 'Getting started',
     source: docsGettingStarted
+  },
+  lab: {
+    title: 'Lab',
+    source: docsLab
+  },
+  labEngines: {
+    title: 'Engine pins',
+    source: docsLabEngines
+  },
+  labImages: {
+    title: 'Images and pixel fill',
+    source: docsLabImages
+  },
+  labTone: {
+    title: 'Tone',
+    source: docsLabTone
+  },
+  rolls: {
+    title: 'Rolls',
+    source: docsRolls
+  },
+  labPlacement: {
+    title: 'Placement',
+    source: docsLabPlacement
+  },
+  labFields: {
+    title: 'Fields',
+    source: docsLabFields
   },
   glossary: {
     title: 'Glossary',

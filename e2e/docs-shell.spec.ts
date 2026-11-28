@@ -13,6 +13,22 @@ test.describe('docs shell', () => {
     );
     await expect(page.getByRole('link', { name: 'Lab' }).first()).toHaveAttribute('href', '/lab');
     await expect(page.getByRole('link', { name: 'Rolls' }).first()).toHaveAttribute('href', '/rolls');
+    await expect(page.getByRole('link', { name: 'Lab reference' })).toHaveAttribute('href', '/docs/lab');
+    await expect(page.getByRole('link', { name: 'Rolls reference' })).toHaveAttribute('href', '/docs/rolls');
+    await expect(page.getByRole('link', { name: 'Engine pins' })).toHaveAttribute('href', '/docs/lab/engines');
+    await expect(page.getByRole('link', { name: 'Images and pixel fill' })).toHaveAttribute(
+      'href',
+      '/docs/lab/images'
+    );
+    await expect(page.getByRole('link', { name: 'Tone' })).toHaveAttribute('href', '/docs/lab/tone');
+    await expect(page.getByRole('link', { name: 'Placement (stub)' })).toHaveAttribute(
+      'href',
+      '/docs/lab/placement'
+    );
+    await expect(page.getByRole('link', { name: 'Fields (stub)' })).toHaveAttribute(
+      'href',
+      '/docs/lab/fields'
+    );
 
     await page.goto('/guides');
     await expect(page.getByRole('heading', { name: 'Guides', level: 1 })).toBeVisible();
@@ -39,12 +55,35 @@ test.describe('docs shell', () => {
     await expect(page.getByText(/Back in after a break/)).toHaveCount(0);
   });
 
+  test('lab and rolls reference pages render with the current UI words', async ({ page }) => {
+    for (const [path, heading, text] of [
+      ['/docs/lab', 'Lab', 'Save as roll'],
+      ['/docs/lab/engines', 'Engine pins', 'Why old rolls stay frozen'],
+      ['/docs/lab/images', 'Images and pixel fill', 'Attach PNG'],
+      ['/docs/lab/tone', 'Tone', 'Tone needs engine 2.3.0 or later'],
+      ['/docs/rolls', 'Rolls', 'Find a roll'],
+      ['/docs/lab/placement', 'Placement (stub)', 'Stub.'],
+      ['/docs/lab/fields', 'Fields (stub)', 'Seeded fields are not available in this app yet']
+    ] as const) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
+      await expect(page.getByText(text).first()).toBeVisible();
+    }
+  });
+
   test('docs pages are readable on a phone without a sideways page scroll', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const [path, heading] of [
       ['/docs', 'Docs'],
       ['/docs/getting-started', 'Getting started'],
-      ['/docs/glossary', 'Glossary']
+      ['/docs/glossary', 'Glossary'],
+      ['/docs/lab', 'Lab'],
+      ['/docs/lab/engines', 'Engine pins'],
+      ['/docs/lab/images', 'Images and pixel fill'],
+      ['/docs/lab/tone', 'Tone'],
+      ['/docs/rolls', 'Rolls'],
+      ['/docs/lab/placement', 'Placement (stub)'],
+      ['/docs/lab/fields', 'Fields (stub)']
     ] as const) {
       await page.goto(path);
       await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();

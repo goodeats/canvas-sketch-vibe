@@ -1,0 +1,52 @@
+# Engine pins
+
+A **pinned engine** is the exact engine version stored on a revision and on
+every roll. The engine is the code that turns a recipe plus a seed into
+triangles. The pin is store metadata, not part of portable recipe JSON.
+
+## What the pin does
+
+- Lab's **Engine** dropdown chooses the pin for the preview and the next save.
+- A saved roll keeps the pin it was made with. Exporting that roll re-renders
+  with the same pin.
+- A stored recipe keeps the pin on each **revision**. Rolling the stored name
+  uses that revision's pin, even after the app's engine has moved on.
+
+If the app cannot find a pin, it refuses to draw rather than guessing. An
+`unresolved` revision has no trustworthy pin and needs an explicit upgrade.
+
+## Why old rolls stay frozen
+
+The same recipe and seed must always produce the same piece. A new engine can
+change geometry, colours, or draw order, so swapping it under an existing roll
+would silently change the art. Existing pins never move; a new engine is a new
+opt-in choice.
+
+Engine versions follow SemVer, and `schemaVersion` stays 1 when a field is
+added. The current build draws with `2.4.0`, and older pins remain available.
+The [Glossary](/docs/glossary) lists what each engine version added.
+
+## When to upgrade
+
+Upgrade when you want a newer engine's behaviour or need a field that the old
+pin rejects. Upgrade is an opt-in **copy**:
+
+- `npm run triangle -- upgrade <recipe> --to <version>` copies a revision
+  forward.
+- `npm run triangle -- upgrade-roll <rollId> --to <version>` copies a roll
+  forward and keeps the source seed.
+- MCP exposes `upgrade_recipe` and `upgrade_roll`.
+
+The original revision or roll stays where it was, and the new roll is a child of
+the source. On the site, re-roll offers **Use latest engine** when the roll's pin
+is older; that makes a new child roll instead of changing the original.
+
+If a recipe uses a field the chosen pin does not support, the preview shows the
+error and **Save as roll** stays disabled. Move the pin forward or remove the
+field.
+
+## Related
+
+- [Lab](/docs/lab) — the Engine dropdown and save flow.
+- [Rolls](/docs/rolls) — re-roll and export with the stored pin.
+- [Glossary](/docs/glossary) — pinned engine, revision, roll, and upgrade.

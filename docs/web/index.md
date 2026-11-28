@@ -6,12 +6,30 @@ like. Everything here happens in the hosted app: no clone, no terminal.
 
 New here? Read [Getting started](/docs/getting-started), then make something.
 
+## Start here
+
 - [Getting started](/docs/getting-started) — sign in, find the Rolls feed, save
   a roll, and install the app on your phone.
-- [Rolls](/rolls) — every saved roll, newest first. Star a keeper or download
-  the PNG or SVG.
 - [Lab](/lab) — start from a preset or stored recipe, change the seed, and
   preview before you save.
+- [Rolls](/rolls) — every saved roll, newest first. Star a keeper or download
+  the PNG or SVG.
+
+## Reference
+
+- [Lab reference](/docs/lab) — open, preview, save, re-roll, and threads.
+- [Rolls reference](/docs/rolls) — the feed, stars, filters, detail, and export.
+- [Engine pins](/docs/lab/engines) — why old rolls stay frozen and when to
+  upgrade.
+- [Images and pixel fill](/docs/lab/images) — attach a PNG, choose a fit, and
+  sample its pixels.
+- [Tone](/docs/lab/tone) — conditional lightness on fill or stroke.
+- [Placement (stub)](/docs/lab/placement) — what is in recipes today and what
+  engine 2.4.0 adds.
+- [Fields (stub)](/docs/lab/fields) — seeded fields land in engine 2.5.0.
+
+## More
+
 - [MCP and the CLI](/docs/glossary) — let an agent roll, save, and list through
   the `triangle` server.
 - [Guides](/guides) — step-by-step walkthroughs that end with a real image.
