@@ -17,7 +17,7 @@ The owner thinks in looks ("fewer, bigger, pinker"); you translate that into rec
 3. **Roll** with `count: 3`–`4` (preview width 512, or 384 on hosted MCP) and **look at the images** before replying. `count × width` must stay ≤ 8192 preview pixels (for example 8×512 or 4×1024); an over-budget request is an `isError`, so split it or save and use `get_roll_image`. Say what changed and what you see; if it misses the ask, adjust and roll again without asking.
 4. **Keep**: `roll` stores the recipe and each roll by default. An inline recipe with no `name` is stored as `untitled-` plus a hash of the parsed recipe. Pass `save: false` only for a throwaway preview that should not appear in `/rolls`. Pass `parentRollId` to store the roll as a child in that roll's thread; `save: false` with a parent is an error. Saving an unchanged recipe is a no-op; a changed one becomes the next revision. Recipe history stays linear.
 5. **Star** the rolls the owner picks (`star_roll`). `list_rolls { starred: true }` is their portfolio. `list_rolls` and `list_recipes` are paged: pass `limit` (max 200) and the previous response's `nextCursor` as `cursor`; an invalid cursor is a tool error.
-6. **Export** with `get_roll_image { rollId, width }` (MCP) or `npm run triangle -- export-roll <id> -w 4000` for print.
+6. **Export** with `get_roll_image { rollId, width }` (MCP) or `npm run triangle -- export-roll <id> -w 4000` for print. For a real paper size use `export-roll <id> --size 18x24` (or `8x10`, `11x14`, `16x20`, `a4`, `a3`) at 300 DPI, add `--bleed` / `--crop-marks`, and `--format both` for a real-unit SVG. The rolls UI has the same presets under **Size & print…**.
 
 ## Rules
 
