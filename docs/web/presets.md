@@ -2,7 +2,8 @@
 
 A **preset** is a ready-made recipe to start from. Open one in [Lab](/lab),
 change the seed, and edit the layers. Presets are starting points, not locked
-templates.
+templates. A blank Lab canvas defaults to **1080×1920 (9:16 iPhone portrait)**;
+presets keep their own canvas size.
 
 The names below are the files in
 `packages/triangle-core/fixtures/recipes/v1/`; MCP `list_presets` returns the
@@ -13,6 +14,8 @@ pin forward or pick a simpler preset.
 
 ## Fields and grids
 
+- **iphone-portrait** — a 1080×1920 (9:16) random field sized for an iPhone frame
+  or IG Story; the same canvas new work starts from.
 - **green-field** — a dense green field with a few coral triangles; the simplest
   random field.
 - **grid-minimal** — a small, tidy two-color grid with four fixed directions.
@@ -26,6 +29,23 @@ pin forward or pick a simpler preset.
   ink (1.2.0, `multiply` blend).
 - **screen-over-dark** — a dark ground with cyan and gold overlaps that glow
   (1.2.0, `screen` blend).
+
+## Seeded fields
+
+Fields sample one scalar per triangle at its normalized canvas position and use
+it to modulate size, rotation, fill lightness, or density (engine 2.5.0).
+
+- **fields-flow-gradient** — a coherent flow piece with all four field types and
+  targets: noise sizes, a wave turn, a linear lightness ramp, and a radial
+  density falloff (2.5.0).
+- **fields-noise-size** — fractal noise clouds drive triangle size across a grid
+  (2.5.0, noise → size).
+- **fields-radial-rotation** — triangles turn by their distance from the centre,
+  making rings of rotation (2.5.0, radial → rotation).
+- **fields-linear-colour** — a downward ramp from dark to light fill, with no hue
+  shift (2.5.0, linear → colour).
+- **fields-wave-density** — a wave keeps triangles in vertical bands and thins
+  them between (2.5.0, wave → density).
 
 ## Color and stroke
 

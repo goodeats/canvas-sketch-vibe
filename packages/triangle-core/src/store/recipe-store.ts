@@ -17,10 +17,12 @@ import {
 } from '../recipe/parse-recipe.js';
 import type { Scene } from '../scene.js';
 import { ENGINE_VERSION } from '../version.js';
+import { ArtworkStore } from './artwork-store.js';
 import { AuthStore } from './auth-store.js';
 import { summarizeRollChange } from './roll-thread-summary.js';
 import * as schema from './schema.js';
 import { recipeRevisions, recipes, rolls } from './schema.js';
+import { StoreError } from './store-error.js';
 
 type StoreDb = BetterSQLite3Database<typeof schema>;
 
@@ -28,15 +30,7 @@ const migrationsFolder = resolve(import.meta.dirname, '..', '..', 'migrations');
 
 export const DEFAULT_DB_PATH = 'data/art.sqlite';
 
-export class StoreError extends Error {
-  readonly status: 400 | 404;
-
-  constructor(message: string, status: 400 | 404 = 404) {
-    super(message);
-    this.name = 'StoreError';
-    this.status = status;
-  }
-}
+export { StoreError };
 
 export interface StoredRevision {
   recipeId: string;
@@ -290,12 +284,14 @@ export function openStore(path: string = process.env.ART_DB_PATH ?? DEFAULT_DB_P
 
 export class RecipeStore {
   readonly auth: AuthStore;
+  readonly artwork: ArtworkStore;
 
   constructor(
     private readonly db: BetterSQLite3Database<typeof schema>,
     private readonly sqlite: Database.Database
   ) {
     this.auth = new AuthStore(db);
+    this.artwork = new ArtworkStore(db);
   }
 
   close(): void {

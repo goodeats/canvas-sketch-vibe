@@ -11,7 +11,7 @@ import { useNavigate } from 'react-router';
 import type { AppPanelsLayout } from '@/components/layout/app-panels';
 import { RollsShell } from '@/features/rolls/components/rolls-shell';
 import { LabControls } from './lab-controls';
-import { asDraft, type RecipeDraft } from './lab-draft';
+import { asDraft, blankRecipe, type RecipeDraft } from './lab-draft';
 import { LabStage } from './lab-stage';
 import { useLabPreview } from './use-lab-preview';
 
@@ -44,7 +44,9 @@ function LabSession({
 }) {
   const navigate = useNavigate();
   const source = open.source;
-  const [recipe, setRecipe] = useState<RecipeDraft | null>(() => (source ? asDraft(source.recipe) : null));
+  const [recipe, setRecipe] = useState<RecipeDraft | null>(() =>
+    source ? asDraft(source.recipe) : blankRecipe()
+  );
   const [seed, setSeed] = useState(source?.seed ?? '');
   const [engineVersion, setEngineVersion] = useState(source?.engineVersion ?? ENGINE_VERSION);
   const [parentRollId, setParentRollId] = useState<string | null>(source?.parentRollId ?? null);
@@ -54,7 +56,7 @@ function LabSession({
   const [forcedError, setForcedError] = useState<string | null>(null);
   const preview = useLabPreview(recipe ?? { schemaVersion: 1 }, seed, engineVersion);
   const issues = forcedIssues ?? preview.issues;
-  const error = forcedError ?? (recipe ? preview.error : open.error);
+  const error = forcedError ?? preview.error ?? open.error;
   const width = typeof recipe?.canvas.width === 'number' ? recipe.canvas.width : 1;
   const height = typeof recipe?.canvas.height === 'number' ? recipe.canvas.height : 1;
 
@@ -113,7 +115,7 @@ function LabSession({
       seed={seed}
       engineVersion={engineVersion}
       issues={issues}
-      error={recipe ? error : null}
+      error={error}
       saveError={saveError}
       pending={pending}
       canSave={Boolean(recipe) && preview.ready && !pending}

@@ -5,7 +5,8 @@ Merges to `dev` deploy **staging**; release PRs `dev` → `main` deploy **produc
 ```text
  browser ── HTTPS + GitHub login ─► Fly machine (1 per app, auto-stop)
  MCP client ── HTTPS + Bearer ───► POST /mcp (triangle tools, same art.sqlite)
-                                   ├─ node server/index.ts   (Express: /healthz, /mcp, /api, React Router, build/client)
+ shadcn CLI ── HTTPS + Bearer ───► GET /r/*.json (private @traingles registry)
+                                   ├─ node server/index.ts   (Express: /healthz, /mcp, /r, /api, React Router, build/client)
                                    ├─ litestream replicate   ──► Tigris bucket (per app)
                                    └─ /data volume: art.sqlite, sketches/my, sketches/assets, prompts
 ```
@@ -75,6 +76,7 @@ These are the same steps as [Epic Stack's deployment guide](https://github.com/e
    - `SESSION_SECRET` (required): a random value that nobody types. Already set on the apps; an agent may rotate it: `fly secrets set --stage SESSION_SECRET=$(openssl rand -hex 32) --app <app>`. Rotating it signs every browser out.
    - `MCP_BEARER_TOKEN` (optional, required for remote MCP): a long random value nobody types. `fly secrets set MCP_BEARER_TOKEN=$(openssl rand -hex 32) --app <app>`. The app boots without it; `POST /mcp` then returns 503 until you set one.
    - `MCP_ALLOWED_ORIGINS` (optional): comma-separated origins (`https://host[:port]`) allowed when a request sends `Origin`. Compared as canonical scheme+host+port, not hostnames. Same-origin and clients with no `Origin` are already allowed.
+   - `REGISTRY_TOKEN` (optional, required for the private `@traingles` shadcn registry): a long random value nobody types. Pat sets it as a Fly secret himself: `fly secrets set REGISTRY_TOKEN=$(openssl rand -hex 32) --app <app>`. Never commit. Unset or wrong → `GET /r/*.json` is 401 JSON. See [`../registry.md`](../registry.md).
    - `APP_ORIGIN` (optional): canonical origin for OAuth `redirect_uri` and the browser mutation allowlist (`https://traingles.com` or `https://staging.traingles.com`). If unset, staging/production Fly app names map to those URLs; local default is `http://localhost:5173`. Never taken from the `Host` header.
    - `HF_TOKEN` (optional): used by the Prompts workspace.
    - `SENTRY_DSN` (optional until the Sentry SDK ships, then required for events): per-app DSN from Sentry org `patn-dev`. Staging DSN on `canvas-sketch-vibe-staging`, production DSN on `canvas-sketch-vibe`. Unset = SDK no-op. Do not use `fly ext sentry create` (retired). See [`../ops-sentry.md`](../ops-sentry.md) and [`self-healing.md`](self-healing.md).

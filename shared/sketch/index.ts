@@ -1,3 +1,4 @@
+export * from './aspect-presets.js';
 export type { SketchAssetUploadResult } from './assets.js';
 export * from './assets.js';
 export * from './color.js';

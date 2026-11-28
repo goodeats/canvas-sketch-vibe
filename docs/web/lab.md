@@ -7,17 +7,30 @@ preview. Lab changes nothing in the library until you choose **Save as roll** or
 
 ## Open a starting point
 
-The controls panel lists two ways in:
+With no roll, recipe, or preset in the URL, Lab starts from a **blank
+1080×1920** canvas — 9:16 iPhone portrait, the same default as **New Sketch**.
+Nothing is saved until you choose **Save as roll**.
 
-- **Presets** — ready-made recipes such as `green-field` or `grid-minimal`. See
-  [Presets](/docs/presets) for what each one is for.
+The controls panel lists two more ways in:
+
+- **Presets** — ready-made recipes such as `iphone-portrait`, `green-field`, or
+  `grid-minimal`. See [Presets](/docs/presets) for what each one is for.
 - **Stored recipes** — recipes you or an agent already saved.
+
+**Start blank** resets the document to the same 1080×1920 canvas at any time.
+Opening a preset or stored recipe keeps that document's own canvas size.
 
 From a saved roll, choose **Open in Lab** on the roll page. On a phone it is
 under **More actions**. Lab loads that roll's recipe, seed, and pinned engine;
 the saved roll stays exactly as it was.
 
-If nothing is open, the preview asks you to pick a preset or a stored recipe.
+## Canvas size and aspect
+
+The **Canvas** section has aspect chips: **9:16** (1080×1920, the default),
+**1:1** (1080×1080), **4:5** (1080×1350), and **16:9** (1920×1080). Choosing a
+chip writes `canvas.width` and `canvas.height` only. Typing a width or height
+keeps whatever size you enter, including sizes that match no chip. Aspect is a
+UI shortcut; recipes have no aspect field.
 
 ## Preview, seed, and engine
 

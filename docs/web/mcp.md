@@ -11,7 +11,9 @@ There are two ways to connect:
 - **Hosted (HTTP)** — `POST /mcp` on the deployed app. It shares the hosted
   library, so rolls saved through it appear on [Rolls](/rolls).
 
-Both speak the same tools and share the same engine pins.
+Both speak the same tools and share the same engine pins. The private
+`@traingles` shadcn component registry (`GET /r/*.json`) is a different
+Bearer-auth surface; see the repo operator note [`docs/registry.md`](../registry.md).
 
 ## In Cursor (stdio)
 
@@ -89,16 +91,22 @@ send no `Origin` header, such as Cursor and curl, are allowed.
 | ---- | ------------ |
 | `list_presets` | The same starting recipes as [Presets](/docs/presets). |
 | `validate_recipe` | Returns `{ ok, schemaVersion, name, warnings }`. Warnings flag footguns the schema allows, such as a `contain` image that letterboxes under `placement`. |
-| `roll` | Rolls a recipe. It saves the revision and the rolls unless `save` is false. Accepts an inline recipe, a stored name, or `recipe.base: { rollId, lock, ids? }` to start from a saved roll's scene. |
+| `roll` | Rolls a recipe. It saves the revision and the rolls unless `save` is false. Accepts an inline recipe, a stored name, or `recipe.base: { rollId, lock, ids? }` to start from a saved roll's scene. Saved rolls come back with `resource_link` blocks for their PNG and SVG. |
 | `sequence` | Rotoscopes frames through one layer at one seed and an exact `engineVersion`. Frames are ephemeral and are not saved as rolls. |
 | `save_recipe` | Saves or updates a recipe by name. Identical JSON adds no revision. |
 | `list_recipes` | Lists stored recipes, newest first. |
 | `get_recipe` | Returns a stored recipe and its pin. |
 | `list_rolls` | Lists rolls. |
 | `star_roll` | Adds or removes a roll from Starred. |
-| `get_roll_image` | Returns a roll's PNG. Omit `width` to get the stored image; a width re-renders with the roll's pinned engine. |
+| `get_roll_image` | Returns a roll's PNG plus `resource_link` blocks for its HTTPS PNG and SVG. Omit `width` to get the stored image; a width re-renders with the roll's pinned engine. |
 | `upgrade_recipe` | Copies a revision onto a newer pin. The original stays. |
 | `upgrade_roll` | Copies a roll onto a newer pin, keeps the source seed, and sets `parentRollId` to the source. |
+
+New work in the app starts at **1080×1920 (9:16 iPhone portrait)**. MCP does not
+invent a canvas: `recipe.canvas.width` and `height` are required, so pass them in
+an inline recipe or copy the `iphone-portrait` preset returned by
+`list_presets`. The `width` argument on `roll`, `sequence`, and
+`get_roll_image` is a preview/export width, not a canvas default.
 
 A few behaviours worth knowing:
 
@@ -117,6 +125,41 @@ A few behaviours worth knowing:
   8×512 or 4×1024. Larger requests fail with `isError`; save the rolls and use
   `get_roll_image` instead. Local previews default to 512 px wide and hosted
   previews to 384 px. Saved rolls are still stored at full canvas size.
+
+## Prompts
+
+The server advertises one prompt, **`make-art`**. Its arguments are `idea` (what
+the piece should look like) and `preset` (where to start; default `green-field`).
+It returns the same loop as the [`make-art` skill](../../.cursor/skills/make-art/SKILL.md)
+and the [first-image guide](../guides/first-mvp-image/README.md): start from a
+preset, edit the fewest fields, roll 3–4 previews and look at them, keep and star
+a keeper, then export. Its text is plain guidance; it does not call tools for
+you.
+
+## Resources
+
+Roll images are MCP resources at the **same HTTPS paths the app already serves**:
+
+```text
+https://traingles.com/api/rolls/<rollId>.png
+https://traingles.com/api/rolls/<rollId>.svg
+```
+
+These are the URLs behind [`/lab`](/lab), the roll detail page, and the roll
+tile menu. `resources/list` returns the newest 50 rolls (PNG and SVG each) plus
+stored recipes; `resources/read` accepts any stored roll id, not only the listed
+page. Recipe resources use `triangle://recipes/<recipeId>` and return the saved
+recipe JSON.
+
+Every saved `roll` result and every `get_roll_image` result includes
+[`resource_link`](https://modelcontextprotocol.io/specification/2026-07-28/server/resources)
+content blocks pointing at the HTTPS PNG and SVG. A client can pass either URI
+straight to `resources/read` to get the bytes over MCP. The direct URL is behind
+the app's GitHub session, so opening it in a browser still needs the owner's
+login. A `save: false` preview has no stored roll, so it has no link. Links use
+`APP_ORIGIN` when it is set (the deploy's canonical public origin); otherwise
+hosted `/mcp` uses the request origin, and stdio falls back to
+`http://localhost:5173`.
 
 ## Sequences over MCP
 

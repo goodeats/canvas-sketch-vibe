@@ -7,6 +7,7 @@ import { readOriginConfig } from './auth/origins.js';
 import { mountMcp } from './mcp-route.js';
 import { authGate } from './middleware/auth-gate.js';
 import { originGuard } from './middleware/origin-guard.js';
+import { mountRegistry } from './registry-route.js';
 import { generationRoutes } from './routes/generation-routes.js';
 import { mountSentryHookRoutes } from './routes/sentry-hook-routes.js';
 import { sketchRoutes } from './routes/sketch-routes.js';
@@ -63,7 +64,10 @@ export function createApp(options: CreateAppOptions = {}): App {
   // Remote MCP is Bearer-auth'd, not the browser session. Mount before the gate so /mcp never redirects.
   const mcp = mountMcp(app);
 
-  // After /healthz, Sentry public GETs, and /mcp so those contracts stay unchanged. Covers route actions, /api, and auth POSTs.
+  // Private shadcn registry (@traingles). Bearer-only; before the GitHub gate so the CLI gets 401 JSON, not a login redirect.
+  mountRegistry(app, projectRoot);
+
+  // After /healthz, Sentry public GETs, /mcp, and /r so those contracts stay unchanged. Covers route actions, /api, and auth POSTs.
   app.use(originGuard(readOriginConfig(process.env, isProduction)));
 
   for (const middleware of options.beforeAuth ?? []) {

@@ -1,6 +1,8 @@
 /** Working recipe JSON. Numbers may be strings while a field is mid-edit so Zod can point at it. */
 
 import {
+  DEFAULT_CANVAS_HEIGHT,
+  DEFAULT_CANVAS_WIDTH,
   defaultTone,
   setToneAmountOn,
   setToneHueRangeOn,
@@ -127,6 +129,19 @@ export function blankLayer(): LayerDraft {
       palette: ['#111827', '#f8fafc'],
       fill: { basis: 'palette-random' }
     }
+  };
+}
+
+/** Lab's starting document when no roll, recipe, or preset is chosen: 9:16 iPhone portrait. */
+export function blankRecipe(): RecipeDraft {
+  return {
+    schemaVersion: 1,
+    canvas: {
+      width: DEFAULT_CANVAS_WIDTH,
+      height: DEFAULT_CANVAS_HEIGHT,
+      background: '#ffffff'
+    },
+    layers: [blankLayer()]
   };
 }
 

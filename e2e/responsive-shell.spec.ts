@@ -17,9 +17,26 @@ test.describe('responsive shell', () => {
     const rollId = body.rolls[0]?.id;
     if (!rollId) throw new Error('seeded roll was not listed');
 
+    await page.goto('/collections');
+    const collectionHref = await page
+      .getByRole('link', { name: 'nursery-palette', exact: true })
+      .getAttribute('href');
+    if (!collectionHref) throw new Error('seeded collection was not listed');
+
     for (const width of [360, 390]) {
       await page.setViewportSize({ width, height: 800 });
-      for (const url of ['/rolls', `/rolls/${rollId}`, '/lab', '/docs', '/guides', '/dashboard']) {
+      for (const url of [
+        '/rolls',
+        `/rolls/${rollId}`,
+        '/artworks',
+        `/artworks/${rollId}`,
+        '/collections',
+        collectionHref,
+        '/lab',
+        '/docs',
+        '/guides',
+        '/dashboard'
+      ]) {
         await page.goto(url);
         await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
         await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();

@@ -27,6 +27,7 @@ import docsPresets from '../../../docs/web/presets.md?raw';
 import docsRecipes from '../../../docs/web/recipes.md?raw';
 import docsRolls from '../../../docs/web/rolls.md?raw';
 import docsSketchEditor from '../../../docs/web/sketch-editor.md?raw';
+import docsTechStack from '../../../docs/web/tech-stack.md?raw';
 import { guideImages } from './guide-images';
 
 export type InAppDoc = {
@@ -79,6 +80,10 @@ const IN_APP_DOC_SOURCES = {
   sketchEditor: {
     title: 'Sketch editor',
     source: docsSketchEditor
+  },
+  techStack: {
+    title: 'Tech stack',
+    source: docsTechStack
   },
   labPlacement: {
     title: 'Placement',

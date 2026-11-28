@@ -4,6 +4,7 @@ import {
   blob,
   index,
   integer,
+  primaryKey,
   sqliteTable,
   text,
   uniqueIndex
@@ -70,12 +71,148 @@ export const rolls = sqliteTable(
     sceneJson: text('scene_json'),
     createdAt: text('created_at').notNull(),
     /** Parent roll in a thread. Null is a root. Existing rows stay roots. */
-    parentRollId: text('parent_roll_id').references((): AnySQLiteColumn => rolls.id, { onDelete: 'restrict' })
+    parentRollId: text('parent_roll_id').references((): AnySQLiteColumn => rolls.id, {
+      onDelete: 'restrict'
+    }),
+    /** Human selection/authorship notes for selling and provenance. Entered by hand; not copied identity data. */
+    curationNotes: text('curation_notes').notNull().default('')
   },
   (table) => [
     index('rolls_revision').on(table.revisionId),
     index('rolls_starred').on(table.starred),
     index('rolls_parent_roll_id').on(table.parentRollId)
+  ]
+);
+
+// Studio selling side (PAT-182). A roll is the artwork; these tables reference rolls.id and never
+// copy seed, engine, PNG, or recipe JSON. Collections, offers, and publications are entered by hand.
+
+/** A sellable file derived from one roll: wallpaper pack, print-at-home file. Metadata only. */
+export const artworkVariants = sqliteTable(
+  'artwork_variants',
+  {
+    id: text('id').primaryKey(),
+    rollId: text('roll_id')
+      .notNull()
+      .references(() => rolls.id, { onDelete: 'cascade' }),
+    label: text('label').notNull().default(''),
+    pixelWidth: integer('pixel_width').notNull(),
+    pixelHeight: integer('pixel_height').notNull(),
+    aspectRatio: text('aspect_ratio').notNull().default(''),
+    printSize: text('print_size').notNull().default(''),
+    dpi: integer('dpi'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull()
+  },
+  (table) => [index('artwork_variants_roll').on(table.rollId)]
+);
+
+/** A style series (PAT-183). `tags` are short theme labels; `keywords` are listing SEO phrases. */
+export const collections = sqliteTable('collections', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull().unique(),
+  description: text('description').notNull().default(''),
+  tags: text('tags', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
+  keywords: text('keywords', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+});
+
+export const collectionRolls = sqliteTable(
+  'collection_rolls',
+  {
+    collectionId: text('collection_id')
+      .notNull()
+      .references(() => collections.id, { onDelete: 'cascade' }),
+    rollId: text('roll_id')
+      .notNull()
+      .references(() => rolls.id, { onDelete: 'cascade' })
+  },
+  (table) => [
+    primaryKey({ columns: [table.collectionId, table.rollId] }),
+    index('collection_rolls_roll').on(table.rollId)
+  ]
+);
+
+/** A sellable pack built from one or more rolls (PAT-184). */
+export const offers = sqliteTable('offers', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull().unique(),
+  description: text('description').notNull().default(''),
+  format: text('format', { enum: ['digital', 'physical'] })
+    .notNull()
+    .default('digital'),
+  license: text('license', { enum: ['personal', 'commercial'] })
+    .notNull()
+    .default('personal'),
+  /** Standard size set, e.g. ["5x7", "8x10"]. */
+  sizeSet: text('size_set', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
+  /** Optional compliance marker for physical/print-on-demand listings. */
+  complianceStatus: text('compliance_status'),
+  /** Base price in integer cents so money never round-trips through a float. */
+  basePriceCents: integer('base_price_cents'),
+  currency: text('currency').notNull().default('usd'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+});
+
+export const offerRolls = sqliteTable(
+  'offer_rolls',
+  {
+    offerId: text('offer_id')
+      .notNull()
+      .references(() => offers.id, { onDelete: 'cascade' }),
+    rollId: text('roll_id')
+      .notNull()
+      .references(() => rolls.id, { onDelete: 'cascade' })
+  },
+  (table) => [
+    primaryKey({ columns: [table.offerId, table.rollId] }),
+    index('offer_rolls_roll').on(table.rollId)
+  ]
+);
+
+/**
+ * One offer or one roll on one channel (PAT-185). A `sale` lists `rollId` or `offerId`; a `promo`
+ * points at the offer it advertises through `targetOfferId`. All figures are entered by hand.
+ */
+export const publications = sqliteTable(
+  'publications',
+  {
+    id: text('id').primaryKey(),
+    type: text('type', { enum: ['sale', 'promo'] }).notNull(),
+    /** Free text: gumroad, etsy, x, ... */
+    channel: text('channel').notNull(),
+    url: text('url'),
+    status: text('status', { enum: ['draft', 'live', 'paused', 'removed'] })
+      .notNull()
+      .default('draft'),
+    publishedAt: text('published_at'),
+    priceCents: integer('price_cents'),
+    feesCents: integer('fees_cents'),
+    netCents: integer('net_cents'),
+    /** Visits/views on the listing or post. */
+    visits: integer('visits').notNull().default(0),
+    favorites: integer('favorites').notNull().default(0),
+    orders: integer('orders').notNull().default(0),
+    clicks: integer('clicks').notNull().default(0),
+    /** Referral or UTM tag used to attribute traffic. */
+    referralTag: text('referral_tag'),
+    /** Renewal or expiry date for the listing. ISO date strings. */
+    renewsAt: text('renews_at'),
+    notes: text('notes'),
+    rollId: text('roll_id').references(() => rolls.id, { onDelete: 'cascade' }),
+    offerId: text('offer_id').references(() => offers.id, { onDelete: 'cascade' }),
+    /** For `promo`, the offer the post sends traffic to. */
+    targetOfferId: text('target_offer_id').references(() => offers.id, { onDelete: 'set null' }),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull()
+  },
+  (table) => [
+    index('publications_roll').on(table.rollId),
+    index('publications_offer').on(table.offerId),
+    index('publications_target_offer').on(table.targetOfferId),
+    index('publications_channel').on(table.channel)
   ]
 );
 

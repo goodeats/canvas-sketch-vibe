@@ -8,8 +8,14 @@ import { getTableConfig } from 'drizzle-orm/sqlite-core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ENGINE_VERSION, UNRESOLVED_ENGINE_PIN } from '../src/index.js';
 import {
+  artworkVariants,
+  collectionRolls,
+  collections,
   connections,
   oauthAttempts,
+  offerRolls,
+  offers,
+  publications,
   recipeRevisions,
   recipes,
   rolls,
@@ -151,7 +157,21 @@ describe('recipe store via the CLI', () => {
     expect(readdirSync(join(dir, 'data'))).toEqual(['art.sqlite']);
 
     const sqlite = new Database(dbPath, { readonly: true });
-    for (const table of [recipes, recipeRevisions, rolls, users, connections, sessions, oauthAttempts]) {
+    for (const table of [
+      recipes,
+      recipeRevisions,
+      rolls,
+      users,
+      connections,
+      sessions,
+      oauthAttempts,
+      artworkVariants,
+      collections,
+      collectionRolls,
+      offers,
+      offerRolls,
+      publications
+    ]) {
       const { name, columns } = getTableConfig(table);
       const actual = (
         sqlite.prepare(`SELECT name FROM pragma_table_xinfo('${name}')`).all() as { name: string }[]
@@ -197,7 +217,19 @@ describe('recipe store via the CLI', () => {
 
     const upgraded = new Database(dbPath, { readonly: true });
     expect(upgraded.prepare('SELECT name FROM recipes').all()).toEqual([{ name: 'kept-recipe' }]);
-    for (const table of [recipeRevisions, users, connections, sessions, oauthAttempts]) {
+    for (const table of [
+      recipeRevisions,
+      users,
+      connections,
+      sessions,
+      oauthAttempts,
+      artworkVariants,
+      collections,
+      collectionRolls,
+      offers,
+      offerRolls,
+      publications
+    ]) {
       const { name, columns } = getTableConfig(table);
       const actual = (
         upgraded.prepare(`SELECT name FROM pragma_table_xinfo('${name}')`).all() as { name: string }[]
@@ -226,6 +258,51 @@ describe('recipe store via the CLI', () => {
     const upgraded = new Database(dbPath, { readonly: true });
     expect(upgraded.prepare('SELECT username FROM users').all()).toEqual([{ username: 'goodeats' }]);
     for (const table of [oauthAttempts, recipeRevisions]) {
+      const { name, columns } = getTableConfig(table);
+      const actual = (
+        upgraded.prepare(`SELECT name FROM pragma_table_xinfo('${name}')`).all() as { name: string }[]
+      )
+        .map((c) => c.name)
+        .sort();
+      expect(actual, `${name}: schema.ts and migrations/ disagree; run db:generate`).toEqual(
+        columns.map((c) => c.name).sort()
+      );
+    }
+    upgraded.close();
+  });
+
+  it('upgrades a DB stopped at 0005 with its rolls intact and adds the studio tables', async () => {
+    mkdirSync(join(dir, 'data'), { recursive: true });
+    const sqlite = new Database(dbPath);
+    applyJournaledMigrations(sqlite, [
+      '0000_init',
+      '0001_auth-tables',
+      '0002_oauth-attempts',
+      '0003_revision-engine-version',
+      '0004_parent-roll-id',
+      '0005_roll-scene-json'
+    ]);
+    sqlite.exec(`
+      INSERT INTO recipes (id, name, created_at, updated_at)
+        VALUES ('kept-recipe-id', 'kept-recipe', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
+      INSERT INTO recipe_revisions (id, recipe_id, revision, recipe_json, engine_version, created_at)
+        VALUES ('kept-revision-id', 'kept-recipe-id', 1, '${JSON.stringify(greenFieldJson)}', '${ENGINE_VERSION}', '2026-01-01T00:00:00.000Z');
+      INSERT INTO rolls (id, revision_id, seed, engine_version, item_count, starred, png, png_width, created_at)
+        VALUES ('kept-roll-id', 'kept-revision-id', 'kept-seed', '${ENGINE_VERSION}', 4, 0, 'png', 120, '2026-01-02T00:00:00.000Z');
+    `);
+    sqlite.close();
+
+    expect((await triangle('recipes')).lines).toEqual([
+      { id: 'kept-recipe-id', name: 'kept-recipe', revision: 1, updatedAt: expect.any(String) }
+    ]);
+
+    const upgraded = new Database(dbPath, { readonly: true });
+    expect(
+      upgraded
+        .prepare('SELECT id, seed, engine_version, curation_notes FROM rolls WHERE id = ?')
+        .get('kept-roll-id')
+    ).toEqual({ id: 'kept-roll-id', seed: 'kept-seed', engine_version: ENGINE_VERSION, curation_notes: '' });
+    for (const table of [artworkVariants, collections, collectionRolls, offers, offerRolls, publications]) {
       const { name, columns } = getTableConfig(table);
       const actual = (
         upgraded.prepare(`SELECT name FROM pragma_table_xinfo('${name}')`).all() as { name: string }[]
