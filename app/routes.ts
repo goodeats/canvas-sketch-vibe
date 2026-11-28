@@ -28,6 +28,10 @@ export default [
         route(':rollId', `${pages}/rolls.$rollId.tsx`)
       ])
     ]),
+    ...prefix('artworks', [
+      index(`${pages}/artworks._index.tsx`),
+      route(':artworkId', `${pages}/artworks.$artworkId.tsx`)
+    ]),
     ...prefix('api', [
       route('recipes', `${pages}/api.recipes.ts`),
       route('rolls', `${pages}/api.rolls.ts`),

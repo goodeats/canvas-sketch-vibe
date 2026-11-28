@@ -25,11 +25,15 @@ function formatRouteErrorData(data: unknown): string {
 export function GalleryErrorPage({
   status,
   title,
-  body
+  body,
+  backHref = '/rolls',
+  backLabel = 'Back to Rolls'
 }: {
   status?: number;
   title: string;
   body?: ReactNode;
+  backHref?: string;
+  backLabel?: string;
 }) {
   return (
     <div className="bg-background flex min-h-[60svh] items-center px-4 py-16 sm:px-6">
@@ -42,7 +46,7 @@ export function GalleryErrorPage({
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         {body ? <div className="text-muted-foreground text-sm">{body}</div> : null}
         <Button asChild variant="outline" className="min-h-11">
-          <Link to="/rolls">Back to Rolls</Link>
+          <Link to={backHref}>{backLabel}</Link>
         </Button>
       </div>
     </div>
