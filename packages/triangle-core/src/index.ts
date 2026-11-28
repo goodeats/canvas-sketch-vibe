@@ -65,6 +65,7 @@ export {
   type PrintSizeOptions,
   resolvePrintSize
 } from './render/print-size.js';
+export { type PlotSvgOptions, renderPlotSvg } from './render/render-plot-svg.js';
 export { type PrintSvgOptions, type PrintSvgUnit, renderPrintSvg } from './render/render-print.js';
 export { renderSvg } from './render/render-svg.js';
 export type { LockTrait, Scene, SceneBlend, SceneItem, SceneLayer } from './scene.js';

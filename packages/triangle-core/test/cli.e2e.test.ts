@@ -16,6 +16,7 @@ const layeredStroke = join(packageRoot, 'fixtures', 'recipes', 'v1', 'layered-st
 const offsetGrids = join(packageRoot, 'fixtures', 'recipes', 'v1', 'offset-grids.json');
 const posterGrid = join(packageRoot, 'fixtures', 'recipes', 'v1', 'poster-mosaic-grid.json');
 const tessellateGrout = join(packageRoot, 'fixtures', 'recipes', 'v1', 'tessellate-grout.json');
+const plotTessellate = join(packageRoot, 'fixtures', 'recipes', 'v1', 'plot-tessellate.json');
 const strokeWidthRange = join(packageRoot, 'fixtures', 'recipes', 'v1', 'stroke-width-range.json');
 const colorRange = join(packageRoot, 'fixtures', 'recipes', 'v1', 'color-range.json');
 const placementSkip = join(packageRoot, 'fixtures', 'recipes', 'v1', 'placement-skip-quadrant.json');
@@ -80,6 +81,22 @@ describe('triangle CLI', () => {
       (await triangle('roll', greenField, '-s', 'small', '-o', out, '-f', 'png', '-w', '300')).stdout
     );
     expect(pngSize(roll.png)).toEqual({ width: 300, height: 300 });
+  });
+
+  it('writes a deterministic plot SVG from a recipe and seed', async () => {
+    const first = lines(
+      (await triangle('roll', plotTessellate, '-s', 'plot', '-o', join(out, 'a'), '-f', 'none', '--plot'))
+        .stdout
+    )[0];
+    const second = lines(
+      (await triangle('roll', plotTessellate, '-s', 'plot', '-o', join(out, 'b'), '-f', 'none', '--plot'))
+        .stdout
+    )[0];
+    expect(first.plot).toMatch(/\.plot\.svg$/);
+    const plot = readFileSync(first.plot, 'utf8');
+    expect(plot).toContain('inkscape:groupmode="layer"');
+    expect(plot).not.toContain('<rect');
+    expect(readFileSync(second.plot, 'utf8')).toBe(plot);
   });
 
   it('validates a good recipe', async () => {
