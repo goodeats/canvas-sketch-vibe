@@ -74,6 +74,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-40 | Private shadcn registry | Hosted `@traingles` catalog at `GET /r/{name}.json` with Bearer `REGISTRY_TOKEN`; build to `registry/r/` (not `public/`); seed from rolls UI + theme | 88% | A second public catalog, or install targets diverge from live app paths |
 | T-41 | MCP resources, links, prompts | Roll PNG/SVG are MCP resources at the app's own `/api/rolls/:id.png` and `.svg`; `roll` / `get_roll_image` add `resource_link` blocks; `make-art` prompt mirrors the guide; links use the request origin (stdio: `APP_ORIGIN` or localhost) | 88% | Images move to a separate asset host, or MCP goes OAuth and links must be per-user/signed |
 | T-42 | Print export | Export-only preset sizes × DPI, 0.125 in bleed, crop marks; `renderPrintSvg` wraps the frozen SVG; cap at the 20,000 px recipe canvas max; generic `width` keeps 4096 | 88% | New engine-level margins, or the app needs > 20,000 px exports |
+| T-43 | Pan/zoom canvas | One `PanZoomCanvas` over `react-zoom-pan-pinch` for Lab, Focus, and Board; `fitOnInit`, `minScale < 1`, shared zoom/fit/100% controls | 88% | Rolls needs a node canvas (it does not), or the library stops working |
 
 ---
 
@@ -302,9 +303,13 @@ PAT-128. The repeated engine-PR checklist (green checks, frozen engines and exis
 
 ### T-34 Lab preview in the browser (88%)
 
-PAT-71. `/lab` edits a recipe in the right panel and previews it in the page with `generate` + `renderSvg` from `@canvas-sketch-vibe/triangle-core`, debounced 160ms. The last good SVG stays up when the recipe is invalid. Save and Re-roll are `POST /api/rolls`, which parses again, checks the item budget and the released engine, generates, then `saveRecipe` and `addRoll`. The client does not import `./png` or `./store`. Frozen engines 1.4.0 and later import `node:zlib` through `png-data-uri.ts`, so the client bundle (and Storybook) resolve that module to `src/lib/browser-png-data-uri.ts`, which throws if a pixel recipe is previewed. Node tests, SSR, and `POST /api/rolls` keep the real decoder. A preset or stored recipe is loaded by the lab loader; the picker does not ship every fixture body.
+PAT-71. `/lab` edits a recipe in the right panel and previews it in the page with `generate` + `renderSvg` from `@canvas-sketch-vibe/triangle-core`, debounced 160ms. The last good SVG stays up when the recipe is invalid. Save and Re-roll are `POST /api/rolls`, which parses again, checks the item budget and the released engine, generates, then `saveRecipe` and `addRoll`. The client does not import `./png` or `./store`. Frozen engines 1.4.0 and later reach `node:zlib` through `png-data-uri.ts` (2.3.0+) or the frozen `png-v1-4-0.ts` (1.4.0–2.2.0), so the client bundle (and Storybook) resolve both modules to `src/lib/browser-png-data-uri.ts`, which throws if a pixel recipe is previewed. Node tests, SSR, and `POST /api/rolls` keep the real decoder. A preset or stored recipe is loaded by the lab loader; the picker does not ship every fixture body.
 
 **Why:** the ticket asks for a live browser preview, and rewriting frozen engines to drop the PNG import would change files that must stay frozen. **Alternatives:** preview via a server PNG (extra round trip, and the ticket says client `generate`); a browser inflate of the real decoder (pixel is out of scope for Lab v1, and a second decoder can drift). **Revisit when:** Lab edits pixel fill or stroke.
+
+### T-43 Shared pan/zoom canvas (88%)
+
+PAT-192. Lab, Focus, and Board render through one app-layer `PanZoomCanvas` (`src/components/canvas/pan-zoom-canvas.tsx`) on the existing `react-zoom-pan-pinch` 4.4.0 dependency. It owns `fitOnInit`, wheel/trackpad/touch pinch, click/Space/middle-drag pan, double-click fit, and one 44px toolbar with a visible scale readout (zoom out, zoom in, fit, reset to 100%). Lab passes the recipe's true pixel frame as unscaled content, `minScale` below 1, and a `fitKey` of `width×height` so an aspect chip re-runs fit after the size observer settles. The transform is view-only: export and save still use `recipe.canvas`. **Alternatives:** React Flow/tldraw (node-graph editors; the stage is one artboard, not a graph); a Lab-only `TransformWrapper` (duplicates three wrappers); a second default aspect (PAT-188 already sets 9:16 1080×1920). **Revisit when:** the optional `/rolls` canvas needs editing or graph semantics, or the library loses these gestures.
 
 ### T-36 Labeled agent-build Ralph loop (88%) (PAT-141)
 
@@ -432,3 +437,4 @@ One cap sits outside the tool, at the hosted transport (PAT-156). A single `POST
 | 2026-11-28 | agent | T-40 (PAT-187): private `@traingles` shadcn registry at `GET /r/{name}.json` with Bearer `REGISTRY_TOKEN`; build output under `registry/r/` so `clientAssets` cannot leak it. |
 | 2026-11-28 | agent | T-41 (PAT-88): roll PNG/SVG as MCP resources at the app's `/api/rolls/:id.png`/`.svg`; `resource_link` blocks from `roll`/`get_roll_image`; `make-art` prompt. |
 | 2026-11-28 | agent | T-42 (PAT-87): export-only physical print presets with DPI, 0.125 in bleed, and crop marks. `renderPrintSvg` wraps the frozen engine SVG (contain inside trim, background through the margin); the SVG root uses real units. Print cap is the 20,000 px recipe canvas max; generic `width` stays 4096. No schema, engine, scene, DB, or stored-PNG change. |
+| 2026-11-28 | agent | T-43 (PAT-192): shared `PanZoomCanvas` for Lab/Focus/Board over `react-zoom-pan-pinch`; `fitOnInit`, `minScale < 1`, view-only transform so export/save keep `recipe.canvas`. |
