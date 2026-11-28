@@ -30,6 +30,23 @@ pin forward or pick a simpler preset.
 - **screen-over-dark** — a dark ground with cyan and gold overlaps that glow
   (1.2.0, `screen` blend).
 
+## Seeded fields
+
+Fields sample one scalar per triangle at its normalized canvas position and use
+it to modulate size, rotation, fill lightness, or density (engine 2.5.0).
+
+- **fields-flow-gradient** — a coherent flow piece with all four field types and
+  targets: noise sizes, a wave turn, a linear lightness ramp, and a radial
+  density falloff (2.5.0).
+- **fields-noise-size** — fractal noise clouds drive triangle size across a grid
+  (2.5.0, noise → size).
+- **fields-radial-rotation** — triangles turn by their distance from the centre,
+  making rings of rotation (2.5.0, radial → rotation).
+- **fields-linear-colour** — a downward ramp from dark to light fill, with no hue
+  shift (2.5.0, linear → colour).
+- **fields-wave-density** — a wave keeps triangles in vertical bands and thins
+  them between (2.5.0, wave → density).
+
 ## Color and stroke
 
 - **color-range** — a grid whose fills sweep the OKLCH arc from magenta to
