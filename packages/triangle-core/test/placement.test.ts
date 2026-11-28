@@ -465,7 +465,7 @@ describe('placement generation (engine 2.1.0)', () => {
     expect(full.items).toHaveLength(4);
     expect(full.items.map((item) => item.fill)).toEqual(['#ff0000', '#00ff00', '#0000ff', '#ffffff']);
     expect(placed.items).toEqual(full.items.filter((item) => item.fill !== '#ffffff'));
-    expect(placed.engineVersion).toBe('2.4.0');
+    expect(placed.engineVersion).toBe('2.5.0');
     expect(generate(withPlacement, goldenSeed)).toEqual(placed);
   });
 
@@ -668,7 +668,7 @@ describe('placement generation (engine 2.1.0)', () => {
         new RegExp(`engine ${pin.replaceAll('.', '\\.')} does not support placement`)
       );
     }
-    expect(ENGINE_VERSION).toBe('2.4.0');
+    expect(ENGINE_VERSION).toBe('2.5.0');
     expect(placed.engineVersion).toBe(ENGINE_VERSION);
   });
 
@@ -790,8 +790,8 @@ describe('placement fixture goldens', () => {
       layers: Array<{ designs: { placement: Record<string, unknown> } }>;
     };
     const recipe = parseRecipe(raw);
-    const scene = generate(recipe, goldenSeed);
-    expect(scene.engineVersion).toBe(ENGINE_VERSION);
+    const scene = generate(recipe, goldenSeed, '2.4.0');
+    expect(scene.engineVersion).toBe('2.4.0');
     expect(scene.items.length).toBeGreaterThan(0);
     expect(scene.items.length).toBeLessThan(48);
     expect(scene.items.every((item) => item.fill !== '#ffffff')).toBe(true);
@@ -800,8 +800,10 @@ describe('placement fixture goldens', () => {
       ...centroidRaw.layers[0]!.designs.placement,
       sample: 'centroid'
     };
-    const centroid = generate(parseRecipe(centroidRaw), goldenSeed);
+    const centroid = generate(parseRecipe(centroidRaw), goldenSeed, '2.4.0');
     expect(scene.items.length).toBeLessThan(centroid.items.length);
+    const current = generate(recipe, goldenSeed);
+    expect({ ...current, engineVersion: '2.4.0' }).toEqual(scene);
     await expect(`${JSON.stringify(scene, null, 2)}\n`).toMatchFileSnapshot(
       join('__goldens__', 'v1', 'placement-sample-vertices.scene.json')
     );
