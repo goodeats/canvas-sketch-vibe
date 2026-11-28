@@ -6,7 +6,9 @@ For a walkthrough that starts in the hosted app, open [Getting started](/docs/ge
 
 The rest of this guide is the local sketch editor.
 
-On desktop the sidebar groups destinations under **Library** (Recent, Starred), **Create** (Lab), **Studio** (coming soon), and **Learn** (Docs, Guides). **More** holds the sketch editor, prompts, and templates. Docs and Guides also open on a phone from the Docs tab.
+On desktop the sidebar groups destinations under **Library** (Recent, Starred), **Create** (Lab), **Studio** (Studio, Artworks), and **Learn** (Docs, Guides). **More** holds the sketch editor, prompts, templates, and Artworks. Docs and Guides also open on a phone from the Docs tab.
+
+Studio is the selling side. [Artworks](https://traingles.com/artworks) lists every roll as an artwork with its provenance (seed, engine version, recipe), plus curation and copyright notes and the file variants you have made from it. The creative feed stays at Rolls. Collections, offers, publications, and studio metrics come next; there is no checkout or billing.
 
 ---
 

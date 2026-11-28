@@ -1,4 +1,14 @@
 export {
+  type ArtworkCollectionRow,
+  type ArtworkDetailRow,
+  type ArtworkOfferRow,
+  type ArtworkPublicationRow,
+  type ArtworkRow,
+  ArtworkStore,
+  type ArtworkVariantInput,
+  type ArtworkVariantRow
+} from './artwork-store.js';
+export {
   type AuthSession,
   AuthStore,
   type AuthUser,
@@ -35,4 +45,15 @@ export {
   type StoredRevision,
   StoreError
 } from './recipe-store.js';
-export { connections, oauthAttempts, sessions, users } from './schema.js';
+export {
+  artworkVariants,
+  collectionRolls,
+  collections,
+  connections,
+  oauthAttempts,
+  offerRolls,
+  offers,
+  publications,
+  sessions,
+  users
+} from './schema.js';

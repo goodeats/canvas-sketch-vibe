@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   LayoutTemplate,
   LogOut,
+  Palette,
   PenTool,
   Sparkles,
   Star
@@ -28,7 +29,7 @@ import {
 } from '@/components/ui/sidebar';
 import { TriangleMark, Wordmark } from './wordmark';
 
-export type RollsSection = 'feed' | 'detail' | 'lab' | 'docs' | 'guides' | 'studio';
+export type RollsSection = 'feed' | 'detail' | 'lab' | 'docs' | 'guides' | 'studio' | 'artworks';
 
 const itemClass =
   'min-h-11 min-w-11 data-active:bg-sidebar-accent data-active:shadow-[inset_2px_0_0_0_var(--brand)]';
@@ -133,6 +134,19 @@ export function RollSidebarBody({
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'artworks'}
+                  tooltip="Artworks"
+                  className={itemClass}
+                >
+                  <Link to="/artworks" aria-current={section === 'artworks' ? 'page' : undefined}>
+                    <Palette />
+                    <span>Artworks</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -189,6 +203,14 @@ export function RollSidebarBody({
                   <Link to="/templates">
                     <LayoutTemplate />
                     <span>Templates</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Artworks" className={itemClass}>
+                  <Link to="/artworks">
+                    <Palette />
+                    <span>Artworks</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

@@ -1,5 +1,7 @@
 import { RollsShell } from '@features/rolls/components/rolls-shell';
+import { Link } from 'react-router';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 
 export function DashboardView({ staging }: { staging: boolean }) {
   return (
@@ -10,8 +12,8 @@ export function DashboardView({ staging }: { staging: boolean }) {
       right={
         <section className="flex flex-col gap-2 p-4">
           <h2 className="text-sm font-medium">Studio</h2>
-          <p className="text-muted-foreground text-sm">
-            This panel will hold Studio controls once the schema and selling pages land.
+          <p className="text-muted-foreground text-sm leading-6">
+            Artworks is live. Collections, offers, publications, and dashboard metrics follow.
           </p>
         </section>
       }
@@ -19,17 +21,22 @@ export function DashboardView({ staging }: { staging: boolean }) {
       <main className="flex min-w-0 flex-col gap-4 p-4 md:p-6">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-2xl font-semibold tracking-tight">Studio</h1>
-          <Badge variant="secondary">Coming soon</Badge>
+          <Badge variant="secondary">In progress</Badge>
         </div>
         <p className="text-muted-foreground max-w-xl text-sm leading-6">
-          Studio is coming soon. It is where you will manage the selling side of your art. There is nothing to
-          set up yet — your rolls, stars, and exports keep working exactly as they do today.
+          Studio is where you manage the selling side of your art. Start with the artwork catalog: every roll
+          is there with its provenance, plus curation notes and file variants you enter by hand. Your rolls,
+          stars, and exports keep working exactly as they do today.
         </p>
         <div className="rounded-lg border border-dashed p-4 md:p-6">
-          <h2 className="text-sm font-medium">Nothing here yet</h2>
+          <h2 className="text-sm font-medium">Artworks</h2>
           <p className="text-muted-foreground mt-1 text-sm leading-6">
-            This is a placeholder so Studio has a home in the app. Follow-up tickets will add the real pages.
+            Browse the sell-side catalog, add copyright and authorship notes, and record the files you have
+            made from each piece.
           </p>
+          <Button asChild variant="outline" className="mt-3 min-h-11">
+            <Link to="/artworks">Open Artworks</Link>
+          </Button>
         </div>
       </main>
     </RollsShell>
