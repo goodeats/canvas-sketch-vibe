@@ -100,6 +100,12 @@ send no `Origin` header, such as Cursor and curl, are allowed.
 | `upgrade_recipe` | Copies a revision onto a newer pin. The original stays. |
 | `upgrade_roll` | Copies a roll onto a newer pin, keeps the source seed, and sets `parentRollId` to the source. |
 
+New work in the app starts at **1080×1920 (9:16 iPhone portrait)**. MCP does not
+invent a canvas: `recipe.canvas.width` and `height` are required, so pass them in
+an inline recipe or copy the `iphone-portrait` preset returned by
+`list_presets`. The `width` argument on `roll`, `sequence`, and
+`get_roll_image` is a preview/export width, not a canvas default.
+
 A few behaviours worth knowing:
 
 - An inline recipe with no `name` is stored as `untitled-` plus a short hash of

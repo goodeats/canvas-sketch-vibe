@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "name": "iphone-portrait",
+  "description": "A 1080×1920 (9:16) portrait field sized for an iPhone frame or IG Story; copy it and change the palette.",
+  "canvas": { "width": 1080, "height": 1920, "background": "#0b1020" },
+  "layers": [
+    {
+      "name": "field",
+      "designs": {
+        "layout": { "style": "random", "count": 2200 },
+        "size": { "min": 1.5, "max": 4.5, "format": "percent", "basis": "canvas-width" },
+        "palette": ["#0b1020", "#0b1020", "#f472b6", "#fbbf24", "#38bdf8"],
+        "fill": { "basis": "palette-random" },
+        "stroke": { "basis": "defined", "color": "#ffffff" },
+        "line": { "width": 5, "format": "percent", "basis": "size" },
+        "rotate": { "basis": "random" }
+      }
+    }
+  ]
+}

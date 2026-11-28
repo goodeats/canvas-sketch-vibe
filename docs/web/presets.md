@@ -2,7 +2,8 @@
 
 A **preset** is a ready-made recipe to start from. Open one in [Lab](/lab),
 change the seed, and edit the layers. Presets are starting points, not locked
-templates.
+templates. A blank Lab canvas defaults to **1080×1920 (9:16 iPhone portrait)**;
+presets keep their own canvas size.
 
 The names below are the files in
 `packages/triangle-core/fixtures/recipes/v1/`; MCP `list_presets` returns the
@@ -13,6 +14,8 @@ pin forward or pick a simpler preset.
 
 ## Fields and grids
 
+- **iphone-portrait** — a 1080×1920 (9:16) random field sized for an iPhone frame
+  or IG Story; the same canvas new work starts from.
 - **green-field** — a dense green field with a few coral triangles; the simplest
   random field.
 - **grid-minimal** — a small, tidy two-color grid with four fixed directions.

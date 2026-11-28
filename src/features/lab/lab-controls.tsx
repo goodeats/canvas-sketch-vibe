@@ -1,6 +1,7 @@
 import { RELEASED_ENGINE_VERSIONS } from '@canvas-sketch-vibe/triangle-core';
 import type { StoredRecipeOption } from '@shared/rolls/feed';
 import type { LabIssue, LabPresetOption } from '@shared/rolls/lab';
+import { ASPECT_PRESETS, type AspectPreset, aspectPresetFor, DEFAULT_ASPECT_PRESET } from '@shared/sketch';
 import { Copy, Dices, Plus, Trash2 } from 'lucide-react';
 import { type ChangeEvent, type ReactNode, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
@@ -9,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
   blankLayer,
+  blankRecipe,
   editRecipe,
   engineSupportsTone,
   type ImageFit,
@@ -969,9 +971,59 @@ function LayerFields({
   );
 }
 
-function OpenList({ presets, recipes }: { presets: LabPresetOption[]; recipes: StoredRecipeOption[] }) {
+function AspectPresets({
+  width,
+  height,
+  onPick
+}: {
+  width: number | string;
+  height: number | string;
+  onPick: (preset: AspectPreset) => void;
+}) {
+  const active = aspectPresetFor(width, height);
+  return (
+    <fieldset className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0">
+      <legend className="sr-only">Canvas aspect ratio</legend>
+      {ASPECT_PRESETS.map((preset) => {
+        const selected = active?.value === preset.value;
+        return (
+          <Button
+            key={preset.value}
+            type="button"
+            variant={selected ? 'secondary' : 'outline'}
+            className="min-h-11"
+            aria-pressed={selected}
+            aria-label={`${preset.label} (${preset.width}×${preset.height})`}
+            onClick={() => onPick(preset)}
+          >
+            {preset.label}
+          </Button>
+        );
+      })}
+    </fieldset>
+  );
+}
+
+function OpenList({
+  presets,
+  recipes,
+  onBlank
+}: {
+  presets: LabPresetOption[];
+  recipes: StoredRecipeOption[];
+  onBlank: () => void;
+}) {
   return (
     <div className="flex min-w-0 flex-col gap-4">
+      <p className="text-muted-foreground text-sm">
+        Choose a starting recipe or start blank. Nothing is saved until you say so.
+      </p>
+      <section className="flex min-w-0 flex-col gap-1">
+        <h2 className="font-medium text-sm">Start blank</h2>
+        <Button type="button" variant="outline" className="min-h-11 justify-start" onClick={onBlank}>
+          Blank {DEFAULT_ASPECT_PRESET.label} — {DEFAULT_ASPECT_PRESET.width}×{DEFAULT_ASPECT_PRESET.height}
+        </Button>
+      </section>
       <section className="flex min-w-0 flex-col gap-1">
         <h2 className="font-medium text-sm">Presets</h2>
         {presets.map((preset) => (
@@ -1119,6 +1171,18 @@ export function LabControls({
           <>
             <section className="flex min-w-0 flex-col gap-3" aria-label="Canvas">
               <h2 className="font-medium text-sm">Canvas</h2>
+              <AspectPresets
+                width={recipe.canvas.width}
+                height={recipe.canvas.height}
+                onPick={(aspect) =>
+                  onRecipe(
+                    editRecipe(recipe, (draft) => {
+                      draft.canvas.width = aspect.width;
+                      draft.canvas.height = aspect.height;
+                    })
+                  )
+                }
+              />
               <Field label="Name" path="name" issues={issues}>
                 {(id, invalid) => (
                   <Input
@@ -1229,12 +1293,8 @@ export function LabControls({
               Add layer
             </Button>
           </>
-        ) : (
-          <p className="text-muted-foreground text-sm">
-            Choose a starting recipe. Nothing is saved until you say so.
-          </p>
-        )}
-        <OpenList presets={presets} recipes={recipes} />
+        ) : null}
+        <OpenList presets={presets} recipes={recipes} onBlank={() => onRecipe(blankRecipe())} />
       </div>
     </div>
   );

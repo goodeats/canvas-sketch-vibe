@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { parseRecipe, RELEASED_ENGINE_VERSIONS } from '@canvas-sketch-vibe/triangle-core';
+import { DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH } from '@shared/sketch';
 import { describe, it } from 'vitest';
 import {
   blankLayer,
+  blankRecipe,
   defaultTone,
   engineSupportsTone,
   MAX_IMAGE_DECODED_BYTES,
@@ -33,6 +35,21 @@ function recipeWith(layer: ReturnType<typeof blankLayer>) {
     layers: [layer]
   };
 }
+
+describe('lab blank recipe', () => {
+  it('starts at the 9:16 iPhone portrait canvas (1080×1920)', () => {
+    const recipe = blankRecipe();
+
+    assert.equal(recipe.canvas.width, DEFAULT_CANVAS_WIDTH);
+    assert.equal(recipe.canvas.height, DEFAULT_CANVAS_HEIGHT);
+    assert.deepEqual([recipe.canvas.width, recipe.canvas.height], [1080, 1920]);
+    assert.equal(recipe.layers.length, 1);
+  });
+
+  it('parses as a recipeV1 document', () => {
+    assert.doesNotThrow(() => parseRecipe(blankRecipe()));
+  });
+});
 
 describe('lab draft image helpers', () => {
   it('setImage writes the recipeV1 data-uri object and keeps fit', () => {
