@@ -27,7 +27,8 @@ export const LAYER_SCOPED_FIELDS = [
   'sourceImage',
   'sourceImages',
   'imageFit',
-  'imageHideInOutput'
+  'imageHideInOutput',
+  'tone'
 ] as const satisfies readonly (keyof SketchLayer)[];
 
 export function createLayerId(): string {

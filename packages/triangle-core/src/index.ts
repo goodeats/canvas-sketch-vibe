@@ -36,4 +36,5 @@ export {
 export { renderSvg } from './render/render-svg.js';
 export type { LockTrait, Scene, SceneBlend, SceneItem, SceneLayer } from './scene.js';
 export { parseSceneItemId, sceneItemId, sceneItemSlotKey } from './scene.js';
+export { applyToneHex, pixelConditionMatches, srgb8ToOklab } from './tone.js';
 export { CURRENT_SCHEMA_VERSION, ENGINE_VERSION, SCENE_VERSION } from './version.js';

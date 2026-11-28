@@ -49,6 +49,7 @@ export function LayerImagePanel({ persistedSketch }: LayerImagePanelProps) {
   const [isUploading, setIsUploading] = useState(false);
   const { getValues, setValue } = useFormContext<SketchDraft>();
   const sourceImagesBinding = useLayerFieldBinding('sourceImages');
+  const tone = useLayerFieldBinding('tone');
   const imageFit = useLayerFieldBinding('imageFit');
   const imageHideInOutput = useLayerFieldBinding('imageHideInOutput');
   const frameX = useLayerFieldBinding('frameX');
@@ -70,6 +71,9 @@ export function LayerImagePanel({ persistedSketch }: LayerImagePanelProps) {
   const setSourceImages = (next: LayerSourceImage[]) => {
     sourceImagesBinding.onChange(next.length > 0 ? next : undefined);
     setValue(`layers.${layerIndex}.sourceImage`, undefined, { shouldDirty: true });
+    if (next.length === 0) {
+      tone.onChange(undefined);
+    }
   };
 
   const handleChooseFile = () => {

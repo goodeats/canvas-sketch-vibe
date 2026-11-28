@@ -13,6 +13,7 @@ import type {
   strokeBases
 } from './constants.js';
 import type { SketchExportSettings } from './export.js';
+import type { SketchTone } from './tone.js';
 
 export type { SketchExportSettings } from './export.js';
 
@@ -148,6 +149,8 @@ export interface SketchLayer {
   imageFit?: ImageFit;
   /** When true, source image is omitted from final output (triangles only). */
   imageHideInOutput?: boolean;
+  /** Pixel-conditional tone on sampled fill/stroke (engine 2.3.0+). Requires source images. */
+  tone?: SketchTone;
 }
 
 export interface ScriptTriangleSpec {

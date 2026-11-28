@@ -50,6 +50,7 @@ Client: `browser-image-compression` in `src/features/sketches/lib/prepare-sketch
 | `sourceImage` | Legacy single image — migrated to `sourceImages` on load |
 | `imageFit` | Shared fit for all images in stack (`cover`, `contain`, …) |
 | `imageHideInOutput` | Omit source composite from export output |
+| `tone` | Optional pixel-conditional OKLCH lightness shift on sampled fill/stroke (engine 2.3.0+). Cleared when the last image is removed. Helpers: `shared/sketch/tone.ts` |
 | `frameX/Y/Width/Height` | Layer sample region (% of canvas, X/Y may be negative) |
 
 ### Per-image entry (`LayerSourceImage`)
@@ -76,6 +77,7 @@ Helpers: `shared/sketch/source-images.ts`, `shared/sketch/sketch-asset-filename.
 | Upload prep | `src/features/sketches/lib/prepare-sketch-image-upload.ts` |
 | Client API | `src/features/sketches/api/sketch-client.ts` → `uploadSketchAsset` |
 | Inspector UI | `src/features/editor/components/panels/layer-image-panel.tsx` |
+| Tone panel | `src/features/editor/components/panels/layer-tone-panel.tsx` (order 0.55, only with a visible image) |
 | Image rows | `layer-source-image-row.tsx`, `layer-source-image-metadata-details.tsx` |
 | Server route | `server/routes/sketch-routes.ts` → `POST /api/sketches/:id/assets` |
 | Server service | `server/services/sketch-asset-service.ts` |
@@ -102,6 +104,7 @@ When touching upload or layer images:
 ```
 - [ ] Shared types + Zod schemas stay aligned (types.ts, schemas.ts)
 - [ ] normalizeLayerSourceImagesOnLayer still migrates legacy sourceImage
+- [ ] Removing the last image also clears `layer.tone`
 - [ ] prepareSketchImageForUpload preserves filename + metadata
 - [ ] Server MAX_SKETCH_ASSET_* matches shared/sketch/assets.ts
 - [ ] validatePixelSamplingLayers uses layerHasVisibleSourceImages
