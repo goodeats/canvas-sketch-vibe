@@ -9,7 +9,8 @@ preview. Lab changes nothing in the library until you choose **Save as roll** or
 
 The controls panel lists two ways in:
 
-- **Presets** — ready-made recipes such as `green-field` or `grid-minimal`.
+- **Presets** — ready-made recipes such as `green-field` or `grid-minimal`. See
+  [Presets](/docs/presets) for what each one is for.
 - **Stored recipes** — recipes you or an agent already saved.
 
 From a saved roll, choose **Open in Lab** on the roll page. On a phone it is
@@ -53,10 +54,11 @@ and rotation. Optional attachments add more:
   matches a condition.
 - [Placement](/docs/lab/placement) — stub; the recipe field exists, Lab controls
   are still coming.
-- [Fields](/docs/lab/fields) — stub; seeded fields land in engine 2.5.0.
+- [Fields](/docs/lab/fields) — stub; seeded fields are in engine 2.5.0 and Lab
+  controls are still coming.
 
-The exact recipe keys and ranges are in the [Glossary](/docs/glossary). A fuller
-recipe reference is coming in a later docs update.
+The exact recipe keys and ranges are in the [Recipe reference](/docs/recipes).
+Terms are defined in the [Glossary](/docs/glossary).
 
 ## Related
 
