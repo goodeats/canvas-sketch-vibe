@@ -36,6 +36,10 @@ export default [
       index(`${pages}/artworks._index.tsx`),
       route(':artworkId', `${pages}/artworks.$artworkId.tsx`)
     ]),
+    ...prefix('collections', [
+      index(`${pages}/collections._index.tsx`),
+      route(':collectionId', `${pages}/collections.$collectionId.tsx`)
+    ]),
     ...prefix('api', [
       route('recipes', `${pages}/api.recipes.ts`),
       route('rolls', `${pages}/api.rolls.ts`),

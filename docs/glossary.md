@@ -85,7 +85,7 @@ A roll is still the artwork. These rows only reference `rolls.id`; none of them 
 | **artwork** | The sell-side view of one roll at `/artworks` and `/artworks/:rollId`. Provenance is read from the roll row; curation notes live on the roll; variants and selling rows reference it. Not a second artwork table. | `rolls` + `artwork_variants`; `ArtworkStore` |
 | **curation notes** | Free-text selection, authorship, and copyright notes entered by hand for posting or listing. | `rolls.curation_notes` |
 | **file variant** | Metadata for a file made from an artwork: label, pixel width/height, aspect ratio, print size, DPI. No second PNG blob. | `artwork_variants` |
-| **collection** | A style series; many-to-many with rolls. Carries listing SEO tags/keywords. | `collections`, `collection_rolls` |
+| **collection** | A style series; many-to-many with rolls. Carries hand-entered tags and listing SEO keywords. Deleting it never deletes a roll. | `collections` (`tags`, `keywords`), `collection_rolls` |
 | **offer** | A sellable pack built from one or more rolls, with format (`digital`/`physical`), license (`personal`/`commercial`), standard size set, optional compliance status, and base price in cents. | `offers`, `offer_rolls` |
 | **publication** | One offer or one roll on one channel: type (`sale`/`promo`), channel, URL, status, dates, price/fees/net, visits, favorites, orders, clicks, referral tag, notes. A promo links to the offer it advertises. Entered by hand; no storefront sync. | `publications` |
 
