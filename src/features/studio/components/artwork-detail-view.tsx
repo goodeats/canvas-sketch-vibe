@@ -7,6 +7,7 @@ import {
   type ArtworkVariant,
   variantLabel
 } from '@shared/studio/artworks';
+import { type CollectionSummary, collectionPath } from '@shared/studio/collections';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Form, Link, useNavigation } from 'react-router';
@@ -67,13 +68,17 @@ function EmptyNote({ children }: { children: ReactNode }) {
 
 export function ArtworkDetailView({
   artwork,
+  collections,
   result
 }: {
   artwork: ArtworkDetail;
+  collections: CollectionSummary[];
   result?: ArtworkActionResult | null;
 }) {
   const navigation = useNavigation();
   const busy = navigation.state !== 'idle';
+  const assigned = new Set(artwork.collections.map((collection) => collection.id));
+  const availableCollections = collections.filter((collection) => !assigned.has(collection.id));
 
   return (
     <main className="flex min-w-0 flex-col gap-6 p-4 md:p-6">
@@ -301,13 +306,61 @@ export function ArtworkDetailView({
             Collections
           </h2>
           {artwork.collections.length === 0 ? (
-            <EmptyNote>Style series and SEO tags land in the collections ticket.</EmptyNote>
+            <EmptyNote>Not in any collection yet.</EmptyNote>
           ) : (
-            <ul className="list-none text-sm">
+            <ul className="flex list-none flex-col gap-1.5 text-sm">
               {artwork.collections.map((collection) => (
-                <li key={collection.id}>{collection.name}</li>
+                <li key={collection.id} className="flex min-w-0 items-center justify-between gap-2">
+                  <Link
+                    to={collectionPath(collection.id)}
+                    className="min-w-0 truncate underline-offset-4 hover:underline"
+                  >
+                    {collection.name}
+                  </Link>
+                  <Form method="post">
+                    <input type="hidden" name="intent" value="remove-from-collection" />
+                    <input type="hidden" name="collectionId" value={collection.id} />
+                    <Button
+                      type="submit"
+                      variant="ghost"
+                      size="icon-lg"
+                      className="text-muted-foreground hover:text-destructive size-11 shrink-0"
+                      aria-label={`Remove from ${collection.name}`}
+                      disabled={busy}
+                    >
+                      <Trash2 aria-hidden="true" />
+                    </Button>
+                  </Form>
+                </li>
               ))}
             </ul>
+          )}
+          {availableCollections.length > 0 ? (
+            <Form method="post" className="mt-1 flex min-w-0 flex-col gap-2">
+              <input type="hidden" name="intent" value="add-to-collection" />
+              <Label htmlFor="add-to-collection">Add to collection</Label>
+              <select
+                id="add-to-collection"
+                name="collectionId"
+                defaultValue={availableCollections[0]?.id ?? ''}
+                className="border-input bg-background min-h-11 w-full min-w-0 rounded-lg border px-2 text-base"
+              >
+                {availableCollections.map((collection) => (
+                  <option key={collection.id} value={collection.id}>
+                    {collection.name}
+                  </option>
+                ))}
+              </select>
+              <Button type="submit" variant="outline" className="min-h-11" disabled={busy}>
+                Add
+              </Button>
+            </Form>
+          ) : (
+            <p className="text-muted-foreground text-xs">
+              {collections.length === 0
+                ? 'No collections exist yet. Create one in Collections.'
+                : 'This artwork is in every collection.'}
+            </p>
           )}
         </section>
         <section aria-labelledby="offers-heading" className="flex min-w-0 flex-col gap-2">

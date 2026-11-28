@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "name": "fields-wave-density",
+  "description": "A wave field keeps triangles in vertical bands and thins them between (engine 2.5.0, field type wave, target density).",
+  "canvas": {
+    "width": 640,
+    "height": 640,
+    "background": "#101018"
+  },
+  "layers": [
+    {
+      "name": "bands",
+      "designs": {
+        "layout": {
+          "style": "grid",
+          "rows": 30,
+          "columns": 30
+        },
+        "size": {
+          "min": 3.4,
+          "max": 3.4,
+          "format": "percent",
+          "basis": "canvas-width"
+        },
+        "palette": ["#f4a261"],
+        "fill": {
+          "basis": "defined",
+          "color": "#f4a261"
+        },
+        "stroke": {
+          "basis": "none"
+        },
+        "rotate": {
+          "basis": "defined",
+          "value": 0
+        },
+        "fields": [
+          {
+            "type": "wave",
+            "target": "density",
+            "range": {
+              "min": 0.05,
+              "max": 1
+            },
+            "angle": 90,
+            "frequency": 3,
+            "phase": 0
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -72,6 +72,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-38 | Incident-fix loop | Cursor Automations Sentry trigger → Cloud Agent PR to `dev`, never merged by agents; Slack `@Cursor` is the human path | 82% | First forced-error drill fails; Automations lacks Sentry triggers on this plan (fall back to GitHub Actions + Cursor API) |
 | T-39 | MCP list cursors + payload budgets | App-level opaque keyset `cursor`/`nextCursor` on `list_rolls`/`list_recipes`; `roll` `count × width` ≤ 8192; sequence output ≤ 8 MiB; hosted HTTP request body ≤ 4 MiB (SDK default; inline base64 + JSON share it, prefer https URL frames); remote preview default 384px | 88% | Remote MCP moves to OAuth and needs per-user cursors, or a tool returns stored assets instead of inline bytes (PAT-88) |
 | T-40 | Private shadcn registry | Hosted `@traingles` catalog at `GET /r/{name}.json` with Bearer `REGISTRY_TOKEN`; build to `registry/r/` (not `public/`); seed from rolls UI + theme | 88% | A second public catalog, or install targets diverge from live app paths |
+| T-41 | MCP resources, links, prompts | Roll PNG/SVG are MCP resources at the app's own `/api/rolls/:id.png` and `.svg`; `roll` / `get_roll_image` add `resource_link` blocks; `make-art` prompt mirrors the guide; links use the request origin (stdio: `APP_ORIGIN` or localhost) | 88% | Images move to a separate asset host, or MCP goes OAuth and links must be per-user/signed |
 
 ---
 
@@ -334,10 +335,15 @@ pstack / "software factory" here means the invariants (one owner per PR, proof v
 - **Hesitation:** Automations Sentry triggers have not been exercised on this repo yet. First forced-error drill is the revisit.
 
 ### T-40 Private shadcn registry `@traingles` (88%) (PAT-187)
-
 Host a private shadcn-compatible catalog named `traingles` so agents and later surfaces install shared rolls UI (sidebar, card, contact sheet, theme) instead of inventing new chrome. Root `registry.json` lists items with paths into the live app (`src/features/rolls/…`, theme helpers). `npm run registry:build` writes flattened JSON under `registry/r/` (not `public/`). Express serves `GET /r/{name}.json` with Bearer `REGISTRY_TOKEN` after `/healthz` and `/mcp` and before the GitHub gate; missing or wrong token is 401 JSON. Pat sets the Fly secret; never commit it. `components.json` points `@traingles` at `https://staging.traingles.com/r/{name}.json`. Do not submit to the public shadcn index. Operator note: [`docs/registry.md`](registry.md).
 
 **Why:** the CLI has no GitHub session cookie, so a static Bearer matches hosted MCP; keeping JSON out of `public/` stops `clientAssets` from leaking the catalog. **Alternatives:** public `public/r` (leaks); GitHub-session gate (breaks the CLI); a separate registry host (extra infra). **Revisit when:** a second public catalog is needed, or install targets diverge from live app paths.
+
+### T-41 MCP resources, `resource_link`, and the make-art prompt (88%) (PAT-88)
+
+Roll assets stay on the app's existing HTTPS routes instead of a second store. The MCP server registers a roll resource template at `<public origin>/api/rolls/{rollId}.{format}` (PNG and SVG), lists the newest 50 rolls in `resources/list`, and reads any stored roll by id in `resources/read`. The PNG is the stored roll PNG; the SVG is re-rendered with the roll's exact engine pin, matching `/api/rolls/:id.svg` and the `/lab` roll views. Recipes are `triangle://recipes/{recipeId}` resources returning the saved JSON. `roll` and `get_roll_image` add `resource_link` blocks to those HTTPS URIs; a `save: false` preview has no stored asset, so no link. A `make-art` prompt (`idea`, `preset`) mirrors the make-art skill and first-image guide. The origin is `APP_ORIGIN` when set; otherwise hosted requests use the request Express already builds with `trust proxy` (so Fly's TLS edge gives `https://<public host>`), and stdio uses `http://localhost:5173`. The direct URL is still behind the GitHub session; MCP `resources/read` is the token-authenticated path.
+
+**Why:** the routes, auth, and `/lab` already exist, so links and resources need no new Fly secret or asset store. **Alternatives:** inline base64 only (heavy and truncated by clients); a separate asset CDN (new infra); custom `triangle://` URIs for links (a client could not open the app's asset). **Revisit when:** images move to a separate asset host, MCP moves to per-user OAuth and needs signed links, or `resources/list` needs cursor paging.
 
 ### T-39 MCP list cursors and payload budgets (88%) (PAT-84)
 
@@ -413,3 +419,4 @@ One cap sits outside the tool, at the hosted transport (PAT-156). A single `POST
 | 2026-11-27 | agent | T-39 (PAT-156): keep the MCP SDK's 4 MiB `maxRequestBodySize` (413 before tools run) and document it as a transport cap separate from the 32 MiB decoded frames; inline base64 + JSON share the body, so https URL frames are the way to send larger sets. No `maxRequestBodySize` override. |
 | 2026-11-27 | agent | T-32 HOLD (PAT-163): phone right panel is full-screen and sized from `visualViewport`; bottom tab bar hides while a text field is focused or the keyboard is open; left nav closes on route change. `vaul` stays for the search sheet. |
 | 2026-11-28 | agent | T-40 (PAT-187): private `@traingles` shadcn registry at `GET /r/{name}.json` with Bearer `REGISTRY_TOKEN`; build output under `registry/r/` so `clientAssets` cannot leak it. |
+| 2026-11-28 | agent | T-41 (PAT-88): roll PNG/SVG as MCP resources at the app's `/api/rolls/:id.png`/`.svg`; `resource_link` blocks from `roll`/`get_roll_image`; `make-art` prompt. |
