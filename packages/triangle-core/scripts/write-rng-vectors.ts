@@ -33,8 +33,7 @@ const sourceCommits: Record<string, string> = {
   '2.1.0': 'a6f0ae50468498b7922ea953a8852dd2aac39b4c',
   '2.2.0': '35c6120e11a389b2f05918af9dbecde4755b0992',
   '2.3.0': '57ea8afeca58b32ee57335b9a74d0ab7a463a991',
-  // Filled after the commit that adds fixtures/engines/2.4.0/rng-vectors.json lands.
-  '2.4.0': '0000000000000000000000000000000000000000'
+  '2.4.0': '8f1fffe005c42759068647b4759efce1da3b7616'
 };
 
 function vectors(
