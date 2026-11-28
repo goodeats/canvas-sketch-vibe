@@ -11,6 +11,7 @@ import {
   parseRecipe,
   type Recipe,
   RecipeError,
+  renderPlotSvg,
   renderSvg,
   validateRecipe
 } from './index.js';
@@ -137,6 +138,7 @@ program
   )
   .option('-w, --width <px>', 'PNG width in pixels (default: canvas width)', positiveInt)
   .option('--scene', 'also write the scene JSON next to the other outputs')
+  .option('--plot', 'also write a plotter SVG with outlines grouped by ink colour')
   .option('--scene-out <file>', 'write the resolved scene JSON to this path')
   .option('--base <scene.json>', 'resolved scene JSON used as recipe.base.scene (engine 2.2.0)')
   .option('--lock <traits>', `comma-separated traits to pin from --base (${LOCK_TRAITS.join(',')})`)
@@ -154,6 +156,7 @@ program
         format: 'svg' | 'png' | 'both' | 'none';
         width?: number;
         scene?: boolean;
+        plot?: boolean;
         sceneOut?: string;
         base?: string;
         lock?: string;
@@ -203,7 +206,7 @@ program
       }
 
       const outDir = resolve(options.out);
-      if (options.format !== 'none' || options.scene || options.sceneOut) {
+      if (options.format !== 'none' || options.scene || options.plot || options.sceneOut) {
         mkdirSync(outDir, { recursive: true });
       }
 
@@ -229,6 +232,10 @@ program
         if (options.scene) {
           written.scene = `${fileBase}.scene.json`;
           writeFileSync(written.scene, JSON.stringify(scene));
+        }
+        if (options.plot) {
+          written.plot = `${fileBase}.plot.svg`;
+          writeFileSync(written.plot, renderPlotSvg(scene));
         }
         if (options.sceneOut) {
           const sceneOut = resolve(options.sceneOut);
@@ -482,7 +489,7 @@ program
 
 program
   .command('export-roll')
-  .description('write the stored PNG of a roll, or re-render it at another width')
+  .description('write the stored PNG of a roll, re-render it at another width, or write a plot SVG')
   .argument('<rollId>')
   .option('-o, --out <dir>', 'output directory', 'rolls')
   .option(
@@ -490,9 +497,29 @@ program
     "re-render at this width from the revision + seed using the roll's exact pinned engine",
     positiveInt
   )
-  .action((rollId: string, options: { out: string; width?: number }) => {
+  .option('--plot', 'write a plotter SVG (outlines grouped by ink colour) instead of the PNG')
+  .action((rollId: string, options: { out: string; width?: number; plot?: boolean }) => {
     const stored = db().getRollPng(rollId);
     const { roll } = stored;
+    mkdirSync(resolve(options.out), { recursive: true });
+
+    if (options.plot) {
+      const storedScene = db().getRollScene(rollId);
+      let scene = storedScene;
+      if (!scene) {
+        const { recipe } = db().getRevision(roll.recipe, roll.revision);
+        scene = generatePinned(recipe, roll.seed, roll.engineVersion, {
+          rollId,
+          width: recipe.canvas.width,
+          recoveryHint: 'Drop --plot for the stored PNG.'
+        });
+      }
+      const path = resolve(options.out, `${roll.recipe}-r${roll.revision}-${roll.seed}.plot.svg`);
+      writeFileSync(path, renderPlotSvg(scene));
+      print({ ...roll, path, plot: true });
+      return;
+    }
+
     let png = stored.png;
     if (options.width !== undefined && options.width !== roll.pngWidth) {
       const { recipe } = db().getRevision(roll.recipe, roll.revision);
@@ -507,7 +534,6 @@ program
         { width: options.width }
       );
     }
-    mkdirSync(resolve(options.out), { recursive: true });
     const width = options.width ?? roll.pngWidth;
     const path = resolve(options.out, `${roll.recipe}-r${roll.revision}-${roll.seed}-${width}.png`);
     writeFileSync(path, png);

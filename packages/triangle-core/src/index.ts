@@ -44,6 +44,7 @@ export {
   recipeWarnings,
   validateRecipe
 } from './recipe/validate-recipe.js';
+export { type PlotSvgOptions, renderPlotSvg } from './render/render-plot-svg.js';
 export { renderSvg } from './render/render-svg.js';
 export type { LockTrait, Scene, SceneBlend, SceneItem, SceneLayer } from './scene.js';
 export { parseSceneItemId, sceneItemId, sceneItemSlotKey } from './scene.js';

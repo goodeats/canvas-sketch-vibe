@@ -62,12 +62,32 @@ npm run triangle -- roll my-piece --save -n 6 -f none     # roll a stored recipe
 npm run triangle -- rolls my-piece                        # list (JSON lines)
 npm run triangle -- star <rollId>
 npm run triangle -- export-roll <rollId> -w 4000 -o out   # print size; re-renders with the roll's pinned engine
+npm run triangle -- export-roll <rollId> --plot -o out    # plotter SVG: outlines grouped by ink colour
 npm run triangle -- upgrade my-piece --to 1.1.0           # new revision at that engine; original unchanged
 npm run triangle -- upgrade-roll <rollId> --to 1.1.0      # new roll at that engine; original unchanged
 npm run triangle -- export my-piece -r 1                  # recipe JSON exactly as saved
 ```
 
 `npm run triangle -- --help` lists every command and option. Add `--db <file>` to use another database.
+
+## Plotter / print separation (SVG)
+
+`--plot` writes an outlines-only SVG for pen plotters and print separation instead of a screenshot. `renderPlotSvg(scene, options)` is the library entry point; the CLI exposes it from a stored roll (`export-roll --plot`) or a recipe + seed (`roll --plot`, including `--format none`).
+
+```bash
+npm run triangle -- roll my-piece.json -s keep-me -f none --plot   # my-piece-keep-me.plot.svg
+npm run triangle -- export-roll <rollId> --plot -o out            # out/<recipe>-r<n>-<seed>.plot.svg
+```
+
+How the output is built:
+
+- **One `<g>` per ink colour**, sorted by hex, with `inkscape:groupmode="layer"` and `inkscape:label`. The ink is the triangle's `stroke`, falling back to its `fill` when there is no stroke. Null-silhouette items are skipped.
+- **Outlines only.** V1 does not hatch or fill; a filled triangle contributes only its boundary. `lineWidth` from the scene is not preserved — the group uses `strokeWidth` (default `1` user unit).
+- **Shared-edge dedupe** within each ink, snapped by `tolerance` (default `0.01` canvas pixels). Neighbours that meet edge-to-edge — tessellation, and grids built without a grout gap — are drawn once.
+- **Greedy pen ordering:** edges are stitched into trails (preferring straight continuations), then trails are ordered by nearest endpoint. Either end of a trail can be the next start.
+- **Pixel units by default.** Pass `widthIn` / `heightIn` to `renderPlotSvg` for physical `in` attributes while the `viewBox` stays in canvas pixels. PAT-87 will add full physical/DPI recipe support.
+
+**Limitation: no hidden-line / occlusion removal.** Overlapping triangles keep every outline, so random layouts can show stacked edges from triangles that a filled preview would cover. Grid and tessellate layouts are the intended first audience. Compare a plot export with the regular preview before sending it to a plotter.
 
 ## Frame sequence (rotoscope)
 
@@ -153,7 +173,7 @@ WebM is deferred.
 | `canvas` | `width`, `height` (px), `background` (`#rrggbb`) | |
 | `layers` | 1–8, each self-contained (no inheritance) | optional `name`; optional `opacity` (0–1, default 1); optional `blend` (`normal`, `multiply`, `screen`, default `normal`); optional `frame` (layout rectangle). Paint bottom to top. Streams are `seed:layerN:*` by **index**, so appending a layer never reshuffles earlier ones; reordering layers does. Engine 1.2.0 and later (new art, `validate`, save/upgrade onto those pins) cap the sum of triangles across layers at 200,000. Pinned 1.0.0 / 1.1.0 revisions still load, roll, and resize historically valid grids (up to 1000×1000). |
 | `frame` | `{ x, y, width, height, format }` | optional. Layout fills this rectangle instead of the canvas. `format` is `percent` (default, of canvas width/height) or `pixel`. Defaults: `x`/`y` 0, `width`/`height` 100. Negative and oversized values are allowed; a frame entirely off-canvas is valid and draws nothing visible. Only the outer canvas clips — there is no per-frame mask. Size and line percent bases still use the canvas. Engine 1.3.0. |
-| `layout` | `{ style: "random", count }`, `{ style: "grid", rows, columns }`, or `{ style: "tessellate", columns }` (2–1000) | grid outer points lie on the layer's layout-frame edges; random points fill the frame. Omitted `frame` is the full canvas. `tessellate` (engine 1.5.0) tiles the frame edge to edge with alternating up/down equilateral triangles: side `s = 2 × frame width / columns`, rows `ceil(frame height / (s·√3/2))`, `(columns + 1) × rows` items in row-major order (≤ 200,000 per layer, validated). Edge tiles overhang the frame and are clipped by the canvas only. It fixes side and rotation: `size` is ignored and `rotate` must be omitted or `{ basis: "defined", value: 0 }`. With stroke `none` it is gap-free; a stroke shrinks each tile (stroke-fit) and leaves grout. Positions use no random draws. Start from `tessellate-palette-random`, `tessellate-palette-loop`, or `tessellate-grout` |
+| `layout` | `{ style: "random", count }`, `{ style: "grid", rows, columns }`, or `{ style: "tessellate", columns }` (2–1000) | grid outer points lie on the layer's layout-frame edges; random points fill the frame. Omitted `frame` is the full canvas. `tessellate` (engine 1.5.0) tiles the frame edge to edge with alternating up/down equilateral triangles: side `s = 2 × frame width / columns`, rows `ceil(frame height / (s·√3/2))`, `(columns + 1) × rows` items in row-major order (≤ 200,000 per layer, validated). Edge tiles overhang the frame and are clipped by the canvas only. It fixes side and rotation: `size` is ignored and `rotate` must be omitted or `{ basis: "defined", value: 0 }`. With stroke `none` it is gap-free; a stroke shrinks each tile (stroke-fit) and leaves grout. Positions use no random draws. Start from `tessellate-palette-random`, `tessellate-palette-loop`, `tessellate-grout`, or `plot-tessellate` (one ink, line width 0, shared edges for `--plot`) |
 | `size` | `min`, `max`; `format` `percent` (default) or `pixel`; `basis` `canvas-width` (default) or `canvas-height` | side length of the triangle; random between min and max. Still required and validated under `tessellate`, but ignored there |
 | `palette` | list of `#rrggbb` | repeat a color to weight it |
 | `fill`, `stroke` | `basis`: `none`, `defined` (+`color`), `random`, `palette-selected` (first color), `palette-random`, `palette-loop`, `palette-loop-reverse`, `pixel`, `range` (+`from`, `to`); fill also `match-stroke` (+`colors`) | `stroke` defaults to `none`. `match-stroke` fills with the sampled outline when that hex is in `colors`, else `fill="none"` (no extra draw). A `range` stroke is copied onto the fill for every triangle (engine 2.0.0); engine 1.7.0 applied the `colors` list to those interpolated hexes and left the interiors empty. `pixel` samples the layer `image` at the triangle centre (nearest pixel, edge clamp; `contain` outside and alpha < 128 are none). `range` (engine 1.7.0) draws one `t` uniform on [0, 1) from `seed:layerN:fill` or `seed:layerN:stroke` only when that side uses it, and mixes `from`→`to` in OKLCH (short-way hue; chroma below `1e-4` uses the other endpoint's hue). Gamut: linear sRGB clip to [0, 1], nearest 8-bit lowercase hex. `t=0` is `from`, `t=1` is `to`, and equal endpoints stay that color. Engines 1.0.0–1.6.0 reject it. Start from `color-range`, `color-range-stroke`, or `color-range-lightness` |
