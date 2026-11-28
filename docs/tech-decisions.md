@@ -71,6 +71,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-37 | Hosted monitoring | Sentry via the existing Fly-SSO org (`patn-dev`) + hand-set `SENTRY_DSN` Fly secret (not `fly ext sentry create`); dashboards/logs on Fly Grafana (`fly-metrics.net`) and Grafana log search | 88% | Fly restores Sentry provisioning; we need PromQL Slack alerts (then Grafana Cloud) |
 | T-38 | Incident-fix loop | Cursor Automations Sentry trigger → Cloud Agent PR to `dev`, never merged by agents; Slack `@Cursor` is the human path | 82% | First forced-error drill fails; Automations lacks Sentry triggers on this plan (fall back to GitHub Actions + Cursor API) |
 | T-39 | MCP list cursors + payload budgets | App-level opaque keyset `cursor`/`nextCursor` on `list_rolls`/`list_recipes`; `roll` `count × width` ≤ 8192; sequence output ≤ 8 MiB; hosted HTTP request body ≤ 4 MiB (SDK default; inline base64 + JSON share it, prefer https URL frames); remote preview default 384px | 88% | Remote MCP moves to OAuth and needs per-user cursors, or a tool returns stored assets instead of inline bytes (PAT-88) |
+| T-40 | Private shadcn registry | Hosted `@traingles` catalog at `GET /r/{name}.json` with Bearer `REGISTRY_TOKEN`; build to `registry/r/` (not `public/`); seed from rolls UI + theme | 88% | A second public catalog, or install targets diverge from live app paths |
 
 ---
 
@@ -332,6 +333,12 @@ pstack / "software factory" here means the invariants (one owner per PR, proof v
 - **Alternatives:** Seer opens the PR; Seer RCA then Cursor; Sentry Slack → `@Cursor`; Actions webhook; Copilot; Grok Bot.
 - **Hesitation:** Automations Sentry triggers have not been exercised on this repo yet. First forced-error drill is the revisit.
 
+### T-40 Private shadcn registry `@traingles` (88%) (PAT-187)
+
+Host a private shadcn-compatible catalog named `traingles` so agents and later surfaces install shared rolls UI (sidebar, card, contact sheet, theme) instead of inventing new chrome. Root `registry.json` lists items with paths into the live app (`src/features/rolls/…`, theme helpers). `npm run registry:build` writes flattened JSON under `registry/r/` (not `public/`). Express serves `GET /r/{name}.json` with Bearer `REGISTRY_TOKEN` after `/healthz` and `/mcp` and before the GitHub gate; missing or wrong token is 401 JSON. Pat sets the Fly secret; never commit it. `components.json` points `@traingles` at `https://staging.traingles.com/r/{name}.json`. Do not submit to the public shadcn index. Operator note: [`docs/registry.md`](registry.md).
+
+**Why:** the CLI has no GitHub session cookie, so a static Bearer matches hosted MCP; keeping JSON out of `public/` stops `clientAssets` from leaking the catalog. **Alternatives:** public `public/r` (leaks); GitHub-session gate (breaks the CLI); a separate registry host (extra infra). **Revisit when:** a second public catalog is needed, or install targets diverge from live app paths.
+
 ### T-39 MCP list cursors and payload budgets (88%) (PAT-84)
 
 App-level pagination, not protocol pagination: MCP protocol `cursor` applies to `tools/list` and `resources/list`, not custom tool result lists. `list_rolls` and `list_recipes` accept an opaque base64url keyset cursor and return `nextCursor`. The roll cursor is the same `(createdAt, id)` shape as the hosted `/rolls` feed; recipes use `(updatedAt, id)`. The store decodes and validates both, so a tampered value is a normal tool error (`isError`) rather than a crash, and the same contract works over stdio and Streamable HTTP.
@@ -405,3 +412,4 @@ One cap sits outside the tool, at the hosted transport (PAT-156). A single `POST
 | 2026-11-26 | agent | T-39 (PAT-84): opaque `cursor`/`nextCursor` on MCP `list_rolls` and `list_recipes`; `roll` count × width budget 8192 px; hosted `sequence` output budget 8 MiB; remote preview default 384px. |
 | 2026-11-27 | agent | T-39 (PAT-156): keep the MCP SDK's 4 MiB `maxRequestBodySize` (413 before tools run) and document it as a transport cap separate from the 32 MiB decoded frames; inline base64 + JSON share the body, so https URL frames are the way to send larger sets. No `maxRequestBodySize` override. |
 | 2026-11-27 | agent | T-32 HOLD (PAT-163): phone right panel is full-screen and sized from `visualViewport`; bottom tab bar hides while a text field is focused or the keyboard is open; left nav closes on route change. `vaul` stays for the search sheet. |
+| 2026-11-28 | agent | T-40 (PAT-187): private `@traingles` shadcn registry at `GET /r/{name}.json` with Bearer `REGISTRY_TOKEN`; build output under `registry/r/` so `clientAssets` cannot leak it. |

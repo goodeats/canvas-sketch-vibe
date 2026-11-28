@@ -11,7 +11,9 @@ There are two ways to connect:
 - **Hosted (HTTP)** — `POST /mcp` on the deployed app. It shares the hosted
   library, so rolls saved through it appear on [Rolls](/rolls).
 
-Both speak the same tools and share the same engine pins.
+Both speak the same tools and share the same engine pins. The private
+`@traingles` shadcn component registry (`GET /r/*.json`) is a different
+Bearer-auth surface; see the repo operator note [`docs/registry.md`](../registry.md).
 
 ## In Cursor (stdio)
 
