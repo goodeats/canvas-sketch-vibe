@@ -72,6 +72,7 @@ The engine was built alongside the editor as a spike. The editor still works but
 | **export** | Write a stored recipe as JSON (`export`) or a roll as PNG at any width (`export-roll`, `get_roll_image`). Resize uses the roll's pinned engine. | CLI / MCP |
 | **pinned engine** | Exact engine SemVer stored on a revision and on each roll. Not present in portable recipe JSON. Re-render dispatches to that retained implementation; a missing version errors. | `engine_version`; `generate(recipe, seed, engineVersion)` |
 | **thread** | The tree of rolls linked by `parentRollId`. A root has no parent. Re-roll adds a child with a new seed. Recipe history stays a straight line of revisions. | `rolls.parent_roll_id`; `GET /api/rolls/:rollId/thread` |
+| **flipbook** | Lab playback of a thread's stored PNGs in thread order (root-to-focused ancestors, then the focused roll and its replies). Play/pause, fps, loop, scrub, and step. It reads `/api/rolls/:id.png`; it never re-rolls, re-renders, or writes a roll. A one-roll thread shows a still. | `ThreadFlipbook` in `src/features/lab/` |
 | **child roll** | A roll whose parent is another roll. Same recipe unless a later edit appends a revision. Re-roll on the site, or MCP `roll` with `parentRollId` and save left on. | `parent_roll_id` |
 | **unresolved pin** | Backfill sentinel when a pre-pinning revision cannot be pinned: 1.1.0 rolls on a non-`match-stroke` recipe, mixed or unavailable roll engines, or `match-stroke` with non-1.1.0 rolls. Generate/roll errors until an explicit upgrade. | `unresolved`; `UnresolvedEnginePinError` |
 | **upgrade** | Opt-in copy of a revision or roll onto a new pin. Originals stay unchanged. An upgraded roll is a child of the source and keeps the source seed. | `upgrade`, `upgrade-roll`; `upgrade_recipe`, `upgrade_roll` |
@@ -110,7 +111,7 @@ Never say just "version". Full rules: `versioning` skill.
 | **CLI** | `npm run triangle -- <command>`. Commands: `validate`, `save`, `roll`, `sequence`, `encode`, `recipes`, `rolls`, `star`, `unstar`, `export`, `export-roll`, `upgrade`, `upgrade-roll`. Source: `packages/triangle-core/src/cli.ts`. |
 | **MCP server** | `triangle`, configured in `.cursor/mcp.json` (stdio) or `POST /mcp` on the hosted app (Streamable HTTP, `Authorization: Bearer`). Tools: `list_presets`, `validate_recipe`, `roll`, `sequence`, `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`, `upgrade_recipe`, `upgrade_roll`. `roll` saves unless `save` is false. An unnamed inline recipe is stored as `untitled-<hash>`. `parentRollId` stores a child roll when save is true. `sequence` is ephemeral (no rolls); requires an exact `engineVersion` pin; optional `encode: "gif"`. Source: `packages/triangle-mcp/src/create-server.ts`. |
 | **rolls feed** | Hosted library of every stored roll, newest first, at `/rolls`, with `/rolls/starred` for the starred channel and `/rolls/:rollId` for one roll and its thread. Filters are query params; the channel is the path. | `src/routes/rolls._index.tsx`, `src/routes/rolls.starred.tsx` |
-| **Lab** | The signed-in canvas at `/lab`. Grouped recipe controls, a live SVG preview, Save as roll, and Re-roll. Opening a roll does not change it until one of those writes. | `src/routes/lab.tsx` |
+| **Lab** | The signed-in canvas at `/lab`. Grouped recipe controls, a live SVG preview, Save as roll, Re-roll, and a thread flipbook. Opening a roll does not change it until one of those writes. | `src/routes/lab.tsx` |
 | **session** (hosted web) | A row in `sessions` plus an httpOnly cookie. Not an MCP session. Created after GitHub OAuth as the allowlisted user. `AuthStore`. |
 | **connection** | A GitHub identity (`provider_name` + `provider_id`) linked to a `users` row. Epic Stack's word. |
 | **guide** | A walkthrough in `docs/guides/<name>/` whose images are real rolls from a manifest (`guide.json`). Re-render with `npm run guide:render`. |
@@ -135,6 +136,7 @@ Never say just "version". Full rules: `versioning` skill.
 | child roll, thread | branch, reply | Recipe revisions stay linear. A new roll under another roll is a child in a thread. |
 | roll | variation, render, generation, output | A roll is recipe + seed. Rendering is only the drawing step. |
 | sequence | timeline, keyframes | A sequence is frames in and frames out at one locked seed. A time axis is a different feature. |
+| flipbook | animation, timeline | A flipbook loops the stored stills of a roll thread. It makes no new frames and has no keyframes. |
 | seed | random state, id | |
 | design | attribute, property, setting | Original project's word, and the recipe key. |
 | basis | mode, type, strategy | The recipe key. |

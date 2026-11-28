@@ -6,13 +6,16 @@ import {
   RecipeError
 } from '@canvas-sketch-vibe/triangle-core';
 import type { LabIssue, LabOpen } from '@shared/rolls/lab';
+import { Play } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import type { AppPanelsLayout } from '@/components/layout/app-panels';
+import { Button } from '@/components/ui/button';
 import { RollsShell } from '@/features/rolls/components/rolls-shell';
 import { LabControls } from './lab-controls';
 import { asDraft, blankRecipe, type RecipeDraft } from './lab-draft';
 import { LabStage } from './lab-stage';
+import { ThreadFlipbook } from './thread-flipbook';
 import { useLabPreview } from './use-lab-preview';
 
 function issuesOf(error: unknown): { issues: LabIssue[]; message: string } {
@@ -43,13 +46,16 @@ function LabSession({
   panel?: 'dock' | 'flow';
 }) {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const source = open.source;
+  const threadFrames = open.threadFrames ?? [];
   const [recipe, setRecipe] = useState<RecipeDraft | null>(() =>
     source ? asDraft(source.recipe) : blankRecipe()
   );
   const [seed, setSeed] = useState(source?.seed ?? '');
   const [engineVersion, setEngineVersion] = useState(source?.engineVersion ?? ENGINE_VERSION);
   const [parentRollId, setParentRollId] = useState<string | null>(source?.parentRollId ?? null);
+  const flipbook = searchParams.get('flipbook') === '1' && threadFrames.length > 0;
   const [saveError, setSaveError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [forcedIssues, setForcedIssues] = useState<LabIssue[] | null>(null);
@@ -148,6 +154,21 @@ function LabSession({
     />
   );
 
+  const title = recipe?.name || source?.name || 'Lab';
+
+  function openFlipbook() {
+    const next = new URLSearchParams(searchParams);
+    next.set('flipbook', '1');
+    setSearchParams(next);
+  }
+
+  function closeFlipbook() {
+    if (!searchParams.has('flipbook')) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('flipbook');
+    setSearchParams(next, { replace: true });
+  }
+
   return (
     <RollsShell
       section="lab"
@@ -159,13 +180,25 @@ function LabSession({
       right={panel === 'dock' ? controls : undefined}
     >
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <LabStage
-          title={recipe?.name || source?.name || 'Lab'}
-          svg={recipe ? preview.svg : null}
-          error={error}
-          width={width}
-          height={height}
-        />
+        {flipbook && threadFrames.length > 0 ? (
+          <ThreadFlipbook frames={threadFrames} title={title} onClose={closeFlipbook} />
+        ) : (
+          <LabStage
+            title={title}
+            svg={recipe ? preview.svg : null}
+            error={error}
+            width={width}
+            height={height}
+            action={
+              threadFrames.length > 0 ? (
+                <Button type="button" variant="outline" className="min-h-11 shrink-0" onClick={openFlipbook}>
+                  <Play />
+                  Play thread
+                </Button>
+              ) : undefined
+            }
+          />
+        )}
         {panel === 'flow' ? <div className="min-w-0 border-t">{controls}</div> : null}
       </div>
     </RollsShell>

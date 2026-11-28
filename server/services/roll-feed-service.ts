@@ -33,8 +33,13 @@ import {
   rollDownloadName,
   type StoredRecipeOption
 } from '../../shared/rolls/feed.js';
-import { type LabOpen, type LabSource, parseCreateRollBody } from '../../shared/rolls/lab.js';
-import { parseRerollBody } from '../../shared/rolls/thread.js';
+import {
+  type LabOpen,
+  type LabSource,
+  type LabThreadFrame,
+  parseCreateRollBody
+} from '../../shared/rolls/lab.js';
+import { parseRerollBody, type RollThreadNode } from '../../shared/rolls/thread.js';
 
 const json = (body: unknown, status = 200, allow?: string): RollHttpResult => ({
   kind: 'json',
@@ -351,7 +356,7 @@ function openLabDocument(store: RecipeStore, url: URL): LabOpen {
         parentRollId: roll.id,
         name: roll.recipe
       };
-      return { presets, recipes, source, error: null };
+      return { presets, recipes, source, threadFrames: lineageFrames(store, rollId), error: null };
     }
     if (recipeRef) {
       const stored = store.getRevision(recipeRef);
@@ -382,6 +387,22 @@ function openLabDocument(store: RecipeStore, url: URL): LabOpen {
   } catch (error) {
     return { presets, recipes, source: null, error: messageOf(error, 'Could not open Lab.') };
   }
+}
+
+/** Ancestors from the root, then the focused roll and its replies (other branches stay collapsed). */
+function lineageFrames(store: RecipeStore, rollId: string): LabThreadFrame[] {
+  const thread = store.getRollThread(rollId);
+  const replyTree = (node: RollThreadNode): RollThreadNode[] => [node, ...node.children.flatMap(replyTree)];
+  const nodes = [...thread.ancestors, ...replyTree({ ...thread.roll, children: thread.children })];
+  return nodes.map((node) => {
+    const item = store.getRollFeed(node.id);
+    return {
+      id: node.id,
+      seed: node.seed,
+      canvasWidth: item.canvasWidth,
+      canvasHeight: item.canvasHeight
+    };
+  });
 }
 
 function sceneFor(
