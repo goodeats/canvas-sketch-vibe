@@ -73,6 +73,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-39 | MCP list cursors + payload budgets | App-level opaque keyset `cursor`/`nextCursor` on `list_rolls`/`list_recipes`; `roll` `count × width` ≤ 8192; sequence output ≤ 8 MiB; hosted HTTP request body ≤ 4 MiB (SDK default; inline base64 + JSON share it, prefer https URL frames); remote preview default 384px | 88% | Remote MCP moves to OAuth and needs per-user cursors, or a tool returns stored assets instead of inline bytes (PAT-88) |
 | T-40 | Private shadcn registry | Hosted `@traingles` catalog at `GET /r/{name}.json` with Bearer `REGISTRY_TOKEN`; build to `registry/r/` (not `public/`); seed from rolls UI + theme | 88% | A second public catalog, or install targets diverge from live app paths |
 | T-41 | MCP resources, links, prompts | Roll PNG/SVG are MCP resources at the app's own `/api/rolls/:id.png` and `.svg`; `roll` / `get_roll_image` add `resource_link` blocks; `make-art` prompt mirrors the guide; links use the request origin (stdio: `APP_ORIGIN` or localhost) | 88% | Images move to a separate asset host, or MCP goes OAuth and links must be per-user/signed |
+| T-42 | Print export | Export-only preset sizes × DPI, 0.125 in bleed, crop marks; `renderPrintSvg` wraps the frozen SVG; cap at the 20,000 px recipe canvas max; generic `width` keeps 4096 | 88% | New engine-level margins, or the app needs > 20,000 px exports |
 
 ---
 
@@ -334,6 +335,16 @@ pstack / "software factory" here means the invariants (one owner per PR, proof v
 - **Alternatives:** Seer opens the PR; Seer RCA then Cursor; Sentry Slack → `@Cursor`; Actions webhook; Copilot; Grok Bot.
 - **Hesitation:** Automations Sentry triggers have not been exercised on this repo yet. First forced-error drill is the revisit.
 
+### T-42 Print export (88%) (PAT-87)
+
+Printing is an **export transform**, not a recipe or engine capability. `resolvePrintSize` maps a preset (`8x10`, `11x14`, `16x20`, `18x24` in; `a4`, `a3` mm) through physical units × DPI to pixels; `renderPrintSvg` wraps the frozen engine SVG with a print viewBox, a background rectangle through the bleed/mark margin, and optional crop marks. The art keeps its composition with `contain` inside the trim, matching the legacy sketch exporter (`src/features/preview/export/canvas2d-export.ts`), so a 9:16 roll on 3:4 paper gets background bands rather than a crop or a new recipe margin. SVG export writes real units on the root (`width="18in"`); PNG export writes the matching pixels. The hosted endpoints take `?size=&dpi=&bleed=&crop=` and the roll UI exposes the same options on phone and desktop.
+
+The print cap is the recipe canvas maximum (20,000 px per side), so 18×24 at 300 DPI (5400×7200) and even 600 DPI fit; a too-high DPI gives a message naming the requested pixels and the cap. The generic `width` export keeps its existing 4096 cap, and stored PNGs, scenes, recipes, engine files, and DB migrations are untouched.
+
+- **Why:** a physical preset must be reproducible from the stored roll's pinned engine, and an export-only wrapper avoids the engine/margin work that would change stored output. `contain` is the repo's established export behavior.
+- **Alternatives:** stretch to the paper (distorts grids), cover/crop the art (changes composition), add margin fields to the recipe (needs a new engine), raise the generic 4096 width cap (changes an existing contract).
+- **Revisit when:** margin/inset placement lands as a recipe feature, or prints need more than 20,000 px per side.
+
 ### T-40 Private shadcn registry `@traingles` (88%) (PAT-187)
 Host a private shadcn-compatible catalog named `traingles` so agents and later surfaces install shared rolls UI (sidebar, card, contact sheet, theme) instead of inventing new chrome. Root `registry.json` lists items with paths into the live app (`src/features/rolls/…`, theme helpers). `npm run registry:build` writes flattened JSON under `registry/r/` (not `public/`). Express serves `GET /r/{name}.json` with Bearer `REGISTRY_TOKEN` after `/healthz` and `/mcp` and before the GitHub gate; missing or wrong token is 401 JSON. Pat sets the Fly secret; never commit it. `components.json` points `@traingles` at `https://staging.traingles.com/r/{name}.json`. Do not submit to the public shadcn index. Operator note: [`docs/registry.md`](registry.md).
 
@@ -420,3 +431,4 @@ One cap sits outside the tool, at the hosted transport (PAT-156). A single `POST
 | 2026-11-27 | agent | T-32 HOLD (PAT-163): phone right panel is full-screen and sized from `visualViewport`; bottom tab bar hides while a text field is focused or the keyboard is open; left nav closes on route change. `vaul` stays for the search sheet. |
 | 2026-11-28 | agent | T-40 (PAT-187): private `@traingles` shadcn registry at `GET /r/{name}.json` with Bearer `REGISTRY_TOKEN`; build output under `registry/r/` so `clientAssets` cannot leak it. |
 | 2026-11-28 | agent | T-41 (PAT-88): roll PNG/SVG as MCP resources at the app's `/api/rolls/:id.png`/`.svg`; `resource_link` blocks from `roll`/`get_roll_image`; `make-art` prompt. |
+| 2026-11-28 | agent | T-42 (PAT-87): export-only physical print presets with DPI, 0.125 in bleed, and crop marks. `renderPrintSvg` wraps the frozen engine SVG (contain inside trim, background through the margin); the SVG root uses real units. Print cap is the 20,000 px recipe canvas max; generic `width` stays 4096. No schema, engine, scene, DB, or stored-PNG change. |
