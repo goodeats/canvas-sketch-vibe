@@ -413,7 +413,7 @@ function AppPanelsFrame({
               <X />
             </Button>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto">{left}</div>
+          <div className="min-h-0 flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom,0px)]">{left}</div>
         </SheetContent>
       </Sheet>
       {phone ? (

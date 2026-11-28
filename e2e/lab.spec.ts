@@ -127,6 +127,69 @@ test('lab opens blank at 1080×1920 and aspect chips write width and height only
   expect(idsOf(await listRolls(request))).toEqual(idsOf(before));
 });
 
+test('lab preview fits, pans, zooms, and keeps the recipe pixel size', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/lab');
+
+  const image = page.locator('[data-lab-preview] img');
+  const artboard = page.locator('[data-lab-preview]');
+  const stage = page.locator('[data-pan-zoom-canvas]');
+  const scale = page.locator('[data-zoom-scale]');
+  await expect(image).toBeVisible();
+
+  async function frameFitsStage() {
+    const [art, frame] = await Promise.all([artboard.boundingBox(), stage.boundingBox()]);
+    if (!art || !frame) return false;
+    return (
+      art.x >= frame.x - 1 &&
+      art.y >= frame.y - 1 &&
+      art.x + art.width <= frame.x + frame.width + 1 &&
+      art.y + art.height <= frame.y + frame.height + 1
+    );
+  }
+
+  // The default 9:16 frame opens fitted, with margin below 100%.
+  await expect.poll(frameFitsStage).toBe(true);
+  const fitScale = Number.parseInt((await scale.textContent()) ?? '', 10);
+  expect(fitScale).toBeGreaterThan(0);
+  expect(fitScale).toBeLessThan(100);
+
+  // Reset is a true 100%, and the artboard stays at recipe pixels.
+  await page.getByRole('button', { name: 'Reset to 100%' }).click();
+  await expect(scale).toHaveText('100%');
+  const pixelSize = await artboard.evaluate((element) => ({
+    width: element.style.width,
+    height: element.style.height
+  }));
+  expect(pixelSize).toEqual({ width: '1080px', height: '1920px' });
+  await expect
+    .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
+    .toBe(1080);
+  await expect
+    .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalHeight))
+    .toBe(1920);
+
+  // Fit brings the whole frame back, and drag moves it.
+  await page.getByRole('button', { name: 'Fit to view' }).click();
+  await expect.poll(frameFitsStage).toBe(true);
+  const beforeDrag = await artboard.boundingBox();
+  const frame = await stage.boundingBox();
+  if (!beforeDrag || !frame) throw new Error('preview stage was not laid out');
+  await page.mouse.move(frame.x + frame.width / 2, frame.y + frame.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(frame.x + frame.width / 2 - 40, frame.y + frame.height / 2 - 30, { steps: 5 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => (await artboard.boundingBox())?.x)
+    .not.toBe(beforeDrag.x);
+
+  // An aspect chip re-fits the new frame; the default chip fits it again.
+  await page.getByRole('button', { name: '1:1 (1080×1080)' }).click();
+  await expect.poll(frameFitsStage).toBe(true);
+  await page.getByRole('button', { name: /Blank 9:16/ }).click();
+  await expect.poll(frameFitsStage).toBe(true);
+});
+
 test('dice changes the seed and does not save', async ({ page, request }) => {
   const before = await listRolls(request);
   const roll = before.find((item) => item.seed === 'alpha-seed');

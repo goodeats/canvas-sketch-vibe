@@ -20,6 +20,7 @@ sketches/assets/*
 # Anchored so shared/rolls and src/features/rolls stay tracked.
 /rolls/
 /sequence/
+/sweeps/
 data/
 
 .playwright-mcp

@@ -2,7 +2,7 @@
 
 A **recipe** is JSON that describes a triangle piece: the canvas plus one to eight layers of design rules with ranges. Every **roll** re-randomizes positions, sizes, colors, and rotations inside those ranges. A roll's **seed** reproduces it exactly with the same pinned engine. Keep the rolls you like by saving and starring them.
 
-New here? Follow the walkthrough first: [Your first MVP image](guides/first-mvp-image/README.md). Plan and reasoning: [`plans/headless-recipe-engine.md`](plans/headless-recipe-engine.md).
+New here? Follow the walkthrough first: [Make your first image in Lab](guides/first-image/README.md). Plan and reasoning: [`plans/headless-recipe-engine.md`](plans/headless-recipe-engine.md).
 
 ## Setup (once)
 
@@ -122,6 +122,26 @@ On the hosted MCP endpoint, one more limit applies before the tool is called: th
 ffmpeg is optional. A PNG directory works when ffmpeg is not installed. A video or GIF fails with `ffmpeg is not on PATH` and does not write frames.
 
 `placement.action: "retry"` on any layer is an error. Retry draws new positions from the image, so frames would flicker. `skip` is stable when the matched pixels do not move.
+
+## Parameter sweep (one seed, one knob)
+
+`sweep` holds the seed and replaces one dot-separated recipe path with each value in a list. It writes one PNG per value plus a labeled `contact-sheet.png`, so you can compare sizes, counts, or colors without a fresh multi-seed batch. It is ephemeral: it never saves a roll or creates a revision. A stored recipe name is read (and its pinned engine used) but not changed.
+
+```bash
+npm run triangle -- sweep my-piece.json --seed tune --param layers.0.designs.size.max --values 2,3,4,6
+npm run triangle -- sweep my-recipe --seed tune --param layers.0.designs.palette.0 --values '#ff0000,#00ff00' --out sweeps/red-green
+```
+
+| Flag | Default | Meaning |
+| ---- | ------- | ------- |
+| `<recipe>` | | Recipe JSON file, or the name/id of a stored recipe. |
+| `--seed` | one fresh seed, held for every value | Same seed on every frame. |
+| `--param` | required | Dot-separated path to replace, including array indexes (`layers.0.designs.size.max`). It must point at a number, string, or boolean. |
+| `--values` | required | Comma-separated replacement values. They are coerced to the existing recipe value's type: a number path needs finite numbers, a boolean path needs `true`/`false`, and a string path takes the literal text. |
+| `--out` | `sweeps` | `sweep-0000-<value>.png` … plus `contact-sheet.png`. |
+| `--columns` | `4` (capped at the value count) | Contact-sheet columns. Thumbnails are at most 320 px wide. |
+
+One parameter at a time (1D). An invalid path or value fails before the output directory is created. The command prints one JSON line with the seed, engine, contact-sheet path, and each frame's value and path.
 
 ## Encode a sequence (GIF / MP4)
 

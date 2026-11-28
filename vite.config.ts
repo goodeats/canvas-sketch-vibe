@@ -25,7 +25,9 @@ function browserPngStub(): Plugin {
       const isPngModule =
         source.endsWith('/image/png-data-uri.js') ||
         source.endsWith('/image/png-data-uri.ts') ||
-        source.endsWith('\\image\\png-data-uri.js');
+        source.endsWith('\\image\\png-data-uri.js') ||
+        source.endsWith('/png-v1-4-0.js') ||
+        source.endsWith('/png-v1-4-0.ts');
       if (!isPngModule) return null;
       if (!importer.includes(`${path.sep}triangle-core${path.sep}`)) return null;
       return stub;

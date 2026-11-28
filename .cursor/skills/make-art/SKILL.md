@@ -8,7 +8,7 @@ description: >-
 
 # Make art
 
-The owner thinks in looks ("fewer, bigger, pinker"); you translate that into recipe edits and show results. Reference for every field: [`docs/recipes.md`](../../../docs/recipes.md). A worked example of this loop, preset to exported piece: [`docs/guides/first-mvp-image/`](../../../docs/guides/first-mvp-image/README.md).
+The owner thinks in looks ("fewer, bigger, pinker"); you translate that into recipe edits and show results. Reference for every field: [`docs/recipes.md`](../../../docs/recipes.md). A worked example of this loop, preset to exported piece: [`docs/guides/first-image/`](../../../docs/guides/first-image/README.md).
 
 If your MCP client shows prompts, the server's **`make-art`** prompt (`idea`, `preset`) returns this same loop as a starting message. It is guidance only; the tools still do the work.
 
@@ -34,5 +34,6 @@ If your MCP client shows prompts, the server's **`make-art`** prompt (`idea`, `p
 - Layers are 1–8, each with its own designs (no inheritance). Optional `opacity` (0–1) and `blend` (`normal` / `multiply` / `screen`). Paint bottom to top. Start from `layered-stroke`, `multiply-over-light`, or `screen-over-dark` when the ask is haze, multiply, or screen. Optional `frame` (`x`, `y`, `width`, `height`, `format` percent or pixel) shifts or resizes that layer's layout rectangle; omitted `frame` fills the canvas. Start from `offset-grids` or `undersized-centered-grid` for overlapping off-centre grids. Streams are `seed:layerN:*` by index — appending a layer does not move earlier ones; reordering does.
 - Never edit stored revisions or fixtures; save a new revision. Schema questions → `versioning` skill.
 - Tool errors name the exact recipe path (`layers[0].designs.fill.color`). Fix that path and retry.
+- To tune one knob without changing the composition, run `npm run triangle -- sweep <recipe|stored-name> --seed <seed> --param <dot.path> --values <v1,v2,…>` (CLI only). It writes one PNG per value plus a labeled `contact-sheet.png` and never saves rolls. See `docs/recipes.md`.
 - If the tools aren't available, use the CLI equivalents in `docs/recipes.md` and open the PNGs.
 - Hosted Cursor chats can use the same tools over Streamable HTTP at `POST /mcp` with `Authorization: Bearer` (`docs/recipes.md`). Rolls then land in the Fly `art.sqlite`, not the local file.
