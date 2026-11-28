@@ -11,6 +11,7 @@
     "./tone": "./src/tone.ts",
     "./sequence": "./src/sequence/index.ts",
     "./store": "./src/store/index.ts",
+    "./sweep": "./src/sweep/index.ts",
     "./presets": "./src/presets.ts"
   },
   "scripts": {
