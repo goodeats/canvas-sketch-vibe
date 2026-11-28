@@ -1,15 +1,56 @@
 import { expect, test } from '@playwright/test';
+import { ENGINE_VERSION } from '@canvas-sketch-vibe/triangle-core';
 
 test.describe('docs shell', () => {
   test('docs and guides render allowlisted Markdown', async ({ page }) => {
     await page.goto('/docs');
     await expect(page.getByRole('heading', { name: 'Docs', level: 1 })).toBeVisible();
-    await expect(page.getByText('Short, practical notes')).toBeVisible();
+    await expect(page.getByText('generative triangle art')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Guides' }).first()).toHaveAttribute('href', '/guides');
+    await expect(page.getByRole('link', { name: 'Getting started' }).first()).toHaveAttribute(
+      'href',
+      '/docs/getting-started'
+    );
+    await expect(page.getByRole('link', { name: 'Lab' }).first()).toHaveAttribute('href', '/lab');
+    await expect(page.getByRole('link', { name: 'Rolls' }).first()).toHaveAttribute('href', '/rolls');
 
     await page.goto('/guides');
     await expect(page.getByRole('heading', { name: 'Guides', level: 1 })).toBeVisible();
     await expect(page.getByRole('cell', { name: 'Your first MVP image' })).toBeVisible();
+  });
+
+  test('getting started can be followed from the hosted app', async ({ page }) => {
+    await page.goto('/docs/getting-started');
+    await expect(page.getByRole('heading', { name: 'Getting started', level: 1 })).toBeVisible();
+    await expect(page.getByText('Sign in with GitHub')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Save a roll', level: 2 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Put it on your phone', level: 2 })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Lab' }).first()).toHaveAttribute('href', '/lab');
+    await expect(page.getByRole('link', { name: 'Rolls' }).first()).toHaveAttribute('href', '/rolls');
+  });
+
+  test('glossary uses the app words and current engine', async ({ page }) => {
+    await page.goto('/docs/glossary');
+    await expect(page.getByRole('heading', { name: 'Glossary', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'The one-minute version', level: 2 })).toBeVisible();
+    const currentEngine = ENGINE_VERSION.replace(/\./g, '\\.');
+    await expect(page.getByRole('cell', { name: new RegExp(`currently ${currentEngine}`) })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'pinned engine', exact: true }).first()).toBeVisible();
+    await expect(page.getByText(/Back in after a break/)).toHaveCount(0);
+  });
+
+  test('docs pages are readable on a phone without a sideways page scroll', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const [path, heading] of [
+      ['/docs', 'Docs'],
+      ['/docs/getting-started', 'Getting started'],
+      ['/docs/glossary', 'Glossary']
+    ] as const) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow, path).toBeLessThanOrEqual(1);
+    }
   });
 
   test('dashboard is a placeholder with the shared chrome', async ({ page }) => {
@@ -17,7 +58,7 @@ test.describe('docs shell', () => {
     await expect(page.getByRole('heading', { name: 'Studio', level: 1 })).toBeVisible();
     await expect(page.getByText('Studio is coming soon.')).toBeVisible();
     await expect(page.getByText('Coming soon', { exact: true })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
+    await expect(page.getByRole('complementary', { name: 'Navigation' })).toBeVisible();
     await expect(page.getByText(/selling tables/i)).toHaveCount(0);
   });
 
@@ -38,6 +79,7 @@ test.describe('docs shell', () => {
   test('phone tabs swap Starred for Docs, and More keeps the library', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/docs');
+    await expect(page.locator('header[data-panels-ready="true"]')).toBeAttached();
     const tabs = page.getByRole('navigation', { name: 'Primary' });
     await expect(tabs.getByRole('link', { name: 'Docs' })).toHaveAttribute('aria-current', 'page');
     await expect(tabs.getByRole('link', { name: 'Starred' })).toHaveCount(0);

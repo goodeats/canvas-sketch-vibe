@@ -7,6 +7,8 @@
  * outside `docs/web/` and can never be requested as an in-app route.
  */
 
+import docsGettingStarted from '../../../docs/web/getting-started.md?raw';
+import docsGlossary from '../../../docs/web/glossary.md?raw';
 import guidesIndex from '../../../docs/web/guides.md?raw';
 import docsIndex from '../../../docs/web/index.md?raw';
 
@@ -14,6 +16,14 @@ export const IN_APP_DOCS = {
   docs: {
     title: 'Docs',
     source: docsIndex
+  },
+  gettingStarted: {
+    title: 'Getting started',
+    source: docsGettingStarted
+  },
+  glossary: {
+    title: 'Glossary',
+    source: docsGlossary
   },
   guides: {
     title: 'Guides',
