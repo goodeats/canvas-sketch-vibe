@@ -118,11 +118,17 @@ export function layerHasVisibleSourceImages(
 export function normalizeLayerSourceImagesOnLayer(layer: SketchLayer): SketchLayer {
   const sourceImages = resolveLayerSourceImages(layer);
   const { sourceImage: _legacy, ...rest } = layer;
-
-  return {
+  const next: SketchLayer = {
     ...rest,
     sourceImages: sourceImages.length > 0 ? sourceImages : undefined
   };
+
+  // Tone needs a sampled image; drop it when the last image is gone.
+  if (!next.sourceImages) {
+    delete next.tone;
+  }
+
+  return next;
 }
 
 export function updateLayerSourceImage(
