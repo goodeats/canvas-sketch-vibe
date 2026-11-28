@@ -29,7 +29,8 @@ The panel button at the top shows or hides the left list. On a keyboard,
 
 1. Choose **New Sketch** on the left.
 2. A live preview appears immediately with scatter triangles on a 1080×1920
-   frame.
+   frame (9:16 iPhone portrait). The **Frame** panel has 9:16, 1:1, 4:5, and
+   16:9 chips; choosing one sets width and height.
 3. Optionally open the **gear icon** to set **Name**, **Description**, **Editor
    mode** (Form, Script, or JSON), or change the **scene type** preset.
 4. Choose **Create Sketch** to save it. This writes a new sketch file.

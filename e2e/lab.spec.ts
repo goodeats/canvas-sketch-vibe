@@ -101,6 +101,32 @@ test('a preset opens from the picker without reading the filesystem in the brows
   await expect(shown(page).getByLabel('Name', { exact: true })).toHaveValue('grid-minimal');
 });
 
+test('lab opens blank at 1080×1920 and aspect chips write width and height only', async ({
+  page,
+  request
+}) => {
+  const before = await listRolls(request);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/lab');
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+
+  const width = shown(page).getByLabel('Canvas width', { exact: true });
+  const height = shown(page).getByLabel('Canvas height', { exact: true });
+  await expect(width).toHaveValue('1080');
+  await expect(height).toHaveValue('1920');
+
+  await shown(page).getByRole('button', { name: '1:1 (1080×1080)' }).click();
+  await expect(width).toHaveValue('1080');
+  await expect(height).toHaveValue('1080');
+
+  await shown(page).getByRole('button', { name: /Blank 9:16/ }).click();
+  await expect(width).toHaveValue('1080');
+  await expect(height).toHaveValue('1920');
+
+  expect(idsOf(await listRolls(request))).toEqual(idsOf(before));
+});
+
 test('dice changes the seed and does not save', async ({ page, request }) => {
   const before = await listRolls(request);
   const roll = before.find((item) => item.seed === 'alpha-seed');

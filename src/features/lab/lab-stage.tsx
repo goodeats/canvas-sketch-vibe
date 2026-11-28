@@ -29,7 +29,7 @@ export function LabStage({
             />
           ) : (
             <p className="max-w-sm text-center text-muted-foreground text-sm">
-              {error ?? 'Pick a preset or a stored recipe to start.'}
+              {error ?? 'Start blank or choose a preset to begin.'}
             </p>
           )}
         </div>
