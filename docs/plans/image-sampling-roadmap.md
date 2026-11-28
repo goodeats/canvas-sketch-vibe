@@ -16,6 +16,7 @@ Multi-agent plan for **image-driven triangle colors** (pixel fill/stroke) in can
 | Fill/stroke basis (palette, defined, random — no `pixel`) | **Done** |
 | Layer-local frame, image assets, fit modes, pixel sampling | **Done** |
 | Multi-image `sourceImages[]`, compression, upload metadata | **Done** (see `.cursor/skills/image-upload/SKILL.md`) |
+| Pixel-conditional tone on image layers (engine 2.3.0+, PAT-169) | **Done** |
 
 Update this table when a **phase** below is complete.
 

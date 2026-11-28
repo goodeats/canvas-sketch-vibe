@@ -151,6 +151,7 @@ Only needed when working in `src/`, `shared/`, or `server/`. Details: `canvas-sk
 | `editorMode` | `form` (inspector fields), `script` (custom code), or `json` (raw document). |
 | Focus / Board | The two preview views: one sketch large, or every saved sketch on a pan/zoom board. |
 | `sourceImages` | Images attached to a layer in the legacy editor. The engine's equivalent is `designs.image` (embedded PNG data URI). |
+| `tone` | Optional layer field in the legacy editor: the same pixel-conditional lightness shift as recipe `designs.tone` (engine 2.3.0+), applied to sampled fill/stroke in the Three.js preview. Cleared when the last source image is removed. |
 | `/new` default | `sketches/examples/default-new-sketch.json`, kept in sync with `npm run sync:default-new-sketch`. |
 
 ## Back in after a break

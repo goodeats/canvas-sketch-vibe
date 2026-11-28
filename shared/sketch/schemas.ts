@@ -23,6 +23,7 @@ import {
 import { normalizeSketchLayers } from './layers.js';
 import { normalizePalette } from './palette.js';
 import { resolveTemplateExampleId } from './template-selection.js';
+import type { SketchTone } from './tone.js';
 import type {
   CompassDirection,
   CreateSketchInput,
@@ -137,6 +138,55 @@ export const layerSourceImageSchema = z.object({
   ...sourceImageMetadataSchema
 }) satisfies z.ZodType<LayerSourceImage>;
 
+const toneChannelValues = ['luminance', 'hsl-h', 'hsl-s', 'hsl-l', 'oklch-l', 'oklch-c', 'oklch-h'] as const;
+
+const toneMatchSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('channel'),
+    channel: z.enum(toneChannelValues),
+    min: finiteNumberSchema,
+    max: finiteNumberSchema
+  }),
+  z.object({
+    type: z.literal('color'),
+    color: colorSchema,
+    tolerance: finiteNumberSchema.min(0).max(1)
+  })
+]);
+
+const toneAlphaSchema = z
+  .object({
+    min: z.coerce.number().int().min(0).max(255),
+    max: z.coerce.number().int().min(0).max(255)
+  })
+  .refine((value) => value.max >= value.min, { path: ['max'], message: 'max must be >= min' });
+
+const toneConditionSchema = z
+  .object({
+    match: toneMatchSchema.optional(),
+    alpha: toneAlphaSchema.optional(),
+    invert: z.boolean().optional()
+  })
+  .refine((value) => value.match !== undefined || value.alpha !== undefined, {
+    message: 'condition requires match or alpha'
+  });
+
+export const sketchToneSchema = z.object({
+  when: toneConditionSchema,
+  targets: z
+    .array(z.enum(['fill', 'stroke']))
+    .min(1, 'Pick at least one target.')
+    .refine((targets) => new Set(targets).size === targets.length, {
+      message: 'targets must be unique'
+    })
+    .optional(),
+  mode: z.enum(['shift', 'proportional']).optional(),
+  amount: finiteNumberSchema
+    .min(-1)
+    .max(1)
+    .refine((value) => value !== 0, 'amount must be non-zero')
+}) satisfies z.ZodType<SketchTone>;
+
 const layerFrameSchema = {
   frameX: finiteNumberSchema.min(LAYER_FRAME_AXIS_MIN).max(LAYER_FRAME_AXIS_MAX).optional(),
   frameY: finiteNumberSchema.min(LAYER_FRAME_AXIS_MIN).max(LAYER_FRAME_AXIS_MAX).optional(),
@@ -145,7 +195,8 @@ const layerFrameSchema = {
   sourceImage: sketchSourceImageSchema.optional(),
   sourceImages: z.array(layerSourceImageSchema).optional(),
   imageFit: imageFitSchema.optional(),
-  imageHideInOutput: z.boolean().optional()
+  imageHideInOutput: z.boolean().optional(),
+  tone: sketchToneSchema.optional()
 } as const;
 
 const canvasDimensionSchema = z.coerce.number().int().min(100).max(10000);

@@ -6,7 +6,9 @@
   "description": "Headless triangle recipe engine: recipe JSON in, scene JSON + SVG/PNG out.",
   "exports": {
     ".": "./src/index.ts",
+    "./engine-info": "./src/engine-info.ts",
     "./png": "./src/render/render-png.ts",
+    "./tone": "./src/tone.ts",
     "./sequence": "./src/sequence/index.ts",
     "./store": "./src/store/index.ts",
     "./presets": "./src/presets.ts"
