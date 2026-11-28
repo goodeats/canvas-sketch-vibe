@@ -20,11 +20,16 @@ export function loader({ params, context }: LoaderFunctionArgs) {
   if (thread.kind !== 'json' || thread.status !== 200) {
     throw data({ message: 'That roll is not in the library.' }, { status: 404 });
   }
-  return { roll, thread: thread.body as RollThread, currentEngine: context.rollFeed.currentEngine };
+  return {
+    roll,
+    thread: thread.body as RollThread,
+    currentEngine: context.rollFeed.currentEngine,
+    share: context.shares.findForRoll(rollId)
+  };
 }
 
 export function RollDetailRoute() {
-  const { roll, thread, currentEngine } = useLoaderData<typeof loader>();
+  const { roll, thread, currentEngine, share } = useLoaderData<typeof loader>();
   const { staging } = useOutletContext<{ staging: boolean }>();
   const [params] = useSearchParams();
   const backHref = rollsReturnPath(params.get('from'));
@@ -35,7 +40,7 @@ export function RollDetailRoute() {
         starred={isStarredFeedHref(backHref)}
         staging={staging}
         defaultRightOpen
-        right={<RollDetailPanel />}
+        right={<RollDetailPanel share={share} />}
       >
         <RollDetailStage />
       </RollsShell>

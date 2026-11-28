@@ -1,0 +1,68 @@
+import { expect, test } from '@playwright/test';
+
+type ListedRoll = { id: string; seed: string };
+
+test('publishes, serves signed out, opts the recipe in, and revokes', async ({ request }) => {
+  const listed = await request.get('/api/rolls?limit=1');
+  expect(listed.status()).toBe(200);
+  const body = (await listed.json()) as { rolls: ListedRoll[] };
+  const roll = body.rolls[0];
+  expect(roll).toBeTruthy();
+
+  const published = await request.post(`/api/rolls/${roll.id}/share`, {
+    data: { includeRecipe: false }
+  });
+  expect(published.status()).toBe(200);
+  const { share } = (await published.json()) as {
+    share: { slug: string; seed: string; includeRecipe: boolean };
+  };
+  expect(share.includeRecipe).toBe(false);
+
+  const signedOut = await request.get(`/s/${share.slug}`);
+  expect(signedOut.status()).toBe(200);
+  const imageOnly = await signedOut.text();
+  expect(imageOnly).toContain('og:image');
+  expect(imageOnly).not.toContain(roll.seed);
+
+  const image = await request.get(`/s/${share.slug}/image.png`);
+  expect(image.status()).toBe(200);
+  expect(image.headers()['content-type']).toContain('image/png');
+
+  const optedIn = await request.post(`/api/rolls/${roll.id}/share`, {
+    data: { includeRecipe: true }
+  });
+  const optIn = (await optedIn.json()) as { share: { slug: string; includeRecipe: boolean } };
+  expect(optIn.share.slug).toBe(share.slug);
+  expect(optIn.share.includeRecipe).toBe(true);
+  const withRecipe = await (await request.get(`/s/${share.slug}`)).text();
+  expect(withRecipe).toContain(roll.seed);
+  expect(withRecipe).toContain('Recipe JSON');
+
+  const revoked = await request.delete(`/api/rolls/${roll.id}/share`);
+  expect(revoked.status()).toBe(200);
+  expect((await request.get(`/s/${share.slug}`)).status()).toBe(404);
+  expect((await request.get(`/s/${share.slug}/image.png`)).status()).toBe(404);
+});
+
+test('lists a published link on phone and desktop', async ({ page, request }) => {
+  const listed = await request.get('/api/rolls?limit=1');
+  const body = (await listed.json()) as { rolls: ListedRoll[] };
+  const roll = body.rolls[0];
+  const published = await request.post(`/api/rolls/${roll.id}/share`, {
+    data: { includeRecipe: false }
+  });
+  const { share } = (await published.json()) as { share: { slug: string } };
+
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/shares');
+    await expect(page.getByRole('heading', { name: 'Shared', level: 1 })).toBeVisible();
+    await expect(page.getByText(`/s/${share.slug}`).first()).toBeVisible();
+    const noOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth
+    );
+    expect(noOverflow).toBe(true);
+  }
+
+  await request.delete(`/api/rolls/${roll.id}/share`);
+});

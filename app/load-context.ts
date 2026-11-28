@@ -4,6 +4,7 @@ import type {
   PromptLibraryListResponse
 } from '@shared/generation';
 import type { RollFeedApi } from '@shared/rolls/feed';
+import type { SharesApi } from '@shared/rolls/shares';
 import type { SketchListItem } from '@shared/sketch';
 import type { ArtworksApi } from '@shared/studio/artworks';
 import type { CollectionsApi } from '@shared/studio/collections';
@@ -26,6 +27,7 @@ export type HostServices = {
   };
   rollFeed: RollFeedApi;
   artworks: ArtworksApi;
+  shares: SharesApi;
   collections: CollectionsApi;
 };
 

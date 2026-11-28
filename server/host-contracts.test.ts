@@ -84,6 +84,37 @@ describe('host contracts (PAT-106)', () => {
     assert.deepEqual(await response.json(), { error: 'Unauthorized' });
   });
 
+  it('lets a signed-out GET of a share link through to the React Router handler', async () => {
+    const base = await serve(githubEnv, {
+      afterRoutes: [
+        (request, response) => {
+          response.status(200).type('html').send(`public ${request.path}`);
+        }
+      ]
+    });
+
+    const share = await fetch(`${base}/s/abcdefghijklmnopqrstuv`, {
+      redirect: 'manual',
+      headers: { accept: 'text/html' }
+    });
+    assert.equal(share.status, 200);
+    assert.match(await share.text(), /public \/s\/abcdefghijklmnopqrstuv/);
+
+    const image = await fetch(`${base}/s/abcdefghijklmnopqrstuv/image.png`);
+    assert.equal(image.status, 200);
+
+    const post = await fetch(`${base}/s/abcdefghijklmnopqrstuv/image.png`, {
+      method: 'POST',
+      headers: {
+        origin: new URL(base).origin,
+        'sec-fetch-site': 'same-origin',
+        'content-type': 'application/json'
+      },
+      body: '{}'
+    });
+    assert.equal(post.status, 401);
+  });
+
   it('GET /r/registry.json without a Bearer token is 401 JSON, not a login redirect', async () => {
     const base = await serve({ ...githubEnv, REGISTRY_TOKEN: 'registry-test-token' });
     const response = await fetch(`${base}/r/registry.json`, { redirect: 'manual' });

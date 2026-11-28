@@ -6,6 +6,7 @@ import {
   Layers,
   LayoutDashboard,
   LayoutTemplate,
+  Link2,
   LogOut,
   Palette,
   PenTool,
@@ -38,6 +39,7 @@ export type RollsSection =
   | 'guides'
   | 'studio'
   | 'artworks'
+  | 'shares'
   | 'collections';
 
 const itemClass =
@@ -105,6 +107,19 @@ export function RollSidebarBody({
                   <Link to={STARRED_ROLLS_PATH} aria-current={starred ? 'page' : undefined}>
                     <Star />
                     <span>Starred</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'shares'}
+                  tooltip="Shared"
+                  className={itemClass}
+                >
+                  <Link to="/shares" aria-current={section === 'shares' ? 'page' : undefined}>
+                    <Link2 />
+                    <span>Shared</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

@@ -18,6 +18,7 @@ import {
   publications,
   recipeRevisions,
   recipes,
+  rollShares,
   rolls,
   sessions,
   users
@@ -178,6 +179,7 @@ describe('recipe store via the CLI', () => {
       recipes,
       recipeRevisions,
       rolls,
+      rollShares,
       users,
       connections,
       sessions,
@@ -236,6 +238,7 @@ describe('recipe store via the CLI', () => {
     expect(upgraded.prepare('SELECT name FROM recipes').all()).toEqual([{ name: 'kept-recipe' }]);
     for (const table of [
       recipeRevisions,
+      rollShares,
       users,
       connections,
       sessions,
@@ -319,7 +322,15 @@ describe('recipe store via the CLI', () => {
         .prepare('SELECT id, seed, engine_version, curation_notes FROM rolls WHERE id = ?')
         .get('kept-roll-id')
     ).toEqual({ id: 'kept-roll-id', seed: 'kept-seed', engine_version: ENGINE_VERSION, curation_notes: '' });
-    for (const table of [artworkVariants, collections, collectionRolls, offers, offerRolls, publications]) {
+    for (const table of [
+      rollShares,
+      artworkVariants,
+      collections,
+      collectionRolls,
+      offers,
+      offerRolls,
+      publications
+    ]) {
       const { name, columns } = getTableConfig(table);
       const actual = (
         upgraded.prepare(`SELECT name FROM pragma_table_xinfo('${name}')`).all() as { name: string }[]

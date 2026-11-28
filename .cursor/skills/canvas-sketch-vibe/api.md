@@ -68,11 +68,17 @@ Resource routes (React Router loaders, session + the existing origin check, no H
 | POST | `/api/rolls/:rollId/star` | `{ starred: boolean }` | `{ roll }` |
 | GET | `/api/rolls/:rollId/thread` | — | `{ rootId, ancestors, roll, children }`. Children are newest-first. Each node has `summary`. 404 if the roll is missing |
 | POST | `/api/rolls/:rollId/reroll` | `{ engine?: "same" \| "current" }` | 201 `{ roll }`. Child of that roll, new seed. `current` pins the child to this engine (2.0.0) and appends a linear revision when the pin differs. The parent row stays as it was |
+| POST | `/api/rolls/:rollId/share` | `{ includeRecipe?: boolean }` | `{ share }`. Publishes or updates the unlisted link; republishing keeps the slug. Does not rewrite the roll |
+| DELETE | `/api/rolls/:rollId/share` | — | `{ revoked: true }`, or 404 if not published. The old `/s/<slug>` now 404s |
 | GET | `/api/rolls/:rollId.png` | — | Stored PNG. `width` (64–4096) re-renders on the roll's pinned engine |
 | GET | `/api/rolls/:rollId.svg` | — | SVG re-render. Same `width` rule |
 | GET | `/api/recipes` | — | `{ recipes }` for the filter control |
 
 A missing pinned engine returns JSON 409 and leaves the width-less PNG download working. `/api` paths that are not a resource route stay JSON 404.
+
+## Public share pages
+
+`/s/<slug>` and `/s/<slug>/image.png` are GET/HEAD-only and skip the GitHub gate. They are the only signed-out surfaces besides PWA assets and `/healthz`; `/lab`, `/api`, and `/mcp` stay gated. The page shows the stored PNG and OG tags. Seed and recipe JSON appear only when `includeRecipe` was set at publish. Revoking deletes the row, so both routes 404. Types and parsers: `@shared/rolls/shares`.
 
 ## Generation API
 

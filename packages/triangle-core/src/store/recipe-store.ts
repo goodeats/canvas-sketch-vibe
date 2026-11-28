@@ -22,6 +22,7 @@ import { AuthStore } from './auth-store.js';
 import { summarizeRollChange } from './roll-thread-summary.js';
 import * as schema from './schema.js';
 import { recipeRevisions, recipes, rolls } from './schema.js';
+import { ShareStore } from './share-store.js';
 import { StoreError } from './store-error.js';
 
 type StoreDb = BetterSQLite3Database<typeof schema>;
@@ -285,6 +286,7 @@ export function openStore(path: string = process.env.ART_DB_PATH ?? DEFAULT_DB_P
 export class RecipeStore {
   readonly auth: AuthStore;
   readonly artwork: ArtworkStore;
+  readonly shares: ShareStore;
 
   constructor(
     private readonly db: BetterSQLite3Database<typeof schema>,
@@ -292,6 +294,7 @@ export class RecipeStore {
   ) {
     this.auth = new AuthStore(db);
     this.artwork = new ArtworkStore(db);
+    this.shares = new ShareStore(db);
   }
 
   close(): void {

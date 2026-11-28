@@ -75,6 +75,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-41 | MCP resources, links, prompts | Roll PNG/SVG are MCP resources at the app's own `/api/rolls/:id.png` and `.svg`; `roll` / `get_roll_image` add `resource_link` blocks; `make-art` prompt mirrors the guide; links use the request origin (stdio: `APP_ORIGIN` or localhost) | 88% | Images move to a separate asset host, or MCP goes OAuth and links must be per-user/signed |
 | T-42 | Print export | Export-only preset sizes × DPI, 0.125 in bleed, crop marks; `renderPrintSvg` wraps the frozen SVG; cap at the 20,000 px recipe canvas max; generic `width` keeps 4096 | 88% | New engine-level margins, or the app needs > 20,000 px exports |
 | T-43 | Pan/zoom canvas | One `PanZoomCanvas` over `react-zoom-pan-pinch` for Lab, Focus, and Board; `fitOnInit`, `minScale < 1`, shared zoom/fit/100% controls | 88% | Rolls needs a node canvas (it does not), or the library stops working |
+| T-44 | Share links | Unlisted `/s/<slug>` capability links for one roll: 128-bit base64url slug, stored PNG only, recipe/seed opt-in, revoke deletes the slug; no public index or per-user ownership | 90% | Multi-user accounts, expiring links, or collections (PAT-183) need share rows to grow |
 
 ---
 
@@ -361,6 +362,14 @@ Roll assets stay on the app's existing HTTPS routes instead of a second store. T
 
 **Why:** the routes, auth, and `/lab` already exist, so links and resources need no new Fly secret or asset store. **Alternatives:** inline base64 only (heavy and truncated by clients); a separate asset CDN (new infra); custom `triangle://` URIs for links (a client could not open the app's asset). **Revisit when:** images move to a separate asset host, MCP moves to per-user OAuth and needs signed links, or `resources/list` needs cursor paging.
 
+### T-44 Share links (90%) (PAT-94)
+
+A share is one row in `roll_shares`: a 128-bit `base64url` slug primary key, one roll (unique FK, cascade on roll delete), `include_recipe`, and timestamps. The slug is the capability; there is no account check on the public side and no public list of slugs. `/s/<slug>` and `/s/<slug>/image.png` are GET/HEAD-only and skip the GitHub gate and the Vite middleware, but they are separate React Router routes, not an exemption for `/api`, `/lab`, or `/mcp`. The page serves the roll's stored PNG bytes with OG image meta. Seed and recipe JSON are omitted from the loader data unless the publisher turned `includeRecipe` on. Publishing inserts or updates only the share row; the roll, seed, pin, and PNG are never rewritten. Revoking deletes the row, so the slug 404s. Signed-in `/shares` lists live links and `/api/rolls/:rollId/share` publishes (`POST`) or revokes (`DELETE`). Migration is `0008_roll-shares` (after `0007_collections-keywords`).
+
+- **Why:** a finished piece needs a copyable link that works signed out, without a public gallery or a second auth system.
+- **Alternatives:** signed query token on `/rolls/:id` (leaks the app shell and all its APIs); folder of exported PNGs (no revoke); public gallery with hidden routes (still an index).
+- **Revisit when:** multi-user accounts, expiring links, or collections arrive (PAT-183), or a share needs to survive a roll deletion.
+
 ### T-39 MCP list cursors and payload budgets (88%) (PAT-84)
 
 App-level pagination, not protocol pagination: MCP protocol `cursor` applies to `tools/list` and `resources/list`, not custom tool result lists. `list_rolls` and `list_recipes` accept an opaque base64url keyset cursor and return `nextCursor`. The roll cursor is the same `(createdAt, id)` shape as the hosted `/rolls` feed; recipes use `(updatedAt, id)`. The store decodes and validates both, so a tampered value is a normal tool error (`isError`) rather than a crash, and the same contract works over stdio and Streamable HTTP.
@@ -438,3 +447,4 @@ One cap sits outside the tool, at the hosted transport (PAT-156). A single `POST
 | 2026-11-28 | agent | T-41 (PAT-88): roll PNG/SVG as MCP resources at the app's `/api/rolls/:id.png`/`.svg`; `resource_link` blocks from `roll`/`get_roll_image`; `make-art` prompt. |
 | 2026-11-28 | agent | T-42 (PAT-87): export-only physical print presets with DPI, 0.125 in bleed, and crop marks. `renderPrintSvg` wraps the frozen engine SVG (contain inside trim, background through the margin); the SVG root uses real units. Print cap is the 20,000 px recipe canvas max; generic `width` stays 4096. No schema, engine, scene, DB, or stored-PNG change. |
 | 2026-11-28 | agent | T-43 (PAT-192): shared `PanZoomCanvas` for Lab/Focus/Board over `react-zoom-pan-pinch`; `fitOnInit`, `minScale < 1`, view-only transform so export/save keep `recipe.canvas`. |
+| 2026-11-28 | agent | T-44 (PAT-94): unlisted `/s/<slug>` share links for rolls (migration `0008_roll-shares`); 128-bit slug is the capability, GET/HEAD-only bypass of the GitHub gate, stored PNG plus OG meta, recipe/seed only on opt-in, revoke deletes the slug. No public index. |

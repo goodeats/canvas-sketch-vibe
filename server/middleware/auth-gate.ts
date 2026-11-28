@@ -25,9 +25,15 @@ import {
 
 const pwaAsset =
   /^\/(?:sw\.js|manifest\.webmanifest|offline\.html|pwa-precache\.json|icons\/[A-Za-z0-9._-]+\.png)$/;
+/** Opt-in share links are read-only and signed out. A malformed slug 404s in the route, not at the login page. */
+const publicShare = /^\/s(?:\/|$)/;
 
 function isPwaAsset(pathname: string): boolean {
   return pwaAsset.test(pathname);
+}
+
+function isPublicShare(method: string, pathname: string): boolean {
+  return (method === 'GET' || method === 'HEAD') && publicShare.test(pathname);
 }
 
 const minute = 60_000;
@@ -102,8 +108,12 @@ export function authGate(options: {
   const redirectUri = callbackUrl(config.appOrigin);
 
   // Manifest, worker, and icons stay public so install and offline do not depend on the session cookie.
+  // `/s/<slug>` is the other signed-out surface: read-only and unlisted.
   router.use((request, _response, next) => {
-    if (request.method === 'GET' && isPwaAsset(request.path)) {
+    if (
+      (request.method === 'GET' && isPwaAsset(request.path)) ||
+      isPublicShare(request.method, request.path)
+    ) {
       next('router');
       return;
     }
