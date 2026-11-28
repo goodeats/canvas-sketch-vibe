@@ -2,6 +2,7 @@ import { RollsShell } from '@features/rolls/components/rolls-shell';
 import { ArtworkDetailView } from '@features/studio/components/artwork-detail-view';
 import type { ArtworkActionResult } from '@shared/studio/artworks';
 import { ARTWORKS_PATH } from '@shared/studio/artworks';
+import { type CollectionSummary, parseCollectionId } from '@shared/studio/collections';
 import {
   type ActionFunctionArgs,
   data,
@@ -16,9 +17,11 @@ export function loader({ params, request, context }: LoaderFunctionArgs) {
   const artworkId = params.artworkId;
   const artwork = artworkId ? context.artworks.find(artworkId) : null;
   if (!artwork) throw data({ message: 'That artwork is not in the catalog.' }, { status: 404 });
+  const collections: CollectionSummary[] = context.collections.list();
   return {
     staging: new URL(request.url).hostname === 'staging.traingles.com',
-    artwork
+    artwork,
+    collections
   };
 }
 
@@ -43,6 +46,20 @@ export async function action({ request, params, context }: ActionFunctionArgs): 
         context.artworks.deleteVariant(rollId, variantId);
         return { ok: true, message: 'File variant deleted. The roll is unchanged.' };
       }
+      case 'add-to-collection': {
+        const collection = context.collections.addArtwork(
+          parseCollectionId(form.get('collectionId')),
+          rollId
+        );
+        return { ok: true, message: `Added to “${collection.name}”.` };
+      }
+      case 'remove-from-collection': {
+        const collection = context.collections.removeArtwork(
+          parseCollectionId(form.get('collectionId')),
+          rollId
+        );
+        return { ok: true, message: `Removed from “${collection.name}”. The roll stays.` };
+      }
       default:
         return { ok: false, message: 'Unknown action.' };
     }
@@ -59,7 +76,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) => [
 ];
 
 export function ArtworkDetailRoute() {
-  const { staging, artwork } = useLoaderData<typeof loader>();
+  const { staging, artwork, collections } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   return (
     <RollsShell
@@ -70,17 +87,18 @@ export function ArtworkDetailRoute() {
         <section className="flex flex-col gap-2 p-4">
           <h2 className="text-sm font-medium">Sell-side view</h2>
           <p className="text-muted-foreground text-sm leading-6">
-            Provenance stays on the roll. Add curation notes and file variants here; collections, offers, and
-            publications appear as those pages land.
+            Provenance stays on the roll. Add curation notes, file variants, and collection assignments here;
+            offers and publications appear as those pages land.
           </p>
           <p className="text-muted-foreground mt-2 text-xs">
             {artwork.variants.length} {artwork.variants.length === 1 ? 'file variant' : 'file variants'} ·{' '}
+            {artwork.collections.length} {artwork.collections.length === 1 ? 'collection' : 'collections'} ·{' '}
             {artwork.curationNotes.trim() ? 'notes saved' : 'no notes yet'}
           </p>
         </section>
       }
     >
-      <ArtworkDetailView artwork={artwork} result={result} />
+      <ArtworkDetailView artwork={artwork} collections={collections} result={result} />
     </RollsShell>
   );
 }

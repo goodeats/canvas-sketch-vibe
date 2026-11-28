@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "name": "grid-jitter",
+  "description": "Stable 8 x 8 grid cells with seeded jitter 0.35: triangle N keeps its cell index while its position blends toward a random point (engine 2.6.0).",
+  "canvas": { "width": 800, "height": 800, "background": "#101820" },
+  "layers": [
+    {
+      "designs": {
+        "layout": { "style": "grid", "rows": 8, "columns": 8, "jitter": 0.35 },
+        "size": { "min": 4, "max": 8, "format": "percent", "basis": "canvas-width" },
+        "palette": ["#f2aa4c", "#f7e7ce", "#3c887e", "#1b3b5a"],
+        "fill": { "basis": "palette-random" },
+        "rotate": { "basis": "values-loop", "values": [0, 60, 120] }
+      }
+    }
+  ]
+}

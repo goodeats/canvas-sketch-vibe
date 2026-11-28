@@ -6,7 +6,11 @@ export {
   type ArtworkRow,
   ArtworkStore,
   type ArtworkVariantInput,
-  type ArtworkVariantRow
+  type ArtworkVariantRow,
+  type CollectionArtworkRow,
+  type CollectionDetailRow,
+  type CollectionInputRow,
+  type CollectionSummaryRow
 } from './artwork-store.js';
 export {
   type AuthSession,

@@ -133,6 +133,53 @@ describe('hosted Streamable HTTP MCP', () => {
     assert.ok(structured.presets.some((preset) => preset.name === 'green-field'));
   });
 
+  it('returns resource links from the request origin and serves them through resources/read', async () => {
+    const base = await serve();
+    const client = await connect(base, token, 'modern');
+    const recipe = {
+      schemaVersion: 1,
+      name: 'http-resource-link',
+      canvas: { width: 64, height: 64, background: '#000000' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'random', count: 1 },
+            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ffffff'],
+            fill: { basis: 'defined', color: '#ffffff' }
+          }
+        }
+      ]
+    };
+    const rolled = await client.callTool({
+      name: 'roll',
+      arguments: { recipe, seed: 'http-resource-link', width: 64 }
+    });
+    assert.ok(!rolled.isError);
+    const roll = (rolled.structuredContent as { rolls: { rollId: string }[] }).rolls[0];
+    assert.ok(roll);
+    const links = (rolled.content as unknown as { type: string; uri?: string; mimeType?: string }[]).filter(
+      (block) => block.type === 'resource_link'
+    );
+    const png = links.find((block) => block.mimeType === 'image/png');
+    const svg = links.find((block) => block.mimeType === 'image/svg+xml');
+    assert.equal(png?.uri, `${base}/api/rolls/${roll.rollId}.png`);
+    assert.equal(svg?.uri, `${base}/api/rolls/${roll.rollId}.svg`);
+
+    const listed = await client.listResources();
+    assert.ok(listed.resources.some((resource) => resource.uri === png?.uri));
+
+    const pngRead = await client.readResource({ uri: png?.uri ?? '' });
+    const pngContents = pngRead.contents[0] as { mimeType?: string; blob?: string };
+    assert.equal(pngContents.mimeType, 'image/png');
+    assert.ok(Buffer.from(pngContents.blob ?? '', 'base64').readUInt32BE(16) > 0);
+    const svgRead = await client.readResource({ uri: svg?.uri ?? '' });
+    assert.match((svgRead.contents[0] as { text?: string }).text ?? '', /<svg/);
+
+    const { prompts } = await client.listPrompts();
+    assert.ok(prompts.some((prompt) => prompt.name === 'make-art'));
+  });
+
   it('rejects a request body over 4 MiB with 413 before sequence runs', async () => {
     const base = await serve();
     const recipe = {

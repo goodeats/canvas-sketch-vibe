@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { Resvg } from '@resvg/resvg-js';
 import { describe, expect, it } from 'vitest';
 import { fbmNoise2D, hashFieldSeed, valueNoise2D } from '../src/fields/index.js';
 import {
@@ -11,7 +12,8 @@ import {
   type FieldDesign,
   generate,
   parseRecipe,
-  RecipeError
+  RecipeError,
+  renderSvg
 } from '../src/index.js';
 
 const recipesRoot = join(import.meta.dirname, '..', 'fixtures', 'recipes', 'v1');
@@ -199,7 +201,7 @@ describe('designs.fields engine pin gate', () => {
   });
 
   it('lets the current engine pin accept fields', () => {
-    expect(ENGINE_VERSION).toBe('2.5.0');
+    expect(ENGINE_VERSION).toBe('2.6.0');
     expect(engineSupportsFields(ENGINE_VERSION)).toBe(true);
     expect(() => generate(parseRecipe(fieldsRecipe), 'golden')).not.toThrow();
   });
@@ -294,4 +296,48 @@ describe('field evaluator', () => {
       expect(fractal).toBeLessThanOrEqual(1);
     }
   });
+});
+
+describe('field fixture goldens', () => {
+  const goldenSeed = 'golden';
+  const cases = [
+    { name: 'fields-noise-size', types: ['noise'], targets: ['size'] },
+    { name: 'fields-radial-rotation', types: ['radial'], targets: ['rotation'] },
+    { name: 'fields-linear-colour', types: ['linear'], targets: ['colour'] },
+    { name: 'fields-wave-density', types: ['wave'], targets: ['density'] },
+    {
+      name: 'fields-flow-gradient',
+      types: ['noise', 'wave', 'linear', 'radial'],
+      targets: ['size', 'rotation', 'colour', 'density']
+    }
+  ] as const;
+
+  for (const { name, types, targets } of cases) {
+    it(`${name}: scene JSON, SVG, and PNG for seed golden`, async () => {
+      const parsed = parseRecipe(JSON.parse(readFileSync(join(recipesRoot, `${name}.json`), 'utf8')));
+      const fields = parsed.layers[0]!.designs.fields!;
+      expect(fields.map((field) => field.type)).toEqual(expect.arrayContaining([...types]));
+      expect(fields.map((field) => field.target)).toEqual(expect.arrayContaining([...targets]));
+
+      const scene = generate(parsed, goldenSeed, '2.5.0');
+      expect(scene.engineVersion).toBe('2.5.0');
+      expect(scene.items.length).toBeGreaterThan(0);
+      expect(() => generate(parsed, goldenSeed, '2.4.0')).toThrow(/requires engine 2\.5\.0/);
+
+      const current = generate(parsed, goldenSeed);
+      expect(current.engineVersion).toBe(ENGINE_VERSION);
+      expect(current.items).toEqual(scene.items);
+      expect(renderSvg(current)).toBe(renderSvg(scene));
+
+      await expect(`${JSON.stringify(scene, null, 2)}\n`).toMatchFileSnapshot(
+        join('__goldens__', 'v1', `${name}.scene.json`)
+      );
+      const svg = renderSvg(scene);
+      await expect(svg).toMatchFileSnapshot(join('__goldens__', 'v1', `${name}.svg`));
+      const png = new Resvg(svg, { fitTo: { mode: 'original' }, font: { loadSystemFonts: false } })
+        .render()
+        .asPng();
+      await expect(png).toMatchFileSnapshot(join('__goldens__', 'v1', `${name}.png`));
+    });
+  }
 });
