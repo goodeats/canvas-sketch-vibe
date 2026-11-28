@@ -8,6 +8,7 @@ import { type BetterSQLite3Database, drizzle } from 'drizzle-orm/better-sqlite3'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { assertReleasedEngine } from '../engines.js';
 import {
+  assertFieldsForEngine,
   assertItemBudget,
   assertPngLimitsForEngine,
   engineAppliesItemBudget,
@@ -316,6 +317,7 @@ export class RecipeStore {
     assertReleasedEngine(engineVersion);
     if (engineAppliesItemBudget(engineVersion)) assertItemBudget(recipe);
     assertPngLimitsForEngine(recipe, engineVersion);
+    assertFieldsForEngine(recipe, engineVersion);
 
     return this.db.transaction((tx) => {
       const existing = tx.select().from(recipes).where(eq(recipes.name, name)).get();
@@ -372,6 +374,7 @@ export class RecipeStore {
     const original = this.getRevision(ref, options.revision);
     if (engineAppliesItemBudget(options.engineVersion)) assertItemBudget(original.recipe);
     assertPngLimitsForEngine(original.recipe, options.engineVersion);
+    assertFieldsForEngine(original.recipe, options.engineVersion);
     return this.db.transaction((tx) => {
       const { revision, created } = this.copyRevisionAtEngine(tx, original, options.engineVersion);
       return { original, revision, created };
@@ -448,6 +451,7 @@ export class RecipeStore {
     }
     if (engineAppliesItemBudget(engineVersion)) assertItemBudget(original.recipe);
     assertPngLimitsForEngine(original.recipe, engineVersion);
+    assertFieldsForEngine(original.recipe, engineVersion);
     const duplicate = tx
       .select()
       .from(recipeRevisions)

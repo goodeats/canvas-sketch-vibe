@@ -66,6 +66,49 @@ export function engineUsesDecodedPngLimit(engineVersion: string): boolean {
   return (major ?? 0) > 2 || ((major ?? 0) === 2 && (minor ?? 0) >= 3);
 }
 
+/** First engine pin that understands `designs.fields` (PAT-168). */
+export const FIELDS_ENGINE_VERSION = '2.5.0';
+
+function parseEngineSemver(value: string): [number, number, number] | undefined {
+  const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(value);
+  if (match === null) return undefined;
+  const [, major, minor, patch] = match;
+  if (major === undefined || minor === undefined || patch === undefined) return undefined;
+  return [Number(major), Number(minor), Number(patch)];
+}
+
+/** Exact-pin SemVer comparison. An unrecognised pin is never "at least" a release. */
+export function engineVersionAtLeast(engineVersion: string, minimum: string): boolean {
+  const version = parseEngineSemver(engineVersion);
+  const floor = parseEngineSemver(minimum);
+  if (version === undefined || floor === undefined) return false;
+  for (let index = 0; index < 3; index += 1) {
+    const left = version[index] ?? 0;
+    const right = floor[index] ?? 0;
+    if (left !== right) return left > right;
+  }
+  return true;
+}
+
+/** True for 2.5.0 and later. Older pins reject `designs.fields` even though the schema accepts it. */
+export function engineSupportsFields(engineVersion: string): boolean {
+  return engineVersionAtLeast(engineVersion, FIELDS_ENGINE_VERSION);
+}
+
+/**
+ * Reject `designs.fields` on a pin that predates engine 2.5.0. Kept here, in shared
+ * recipe/pin validation, so frozen engine files never learn about a later feature.
+ */
+export function assertFieldsForEngine(recipe: Recipe, engineVersion: string): void {
+  if (engineSupportsFields(engineVersion)) return;
+  for (const [index, layer] of recipe.layers.entries()) {
+    if (layer.designs.fields === undefined) continue;
+    const path = ['layers', index, 'designs', 'fields'] as const;
+    const message = `layers[${index}].designs.fields requires engine 2.5.0 or later; engine ${engineVersion} does not support fields`;
+    throw new RecipeError(message, [{ code: 'custom', path: [...path], message } as z.core.$ZodIssue]);
+  }
+}
+
 /**
  * When a revision is pinned below {@link PNG_DECODED_LIMIT_ENGINE}, reject PNGs that
  * exceed the frozen base64-character cap with an upgrade hint. Never silently re-pins.
