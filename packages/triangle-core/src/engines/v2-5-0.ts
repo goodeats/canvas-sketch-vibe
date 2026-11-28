@@ -31,18 +31,25 @@ import { createStream, type RandomStream } from './rng-v2-5-0.js';
  * min/max before the existing format/basis conversion. A field with
  * `target: "rotation"` samples at the same point and sets the angle in degrees
  * clockwise from up, matching `designs.rotate`; it replaces the rotate draw.
- * `colour` and `density` targets are accepted but ignored in this engine until
- * their own tickets wire them.
+ * `target: "colour"` samples at the same point and adds its value to the fill's
+ * OKLCH lightness through tone's 2.3.0 `shift` mapping (C and h are kept,
+ * clamped to [0, 1]); the fill is tone's default target, so no second colour
+ * path is invented. `density` is accepted but ignored until its own ticket.
  *
- * A locked `size` or `rotation` trait from `recipe.base` wins over its field.
- * Tessellate fixes every side and rotation, so it ignores size and rotation
- * fields the same way it ignores `size` and `rotate`.
+ * A locked `size`, `rotation`, or `fill` trait from `recipe.base` wins over its
+ * field. Tessellate fixes every side and rotation, so it ignores size and
+ * rotation fields the same way it ignores `size` and `rotate`; colour fields
+ * still apply there.
  *
  * Field sampling is pure (the frozen evaluator in `field-v2-5-0.ts`). Each field
  * draws one salt from its own `seed:layerN:field` stream at layer start; noise
  * fields use that salt so fields and layers do not share one lattice. The stream
  * is never created for a layer without fields, so recipes without fields stay
  * byte-identical to 2.4.0.
+ *
+ * A colour field replaces no draw and uses no RNG: it is an offset, like tone,
+ * and runs after colours and placement resolve so it lands on the final fill.
+ * Tone then applies on top, the same order as any other resolved colour.
  *
  * Tone runs after colours resolve and after placement, uses the PAT-116 sampler and
  * condition grammar, shifts OKLCH L only, and draws no RNG. match-stroke binds against
@@ -285,6 +292,28 @@ function resolveFieldRotation(
   return evaluateFieldV2_5_0(field, x / canvas.width, y / canvas.height, seed);
 }
 
+/**
+ * A colour field's output is an OKLCH lightness offset in the same units as
+ * `designs.tone.amount`: the sampled value is added to L by tone's `shift`
+ * mapping and clamped to [0, 1], keeping C and h. Range is used as written, so
+ * `{ min: -0.3, max: 0.3 }` is a ±0.3 L ramp. Hue is untouched because tone's
+ * mapping is lightness-only; colour fields reuse it rather than adding a second
+ * colour path. It applies to the fill, tone's default target.
+ */
+function resolveFieldColour(field: FieldDesign, seed: string, canvas: Canvas, x: number, y: number): number {
+  return evaluateFieldV2_5_0(field, x / canvas.width, y / canvas.height, seed);
+}
+
+/** Null colours stay null, exactly as tone does. */
+function applyFieldColour(fill: string | null, lightnessOffset: number): string | null {
+  return fill === null ? null : applyToneHex(fill, 'shift', lightnessOffset, 0);
+}
+
+/** True when the layer declares a field for `target`, without creating a stream. */
+function hasFieldTarget(designs: RecipeDesigns, target: FieldDesign['target']): boolean {
+  return designs.fields?.some((field) => field.target === target) === true;
+}
+
 function generateLayer(
   canvas: Canvas,
   layer: RecipeLayer,
@@ -349,6 +378,7 @@ function generateLayer(
   const fieldSeeds = resolveFieldSeeds(designs, layerIndex, seed);
   const sizeTarget = targetField(designs, fieldSeeds, 'size');
   const rotationTarget = targetField(designs, fieldSeeds, 'rotation');
+  const colourTarget = targetField(designs, fieldSeeds, 'colour');
 
   const items: SceneItem[] = [];
   const placement = designs.placement;
@@ -423,6 +453,13 @@ function generateLayer(
       fill = resolveFill(designs.fill, designs.palette, index, streams.fill, designs.stroke, stroke, sampled);
     }
 
+    // Sampled at the same pre-placement centre as size and rotation, then applied
+    // to the final fill below (placement may re-sample a pixel fill).
+    const fieldLightness =
+      colourTarget === undefined || lockFill
+        ? undefined
+        : resolveFieldColour(colourTarget.field, colourTarget.seed, canvas, x, y);
+
     // Locked position skips placement skip/retry (and its placement-stream draws).
     if (!lockPosition && placement !== undefined && placementRandom !== undefined) {
       const sampleMode: PlacementSample = placement.sample ?? 'centroid';
@@ -461,6 +498,11 @@ function generateLayer(
         }
         if (designs.fill.basis === 'pixel' && !lockFill) fill = resampled;
       }
+    }
+
+    // A locked fill wins over a colour field, like locked size and rotation.
+    if (fieldLightness !== undefined) {
+      fill = applyFieldColour(fill, fieldLightness);
     }
 
     const toned = applyTone(designs, fill, stroke, sampleRgba(x, y));
@@ -503,6 +545,13 @@ function tessellateLayer(
   const rows = Math.ceil(frame.height / rowHeight);
   const items: SceneItem[] = [];
 
+  // Tessellate fixes size and rotation, so only colour fields apply here. Salts
+  // are drawn only when a colour field exists; size/rotation-only tessellate
+  // recipes keep the exact field-free path.
+  const colourTarget = hasFieldTarget(designs, 'colour')
+    ? targetField(designs, resolveFieldSeeds(designs, layerIndex, seed), 'colour')
+    : undefined;
+
   for (let row = 0; row < rows; row += 1) {
     for (let column = 0; column <= columns; column += 1) {
       const index = row * (columns + 1) + column;
@@ -538,7 +587,7 @@ function tessellateLayer(
         lockSize && pinned
           ? pinned.item.size
           : Math.max(0, side - (lineWidth / 2 + 2 * lineWidth * miterOverhangPerLineWidth));
-      const fill =
+      let fill =
         lockFill && pinned
           ? pinned.item.fill
           : resolveFill(designs.fill, designs.palette, index, streams.fill, designs.stroke, stroke, sampled);
@@ -555,6 +604,14 @@ function tessellateLayer(
         )
       ) {
         continue;
+      }
+
+      // A locked fill wins over a colour field, like locked size and rotation.
+      if (!lockFill && colourTarget !== undefined) {
+        fill = applyFieldColour(
+          fill,
+          resolveFieldColour(colourTarget.field, colourTarget.seed, canvas, x, y)
+        );
       }
 
       const toned = applyTone(designs, fill, stroke, sampleRgba(x, y));

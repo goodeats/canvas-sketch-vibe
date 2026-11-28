@@ -11,6 +11,7 @@ import {
   renderSvg,
   type Scene
 } from '../src/index.js';
+import { applyToneHex } from '../src/tone.js';
 
 const recipesRoot = join(import.meta.dirname, '..', 'fixtures', 'recipes', 'v1');
 const goldenSeed = 'golden';
@@ -20,6 +21,7 @@ interface GridOptions {
   fields?: unknown[];
   layout?: Record<string, unknown>;
   stroke?: Record<string, unknown>;
+  fill?: Record<string, unknown>;
 }
 
 function gridRecipe(options: GridOptions = {}): Record<string, unknown> {
@@ -32,7 +34,7 @@ function gridRecipe(options: GridOptions = {}): Record<string, unknown> {
           layout: options.layout ?? { style: 'grid', rows: 3, columns: 3 },
           size: options.size ?? { min: 10, max: 30, format: 'percent', basis: 'canvas-width' },
           palette: ['#ffffff'],
-          fill: { basis: 'defined', color: '#ffffff' },
+          fill: options.fill ?? { basis: 'defined', color: '#ffffff' },
           stroke: options.stroke ?? { basis: 'none' },
           rotate: { basis: 'defined', value: 0 },
           ...(options.fields === undefined ? {} : { fields: options.fields })
@@ -54,11 +56,15 @@ function rotations(scene: Scene): number[] {
   return scene.items.map((item) => item.rotation);
 }
 
+function fills(scene: Scene): Array<string | null> {
+  return scene.items.map((item) => item.fill);
+}
+
 function round(value: number): number {
   return Math.round(value * 1e6) / 1e6;
 }
 
-describe('engine 2.5.0 fields → size and rotation', () => {
+describe('engine 2.5.0 fields → size, rotation, and colour', () => {
   it('is a released pin and the current engine', () => {
     expect(ENGINE_VERSION).toBe('2.5.0');
     expect(isReleasedEngine('2.5.0')).toBe(true);
@@ -255,17 +261,156 @@ describe('engine 2.5.0 fields → size and rotation', () => {
     expect(rotations(generate(sizeOnly, goldenSeed))).toEqual(rotations(generate(plain, goldenSeed)));
   });
 
-  it('accepts colour and density targets but ignores them in this engine', () => {
-    const plain = parse(gridRecipe());
-    const ignored = parse(
+  it('shifts fill lightness from a linear colour field through tone’s OKLCH mapping', () => {
+    const base = '#3366cc';
+    const recipe = parse(
       gridRecipe({
+        fill: { basis: 'defined', color: base },
+        fields: [{ type: 'linear', target: 'colour', range: { min: -0.4, max: 0.4 }, angle: 180 }]
+      })
+    );
+    const scene = generate(recipe, goldenSeed);
+    // angle 180 ramps down: the field output is used as-is as an OKLCH L offset,
+    // so each row matches tone's shift mapping exactly.
+    const expected = [-0.4, 0, 0.4].flatMap((offset) =>
+      Array.from({ length: 3 }, () => applyToneHex(base, 'shift', offset, 0))
+    );
+    expect(fills(scene)).toEqual(expected);
+    expect(generate(recipe, goldenSeed)).toEqual(scene);
+  });
+
+  it('lets every field type drive colour, deterministically', () => {
+    const base = '#3366cc';
+    const fields = [
+      { type: 'noise', target: 'colour', range: { min: -0.4, max: 0.4 }, scale: 2, octaves: 3 },
+      { type: 'radial', target: 'colour', range: { min: -0.4, max: 0.4 } },
+      { type: 'linear', target: 'colour', range: { min: -0.4, max: 0.4 }, angle: 90 },
+      { type: 'wave', target: 'colour', range: { min: -0.4, max: 0.4 }, angle: 180, phase: 0.25 }
+    ];
+    const plain = fills(generate(parse(gridRecipe({ fill: { basis: 'defined', color: base } })), goldenSeed));
+    for (const field of fields) {
+      const recipe = parse(gridRecipe({ fill: { basis: 'defined', color: base }, fields: [field] }));
+      const first = generate(recipe, goldenSeed);
+      const second = generate(recipe, goldenSeed);
+      expect(fills(first)).toEqual(fills(second));
+      expect(new Set(fills(first)).size).toBeGreaterThan(1);
+      expect(fills(first)).not.toEqual(plain);
+    }
+  });
+
+  it('takes one salt per field from seed:layerN:field for noise colour sampling', () => {
+    const base = '#3366cc';
+    const field = { type: 'noise', target: 'colour', range: { min: -0.4, max: 0.4 }, scale: 2, octaves: 2 };
+    const recipe = parse(gridRecipe({ fill: { basis: 'defined', color: base }, fields: [field] }));
+    const scene = generate(recipe, goldenSeed);
+    const salt = createStream(goldenSeed, 0, 'field').float();
+    const expected = evaluateFieldV2_5_0(
+      parse(gridRecipe({ fill: { basis: 'defined', color: base }, fields: [field] })).layers[0]!.designs
+        .fields![0]!,
+      0,
+      0,
+      `${goldenSeed}:0:${salt}`
+    );
+    expect(fills(scene)).toHaveLength(9);
+    expect(fills(scene)[0]).toBe(applyToneHex(base, 'shift', expected, 0));
+  });
+
+  it('leaves positions, sizes, rotations, strokes, and line widths alone when colour is field-driven', () => {
+    const base = '#3366cc';
+    const plain = parse(
+      gridRecipe({ fill: { basis: 'defined', color: base }, stroke: { basis: 'defined', color: '#ffffff' } })
+    );
+    const fielded = parse(
+      gridRecipe({
+        fill: { basis: 'defined', color: base },
+        stroke: { basis: 'defined', color: '#ffffff' },
+        fields: [{ type: 'linear', target: 'colour', range: { min: -0.4, max: 0.4 }, angle: 180 }]
+      })
+    );
+    const composition = (scene: Scene) =>
+      scene.items.map(({ x, y, size, rotation, stroke, lineWidth }) => ({
+        x,
+        y,
+        size,
+        rotation,
+        stroke,
+        lineWidth
+      }));
+    expect(composition(generate(fielded, goldenSeed))).toEqual(composition(generate(plain, goldenSeed)));
+    expect(fills(generate(fielded, goldenSeed))).not.toEqual(fills(generate(plain, goldenSeed)));
+  });
+
+  it('lets a locked fill trait override a colour field', () => {
+    const base = '#3366cc';
+    const unfielded = parse(gridRecipe({ fill: { basis: 'defined', color: base } }));
+    const baseScene = generate(unfielded, 'base-seed');
+    const locked = parse({
+      ...gridRecipe({
+        fill: { basis: 'defined', color: base },
+        fields: [{ type: 'linear', target: 'colour', range: { min: -0.5, max: 0.5 }, angle: 180 }]
+      }),
+      base: { scene: baseScene, lock: ['fill'] }
+    });
+    const scene = generate(locked, 'new-seed');
+    expect(fills(scene)).toEqual(fills(baseScene));
+  });
+
+  it('keeps null fills null, exactly as tone does', () => {
+    const recipe = parse(
+      gridRecipe({
+        fill: { basis: 'none' },
+        fields: [{ type: 'linear', target: 'colour', range: { min: -0.4, max: 0.4 }, angle: 180 }]
+      })
+    );
+    expect(fills(generate(recipe, goldenSeed)).every((fill) => fill === null)).toBe(true);
+  });
+
+  it('applies colour fields under tessellate, which fixes only size and rotation', () => {
+    const base = '#3366cc';
+    const layout = { style: 'tessellate', columns: 4 };
+    const plain = parse(gridRecipe({ layout, fill: { basis: 'defined', color: base } }));
+    const fielded = parse(
+      gridRecipe({
+        layout,
+        fill: { basis: 'defined', color: base },
+        fields: [{ type: 'linear', target: 'colour', range: { min: -0.4, max: 0.4 }, angle: 180 }]
+      })
+    );
+    expect(fills(generate(fielded, goldenSeed))).not.toEqual(fills(generate(plain, goldenSeed)));
+    expect(generate(fielded, goldenSeed)).toEqual(generate(fielded, goldenSeed));
+  });
+
+  it('applies size, rotation, and colour fields together on independent targets', () => {
+    const base = '#3366cc';
+    const recipe = parse(
+      gridRecipe({
+        fill: { basis: 'defined', color: base },
+        size: { min: 10, max: 30 },
         fields: [
-          { type: 'radial', target: 'colour', range: { min: 0, max: 1 } },
-          { type: 'wave', target: 'density', range: { min: 0, max: 1 }, angle: 90 }
+          { type: 'linear', target: 'size', range: { min: 10, max: 30 }, angle: 180 },
+          { type: 'linear', target: 'rotation', range: { min: 0, max: 180 }, angle: 180 },
+          { type: 'linear', target: 'colour', range: { min: -0.4, max: 0.4 }, angle: 180 }
         ]
       })
     );
-    expect(generate(ignored, goldenSeed)).toEqual(generate(plain, goldenSeed));
+    const scene = generate(recipe, goldenSeed);
+    expect(sizes(scene).map(round)).toEqual([10, 10, 10, 20, 20, 20, 30, 30, 30]);
+    expect(rotations(scene).map(round)).toEqual([0, 0, 0, 90, 90, 90, 180, 180, 180]);
+    expect(fills(scene)).toEqual(
+      [-0.4, 0, 0.4].flatMap((offset) =>
+        Array.from({ length: 3 }, () => applyToneHex(base, 'shift', offset, 0))
+      )
+    );
+  });
+
+  it('ignores a density-only field, which stays unwired', () => {
+    const plain = parse(gridRecipe());
+    const density = parse(
+      gridRecipe({
+        fields: [{ type: 'wave', target: 'density', range: { min: 0.2, max: 0.8 }, angle: 90 }]
+      })
+    );
+    expect(generate(density, goldenSeed)).toEqual(generate(plain, goldenSeed));
   });
 
   it('ignores size fields under tessellate, which already fixes every side', () => {
