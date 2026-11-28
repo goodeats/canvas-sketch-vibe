@@ -610,6 +610,44 @@ describe('triangle MCP server over stdio', () => {
     expect(structured<{ rolls: Roll[] }>(rolled).rolls[0]).toMatchObject({ engineVersion: '1.0.0' });
   });
 
+  it('accepts structured-layout jitter on 2.6.0 and rejects it on an older pin', async () => {
+    const { call, dbPath } = await connect('modern');
+    const recipe = {
+      schemaVersion: 1,
+      name: 'structured-jitter',
+      canvas: { width: 200, height: 200, background: '#101014' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'grid', rows: 3, columns: 4, jitter: 0.5 },
+            size: { min: 4, max: 8, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ffffff'],
+            fill: { basis: 'defined', color: '#ffffff' }
+          }
+        }
+      ]
+    };
+    const validated = await call('validate_recipe', { recipe });
+    expect(validated.isError).toBeFalsy();
+    expect(structured<{ ok: boolean }>(validated).ok).toBe(true);
+
+    const rolled = await call('roll', { recipe, seed: 'golden', width: 200, save: false });
+    expect(rolled.isError).toBeFalsy();
+    expect(structured<{ rolls: Roll[] }>(rolled).rolls[0]).toMatchObject({
+      engineVersion: '2.6.0',
+      items: 12
+    });
+
+    expect((await call('save_recipe', { recipe, name: 'structured-jitter' })).isError).toBeFalsy();
+    const sqlite = openRollsDb(dbPath);
+    sqlite.prepare(`UPDATE recipe_revisions SET engine_version = '2.5.0'`).run();
+    sqlite.close();
+
+    const rejected = await call('roll', { name: 'structured-jitter', seed: 'golden', width: 200 });
+    expect(rejected.isError).toBe(true);
+    expect(JSON.stringify(rejected.content)).toContain('requires engine 2.6.0');
+  });
+
   it('get_roll_image resizes a 1.0.0-pinned roll from the frozen golden scene and rejects missing engines with isError', async () => {
     const { call, dbPath } = await connect('modern');
     const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));

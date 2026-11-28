@@ -19,6 +19,8 @@ pin forward or pick a simpler preset.
 - **green-field** — a dense green field with a few coral triangles; the simplest
   random field.
 - **grid-minimal** — a small, tidy two-color grid with four fixed directions.
+- **grid-jitter** — an 8×8 grid whose cells keep their indices but drift on a
+  seeded jitter (2.6.0, layout `jitter`).
 - **layered-stroke** — a filled field under a translucent stroke-only haze for
   depth (1.2.0, layer opacity).
 - **offset-grids** — two oversized grids that sit slightly off-register and
@@ -57,6 +59,8 @@ pin forward or pick a simpler preset.
   warm or cool tile color (1.5.0).
 - **tessellate-grout** — a full-bleed tiling with dark outlines that read as
   grout lines (1.5.0).
+- **tessellate-jitter** — an edge-sharing tessellation whose mesh cells keep
+  their indices but drift on a small seeded jitter (2.6.0, layout `jitter`).
 
 ## Images and pixels
 
