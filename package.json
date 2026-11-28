@@ -9,7 +9,7 @@
     "build": "react-router build",
     "start": "NODE_ENV=production node --import tsx server/index.ts",
     "preview": "npm run start",
-    "registry:build": "shadcn build",
+    "registry:build": "shadcn build --output ./registry/r",
     "typecheck": "react-router typegen && tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.server.json && tsc --noEmit -p packages/triangle-core/tsconfig.json && tsc --noEmit -p packages/triangle-mcp/tsconfig.json",
     "test:e2e": "node node_modules/@playwright/test/cli.js test",
     "test:unit": "vitest run --project unit",

@@ -14,6 +14,7 @@ const envKeys = [
   'APP_ORIGIN',
   'ART_DB_PATH',
   'MCP_BEARER_TOKEN',
+  'REGISTRY_TOKEN',
   'ACCESS_PIN'
 ] as const;
 const savedEnv = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
@@ -77,6 +78,15 @@ describe('host contracts (PAT-106)', () => {
       },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' })
     });
+    assert.equal(response.status, 401);
+    assert.equal(response.headers.get('www-authenticate'), 'Bearer');
+    assert.equal(response.headers.get('location'), null);
+    assert.deepEqual(await response.json(), { error: 'Unauthorized' });
+  });
+
+  it('GET /r/registry.json without a Bearer token is 401 JSON, not a login redirect', async () => {
+    const base = await serve({ ...githubEnv, REGISTRY_TOKEN: 'registry-test-token' });
+    const response = await fetch(`${base}/r/registry.json`, { redirect: 'manual' });
     assert.equal(response.status, 401);
     assert.equal(response.headers.get('www-authenticate'), 'Bearer');
     assert.equal(response.headers.get('location'), null);

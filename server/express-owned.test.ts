@@ -6,6 +6,9 @@ describe('expressOwned (Vite combined-server skip list)', () => {
   it.each([
     '/healthz',
     '/mcp',
+    '/r',
+    '/r/registry.json',
+    '/r/roll-card.json',
     '/sentry-config',
     '/debug-sentry',
     '/hooks/sentry',
