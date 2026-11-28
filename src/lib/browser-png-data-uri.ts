@@ -1,7 +1,8 @@
 /**
- * Client stand-in for `packages/triangle-core/src/image/png-data-uri.ts`.
- * The real module uses `node:zlib` and `pngjs`. Lab previews non-pixel recipes,
- * which never call this. Pixel fill and stroke stay a server save (T-34).
+ * Client stand-in for `packages/triangle-core/src/image/png-data-uri.ts` and
+ * the frozen `engines/png-v1-4-0.ts` (used by engines 1.4.0–2.2.0). The real
+ * modules use `node:zlib` and `pngjs`. Lab previews non-pixel recipes, which
+ * never call this. Pixel fill and stroke stay a server save (T-34).
  */
 export const MAX_PNG_DECODED_BYTES = 512 * 1024;
 export const MAX_PNG_BASE64_CHARS = 699_052;

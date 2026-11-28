@@ -452,4 +452,70 @@ describe('roll feed service', () => {
       store.close();
     }
   });
+
+  it('exports physical print sizes with real SVG units, bleed, and crop marks', async () => {
+    const { store, roll, feed } = feedWithRoll();
+    try {
+      const print = feed.png(roll.id, null, {
+        size: '18x24',
+        dpi: null,
+        bleed: null,
+        crop: null
+      });
+      assert.equal(print.kind, 'file');
+      if (print.kind !== 'file') return;
+      const bytes = Buffer.from(print.body);
+      assert.equal(bytes.readUInt32BE(16), 5400);
+      assert.equal(bytes.readUInt32BE(20), 7200);
+      assert.match(print.filename, /18x24-300dpi\.png$/);
+
+      const bleed = feed.png(roll.id, null, {
+        size: '18x24',
+        dpi: null,
+        bleed: '1',
+        crop: '1'
+      });
+      assert.equal(bleed.kind, 'file');
+      if (bleed.kind !== 'file') return;
+      const bleedBytes = Buffer.from(bleed.body);
+      assert.equal(bleedBytes.readUInt32BE(16), 5475);
+      assert.equal(bleedBytes.readUInt32BE(20), 7275);
+      assert.match(bleed.filename, /18x24-300dpi-bleed-marks\.png$/);
+
+      const svg = feed.svg(roll.id, null, {
+        size: '18x24',
+        dpi: null,
+        bleed: null,
+        crop: null
+      });
+      assert.equal(svg.kind, 'file');
+      if (svg.kind !== 'file' || typeof svg.body !== 'string') return;
+      assert.match(svg.body, /width="18in" height="24in"/);
+      assert.doesNotMatch(svg.body, /<line /);
+
+      const markedSvg = feed.svg(roll.id, null, {
+        size: '18x24',
+        dpi: null,
+        bleed: null,
+        crop: '1'
+      });
+      assert.equal(markedSvg.kind, 'file');
+      if (markedSvg.kind !== 'file' || typeof markedSvg.body !== 'string') return;
+      assert.equal(markedSvg.body.match(/<line /g)?.length, 8);
+
+      const both = feed.png(roll.id, '128', {
+        size: '18x24',
+        dpi: null,
+        bleed: null,
+        crop: null
+      });
+      assert.equal(both.kind, 'json');
+      if (both.kind === 'json') {
+        assert.equal(both.status, 400);
+        assert.match((both.body as { message: string }).message, /mutually exclusive/);
+      }
+    } finally {
+      store.close();
+    }
+  });
 });

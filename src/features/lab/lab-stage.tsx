@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { PanZoomCanvas } from '@/components/canvas/pan-zoom-canvas';
 
 export function LabStage({
   title,
@@ -16,31 +17,48 @@ export function LabStage({
   /** Optional thread-playback entry, placed beside the title. */
   action?: ReactNode;
 }) {
-  const aspect = width > 0 && height > 0 ? width / height : 1;
+  const previewWidth = Number.isFinite(width) && width > 0 ? width : 1;
+  const previewHeight = Number.isFinite(height) && height > 0 ? height : 1;
+
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex items-center justify-between gap-2 px-4 pt-4 md:px-6">
         <h1 className="min-w-0 font-semibold text-lg tracking-tight">{title}</h1>
         {action}
       </div>
-      <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden p-4 md:p-6">
-        <div
-          data-lab-preview
-          className="flex max-h-[calc(100svh-var(--app-topbar)-var(--app-tabbar)-4rem)] w-full max-w-full items-center justify-center lg:max-h-[calc(100svh-var(--app-topbar)-2.5rem)]"
-        >
-          {svg ? (
-            <img
-              alt={`${title} preview`}
-              src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`}
-              className="h-auto max-h-[calc(100svh-var(--app-topbar)-var(--app-tabbar)-4rem)] w-auto max-w-full lg:max-h-[calc(100svh-var(--app-topbar)-2.5rem)]"
-              style={{ aspectRatio: String(aspect) }}
-            />
-          ) : (
+      <div className="flex min-h-0 min-w-0 flex-1 p-4 md:p-6">
+        {svg ? (
+          <PanZoomCanvas
+            className="max-h-[calc(100svh-var(--app-topbar)-var(--app-tabbar)-7rem)] min-h-0 w-full flex-1 rounded-2xl border border-border/70 bg-muted/20 bg-[radial-gradient(circle,var(--color-border)_1px,transparent_1px)] [background-size:20px_20px]"
+            contentPadding={96}
+            label="Lab preview canvas"
+            controlsLabel="Lab zoom controls"
+            fitKey={`${previewWidth}x${previewHeight}`}
+            minScale={0.05}
+            maxScale={8}
+            limitToBounds={false}
+          >
+            <div
+              data-lab-preview
+              className="relative overflow-hidden rounded-[2px] bg-background shadow-2xl ring-1 ring-border/60"
+              style={{ width: previewWidth, height: previewHeight }}
+            >
+              <img
+                alt={`${title} preview`}
+                src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`}
+                width={previewWidth}
+                height={previewHeight}
+                className="block size-full"
+              />
+            </div>
+          </PanZoomCanvas>
+        ) : (
+          <div className="flex flex-1 items-center justify-center rounded-2xl border border-border/70 border-dashed bg-muted/10 p-6">
             <p className="max-w-sm text-center text-muted-foreground text-sm">
               {error ?? 'Start blank or choose a preset to begin.'}
             </p>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </main>
   );

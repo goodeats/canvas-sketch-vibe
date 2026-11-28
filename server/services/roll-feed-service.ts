@@ -10,6 +10,7 @@ import {
   newSeed,
   parseRecipe,
   RecipeError,
+  renderPrintSvg,
   renderSvg,
   resolveRecipeBase,
   UnresolvedEnginePinError
@@ -39,6 +40,7 @@ import {
   type LabThreadFrame,
   parseCreateRollBody
 } from '../../shared/rolls/lab.js';
+import { printExportSuffix, resolvePrintExport } from '../../shared/rolls/print.js';
 import { parseRerollBody, type RollThreadNode } from '../../shared/rolls/thread.js';
 
 const json = (body: unknown, status = 200, allow?: string): RollHttpResult => ({
@@ -253,41 +255,62 @@ export function createRollFeed(store: RecipeStore): RollFeedApi {
       }
     },
 
-    png(rollId, widthParam) {
+    png(rollId, widthParam, printQuery) {
       try {
-        const width = parseExportWidth(widthParam);
+        const print = resolvePrintExport(printQuery ?? null);
+        if (print && widthParam) {
+          throw new RollFeedInputError('width and size are mutually exclusive; pass one of them.');
+        }
+        const width = print ? undefined : parseExportWidth(widthParam);
         const { roll, png } = store.getRollPng(rollId);
-        const body =
-          width === undefined || width === roll.pngWidth
+        const body = print
+          ? renderPng(renderPrintSvg(sceneFor(store, roll, print.widthPx), print, { unit: 'pixel' }))
+          : width === undefined || width === roll.pngWidth
             ? png
             : renderPng(renderSvg(sceneFor(store, roll, width)), { width });
         return {
           kind: 'file' as const,
           body: new Uint8Array(body),
           contentType: 'image/png',
-          filename: rollDownloadName(roll.recipe, roll.seed, 'png')
+          filename: rollDownloadName(
+            roll.recipe,
+            roll.seed,
+            'png',
+            print ? printExportSuffix(print) : undefined
+          )
         };
       } catch (error) {
         return failure(error, 'Could not export that PNG.');
       }
     },
 
-    svg(rollId, widthParam) {
+    svg(rollId, widthParam, printQuery) {
       try {
-        const width = parseExportWidth(widthParam);
+        const print = resolvePrintExport(printQuery ?? null);
+        if (print && widthParam) {
+          throw new RollFeedInputError('width and size are mutually exclusive; pass one of them.');
+        }
+        const width = print ? undefined : parseExportWidth(widthParam);
         const { roll } = store.getRollPng(rollId);
         const item = feedItem(store, rollId);
-        const svg = sizedSvg(
-          renderSvg(sceneFor(store, roll, width ?? item.canvasWidth)),
-          width,
-          item.canvasWidth,
-          item.canvasHeight
-        );
+        const svg = print
+          ? renderPrintSvg(sceneFor(store, roll, print.widthPx), print)
+          : sizedSvg(
+              renderSvg(sceneFor(store, roll, width ?? item.canvasWidth)),
+              width,
+              item.canvasWidth,
+              item.canvasHeight
+            );
         return {
           kind: 'file' as const,
           body: svg,
           contentType: 'image/svg+xml; charset=utf-8',
-          filename: rollDownloadName(roll.recipe, roll.seed, 'svg')
+          filename: rollDownloadName(
+            roll.recipe,
+            roll.seed,
+            'svg',
+            print ? printExportSuffix(print) : undefined
+          )
         };
       } catch (error) {
         return failure(error, 'Could not export that SVG.');
