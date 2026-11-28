@@ -9,6 +9,8 @@ export default [
     index(`${pages}/_index.tsx`),
     route('lab', `${pages}/lab.tsx`),
     route('docs', `${pages}/docs.tsx`),
+    route('docs/getting-started', `${pages}/docs.getting-started.tsx`),
+    route('docs/glossary', `${pages}/docs.glossary.tsx`),
     route('guides', `${pages}/guides.tsx`),
     route('dashboard', `${pages}/dashboard.tsx`),
     ...prefix('rolls', [

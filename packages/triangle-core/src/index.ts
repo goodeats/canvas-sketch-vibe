@@ -9,13 +9,24 @@ export {
   UNRESOLVED_ENGINE_PIN,
   UnresolvedEnginePinError
 } from './engines.js';
+export {
+  createFieldEvaluator,
+  evaluateField,
+  fbmNoise2D,
+  hashFieldSeed,
+  valueNoise2D
+} from './fields/index.js';
 export { generate, generatePinned } from './generate.js';
 export { newSeed } from './random.js';
 export {
+  assertFieldsForEngine,
   assertItemBudget,
   assertPngLimitsForEngine,
   engineAppliesItemBudget,
+  engineSupportsFields,
   engineUsesDecodedPngLimit,
+  engineVersionAtLeast,
+  FIELDS_ENGINE_VERSION,
   ITEM_BUDGET,
   LEGACY_MAX_PNG_BASE64_CHARS,
   PNG_DECODED_LIMIT_ENGINE,
@@ -26,7 +37,7 @@ export {
   type RecipeLayer
 } from './recipe/parse-recipe.js';
 export { type BaseSceneLookup, resolveRecipeBase } from './recipe/resolve-base.js';
-export { type RecipeV1Input, recipeV1 } from './recipe/schema-v1.js';
+export { type FieldDesign, type FieldTarget, type RecipeV1Input, recipeV1 } from './recipe/schema-v1.js';
 export {
   type RecipeValidation,
   type RecipeWarning,
@@ -36,4 +47,5 @@ export {
 export { renderSvg } from './render/render-svg.js';
 export type { LockTrait, Scene, SceneBlend, SceneItem, SceneLayer } from './scene.js';
 export { parseSceneItemId, sceneItemId, sceneItemSlotKey } from './scene.js';
+export { applyToneHex, pixelConditionMatches, srgb8ToOklab } from './tone.js';
 export { CURRENT_SCHEMA_VERSION, ENGINE_VERSION, SCENE_VERSION } from './version.js';

@@ -1,5 +1,6 @@
 import { assertReleasedEngine, runReleasedEngine } from './engines.js';
 import {
+  assertFieldsForEngine,
   assertItemBudget,
   assertPngLimitsForEngine,
   engineAppliesItemBudget,
@@ -11,6 +12,7 @@ import { ENGINE_VERSION } from './version.js';
 function assertEngineRecipe(recipe: Recipe, engineVersion: string): void {
   if (engineAppliesItemBudget(engineVersion)) assertItemBudget(recipe);
   assertPngLimitsForEngine(recipe, engineVersion);
+  assertFieldsForEngine(recipe, engineVersion);
 }
 
 /**

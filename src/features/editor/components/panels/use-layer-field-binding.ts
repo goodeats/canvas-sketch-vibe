@@ -13,6 +13,7 @@ type LayerFieldKey = keyof Pick<
   | 'sourceImages'
   | 'imageFit'
   | 'imageHideInOutput'
+  | 'tone'
 >;
 
 export function useActiveLayer(): SketchLayer | undefined {
