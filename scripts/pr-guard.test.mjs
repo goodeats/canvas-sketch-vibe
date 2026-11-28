@@ -43,6 +43,23 @@ describe('pr-guard', () => {
     expect(isAllowedFrozenDiff(guardPatch)).toBe(true);
   });
 
+  it('allows a PAT-118 PNG decoder import retarget on a frozen engine', () => {
+    const freeze = [
+      '@@ -1 +1 @@',
+      "-import { decodePngDataUri, type RgbaBuffer } from '../image/png-data-uri.js';",
+      "+import { decodePngDataUri, type RgbaBuffer } from './png-v1-4-0.js';"
+    ].join('\n');
+    expect(isAllowedFrozenDiff(freeze)).toBe(true);
+    const withTone = [
+      freeze,
+      '@@ -10,0 +11,3 @@',
+      '+  if (designs.tone !== undefined) {',
+      guardThrow.replace('color basis range', 'tone'),
+      '+  }'
+    ].join('\n');
+    expect(isAllowedFrozenDiff(withTone)).toBe(true);
+  });
+
   it('fails a math edit or a delete of an older engine and allows the current engine', () => {
     const math = '@@ -1 +1 @@\n-const n = 1;\n+const n = 2;';
     const older = evaluatePrGuard({

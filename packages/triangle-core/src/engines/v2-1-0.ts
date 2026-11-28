@@ -1,4 +1,3 @@
-import { decodePngDataUri, type RgbaBuffer } from '../image/png-data-uri.js';
 import {
   type ColorDesign,
   type FillDesign,
@@ -12,6 +11,7 @@ import { interpolateRangeHex } from './color-v1-7-0.js';
 import { type ImageFit, samplePixelColor } from './image-v1-4-0.js';
 import { type RgbaPixel, samplePixelRgba } from './image-v2-1-0.js';
 import { pixelConditionMatches } from './pixel-condition-v2-1-0.js';
+import { decodePngDataUri, type RgbaBuffer } from './png-v1-4-0.js';
 import { createStream, type RandomStream } from './rng-v2-1-0.js';
 
 /**
@@ -116,6 +116,9 @@ function needsImage(designs: RecipeDesigns): boolean {
 
 function generateLayer(canvas: Canvas, layer: RecipeLayer, layerIndex: number, seed: string): SceneItem[] {
   const designs = layer.designs;
+  if (designs.tone !== undefined) {
+    throw new Error(`engine ${ENGINE_V2_1_0} does not support tone`);
+  }
   const frame = resolveLayerLayoutFrame(canvas, layer);
   const streams = {
     position: createStream(seed, layerIndex, 'position'),

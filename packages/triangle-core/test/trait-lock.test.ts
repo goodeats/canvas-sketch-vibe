@@ -101,13 +101,13 @@ function withBase(
 
 describe('trait locking from base scene (engine 2.2.0)', () => {
   it('pins ENGINE_VERSION at 2.2.0', () => {
-    expect(ENGINE_VERSION).toBe('2.2.0');
+    expect(ENGINE_VERSION).toBe('2.3.0');
   });
 
   it('stamps deterministic ids from seed + layer + index', () => {
     const recipe = parseRecipe(scatterRecipe({ count: 3 }));
     const scene = generate(recipe, goldenSeed);
-    expect(scene.engineVersion).toBe('2.2.0');
+    expect(scene.engineVersion).toBe('2.3.0');
     expect(scene.items.map((item) => item.id)).toEqual([
       sceneItemId(goldenSeed, 0, 0),
       sceneItemId(goldenSeed, 0, 1),
@@ -264,8 +264,14 @@ describe('trait locking from base scene (engine 2.2.0)', () => {
 
   it('golden: locked position + unlocked palette fill snapshot', async () => {
     const recipeJson = scatterRecipe({ count: 6 });
-    const base = generate(parseRecipe(recipeJson), goldenSeed);
-    const scene = generate(withBase(recipeJson, base, ['position']), 'locked-pos');
+    const base = generate(parseRecipe(recipeJson), goldenSeed, '2.2.0');
+    const scene = generate(withBase(recipeJson, base, ['position']), 'locked-pos', '2.2.0');
+    expect(scene.engineVersion).toBe('2.2.0');
+    const currentBase = generate(parseRecipe(recipeJson), goldenSeed);
+    const current = generate(withBase(recipeJson, currentBase, ['position']), 'locked-pos');
+    expect(current.engineVersion).toBe(ENGINE_VERSION);
+    expect(current.items).toEqual(scene.items);
+    expect(renderSvg(current)).toBe(renderSvg(scene));
     await expect(JSON.stringify(scene, null, 2)).toMatchFileSnapshot(
       join(import.meta.dirname, '__goldens__', 'v1', 'trait-lock-position.scene.json')
     );

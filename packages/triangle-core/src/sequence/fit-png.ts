@@ -1,13 +1,12 @@
 import { PNG } from 'pngjs';
-import { MAX_PNG_BASE64_BYTES, MAX_PNG_EDGE, PNG_DATA_URI_PREFIX } from '../image/png-data-uri.js';
+import { MAX_PNG_DECODED_BYTES, MAX_PNG_EDGE, PNG_DATA_URI_PREFIX } from '../image/png-data-uri.js';
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 /**
- * Fit a source frame to the embedded-image limits (≤1024 px per edge and ≤512 KiB of base64).
- * PAT-118 measures the base64 string, so the PNG file itself must stay under about 384 KiB.
- * A frame that already fits is returned unchanged. Anything else is area-averaged from the
- * original pixels and re-encoded until it fits.
+ * Fit a source frame to the embedded-image limits (≤1024 px per edge and ≤512 KiB
+ * decoded PNG bytes, PAT-118). A frame that already fits is returned unchanged.
+ * Anything else is area-averaged from the original pixels and re-encoded until it fits.
  */
 export function fitPngBytes(bytes: Buffer, label = 'frame'): Buffer {
   const header = readPngHeader(bytes);
@@ -36,7 +35,7 @@ export function fitPngBytes(bytes: Buffer, label = 'frame'): Buffer {
   }
 
   throw new Error(
-    `triangle sequence: ${label} could not be fitted within ${MAX_PNG_EDGE}px per edge and ${MAX_PNG_BASE64_BYTES} bytes of base64`
+    `triangle sequence: ${label} could not be fitted within ${MAX_PNG_EDGE}px per edge and ${MAX_PNG_DECODED_BYTES} decoded bytes`
   );
 }
 
@@ -50,7 +49,7 @@ function withinLimits(bytes: Buffer, width: number, height: number): boolean {
     height >= 1 &&
     width <= MAX_PNG_EDGE &&
     height <= MAX_PNG_EDGE &&
-    bytes.toString('base64').length <= MAX_PNG_BASE64_BYTES
+    bytes.length <= MAX_PNG_DECODED_BYTES
   );
 }
 
