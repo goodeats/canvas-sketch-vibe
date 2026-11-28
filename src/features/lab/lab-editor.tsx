@@ -1,4 +1,10 @@
-import { generate, newSeed, parseRecipe, RecipeError } from '@canvas-sketch-vibe/triangle-core';
+import {
+  ENGINE_VERSION,
+  generate,
+  newSeed,
+  parseRecipe,
+  RecipeError
+} from '@canvas-sketch-vibe/triangle-core';
 import type { LabIssue, LabOpen } from '@shared/rolls/lab';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -40,7 +46,7 @@ function LabSession({
   const source = open.source;
   const [recipe, setRecipe] = useState<RecipeDraft | null>(() => (source ? asDraft(source.recipe) : null));
   const [seed, setSeed] = useState(source?.seed ?? '');
-  const [engineVersion, setEngineVersion] = useState(source?.engineVersion ?? '2.0.0');
+  const [engineVersion, setEngineVersion] = useState(source?.engineVersion ?? ENGINE_VERSION);
   const [parentRollId, setParentRollId] = useState<string | null>(source?.parentRollId ?? null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);

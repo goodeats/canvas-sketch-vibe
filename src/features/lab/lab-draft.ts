@@ -16,6 +16,17 @@ export interface LayerDraft {
   designs: DesignsDraft;
 }
 
+/** recipeV1 `designs.image`: an embedded PNG data URI plus how it maps over the canvas. */
+export type ImageFit = 'cover' | 'contain' | 'fill';
+
+export interface ImageDraft {
+  source: { type: 'data-uri'; uri: string };
+  fit?: ImageFit;
+}
+
+/** Decoded PNG byte cap enforced by recipeV1 (engine 2.3.0+). */
+export const MAX_IMAGE_DECODED_BYTES = 512 * 1024;
+
 export interface DesignsDraft {
   template?: { shape: 'triangle' };
   layout:
@@ -37,7 +48,9 @@ export interface DesignsDraft {
     basis?: 'size' | 'canvas-width' | 'canvas-height';
   };
   rotate?: { basis: string; value?: unknown };
-  image?: unknown;
+  image?: ImageDraft;
+  placement?: unknown;
+  tone?: unknown;
 }
 
 export function asDraft(recipe: unknown): RecipeDraft {
@@ -88,7 +101,6 @@ export function setFillBasis(layer: LayerDraft, basis: string) {
   if (basis === 'defined') layer.designs.fill = { basis, color: first };
   else if (basis === 'range') layer.designs.fill = { basis, from: first, to: second };
   else if (basis === 'match-stroke') layer.designs.fill = { basis, colors: [first] };
-  else if (basis === 'pixel') return;
   else layer.designs.fill = { basis };
 }
 
@@ -101,6 +113,34 @@ export function setStrokeBasis(layer: LayerDraft, basis: string) {
   if (basis === 'defined') layer.designs.stroke = { basis, color: first };
   else if (basis === 'range') layer.designs.stroke = { basis, from: first, to: second };
   else layer.designs.stroke = { basis };
+}
+
+export function setImage(layer: LayerDraft, uri: string, fit: ImageFit = 'cover') {
+  layer.designs.image = { source: { type: 'data-uri', uri }, fit };
+}
+
+export function setImageFit(layer: LayerDraft, fit: ImageFit) {
+  if (layer.designs.image) layer.designs.image.fit = fit;
+}
+
+/**
+ * Remove `designs.image` and everything that would dangle without it: tone, placement,
+ * and a `pixel` fill or stroke (which recipeV1 rejects without an image).
+ */
+export function removeImage(layer: LayerDraft) {
+  delete layer.designs.image;
+  delete layer.designs.tone;
+  delete layer.designs.placement;
+  if (layer.designs.fill.basis === 'pixel') layer.designs.fill = { basis: 'palette-random' };
+  if (layer.designs.stroke?.basis === 'pixel') layer.designs.stroke = { basis: 'palette-random' };
+}
+
+/** Null when the file is a PNG within the decoded cap, otherwise a short UI message. */
+export function pngFileError(file: { type: string; name: string; size: number }): string | null {
+  const isPng = file.type === 'image/png' || (file.type === '' && file.name.toLowerCase().endsWith('.png'));
+  if (!isPng) return 'Only PNG images are supported.';
+  if (file.size > MAX_IMAGE_DECODED_BYTES) return 'PNG must be 512 KiB or smaller when decoded.';
+  return null;
 }
 
 export function setLineMode(layer: LayerDraft, mode: 'fixed' | 'range') {
