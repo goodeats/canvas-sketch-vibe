@@ -65,6 +65,8 @@ light, dark, and system.
 
 ## Where next
 
+- [Lab reference](/docs/lab) — open, preview, save, re-roll, and threads.
+- [Rolls reference](/docs/rolls) — filters, stars, detail, and export.
 - [Glossary](/docs/glossary) — recipe, roll, seed, revision, and pinned engine.
 - [Guides](/guides) — a full walkthrough that ends with a real image.
 - [Docs](/docs) — the short index.
