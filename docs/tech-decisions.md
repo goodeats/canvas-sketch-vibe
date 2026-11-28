@@ -72,6 +72,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-38 | Incident-fix loop | Cursor Automations Sentry trigger → Cloud Agent PR to `dev`, never merged by agents; Slack `@Cursor` is the human path | 82% | First forced-error drill fails; Automations lacks Sentry triggers on this plan (fall back to GitHub Actions + Cursor API) |
 | T-39 | MCP list cursors + payload budgets | App-level opaque keyset `cursor`/`nextCursor` on `list_rolls`/`list_recipes`; `roll` `count × width` ≤ 8192; sequence output ≤ 8 MiB; hosted HTTP request body ≤ 4 MiB (SDK default; inline base64 + JSON share it, prefer https URL frames); remote preview default 384px | 88% | Remote MCP moves to OAuth and needs per-user cursors, or a tool returns stored assets instead of inline bytes (PAT-88) |
 | T-40 | Private shadcn registry | Hosted `@traingles` catalog at `GET /r/{name}.json` with Bearer `REGISTRY_TOKEN`; build to `registry/r/` (not `public/`); seed from rolls UI + theme | 88% | A second public catalog, or install targets diverge from live app paths |
+| T-41 | Share links | Unlisted `/s/<slug>` capability links for one roll: 128-bit base64url slug, stored PNG only, recipe/seed opt-in, revoke deletes the slug; no public index or per-user ownership | 90% | Multi-user accounts, expiring links, or collections (PAT-183) need share rows to grow |
 
 ---
 
@@ -339,6 +340,14 @@ Host a private shadcn-compatible catalog named `traingles` so agents and later s
 
 **Why:** the CLI has no GitHub session cookie, so a static Bearer matches hosted MCP; keeping JSON out of `public/` stops `clientAssets` from leaking the catalog. **Alternatives:** public `public/r` (leaks); GitHub-session gate (breaks the CLI); a separate registry host (extra infra). **Revisit when:** a second public catalog is needed, or install targets diverge from live app paths.
 
+### T-41 Share links (90%) (PAT-94)
+
+A share is one row in `roll_shares`: a 128-bit `base64url` slug primary key, one roll (unique FK, cascade on roll delete), `include_recipe`, and timestamps. The slug is the capability; there is no account check on the public side and no public list of slugs. `/s/<slug>` and `/s/<slug>/image.png` are GET/HEAD-only and skip the GitHub gate and the Vite middleware, but they are separate React Router routes, not an exemption for `/api`, `/lab`, or `/mcp`. The page serves the roll's stored PNG bytes with OG image meta. Seed and recipe JSON are omitted from the loader data unless the publisher turned `includeRecipe` on. Publishing inserts or updates only the share row; the roll, seed, pin, and PNG are never rewritten. Revoking deletes the row, so the slug 404s. Signed-in `/shares` lists live links and `/api/rolls/:rollId/share` publishes (`POST`) or revokes (`DELETE`).
+
+- **Why:** a finished piece needs a copyable link that works signed out, without a public gallery or a second auth system.
+- **Alternatives:** signed query token on `/rolls/:id` (leaks the app shell and all its APIs); folder of exported PNGs (no revoke); public gallery with hidden routes (still an index).
+- **Revisit when:** multi-user accounts, expiring links, or collections arrive (PAT-183), or a share needs to survive a roll deletion.
+
 ### T-39 MCP list cursors and payload budgets (88%) (PAT-84)
 
 App-level pagination, not protocol pagination: MCP protocol `cursor` applies to `tools/list` and `resources/list`, not custom tool result lists. `list_rolls` and `list_recipes` accept an opaque base64url keyset cursor and return `nextCursor`. The roll cursor is the same `(createdAt, id)` shape as the hosted `/rolls` feed; recipes use `(updatedAt, id)`. The store decodes and validates both, so a tampered value is a normal tool error (`isError`) rather than a crash, and the same contract works over stdio and Streamable HTTP.
@@ -413,3 +422,4 @@ One cap sits outside the tool, at the hosted transport (PAT-156). A single `POST
 | 2026-11-27 | agent | T-39 (PAT-156): keep the MCP SDK's 4 MiB `maxRequestBodySize` (413 before tools run) and document it as a transport cap separate from the 32 MiB decoded frames; inline base64 + JSON share the body, so https URL frames are the way to send larger sets. No `maxRequestBodySize` override. |
 | 2026-11-27 | agent | T-32 HOLD (PAT-163): phone right panel is full-screen and sized from `visualViewport`; bottom tab bar hides while a text field is focused or the keyboard is open; left nav closes on route change. `vaul` stays for the search sheet. |
 | 2026-11-28 | agent | T-40 (PAT-187): private `@traingles` shadcn registry at `GET /r/{name}.json` with Bearer `REGISTRY_TOKEN`; build output under `registry/r/` so `clientAssets` cannot leak it. |
+| 2026-11-28 | agent | T-41 (PAT-94): unlisted `/s/<slug>` share links for rolls (migration `0007_roll-shares`); 128-bit slug is the capability, GET/HEAD-only bypass of the GitHub gate, stored PNG plus OG meta, recipe/seed only on opt-in, revoke deletes the slug. No public index; collections stay out until PAT-183. |

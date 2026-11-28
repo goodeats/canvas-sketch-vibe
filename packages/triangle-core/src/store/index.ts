@@ -54,6 +54,12 @@ export {
   offerRolls,
   offers,
   publications,
+  rollShares,
   sessions,
   users
 } from './schema.js';
+export {
+  type RollShareDetail,
+  type RollShareRow,
+  ShareStore
+} from './share-store.js';

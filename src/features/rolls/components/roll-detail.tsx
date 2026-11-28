@@ -1,4 +1,5 @@
 import { type RollFeedItem, rollDownloadName } from '@shared/rolls/feed';
+import type { ShareListItem } from '@shared/rolls/shares';
 import type { RollThread } from '@shared/rolls/thread';
 import { ChevronDownIcon, Ellipsis, Star, X } from 'lucide-react';
 import { type CSSProperties, createContext, type ReactNode, useContext, useEffect, useState } from 'react';
@@ -14,6 +15,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
+import { RollShareControls } from './roll-share-controls';
 import { emptyThread, RerollButton, RollThread as RollThreadPanel } from './roll-thread';
 import { formatCreated, rollTransitionName } from './roll-time';
 
@@ -358,7 +360,7 @@ export function RollDetailStage() {
   );
 }
 
-export function RollDetailPanel() {
+export function RollDetailPanel({ share = null }: { share?: ShareListItem | null }) {
   const detail = useRollDetail();
   const { roll } = detail;
   return (
@@ -411,6 +413,7 @@ export function RollDetailPanel() {
           </p>
         ) : null}
       </div>
+      <RollShareControls rollId={roll.id} initialShare={share} />
       <div className="rounded-lg border bg-card p-4">
         <RollThreadPanel
           thread={detail.thread}

@@ -5,6 +5,7 @@ import {
   Images,
   LayoutDashboard,
   LayoutTemplate,
+  Link2,
   LogOut,
   Palette,
   PenTool,
@@ -29,7 +30,7 @@ import {
 } from '@/components/ui/sidebar';
 import { TriangleMark, Wordmark } from './wordmark';
 
-export type RollsSection = 'feed' | 'detail' | 'lab' | 'docs' | 'guides' | 'studio' | 'artworks';
+export type RollsSection = 'feed' | 'detail' | 'lab' | 'docs' | 'guides' | 'studio' | 'artworks' | 'shares';
 
 const itemClass =
   'min-h-11 min-w-11 data-active:bg-sidebar-accent data-active:shadow-[inset_2px_0_0_0_var(--brand)]';
@@ -96,6 +97,19 @@ export function RollSidebarBody({
                   <Link to={STARRED_ROLLS_PATH} aria-current={starred ? 'page' : undefined}>
                     <Star />
                     <span>Starred</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'shares'}
+                  tooltip="Shared"
+                  className={itemClass}
+                >
+                  <Link to="/shares" aria-current={section === 'shares' ? 'page' : undefined}>
+                    <Link2 />
+                    <span>Shared</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

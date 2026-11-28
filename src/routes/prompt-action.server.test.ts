@@ -23,7 +23,8 @@ function args(intent: string, payload: unknown, pathname = '/prompts/p1') {
       deleteLibraryItem: async () => undefined
     },
     rollFeed: {} as HostServices['rollFeed'],
-    artworks: {} as HostServices['artworks']
+    artworks: {} as HostServices['artworks'],
+    shares: {} as HostServices['shares']
   };
 
   return {

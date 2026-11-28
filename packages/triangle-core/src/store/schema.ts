@@ -84,6 +84,25 @@ export const rolls = sqliteTable(
   ]
 );
 
+/**
+ * Unlisted public link for one roll (PAT-94). The slug is the capability: anyone with it can read
+ * the stored PNG. The recipe JSON and seed are exposed on the public page only when `includeRecipe`
+ * is true. Revoking deletes the row; the roll is untouched.
+ */
+export const rollShares = sqliteTable(
+  'roll_shares',
+  {
+    slug: text('slug').primaryKey(),
+    rollId: text('roll_id')
+      .notNull()
+      .references(() => rolls.id, { onDelete: 'cascade' }),
+    includeRecipe: integer('include_recipe', { mode: 'boolean' }).notNull().default(false),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull()
+  },
+  (table) => [uniqueIndex('roll_shares_roll').on(table.rollId)]
+);
+
 // Studio selling side (PAT-182). A roll is the artwork; these tables reference rolls.id and never
 // copy seed, engine, PNG, or recipe JSON. Collections, offers, and publications are entered by hand.
 

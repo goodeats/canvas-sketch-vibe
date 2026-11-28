@@ -3,6 +3,9 @@ import { index, layout, prefix, type RouteConfig, route } from '@react-router/de
 const pages = '../src/routes';
 
 export default [
+  // Signed-out, unlisted share links. The auth gate lets GET/HEAD through for this prefix only.
+  route('s/:slug/image.png', `${pages}/s.$slug.image.png.ts`),
+  route('s/:slug', `${pages}/s.$slug.tsx`),
   // PAT-109 fills this with /login, /auth/github, /logout. Express owns those paths until then.
   layout(`${pages}/_auth.tsx`, { id: 'auth' }, []),
   layout(`${pages}/_app.tsx`, { id: 'app' }, [
@@ -24,6 +27,7 @@ export default [
     route('docs/sketch-editor', `${pages}/docs.sketch-editor.tsx`),
     route('guides', `${pages}/guides.tsx`),
     route('dashboard', `${pages}/dashboard.tsx`),
+    route('shares', `${pages}/shares.tsx`),
     ...prefix('rolls', [
       layout(`${pages}/rolls.tsx`, [
         index(`${pages}/rolls._index.tsx`),
@@ -40,6 +44,7 @@ export default [
       route('recipes', `${pages}/api.recipes.ts`),
       route('rolls', `${pages}/api.rolls.ts`),
       route('rolls/:rollId/star', `${pages}/api.rolls.$rollId.star.ts`),
+      route('rolls/:rollId/share', `${pages}/api.rolls.$rollId.share.ts`),
       route('rolls/:rollId/thread', `${pages}/api.rolls.$rollId.thread.ts`),
       route('rolls/:rollId/reroll', `${pages}/api.rolls.$rollId.reroll.ts`),
       route('rolls/:rollId.png', `${pages}/api.rolls.$rollId.png.ts`),
