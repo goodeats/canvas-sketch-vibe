@@ -32,6 +32,19 @@ chip writes `canvas.width` and `canvas.height` only. Typing a width or height
 keeps whatever size you enter, including sizes that match no chip. Aspect is a
 UI shortcut; recipes have no aspect field.
 
+## Navigate the preview
+
+The preview opens fitted to the stage on an infinite board. Drag to pan,
+Space+drag when you would rather keep the click free, or middle-drag with a
+mouse. Scroll to zoom a wheel, pinch on a trackpad or with two fingers on a
+phone, and double-click to fit again. The controls at the bottom right show the
+current scale: zoom out, zoom in, **Fit to view**, and **Reset to 100%**.
+Changing an aspect chip fits the new frame.
+
+Zoom and pan only change what you see. Save, re-roll, and export still use the
+recipe's canvas size — 1080×1920 for the default 9:16 — not the zoomed size on
+screen.
+
 ## Preview, seed, and engine
 
 The preview draws the current recipe with the current seed and engine pin. The

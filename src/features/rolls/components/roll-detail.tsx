@@ -1,4 +1,5 @@
 import { type RollFeedItem, rollDownloadName } from '@shared/rolls/feed';
+import { PRINT_PRESETS, printExportSuffix, resolvePrintSize } from '@shared/rolls/print';
 import type { RollThread } from '@shared/rolls/thread';
 import { ChevronDownIcon, Ellipsis, Star, X } from 'lucide-react';
 import { type CSSProperties, createContext, type ReactNode, useContext, useEffect, useState } from 'react';
@@ -13,6 +14,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { emptyThread, RerollButton, RollThread as RollThreadPanel } from './roll-thread';
 import { formatCreated, rollTransitionName } from './roll-time';
@@ -33,6 +35,12 @@ type RollDetailState = {
   status: string;
   width: string;
   setWidth: (width: string) => void;
+  printSize: string;
+  setPrintSize: (size: string) => void;
+  printBleed: boolean;
+  setPrintBleed: (bleed: boolean) => void;
+  printCropMarks: boolean;
+  setPrintCropMarks: (cropMarks: boolean) => void;
   exportError: string;
   failed: boolean;
   loaded: boolean;
@@ -82,6 +90,9 @@ export function RollDetailProvider({
   const [rerolling, setRerolling] = useState(false);
   const [status, setStatus] = useState('');
   const [width, setWidth] = useState('');
+  const [printSize, setPrintSize] = useState('');
+  const [printBleed, setPrintBleed] = useState(false);
+  const [printCropMarks, setPrintCropMarks] = useState(false);
   const [exportError, setExportError] = useState('');
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -126,8 +137,28 @@ export function RollDetailProvider({
 
   async function onExport(kind: 'png' | 'svg') {
     setExportError('');
-    const params = width.trim() ? `?width=${encodeURIComponent(width.trim())}` : '';
-    const response = await fetch(`/api/rolls/${roll.id}.${kind}${params}`);
+    const params = new URLSearchParams();
+    let suffix: string | undefined;
+    if (printSize) {
+      params.set('size', printSize);
+      if (printBleed) params.set('bleed', '1');
+      if (printCropMarks) params.set('crop', '1');
+      try {
+        suffix = printExportSuffix(
+          resolvePrintSize(printSize, {
+            dpi: 300,
+            bleed: printBleed,
+            cropMarks: printCropMarks
+          })
+        );
+      } catch {
+        suffix = printSize;
+      }
+    } else if (width.trim()) {
+      params.set('width', width.trim());
+    }
+    const query = params.toString();
+    const response = await fetch(`/api/rolls/${roll.id}.${kind}${query ? `?${query}` : ''}`);
     if (!response.ok) {
       setExportError(await readError(response));
       return;
@@ -136,7 +167,7 @@ export function RollDetailProvider({
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = rollDownloadName(roll.recipe, roll.seed, kind);
+    anchor.download = rollDownloadName(roll.recipe, roll.seed, kind, suffix);
     anchor.click();
     URL.revokeObjectURL(url);
   }
@@ -171,7 +202,9 @@ export function RollDetailProvider({
     }
   }
 
-  const errorCopy = exportError ? `${exportError} The original PNG is still available with no width.` : '';
+  const errorCopy = exportError
+    ? `${exportError} The original PNG is still available with no width or print size.`
+    : '';
 
   return (
     <RollDetailContext.Provider
@@ -186,6 +219,12 @@ export function RollDetailProvider({
         status,
         width,
         setWidth,
+        printSize,
+        setPrintSize,
+        printBleed,
+        setPrintBleed,
+        printCropMarks,
+        setPrintCropMarks,
         exportError,
         failed,
         loaded,
@@ -329,7 +368,7 @@ export function RollDetailStage() {
               SVG
             </DropdownMenuItem>
             <DropdownMenuItem className="min-h-11" onSelect={() => detail.setMobileWidthOpen(true)}>
-              Custom width…
+              Size & print…
             </DropdownMenuItem>
             <DropdownMenuItem asChild className="min-h-11">
               <Link to={`/lab?rollId=${encodeURIComponent(roll.id)}`}>Open in Lab</Link>
@@ -339,13 +378,7 @@ export function RollDetailStage() {
         <Popover open={detail.mobileWidthOpen} onOpenChange={detail.setMobileWidthOpen}>
           <PopoverAnchor className="absolute" />
           <PopoverContent align="end" className="w-72 max-w-[calc(100vw-2rem)]">
-            <WidthFields
-              id="export-width-mobile"
-              width={detail.width}
-              setWidth={detail.setWidth}
-              errorCopy={detail.errorCopy}
-              onExport={detail.onExport}
-            />
+            <WidthFields id="export-width-mobile" onExport={detail.onExport} />
           </PopoverContent>
         </Popover>
       </div>
@@ -395,13 +428,7 @@ export function RollDetailPanel() {
           disabled={detail.rerolling}
           onReroll={(engine) => detail.onReroll(roll.id, engine)}
         />
-        <DownloadSplit
-          onExport={detail.onExport}
-          width={detail.width}
-          setWidth={detail.setWidth}
-          errorCopy={detail.errorCopy}
-          inputId="export-width"
-        />
+        <DownloadSplit onExport={detail.onExport} inputId="export-width" />
         <Button asChild variant="outline" className="min-h-11">
           <Link to={`/lab?rollId=${encodeURIComponent(roll.id)}`}>Open in Lab</Link>
         </Button>
@@ -491,19 +518,7 @@ export function RollDetail({
   );
 }
 
-function DownloadSplit({
-  onExport,
-  width,
-  setWidth,
-  errorCopy,
-  inputId
-}: {
-  onExport: (kind: 'png' | 'svg') => void;
-  width: string;
-  setWidth: (width: string) => void;
-  errorCopy: string;
-  inputId: string;
-}) {
+function DownloadSplit({ onExport, inputId }: { onExport: (kind: 'png' | 'svg') => void; inputId: string }) {
   const [widthOpen, setWidthOpen] = useState(false);
   return (
     <Popover open={widthOpen} onOpenChange={setWidthOpen}>
@@ -527,38 +542,35 @@ function DownloadSplit({
                 SVG
               </DropdownMenuItem>
               <DropdownMenuItem className="min-h-11" onSelect={() => setWidthOpen(true)}>
-                Custom width…
+                Size & print…
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
       </PopoverAnchor>
       <PopoverContent align="end" className="w-72">
-        <WidthFields
-          id={inputId}
-          width={width}
-          setWidth={setWidth}
-          errorCopy={errorCopy}
-          onExport={onExport}
-        />
+        <WidthFields id={inputId} onExport={onExport} />
       </PopoverContent>
     </Popover>
   );
 }
 
-function WidthFields({
-  id,
-  width,
-  setWidth,
-  errorCopy,
-  onExport
-}: {
-  id: string;
-  width: string;
-  setWidth: (width: string) => void;
-  errorCopy: string;
-  onExport: (kind: 'png' | 'svg') => void;
-}) {
+function WidthFields({ id, onExport }: { id: string; onExport: (kind: 'png' | 'svg') => void }) {
+  const detail = useRollDetail();
+  let sizeHint = '';
+  if (detail.printSize) {
+    try {
+      const size = resolvePrintSize(detail.printSize, {
+        dpi: 300,
+        bleed: detail.printBleed,
+        cropMarks: detail.printCropMarks
+      });
+      sizeHint = `${size.widthPx} × ${size.heightPx} px at ${size.dpi} DPI · ${size.width} × ${size.height}`;
+    } catch (error) {
+      sizeHint = error instanceof Error ? error.message : 'That print size is not available.';
+    }
+  }
+
   return (
     <form
       className="flex flex-col gap-3"
@@ -567,17 +579,64 @@ function WidthFields({
         onExport('png');
       }}
     >
-      <label htmlFor={id} className="flex flex-col gap-1 text-base">
-        Width
-        <Input
-          id={id}
-          value={width}
-          inputMode="numeric"
-          placeholder="Original"
-          className="h-11 text-base"
-          onChange={(event) => setWidth(event.target.value)}
-        />
+      <label htmlFor={`${id}-size`} className="flex flex-col gap-1 text-base">
+        Print size
+        <Select
+          value={detail.printSize || 'none'}
+          onValueChange={(value) => detail.setPrintSize(value === 'none' ? '' : value)}
+        >
+          <SelectTrigger id={`${id}-size`} className="h-11! w-full text-base">
+            <SelectValue placeholder="Custom width / original" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">Custom width / original</SelectItem>
+            {PRINT_PRESETS.map((preset) => (
+              <SelectItem key={preset.id} value={preset.id}>
+                {preset.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </label>
+      {detail.printSize ? (
+        <>
+          <p className="text-muted-foreground text-sm tabular-nums" role="note">
+            {sizeHint}
+          </p>
+          <div className="flex flex-col gap-2 text-sm">
+            <label className="flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                className="size-4 accent-primary"
+                checked={detail.printBleed}
+                onChange={(event) => detail.setPrintBleed(event.target.checked)}
+              />
+              Bleed · 0.125 in past trim
+            </label>
+            <label className="flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                className="size-4 accent-primary"
+                checked={detail.printCropMarks}
+                onChange={(event) => detail.setPrintCropMarks(event.target.checked)}
+              />
+              Crop marks
+            </label>
+          </div>
+        </>
+      ) : (
+        <label htmlFor={id} className="flex flex-col gap-1 text-base">
+          Width
+          <Input
+            id={id}
+            value={detail.width}
+            inputMode="numeric"
+            placeholder="Original"
+            className="h-11 text-base"
+            onChange={(event) => detail.setWidth(event.target.value)}
+          />
+        </label>
+      )}
       <div className="flex gap-2">
         <Button type="submit" className="min-h-11 flex-1">
           Download PNG
@@ -586,9 +645,9 @@ function WidthFields({
           Download SVG
         </Button>
       </div>
-      {errorCopy ? (
+      {detail.errorCopy ? (
         <p className="text-destructive text-sm" role="alert">
-          {errorCopy}
+          {detail.errorCopy}
         </p>
       ) : null}
     </form>

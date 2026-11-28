@@ -2,6 +2,7 @@ import { assertReleasedEngine, runReleasedEngine } from './engines.js';
 import {
   assertFieldsForEngine,
   assertItemBudget,
+  assertLayoutForEngine,
   assertPngLimitsForEngine,
   engineAppliesItemBudget,
   type Recipe
@@ -13,6 +14,7 @@ function assertEngineRecipe(recipe: Recipe, engineVersion: string): void {
   if (engineAppliesItemBudget(engineVersion)) assertItemBudget(recipe);
   assertPngLimitsForEngine(recipe, engineVersion);
   assertFieldsForEngine(recipe, engineVersion);
+  assertLayoutForEngine(recipe, engineVersion);
 }
 
 /**

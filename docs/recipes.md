@@ -64,12 +64,31 @@ npm run triangle -- roll my-piece --save -n 6 -f none     # roll a stored recipe
 npm run triangle -- rolls my-piece                        # list (JSON lines)
 npm run triangle -- star <rollId>
 npm run triangle -- export-roll <rollId> -w 4000 -o out   # print size; re-renders with the roll's pinned engine
+npm run triangle -- export-roll <rollId> --size 18x24 -o out        # 5400 × 7200 px at 300 DPI, plus real-unit SVG
+npm run triangle -- export-roll <rollId> --size a4 --bleed --crop-marks --format both -o out
 npm run triangle -- upgrade my-piece --to 1.1.0           # new revision at that engine; original unchanged
 npm run triangle -- upgrade-roll <rollId> --to 1.1.0      # new roll at that engine; original unchanged
 npm run triangle -- export my-piece -r 1                  # recipe JSON exactly as saved
 ```
 
 `npm run triangle -- --help` lists every command and option. Add `--db <file>` to use another database.
+
+### Print sizes
+
+`export-roll --size` maps a physical preset to real pixels at 300 DPI (override with `--dpi`):
+
+| Preset | Trim | 300 DPI pixels |
+| ------ | ---- | -------------- |
+| `8x10` | 8 × 10 in | 2400 × 3000 |
+| `11x14` | 11 × 14 in | 3300 × 4200 |
+| `16x20` | 16 × 20 in | 4800 × 6000 |
+| `18x24` | 18 × 24 in | 5400 × 7200 |
+| `a4` | 210 × 297 mm | 2480 × 3508 |
+| `a3` | 297 × 420 mm | 3508 × 4961 |
+
+`--format png` (default) writes the PNG, `svg` writes an SVG whose root uses real units (`width="18in" height="24in"`), and `both` writes each. `--bleed` extends the recipe background 0.125 in past trim on every side; `--crop-marks` draws marks in that margin. The art is fitted (contain) inside the trim and the background fills the rest, so a 9:16 canvas on 3:4 paper keeps its composition with background bands. Print exports use the roll's pinned engine and are capped at the recipe canvas maximum (20,000 px per side); a too-high `--dpi` fails with a message naming the requested pixels and the cap. Nothing about the stored recipe, scene, or canvas changes.
+
+In the rolls UI, open **Size & print…** on a roll (phone or desktop), pick a preset, and toggle bleed/crop marks. The API query is `?size=18x24&dpi=300&bleed=1&crop=1` on `/api/rolls/:id.png` and `.svg`; `width` and `size` are mutually exclusive.
 
 ## Frame sequence (rotoscope)
 
