@@ -2,7 +2,7 @@ import { RELEASED_ENGINE_VERSIONS } from '@canvas-sketch-vibe/triangle-core';
 import type { StoredRecipeOption } from '@shared/rolls/feed';
 import type { LabIssue, LabPresetOption } from '@shared/rolls/lab';
 import { Copy, Dices, Plus, Trash2 } from 'lucide-react';
-import { type ReactNode, useId, useRef, useState } from 'react';
+import { type ChangeEvent, type ReactNode, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,10 +10,15 @@ import { Label } from '@/components/ui/label';
 import {
   blankLayer,
   editRecipe,
+  type ImageFit,
   type LayerDraft,
   parseNumeric,
+  pngFileError,
   type RecipeDraft,
+  removeImage,
   setFillBasis,
+  setImage,
+  setImageFit,
   setLayoutStyle,
   setLineMode,
   setStrokeBasis
@@ -31,7 +36,8 @@ const FILL_BASES = [
   'palette-loop',
   'palette-loop-reverse',
   'range',
-  'match-stroke'
+  'match-stroke',
+  'pixel'
 ] as const;
 
 const STROKE_BASES = [
@@ -42,7 +48,8 @@ const STROKE_BASES = [
   'palette-random',
   'palette-loop',
   'palette-loop-reverse',
-  'range'
+  'range',
+  'pixel'
 ] as const;
 
 function useRowKeys(count: number): string[] {
@@ -58,23 +65,27 @@ function useRowKeys(count: number): string[] {
   return keys.current;
 }
 
-function messagesFor(issues: LabIssue[], path: string): string[] {
-  return issues.filter((issue) => issue.path === path).map((issue) => issue.message);
+function messagesFor(issues: LabIssue[], path: string, includeChildren = false): string[] {
+  return issues
+    .filter((issue) => issue.path === path || (includeChildren && issue.path.startsWith(`${path}.`)))
+    .map((issue) => issue.message);
 }
 
 function Field({
   label,
   path,
   issues,
+  includeChildren = false,
   children
 }: {
   label: string;
   path: string;
   issues: LabIssue[];
+  includeChildren?: boolean;
   children: (id: string, invalid: boolean) => ReactNode;
 }) {
   const id = useId();
-  const messages = messagesFor(issues, path);
+  const messages = messagesFor(issues, path, includeChildren);
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <Label htmlFor={id}>{label}</Label>
@@ -277,11 +288,45 @@ function LayerFields({
   const line = layer.designs.line;
   const width = line?.width ?? 1;
   const ranged = typeof width === 'object';
+  const image = layer.designs.image;
+  const imageUri = typeof image?.source?.uri === 'string' ? image.source.uri : null;
+  const [imageError, setImageError] = useState<string | null>(null);
+  const imageInput = useRef<HTMLInputElement>(null);
+  const fillBases = image ? FILL_BASES : FILL_BASES.filter((basis) => basis !== 'pixel');
+  const strokeBases = image ? STROKE_BASES : STROKE_BASES.filter((basis) => basis !== 'pixel');
   const edit = (change: (next: LayerDraft) => void) => {
     const next = structuredClone(layer);
     change(next);
     onChange(next);
   };
+
+  function pickImage(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    const rejection = pngFileError(file);
+    if (rejection) {
+      setImageError(rejection);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') {
+        setImageError('Could not read that PNG.');
+        return;
+      }
+      const comma = reader.result.indexOf(',');
+      if (comma < 0) {
+        setImageError('Could not read that PNG.');
+        return;
+      }
+      setImageError(null);
+      const uri = `data:image/png;base64,${reader.result.slice(comma + 1)}`;
+      edit((next) => setImage(next, uri, image?.fit ?? 'cover'));
+    };
+    reader.onerror = () => setImageError('Could not read that PNG.');
+    reader.readAsDataURL(file);
+  }
 
   return (
     <section className="flex min-w-0 flex-col gap-3 border-t pt-4" aria-label={`Layer ${index + 1}`}>
@@ -473,12 +518,80 @@ function LayerFields({
           })
         }
       />
+      <section className="flex min-w-0 flex-col gap-2 rounded-lg border p-3" aria-label="Image">
+        <h4 className="font-medium text-sm">Image</h4>
+        <Field label="PNG" path={`${prefix}.designs.image`} issues={issues} includeChildren>
+          {(id) => (
+            <div className="flex min-w-0 flex-col gap-2">
+              <input
+                id={id}
+                ref={imageInput}
+                type="file"
+                accept="image/png"
+                className="sr-only"
+                onChange={pickImage}
+              />
+              <div className="flex min-w-0 gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 flex-1"
+                  onClick={() => imageInput.current?.click()}
+                >
+                  <Plus />
+                  {imageUri ? 'Replace PNG' : 'Attach PNG'}
+                </Button>
+                {imageUri ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-11"
+                    onClick={() => {
+                      setImageError(null);
+                      edit(removeImage);
+                    }}
+                  >
+                    <Trash2 />
+                    Remove
+                  </Button>
+                ) : null}
+              </div>
+              {imageUri ? (
+                <img
+                  src={imageUri}
+                  alt={`Layer ${index + 1} attachment thumbnail`}
+                  className="size-16 rounded-lg border border-input object-cover"
+                />
+              ) : null}
+            </div>
+          )}
+        </Field>
+        {imageError ? (
+          <p role="alert" className="text-destructive text-sm">
+            {imageError}
+          </p>
+        ) : null}
+        {image ? (
+          <SelectField
+            label="Image fit"
+            path={`${prefix}.designs.image.fit`}
+            value={image.fit ?? 'cover'}
+            issues={issues}
+            options={[
+              { value: 'cover', label: 'cover' },
+              { value: 'contain', label: 'contain' },
+              { value: 'fill', label: 'fill' }
+            ]}
+            onChange={(value) => edit((next) => setImageFit(next, value as ImageFit))}
+          />
+        ) : null}
+      </section>
       <SelectField
         label="Fill"
         path={`${prefix}.designs.fill.basis`}
         value={fill.basis}
         issues={issues}
-        options={basisOptions(FILL_BASES, fill.basis)}
+        options={basisOptions(fillBases, fill.basis)}
         onChange={(value) => edit((next) => setFillBasis(next, value))}
       />
       {fill.basis === 'defined' ? (
@@ -539,7 +652,7 @@ function LayerFields({
         path={`${prefix}.designs.stroke.basis`}
         value={strokeBasis}
         issues={issues}
-        options={basisOptions(STROKE_BASES, strokeBasis)}
+        options={basisOptions(strokeBases, strokeBasis)}
         onChange={(value) => edit((next) => setStrokeBasis(next, value))}
       />
       {strokeBasis === 'defined' ? (

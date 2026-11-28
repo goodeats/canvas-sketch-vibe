@@ -16,9 +16,17 @@ const storyRecipe = {
         layout: { style: 'grid', rows: 3, columns: 4 },
         size: { min: 18, max: 28, format: 'percent', basis: 'canvas-width' },
         palette: ['#f7d488', '#e07a5f', '#3d405b'],
-        fill: { basis: 'palette-loop' },
+        fill: { basis: 'pixel' },
         stroke: { basis: 'defined', color: '#f4f1de' },
-        line: { width: 2, format: 'pixel', basis: 'size' }
+        line: { width: 2, format: 'pixel', basis: 'size' },
+        image: {
+          source: {
+            type: 'data-uri',
+            // 2×2 PNG from fixtures/recipes/v1/tone-darken-quadrant.json.
+            uri: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAGUlEQVR4AQXBAQ0AAAzDIJbcv+UeRNJNwgM+/wYAjSzeDQAAAABJRU5ErkJggg=='
+          },
+          fit: 'fill'
+        }
       }
     }
   ]
