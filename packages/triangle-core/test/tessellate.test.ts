@@ -14,6 +14,7 @@ import {
 } from '../src/index.js';
 import { layerItemCount } from '../src/recipe/parse-recipe.js';
 import type { SceneItem } from '../src/scene.js';
+import { artwork } from './artwork.js';
 import { quadrant2x2Uri } from './png-uri.js';
 
 const recipesRoot = join(import.meta.dirname, '..', 'fixtures', 'recipes', 'v1');
@@ -346,8 +347,8 @@ describe('tessellate engine pinning', () => {
       );
     }
     expect(generate(recipe, goldenSeed, '1.5.0').engineVersion).toBe('1.5.0');
-    expect(generate(recipe, goldenSeed).engineVersion).toBe('2.1.0');
-    expect(ENGINE_VERSION).toBe('2.1.0');
+    expect(generate(recipe, goldenSeed).engineVersion).toBe('2.6.0');
+    expect(ENGINE_VERSION).toBe('2.6.0');
   });
 });
 
@@ -359,9 +360,7 @@ describe('tessellate fixture goldens', () => {
       expect(scene.engineVersion).toBe('1.5.0');
       const current = generate(recipe, goldenSeed);
       expect(current.engineVersion).toBe(ENGINE_VERSION);
-      const { engineVersion: _pinned, ...pinnedArtwork } = scene;
-      const { engineVersion: _current, ...currentArtwork } = current;
-      expect(currentArtwork).toEqual(pinnedArtwork);
+      expect(artwork(current)).toEqual(artwork(scene));
       expect(renderSvg(current)).toBe(renderSvg(scene));
       await expect(`${JSON.stringify(scene, null, 2)}\n`).toMatchFileSnapshot(
         join('__goldens__', 'v1', `${name}.scene.json`)

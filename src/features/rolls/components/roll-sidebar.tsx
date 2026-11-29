@@ -1,5 +1,18 @@
-import type { RollView } from '@shared/rolls/feed';
-import { Images, LogOut, PenTool, Star } from 'lucide-react';
+import { ROLLS_PATH, STARRED_ROLLS_PATH } from '@shared/rolls/feed';
+import {
+  BookOpen,
+  GraduationCap,
+  Images,
+  Layers,
+  LayoutDashboard,
+  LayoutTemplate,
+  Link2,
+  LogOut,
+  Palette,
+  PenTool,
+  Sparkles,
+  Star
+} from 'lucide-react';
 import { Link } from 'react-router';
 import { ModeToggle } from '@/components/mode-toggle';
 import { Badge } from '@/components/ui/badge';
@@ -18,26 +31,35 @@ import {
 } from '@/components/ui/sidebar';
 import { TriangleMark, Wordmark } from './wordmark';
 
-export type RollsSection = 'feed' | 'detail' | 'lab';
+export type RollsSection =
+  | 'feed'
+  | 'detail'
+  | 'lab'
+  | 'docs'
+  | 'guides'
+  | 'studio'
+  | 'artworks'
+  | 'shares'
+  | 'collections';
 
 const itemClass =
   'min-h-11 min-w-11 data-active:bg-sidebar-accent data-active:shadow-[inset_2px_0_0_0_var(--brand)]';
 
 export function RollSidebar({
   section,
-  view,
+  starred,
   staging
 }: {
   section: RollsSection;
-  view: RollView;
+  starred: boolean;
   staging: boolean;
 }) {
-  const recent = section === 'feed' && view === 'recent';
-  const starred = section === 'feed' && view === 'starred';
+  const recent = (section === 'feed' || section === 'detail') && !starred;
+  const starredActive = (section === 'feed' || section === 'detail') && starred;
 
   return (
     <Sidebar variant="inset" collapsible="icon">
-      <RollSidebarBody section={section} recent={recent} starred={starred} staging={staging} />
+      <RollSidebarBody section={section} recent={recent} starred={starredActive} staging={staging} />
       <SidebarRail />
     </Sidebar>
   );
@@ -74,7 +96,7 @@ export function RollSidebarBody({
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={recent} tooltip="Recent" className={itemClass}>
-                  <Link to="/rolls" aria-current={recent ? 'page' : undefined}>
+                  <Link to={ROLLS_PATH} aria-current={recent ? 'page' : undefined}>
                     <Images />
                     <span>Recent</span>
                   </Link>
@@ -82,9 +104,22 @@ export function RollSidebarBody({
               </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={starred} tooltip="Starred" className={itemClass}>
-                  <Link to="/rolls?view=starred" aria-current={starred ? 'page' : undefined}>
+                  <Link to={STARRED_ROLLS_PATH} aria-current={starred ? 'page' : undefined}>
                     <Star />
                     <span>Starred</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'shares'}
+                  tooltip="Shared"
+                  className={itemClass}
+                >
+                  <Link to="/shares" aria-current={section === 'shares' ? 'page' : undefined}>
+                    <Link2 />
+                    <span>Shared</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -100,6 +135,127 @@ export function RollSidebarBody({
                   <Link to="/lab" aria-current={section === 'lab' ? 'page' : undefined}>
                     <PenTool />
                     <span>Lab</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+        <SidebarGroup>
+          <SidebarGroupLabel>Studio</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'studio'}
+                  tooltip="Studio"
+                  className={itemClass}
+                >
+                  <Link to="/dashboard" aria-current={section === 'studio' ? 'page' : undefined}>
+                    <LayoutDashboard />
+                    <span>Studio</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'artworks'}
+                  tooltip="Artworks"
+                  className={itemClass}
+                >
+                  <Link to="/artworks" aria-current={section === 'artworks' ? 'page' : undefined}>
+                    <Palette />
+                    <span>Artworks</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'collections'}
+                  tooltip="Collections"
+                  className={itemClass}
+                >
+                  <Link to="/collections" aria-current={section === 'collections' ? 'page' : undefined}>
+                    <Layers />
+                    <span>Collections</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+        <SidebarGroup>
+          <SidebarGroupLabel>Learn</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={section === 'docs'} tooltip="Docs" className={itemClass}>
+                  <Link to="/docs" aria-current={section === 'docs' ? 'page' : undefined}>
+                    <BookOpen />
+                    <span>Docs</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'guides'}
+                  tooltip="Guides"
+                  className={itemClass}
+                >
+                  <Link to="/guides" aria-current={section === 'guides' ? 'page' : undefined}>
+                    <GraduationCap />
+                    <span>Guides</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+        <SidebarGroup className="lg:hidden">
+          <SidebarGroupLabel>More</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Sketch editor" className={itemClass}>
+                  <Link to="/new">
+                    <PenTool />
+                    <span>Sketch editor</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Prompts" className={itemClass}>
+                  <Link to="/prompts">
+                    <Sparkles />
+                    <span>Prompts</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Templates" className={itemClass}>
+                  <Link to="/templates">
+                    <LayoutTemplate />
+                    <span>Templates</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Artworks" className={itemClass}>
+                  <Link to="/artworks">
+                    <Palette />
+                    <span>Artworks</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Collections" className={itemClass}>
+                  <Link to="/collections">
+                    <Layers />
+                    <span>Collections</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

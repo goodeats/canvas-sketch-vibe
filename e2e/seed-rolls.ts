@@ -57,6 +57,14 @@ export default function seedRolls() {
   const gamma = add(night, 'gamma-seed', nightPng, 64);
   const delta = add(night, 'delta-seed', nightPng, 64);
   const epsilon = add(field, 'epsilon-seed', fieldPng, 120);
+  const nursery = store.artwork.createCollection({
+    name: 'nursery-palette',
+    description: 'Soft prints for a nursery wall.',
+    tags: ['nursery', 'botanical'],
+    keywords: ['neutral printable', 'woodland animal print']
+  });
+  store.artwork.addRollToCollection(nursery.id, alpha.id);
+  store.artwork.addRollToCollection(nursery.id, beta.id);
   let parentId: string | undefined;
   const threadRolls: { id: string; seed: string }[] = [];
   for (const seedName of ['thread-0', 'thread-1', 'thread-2', 'thread-3', 'thread-4', 'thread-5']) {

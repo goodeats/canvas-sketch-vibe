@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import { ENGINE_VERSION, generate, parseRecipe, RecipeError, renderSvg } from '../src/index.js';
+import { artwork } from './artwork.js';
 import { quadrant2x2Uri, rgbaPngDataUri } from './png-uri.js';
 
 const recipesRoot = join(import.meta.dirname, '..', 'fixtures', 'recipes', 'v1');
@@ -185,7 +186,10 @@ describe('pixel basis image sampling (engine 1.4.0)', () => {
       })
     ).toThrow(/PNG data URI/);
 
-    const tooLong = `data:image/png;base64,${'A'.repeat(512 * 1024 + 4)}`;
+    // Decoded-byte cap (PAT-118): base64 length that decodes to 512 KiB + 1.
+    const overDecodedChars = Math.ceil(((512 * 1024 + 1) * 4) / 3);
+    const padded = overDecodedChars + ((4 - (overDecodedChars % 4)) % 4);
+    const tooLong = `data:image/png;base64,${'A'.repeat(padded)}`;
     expect(() =>
       parseRecipe({
         schemaVersion: 1,
@@ -202,7 +206,7 @@ describe('pixel basis image sampling (engine 1.4.0)', () => {
           }
         ]
       })
-    ).toThrow(/524288/);
+    ).toThrow(/512 KiB\) decoded/);
 
     const huge = new PNG({ width: 1025, height: 1, fill: true });
     huge.data.fill(255);
@@ -390,9 +394,7 @@ describe('pixel basis image sampling (engine 1.4.0)', () => {
       const svg = renderSvg(scene);
       expect(svg.match(/<polygon /g)?.length).toBe(scene.items.length);
       const pinned = generate(recipe, goldenSeed, '1.4.0');
-      const { engineVersion: _pinned, ...pinnedArtwork } = pinned;
-      const { engineVersion: _current, ...currentArtwork } = scene;
-      expect(currentArtwork).toEqual(pinnedArtwork);
+      expect(artwork(scene)).toEqual(artwork(pinned));
       expect(renderSvg(pinned)).toBe(svg);
       await expect(`${JSON.stringify(pinned, null, 2)}\n`).toMatchFileSnapshot(
         join('__goldens__', 'v1', `${name}.scene.json`)

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { PNG } from 'pngjs';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { decodePngDataUri, MAX_PNG_BASE64_BYTES, MAX_PNG_EDGE } from '../src/image/png-data-uri.js';
+import { decodePngDataUri, MAX_PNG_DECODED_BYTES, MAX_PNG_EDGE } from '../src/image/png-data-uri.js';
 import { ENGINE_VERSION, parseRecipe } from '../src/index.js';
 import type { Scene } from '../src/scene.js';
 import { fitPngBytes } from '../src/sequence/fit-png.js';
@@ -103,7 +103,7 @@ describe('triangle sequence', () => {
     out = mkdtempSync(join(tmpdir(), 'triangle-sequence-'));
   });
 
-  it('downscales frames to the edge limit and the base64-length limit', () => {
+  it('downscales frames to the edge limit and the decoded-byte limit', () => {
     const small = solidPng(4, 4, [1, 2, 3, 255]);
     expect(Buffer.compare(fitPngBytes(small, 'small'), small)).toBe(0);
 
@@ -113,19 +113,19 @@ describe('triangle sequence', () => {
     expect(wideImage.width).toBeLessThanOrEqual(MAX_PNG_EDGE);
     expect(wideImage.height).toBeLessThanOrEqual(MAX_PNG_EDGE);
     expect(Math.max(wideImage.width, wideImage.height)).toBeLessThan(2000);
-    expect(fittedWide.toString('base64').length).toBeLessThanOrEqual(MAX_PNG_BASE64_BYTES);
+    expect(fittedWide.length).toBeLessThanOrEqual(MAX_PNG_DECODED_BYTES);
     const center = (Math.floor(wideImage.height / 2) * wideImage.width + Math.floor(wideImage.width / 2)) * 4;
     expect([...wideImage.data.subarray(center, center + 4)]).toEqual([255, 0, 0, 255]);
 
     const noisy = noisePng(400, 400);
     expect(Math.max(400, 400)).toBeLessThanOrEqual(MAX_PNG_EDGE);
-    expect(noisy.toString('base64').length).toBeGreaterThan(MAX_PNG_BASE64_BYTES);
+    expect(noisy.length).toBeGreaterThan(MAX_PNG_DECODED_BYTES);
     const fittedNoise = fitPngBytes(noisy, 'noise');
     const noiseImage = PNG.sync.read(fittedNoise);
     expect(Math.max(noiseImage.width, noiseImage.height)).toBeLessThan(400);
     expect(noiseImage.width).toBeLessThanOrEqual(MAX_PNG_EDGE);
     expect(noiseImage.height).toBeLessThanOrEqual(MAX_PNG_EDGE);
-    expect(fittedNoise.toString('base64').length).toBeLessThanOrEqual(MAX_PNG_BASE64_BYTES);
+    expect(fittedNoise.length).toBeLessThanOrEqual(MAX_PNG_DECODED_BYTES);
     expect(() => decodePngDataUri(`data:image/png;base64,${fittedNoise.toString('base64')}`)).not.toThrow();
   });
 

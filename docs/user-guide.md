@@ -1,8 +1,14 @@
 # Canvas Sketch Vibe — Simple guide
 
-Stored triangle rolls live at [https://traingles.com/rolls](https://traingles.com/rolls) (staging: [https://staging.traingles.com/rolls](https://staging.traingles.com/rolls)). That page lists every saved roll, newest first. Star one, filter it, and download the PNG or SVG from the tile menu or the roll's own page. On a phone, Rolls, Starred, Lab, and More sit on the bottom bar. The top bar opens navigation and the details panel. Add trAIngles to the home screen from the browser; it opens on Rolls. The theme control in the sidebar switches light, dark, and system.
+Stored triangle rolls live at [https://traingles.com/rolls](https://traingles.com/rolls) (staging: [https://staging.traingles.com/rolls](https://staging.traingles.com/rolls)). That page lists every saved roll, newest first. Star one, filter it, and download the PNG or SVG from the tile menu or the roll's own page. To share a roll, open its details and publish a share link: it is unlisted, works without signing in, and the seed and recipe JSON appear only if you tick that option. Shared links live at `/shares`; unpublishing makes the old link return 404. On a phone, Rolls, Lab, Docs, and More sit on the bottom bar; Starred stays in the More sheet. The top bar opens navigation and the details panel. Add trAIngles to the home screen from the browser; it opens on Rolls. The theme control in the sidebar switches light, dark, and system.
+
+For a walkthrough that starts in the hosted app, open [Getting started](/docs/getting-started).
 
 The rest of this guide is the local sketch editor.
+
+On desktop the sidebar groups destinations under **Library** (Recent, Starred), **Create** (Lab), **Studio** (Studio, Artworks, Collections), and **Learn** (Docs, Guides). **More** holds the sketch editor, prompts, templates, Artworks, and Collections. Docs and Guides also open on a phone from the Docs tab.
+
+Studio is the selling side. [Artworks](https://traingles.com/artworks) lists every roll as an artwork with its provenance (seed, engine version, recipe), plus curation and copyright notes and the file variants you have made from it. [Collections](https://traingles.com/collections) groups rolls into theme or palette series; each collection carries hand-entered tags and listing keywords, and one artwork can sit in many collections. Deleting a collection never deletes a roll. The creative feed stays at Rolls. Offers, publications, and studio metrics come next; there is no checkout or billing.
 
 ---
 
@@ -56,7 +62,7 @@ The rest of this guide is the local sketch editor.
 | Area | What it’s for |
 |------|----------------|
 | **Left** | List of your sketches. Click one to open it. |
-| **Middle** | Sketch viewer. Use the **Focus / Board** toggle at the top: **Focus** shows the selected sketch large with scroll-to-zoom, drag-to-pan, and double-click to fit. **Board** lays all saved sketches on a pan/zoom canvas — drag to pan, scroll to zoom, click a tile to select it, or hover and click the eye icon to jump into Focus view. |
+| **Middle** | Sketch viewer. Use the **Focus / Board** toggle at the top: **Focus** shows the selected sketch large with scroll-to-zoom, drag-to-pan, and double-click to fit. **Board** lays all saved sketches on a pan/zoom canvas — drag to pan, scroll to zoom, click a tile to select it, or hover and click the eye icon to jump into Focus view. Both views have a bottom-right toolbar with the current scale, **Fit to view**, and **Reset to 100%**. |
 | **Right** | Inspector — compact design panels (layers, image, layout, size, fill, stroke, line, rotate, background). Name, description, scene type, and **editor mode** (Form, Script, or JSON) live in the **gear metadata popover** at the top. |
 
 There is a small **menu button** (panel icon) at the top to show or hide the left list — useful on smaller screens. On a keyboard, **Ctrl+B** (Windows/Linux) or **⌘B** (Mac) does the same.

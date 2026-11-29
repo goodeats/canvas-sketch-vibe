@@ -1,0 +1,19 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "deepseek/deepseek-flash",
+  "providers": {
+    "deepseek": {
+      "name": "DeepSeek",
+      "env": ["DEEPSEEK_API_KEY"],
+      "settings": {
+        "baseURL": "https://api.deepseek.com"
+      },
+      "models": {
+        "deepseek-flash": {
+          "name": "DeepSeek V4.1 Flash",
+          "modelID": "deepseek-flash"
+        }
+      }
+    }
+  }
+}

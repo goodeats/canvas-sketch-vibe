@@ -6,8 +6,12 @@
   "description": "Headless triangle recipe engine: recipe JSON in, scene JSON + SVG/PNG out.",
   "exports": {
     ".": "./src/index.ts",
+    "./engine-info": "./src/engine-info.ts",
     "./png": "./src/render/render-png.ts",
+    "./tone": "./src/tone.ts",
+    "./sequence": "./src/sequence/index.ts",
     "./store": "./src/store/index.ts",
+    "./sweep": "./src/sweep/index.ts",
     "./presets": "./src/presets.ts"
   },
   "scripts": {
@@ -19,8 +23,8 @@
   },
   "dependencies": {
     "@resvg/resvg-js": "^2.6.2",
-    "better-sqlite3": "^13.0.3",
-    "commander": "^15.0.0",
+    "better-sqlite3": "^13.2.0",
+    "commander": "^15.1.0",
     "drizzle-orm": "^0.45.4",
     "gifenc": "1.0.3",
     "pngjs": "^7.0.0",

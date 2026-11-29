@@ -1,0 +1,94 @@
+# Agent-build workflow (stage 1)
+
+Labeled GitHub Actions loop: OpenCode + DeepSeek V4.1 Flash runs a capped Ralph loop, evaluates with the same checks CI uses (`npm run verify` + `npm run build`), then opens a PR into `dev` with the `automerge` label.
+
+Parent roadmap: [PAT-140](https://linear.app/patndev/issue/PAT-140). This stage: [PAT-141](https://linear.app/patndev/issue/PAT-141).
+
+## How to trigger
+
+1. Open a well-specified GitHub issue (or same-repo PR) whose title preferably includes a Linear id like `PAT-139`.
+2. Add the label `agent-build`.
+3. Or run **Actions → Agent build → Run workflow** and pass the issue number (`workflow_dispatch`).
+
+No schedule / cron. Only one run per ticket at a time (`concurrency` group).
+
+## What runs
+
+| Piece | Detail |
+| ----- | ------ |
+| Config | [`opencode.json`](../opencode.json) → provider `deepseek`, model `deepseek/deepseek-flash` (`modelID` `deepseek-flash`), base URL `https://api.deepseek.com` |
+| CLI | `@opencode/cli@2.3.2` via `opencode run --standalone --auto --archived --format json` |
+| Loop | [`scripts/agent-loop.sh`](../scripts/agent-loop.sh) → [`scripts/agent-loop.mjs`](../scripts/agent-loop.mjs) |
+| Branch | `agent/<ticket>` (e.g. `agent/PAT-139`) from a fresh `origin/dev` checkout each run |
+| Success | Push branch, open or update the PR to `dev`, add `automerge` |
+| Log | JSON artifact `agent-build-summary-*` plus the job summary (iterations, tokens, estimated USD, result) |
+
+## PR title and body
+
+Human PRs use [`.github/pull_request_template.md`](../.github/pull_request_template.md): short **What this does**, **Why**, **Linear**, and **How it was tested** sections. GitHub applies it to PRs opened in the UI; `gh pr create` and the API do not, so the loop fills the same file itself.
+
+Helpers in [`scripts/agent-loop.mjs`](../scripts/agent-loop.mjs) (`formatAgentPrTitle`, `readPrTemplate`, `parseFilledPrSections`, `buildPrBodyPrompt`, `buildAgentPrBody`, `buildGhPrCreateArgs`, `buildGhPrEditArgs`):
+
+| Piece | Rule |
+| ----- | ---- |
+| Title | `{ticket}: {issue title}`, but if the issue title already starts with `{ticket}:`, do not prefix again (avoids `PAT-150: PAT-150: Foo`). Backticks stay intact (`when`, `invert: true`) |
+| Title input | Workflow writes the issue title to `/tmp/ticket-title.txt` and passes `--title-file`. Never paste the title into a bash `"${{ … }}"` string — that ran backticks as command substitution and turned PR #121's title into `placement  describes … ( flips it)` |
+| Template | `readPrTemplate` reads `.github/pull_request_template.md`; a built-in copy keeps the loop working if the file is missing |
+| `## What this does` | One extra model call after checks pass fills the template from the diff and issue: 2-4 complete sentences in plain English. Paths (`scripts/agent-loop.mjs`) and inline code (`npm run verify`) stay exact, and nothing is cut at a period |
+| `## Why` | Filled by the same call, or "Addresses the problem described in the linked issue." |
+| `## Linear` | Linear link and `Source issue: #<n>`; `Fixes <ticket>` stays above the collapsed details block |
+| `## How it was tested` | Filled by the same call (the checks that passed); defaults to checked `npm run verify` / `npm run build` |
+| Fallback | If the filled sections are empty (or the fill call fails), the issue's first paragraph + last `git diff --stat` line, then the issue title. Never empty. Never lift the model's final "done" report |
+| Publish | `gh pr create` / `gh pr edit` use `--body-file` (and argv `--title`) via `spawnSync`, so body backticks and newlines do not go through a shell word |
+| Details | Loop stats (iterations, tokens, estimated USD, Actions run URL) sit in a collapsed `<details><summary>Agent-build details</summary>` block |
+| Cost | The template fill is the only extra model call per run; its tokens are added to the run summary |
+
+The old first-sentence/period truncation and the `npm run verify` noise stripping are gone — they turned `scripts/agent-loop.mjs` and inline code into empty backticks.
+
+## Re-runs on the same ticket
+
+Each run starts fresh from `dev` (`git checkout -B agent/<ticket> origin/dev`). Publish logic keeps **one open PR per ticket**:
+
+| Remote state for `agent/<ticket>` | What happens |
+| --------------------------------- | ------------ |
+| No remote branch | `git push` + `gh pr create` + `automerge` |
+| Branch exists, **no** open PR (e.g. push succeeded then `gh pr create` failed) | `git push --force-with-lease` against the fetched remote SHA, then create the PR + `automerge` |
+| Open PR already exists for that head | Force-with-lease push, **update** that PR's title/body (no second `gh pr create`), ensure `automerge` |
+| Head already has a **merged** PR | Do not reuse the branch; push `agent/<ticket>-<run_id>` and open a new PR |
+
+`--force-with-lease` (not bare `--force`) refuses to overwrite if someone else advanced the remote tip after the job listed it.
+
+## Caps
+
+| Cap | Value |
+| --- | ----- |
+| Iterations | 8 |
+| Estimated spend | $2 |
+| Job timeout | 90 minutes |
+| Same-check streak | stop after 2 consecutive failures on the same check (`typecheck`, `lint`, …) |
+
+Estimated USD uses OpenCode `step_finish.cost` when present; otherwise DeepSeek Flash **peak** rates (cache-miss input $0.30 / cache-hit $0.006 / output $1.20 per 1M tokens) so the cap stays conservative during peak hours.
+
+## Escalation
+
+When the loop stops on two consecutive same-check failures (or a hard cap), it comments on the issue/PR and exits non-zero. Pat takes over (Cursor Auto from the weekly pool is fine). Re-label `agent-build` only after the stuck check is understood.
+
+## Secrets and safety
+
+| Name | Who sets it | Purpose |
+| ---- | ----------- | ------- |
+| `DEEPSEEK_API_KEY` | Pat (repo Actions secret) | DeepSeek API only. Never commit or print it. |
+| `AGENT_BUILD_GITHUB_TOKEN` | Optional | Fine-grained PAT with contents + pull requests + issues write if the default `GITHUB_TOKEN` cannot open PRs (repo setting *Allow GitHub Actions to create and approve pull requests* is off). |
+
+The job refuses non-collaborators (needs `write` / `maintain` / `admin`). Fork PR label events are ignored (`head.repo` must be this repository). The workflow never checks out untrusted fork code with secrets.
+
+Workflow / lockfile PRs still need Pat’s `infra-reviewed` before `automerge` can land ([`shipping.md`](shipping.md)). Agents never add `infra-reviewed`.
+
+## Local smoke (no API key)
+
+```bash
+node --test  # not used; unit project:
+npm run test:unit -- scripts/agent-loop.test.mjs
+printf 'dry run\n' > /tmp/ticket-title.txt
+scripts/agent-loop.sh --dry-run --ticket PAT-0 --title-file /tmp/ticket-title.txt --body-file /dev/null --skip-pr --summary-out /tmp/summary.json
+```

@@ -1,22 +1,41 @@
 import { RELEASED_ENGINE_VERSIONS } from '@canvas-sketch-vibe/triangle-core';
 import type { StoredRecipeOption } from '@shared/rolls/feed';
 import type { LabIssue, LabPresetOption } from '@shared/rolls/lab';
+import { ASPECT_PRESETS, type AspectPreset, aspectPresetFor, DEFAULT_ASPECT_PRESET } from '@shared/sketch';
 import { Copy, Dices, Plus, Trash2 } from 'lucide-react';
-import { type ReactNode, useId, useRef, useState } from 'react';
+import { type ChangeEvent, type ReactNode, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
   blankLayer,
+  blankRecipe,
   editRecipe,
+  engineSupportsTone,
+  type ImageFit,
   type LayerDraft,
   parseNumeric,
+  pngFileError,
   type RecipeDraft,
+  removeImage,
   setFillBasis,
+  setImage,
+  setImageFit,
   setLayoutStyle,
   setLineMode,
-  setStrokeBasis
+  setStrokeBasis,
+  setTone,
+  setToneAmount,
+  setToneHueRange,
+  setToneMode,
+  setTonePreset,
+  setToneTarget,
+  TONE_PRESETS,
+  type ToneMode,
+  type TonePreset,
+  type ToneTarget,
+  tonePresetOf
 } from './lab-draft';
 
 const controlClass =
@@ -31,7 +50,8 @@ const FILL_BASES = [
   'palette-loop',
   'palette-loop-reverse',
   'range',
-  'match-stroke'
+  'match-stroke',
+  'pixel'
 ] as const;
 
 const STROKE_BASES = [
@@ -42,7 +62,8 @@ const STROKE_BASES = [
   'palette-random',
   'palette-loop',
   'palette-loop-reverse',
-  'range'
+  'range',
+  'pixel'
 ] as const;
 
 function useRowKeys(count: number): string[] {
@@ -58,23 +79,27 @@ function useRowKeys(count: number): string[] {
   return keys.current;
 }
 
-function messagesFor(issues: LabIssue[], path: string): string[] {
-  return issues.filter((issue) => issue.path === path).map((issue) => issue.message);
+function messagesFor(issues: LabIssue[], path: string, includeChildren = false): string[] {
+  return issues
+    .filter((issue) => issue.path === path || (includeChildren && issue.path.startsWith(`${path}.`)))
+    .map((issue) => issue.message);
 }
 
 function Field({
   label,
   path,
   issues,
+  includeChildren = false,
   children
 }: {
   label: string;
   path: string;
   issues: LabIssue[];
+  includeChildren?: boolean;
   children: (id: string, invalid: boolean) => ReactNode;
 }) {
   const id = useId();
-  const messages = messagesFor(issues, path);
+  const messages = messagesFor(issues, path, includeChildren);
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <Label htmlFor={id}>{label}</Label>
@@ -259,6 +284,7 @@ function LayerFields({
   layer,
   index,
   count,
+  engineVersion,
   issues,
   onChange,
   onRemove
@@ -266,6 +292,7 @@ function LayerFields({
   layer: LayerDraft;
   index: number;
   count: number;
+  engineVersion: string;
   issues: LabIssue[];
   onChange: (layer: LayerDraft) => void;
   onRemove: () => void;
@@ -277,11 +304,53 @@ function LayerFields({
   const line = layer.designs.line;
   const width = line?.width ?? 1;
   const ranged = typeof width === 'object';
+  const image = layer.designs.image;
+  const imageUri = typeof image?.source?.uri === 'string' ? image.source.uri : null;
+  const tone = layer.designs.tone;
+  const toneReady = engineSupportsTone(engineVersion);
+  const tonePath = `${prefix}.designs.tone`;
+  const toneMatch = tone?.when.match;
+  const tonePreset: TonePreset | 'custom' = tone ? tonePresetOf(tone) : 'shadows';
+  const toneHue = toneMatch?.type === 'channel' && toneMatch.channel === 'oklch-h';
+  const targets = tone?.targets ?? ['fill'];
+  const amount = Number(tone?.amount);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const imageInput = useRef<HTMLInputElement>(null);
+  const fillBases = image ? FILL_BASES : FILL_BASES.filter((basis) => basis !== 'pixel');
+  const strokeBases = image ? STROKE_BASES : STROKE_BASES.filter((basis) => basis !== 'pixel');
   const edit = (change: (next: LayerDraft) => void) => {
     const next = structuredClone(layer);
     change(next);
     onChange(next);
   };
+
+  function pickImage(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    const rejection = pngFileError(file);
+    if (rejection) {
+      setImageError(rejection);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') {
+        setImageError('Could not read that PNG.');
+        return;
+      }
+      const comma = reader.result.indexOf(',');
+      if (comma < 0) {
+        setImageError('Could not read that PNG.');
+        return;
+      }
+      setImageError(null);
+      const uri = `data:image/png;base64,${reader.result.slice(comma + 1)}`;
+      edit((next) => setImage(next, uri, image?.fit ?? 'cover'));
+    };
+    reader.onerror = () => setImageError('Could not read that PNG.');
+    reader.readAsDataURL(file);
+  }
 
   return (
     <section className="flex min-w-0 flex-col gap-3 border-t pt-4" aria-label={`Layer ${index + 1}`}>
@@ -473,12 +542,215 @@ function LayerFields({
           })
         }
       />
+      <section className="flex min-w-0 flex-col gap-2 rounded-lg border p-3" aria-label="Image">
+        <h4 className="font-medium text-sm">Image</h4>
+        <Field label="PNG" path={`${prefix}.designs.image`} issues={issues} includeChildren>
+          {(id) => (
+            <div className="flex min-w-0 flex-col gap-2">
+              <input
+                id={id}
+                ref={imageInput}
+                type="file"
+                accept="image/png"
+                className="sr-only"
+                onChange={pickImage}
+              />
+              <div className="flex min-w-0 gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 flex-1"
+                  onClick={() => imageInput.current?.click()}
+                >
+                  <Plus />
+                  {imageUri ? 'Replace PNG' : 'Attach PNG'}
+                </Button>
+                {imageUri ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-11"
+                    onClick={() => {
+                      setImageError(null);
+                      edit(removeImage);
+                    }}
+                  >
+                    <Trash2 />
+                    Remove
+                  </Button>
+                ) : null}
+              </div>
+              {imageUri ? (
+                <img
+                  src={imageUri}
+                  alt={`Layer ${index + 1} attachment thumbnail`}
+                  className="size-16 rounded-lg border border-input object-cover"
+                />
+              ) : null}
+            </div>
+          )}
+        </Field>
+        {imageError ? (
+          <p role="alert" className="text-destructive text-sm">
+            {imageError}
+          </p>
+        ) : null}
+        {image ? (
+          <SelectField
+            label="Image fit"
+            path={`${prefix}.designs.image.fit`}
+            value={image.fit ?? 'cover'}
+            issues={issues}
+            options={[
+              { value: 'cover', label: 'cover' },
+              { value: 'contain', label: 'contain' },
+              { value: 'fill', label: 'fill' }
+            ]}
+            onChange={(value) => edit((next) => setImageFit(next, value as ImageFit))}
+          />
+        ) : null}
+      </section>
+      {image ? (
+        <section className="flex min-w-0 flex-col gap-3 rounded-lg border p-3" aria-label="Tone">
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <h4 className="font-medium text-sm">Tone</h4>
+            <label className="flex min-h-11 items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="size-5 rounded border border-input"
+                checked={tone !== undefined}
+                disabled={!toneReady}
+                onChange={(event) => edit((next) => setTone(next, event.target.checked))}
+              />
+              Enable tone
+            </label>
+          </div>
+          {!toneReady ? (
+            <p className="text-muted-foreground text-sm">
+              Tone needs engine 2.3.0 or later. Switch the Engine dropdown above to edit it.
+            </p>
+          ) : null}
+          {[tonePath, `${tonePath}.when`, `${tonePath}.when.match`].map((path) =>
+            messagesFor(issues, path).map((message) => (
+              <p key={`${path}:${message}`} role="alert" className="text-destructive text-sm">
+                {message}
+              </p>
+            ))
+          )}
+          {tone ? (
+            <fieldset
+              disabled={!toneReady}
+              className={`flex min-w-0 flex-col gap-3 ${toneReady ? '' : 'opacity-60'}`}
+            >
+              <legend className="sr-only">Tone settings</legend>
+              <SelectField
+                label="Condition"
+                path={`${tonePath}.when.match.type`}
+                value={tonePreset}
+                issues={issues}
+                options={[
+                  ...TONE_PRESETS.map((preset) => ({ value: preset.value, label: preset.label })),
+                  ...(tonePreset === 'custom' ? [{ value: 'custom', label: 'Custom condition' }] : [])
+                ]}
+                onChange={(value) => {
+                  if (value === 'custom') return;
+                  edit((next) => setTonePreset(next, value as TonePreset));
+                }}
+              />
+              {toneHue && toneMatch?.type === 'channel' ? (
+                <div className="grid min-w-0 grid-cols-2 gap-2">
+                  <NumberField
+                    label="Hue min"
+                    path={`${tonePath}.when.match.min`}
+                    value={toneMatch.min}
+                    issues={issues}
+                    onChange={(value) => edit((next) => setToneHueRange(next, 'min', value))}
+                  />
+                  <NumberField
+                    label="Hue max"
+                    path={`${tonePath}.when.match.max`}
+                    value={toneMatch.max}
+                    issues={issues}
+                    onChange={(value) => edit((next) => setToneHueRange(next, 'max', value))}
+                  />
+                </div>
+              ) : null}
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <span className="font-medium text-sm">Targets</span>
+                <fieldset className="m-0 grid min-w-0 grid-cols-2 gap-2 border-0 p-0">
+                  <legend className="sr-only">Tone targets</legend>
+                  {(['fill', 'stroke'] as const).map((target: ToneTarget) => {
+                    const active = targets.includes(target);
+                    return (
+                      <label
+                        key={target}
+                        className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg border border-input px-2.5 text-base"
+                      >
+                        <input
+                          type="checkbox"
+                          className="size-5 rounded border border-input"
+                          checked={active}
+                          disabled={active && targets.length <= 1}
+                          onChange={(event) =>
+                            edit((next) => setToneTarget(next, target, event.target.checked))
+                          }
+                        />
+                        {target}
+                      </label>
+                    );
+                  })}
+                </fieldset>
+                {messagesFor(issues, `${tonePath}.targets`).map((message) => (
+                  <p key={message} role="alert" className="text-destructive text-sm">
+                    {message}
+                  </p>
+                ))}
+              </div>
+              <SelectField
+                label="Mode"
+                path={`${tonePath}.mode`}
+                value={tone.mode ?? 'shift'}
+                issues={issues}
+                options={[
+                  { value: 'shift', label: 'shift' },
+                  { value: 'proportional', label: 'proportional' }
+                ]}
+                onChange={(value) => edit((next) => setToneMode(next, value as ToneMode))}
+              />
+              <Field label="Amount" path={`${tonePath}.amount`} issues={issues}>
+                {(id, invalid) => (
+                  <div className="flex min-w-0 items-center gap-3">
+                    <input
+                      id={id}
+                      type="range"
+                      min={-1}
+                      max={1}
+                      step={0.01}
+                      className="min-h-11 min-w-0 flex-1 accent-foreground"
+                      aria-invalid={invalid || undefined}
+                      value={Number.isFinite(amount) ? Math.min(1, Math.max(-1, amount)) : 0}
+                      onChange={(event) => edit((next) => setToneAmount(next, event.target.valueAsNumber))}
+                    />
+                    <span className="w-14 shrink-0 text-right font-mono text-sm tabular-nums">
+                      {Number.isFinite(amount) ? amount.toFixed(2) : '0.00'}
+                    </span>
+                  </div>
+                )}
+              </Field>
+            </fieldset>
+          ) : (
+            <p className="text-muted-foreground text-sm">
+              Enable tone to shift fill or stroke lightness where the image matches a condition.
+            </p>
+          )}
+        </section>
+      ) : null}
       <SelectField
         label="Fill"
         path={`${prefix}.designs.fill.basis`}
         value={fill.basis}
         issues={issues}
-        options={basisOptions(FILL_BASES, fill.basis)}
+        options={basisOptions(fillBases, fill.basis)}
         onChange={(value) => edit((next) => setFillBasis(next, value))}
       />
       {fill.basis === 'defined' ? (
@@ -539,7 +811,7 @@ function LayerFields({
         path={`${prefix}.designs.stroke.basis`}
         value={strokeBasis}
         issues={issues}
-        options={basisOptions(STROKE_BASES, strokeBasis)}
+        options={basisOptions(strokeBases, strokeBasis)}
         onChange={(value) => edit((next) => setStrokeBasis(next, value))}
       />
       {strokeBasis === 'defined' ? (
@@ -699,9 +971,59 @@ function LayerFields({
   );
 }
 
-function OpenList({ presets, recipes }: { presets: LabPresetOption[]; recipes: StoredRecipeOption[] }) {
+function AspectPresets({
+  width,
+  height,
+  onPick
+}: {
+  width: number | string;
+  height: number | string;
+  onPick: (preset: AspectPreset) => void;
+}) {
+  const active = aspectPresetFor(width, height);
+  return (
+    <fieldset className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0">
+      <legend className="sr-only">Canvas aspect ratio</legend>
+      {ASPECT_PRESETS.map((preset) => {
+        const selected = active?.value === preset.value;
+        return (
+          <Button
+            key={preset.value}
+            type="button"
+            variant={selected ? 'secondary' : 'outline'}
+            className="min-h-11"
+            aria-pressed={selected}
+            aria-label={`${preset.label} (${preset.width}×${preset.height})`}
+            onClick={() => onPick(preset)}
+          >
+            {preset.label}
+          </Button>
+        );
+      })}
+    </fieldset>
+  );
+}
+
+function OpenList({
+  presets,
+  recipes,
+  onBlank
+}: {
+  presets: LabPresetOption[];
+  recipes: StoredRecipeOption[];
+  onBlank: () => void;
+}) {
   return (
     <div className="flex min-w-0 flex-col gap-4">
+      <p className="text-muted-foreground text-sm">
+        Choose a starting recipe or start blank. Nothing is saved until you say so.
+      </p>
+      <section className="flex min-w-0 flex-col gap-1">
+        <h2 className="font-medium text-sm">Start blank</h2>
+        <Button type="button" variant="outline" className="min-h-11 justify-start" onClick={onBlank}>
+          Blank {DEFAULT_ASPECT_PRESET.label} — {DEFAULT_ASPECT_PRESET.width}×{DEFAULT_ASPECT_PRESET.height}
+        </Button>
+      </section>
       <section className="flex min-w-0 flex-col gap-1">
         <h2 className="font-medium text-sm">Presets</h2>
         {presets.map((preset) => (
@@ -849,6 +1171,18 @@ export function LabControls({
           <>
             <section className="flex min-w-0 flex-col gap-3" aria-label="Canvas">
               <h2 className="font-medium text-sm">Canvas</h2>
+              <AspectPresets
+                width={recipe.canvas.width}
+                height={recipe.canvas.height}
+                onPick={(aspect) =>
+                  onRecipe(
+                    editRecipe(recipe, (draft) => {
+                      draft.canvas.width = aspect.width;
+                      draft.canvas.height = aspect.height;
+                    })
+                  )
+                }
+              />
               <Field label="Name" path="name" issues={issues}>
                 {(id, invalid) => (
                   <Input
@@ -924,6 +1258,7 @@ export function LabControls({
                 layer={layer}
                 index={index}
                 count={recipe.layers.length}
+                engineVersion={engineVersion}
                 issues={issues}
                 onChange={(next) =>
                   onRecipe(
@@ -958,12 +1293,8 @@ export function LabControls({
               Add layer
             </Button>
           </>
-        ) : (
-          <p className="text-muted-foreground text-sm">
-            Choose a starting recipe. Nothing is saved until you say so.
-          </p>
-        )}
-        <OpenList presets={presets} recipes={recipes} />
+        ) : null}
+        <OpenList presets={presets} recipes={recipes} onBlank={() => onRecipe(blankRecipe())} />
       </div>
     </div>
   );

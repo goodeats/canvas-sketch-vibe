@@ -10,7 +10,9 @@ import {
   newSeed,
   parseRecipe,
   RecipeError,
+  renderPrintSvg,
   renderSvg,
+  resolveRecipeBase,
   UnresolvedEnginePinError
 } from '@canvas-sketch-vibe/triangle-core';
 import { renderPng } from '@canvas-sketch-vibe/triangle-core/png';
@@ -32,8 +34,14 @@ import {
   rollDownloadName,
   type StoredRecipeOption
 } from '../../shared/rolls/feed.js';
-import { type LabOpen, type LabSource, parseCreateRollBody } from '../../shared/rolls/lab.js';
-import { parseRerollBody } from '../../shared/rolls/thread.js';
+import {
+  type LabOpen,
+  type LabSource,
+  type LabThreadFrame,
+  parseCreateRollBody
+} from '../../shared/rolls/lab.js';
+import { printExportSuffix, resolvePrintExport } from '../../shared/rolls/print.js';
+import { parseRerollBody, type RollThreadNode } from '../../shared/rolls/thread.js';
 
 const json = (body: unknown, status = 200, allow?: string): RollHttpResult => ({
   kind: 'json',
@@ -98,7 +106,7 @@ function pageOf(
   }
   const page = store.listRollFeed({
     recipe: filters.recipe || undefined,
-    starred: filters.view === 'starred' ? true : undefined,
+    starred: filters.starred ? true : undefined,
     engine: filters.engine || undefined,
     q: filters.q || undefined,
     cursor: filters.cursor || undefined,
@@ -167,7 +175,7 @@ export function createRollFeed(store: RecipeStore): RollFeedApi {
         return json({
           rolls: page.rolls,
           nextCursor: page.nextCursor,
-          view: page.filters.view,
+          starred: page.filters.starred,
           recipe: page.filters.recipe,
           engine: page.filters.engine,
           q: page.filters.q
@@ -219,6 +227,7 @@ export function createRollFeed(store: RecipeStore): RollFeedApi {
           itemCount: scene.items.length,
           png,
           pngWidth: recipe.canvas.width,
+          scene,
           parentRollId: parent.id
         });
         return json({ roll: feedItem(store, child.id) }, 201);
@@ -246,41 +255,62 @@ export function createRollFeed(store: RecipeStore): RollFeedApi {
       }
     },
 
-    png(rollId, widthParam) {
+    png(rollId, widthParam, printQuery) {
       try {
-        const width = parseExportWidth(widthParam);
+        const print = resolvePrintExport(printQuery ?? null);
+        if (print && widthParam) {
+          throw new RollFeedInputError('width and size are mutually exclusive; pass one of them.');
+        }
+        const width = print ? undefined : parseExportWidth(widthParam);
         const { roll, png } = store.getRollPng(rollId);
-        const body =
-          width === undefined || width === roll.pngWidth
+        const body = print
+          ? renderPng(renderPrintSvg(sceneFor(store, roll, print.widthPx), print, { unit: 'pixel' }))
+          : width === undefined || width === roll.pngWidth
             ? png
             : renderPng(renderSvg(sceneFor(store, roll, width)), { width });
         return {
           kind: 'file' as const,
           body: new Uint8Array(body),
           contentType: 'image/png',
-          filename: rollDownloadName(roll.recipe, roll.seed, 'png')
+          filename: rollDownloadName(
+            roll.recipe,
+            roll.seed,
+            'png',
+            print ? printExportSuffix(print) : undefined
+          )
         };
       } catch (error) {
         return failure(error, 'Could not export that PNG.');
       }
     },
 
-    svg(rollId, widthParam) {
+    svg(rollId, widthParam, printQuery) {
       try {
-        const width = parseExportWidth(widthParam);
+        const print = resolvePrintExport(printQuery ?? null);
+        if (print && widthParam) {
+          throw new RollFeedInputError('width and size are mutually exclusive; pass one of them.');
+        }
+        const width = print ? undefined : parseExportWidth(widthParam);
         const { roll } = store.getRollPng(rollId);
         const item = feedItem(store, rollId);
-        const svg = sizedSvg(
-          renderSvg(sceneFor(store, roll, width ?? item.canvasWidth)),
-          width,
-          item.canvasWidth,
-          item.canvasHeight
-        );
+        const svg = print
+          ? renderPrintSvg(sceneFor(store, roll, print.widthPx), print)
+          : sizedSvg(
+              renderSvg(sceneFor(store, roll, width ?? item.canvasWidth)),
+              width,
+              item.canvasWidth,
+              item.canvasHeight
+            );
         return {
           kind: 'file' as const,
           body: svg,
           contentType: 'image/svg+xml; charset=utf-8',
-          filename: rollDownloadName(roll.recipe, roll.seed, 'svg')
+          filename: rollDownloadName(
+            roll.recipe,
+            roll.seed,
+            'svg',
+            print ? printExportSuffix(print) : undefined
+          )
         };
       } catch (error) {
         return failure(error, 'Could not export that SVG.');
@@ -294,11 +324,12 @@ export function createRollFeed(store: RecipeStore): RollFeedApi {
     createJson(body) {
       try {
         const input = parseCreateRollBody(body);
-        const recipe = parseRecipe(input.recipe);
+        const recipeJson = resolveRecipeBase(input.recipe, (rollId) => store.getRollScene(rollId));
+        const recipe = parseRecipe(recipeJson);
         assertReleasedEngine(input.engineVersion);
         if (engineAppliesItemBudget(input.engineVersion)) assertItemBudget(recipe);
         const scene = generate(recipe, input.seed, input.engineVersion);
-        const saved = store.saveRecipe(input.recipe, {
+        const saved = store.saveRecipe(recipeJson, {
           name: input.name ?? recipe.name,
           engineVersion: input.engineVersion
         });
@@ -310,6 +341,7 @@ export function createRollFeed(store: RecipeStore): RollFeedApi {
           itemCount: scene.items.length,
           png,
           pngWidth: recipe.canvas.width,
+          scene,
           parentRollId: input.parentRollId
         });
         return json({ roll: feedItem(store, roll.id) }, 201);
@@ -347,7 +379,7 @@ function openLabDocument(store: RecipeStore, url: URL): LabOpen {
         parentRollId: roll.id,
         name: roll.recipe
       };
-      return { presets, recipes, source, error: null };
+      return { presets, recipes, source, threadFrames: lineageFrames(store, rollId), error: null };
     }
     if (recipeRef) {
       const stored = store.getRevision(recipeRef);
@@ -378,6 +410,22 @@ function openLabDocument(store: RecipeStore, url: URL): LabOpen {
   } catch (error) {
     return { presets, recipes, source: null, error: messageOf(error, 'Could not open Lab.') };
   }
+}
+
+/** Ancestors from the root, then the focused roll and its replies (other branches stay collapsed). */
+function lineageFrames(store: RecipeStore, rollId: string): LabThreadFrame[] {
+  const thread = store.getRollThread(rollId);
+  const replyTree = (node: RollThreadNode): RollThreadNode[] => [node, ...node.children.flatMap(replyTree)];
+  const nodes = [...thread.ancestors, ...replyTree({ ...thread.roll, children: thread.children })];
+  return nodes.map((node) => {
+    const item = store.getRollFeed(node.id);
+    return {
+      id: node.id,
+      seed: node.seed,
+      canvasWidth: item.canvasWidth,
+      canvasHeight: item.canvasHeight
+    };
+  });
 }
 
 function sceneFor(

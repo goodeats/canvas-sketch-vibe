@@ -54,6 +54,9 @@ function sceneLayers(recipe: Recipe): SceneLayer[] | undefined {
 }
 
 export function generateV1_3_0(recipe: Recipe, seed: string): Scene {
+  if (recipe.base !== undefined) {
+    throw new Error(`engine ${ENGINE_V1_3_0} does not support base`);
+  }
   const layers = sceneLayers(recipe);
   return {
     sceneVersion: SCENE_V1_3_0,
@@ -92,6 +95,9 @@ function generateLayer(canvas: Canvas, layer: RecipeLayer, layerIndex: number, s
   const designs = layer.designs;
   if (designs.placement !== undefined) {
     throw new Error(`engine ${ENGINE_V1_3_0} does not support placement`);
+  }
+  if (designs.tone !== undefined) {
+    throw new Error(`engine ${ENGINE_V1_3_0} does not support tone`);
   }
   const frame = resolveLayerLayoutFrame(canvas, layer);
   const streams = {

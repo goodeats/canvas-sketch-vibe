@@ -108,6 +108,7 @@ When making non-trivial changes, ask: **what else should move with this?**
 | Inspector / design controls from pppaaattt | `.cursor/skills/port-pppaaattt-design-controls/SKILL.md` |
 | Architecture shift | [architecture.md](architecture.md), README stack section |
 | Hosted Sentry / exception capture | [`docs/ops-sentry.md`](../../../docs/ops-sentry.md) |
+| Hosted monitoring / incident-fix PRs | [`docs/plans/self-healing.md`](../../../docs/plans/self-healing.md) |
 | Repeated agent mistakes | Relevant `.cursor/skills/*/SKILL.md` |
 
 Propose doc/skill updates in the same PR or session — do not leave silent drift.

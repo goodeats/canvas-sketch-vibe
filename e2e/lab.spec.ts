@@ -21,7 +21,7 @@ function idsOf(rolls: ListedRoll[]): string[] {
 }
 
 function shown(page: Page) {
-  return page.locator('#app-details-docked:visible, #app-details-drawer:visible, #app-details-sheet:visible');
+  return page.locator('#app-details-docked:visible, #app-details-panel:visible, #app-details-sheet:visible');
 }
 
 function seedField(page: Page) {
@@ -99,6 +99,95 @@ test('a preset opens from the picker without reading the filesystem in the brows
   await expect(page).toHaveURL(/preset=grid-minimal/);
   await expect(page.locator('[data-lab-preview] img')).toBeVisible();
   await expect(shown(page).getByLabel('Name', { exact: true })).toHaveValue('grid-minimal');
+});
+
+test('lab opens blank at 1080×1920 and aspect chips write width and height only', async ({
+  page,
+  request
+}) => {
+  const before = await listRolls(request);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/lab');
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+
+  const width = shown(page).getByLabel('Canvas width', { exact: true });
+  const height = shown(page).getByLabel('Canvas height', { exact: true });
+  await expect(width).toHaveValue('1080');
+  await expect(height).toHaveValue('1920');
+
+  await shown(page).getByRole('button', { name: '1:1 (1080×1080)' }).click();
+  await expect(width).toHaveValue('1080');
+  await expect(height).toHaveValue('1080');
+
+  await shown(page).getByRole('button', { name: /Blank 9:16/ }).click();
+  await expect(width).toHaveValue('1080');
+  await expect(height).toHaveValue('1920');
+
+  expect(idsOf(await listRolls(request))).toEqual(idsOf(before));
+});
+
+test('lab preview fits, pans, zooms, and keeps the recipe pixel size', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/lab');
+
+  const image = page.locator('[data-lab-preview] img');
+  const artboard = page.locator('[data-lab-preview]');
+  const stage = page.locator('[data-pan-zoom-canvas]');
+  const scale = page.locator('[data-zoom-scale]');
+  await expect(image).toBeVisible();
+
+  async function frameFitsStage() {
+    const [art, frame] = await Promise.all([artboard.boundingBox(), stage.boundingBox()]);
+    if (!art || !frame) return false;
+    return (
+      art.x >= frame.x - 1 &&
+      art.y >= frame.y - 1 &&
+      art.x + art.width <= frame.x + frame.width + 1 &&
+      art.y + art.height <= frame.y + frame.height + 1
+    );
+  }
+
+  // The default 9:16 frame opens fitted, with margin below 100%.
+  await expect.poll(frameFitsStage).toBe(true);
+  const fitScale = Number.parseInt((await scale.textContent()) ?? '', 10);
+  expect(fitScale).toBeGreaterThan(0);
+  expect(fitScale).toBeLessThan(100);
+
+  // Reset is a true 100%, and the artboard stays at recipe pixels.
+  await page.getByRole('button', { name: 'Reset to 100%' }).click();
+  await expect(scale).toHaveText('100%');
+  const pixelSize = await artboard.evaluate((element) => ({
+    width: element.style.width,
+    height: element.style.height
+  }));
+  expect(pixelSize).toEqual({ width: '1080px', height: '1920px' });
+  await expect
+    .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
+    .toBe(1080);
+  await expect
+    .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalHeight))
+    .toBe(1920);
+
+  // Fit brings the whole frame back, and drag moves it.
+  await page.getByRole('button', { name: 'Fit to view' }).click();
+  await expect.poll(frameFitsStage).toBe(true);
+  const beforeDrag = await artboard.boundingBox();
+  const frame = await stage.boundingBox();
+  if (!beforeDrag || !frame) throw new Error('preview stage was not laid out');
+  await page.mouse.move(frame.x + frame.width / 2, frame.y + frame.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(frame.x + frame.width / 2 - 40, frame.y + frame.height / 2 - 30, { steps: 5 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => (await artboard.boundingBox())?.x)
+    .not.toBe(beforeDrag.x);
+
+  // An aspect chip re-fits the new frame; the default chip fits it again.
+  await page.getByRole('button', { name: '1:1 (1080×1080)' }).click();
+  await expect.poll(frameFitsStage).toBe(true);
+  await page.getByRole('button', { name: /Blank 9:16/ }).click();
+  await expect.poll(frameFitsStage).toBe(true);
 });
 
 test('dice changes the seed and does not save', async ({ page, request }) => {
@@ -196,4 +285,70 @@ test('lab has no horizontal overflow and reachable actions at phone and desktop'
       .evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
     expect(canvasWidth).toBeGreaterThanOrEqual(16);
   }
+});
+
+test('a roll thread plays as a looping flipbook of its stored stills', async ({ page, request }) => {
+  const before = await listRolls(request);
+  // thread-0..thread-5 are one seeded chain, so six stills run root to newest.
+  const roll = before.find((item) => item.seed === 'thread-5');
+  if (!roll) throw new Error('seeded thread roll was not listed');
+  const frameCount = 6;
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/rolls/${roll.id}`);
+  await page.getByRole('link', { name: 'Play thread' }).click();
+  await expect(page).toHaveURL(new RegExp(`rollId=${roll.id}.*flipbook=1`));
+
+  const player = page.locator('[data-thread-flipbook]');
+  await expect(player).toBeVisible();
+  const frame = player.locator('[data-thread-frame]');
+  await expect(frame).toBeVisible();
+  await expect(player.locator('[data-frame-counter]')).toContainText(`/ ${frameCount}`);
+
+  await player.getByRole('button', { name: 'Pause' }).click();
+  await expect(player.getByRole('button', { name: 'Play' })).toBeVisible();
+  const index = Number(await frame.getAttribute('data-frame-index'));
+  await player.getByRole('button', { name: 'Next frame' }).click();
+  await expect(frame).toHaveAttribute('data-frame-index', String((index + 1) % frameCount));
+  await player.getByRole('button', { name: 'Previous frame' }).click();
+  await expect(frame).toHaveAttribute('data-frame-index', String(index));
+
+  await player.getByLabel('Frames per second').selectOption('12');
+  await expect(player.getByLabel('Frames per second')).toHaveValue('12');
+  await expect(player.getByLabel('Loop')).toBeChecked();
+
+  // The player uses the stored PNG at its canvas size, not a re-rendered preview.
+  await expect(frame).toHaveAttribute('width', '120');
+  await expect(frame).toHaveAttribute('height', '80');
+  expect(idsOf(await listRolls(request))).toEqual(idsOf(before));
+  expect((await listRolls(request)).find((item) => item.id === roll.id)?.seed).toBe('thread-5');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(player).toBeVisible();
+  await assertNoOverflow(page);
+  for (const name of ['Previous frame', 'Play', 'Next frame']) {
+    const target = await player.getByRole('button', { name }).boundingBox();
+    expect(target?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(target?.width ?? 0).toBeGreaterThanOrEqual(44);
+  }
+
+  await player.getByRole('button', { name: 'Back to preview' }).click();
+  await expect(player).not.toBeVisible();
+  await expect(page).not.toHaveURL(/flipbook=1/);
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+});
+
+test('a one-roll thread shows a still and disables playback', async ({ page, request }) => {
+  const roll = (await listRolls(request)).find((item) => item.seed === 'epsilon-seed');
+  if (!roll) throw new Error('seeded roll was not listed');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/lab?rollId=${roll.id}&flipbook=1`);
+
+  const player = page.locator('[data-thread-flipbook]');
+  await expect(player).toBeVisible();
+  await expect(player.locator('[data-thread-frame]')).toBeVisible();
+  await expect(player.getByRole('button', { name: 'Play' })).toBeDisabled();
+  await expect(player.getByRole('button', { name: 'Next frame' })).toBeDisabled();
+  await expect(player.getByText(/Re-roll it to add a second frame/)).toBeVisible();
+  await expect(player.locator('[data-frame-counter]')).toContainText('1 / 1');
 });

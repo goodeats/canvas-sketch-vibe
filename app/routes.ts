@@ -3,21 +3,56 @@ import { index, layout, prefix, type RouteConfig, route } from '@react-router/de
 const pages = '../src/routes';
 
 export default [
+  // Signed-out, unlisted share links. The auth gate lets GET/HEAD through for this prefix only.
+  route('s/:slug/image.png', `${pages}/s.$slug.image.png.ts`),
+  route('s/:slug', `${pages}/s.$slug.tsx`),
   // PAT-109 fills this with /login, /auth/github, /logout. Express owns those paths until then.
   layout(`${pages}/_auth.tsx`, { id: 'auth' }, []),
   layout(`${pages}/_app.tsx`, { id: 'app' }, [
     index(`${pages}/_index.tsx`),
     route('lab', `${pages}/lab.tsx`),
+    route('docs', `${pages}/docs.tsx`),
+    route('docs/getting-started', `${pages}/docs.getting-started.tsx`),
+    route('docs/glossary', `${pages}/docs.glossary.tsx`),
+    route('docs/lab', `${pages}/docs.lab.tsx`),
+    route('docs/lab/engines', `${pages}/docs.lab.engines.tsx`),
+    route('docs/lab/images', `${pages}/docs.lab.images.tsx`),
+    route('docs/lab/tone', `${pages}/docs.lab.tone.tsx`),
+    route('docs/lab/placement', `${pages}/docs.lab.placement.tsx`),
+    route('docs/lab/fields', `${pages}/docs.lab.fields.tsx`),
+    route('docs/rolls', `${pages}/docs.rolls.tsx`),
+    route('docs/recipes', `${pages}/docs.recipes.tsx`),
+    route('docs/presets', `${pages}/docs.presets.tsx`),
+    route('docs/mcp', `${pages}/docs.mcp.tsx`),
+    route('docs/sketch-editor', `${pages}/docs.sketch-editor.tsx`),
+    route('docs/tech-stack', `${pages}/docs.tech-stack.tsx`),
+    route('guides', `${pages}/guides.tsx`),
+    route('guides/first-image', `${pages}/guides.first-image.tsx`),
+    route('guides/connect-mcp', `${pages}/guides.connect-mcp.tsx`),
+    route('guides/export-and-print', `${pages}/guides.export-and-print.tsx`),
+    route('dashboard', `${pages}/dashboard.tsx`),
+    route('shares', `${pages}/shares.tsx`),
     ...prefix('rolls', [
       layout(`${pages}/rolls.tsx`, [
         index(`${pages}/rolls._index.tsx`),
+        // Static path before :rollId so "starred" is never read as a roll id.
+        route('starred', `${pages}/rolls.starred.tsx`),
         route(':rollId', `${pages}/rolls.$rollId.tsx`)
       ])
+    ]),
+    ...prefix('artworks', [
+      index(`${pages}/artworks._index.tsx`),
+      route(':artworkId', `${pages}/artworks.$artworkId.tsx`)
+    ]),
+    ...prefix('collections', [
+      index(`${pages}/collections._index.tsx`),
+      route(':collectionId', `${pages}/collections.$collectionId.tsx`)
     ]),
     ...prefix('api', [
       route('recipes', `${pages}/api.recipes.ts`),
       route('rolls', `${pages}/api.rolls.ts`),
       route('rolls/:rollId/star', `${pages}/api.rolls.$rollId.star.ts`),
+      route('rolls/:rollId/share', `${pages}/api.rolls.$rollId.share.ts`),
       route('rolls/:rollId/thread', `${pages}/api.rolls.$rollId.thread.ts`),
       route('rolls/:rollId/reroll', `${pages}/api.rolls.$rollId.reroll.ts`),
       route('rolls/:rollId.png', `${pages}/api.rolls.$rollId.png.ts`),

@@ -1,0 +1,38 @@
+{
+  "engineVersion": "2.6.0",
+  "width": 480,
+  "images": [
+    {
+      "recipe": "recipes/01-start.json",
+      "seed": "step-1"
+    },
+    {
+      "recipe": "recipes/02-palette.json",
+      "seed": "step-2"
+    },
+    {
+      "recipe": "recipes/03-scale.json",
+      "seed": "step-3"
+    },
+    {
+      "recipe": "recipes/04-rotation.json",
+      "seed": "step-4"
+    },
+    {
+      "recipe": "recipes/04-rotation.json",
+      "seed": "pick-a"
+    },
+    {
+      "recipe": "recipes/04-rotation.json",
+      "seed": "pick-b"
+    },
+    {
+      "recipe": "recipes/04-rotation.json",
+      "seed": "pick-c"
+    },
+    {
+      "recipe": "recipes/04-rotation.json",
+      "seed": "pick-d"
+    }
+  ]
+}

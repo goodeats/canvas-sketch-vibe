@@ -1,10 +1,20 @@
 import { assertReleasedEngine, runReleasedEngine } from './engines.js';
-import { assertItemBudget, engineAppliesItemBudget, type Recipe } from './recipe/parse-recipe.js';
+import {
+  assertFieldsForEngine,
+  assertItemBudget,
+  assertLayoutForEngine,
+  assertPngLimitsForEngine,
+  engineAppliesItemBudget,
+  type Recipe
+} from './recipe/parse-recipe.js';
 import type { Scene } from './scene.js';
 import { ENGINE_VERSION } from './version.js';
 
 function assertEngineRecipe(recipe: Recipe, engineVersion: string): void {
   if (engineAppliesItemBudget(engineVersion)) assertItemBudget(recipe);
+  assertPngLimitsForEngine(recipe, engineVersion);
+  assertFieldsForEngine(recipe, engineVersion);
+  assertLayoutForEngine(recipe, engineVersion);
 }
 
 /**

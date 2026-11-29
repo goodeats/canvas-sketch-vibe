@@ -7,7 +7,9 @@ import { readOriginConfig } from './auth/origins.js';
 import { mountMcp } from './mcp-route.js';
 import { authGate } from './middleware/auth-gate.js';
 import { originGuard } from './middleware/origin-guard.js';
+import { mountRegistry } from './registry-route.js';
 import { generationRoutes } from './routes/generation-routes.js';
+import { mountSentryHookRoutes } from './routes/sentry-hook-routes.js';
 import { sketchRoutes } from './routes/sketch-routes.js';
 import { mountSentryPublicRoutes } from './sentry.js';
 
@@ -21,7 +23,7 @@ export type App = express.Express & {
 function isReactRouterApi(pathname: string): boolean {
   if (pathname === '/api/recipes' || pathname === '/api/rolls') return true;
   if (/^\/api\/rolls\/[^/]+(\.(png|svg))?$/.test(pathname)) return true;
-  return /^\/api\/rolls\/[^/]+\/(star|thread|reroll)$/.test(pathname);
+  return /^\/api\/rolls\/[^/]+\/(star|thread|reroll|share)$/.test(pathname);
 }
 
 function fullPath(request: { baseUrl: string; path: string }): string {
@@ -56,10 +58,16 @@ export function createApp(options: CreateAppOptions = {}): App {
   // Public Sentry config (DSN is a public key) and optional staging probe. Before the GitHub gate.
   mountSentryPublicRoutes(app);
 
+  // Signed Sentry webhook. Before express.json() (raw body) and before the auth/origin gates.
+  mountSentryHookRoutes(app, { fetchImpl: options.fetch ?? fetch });
+
   // Remote MCP is Bearer-auth'd, not the browser session. Mount before the gate so /mcp never redirects.
   const mcp = mountMcp(app);
 
-  // After /healthz, Sentry public GETs, and /mcp so those contracts stay unchanged. Covers route actions, /api, and auth POSTs.
+  // Private shadcn registry (@traingles). Bearer-only; before the GitHub gate so the CLI gets 401 JSON, not a login redirect.
+  mountRegistry(app, projectRoot);
+
+  // After /healthz, Sentry public GETs, /mcp, and /r so those contracts stay unchanged. Covers route actions, /api, and auth POSTs.
   app.use(originGuard(readOriginConfig(process.env, isProduction)));
 
   for (const middleware of options.beforeAuth ?? []) {

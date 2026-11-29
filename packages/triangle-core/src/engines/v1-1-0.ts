@@ -24,6 +24,9 @@ const compassDegrees: Record<Exclude<Rotation, number>, number> = {
 const miterOverhangPerLineWidth = 0.5 / Math.cos(Math.PI / 6);
 
 export function generateV1_1_0(recipe: Recipe, seed: string): Scene {
+  if (recipe.base !== undefined) {
+    throw new Error(`engine ${ENGINE_V1_1_0} does not support base`);
+  }
   return {
     sceneVersion: SCENE_V1_1_0,
     engineVersion: ENGINE_V1_1_0,
@@ -38,6 +41,9 @@ function generateLayer(canvas: Canvas, layer: RecipeLayer, layerIndex: number, s
   const designs = layer.designs;
   if (designs.placement !== undefined) {
     throw new Error(`engine ${ENGINE_V1_1_0} does not support placement`);
+  }
+  if (designs.tone !== undefined) {
+    throw new Error(`engine ${ENGINE_V1_1_0} does not support tone`);
   }
   const streams = {
     position: createStream(seed, layerIndex, 'position'),

@@ -1,5 +1,5 @@
-import { Link, useLocation } from 'react-router';
-import { GeneralErrorBoundary } from '@/components/error-boundary';
+import { useLocation } from 'react-router';
+import { GalleryErrorPage, GeneralErrorBoundary } from '@/components/error-boundary';
 
 /** Epic-style splat: unknown URLs throw 404 so this route's ErrorBoundary renders inside the root Outlet. */
 export function splatLoader() {
@@ -8,15 +8,18 @@ export function splatLoader() {
 
 function NotFoundMessage({ pathname }: { pathname: string }) {
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">We can&apos;t find this page:</h1>
-        <pre className="text-muted-foreground whitespace-pre-wrap break-all text-base">{pathname}</pre>
-      </div>
-      <Link to="/" className="underline">
-        Back to home
-      </Link>
-    </div>
+    <GalleryErrorPage
+      status={404}
+      title="We can't find this page"
+      body={
+        <div className="flex flex-col gap-2">
+          <p>The link may be broken, or the page may have moved.</p>
+          <pre className="bg-muted/60 text-foreground overflow-x-auto rounded-md px-3 py-2 font-mono text-xs whitespace-pre-wrap break-all">
+            {pathname}
+          </pre>
+        </div>
+      }
+    />
   );
 }
 
@@ -36,11 +39,7 @@ export function SplatErrorBoundary() {
 export function SplatRoute() {
   const location = useLocation();
 
-  return (
-    <div className="container flex items-center justify-center p-20 text-center break-all">
-      <NotFoundMessage pathname={location.pathname} />
-    </div>
-  );
+  return <NotFoundMessage pathname={location.pathname} />;
 }
 
 export { SplatErrorBoundary as ErrorBoundary, splatLoader as loader };

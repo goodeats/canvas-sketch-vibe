@@ -1,10 +1,36 @@
-import { type RollFeedItem, type RollFeedPage, rollDownloadName, rollFeedHref } from '@shared/rolls/feed';
-import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigation, useRevalidator } from 'react-router';
+import {
+  ROLLS_PATH,
+  type RollFeedItem,
+  type RollFeedPage,
+  rollDownloadName,
+  rollFeedHref,
+  STARRED_ROLLS_PATH
+} from '@shared/rolls/feed';
+import { SearchIcon } from 'lucide-react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useNavigation, useRevalidator } from 'react-router';
 import { Button } from '@/components/ui/button';
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerTrigger
+} from '@/components/ui/drawer';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger
+} from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { JustifiedGrid, JustifiedItem } from './justified-grid';
 import { RollArt } from './roll-art';
 
@@ -54,10 +80,10 @@ function emptyCopy(
     return {
       title: 'No rolls match these filters',
       body: 'Try a different recipe, engine, or search.',
-      action: { href: rollFeedHref({ view: page.filters.view }), label: 'Clear filters' }
+      action: { href: rollFeedHref({ starred: page.filters.starred }), label: 'Clear filters' }
     };
   }
-  if (page.filters.view === 'starred') {
+  if (page.filters.starred) {
     return {
       title: 'No starred rolls',
       body: 'Stars you set on Recent show up here.',
@@ -76,17 +102,31 @@ function withCurrent(values: string[], current: string): string[] {
   return [current, ...values];
 }
 
-export function RollFeed({ page, thumbnailSrc }: { page: RollFeedPage; thumbnailSrc?: string }) {
+export function RollFeed({
+  page,
+  thumbnailSrc,
+  phone
+}: {
+  page: RollFeedPage;
+  thumbnailSrc?: string;
+  /** Stories pin the phone chrome; production follows the viewport. */
+  phone?: boolean;
+}) {
   const navigation = useNavigation();
   const revalidator = useRevalidator();
+  const navigate = useNavigate();
+  const isMobile = useIsMobile();
+  const phoneSheet = phone ?? isMobile;
   const loading = navigation.state === 'loading' || revalidator.state === 'loading';
   const [stars, setStars] = useState<Record<string, boolean>>({});
   const [pending, setPending] = useState<Record<string, boolean>>({});
   const [exportErrors, setExportErrors] = useState<Record<string, string>>({});
   const [status, setStatus] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [searchValue, setSearchValue] = useState(page.filters.q);
+  const [recipeValue, setRecipeValue] = useState(page.filters.recipe);
+  const [engineValue, setEngineValue] = useState(page.filters.engine);
   const formRef = useRef<HTMLFormElement>(null);
-  const recipeRef = useRef<HTMLInputElement>(null);
-  const engineRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const filters = page.filters;
   const here = rollFeedHref(filters);
@@ -96,6 +136,12 @@ export function RollFeed({ page, thumbnailSrc }: { page: RollFeedPage; thumbnail
     filters.recipe
   );
   const engines = withCurrent(page.engines, filters.engine);
+
+  useEffect(() => {
+    setSearchValue(filters.q);
+    setRecipeValue(filters.recipe);
+    setEngineValue(filters.engine);
+  }, [filters.q, filters.recipe, filters.engine]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -111,16 +157,23 @@ export function RollFeed({ page, thumbnailSrc }: { page: RollFeedPage; thumbnail
         return;
       }
       event.preventDefault();
-      searchRef.current?.focus();
+      setFiltersOpen(true);
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  function submitFilter(name: 'recipe' | 'engine', value: string) {
-    const input = name === 'recipe' ? recipeRef.current : engineRef.current;
-    if (input) input.value = value === 'all' ? '' : value;
-    formRef.current?.requestSubmit();
+  function applyFilters(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
+    setFiltersOpen(false);
+    navigate(
+      rollFeedHref({
+        starred: filters.starred,
+        q: searchValue.trim(),
+        recipe: recipeValue,
+        engine: engineValue
+      })
+    );
   }
 
   async function onStar(roll: RollFeedItem, starred: boolean) {
@@ -184,12 +237,111 @@ export function RollFeed({ page, thumbnailSrc }: { page: RollFeedPage; thumbnail
       : null
   ].filter((chip): chip is { key: string; label: string; href: string } => chip !== null);
 
+  const searchTrigger = (
+    <Button
+      type="button"
+      variant="ghost"
+      aria-label={
+        chips.length > 0 ? `Search and filter rolls, ${chips.length} active` : 'Search and filter rolls'
+      }
+      className="text-muted-foreground hover:text-foreground min-h-11 px-2 sm:min-h-9"
+    >
+      <SearchIcon />
+      <span className="hidden sm:inline">Search</span>
+      {chips.length > 0 ? <span aria-hidden="true" className="bg-primary size-1.5 rounded-full" /> : null}
+    </Button>
+  );
+
+  const filterFields = (
+    <div className="grid gap-3">
+      <div className="grid gap-1.5">
+        <Label htmlFor="roll-search">Search</Label>
+        <Input
+          ref={searchRef}
+          id="roll-search"
+          value={searchValue}
+          onChange={(event) => setSearchValue(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            applyFilters();
+          }}
+          placeholder="Name, seed, or id"
+          className="h-11 text-base"
+        />
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="roll-recipe-filter">Recipe</Label>
+        <Select
+          value={recipeValue || 'all'}
+          onValueChange={(value) => setRecipeValue(value === 'all' ? '' : value)}
+        >
+          <SelectTrigger
+            type="button"
+            id="roll-recipe-filter"
+            aria-label="Recipe"
+            className="h-11! w-full text-base"
+          >
+            <SelectValue placeholder="All recipes" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All recipes</SelectItem>
+            {recipes.map((recipe) => (
+              <SelectItem key={recipe} value={recipe}>
+                {recipe}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="roll-engine-filter">Engine</Label>
+        <Select
+          value={engineValue || 'all'}
+          onValueChange={(value) => setEngineValue(value === 'all' ? '' : value)}
+        >
+          <SelectTrigger
+            type="button"
+            id="roll-engine-filter"
+            aria-label="Engine"
+            className="h-11! w-full text-base"
+          >
+            <SelectValue placeholder="All engines" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All engines</SelectItem>
+            {engines.map((engine) => (
+              <SelectItem key={engine} value={engine}>
+                {engine}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="flex items-center justify-between gap-2 pt-0.5">
+        <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
+          <Link to={rollFeedHref({ starred: filters.starred })} onClick={() => setFiltersOpen(false)}>
+            Clear
+          </Link>
+        </Button>
+        <Button type="button" onClick={() => formRef.current?.requestSubmit()} className="min-h-10">
+          Apply
+        </Button>
+      </div>
+    </div>
+  );
+
   return (
     <div className="flex flex-col gap-4">
-      <form ref={formRef} method="get" action="/rolls" className="sticky top-[var(--app-topbar,0px)] z-20">
+      <form
+        ref={formRef}
+        method="get"
+        action={filters.starred ? STARRED_ROLLS_PATH : ROLLS_PATH}
+        onSubmit={applyFilters}
+        className="sticky top-[var(--app-topbar,0px)] z-20"
+      >
         <noscript>
           <div className="flex flex-wrap items-end gap-2 px-4 py-2">
-            {filters.view === 'starred' ? <input type="hidden" name="view" value="starred" /> : null}
             <label className="flex flex-col gap-1 text-sm">
               Recipe
               <select
@@ -225,76 +377,72 @@ export function RollFeed({ page, thumbnailSrc }: { page: RollFeedPage; thumbnail
             </Button>
           </div>
         </noscript>
-        {filters.view === 'starred' ? <input type="hidden" name="view" value="starred" /> : null}
-        <input ref={recipeRef} type="hidden" name="recipe" defaultValue={filters.recipe} />
-        <input ref={engineRef} type="hidden" name="engine" defaultValue={filters.engine} />
-        <div className="flex min-h-14 flex-col gap-2 bg-background/80 px-3 py-2 backdrop-blur sm:flex-row sm:flex-wrap sm:items-center sm:px-4">
-          <h1 className="text-xl font-medium tracking-tight">
-            {filters.view === 'starred' ? 'Starred' : 'Recent'}
+        <input type="hidden" name="recipe" defaultValue={filters.recipe} />
+        <input type="hidden" name="engine" defaultValue={filters.engine} />
+        <div className="border-border/60 bg-background/80 flex min-h-12 items-center gap-2 border-b px-3 py-1 backdrop-blur sm:px-4">
+          <h1 className="min-w-0 truncate text-lg font-medium tracking-tight">
+            {filters.starred ? 'Starred' : 'Recent'}
           </h1>
-          <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
-            <Input
-              ref={searchRef}
-              id="roll-search"
-              name="q"
-              defaultValue={filters.q}
-              placeholder="Name, seed, or id"
-              aria-label="Search"
-              className="h-11 w-full min-w-0 text-base sm:max-w-64"
-            />
-            <Select value={filters.recipe || 'all'} onValueChange={(value) => submitFilter('recipe', value)}>
-              <SelectTrigger
-                type="button"
-                aria-label="Recipe"
-                className="h-11! w-full min-w-0 text-base sm:w-auto sm:min-w-36"
-              >
-                <SelectValue placeholder="All recipes" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All recipes</SelectItem>
-                {recipes.map((recipe) => (
-                  <SelectItem key={recipe} value={recipe}>
-                    {recipe}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={filters.engine || 'all'} onValueChange={(value) => submitFilter('engine', value)}>
-              <SelectTrigger
-                type="button"
-                aria-label="Engine"
-                className="h-11! w-full min-w-0 text-base sm:w-auto sm:min-w-28"
-              >
-                <SelectValue placeholder="All engines" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All engines</SelectItem>
-                {engines.map((engine) => (
-                  <SelectItem key={engine} value={engine}>
-                    {engine}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="ml-auto flex shrink-0 items-center gap-1">
+            {phoneSheet ? (
+              <Drawer open={filtersOpen} onOpenChange={setFiltersOpen}>
+                <DrawerTrigger asChild>{searchTrigger}</DrawerTrigger>
+                <DrawerContent className="max-h-[85dvh]">
+                  <DrawerHeader>
+                    <DrawerTitle>Find rolls</DrawerTitle>
+                    <DrawerDescription>
+                      Search by name, seed, or id, then narrow by recipe or engine.
+                    </DrawerDescription>
+                  </DrawerHeader>
+                  <div
+                    data-scroll-region="search"
+                    className="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]"
+                  >
+                    {filterFields}
+                  </div>
+                </DrawerContent>
+              </Drawer>
+            ) : (
+              <Popover open={filtersOpen} onOpenChange={setFiltersOpen}>
+                <PopoverTrigger asChild>{searchTrigger}</PopoverTrigger>
+                <PopoverContent
+                  align="end"
+                  aria-label="Find rolls"
+                  className="w-[min(20rem,calc(100vw-1.5rem))]"
+                  onOpenAutoFocus={(event) => {
+                    event.preventDefault();
+                    searchRef.current?.focus();
+                  }}
+                >
+                  <PopoverHeader>
+                    <PopoverTitle>Find rolls</PopoverTitle>
+                    <PopoverDescription>
+                      Search by name, seed, or id, then narrow by recipe or engine.
+                    </PopoverDescription>
+                  </PopoverHeader>
+                  {filterFields}
+                </PopoverContent>
+              </Popover>
+            )}
           </div>
         </div>
       </form>
       {chips.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-2 px-4">
+        <div className="flex flex-wrap items-center gap-1.5 px-3 sm:px-4">
           {chips.map((chip) => (
             <Link
               key={chip.key}
               to={chip.href}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-secondary px-3 text-[13px] text-secondary-foreground"
+              aria-label={`Remove ${chip.label} ${chip.key} filter`}
+              className="border-border/70 text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-xs"
             >
               {chip.label}
               <span aria-hidden="true">×</span>
-              <span className="sr-only">Remove {chip.key} filter</span>
             </Link>
           ))}
           <Link
-            to={rollFeedHref({ view: filters.view })}
-            className="inline-flex min-h-11 items-center text-[13px] underline"
+            to={rollFeedHref({ starred: filters.starred })}
+            className="text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center px-1.5 text-xs underline"
           >
             Clear
           </Link>

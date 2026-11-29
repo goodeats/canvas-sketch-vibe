@@ -15,7 +15,7 @@ export function ExampleRoute() {
   return (
     <RollsShell
       section="lab"
-      view="recent"
+      starred={false}
       staging={staging}
       right={
         <section className="flex flex-col gap-2 p-4">

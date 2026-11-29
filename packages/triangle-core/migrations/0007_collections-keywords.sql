@@ -1,0 +1,1 @@
+ALTER TABLE `collections` ADD `keywords` text DEFAULT '[]' NOT NULL;

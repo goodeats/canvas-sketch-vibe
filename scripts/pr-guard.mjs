@@ -3,7 +3,8 @@
 // payload) and refuses edits that the engine-PR reviews kept doing by hand:
 //   - an existing frozen engine file other than the current ENGINE_VERSION
 //     (vX-Y-Z.ts, rng-v*, svg-v*, color-v*, image-v*), unless the diff is only
-//     additive `does not support` throws
+//     additive `does not support` throws and/or the one-way PAT-118 PNG-decoder
+//     import retarget from ../image/png-data-uri.js onto engines/png-v1-4-0.ts
 //   - an existing golden or fixture (additions are fine)
 // Infra paths (lockfile, Dockerfile, fly.toml, .github/workflows, reference/) do not
 // fail CI. They warn, and `--mode merge-gate` fails so auto-merge stays off until
@@ -29,13 +30,21 @@ const LOCKFILE_NAMES = new Set([
   'bun.lockb'
 ]);
 
-// A frozen-file diff may only add (or replace) an early rejection. The throw is
-// required; the surrounding if/case/braces are the lines those throws sit in.
-// Rewriting an existing statement is not this exception (engine 1.6.0's line-width
-// helper changed `return line.width`). Put the if before the old statement so the
-// old line stays, and TypeScript narrows the union for the rest of the function.
+// A frozen-file diff may only add an early rejection. The throw is required; the
+// surrounding if/case/braces are the lines those throws sit in. Rewriting an
+// existing statement is not this exception (engine 1.6.0's line-width helper
+// changed `return line.width`). Put the if before the old statement so the old
+// line stays, and TypeScript narrows the union for the rest of the function.
 const GUARD_LINE =
   /^(?:throw new Error\(`engine \$\{[A-Za-z0-9_]+\} does not support [^`]+`\);|if \([^{}]+\) \{|else if \([^{}]+\) \{|else \{|case '(?:\\.|[^'\\])+':|case "(?:\\.|[^"\\])+":|default:|\{|\})$/;
+
+// PAT-118: freeze the shared PNG decoder by retargeting historical engines onto
+// engines/png-v1-4-0.ts before the live module switches to a decoded-byte limit.
+// PAT-165: the retarget is one-way. A frozen engine may drop the live import and
+// add the frozen one, never the other way around.
+const PNG_LIVE_IMPORT =
+  /^import \{ decodePngDataUri(?:, type RgbaBuffer)? \} from '\.\.\/image\/png-data-uri\.js';$/;
+const PNG_FROZEN_IMPORT = /^import \{ decodePngDataUri(?:, type RgbaBuffer)? \} from '\.\/png-v1-4-0\.js';$/;
 
 export function engineVersionFromPath(filePath) {
   const match = ENGINE_FILE.exec(filePath);
@@ -104,6 +113,8 @@ export function parseNameStatus(text) {
 
 export function isAllowedFrozenDiff(diff) {
   let addedThrow = false;
+  let removedLivePngImport = false;
+  let addedFrozenPngImport = false;
   let changed = false;
   for (const line of diff.split('\n')) {
     if (
@@ -120,10 +131,22 @@ export function isAllowedFrozenDiff(diff) {
     const body = line.slice(1).trim();
     if (body === '') continue;
     changed = true;
+    const added = line.startsWith('+');
+    // A frozen engine must never import the live decoder again, even alongside
+    // an allowed throw or a forward retarget (PAT-165).
+    if (added && PNG_LIVE_IMPORT.test(body)) return false;
+    if (!added && PNG_LIVE_IMPORT.test(body)) {
+      removedLivePngImport = true;
+      continue;
+    }
+    if (added && PNG_FROZEN_IMPORT.test(body)) {
+      addedFrozenPngImport = true;
+      continue;
+    }
     if (!GUARD_LINE.test(body)) return false;
-    if (line.startsWith('+') && body.includes('does not support')) addedThrow = true;
+    if (added && body.includes('does not support')) addedThrow = true;
   }
-  return changed && addedThrow;
+  return changed && (addedThrow || (removedLivePngImport && addedFrozenPngImport));
 }
 
 function splitLabels(labels) {
@@ -216,7 +239,7 @@ export function evaluatePrGuard(input) {
     }
     if (!isAllowedFrozenDiff(file.patch)) {
       errors.push(
-        `${file.path} is frozen engine ${version}. The only edit allowed there is an additive "does not support" throw. New behavior goes in engine ${engineVersion}.`
+        `${file.path} is frozen engine ${version}. The only edits allowed there are an additive "does not support" throw or the one-way PNG decoder import retarget to ./png-v1-4-0.js. New behavior goes in engine ${engineVersion}.`
       );
     }
   }

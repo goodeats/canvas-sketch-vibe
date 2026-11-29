@@ -10,10 +10,13 @@ import {
   type Scene
 } from '@canvas-sketch-vibe/triangle-core';
 import { renderPng } from '@canvas-sketch-vibe/triangle-core/png';
+import { HOSTED_SEQUENCE_OUTPUT_MAX_BYTES } from '@canvas-sketch-vibe/triangle-core/sequence';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import Database from 'better-sqlite3';
+import { PNG } from 'pngjs';
 import { afterEach, describe, expect, it } from 'vitest';
+import { LOCAL_PUBLIC_BASE_URL, MCP_ROLL_PREVIEW_WIDTH_BUDGET } from '../src/create-server.js';
 
 const packageRoot = join(import.meta.dirname, '..');
 const tsx = join(packageRoot, '..', '..', 'node_modules', '.bin', 'tsx');
@@ -25,7 +28,7 @@ const goldenScene = JSON.parse(
   )
 ) as Scene;
 
-type Content = { type: string; text?: string; data?: string; mimeType?: string };
+type Content = { type: string; text?: string; data?: string; mimeType?: string; uri?: string; name?: string };
 type ToolResult = { content: Content[]; structuredContent?: unknown; isError?: boolean };
 type RecipeJson = { layers: { designs: Record<string, unknown> }[] };
 type Preset = { name: string; recipe: RecipeJson };
@@ -44,11 +47,14 @@ async function connect(
     { name: 'triangle-e2e', version: '1.0.0' },
     era === 'modern' ? { versionNegotiation: { mode: { pin: '2026-07-28' } } } : {}
   );
+  const env = { ...process.env, ART_DB_PATH: dbPath } as Record<string, string>;
+  // The link assertions expect the local default; a developer shell may set APP_ORIGIN.
+  delete env.APP_ORIGIN;
   await client.connect(
     new StdioClientTransport({
       command: tsx,
       args: [server],
-      env: { ...process.env, ART_DB_PATH: dbPath } as Record<string, string>
+      env
     })
   );
   clients.push(client);
@@ -101,6 +107,7 @@ describe('triangle MCP server over stdio', () => {
       'list_presets',
       'validate_recipe',
       'roll',
+      'sequence',
       'save_recipe',
       'list_recipes',
       'get_recipe',
@@ -110,6 +117,10 @@ describe('triangle MCP server over stdio', () => {
       'upgrade_recipe',
       'upgrade_roll'
     ]);
+    // This server reads a closed art database; only sequence fetches arbitrary https frames.
+    for (const tool of tools) {
+      expect(tool.annotations?.openWorldHint, tool.name).toBe(tool.name === 'sequence');
+    }
     const roll = tools.find((tool) => tool.name === 'roll');
     const properties = roll?.inputSchema.properties as
       | Record<string, { properties?: object; default?: unknown }>
@@ -119,6 +130,17 @@ describe('triangle MCP server over stdio', () => {
       expect.arrayContaining(['schemaVersion', 'canvas', 'layers'])
     );
     expect(roll?.annotations?.readOnlyHint).toBe(false);
+    expect(JSON.stringify(roll?.inputSchema)).toContain('rollId');
+    const sequence = tools.find((tool) => tool.name === 'sequence');
+    expect(sequence?.annotations?.readOnlyHint).toBe(true);
+    expect(sequence?.annotations?.idempotentHint).toBe(true);
+    expect(sequence?.annotations?.openWorldHint).toBe(true);
+    expect(JSON.stringify(sequence?.inputSchema)).toContain('rollId');
+    const sequenceProps = sequence?.inputSchema.properties as
+      | Record<string, { default?: unknown }>
+      | undefined;
+    expect(sequenceProps?.fps?.default).toBe(12);
+    expect(sequenceProps?.encode?.default).toBe('none');
     const upgradeRecipe = tools.find((tool) => tool.name === 'upgrade_recipe');
     expect(upgradeRecipe?.annotations?.idempotentHint).toBe(false);
     expect(upgradeRecipe?.annotations?.destructiveHint).toBe(false);
@@ -143,7 +165,51 @@ describe('triangle MCP server over stdio', () => {
     const { rolls } = structured<{ rolls: Roll[] }>(result);
     expect(new Set(rolls.map((roll) => roll.seed)).size).toBe(2);
     expect(rolls[0]).not.toHaveProperty('rollId');
+    expect(result.content.some((block) => block.type === 'resource_link')).toBe(false);
     expect(structured<{ recipes: unknown[] }>(await call('list_recipes')).recipes).toEqual([]);
+  });
+
+  it('returns HTTPS resource links and serves them through resources/read, plus the make-art prompt', async () => {
+    const { client, call } = await connect('modern');
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const preset = presets.find((p) => p.name === 'green-field');
+    const rolled = await call('roll', { recipe: preset?.recipe, count: 1, width: 128 });
+    const [roll] = structured<{ rolls: Roll[] }>(rolled).rolls;
+    expect(roll?.rollId).toEqual(expect.any(String));
+
+    const links = rolled.content.filter((block) => block.type === 'resource_link') as Content[];
+    const pngLink = links.find((block) => block.mimeType === 'image/png');
+    const svgLink = links.find((block) => block.mimeType === 'image/svg+xml');
+    expect(pngLink?.uri).toBe(`${LOCAL_PUBLIC_BASE_URL}/api/rolls/${roll?.rollId}.png`);
+    expect(svgLink?.uri).toBe(`${LOCAL_PUBLIC_BASE_URL}/api/rolls/${roll?.rollId}.svg`);
+
+    const listed = await client.listResources();
+    expect(listed.resources.map((resource) => resource.uri)).toEqual(
+      expect.arrayContaining([pngLink?.uri, svgLink?.uri])
+    );
+    const templates = await client.listResourceTemplates();
+    expect(templates.resourceTemplates.map((template) => template.uriTemplate)).toContain(
+      `${LOCAL_PUBLIC_BASE_URL}/api/rolls/{rollId}.{format}`
+    );
+
+    const png = await client.readResource({ uri: pngLink?.uri ?? '' });
+    const pngBlob = png.contents[0] as { mimeType?: string; blob?: string };
+    expect(pngBlob.mimeType).toBe('image/png');
+    expect(Buffer.from(pngBlob.blob ?? '', 'base64').readUInt32BE(16)).toBeGreaterThan(0);
+    const svg = await client.readResource({ uri: svgLink?.uri ?? '' });
+    expect((svg.contents[0] as { text?: string }).text).toContain('<svg');
+
+    const shown = await call('get_roll_image', { rollId: roll?.rollId });
+    expect(shown.content.filter((block) => block.type === 'resource_link').map((block) => block.uri)).toEqual(
+      [pngLink?.uri, svgLink?.uri]
+    );
+
+    const { prompts } = await client.listPrompts();
+    expect(prompts.map((prompt) => prompt.name)).toContain('make-art');
+    const prompt = await client.getPrompt({ name: 'make-art', arguments: { idea: 'navy with two pinks' } });
+    const promptText = (prompt.messages[0]?.content as { text?: string } | undefined)?.text ?? '';
+    expect(promptText).toContain('navy with two pinks');
+    expect(promptText).toContain('green-field');
   });
 
   it('saves a roll by default and skips the store when save is false', async () => {
@@ -306,7 +372,32 @@ describe('triangle MCP server over stdio', () => {
 
     const valid = await call('validate_recipe', { recipe });
     expect(valid.isError).toBeFalsy();
-    expect(structured(valid)).toMatchObject({ ok: true, schemaVersion: 1, name: 'placement-skip-quadrant' });
+    expect(structured(valid)).toMatchObject({
+      ok: true,
+      schemaVersion: 1,
+      name: 'placement-skip-quadrant',
+      warnings: []
+    });
+
+    const letterboxed = structuredClone(recipe) as RecipeJson;
+    const [letterboxLayer] = letterboxed.layers;
+    if (!letterboxLayer) throw new Error('placement-skip-quadrant has no layers');
+    const widePng = new PNG({ width: 2, height: 1 });
+    widePng.data.fill(255);
+    letterboxLayer.designs.image = {
+      source: {
+        type: 'data-uri',
+        uri: `data:image/png;base64,${PNG.sync.write(widePng).toString('base64')}`
+      },
+      fit: 'contain'
+    };
+    const warned = await call('validate_recipe', { recipe: letterboxed });
+    expect(warned.isError).toBeFalsy();
+    const { warnings } = structured<{ warnings: { path: (string | number)[]; message: string }[] }>(warned);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]?.path).toEqual(['layers', 0, 'designs', 'image', 'fit']);
+    expect(warnings[0]?.message).toContain('letterbox');
+    expect(warnings[0]?.message).toContain('transparent');
 
     const seed = 'golden';
     const rolled = await call('roll', { recipe, seed, save: false, width: 320 });
@@ -566,6 +657,44 @@ describe('triangle MCP server over stdio', () => {
     expect(structured<{ rolls: Roll[] }>(rolled).rolls[0]).toMatchObject({ engineVersion: '1.0.0' });
   });
 
+  it('accepts structured-layout jitter on 2.6.0 and rejects it on an older pin', async () => {
+    const { call, dbPath } = await connect('modern');
+    const recipe = {
+      schemaVersion: 1,
+      name: 'structured-jitter',
+      canvas: { width: 200, height: 200, background: '#101014' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'grid', rows: 3, columns: 4, jitter: 0.5 },
+            size: { min: 4, max: 8, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ffffff'],
+            fill: { basis: 'defined', color: '#ffffff' }
+          }
+        }
+      ]
+    };
+    const validated = await call('validate_recipe', { recipe });
+    expect(validated.isError).toBeFalsy();
+    expect(structured<{ ok: boolean }>(validated).ok).toBe(true);
+
+    const rolled = await call('roll', { recipe, seed: 'golden', width: 200, save: false });
+    expect(rolled.isError).toBeFalsy();
+    expect(structured<{ rolls: Roll[] }>(rolled).rolls[0]).toMatchObject({
+      engineVersion: '2.6.0',
+      items: 12
+    });
+
+    expect((await call('save_recipe', { recipe, name: 'structured-jitter' })).isError).toBeFalsy();
+    const sqlite = openRollsDb(dbPath);
+    sqlite.prepare(`UPDATE recipe_revisions SET engine_version = '2.5.0'`).run();
+    sqlite.close();
+
+    const rejected = await call('roll', { name: 'structured-jitter', seed: 'golden', width: 200 });
+    expect(rejected.isError).toBe(true);
+    expect(JSON.stringify(rejected.content)).toContain('requires engine 2.6.0');
+  });
+
   it('get_roll_image resizes a 1.0.0-pinned roll from the frozen golden scene and rejects missing engines with isError', async () => {
     const { call, dbPath } = await connect('modern');
     const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
@@ -689,6 +818,143 @@ describe('triangle MCP server over stdio', () => {
     expect(missing.content[0]?.text).not.toContain('certified');
   });
 
+  it('resolves recipe.base.rollId and locks like an inline base scene', async () => {
+    const { call, dbPath } = await connect('modern');
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const recipe = structuredClone(presets.find((preset) => preset.name === 'green-field')?.recipe);
+    if (!recipe) throw new Error('green-field preset is missing');
+
+    const sourceSeed = 'base-source';
+    const targetSeed = 'base-target';
+    const saved = await call('roll', { recipe, seed: sourceSeed, width: 128 });
+    expect(saved.isError).toBeFalsy();
+    const [source] = structured<{ rolls: Roll[] }>(saved).rolls;
+    if (!source?.rollId) throw new Error('source roll returned no rollId');
+
+    const baseScene = generate(parseRecipe(recipe), sourceSeed);
+    const inlineRecipe = {
+      ...recipe,
+      base: { scene: baseScene, lock: ['position'] }
+    };
+    const expected = renderPng(renderSvg(generate(parseRecipe(inlineRecipe), targetSeed)), { width: 256 });
+
+    const fromRoll = await call('roll', {
+      recipe: { ...recipe, base: { rollId: source.rollId, lock: ['position'] } },
+      seed: targetSeed,
+      save: false,
+      width: 256
+    });
+    expect(fromRoll.isError).toBeFalsy();
+    expect(fromRoll.content.find((block) => block.type === 'image')?.data).toBe(expected.toString('base64'));
+    expect(structured<{ rolls: Roll[] }>(fromRoll).rolls[0]).toMatchObject({
+      seed: targetSeed,
+      engineVersion: ENGINE_VERSION
+    });
+
+    const both = await call('roll', {
+      recipe: {
+        ...recipe,
+        base: { scene: baseScene, rollId: source.rollId, lock: ['position'] }
+      },
+      save: false,
+      width: 64
+    });
+    expect(both.isError).toBe(true);
+    expect(both.content[0]?.text).toContain('exactly one of');
+    expect(both.content[0]?.text).toContain('scene');
+    expect(both.content[0]?.text).toContain('rollId');
+
+    const missing = await call('roll', {
+      recipe: { ...recipe, base: { rollId: 'missing-roll', lock: ['position'] } },
+      save: false,
+      width: 64
+    });
+    expect(missing.isError).toBe(true);
+    expect(missing.content[0]?.text).toContain('no roll with id "missing-roll"');
+
+    const sqlite = openRollsDb(dbPath);
+    try {
+      sqlite.prepare('UPDATE rolls SET scene_json = NULL WHERE id = ?').run(source.rollId);
+    } finally {
+      sqlite.close();
+    }
+    const noScene = await call('roll', {
+      recipe: { ...recipe, base: { rollId: source.rollId, lock: ['position'] } },
+      save: false,
+      width: 64
+    });
+    expect(noScene.isError).toBe(true);
+    expect(noScene.content[0]?.text).toContain('has no stored scene');
+    expect(noScene.content[0]?.text).toContain('2.2.0');
+  });
+
+  it('rejects a resolved base on a pre-2.2.0 pin', async () => {
+    const { call } = await connect('modern');
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const recipe = structuredClone(presets.find((preset) => preset.name === 'green-field')?.recipe);
+    if (!recipe) throw new Error('green-field preset is missing');
+
+    const source = await call('roll', { recipe, seed: 'old-pin-base', width: 64 });
+    const [sourceRoll] = structured<{ rolls: Roll[] }>(source).rolls;
+    if (!sourceRoll?.rollId) throw new Error('source roll returned no rollId');
+
+    const saved = await call('save_recipe', {
+      name: 'pinned-from-roll',
+      recipe: { ...recipe, base: { rollId: sourceRoll.rollId, lock: ['position'] } }
+    });
+    expect(saved.isError).toBeFalsy();
+    const upgraded = await call('upgrade_recipe', {
+      name: 'pinned-from-roll',
+      engineVersion: '2.1.0'
+    });
+    expect(upgraded.isError).toBeFalsy();
+
+    const rejected = await call('roll', {
+      name: 'pinned-from-roll',
+      seed: 'old-pin',
+      save: false,
+      width: 64
+    });
+    expect(rejected.isError).toBe(true);
+    expect(rejected.content[0]?.text).toContain('engine 2.1.0 does not support base');
+  });
+
+  it('accepts recipe.base.rollId in sequence', async () => {
+    const { call } = await connect('modern');
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const recipe = structuredClone(presets.find((preset) => preset.name === 'green-field')?.recipe);
+    if (!recipe) throw new Error('green-field preset is missing');
+
+    const sourceSeed = 'sequence-base-source';
+    const saved = await call('roll', { recipe, seed: sourceSeed, width: 128 });
+    const [source] = structured<{ rolls: Roll[] }>(saved).rolls;
+    if (!source?.rollId) throw new Error('source roll returned no rollId');
+    const sourceScene = generate(parseRecipe(recipe), sourceSeed);
+
+    const frame = new PNG({ width: 2, height: 2 });
+    frame.data.fill(255);
+    const result = await call('sequence', {
+      recipe: { ...recipe, base: { rollId: source.rollId, lock: ['position'] } },
+      seed: 'sequence-base',
+      engineVersion: ENGINE_VERSION,
+      frames: [PNG.sync.write(frame, { deflateLevel: 9 }).toString('base64')],
+      fps: 12,
+      encode: 'none'
+    });
+    expect(result.isError).toBeFalsy();
+    const image = result.content.find((block) => block.type === 'image');
+    const expected = renderPng(
+      renderSvg(
+        generate(
+          parseRecipe({ ...recipe, base: { scene: sourceScene, lock: ['position'] } }),
+          'sequence-base',
+          ENGINE_VERSION
+        )
+      )
+    );
+    expect(image?.data).toBe(expected.toString('base64'));
+  });
+
   it('stores a child roll when parentRollId is set and save stays true', async () => {
     const { call } = await connect('modern');
     const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
@@ -769,5 +1035,281 @@ describe('triangle MCP server over stdio', () => {
 
     const missing = await call('get_recipe', { name: 'nope' });
     expect(missing.content[0]?.text).toContain('no stored recipe');
+  });
+
+  it('renders an ephemeral same-seed sequence through the MCP handler', async () => {
+    const { call } = await connect('modern');
+    const solid = (rgba: readonly [number, number, number, number]) => {
+      const png = new PNG({ width: 4, height: 4 });
+      for (let index = 0; index < 16; index += 1) {
+        const offset = index * 4;
+        png.data[offset] = rgba[0];
+        png.data[offset + 1] = rgba[1];
+        png.data[offset + 2] = rgba[2];
+        png.data[offset + 3] = rgba[3];
+      }
+      return PNG.sync.write(png, { deflateLevel: 9 }).toString('base64');
+    };
+    const recipe = {
+      schemaVersion: 1,
+      name: 'mcp-sequence-e2e',
+      canvas: { width: 32, height: 32, background: '#101010' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'random', count: 3 },
+            size: { min: 25, max: 25, format: 'percent', basis: 'canvas-width' },
+            palette: ['#000000'],
+            fill: { basis: 'pixel' },
+            stroke: { basis: 'none' },
+            rotate: { basis: 'defined', value: 0 },
+            image: {
+              source: { type: 'data-uri', uri: `data:image/png;base64,${solid([0, 0, 0, 255])}` },
+              fit: 'fill'
+            }
+          }
+        }
+      ]
+    };
+    const frames = [solid([255, 0, 0, 255]), solid([0, 255, 0, 255])];
+    const result = await call('sequence', {
+      recipe,
+      seed: 'mcp-sequence-e2e',
+      engineVersion: ENGINE_VERSION,
+      frames,
+      fps: 12,
+      encode: 'none'
+    });
+    expect(result.isError).toBeFalsy();
+    const images = result.content.filter((block) => block.type === 'image');
+    expect(images).toHaveLength(2);
+    expect(images.every((block) => block.mimeType === 'image/png')).toBe(true);
+    const body = structured<{
+      encode: string;
+      manifest: {
+        seed: string;
+        engineVersion: string;
+        input: string;
+        frameCount: number;
+        frames: { sourceFrameHash: string }[];
+      };
+    }>(result);
+    expect(body.encode).toBe('none');
+    expect(body.manifest.seed).toBe('mcp-sequence-e2e');
+    expect(body.manifest.engineVersion).toBe(ENGINE_VERSION);
+    expect(body.manifest.input).toBe('inline');
+    expect(body.manifest.frameCount).toBe(2);
+    expect(body.manifest.frames).toHaveLength(2);
+
+    const gif = await call('sequence', {
+      recipe,
+      seed: 'mcp-sequence-e2e',
+      engineVersion: ENGINE_VERSION,
+      frames,
+      encode: 'gif'
+    });
+    expect(gif.isError).toBeFalsy();
+    const gifImages = gif.content.filter((block) => block.type === 'image');
+    expect(gifImages).toHaveLength(1);
+    expect(gifImages[0]?.mimeType).toBe('image/gif');
+
+    const retry = structuredClone(recipe) as RecipeJson;
+    const layer = retry.layers[0];
+    if (!layer) throw new Error('missing layer');
+    layer.designs.placement = {
+      when: { match: { type: 'color', color: '#ffffff', tolerance: 0.02 } },
+      action: 'retry',
+      maxAttempts: 2
+    };
+    const refused = await call('sequence', {
+      recipe: retry,
+      seed: 'x',
+      engineVersion: ENGINE_VERSION,
+      frames: [frames[0]]
+    });
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0]?.text).toContain('placement action "retry"');
+  });
+
+  it('pages list_recipes and list_rolls with opaque cursors', async () => {
+    const { call } = await connect('modern');
+    const recipe = {
+      schemaVersion: 1,
+      name: 'paged-recipes',
+      canvas: { width: 64, height: 64, background: '#000000' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'random', count: 1 },
+            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ffffff'],
+            fill: { basis: 'defined', color: '#ffffff' }
+          }
+        }
+      ]
+    };
+
+    for (const name of ['page-a', 'page-b', 'page-c']) {
+      const saved = await call('save_recipe', { recipe: { ...recipe, name }, name });
+      expect(saved.isError).toBeFalsy();
+    }
+
+    const firstRecipes = await call('list_recipes', { limit: 2 });
+    expect(firstRecipes.isError).toBeFalsy();
+    const recipesPage = structured<{ recipes: { name: string }[]; nextCursor: string | null }>(firstRecipes);
+    expect(recipesPage.recipes).toHaveLength(2);
+    expect(recipesPage.nextCursor).toEqual(expect.any(String));
+
+    const secondRecipes = await call('list_recipes', {
+      limit: 2,
+      cursor: recipesPage.nextCursor
+    });
+    const nextRecipesPage = structured<{ recipes: { name: string }[]; nextCursor: string | null }>(
+      secondRecipes
+    );
+    expect(nextRecipesPage.recipes).toHaveLength(1);
+    expect(nextRecipesPage.nextCursor).toBeNull();
+    expect([...recipesPage.recipes, ...nextRecipesPage.recipes].map((row) => row.name).sort()).toEqual([
+      'page-a',
+      'page-b',
+      'page-c'
+    ]);
+
+    for (const seed of ['page-roll-1', 'page-roll-2', 'page-roll-3']) {
+      const rolled = await call('roll', { name: 'page-a', seed, save: true, width: 64 });
+      expect(rolled.isError).toBeFalsy();
+    }
+
+    const firstRolls = await call('list_rolls', { name: 'page-a', limit: 2 });
+    expect(firstRolls.isError).toBeFalsy();
+    const rollsPage = structured<{ rolls: { id: string }[]; nextCursor: string | null }>(firstRolls);
+    expect(rollsPage.rolls).toHaveLength(2);
+    expect(rollsPage.nextCursor).toEqual(expect.any(String));
+
+    const secondRolls = await call('list_rolls', {
+      name: 'page-a',
+      limit: 2,
+      cursor: rollsPage.nextCursor
+    });
+    const nextRollsPage = structured<{ rolls: { id: string }[]; nextCursor: string | null }>(secondRolls);
+    expect(nextRollsPage.rolls).toHaveLength(1);
+    expect(nextRollsPage.nextCursor).toBeNull();
+    expect(new Set([...rollsPage.rolls, ...nextRollsPage.rolls].map((row) => row.id)).size).toBe(3);
+  });
+
+  it('rejects invalid and tampered cursors as tool errors', async () => {
+    const { call } = await connect('modern');
+    const tampered = Buffer.from(JSON.stringify({ createdAt: 'not-a-time', id: '' })).toString('base64url');
+
+    for (const cursor of ['not-a-cursor', tampered]) {
+      const rolls = await call('list_rolls', { cursor });
+      expect(rolls.isError).toBe(true);
+      expect(rolls.content[0]?.text).toContain('invalid rolls cursor');
+
+      const recipes = await call('list_recipes', { cursor });
+      expect(recipes.isError).toBe(true);
+      expect(recipes.content[0]?.text).toContain('invalid recipes cursor');
+    }
+
+    // A roll cursor is not a recipe cursor.
+    const recipe = {
+      schemaVersion: 1,
+      name: 'cursor-source',
+      canvas: { width: 64, height: 64, background: '#000000' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'random', count: 1 },
+            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ffffff'],
+            fill: { basis: 'defined', color: '#ffffff' }
+          }
+        }
+      ]
+    };
+    for (const seed of ['cursor-1', 'cursor-2']) {
+      expect((await call('roll', { recipe, seed, width: 64 })).isError).toBeFalsy();
+    }
+    const rolls = structured<{ nextCursor: string | null }>(await call('list_rolls', { limit: 1 }));
+    expect(rolls.nextCursor).toEqual(expect.any(String));
+    const wrongKind = await call('list_recipes', { cursor: rolls.nextCursor });
+    expect(wrongKind.isError).toBe(true);
+    expect(wrongKind.content[0]?.text).toContain('invalid recipes cursor');
+  });
+
+  it('rejects a roll preview over the documented count × width budget', async () => {
+    const { call } = await connect('modern');
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const recipe = presets.find((p) => p.name === 'green-field')?.recipe;
+
+    const overBudget = await call('roll', { recipe, count: 8, width: 4096, save: false });
+    expect(overBudget.isError).toBe(true);
+    expect(overBudget.content[0]?.text).toContain(String(MCP_ROLL_PREVIEW_WIDTH_BUDGET));
+    expect(overBudget.content[0]?.text).toContain('count × width');
+    expect(overBudget.content[0]?.text).toContain('8 × 4096');
+    expect(overBudget.content.some((block) => block.type === 'image')).toBe(false);
+
+    const simple = {
+      schemaVersion: 1,
+      name: 'roll-budget',
+      canvas: { width: 64, height: 64, background: '#000000' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'random', count: 10 },
+            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ffffff'],
+            fill: { basis: 'defined', color: '#ffffff' },
+            stroke: { basis: 'none' },
+            line: { width: 0, format: 'pixel', basis: 'size' },
+            rotate: { basis: 'defined', value: 0 }
+          }
+        }
+      ]
+    };
+    const atLimit = await call('roll', { recipe: simple, count: 8, width: 1024, save: false });
+    expect(atLimit.isError).toBeFalsy();
+    expect(atLimit.content.filter((block) => block.type === 'image')).toHaveLength(8);
+  });
+
+  it('rejects a sequence whose rendered output exceeds the documented byte budget', async () => {
+    const { call } = await connect('modern');
+    const solid = (() => {
+      const png = new PNG({ width: 4, height: 4 });
+      png.data.fill(255);
+      return PNG.sync.write(png, { deflateLevel: 9 }).toString('base64');
+    })();
+    const recipe = {
+      schemaVersion: 1,
+      name: 'sequence-output-budget',
+      canvas: { width: 1080, height: 1080, background: '#101010' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'random', count: 12_000 },
+            size: { min: 0.5, max: 2, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ff0055', '#00ffaa', '#ffffff', '#3355ff'],
+            fill: { basis: 'palette-random' },
+            stroke: { basis: 'none' },
+            line: { width: 0, format: 'pixel', basis: 'size' },
+            rotate: { basis: 'random' }
+          }
+        }
+      ]
+    };
+
+    const result = await call('sequence', {
+      recipe,
+      seed: 'sequence-output-budget',
+      engineVersion: ENGINE_VERSION,
+      frames: Array.from({ length: 8 }, () => solid),
+      fps: 12,
+      encode: 'none'
+    });
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain(String(HOSTED_SEQUENCE_OUTPUT_MAX_BYTES));
+    expect(result.content[0]?.text).toContain('hosted budget');
+    expect(result.content[0]?.text).toContain('gif');
+    expect(result.content.some((block) => block.type === 'image')).toBe(false);
   });
 });

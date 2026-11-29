@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { MemoryRouter } from 'react-router';
-import { fieldRoll } from '../stories/fixtures';
+import { fieldRoll, thumbnail } from '../stories/fixtures';
 import { RollDetail } from './roll-detail';
 
 const meta = {
@@ -16,7 +16,7 @@ const meta = {
       </MemoryRouter>
     )
   ],
-  args: { roll: fieldRoll, backHref: '/rolls' }
+  args: { roll: fieldRoll, backHref: '/rolls', artSrc: thumbnail }
 } satisfies Meta<typeof RollDetail>;
 
 export default meta;
@@ -30,3 +30,12 @@ export const Starred: Story = {
   args: { roll: { ...fieldRoll, starred: true } }
 };
 export const StarredDark: Story = { ...Starred, globals: { theme: 'dark' } };
+
+export const Fullscreen: Story = {
+  globals: { theme: 'dark' },
+  args: { defaultFullscreen: true }
+};
+export const FullscreenLight: Story = {
+  globals: { theme: 'light' },
+  args: { defaultFullscreen: true }
+};

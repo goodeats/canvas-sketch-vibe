@@ -4,6 +4,7 @@ import http, { type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { MCP_HTTP_MAX_REQUEST_BODY_BYTES } from '@canvas-sketch-vibe/triangle-mcp';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { afterEach, describe, it } from 'vitest';
 import { type App, createApp } from './app.js';
@@ -33,6 +34,7 @@ const tools = [
   'list_presets',
   'validate_recipe',
   'roll',
+  'sequence',
   'save_recipe',
   'list_recipes',
   'get_recipe',
@@ -129,6 +131,234 @@ describe('hosted Streamable HTTP MCP', () => {
     assert.ok(!result.isError);
     const structured = result.structuredContent as { presets: { name: string }[] };
     assert.ok(structured.presets.some((preset) => preset.name === 'green-field'));
+  });
+
+  it('returns resource links from the request origin and serves them through resources/read', async () => {
+    const base = await serve();
+    const client = await connect(base, token, 'modern');
+    const recipe = {
+      schemaVersion: 1,
+      name: 'http-resource-link',
+      canvas: { width: 64, height: 64, background: '#000000' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'random', count: 1 },
+            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ffffff'],
+            fill: { basis: 'defined', color: '#ffffff' }
+          }
+        }
+      ]
+    };
+    const rolled = await client.callTool({
+      name: 'roll',
+      arguments: { recipe, seed: 'http-resource-link', width: 64 }
+    });
+    assert.ok(!rolled.isError);
+    const roll = (rolled.structuredContent as { rolls: { rollId: string }[] }).rolls[0];
+    assert.ok(roll);
+    const links = (rolled.content as unknown as { type: string; uri?: string; mimeType?: string }[]).filter(
+      (block) => block.type === 'resource_link'
+    );
+    const png = links.find((block) => block.mimeType === 'image/png');
+    const svg = links.find((block) => block.mimeType === 'image/svg+xml');
+    assert.equal(png?.uri, `${base}/api/rolls/${roll.rollId}.png`);
+    assert.equal(svg?.uri, `${base}/api/rolls/${roll.rollId}.svg`);
+
+    const listed = await client.listResources();
+    assert.ok(listed.resources.some((resource) => resource.uri === png?.uri));
+
+    const pngRead = await client.readResource({ uri: png?.uri ?? '' });
+    const pngContents = pngRead.contents[0] as { mimeType?: string; blob?: string };
+    assert.equal(pngContents.mimeType, 'image/png');
+    assert.ok(Buffer.from(pngContents.blob ?? '', 'base64').readUInt32BE(16) > 0);
+    const svgRead = await client.readResource({ uri: svg?.uri ?? '' });
+    assert.match((svgRead.contents[0] as { text?: string }).text ?? '', /<svg/);
+
+    const { prompts } = await client.listPrompts();
+    assert.ok(prompts.some((prompt) => prompt.name === 'make-art'));
+  });
+
+  it('rejects a request body over 4 MiB with 413 before sequence runs', async () => {
+    const base = await serve();
+    const recipe = {
+      schemaVersion: 1,
+      name: 'http-body-cap',
+      canvas: { width: 32, height: 32, background: '#000000' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'random', count: 1 },
+            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ffffff'],
+            fill: { basis: 'defined', color: '#ffffff' }
+          }
+        }
+      ]
+    };
+    const call = (frame: string) =>
+      JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'sequence',
+          arguments: { recipe, seed: 'http-body-cap', engineVersion: '2.1.0', frames: [frame] }
+        }
+      });
+    const auth = { authorization: `Bearer ${token}` };
+
+    // Valid base64 that decodes past the 2 MiB per-frame cap: if sequence ran, this would be a
+    // tool-level isError, not a transport-level 413.
+    const oversized = call('A'.repeat(4 * 1024 * 1024));
+    assert.ok(Buffer.byteLength(oversized) > MCP_HTTP_MAX_REQUEST_BODY_BYTES);
+    // `connection: close` is honest client behavior and keeps the test fast: the SDK answers 413
+    // without draining the body, so a keep-alive socket would sit until the server timeout.
+    const rejected = await mcpPost(base, {
+      body: oversized,
+      headers: { ...auth, connection: 'close' }
+    });
+    assert.equal(rejected.status, 413);
+    const rpc = (await rejected.json()) as { error: { code: number; message: string } };
+    assert.equal(rpc.error.code, -32000);
+    assert.match(
+      rpc.error.message,
+      new RegExp(`Request body must not exceed ${MCP_HTTP_MAX_REQUEST_BODY_BYTES} bytes`)
+    );
+
+    // The same call under the cap reaches the tool and fails on the frame, proving the request
+    // shape is valid and only the body size kept sequence from running.
+    const small = call('AAAAAAAAAAAAAAAA');
+    assert.ok(Buffer.byteLength(small) < MCP_HTTP_MAX_REQUEST_BODY_BYTES);
+    const reached = await mcpPost(base, { body: small, headers: auth });
+    assert.equal(reached.status, 200);
+    const sse = await reached.text();
+    const data = sse
+      .split('\n')
+      .filter((line) => line.startsWith('data: '))
+      .map((line) => line.slice('data: '.length))
+      .join('');
+    const result = JSON.parse(data) as {
+      result?: { isError?: boolean; content?: { text?: string }[] };
+    };
+    assert.equal(result.result?.isError, true);
+    assert.match(result.result?.content?.[0]?.text ?? '', /must be PNG or JPEG/);
+  });
+
+  it('pages list_recipes over HTTP with the same opaque cursor contract', async () => {
+    const base = await serve();
+    const client = await connect(base, token, 'modern');
+    const recipe = {
+      schemaVersion: 1,
+      name: 'http-page-a',
+      canvas: { width: 64, height: 64, background: '#000000' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'random', count: 1 },
+            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ffffff'],
+            fill: { basis: 'defined', color: '#ffffff' }
+          }
+        }
+      ]
+    };
+    for (const name of ['http-page-a', 'http-page-b']) {
+      const saved = await client.callTool({
+        name: 'save_recipe',
+        arguments: { recipe: { ...recipe, name }, name }
+      });
+      assert.ok(!saved.isError);
+    }
+
+    const first = await client.callTool({ name: 'list_recipes', arguments: { limit: 1 } });
+    const firstPage = first.structuredContent as {
+      recipes: { name: string }[];
+      nextCursor: string | null;
+    };
+    assert.equal(firstPage.recipes.length, 1);
+    assert.equal(typeof firstPage.nextCursor, 'string');
+
+    const second = await client.callTool({
+      name: 'list_recipes',
+      arguments: { limit: 1, cursor: firstPage.nextCursor }
+    });
+    const secondPage = second.structuredContent as {
+      recipes: { name: string }[];
+      nextCursor: string | null;
+    };
+    assert.equal(secondPage.recipes.length, 1);
+    assert.equal(secondPage.nextCursor, null);
+    assert.deepEqual([firstPage.recipes[0]?.name, secondPage.recipes[0]?.name].sort(), [
+      'http-page-a',
+      'http-page-b'
+    ]);
+
+    for (const seed of ['http-roll-a', 'http-roll-b']) {
+      const rolled = await client.callTool({
+        name: 'roll',
+        arguments: { name: 'http-page-a', seed, save: true, width: 64 }
+      });
+      assert.ok(!rolled.isError);
+    }
+
+    const firstRolls = await client.callTool({ name: 'list_rolls', arguments: { limit: 1 } });
+    const firstRollsPage = firstRolls.structuredContent as {
+      rolls: { id: string }[];
+      nextCursor: string | null;
+    };
+    assert.equal(firstRollsPage.rolls.length, 1);
+    assert.equal(typeof firstRollsPage.nextCursor, 'string');
+
+    const secondRolls = await client.callTool({
+      name: 'list_rolls',
+      arguments: { limit: 1, cursor: firstRollsPage.nextCursor }
+    });
+    const secondRollsPage = secondRolls.structuredContent as {
+      rolls: { id: string }[];
+      nextCursor: string | null;
+    };
+    assert.equal(secondRollsPage.rolls.length, 1);
+    assert.equal(secondRollsPage.nextCursor, null);
+    assert.notEqual(firstRollsPage.rolls[0]?.id, secondRollsPage.rolls[0]?.id);
+
+    const invalid = await client.callTool({
+      name: 'list_recipes',
+      arguments: { cursor: 'nope' }
+    });
+    assert.equal(invalid.isError, true);
+    assert.match((invalid.content[0] as { text: string }).text, /invalid recipes cursor/);
+  });
+
+  it('uses the smaller remote roll preview width by default', async () => {
+    const base = await serve();
+    const client = await connect(base, token, 'modern');
+    const result = await client.callTool({
+      name: 'roll',
+      arguments: {
+        recipe: {
+          schemaVersion: 1,
+          name: 'http-preview-width',
+          canvas: { width: 64, height: 64, background: '#000000' },
+          layers: [
+            {
+              designs: {
+                layout: { style: 'random', count: 1 },
+                size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+                palette: ['#ffffff'],
+                fill: { basis: 'defined', color: '#ffffff' }
+              }
+            }
+          ]
+        },
+        save: false
+      }
+    });
+    assert.ok(!result.isError);
+    const image = result.content.find((block) => block.type === 'image') as { data: string } | undefined;
+    assert.ok(image);
+    assert.equal(Buffer.from(image.data, 'base64').readUInt32BE(16), 384);
   });
 
   it('still serves 2025-era clients (initialize handshake) over HTTP', async () => {

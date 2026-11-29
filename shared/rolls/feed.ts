@@ -7,10 +7,12 @@ export const ROLL_FEED_MAX_LIMIT = 60;
 export const EXPORT_WIDTH_MIN = 64;
 export const EXPORT_WIDTH_MAX = 4096;
 
-export type RollView = 'recent' | 'starred';
+export const ROLLS_PATH = '/rolls';
+export const STARRED_ROLLS_PATH = '/rolls/starred';
 
 export interface RollFilters {
-  view: RollView;
+  /** The Starred route, not a query param. */
+  starred: boolean;
   recipe: string;
   engine: string;
   q: string;
@@ -43,6 +45,17 @@ export interface StoredRecipeOption {
   updatedAt: string;
 }
 
+/**
+ * Raw print-export query values from `/api/rolls/:id.png` / `.svg`. `size` is a
+ * print preset id; `dpi`, `bleed`, and `crop` are validated by the print module.
+ */
+export interface PrintExportQuery {
+  size: string | null;
+  dpi: string | null;
+  bleed: string | null;
+  crop: string | null;
+}
+
 export interface RollFeedPage {
   rolls: RollFeedItem[];
   nextCursor: string | null;
@@ -60,9 +73,16 @@ export class RollFeedInputError extends Error {
   }
 }
 
+/** True when a feed URL (path or full URL) points at the Starred route. */
+export function isStarredFeedHref(href: string): boolean {
+  try {
+    return new URL(href, 'http://localhost').pathname === STARRED_ROLLS_PATH;
+  } catch {
+    return false;
+  }
+}
+
 export function parseRollFilters(url: URL): RollFilters {
-  const viewParam = url.searchParams.get('view');
-  const view: RollView = viewParam === 'starred' ? 'starred' : 'recent';
   const limitRaw = url.searchParams.get('limit');
   let limit: number | null = null;
   if (limitRaw !== null && limitRaw !== '') {
@@ -70,7 +90,7 @@ export function parseRollFilters(url: URL): RollFilters {
     if (Number.isInteger(parsed) && parsed >= 1 && parsed <= ROLL_FEED_MAX_LIMIT) limit = parsed;
   }
   return {
-    view,
+    starred: isStarredFeedHref(url.pathname) || url.searchParams.get('starred') === 'true',
     recipe: url.searchParams.get('recipe')?.trim() ?? '',
     engine: url.searchParams.get('engine')?.trim() ?? '',
     q: url.searchParams.get('q')?.trim() ?? '',
@@ -80,18 +100,27 @@ export function parseRollFilters(url: URL): RollFilters {
   };
 }
 
-/** Same-origin feed URL. Drops empty params. An unknown view is already normalized away. */
-export function rollFeedHref(filters: Partial<RollFilters>, pathname = '/rolls'): string {
+/** Same-origin feed URL. The Starred channel is the path, so it never adds a channel param. */
+export function rollFeedHref(filters: Partial<RollFilters>, pathname?: string): string {
   const params = new URLSearchParams();
-  if (filters.view === 'starred') params.set('view', 'starred');
   if (filters.recipe) params.set('recipe', filters.recipe);
   if (filters.engine) params.set('engine', filters.engine);
   if (filters.q) params.set('q', filters.q);
   if (filters.cursor) params.set('cursor', filters.cursor);
   if (filters.prev) params.set('prev', filters.prev);
   if (filters.limit) params.set('limit', String(filters.limit));
+  const path = filters.starred ? STARRED_ROLLS_PATH : (pathname ?? ROLLS_PATH);
   const query = params.toString();
-  return query ? `${pathname}?${query}` : pathname;
+  return query ? `${path}?${query}` : path;
+}
+
+/** Old bookmarks and links used `?view=starred`; send them to the real route. */
+export function starredFeedRedirect(url: URL): string | null {
+  if (url.searchParams.get('view') !== 'starred') return null;
+  const params = new URLSearchParams(url.searchParams);
+  params.delete('view');
+  const query = params.toString();
+  return query ? `${STARRED_ROLLS_PATH}?${query}` : STARRED_ROLLS_PATH;
 }
 
 /** Detail links may only send the reader back to a rolls URL. */
@@ -126,11 +155,17 @@ export interface RollFeedApi {
   createJson(body: unknown): RollHttpResult;
   recipesJson(): RollHttpResult;
   starJson(rollId: string, body: unknown): RollHttpResult;
-  png(rollId: string, width: string | null): RollHttpResult;
-  svg(rollId: string, width: string | null): RollHttpResult;
+  png(rollId: string, width: string | null, print?: PrintExportQuery | null): RollHttpResult;
+  svg(rollId: string, width: string | null, print?: PrintExportQuery | null): RollHttpResult;
 }
 
-export function rollDownloadName(recipe: string, seed: string, extension: 'png' | 'svg'): string {
+export function rollDownloadName(
+  recipe: string,
+  seed: string,
+  extension: 'png' | 'svg',
+  suffix?: string
+): string {
   const safe = (value: string) => value.replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'roll';
-  return `${safe(recipe)}-${safe(seed)}.${extension}`;
+  const extra = suffix ? `-${safe(suffix)}` : '';
+  return `${safe(recipe)}-${safe(seed)}${extra}.${extension}`;
 }

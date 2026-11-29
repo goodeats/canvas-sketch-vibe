@@ -526,11 +526,12 @@ a {
   }
 }
 
+/* Phones get a plain two-column gallery: every card fills its half of the feed. */
 .justified-grid {
   --row-h: 160px;
   --justified-gap: 8px;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--justified-gap);
   margin: 0;
   padding: 0;
@@ -538,16 +539,12 @@ a {
 }
 
 .justified-item {
-  flex: var(--ar) 1 calc(var(--ar) * var(--row-h));
-  aspect-ratio: var(--ar);
+  aspect-ratio: 1;
   min-width: 0;
-  max-width: 100%;
 }
 
 .justified-filler {
-  flex-grow: 999;
-  height: 0;
-  align-self: flex-start;
+  display: none;
   list-style: none;
   padding: 0;
 }
@@ -556,6 +553,21 @@ a {
   .justified-grid {
     --row-h: 220px;
     --justified-gap: 12px;
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .justified-item {
+    flex: var(--ar) 1 calc(var(--ar) * var(--row-h));
+    aspect-ratio: var(--ar);
+    max-width: 100%;
+  }
+
+  .justified-filler {
+    display: block;
+    flex-grow: 999;
+    height: 0;
+    align-self: flex-start;
   }
 }
 
@@ -572,6 +584,24 @@ a {
   }
 }
 
+/* Stories pin layout="phone" in a desktop browser, so the grid follows the shell. */
+.app-panels[data-layout="phone"] .justified-grid {
+  --row-h: 160px;
+  --justified-gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.app-panels[data-layout="phone"] .justified-item {
+  flex: none;
+  aspect-ratio: 1;
+  max-width: none;
+}
+
+.app-panels[data-layout="phone"] .justified-filler {
+  display: none;
+}
+
 .roll-vt {
   view-transition-name: var(--vt);
 }
@@ -584,13 +614,13 @@ a {
 
 /* App shell. Display is owned here so a phone never paints the docked sidebars. */
 :root {
-  --app-tabbar: calc(3rem + env(safe-area-inset-bottom, 0px));
+  --app-tabbar: calc(3.25rem + env(safe-area-inset-bottom, 0px));
 }
 
 .app-panels {
   position: relative;
   --app-topbar: calc(3rem + env(safe-area-inset-top, 0px));
-  --app-tabbar: calc(3rem + env(safe-area-inset-bottom, 0px));
+  --app-tabbar: calc(3.25rem + env(safe-area-inset-bottom, 0px));
   overflow-x: clip;
 }
 
@@ -611,7 +641,13 @@ a {
 .app-tabbar {
   display: flex;
   position: fixed;
+  min-height: var(--app-tabbar);
   padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* The keyboard and the tab bar would compete for the same bottom edge. */
+.app-tabbar[data-keyboard-open="true"] {
+  display: none;
 }
 
 .app-detail-title-inline {

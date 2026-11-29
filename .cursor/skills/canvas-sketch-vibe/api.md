@@ -60,18 +60,25 @@ Resource routes (React Router loaders, session + the existing origin check, no H
 
 | Method | Path | Body | Response |
 |--------|------|------|----------|
-| GET | `/rolls` | — | Recency feed. `view=starred` is the starred channel. `recipe`, `engine`, `q`, `cursor`, `limit` filter it. Unknown `view` is recent. |
+| GET | `/rolls` | — | Recency feed. `recipe`, `engine`, `q`, `cursor`, `limit` filter it. |
+| GET | `/rolls/starred` | — | Starred feed on its own route, with the same query filters. Old `/rolls?view=starred` URLs 302 here with the other params kept. |
 | GET | `/rolls/:rollId` | — | One stored roll, or a page 404 |
-| GET | `/api/rolls` | — | `{ rolls, nextCursor, view, recipe, engine, q }` |
+| GET | `/api/rolls` | — | `{ rolls, nextCursor, starred, recipe, engine, q }`. `starred=true` lists only starred rolls. |
 | GET | `/api/rolls/:rollId` | — | `{ roll }` or JSON 404 |
 | POST | `/api/rolls/:rollId/star` | `{ starred: boolean }` | `{ roll }` |
 | GET | `/api/rolls/:rollId/thread` | — | `{ rootId, ancestors, roll, children }`. Children are newest-first. Each node has `summary`. 404 if the roll is missing |
 | POST | `/api/rolls/:rollId/reroll` | `{ engine?: "same" \| "current" }` | 201 `{ roll }`. Child of that roll, new seed. `current` pins the child to this engine (2.0.0) and appends a linear revision when the pin differs. The parent row stays as it was |
+| POST | `/api/rolls/:rollId/share` | `{ includeRecipe?: boolean }` | `{ share }`. Publishes or updates the unlisted link; republishing keeps the slug. Does not rewrite the roll |
+| DELETE | `/api/rolls/:rollId/share` | — | `{ revoked: true }`, or 404 if not published. The old `/s/<slug>` now 404s |
 | GET | `/api/rolls/:rollId.png` | — | Stored PNG. `width` (64–4096) re-renders on the roll's pinned engine |
 | GET | `/api/rolls/:rollId.svg` | — | SVG re-render. Same `width` rule |
 | GET | `/api/recipes` | — | `{ recipes }` for the filter control |
 
 A missing pinned engine returns JSON 409 and leaves the width-less PNG download working. `/api` paths that are not a resource route stay JSON 404.
+
+## Public share pages
+
+`/s/<slug>` and `/s/<slug>/image.png` are GET/HEAD-only and skip the GitHub gate. They are the only signed-out surfaces besides PWA assets and `/healthz`; `/lab`, `/api`, and `/mcp` stay gated. The page shows the stored PNG and OG tags. Seed and recipe JSON appear only when `includeRecipe` was set at publish. Revoking deletes the row, so both routes 404. Types and parsers: `@shared/rolls/shares`.
 
 ## Generation API
 
@@ -102,7 +109,7 @@ Generated images auto-save under `prompts/` on disk. Names and filenames use hyp
 
 ## Hosted auth (GitHub OAuth)
 
-Off locally unless GitHub env vars are set. Production requires them (`docs/plans/deployment.md`). `/healthz`, `/sentry-config`, and `/mcp` are not gated. Staging-only `/debug-sentry` uses `SENTRY_PROBE_TOKEN`, not the GitHub session.
+Off locally unless GitHub env vars are set. Production requires them (`docs/plans/deployment.md`). `/healthz`, `/sentry-config`, `/hooks/sentry`, and `/mcp` are not gated. Staging-only `/debug-sentry` uses `SENTRY_PROBE_TOKEN`, not the GitHub session.
 
 | Method | Path | Body | Response |
 |--------|------|------|----------|
@@ -115,7 +122,7 @@ Off locally unless GitHub env vars are set. Production requires them (`docs/plan
 
 Unauthenticated pages redirect to `/login?next=…`. Unauthenticated `/api/*` returns `401 {"error":"Sign in required","login":"/login"}`.
 
-Browser mutations (non-GET/HEAD/OPTIONS, including route actions and `/api` writes) are origin-checked: `Sec-Fetch-Site: cross-site` is rejected, and `Origin` (fallback `Referer`) must match **this deploy’s** canonical origin (`https://traingles.com`, `https://staging.traingles.com`, or local loopback). Staging is not trusted on production and vice versa. `POST /mcp` and `/healthz` are exempt. OAuth `redirect_uri` comes from `APP_ORIGIN` / Fly app name, never the `Host` header.
+Browser mutations (non-GET/HEAD/OPTIONS, including route actions and `/api` writes) are origin-checked: `Sec-Fetch-Site: cross-site` is rejected, and `Origin` (fallback `Referer`) must match **this deploy’s** canonical origin (`https://traingles.com`, `https://staging.traingles.com`, or local loopback). Staging is not trusted on production and vice versa. `POST /mcp`, `/healthz`, and `/hooks/sentry` are exempt. OAuth `redirect_uri` comes from `APP_ORIGIN` / Fly app name, never the `Host` header.
 
 ## Sentry (hosted)
 
@@ -123,5 +130,6 @@ Browser mutations (non-GET/HEAD/OPTIONS, including route actions and `/api` writ
 |--------|------|------|----------|
 | GET | `/sentry-config` | public | `{ dsn, environment, release }`. `dsn` is `null` when `SENTRY_DSN` is unset. |
 | GET | `/debug-sentry` | `Authorization: Bearer <SENTRY_PROBE_TOKEN>` | Only when `FLY_APP_NAME` is `canvas-sketch-vibe-staging` (or explicit `SENTRY_ENVIRONMENT=staging` off Fly). `200 { ok, flushed, environment, release }` or `401`. Everywhere else (local, production, unknown apps): `404`. |
+| POST | `/hooks/sentry` | `Sentry-Hook-Signature` HMAC-SHA256 over the raw body with `SENTRY_WEBHOOK_SECRET`; public and stateless | `200 { ok, relayed }`, `401` bad/missing signature, `503` when the webhook secret or `SLACK_ALERTS_WEBHOOK_URL` is unset. Relays `issue`/`created` and `event_alert` to Slack; other resources are a no-op `200`. |
 
 Ops: [`docs/ops-sentry.md`](../../../docs/ops-sentry.md).

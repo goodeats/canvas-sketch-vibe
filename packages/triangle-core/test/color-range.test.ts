@@ -12,6 +12,7 @@ import {
 import { createStream } from '../src/engines/rng-v1-7-0.js';
 import { ENGINE_VERSION, generate, parseRecipe, RecipeError, renderSvg } from '../src/index.js';
 import type { Recipe } from '../src/recipe/parse-recipe.js';
+import { artwork } from './artwork.js';
 
 const recipesRoot = join(import.meta.dirname, '..', 'fixtures', 'recipes', 'v1');
 const goldenSeed = 'golden';
@@ -160,8 +161,8 @@ describe('color range basis (engine 1.7.0)', () => {
     const stroke = { basis: 'range' as const, from: '#4cc9f0', to: '#ffd60a' };
     const recipe = parseRecipe(colorRecipe({ fill, stroke, line: { width: 2, format: 'pixel' } }));
     const scene = generate(recipe, goldenSeed);
-    expect(scene.engineVersion).toBe('2.1.0');
-    expect(ENGINE_VERSION).toBe('2.1.0');
+    expect(scene.engineVersion).toBe('2.6.0');
+    expect(ENGINE_VERSION).toBe('2.6.0');
     expect(generate(recipe, goldenSeed)).toEqual(scene);
 
     const fillStream = createStream(goldenSeed, 0, 'fill');
@@ -337,10 +338,8 @@ describe('color range basis (engine 1.7.0)', () => {
     );
     const oldest = generate(defined, goldenSeed, '1.0.0');
     const current = generate(defined, goldenSeed);
-    expect(current.engineVersion).toBe('2.1.0');
-    const { engineVersion: _oldest, ...oldestArt } = oldest;
-    const { engineVersion: _current, ...currentArt } = current;
-    expect(currentArt).toEqual(oldestArt);
+    expect(current.engineVersion).toBe('2.6.0');
+    expect(artwork(current)).toEqual(artwork(oldest));
   });
 });
 
@@ -352,9 +351,7 @@ describe('color range goldens', () => {
       expect(scene.engineVersion).toBe('1.7.0');
       const current = generate(recipe, goldenSeed);
       expect(current.engineVersion).toBe(ENGINE_VERSION);
-      const { engineVersion: _pinned, ...pinnedArt } = scene;
-      const { engineVersion: _current, ...currentArt } = current;
-      expect(currentArt).toEqual(pinnedArt);
+      expect(artwork(current)).toEqual(artwork(scene));
       expect(renderSvg(current)).toBe(renderSvg(scene));
       await expect(`${JSON.stringify(scene, null, 2)}\n`).toMatchFileSnapshot(
         join('__goldens__', 'v1', `${name}.scene.json`)

@@ -1,4 +1,3 @@
-import { decodePngDataUri, type RgbaBuffer } from '../image/png-data-uri.js';
 import {
   type ColorDesign,
   type FillDesign,
@@ -10,6 +9,7 @@ import {
 import type { Scene, SceneItem, SceneLayer } from '../scene.js';
 import { interpolateRangeHex } from './color-v1-7-0.js';
 import { type ImageFit, samplePixelColor } from './image-v1-4-0.js';
+import { decodePngDataUri, type RgbaBuffer } from './png-v1-4-0.js';
 import { createStream, type RandomStream } from './rng-v1-7-0.js';
 
 /** Frozen engine 1.7.0 (OKLCH fill/stroke color ranges; keeps 1.6.0 line-width ranges). Do not edit; new behavior belongs in a new engine file. */
@@ -64,6 +64,9 @@ function sceneLayers(recipe: Recipe): SceneLayer[] | undefined {
 }
 
 export function generateV1_7_0(recipe: Recipe, seed: string): Scene {
+  if (recipe.base !== undefined) {
+    throw new Error(`engine ${ENGINE_V1_7_0} does not support base`);
+  }
   const layers = sceneLayers(recipe);
   return {
     sceneVersion: SCENE_V1_7_0,
@@ -105,6 +108,9 @@ function generateLayer(canvas: Canvas, layer: RecipeLayer, layerIndex: number, s
   const designs = layer.designs;
   if (designs.placement !== undefined) {
     throw new Error(`engine ${ENGINE_V1_7_0} does not support placement`);
+  }
+  if (designs.tone !== undefined) {
+    throw new Error(`engine ${ENGINE_V1_7_0} does not support tone`);
   }
   const frame = resolveLayerLayoutFrame(canvas, layer);
   const streams = {

@@ -1,3 +1,5 @@
+import { ENGINE_VERSION } from '@canvas-sketch-vibe/triangle-core/engine-info';
+import { engineSupportsTone } from '@features/tone/tone-engine';
 import type { LayerParamGroup, SketchDocument, SketchListItem } from '@shared/sketch';
 import type { ComponentType, ReactNode } from 'react';
 import {
@@ -13,6 +15,7 @@ import {
 } from './design-panel-forms';
 import { LayerImagePanel } from './layer-image-panel';
 import { LayerOverrideToggle } from './layer-override-toggle';
+import { LayerTonePanel } from './layer-tone-panel';
 import { TemplateDesignPanelForm } from './template-design-panel';
 import type { ParamsPath } from './use-param-binding';
 
@@ -42,11 +45,16 @@ interface BackgroundPanelFormProps {
   isLayered: boolean;
 }
 
+interface TonePanelFormProps {
+  engineVersion: string;
+  toneReady: boolean;
+}
+
 type DesignPanelComponent =
   | ComponentType<LayerScopedPanelFormProps>
   | ComponentType<FramePanelFormProps>
   | ComponentType<BackgroundPanelFormProps>
-  | ComponentType<FramePanelFormProps>;
+  | ComponentType<TonePanelFormProps>;
 
 export interface DesignPanelDefinition {
   id: string;
@@ -71,6 +79,12 @@ export const DESIGN_PANEL_REGISTRY: DesignPanelDefinition[] = [
     order: 0.5,
     visible: (ctx) => ctx.isLayered || ctx.previewSketch.type === 'imageTriangleMosaic',
     Component: LayerImagePanel
+  },
+  {
+    id: 'tone',
+    order: 0.55,
+    visible: (ctx) => ctx.isLayered || ctx.previewSketch.type === 'imageTriangleMosaic',
+    Component: LayerTonePanel
   },
   {
     id: 'layout',
@@ -143,6 +157,16 @@ export function renderDesignPanel(definition: DesignPanelDefinition, ctx: Design
 
   if (definition.id === 'image') {
     return <LayerImagePanel key={definition.id} persistedSketch={ctx.persistedSketch} />;
+  }
+
+  if (definition.id === 'tone') {
+    return (
+      <LayerTonePanel
+        key={definition.id}
+        engineVersion={ENGINE_VERSION}
+        toneReady={engineSupportsTone(ENGINE_VERSION)}
+      />
+    );
   }
 
   if (definition.id === 'background') {

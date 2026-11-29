@@ -7,6 +7,7 @@ import { createStream } from '../src/engines/rng-v1-7-0.js';
 import { ENGINE_VERSION, generate, parseRecipe, renderSvg } from '../src/index.js';
 import type { Recipe } from '../src/recipe/parse-recipe.js';
 import type { Scene, SceneItem } from '../src/scene.js';
+import { artwork } from './artwork.js';
 
 const recipesRoot = join(import.meta.dirname, '..', 'fixtures', 'recipes', 'v1');
 const goldenSeed = 'golden';
@@ -139,11 +140,9 @@ describe('match-stroke fill goldens', () => {
       expect(scene.engineVersion).toBe('2.0.0');
       const current = generate(recipe, goldenSeed);
       expect(current.engineVersion).toBe(ENGINE_VERSION);
-      expect(ENGINE_VERSION).toBe('2.1.0');
+      expect(ENGINE_VERSION).toBe('2.6.0');
       expect(scene.items.every((item) => item.fill === item.stroke && item.fill !== null)).toBe(true);
-      const { engineVersion: _pinned, ...pinnedArt } = scene;
-      const { engineVersion: _current, ...currentArt } = current;
-      expect(currentArt).toEqual(pinnedArt);
+      expect(artwork(current)).toEqual(artwork(scene));
       expect(renderSvg(current)).toBe(renderSvg(scene));
       await expect(`${JSON.stringify(scene, null, 2)}\n`).toMatchFileSnapshot(
         join('__goldens__', 'v1', `${name}.scene.json`)

@@ -1,0 +1,93 @@
+# Lab
+
+[Lab](/lab) is the signed-in canvas where you make a piece. Open a preset, a
+stored recipe, or a saved roll, change the recipe and seed, and watch the
+preview. Lab changes nothing in the library until you choose **Save as roll** or
+**Re-roll**.
+
+## Open a starting point
+
+With no roll, recipe, or preset in the URL, Lab starts from a **blank
+1080×1920** canvas — 9:16 iPhone portrait, the same default as **New Sketch**.
+Nothing is saved until you choose **Save as roll**.
+
+The controls panel lists two more ways in:
+
+- **Presets** — ready-made recipes such as `iphone-portrait`, `green-field`, or
+  `grid-minimal`. See [Presets](/docs/presets) for what each one is for.
+- **Stored recipes** — recipes you or an agent already saved.
+
+**Start blank** resets the document to the same 1080×1920 canvas at any time.
+Opening a preset or stored recipe keeps that document's own canvas size.
+
+From a saved roll, choose **Open in Lab** on the roll page. On a phone it is
+under **More actions**. Lab loads that roll's recipe, seed, and pinned engine;
+the saved roll stays exactly as it was.
+
+## Canvas size and aspect
+
+The **Canvas** section has aspect chips: **9:16** (1080×1920, the default),
+**1:1** (1080×1080), **4:5** (1080×1350), and **16:9** (1920×1080). Choosing a
+chip writes `canvas.width` and `canvas.height` only. Typing a width or height
+keeps whatever size you enter, including sizes that match no chip. Aspect is a
+UI shortcut; recipes have no aspect field.
+
+## Navigate the preview
+
+The preview opens fitted to the stage on an infinite board. Drag to pan,
+Space+drag when you would rather keep the click free, or middle-drag with a
+mouse. Scroll to zoom a wheel, pinch on a trackpad or with two fingers on a
+phone, and double-click to fit again. The controls at the bottom right show the
+current scale: zoom out, zoom in, **Fit to view**, and **Reset to 100%**.
+Changing an aspect chip fits the new frame.
+
+Zoom and pan only change what you see. Save, re-roll, and export still use the
+recipe's canvas size — 1080×1920 for the default 9:16 — not the zoomed size on
+screen.
+
+## Preview, seed, and engine
+
+The preview draws the current recipe with the current seed and engine pin. The
+**Engine** dropdown chooses the exact engine version used for the preview and
+the next save. A recipe that uses a newer field fails on an older pin; switch
+the pin or open the roll that already uses it. See [Engine pins](/docs/lab/engines).
+
+- Type a **seed** to return to an arrangement you know.
+- Choose the dice button (**New seed**) for a fresh one.
+- **Copy seed** puts the current seed on the clipboard.
+
+The same recipe, seed, and pinned engine always draw the same piece, so a seed
+is worth keeping.
+
+## Save and re-roll
+
+- **Save as roll** stores the current recipe, seed, pinned engine, and a
+  full-size PNG. The roll appears at the top of [Rolls](/rolls) straight away.
+- **Re-roll** makes a new seed and saves a child roll immediately. Open the
+  parent roll later to see the whole **thread**.
+
+Re-roll from a saved roll also offers **Use latest engine** when that roll's pin
+is older than the app's engine. The original roll is not changed.
+
+## Shape the piece
+
+Each layer has its own controls for layout, size, palette, fill, stroke, and
+line. Rotation is a recipe field today; Lab has no control for it yet. Optional
+attachments add more:
+
+- [Images and pixel fill](/docs/lab/images) — attach a PNG, choose a fit, and
+  sample its pixels.
+- [Tone](/docs/lab/tone) — shift fill or stroke lightness where the image
+  matches a condition.
+- [Placement](/docs/lab/placement) — stub; the recipe field exists, Lab controls
+  are still coming.
+- [Fields](/docs/lab/fields) — stub; seeded fields are in engine 2.5.0 and Lab
+  controls are still coming.
+
+The exact recipe keys and ranges are in the [Recipe reference](/docs/recipes).
+Terms are defined in the [Glossary](/docs/glossary).
+
+## Related
+
+- [Rolls](/docs/rolls) — the feed, stars, filters, detail, and export.
+- [Getting started](/docs/getting-started) — the first walkthrough.

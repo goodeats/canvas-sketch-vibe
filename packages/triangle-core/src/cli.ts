@@ -1,23 +1,28 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { Command, InvalidArgumentError, Option } from 'commander';
 import {
-  assertItemBudget,
   assertReleasedEngine,
   CLI_RERENDER_RECOVERY_HINT,
   ENGINE_VERSION,
   generate,
   generatePinned,
   newSeed,
+  PRINT_PRESET_IDS,
   parseRecipe,
   type Recipe,
   RecipeError,
-  renderSvg
+  renderPlotSvg,
+  renderPrintSvg,
+  renderSvg,
+  resolvePrintSize,
+  validateRecipe
 } from './index.js';
 import { renderPng } from './render/render-png.js';
 import { encodeSequence } from './sequence/encode.js';
 import { DEFAULT_SEQUENCE_FPS, runSequence, SEQUENCE_FRAME_CAP } from './sequence/run-sequence.js';
 import { DEFAULT_DB_PATH, openStore, type RecipeStore } from './store/index.js';
+import { sweep } from './sweep/index.js';
 
 function readJson(file: string): unknown {
   try {
@@ -55,6 +60,47 @@ function maxFramesArg(value: string): number {
   return parsed;
 }
 
+function sweepValues(value: string): string[] {
+  const parts = value.split(',').map((part) => part.trim());
+  if (parts.length === 0 || parts.some((part) => part.length === 0)) {
+    throw new InvalidArgumentError('expected a comma-separated list of values');
+  }
+  return parts;
+}
+
+const LOCK_TRAITS = ['position', 'size', 'rotation', 'fill', 'stroke', 'line'] as const;
+
+function parseLockList(value: string): Array<(typeof LOCK_TRAITS)[number]> {
+  const parts = value
+    .split(',')
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+  if (parts.length === 0) throw new InvalidArgumentError('expected at least one lock trait');
+  const allowed = new Set<string>(LOCK_TRAITS);
+  for (const part of parts) {
+    if (!allowed.has(part)) {
+      throw new InvalidArgumentError(`unknown lock trait "${part}" (expected ${LOCK_TRAITS.join(', ')})`);
+    }
+  }
+  return parts as Array<(typeof LOCK_TRAITS)[number]>;
+}
+
+function chainBaseMode(value: string): 'first' | 'previous' {
+  if (value === 'first' || value === 'previous') return value;
+  throw new InvalidArgumentError('expected first or previous');
+}
+
+function svgAtWidth(
+  svg: string,
+  width: number | undefined,
+  canvasWidth: number,
+  canvasHeight: number
+): string {
+  if (width === undefined || width === canvasWidth) return svg;
+  const height = Math.max(1, Math.round((width * canvasHeight) / canvasWidth));
+  return svg.replace(/^(<svg\b[^>]*?)\swidth="\d+"\sheight="\d+"/, `$1 width="${width}" height="${height}"`);
+}
+
 const print = (value: unknown) => console.log(JSON.stringify(value));
 process.stdout.on('error', (error: NodeJS.ErrnoException) => {
   if (error.code === 'EPIPE') process.exit(0);
@@ -78,9 +124,8 @@ program
   .description('check a recipe against the schema and the current engine item budget')
   .argument('<recipe>', 'recipe JSON file')
   .action((file: string) => {
-    const recipe = parseRecipe(readJson(file));
-    assertItemBudget(recipe);
-    print({ ok: true, schemaVersion: recipe.schemaVersion, name: recipe.name ?? null });
+    const { recipe, warnings } = validateRecipe(readJson(file));
+    print({ ok: true, schemaVersion: recipe.schemaVersion, name: recipe.name ?? null, warnings });
   });
 
 program
@@ -115,10 +160,14 @@ program
       .default('both')
   )
   .option('-w, --width <px>', 'PNG width in pixels (default: canvas width)', positiveInt)
-  .option('--scene', 'also write the scene JSON')
+  .option('--scene', 'also write the scene JSON next to the other outputs')
+  .option('--plot', 'also write a plotter SVG with outlines grouped by ink colour')
+  .option('--scene-out <file>', 'write the resolved scene JSON to this path')
+  .option('--base <scene.json>', 'resolved scene JSON used as recipe.base.scene (engine 2.2.0)')
+  .option('--lock <traits>', `comma-separated traits to pin from --base (${LOCK_TRAITS.join(',')})`)
   .option(
     '--save',
-    'store each roll (PNG + seed + engine version); a recipe file is saved as a revision first'
+    'store each roll (PNG + seed + engine version + scene); a recipe file is saved as a revision first'
   )
   .action(
     (
@@ -130,11 +179,21 @@ program
         format: 'svg' | 'png' | 'both' | 'none';
         width?: number;
         scene?: boolean;
+        plot?: boolean;
+        sceneOut?: string;
+        base?: string;
+        lock?: string;
         save?: boolean;
       }
     ) => {
       if (options.seed !== undefined && options.count > 1) {
         throw new InvalidArgumentError('--seed reproduces one roll; drop --count or --seed');
+      }
+      if (options.base !== undefined && options.lock === undefined) {
+        throw new InvalidArgumentError('--base requires --lock');
+      }
+      if (options.lock !== undefined && options.base === undefined) {
+        throw new InvalidArgumentError('--lock requires --base');
       }
 
       let recipe: Recipe;
@@ -146,7 +205,9 @@ program
         recipe = parseRecipe(json);
         name = recipe.name ?? basename(ref, '.json');
         if (options.save) {
-          stored = db().saveRecipe(json, { name }).revision;
+          // Do not persist generate-time base on the stored revision.
+          const { base: _base, ...withoutBase } = json as Record<string, unknown>;
+          stored = db().saveRecipe(withoutBase, { name }).revision;
           engineVersion = stored.engineVersion;
         }
       } else {
@@ -156,8 +217,21 @@ program
         if (options.save) stored = revision;
       }
 
+      if (options.base !== undefined && options.lock !== undefined) {
+        const baseScene = readJson(options.base);
+        recipe = parseRecipe({
+          ...recipe,
+          base: {
+            scene: baseScene,
+            lock: parseLockList(options.lock)
+          }
+        });
+      }
+
       const outDir = resolve(options.out);
-      if (options.format !== 'none' || options.scene) mkdirSync(outDir, { recursive: true });
+      if (options.format !== 'none' || options.scene || options.plot || options.sceneOut) {
+        mkdirSync(outDir, { recursive: true });
+      }
 
       for (let roll = 0; roll < options.count; roll += 1) {
         const seed = options.seed ?? newSeed();
@@ -167,20 +241,30 @@ program
           options.format === 'png' || options.format === 'both' || options.save
             ? renderPng(svg, { width: options.width })
             : undefined;
-        const base = join(outDir, `${name}-${seed}`);
+        const fileBase = join(outDir, `${name}-${seed}`);
         const written: Record<string, string> = {};
 
         if (options.format === 'svg' || options.format === 'both') {
-          written.svg = `${base}.svg`;
+          written.svg = `${fileBase}.svg`;
           writeFileSync(written.svg, svg);
         }
         if (png && (options.format === 'png' || options.format === 'both')) {
-          written.png = `${base}.png`;
+          written.png = `${fileBase}.png`;
           writeFileSync(written.png, png);
         }
         if (options.scene) {
-          written.scene = `${base}.scene.json`;
+          written.scene = `${fileBase}.scene.json`;
           writeFileSync(written.scene, JSON.stringify(scene));
+        }
+        if (options.plot) {
+          written.plot = `${fileBase}.plot.svg`;
+          writeFileSync(written.plot, renderPlotSvg(scene));
+        }
+        if (options.sceneOut) {
+          const sceneOut = resolve(options.sceneOut);
+          mkdirSync(dirname(sceneOut), { recursive: true });
+          writeFileSync(sceneOut, `${JSON.stringify(scene, null, 2)}\n`);
+          written.sceneOut = sceneOut;
         }
 
         const saved =
@@ -192,7 +276,8 @@ program
                   engineVersion: scene.engineVersion,
                   itemCount: scene.items.length,
                   png,
-                  pngWidth: options.width ?? recipe.canvas.width
+                  pngWidth: options.width ?? recipe.canvas.width,
+                  scene
                 }).id,
                 recipe: name,
                 revision: stored.revision
@@ -229,13 +314,34 @@ program
     maxFramesArg,
     SEQUENCE_FRAME_CAP
   )
+  .option(
+    '--chain-base <mode>',
+    'lock later frames to frame 0 (first) or the previous frame (previous); requires --lock (engine 2.2.0)',
+    chainBaseMode
+  )
+  .option('--lock <traits>', `comma-separated traits for --chain-base (${LOCK_TRAITS.join(',')})`)
   .option('-o, --out <dir>', 'output directory', 'sequence')
   .action(
     (
       framesPath: string,
       recipeFile: string,
-      options: { engine: string; seed?: string; layer: number; fps: number; maxFrames: number; out: string }
+      options: {
+        engine: string;
+        seed?: string;
+        layer: number;
+        fps: number;
+        maxFrames: number;
+        out: string;
+        chainBase?: 'first' | 'previous';
+        lock?: string;
+      }
     ) => {
+      if (options.chainBase !== undefined && options.lock === undefined) {
+        throw new InvalidArgumentError('--chain-base requires --lock');
+      }
+      if (options.lock !== undefined && options.chainBase === undefined) {
+        throw new InvalidArgumentError('--lock requires --chain-base');
+      }
       const recipe = parseRecipe(readJson(recipeFile));
       const seed = options.seed ?? newSeed();
       const result = runSequence({
@@ -246,7 +352,10 @@ program
         layer: options.layer,
         fps: options.fps,
         maxFrames: options.maxFrames,
-        outDir: resolve(options.out)
+        outDir: resolve(options.out),
+        ...(options.chainBase !== undefined && options.lock !== undefined
+          ? { chainBase: options.chainBase, lock: parseLockList(options.lock) }
+          : {})
       });
       print({
         seed: result.manifest.seed,
@@ -256,8 +365,69 @@ program
         frameCount: result.manifest.frameCount,
         sourceFrameCount: result.manifest.sourceFrameCount,
         truncated: result.manifest.truncated,
+        chainBase: options.chainBase ?? null,
+        lock: options.lock ? parseLockList(options.lock) : null,
         manifest: result.manifestPath,
         frames: result.framePaths
+      });
+    }
+  );
+
+program
+  .command('sweep')
+  .description(
+    'vary one recipe JSON path across values at one seed; writes one PNG per value plus a labeled contact-sheet PNG. Ephemeral: reads a stored recipe if the ref is not a file, never writes rolls.'
+  )
+  .argument('<recipe>', 'recipe JSON file, or the name/id of a stored recipe')
+  .option('-s, --seed <seed>', 'seed held across every value (default: one fresh seed)')
+  .requiredOption(
+    '--param <path>',
+    'dot-separated recipe path to vary, for example layers.0.designs.size.max'
+  )
+  .requiredOption('--values <values>', 'comma-separated replacement values', sweepValues)
+  .option('-o, --out <dir>', 'output directory', 'sweeps')
+  .option('--columns <n>', 'contact-sheet columns (default: 4, capped at the value count)', positiveInt)
+  .action(
+    (
+      ref: string,
+      options: { seed?: string; param: string; values: string[]; out: string; columns?: number }
+    ) => {
+      let recipe: Recipe;
+      let engineVersion = ENGINE_VERSION;
+      if (existsSync(ref)) {
+        recipe = parseRecipe(readJson(ref));
+      } else {
+        const revision = db().getRevision(ref);
+        ({ recipe } = revision);
+        engineVersion = revision.engineVersion;
+      }
+
+      const seed = options.seed ?? newSeed();
+      const result = sweep(recipe, seed, options.param, options.values, {
+        engineVersion,
+        ...(options.columns !== undefined ? { columns: options.columns } : {})
+      });
+
+      const outDir = resolve(options.out);
+      mkdirSync(outDir, { recursive: true });
+      const frames = result.frames.map((frame) => {
+        const path = join(outDir, frame.file);
+        writeFileSync(path, frame.png);
+        return { index: frame.index, value: frame.value, items: frame.scene.items.length, path };
+      });
+      const contactSheet = join(outDir, result.contactSheet.file);
+      writeFileSync(contactSheet, result.contactSheet.png);
+
+      print({
+        seed: result.seed,
+        param: result.param,
+        engineVersion: result.engineVersion,
+        contactSheet,
+        width: result.contactSheet.width,
+        height: result.contactSheet.height,
+        columns: result.contactSheet.columns,
+        rows: result.contactSheet.rows,
+        frames
       });
     }
   );
@@ -381,7 +551,8 @@ program
       engineVersion: scene.engineVersion,
       itemCount: scene.items.length,
       png,
-      pngWidth: sourceRevision.recipe.canvas.width
+      pngWidth: sourceRevision.recipe.canvas.width,
+      scene
     });
     print({
       originalRollId: source.id,
@@ -400,7 +571,9 @@ program
 
 program
   .command('export-roll')
-  .description('write the stored PNG of a roll, or re-render it at another width')
+  .description(
+    'write the stored PNG of a roll, re-render it at another width or print size, or write a plot SVG'
+  )
   .argument('<rollId>')
   .option('-o, --out <dir>', 'output directory', 'rolls')
   .option(
@@ -408,29 +581,148 @@ program
     "re-render at this width from the revision + seed using the roll's exact pinned engine",
     positiveInt
   )
-  .action((rollId: string, options: { out: string; width?: number }) => {
-    const stored = db().getRollPng(rollId);
-    const { roll } = stored;
-    let png = stored.png;
-    if (options.width !== undefined && options.width !== roll.pngWidth) {
-      const { recipe } = db().getRevision(roll.recipe, roll.revision);
-      png = renderPng(
-        renderSvg(
-          generatePinned(recipe, roll.seed, roll.engineVersion, {
+  .option('--plot', 'write a plotter SVG (outlines grouped by ink colour) instead of the PNG')
+  .option(
+    '-s, --size <preset>',
+    `print size preset (${PRINT_PRESET_IDS.join(', ')}); PNG in real pixels plus a real-unit SVG`
+  )
+  .option('--preset <preset>', 'alias for --size')
+  .option('--dpi <dpi>', 'print pixels per inch (default 300; requires --size)', positiveInt)
+  .option('--bleed', 'extend the background 0.125 in past trim (requires --size)')
+  .option('--crop-marks', 'draw crop marks outside trim (requires --size)')
+  .addOption(
+    new Option('-f, --format <format>', 'print export files to write')
+      .choices(['png', 'svg', 'both'])
+      .default('png')
+  )
+  .action(
+    (
+      rollId: string,
+      options: {
+        out: string;
+        width?: number;
+        plot?: boolean;
+        size?: string;
+        preset?: string;
+        dpi?: number;
+        bleed?: boolean;
+        cropMarks?: boolean;
+        format: 'png' | 'svg' | 'both';
+      }
+    ) => {
+      const sizeId = options.size ?? options.preset;
+      if (options.plot && (sizeId || options.width !== undefined)) {
+        throw new Error('--plot is mutually exclusive with --size and --width.');
+      }
+      if (options.size && options.preset && options.size !== options.preset) {
+        throw new Error('--size and --preset are aliases; pass only one value.');
+      }
+      if (sizeId && options.width !== undefined) {
+        throw new Error('--size and --width are mutually exclusive; pass one of them.');
+      }
+      if (!sizeId && (options.dpi !== undefined || options.bleed || options.cropMarks)) {
+        throw new Error('--dpi, --bleed, and --crop-marks require --size.');
+      }
+
+      const stored = db().getRollPng(rollId);
+      const { roll } = stored;
+      const outDir = resolve(options.out);
+      mkdirSync(outDir, { recursive: true });
+
+      if (options.plot) {
+        const storedScene = db().getRollScene(rollId);
+        let scene = storedScene;
+        if (!scene) {
+          const { recipe } = db().getRevision(roll.recipe, roll.revision);
+          scene = generatePinned(recipe, roll.seed, roll.engineVersion, {
             rollId,
-            width: options.width,
-            recoveryHint: CLI_RERENDER_RECOVERY_HINT
-          })
-        ),
-        { width: options.width }
-      );
+            width: recipe.canvas.width,
+            recoveryHint: 'Drop --plot for the stored PNG.'
+          });
+        }
+        const path = resolve(outDir, `${roll.recipe}-r${roll.revision}-${roll.seed}.plot.svg`);
+        writeFileSync(path, renderPlotSvg(scene));
+        print({ ...roll, path, plot: true });
+        return;
+      }
+
+      if (sizeId) {
+        const size = resolvePrintSize(sizeId, {
+          dpi: options.dpi ?? 300,
+          bleed: options.bleed === true,
+          cropMarks: options.cropMarks === true
+        });
+        const { recipe } = db().getRevision(roll.recipe, roll.revision);
+        const scene = generatePinned(recipe, roll.seed, roll.engineVersion, {
+          rollId,
+          width: size.widthPx,
+          recoveryHint: CLI_RERENDER_RECOVERY_HINT
+        });
+        const base = `${roll.recipe}-r${roll.revision}-${roll.seed}-${size.preset.id}-${size.dpi}dpi`;
+        const pngPath = resolve(outDir, `${base}.png`);
+        const svgPath = resolve(outDir, `${base}.svg`);
+        if (options.format !== 'svg') {
+          const png = renderPng(renderPrintSvg(scene, size, { unit: 'pixel' }));
+          writeFileSync(pngPath, png);
+        }
+        if (options.format !== 'png') {
+          writeFileSync(svgPath, renderPrintSvg(scene, size));
+        }
+        print({
+          ...roll,
+          path: options.format === 'svg' ? svgPath : pngPath,
+          ...(options.format === 'both' ? { svgPath } : {}),
+          width: size.widthPx,
+          height: size.heightPx,
+          printSize: size.preset.id,
+          dpi: size.dpi,
+          bleed: size.bleed,
+          cropMarks: size.cropMarks,
+          physicalWidth: size.width,
+          physicalHeight: size.height
+        });
+        return;
+      }
+
+      let png = stored.png;
+      if (options.width !== undefined && options.width !== roll.pngWidth) {
+        const { recipe } = db().getRevision(roll.recipe, roll.revision);
+        png = renderPng(
+          renderSvg(
+            generatePinned(recipe, roll.seed, roll.engineVersion, {
+              rollId,
+              width: options.width,
+              recoveryHint: CLI_RERENDER_RECOVERY_HINT
+            })
+          ),
+          { width: options.width }
+        );
+      }
+      const width = options.width ?? roll.pngWidth;
+      const path = resolve(outDir, `${roll.recipe}-r${roll.revision}-${roll.seed}-${width}.png`);
+      writeFileSync(path, png);
+
+      let svgPath: string | undefined;
+      if (options.format !== 'png') {
+        const { recipe } = db().getRevision(roll.recipe, roll.revision);
+        const scene = generatePinned(recipe, roll.seed, roll.engineVersion, {
+          rollId,
+          width,
+          recoveryHint: CLI_RERENDER_RECOVERY_HINT
+        });
+        const svg = svgAtWidth(renderSvg(scene), options.width, recipe.canvas.width, recipe.canvas.height);
+        svgPath = resolve(outDir, `${roll.recipe}-r${roll.revision}-${roll.seed}-${width}.svg`);
+        writeFileSync(svgPath, svg);
+      }
+
+      print({
+        ...roll,
+        path: options.format === 'svg' && svgPath ? svgPath : path,
+        ...(svgPath ? { svgPath } : {}),
+        width
+      });
     }
-    mkdirSync(resolve(options.out), { recursive: true });
-    const width = options.width ?? roll.pngWidth;
-    const path = resolve(options.out, `${roll.recipe}-r${roll.revision}-${roll.seed}-${width}.png`);
-    writeFileSync(path, png);
-    print({ ...roll, path, width });
-  });
+  );
 
 try {
   await program.parseAsync();

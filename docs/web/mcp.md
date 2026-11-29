@@ -1,0 +1,185 @@
+# MCP server
+
+The **triangle** MCP server lets an agent work with the same engine and library
+as the app. It can list presets, validate a recipe, roll and save art, star
+rolls, and return images back into the chat.
+
+There are two ways to connect:
+
+- **Cursor, local (stdio)** — the repository's `.cursor/mcp.json` starts the
+  server on your machine and uses your local `data/art.sqlite`.
+- **Hosted (HTTP)** — `POST /mcp` on the deployed app. It shares the hosted
+  library, so rolls saved through it appear on [Rolls](/rolls).
+
+Both speak the same tools and share the same engine pins. The private
+`@traingles` shadcn component registry (`GET /r/*.json`) is a different
+Bearer-auth surface; see the repo operator note [`docs/registry.md`](../registry.md).
+
+## In Cursor (stdio)
+
+The repository ships `.cursor/mcp.json`, so the **triangle** server appears under
+**Customize → MCP**. Enable it, then ask in chat. For example:
+
+- "Show me the triangle presets, then roll green-field 4 times." Those rolls are
+  stored. Pass `save: false` on the `roll` tool for a throwaway preview.
+- "Make it pink on navy with fewer, bigger triangles. Roll 4."
+- "Save that recipe as `navy-pink` and save 6 rolls." Then "Star the second and
+  fifth."
+- "Show my starred rolls."
+- "Give me roll `<id>` at 3000px."
+
+The checked-in config looks like this:
+
+```json
+{
+  "mcpServers": {
+    "triangle": {
+      "type": "stdio",
+      "command": "${workspaceFolder}/node_modules/.bin/tsx",
+      "args": ["${workspaceFolder}/packages/triangle-mcp/src/server.ts"],
+      "env": {
+        "ART_DB_PATH": "${workspaceFolder}/data/art.sqlite"
+      }
+    }
+  }
+}
+```
+
+Other MCP clients can run `npm run mcp` for the same stdio server. It speaks MCP
+protocol `2026-07-28` and still serves clients on the older `initialize`
+handshake. Set `ART_DB_PATH` to choose another database file.
+
+## Hosted (POST /mcp)
+
+The deployed app exposes the same server over Streamable HTTP at:
+
+```text
+https://traingles.com/mcp
+```
+
+Staging uses `https://staging.traingles.com/mcp`. The endpoint is POST-only and
+stateless, and it shares `/data/art.sqlite` with the hosted app.
+
+The browser GitHub session does not apply here. Send a **Bearer token** instead:
+
+```json
+{
+  "mcpServers": {
+    "triangle-hosted": {
+      "url": "https://traingles.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:MCP_TOKEN}"
+      }
+    }
+  }
+}
+```
+
+Ask the app owner for the token and put it in your local `MCP_TOKEN`
+environment variable. The token itself is a server-side secret; it never appears
+in this page or in a recipe.
+
+If the server has no token configured, `/mcp` answers `503` with
+`WWW-Authenticate: Bearer` while the rest of the app keeps running. A missing or
+wrong token is `401` with the same challenge. Browser requests from an origin
+other than the app's own, or one not explicitly allowed, get `403`. Clients that
+send no `Origin` header, such as Cursor and curl, are allowed.
+
+## Tools
+
+| Tool | What it does |
+| ---- | ------------ |
+| `list_presets` | The same starting recipes as [Presets](/docs/presets). |
+| `validate_recipe` | Returns `{ ok, schemaVersion, name, warnings }`. Warnings flag footguns the schema allows, such as a `contain` image that letterboxes under `placement`. |
+| `roll` | Rolls a recipe. It saves the revision and the rolls unless `save` is false. Accepts an inline recipe, a stored name, or `recipe.base: { rollId, lock, ids? }` to start from a saved roll's scene. Saved rolls come back with `resource_link` blocks for their PNG and SVG. |
+| `sequence` | Rotoscopes frames through one layer at one seed and an exact `engineVersion`. Frames are ephemeral and are not saved as rolls. |
+| `save_recipe` | Saves or updates a recipe by name. Identical JSON adds no revision. |
+| `list_recipes` | Lists stored recipes, newest first. |
+| `get_recipe` | Returns a stored recipe and its pin. |
+| `list_rolls` | Lists rolls. |
+| `star_roll` | Adds or removes a roll from Starred. |
+| `get_roll_image` | Returns a roll's PNG plus `resource_link` blocks for its HTTPS PNG and SVG. Omit `width` to get the stored image; a width re-renders with the roll's pinned engine. |
+| `upgrade_recipe` | Copies a revision onto a newer pin. The original stays. |
+| `upgrade_roll` | Copies a roll onto a newer pin, keeps the source seed, and sets `parentRollId` to the source. |
+
+New work in the app starts at **1080×1920 (9:16 iPhone portrait)**. MCP does not
+invent a canvas: `recipe.canvas.width` and `height` are required, so pass them in
+an inline recipe or copy the `iphone-portrait` preset returned by
+`list_presets`. The `width` argument on `roll`, `sequence`, and
+`get_roll_image` is a preview/export width, not a canvas default.
+
+A few behaviours worth knowing:
+
+- An inline recipe with no `name` is stored as `untitled-` plus a short hash of
+  the parsed recipe, so the roll still shows up in the feed.
+- `parentRollId` on `roll` stores the result as a child of that roll when saving
+  stays on.
+- `roll` and `sequence` accept `recipe.base: { rollId, lock, ids? }` instead of
+  an inline `scene`. The hosted boundary loads that stored roll's saved scene
+  before generate. Rolls saved before engine 2.2.0 have no stored scene, and
+  older pins reject `base`.
+- `list_recipes` and `list_rolls` are paged: pass `limit` (default 20, max 200)
+  and the previous response's opaque `nextCursor` as `cursor`. An invalid or
+  tampered cursor returns a tool error.
+- `roll` has a response budget of `count × width` ≤ 8192 preview pixels, such as
+  8×512 or 4×1024. Larger requests fail with `isError`; save the rolls and use
+  `get_roll_image` instead. Local previews default to 512 px wide and hosted
+  previews to 384 px. Saved rolls are still stored at full canvas size.
+
+## Prompts
+
+The server advertises one prompt, **`make-art`**. Its arguments are `idea` (what
+the piece should look like) and `preset` (where to start; default `green-field`).
+It returns the same loop as the [`make-art` skill](../../.cursor/skills/make-art/SKILL.md)
+and the [first-image guide](../guides/first-mvp-image/README.md): start from a
+preset, edit the fewest fields, roll 3–4 previews and look at them, keep and star
+a keeper, then export. Its text is plain guidance; it does not call tools for
+you.
+
+## Resources
+
+Roll images are MCP resources at the **same HTTPS paths the app already serves**:
+
+```text
+https://traingles.com/api/rolls/<rollId>.png
+https://traingles.com/api/rolls/<rollId>.svg
+```
+
+These are the URLs behind [`/lab`](/lab), the roll detail page, and the roll
+tile menu. `resources/list` returns the newest 50 rolls (PNG and SVG each) plus
+stored recipes; `resources/read` accepts any stored roll id, not only the listed
+page. Recipe resources use `triangle://recipes/<recipeId>` and return the saved
+recipe JSON.
+
+Every saved `roll` result and every `get_roll_image` result includes
+[`resource_link`](https://modelcontextprotocol.io/specification/2026-07-28/server/resources)
+content blocks pointing at the HTTPS PNG and SVG. A client can pass either URI
+straight to `resources/read` to get the bytes over MCP. The direct URL is behind
+the app's GitHub session, so opening it in a browser still needs the owner's
+login. A `save: false` preview has no stored roll, so it has no link. Links use
+`APP_ORIGIN` when it is set (the deploy's canonical public origin); otherwise
+hosted `/mcp` uses the request origin, and stdio falls back to
+`http://localhost:5173`.
+
+## Sequences over MCP
+
+`sequence` draws one frame after another through a single layer at one seed and
+an exact engine pin. Positions stay put; only the sampled image changes.
+
+- Pass `frames` as base64 PNG/JPEG, data URIs, or HTTPS URLs. Hosted decoded
+  caps are 48 frames, 2 MB per frame, and 32 MB total.
+- The hosted request body is capped at 4 MiB. Inline base64 shares that budget
+  with the JSON around it, so prefer HTTPS URLs for larger sets; the server
+  fetches them and the decoded caps still apply.
+- At most 8 MiB of rendered output comes back per call. Over that, use fewer
+  frames, a smaller canvas, or `encode: "gif"`.
+- `encode: "gif"` returns one GIF. There is no hosted MP4.
+- Recipes with `placement.action: "retry"` are refused, because retrying would
+  make frames flicker.
+
+## Related
+
+- [Recipes](/docs/recipes) — the JSON these tools read and write.
+- [Presets](/docs/presets) — what `list_presets` returns.
+- [Engine pins](/docs/lab/engines) — why a roll keeps its engine version.
+- [Glossary](/docs/glossary) — recipe, roll, revision, pin, and base.

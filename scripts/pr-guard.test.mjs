@@ -43,6 +43,61 @@ describe('pr-guard', () => {
     expect(isAllowedFrozenDiff(guardPatch)).toBe(true);
   });
 
+  it('allows a one-way PAT-118 PNG decoder import retarget on a frozen engine', () => {
+    const freeze = [
+      '@@ -1 +1 @@',
+      "-import { decodePngDataUri, type RgbaBuffer } from '../image/png-data-uri.js';",
+      "+import { decodePngDataUri, type RgbaBuffer } from './png-v1-4-0.js';"
+    ].join('\n');
+    expect(isAllowedFrozenDiff(freeze)).toBe(true);
+    const withTone = [
+      freeze,
+      '@@ -10,0 +11,3 @@',
+      '+  if (designs.tone !== undefined) {',
+      guardThrow.replace('color basis range', 'tone'),
+      '+  }'
+    ].join('\n');
+    expect(isAllowedFrozenDiff(withTone)).toBe(true);
+  });
+
+  it('rejects a reverse PNG decoder retarget back onto the live decoder', () => {
+    const reverse = [
+      '@@ -1 +1 @@',
+      "-import { decodePngDataUri, type RgbaBuffer } from './png-v1-4-0.js';",
+      "+import { decodePngDataUri, type RgbaBuffer } from '../image/png-data-uri.js';"
+    ].join('\n');
+    expect(isAllowedFrozenDiff(reverse)).toBe(false);
+
+    // Adding the live import is never allowed, even next to a permitted throw.
+    const addedLive = [
+      '@@ -10,0 +11,4 @@',
+      '+  if (designs.tone !== undefined) {',
+      guardThrow.replace('color basis range', 'tone'),
+      '+  }',
+      "+import { decodePngDataUri, type RgbaBuffer } from '../image/png-data-uri.js';"
+    ].join('\n');
+    expect(isAllowedFrozenDiff(addedLive)).toBe(false);
+
+    // Dropping the frozen import without adding the live one is not a retarget.
+    const removedFrozen = [
+      '@@ -1 +1 @@',
+      "-import { decodePngDataUri, type RgbaBuffer } from './png-v1-4-0.js';"
+    ].join('\n');
+    expect(isAllowedFrozenDiff(removedFrozen)).toBe(false);
+
+    const guarded = evaluatePrGuard({
+      engineVersion: '2.3.0',
+      files: [
+        {
+          status: 'M',
+          path: 'packages/triangle-core/src/engines/image-v2-2-0.ts',
+          patch: reverse
+        }
+      ]
+    });
+    expect(guarded.ok).toBe(false);
+  });
+
   it('fails a math edit or a delete of an older engine and allows the current engine', () => {
     const math = '@@ -1 +1 @@\n-const n = 1;\n+const n = 2;';
     const older = evaluatePrGuard({

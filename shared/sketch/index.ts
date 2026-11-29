@@ -1,3 +1,4 @@
+export * from './aspect-presets.js';
 export type { SketchAssetUploadResult } from './assets.js';
 export * from './assets.js';
 export * from './color.js';
@@ -28,6 +29,7 @@ export * from './source-images.js';
 export * from './storage.js';
 export * from './stroke-color.js';
 export * from './template-selection.js';
+export * from './tone.js';
 export * from './triangle.js';
 export * from './types.js';
 export * from './utils.js';

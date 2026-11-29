@@ -2,6 +2,12 @@
 export interface SceneItem {
   shape: 'triangle';
   layer: number;
+  /**
+   * Stable item id (engine 2.2.0+). Format `${seed}:L${layer}:I${index}` where
+   * `index` is the generation slot in that layer (layout loop index; skipped
+   * placement slots are omitted). Optional so historical scenes stay valid.
+   */
+  id?: string;
   /** Center (circumcenter) in canvas pixels. */
   x: number;
   y: number;
@@ -12,6 +18,33 @@ export interface SceneItem {
   fill: string | null;
   stroke: string | null;
   lineWidth: number;
+}
+
+/** Traits that `recipe.base.lock` can pin from a previous scene (engine 2.2.0). */
+export type LockTrait = 'position' | 'size' | 'rotation' | 'fill' | 'stroke' | 'line';
+
+/**
+ * Deterministic scene item id for engine 2.2.0+.
+ * Matching a base scene across seeds uses the `L${layer}:I${index}` suffix.
+ */
+export function sceneItemId(seed: string, layer: number, index: number): string {
+  return `${seed}:L${layer}:I${index}`;
+}
+
+/** Layer+index key used to match base items when seeds differ. */
+export function sceneItemSlotKey(layer: number, index: number): string {
+  return `L${layer}:I${index}`;
+}
+
+/** Parse `sceneItemId` output. Returns null when the string is not in that form. */
+export function parseSceneItemId(
+  id: string
+): { seed: string; layer: number; index: number; slotKey: string } | null {
+  const match = /^(.*):L(\d+):I(\d+)$/.exec(id);
+  if (!match) return null;
+  const layer = Number(match[2]);
+  const index = Number(match[3]);
+  return { seed: match[1]!, layer, index, slotKey: sceneItemSlotKey(layer, index) };
 }
 
 export type SceneBlend = 'normal' | 'multiply' | 'screen';

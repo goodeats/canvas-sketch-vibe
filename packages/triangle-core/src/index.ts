@@ -9,27 +9,66 @@ export {
   UNRESOLVED_ENGINE_PIN,
   UnresolvedEnginePinError
 } from './engines.js';
+export {
+  createFieldEvaluator,
+  evaluateField,
+  fbmNoise2D,
+  hashFieldSeed,
+  valueNoise2D
+} from './fields/index.js';
 export { generate, generatePinned } from './generate.js';
 export { newSeed } from './random.js';
 export {
+  assertFieldsForEngine,
   assertItemBudget,
+  assertLayoutForEngine,
+  assertPngLimitsForEngine,
   engineAppliesItemBudget,
+  engineSupportsFields,
+  engineSupportsStructuredLayouts,
+  engineUsesDecodedPngLimit,
+  engineVersionAtLeast,
+  FIELDS_ENGINE_VERSION,
   ITEM_BUDGET,
+  LEGACY_MAX_PNG_BASE64_CHARS,
+  PNG_DECODED_LIMIT_ENGINE,
   parseRecipe,
   type Recipe,
   type RecipeDesigns,
   RecipeError,
-  type RecipeLayer
+  type RecipeLayer,
+  STRUCTURED_LAYOUT_ENGINE_VERSION
 } from './recipe/parse-recipe.js';
-export { type RecipeV1Input, recipeV1 } from './recipe/schema-v1.js';
-export { renderSvg } from './render/render-svg.js';
-export type { Scene, SceneBlend, SceneItem, SceneLayer } from './scene.js';
+export { type BaseSceneLookup, resolveRecipeBase } from './recipe/resolve-base.js';
+export { type FieldDesign, type FieldTarget, type RecipeV1Input, recipeV1 } from './recipe/schema-v1.js';
 export {
-  type EncodeGifInput,
-  type EncodeSequenceInput,
-  type EncodeSequenceResult,
-  encodeGif,
-  encodeSequence,
-  FFMPEG_ENCODE_MISSING_MESSAGE
-} from './sequence/encode.js';
+  type RecipeValidation,
+  type RecipeWarning,
+  recipeWarnings,
+  validateRecipe
+} from './recipe/validate-recipe.js';
+export {
+  findPrintPreset,
+  PRINT_BLEED_INCHES,
+  PRINT_CROP_MARK_INCHES,
+  PRINT_DPI_DEFAULT,
+  PRINT_DPI_MAX,
+  PRINT_DPI_MIN,
+  PRINT_MAX_DIMENSION,
+  PRINT_PRESET_IDS,
+  PRINT_PRESETS,
+  type PrintPreset,
+  type PrintPresetId,
+  type PrintPresetUnit,
+  type PrintSize,
+  PrintSizeError,
+  type PrintSizeOptions,
+  resolvePrintSize
+} from './render/print-size.js';
+export { type PlotSvgOptions, renderPlotSvg } from './render/render-plot-svg.js';
+export { type PrintSvgOptions, type PrintSvgUnit, renderPrintSvg } from './render/render-print.js';
+export { renderSvg } from './render/render-svg.js';
+export type { LockTrait, Scene, SceneBlend, SceneItem, SceneLayer } from './scene.js';
+export { parseSceneItemId, sceneItemId, sceneItemSlotKey } from './scene.js';
+export { applyToneHex, pixelConditionMatches, srgb8ToOklab } from './tone.js';
 export { CURRENT_SCHEMA_VERSION, ENGINE_VERSION, SCENE_VERSION } from './version.js';

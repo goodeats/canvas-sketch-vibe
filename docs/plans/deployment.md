@@ -5,7 +5,8 @@ Merges to `dev` deploy **staging**; release PRs `dev` → `main` deploy **produc
 ```text
  browser ── HTTPS + GitHub login ─► Fly machine (1 per app, auto-stop)
  MCP client ── HTTPS + Bearer ───► POST /mcp (triangle tools, same art.sqlite)
-                                   ├─ node server/index.ts   (Express: /healthz, /mcp, /api, React Router, build/client)
+ shadcn CLI ── HTTPS + Bearer ───► GET /r/*.json (private @traingles registry)
+                                   ├─ node server/index.ts   (Express: /healthz, /mcp, /r, /api, React Router, build/client)
                                    ├─ litestream replicate   ──► Tigris bucket (per app)
                                    └─ /data volume: art.sqlite, sketches/my, sketches/assets, prompts
 ```
@@ -75,9 +76,10 @@ These are the same steps as [Epic Stack's deployment guide](https://github.com/e
    - `SESSION_SECRET` (required): a random value that nobody types. Already set on the apps; an agent may rotate it: `fly secrets set --stage SESSION_SECRET=$(openssl rand -hex 32) --app <app>`. Rotating it signs every browser out.
    - `MCP_BEARER_TOKEN` (optional, required for remote MCP): a long random value nobody types. `fly secrets set MCP_BEARER_TOKEN=$(openssl rand -hex 32) --app <app>`. The app boots without it; `POST /mcp` then returns 503 until you set one.
    - `MCP_ALLOWED_ORIGINS` (optional): comma-separated origins (`https://host[:port]`) allowed when a request sends `Origin`. Compared as canonical scheme+host+port, not hostnames. Same-origin and clients with no `Origin` are already allowed.
+   - `REGISTRY_TOKEN` (optional, required for the private `@traingles` shadcn registry): a long random value nobody types. Pat sets it as a Fly secret himself: `fly secrets set REGISTRY_TOKEN=$(openssl rand -hex 32) --app <app>`. Never commit. Unset or wrong → `GET /r/*.json` is 401 JSON. See [`../registry.md`](../registry.md).
    - `APP_ORIGIN` (optional): canonical origin for OAuth `redirect_uri` and the browser mutation allowlist (`https://traingles.com` or `https://staging.traingles.com`). If unset, staging/production Fly app names map to those URLs; local default is `http://localhost:5173`. Never taken from the `Host` header.
    - `HF_TOKEN` (optional): used by the Prompts workspace.
-   - `SENTRY_DSN` (optional until the Sentry SDK ships, then required for events): per-app DSN from Sentry org `patn-dev`. Staging DSN on `canvas-sketch-vibe-staging`, production DSN on `canvas-sketch-vibe`. Unset = SDK no-op. See [`../ops-sentry.md`](../ops-sentry.md).
+   - `SENTRY_DSN` (optional until the Sentry SDK ships, then required for events): per-app DSN from Sentry org `patn-dev`. Staging DSN on `canvas-sketch-vibe-staging`, production DSN on `canvas-sketch-vibe`. Unset = SDK no-op. Do not use `fly ext sentry create` (retired). See [`../ops-sentry.md`](../ops-sentry.md) and [`self-healing.md`](self-healing.md).
    - `SENTRY_PROBE_TOKEN` (optional, **staging only**): Bearer token for `GET /debug-sentry`. Do not set on production.
 
    `--stage` applies secrets on the next deploy. Without `--stage` the machine restarts with them right away. `ACCESS_PIN` is unused after the GitHub gate ships; leave it until the new deploy is healthy, then `fly secrets unset ACCESS_PIN --app <app>`.
@@ -101,7 +103,7 @@ To let future agents run `fly` without the login link, add a Fly token as `FLY_A
 - **Use it:** open https://staging.traingles.com or https://traingles.com and click **Sign in with GitHub**. Only the allowlisted GitHub user (`goodeats`) can get a session. The session lasts 30 days per browser. To sign out, send `POST /logout` (this browser) or `POST /logout-everywhere` (every browser). The public hostnames are spelled **traingles.com** (intentional).
 - **Engine CLI on the hosted store:** run `fly ssh console --app canvas-sketch-vibe -C "sh -c 'cd /app && npm run triangle -- rolls --starred'"`. Wake the machine first by opening the URL; it auto-stops when idle.
 - **Remote MCP:** point a Streamable HTTP client at `https://<app>.fly.dev/mcp` with `Authorization: Bearer <MCP_BEARER_TOKEN>`. Same tools as local stdio, against `/data/art.sqlite`. See [`../recipes.md`](../recipes.md). Hosted `/lab` is the next slice.
-- **Logs:** `fly logs --app <app>`. **Status:** `fly status --app <app>`. **Exceptions:** Sentry (`docs/ops-sentry.md`); staging project `canvas-sketch-vibe-staging`, prod `canvas-sketch-vibe`. Verify ingestion: `curl -fsS https://staging.traingles.com/debug-sentry -H "Authorization: Bearer $SENTRY_PROBE_TOKEN"`.
+- **Logs:** `fly logs --app <app>`. **Status:** `fly status --app <app>`. **Metrics / log search:** [fly-metrics.net](https://fly-metrics.net) (Fly Grafana + Prometheus; 7-day Grafana log search from the app dashboard). **Exceptions:** Sentry (`docs/ops-sentry.md`); staging project `canvas-sketch-vibe-staging`, prod `canvas-sketch-vibe`. Verify ingestion: `curl -fsS https://staging.traingles.com/debug-sentry -H "Authorization: Bearer $SENTRY_PROBE_TOKEN"`. Self-heal PRs: [`self-healing.md`](self-healing.md).
 
 ## Backups and restore
 
@@ -191,4 +193,5 @@ Trust proxy is on in production so `Secure` cookies, `https://` `redirect_uri`, 
 | 2026-11-07 | Spec review of #57: stream the SDK body with backpressure and AbortSignal on disconnect; compare canonical origins (scheme+host+port); auth and origin before body parse so unauthenticated junk is 401 and the SDK owns JSON-RPC parse errors; tighter Bearer regex; `handler.close()` on SIGINT/SIGTERM. |
 | 2026-11-07 | PAT-104 Sentry SDK: `@sentry/node` + `@sentry/react`, DSN from `SENTRY_DSN`, no-op when unset, runtime `/sentry-config` for the browser, staging-only `/debug-sentry`. Ops: [`../ops-sentry.md`](../ops-sentry.md). |
 | 2026-11-07 | PAT-110: Epic Stack 035 CSRF. SameSite=Lax cookies, no mutating GET, origin allowlist middleware on browser mutations, login honeypot, OAuth state/PKCE in AuthStore, `redirect_uri` from canonical origin. |
+| 2026-11-07 | Monitoring (PAT-104/105 design): `fly ext sentry create` is retired (live API error on `canvas-sketch-vibe-staging`). Reuse the Fly-SSO Sentry org and set `SENTRY_DSN` by hand. Dashboards stay on fly-metrics.net. Plan: [`self-healing.md`](self-healing.md). |
 | 2026-11-22 | PAT-138: origin guard allows `Sec-Fetch-Site: same-origin` with `Origin: null` (login form POST); auth pages `Referrer-Policy: same-origin`. |

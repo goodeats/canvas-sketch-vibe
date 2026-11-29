@@ -45,6 +45,7 @@ An org token can touch every app in your Fly org. If this org holds other projec
   - `verify + build`, `branch flow`, `pr-guard`, and `GitGuardian Security Checks` are success (skipped or neutral on those four does not count; other checks, including the automerge job, are ignored);
   - the task's definition of done is met;
   - the diff does not touch a lockfile, `Dockerfile`, `fly.toml`, `.github/workflows/`, or `reference/`, unless Pat has already added `infra-reviewed`. Agents never add `infra-reviewed`.
+  - it is **not** an incident-fix / `self-heal` PR (Sentry-triggered). Those merge only on the owner's word, even when green. Plan: [`plans/self-healing.md`](plans/self-healing.md).
   - Add the `automerge` label (the path that works today) or, once *Allow auto-merge* is on, `gh pr merge --auto --squash`. Do not hand-merge.
 - **Into `main` (production): only when the task says to release.** Open `Release: <summary>` from `dev`, wait for green, merge with a **merge commit** (`--merge`). Never auto-merge `main`. Then watch the production deploy.
 - **Dependabot PRs into `dev` merge themselves** (`dependabot-automerge.yml`, [`shipping.md`](shipping.md#dependabot)). Don't merge them by hand to "help": a PR it left alone (a major, a GitHub Actions bump, a human-touched branch) is waiting for the owner's judgment, not a token.

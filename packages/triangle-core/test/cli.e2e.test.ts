@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ENGINE_VERSION, generate, parseRecipe, renderSvg } from '../src/index.js';
+import { ENGINE_VERSION, generate, parseRecipe, renderSvg, type Scene } from '../src/index.js';
+import { artwork } from './artwork.js';
 
 const run = promisify(execFile);
 const packageRoot = join(import.meta.dirname, '..');
@@ -15,6 +16,7 @@ const layeredStroke = join(packageRoot, 'fixtures', 'recipes', 'v1', 'layered-st
 const offsetGrids = join(packageRoot, 'fixtures', 'recipes', 'v1', 'offset-grids.json');
 const posterGrid = join(packageRoot, 'fixtures', 'recipes', 'v1', 'poster-mosaic-grid.json');
 const tessellateGrout = join(packageRoot, 'fixtures', 'recipes', 'v1', 'tessellate-grout.json');
+const plotTessellate = join(packageRoot, 'fixtures', 'recipes', 'v1', 'plot-tessellate.json');
 const strokeWidthRange = join(packageRoot, 'fixtures', 'recipes', 'v1', 'stroke-width-range.json');
 const colorRange = join(packageRoot, 'fixtures', 'recipes', 'v1', 'color-range.json');
 const placementSkip = join(packageRoot, 'fixtures', 'recipes', 'v1', 'placement-skip-quadrant.json');
@@ -81,10 +83,31 @@ describe('triangle CLI', () => {
     expect(pngSize(roll.png)).toEqual({ width: 300, height: 300 });
   });
 
+  it('writes a deterministic plot SVG from a recipe and seed', async () => {
+    const first = lines(
+      (await triangle('roll', plotTessellate, '-s', 'plot', '-o', join(out, 'a'), '-f', 'none', '--plot'))
+        .stdout
+    )[0];
+    const second = lines(
+      (await triangle('roll', plotTessellate, '-s', 'plot', '-o', join(out, 'b'), '-f', 'none', '--plot'))
+        .stdout
+    )[0];
+    expect(first.plot).toMatch(/\.plot\.svg$/);
+    const plot = readFileSync(first.plot, 'utf8');
+    expect(plot).toContain('inkscape:groupmode="layer"');
+    expect(plot).not.toContain('<rect');
+    expect(readFileSync(second.plot, 'utf8')).toBe(plot);
+  });
+
   it('validates a good recipe', async () => {
     const result = await triangle('validate', greenField);
     expect(result.code).toBe(0);
-    expect(JSON.parse(result.stdout)).toEqual({ ok: true, schemaVersion: 1, name: 'green-field' });
+    expect(JSON.parse(result.stdout)).toEqual({
+      ok: true,
+      schemaVersion: 1,
+      name: 'green-field',
+      warnings: []
+    });
   });
 
   it('rejects a bad recipe with the path of each problem', async () => {
@@ -140,12 +163,10 @@ describe('triangle CLI', () => {
     expect(roll).toMatchObject({ seed: 'golden', items: 170, engineVersion: ENGINE_VERSION });
     const goldens = join(packageRoot, 'test', '__goldens__', 'v1');
     expect(readFileSync(roll.svg, 'utf8')).toBe(readFileSync(join(goldens, 'tessellate-grout.svg'), 'utf8'));
-    const rolled = JSON.parse(readFileSync(roll.scene, 'utf8')) as { engineVersion: string };
-    const golden = JSON.parse(readFileSync(join(goldens, 'tessellate-grout.scene.json'), 'utf8')) as {
-      engineVersion: string;
-    };
+    const rolled = JSON.parse(readFileSync(roll.scene, 'utf8')) as Scene;
+    const golden = JSON.parse(readFileSync(join(goldens, 'tessellate-grout.scene.json'), 'utf8')) as Scene;
     expect(golden.engineVersion).toBe('1.5.0');
-    expect({ ...rolled, engineVersion: golden.engineVersion }).toEqual(golden);
+    expect(artwork(rolled)).toEqual(artwork(golden));
   });
 
   it('rolls a stroke-width range to the same SVG and scene as the engine goldens', async () => {
@@ -167,12 +188,10 @@ describe('triangle CLI', () => {
     expect(readFileSync(roll.svg, 'utf8')).toBe(
       readFileSync(join(goldens, 'stroke-width-range.svg'), 'utf8')
     );
-    const rolled = JSON.parse(readFileSync(roll.scene, 'utf8')) as { engineVersion: string };
-    const golden = JSON.parse(readFileSync(join(goldens, 'stroke-width-range.scene.json'), 'utf8')) as {
-      engineVersion: string;
-    };
+    const rolled = JSON.parse(readFileSync(roll.scene, 'utf8')) as Scene;
+    const golden = JSON.parse(readFileSync(join(goldens, 'stroke-width-range.scene.json'), 'utf8')) as Scene;
     expect(golden.engineVersion).toBe('1.6.0');
-    expect({ ...rolled, engineVersion: golden.engineVersion }).toEqual(golden);
+    expect(artwork(rolled)).toEqual(artwork(golden));
   });
 
   it('rolls a color range to the same SVG and scene as the engine goldens', async () => {
@@ -182,12 +201,10 @@ describe('triangle CLI', () => {
     expect(roll).toMatchObject({ seed: 'golden', items: 54, engineVersion: ENGINE_VERSION });
     const goldens = join(packageRoot, 'test', '__goldens__', 'v1');
     expect(readFileSync(roll.svg, 'utf8')).toBe(readFileSync(join(goldens, 'color-range.svg'), 'utf8'));
-    const rolled = JSON.parse(readFileSync(roll.scene, 'utf8')) as { engineVersion: string };
-    const golden = JSON.parse(readFileSync(join(goldens, 'color-range.scene.json'), 'utf8')) as {
-      engineVersion: string;
-    };
+    const rolled = JSON.parse(readFileSync(roll.scene, 'utf8')) as Scene;
+    const golden = JSON.parse(readFileSync(join(goldens, 'color-range.scene.json'), 'utf8')) as Scene;
     expect(golden.engineVersion).toBe('1.7.0');
-    expect({ ...rolled, engineVersion: golden.engineVersion }).toEqual(golden);
+    expect(artwork(rolled)).toEqual(artwork(golden));
   });
 
   it('rolls match-stroke fills to the same SVG as the engine goldens', async () => {
@@ -208,12 +225,10 @@ describe('triangle CLI', () => {
       const [roll] = lines(result.stdout);
       expect(roll).toMatchObject({ seed: 'golden', items: 12, engineVersion: ENGINE_VERSION });
       expect(readFileSync(roll.svg, 'utf8')).toBe(readFileSync(join(goldens, `${name}.svg`), 'utf8'));
-      const rolled = JSON.parse(readFileSync(roll.scene, 'utf8')) as { engineVersion: string };
-      const golden = JSON.parse(readFileSync(join(goldens, `${name}.scene.json`), 'utf8')) as {
-        engineVersion: string;
-      };
+      const rolled = JSON.parse(readFileSync(roll.scene, 'utf8')) as Scene;
+      const golden = JSON.parse(readFileSync(join(goldens, `${name}.scene.json`), 'utf8')) as Scene;
       expect(golden.engineVersion).toBe('2.0.0');
-      expect({ ...rolled, engineVersion: golden.engineVersion }).toEqual(golden);
+      expect(artwork(rolled)).toEqual(artwork(golden));
     }
   });
 

@@ -17,9 +17,26 @@ test.describe('responsive shell', () => {
     const rollId = body.rolls[0]?.id;
     if (!rollId) throw new Error('seeded roll was not listed');
 
+    await page.goto('/collections');
+    const collectionHref = await page
+      .getByRole('link', { name: 'nursery-palette', exact: true })
+      .getAttribute('href');
+    if (!collectionHref) throw new Error('seeded collection was not listed');
+
     for (const width of [360, 390]) {
       await page.setViewportSize({ width, height: 800 });
-      for (const url of ['/rolls', `/rolls/${rollId}`, '/lab']) {
+      for (const url of [
+        '/rolls',
+        `/rolls/${rollId}`,
+        '/artworks',
+        `/artworks/${rollId}`,
+        '/collections',
+        collectionHref,
+        '/lab',
+        '/docs',
+        '/guides',
+        '/dashboard'
+      ]) {
         await page.goto(url);
         await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
         await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
@@ -56,7 +73,7 @@ test.describe('responsive shell', () => {
         await right.click();
         const details = page.getByRole('dialog', { name: 'Details' });
         await expect(details).toBeVisible();
-        if (width < 768) await expect(page.locator('[data-presentation="drawer"]')).toBeVisible();
+        if (width < 768) await expect(page.locator('[data-presentation="fullscreen"]')).toBeVisible();
         else await expect(page.locator('#app-details-sheet')).toBeVisible();
         await page.keyboard.press('Escape');
         await expect(details).toBeHidden();
@@ -78,6 +95,54 @@ test.describe('responsive shell', () => {
       await expect(dockedRight).toHaveAttribute('data-state', 'collapsed');
     });
   }
+
+  test('phone right panel is full-screen and stays above the keyboard', async ({ page }) => {
+    const listed = await page.request.get('/api/rolls');
+    const body = (await listed.json()) as { rolls: { id: string; seed: string }[] };
+    const roll = body.rolls.find((item) => item.seed === 'alpha-seed');
+    if (!roll) throw new Error('seeded roll was not listed');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/lab?rollId=${roll.id}`);
+    await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+    await page.getByRole('button', { name: 'Open details' }).click();
+
+    const panel = page.locator('#app-details-panel');
+    await expect(panel).toBeVisible();
+    await expect(panel).toHaveAttribute('data-presentation', 'fullscreen');
+    const opened = await panel.boundingBox();
+    expect(opened?.width ?? 0).toBeGreaterThan(389);
+    expect(opened?.width ?? 0).toBeLessThan(391);
+    expect(opened?.height ?? 0).toBeGreaterThan(700);
+
+    const width = panel.getByLabel('Canvas width', { exact: true });
+    await width.focus();
+    await expect(page.getByRole('navigation', { name: 'Primary' })).toBeHidden();
+
+    // A phone keyboard shrinks the visual viewport. The panel follows it, and the field stays on screen.
+    await page.setViewportSize({ width: 390, height: 500 });
+    await expect.poll(async () => (await panel.boundingBox())?.height ?? 0).toBeLessThanOrEqual(500);
+    const field = await width.boundingBox();
+    expect(field?.y ?? 0).toBeGreaterThanOrEqual(0);
+    expect((field?.y ?? 0) + (field?.height ?? 0)).toBeLessThanOrEqual(500);
+
+    await panel.getByRole('button', { name: 'Close details' }).click();
+    await expect(panel).toBeHidden();
+    await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Open details' })).toBeFocused();
+  });
+
+  test('phone navigation closes after a route change', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/rolls');
+    await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+    await page.getByRole('button', { name: 'Open navigation' }).click();
+    const navigation = page.getByRole('dialog', { name: 'Navigation' });
+    await expect(navigation).toBeVisible();
+    await navigation.getByRole('link', { name: 'Lab' }).click();
+    await expect(page).toHaveURL(/\/lab/);
+    await expect(navigation).toBeHidden();
+  });
 
   test('docked panel cookies are in the first HTML paint', async ({ page }) => {
     const collapsed = await page.request.get('/rolls', {
