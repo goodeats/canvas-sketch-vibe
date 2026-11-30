@@ -16,7 +16,12 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import Database from 'better-sqlite3';
 import { PNG } from 'pngjs';
 import { afterEach, describe, expect, it } from 'vitest';
-import { LOCAL_PUBLIC_BASE_URL, MCP_ROLL_PREVIEW_WIDTH_BUDGET } from '../src/create-server.js';
+import {
+  LOCAL_PUBLIC_BASE_URL,
+  MCP_HTTP_MAX_REQUEST_BODY_BYTES,
+  MCP_MAX_TOOL_INPUT_ELEMENTS,
+  MCP_ROLL_PREVIEW_WIDTH_BUDGET
+} from '../src/create-server.js';
 
 const packageRoot = join(import.meta.dirname, '..');
 const tsx = join(packageRoot, '..', '..', 'node_modules', '.bin', 'tsx');
@@ -136,6 +141,9 @@ describe('triangle MCP server over stdio', () => {
     expect(sequence?.annotations?.idempotentHint).toBe(true);
     expect(sequence?.annotations?.openWorldHint).toBe(true);
     expect(JSON.stringify(sequence?.inputSchema)).toContain('rollId');
+    expect(sequence?.description).toContain(String(MCP_HTTP_MAX_REQUEST_BODY_BYTES));
+    expect(sequence?.description).toMatch(/maxRequestBodySize/);
+    expect(JSON.stringify(sequence?.inputSchema)).toContain(String(MCP_HTTP_MAX_REQUEST_BODY_BYTES));
     const sequenceProps = sequence?.inputSchema.properties as
       | Record<string, { default?: unknown }>
       | undefined;
@@ -1270,6 +1278,17 @@ describe('triangle MCP server over stdio', () => {
     const atLimit = await call('roll', { recipe: simple, count: 8, width: 1024, save: false });
     expect(atLimit.isError).toBeFalsy();
     expect(atLimit.content.filter((block) => block.type === 'image')).toHaveLength(8);
+  });
+
+  it('rejects tools/call arguments over maxToolInputElements', async () => {
+    const { call } = await connect('modern');
+    const over = await call('list_presets', {
+      padding: Array.from({ length: MCP_MAX_TOOL_INPUT_ELEMENTS }, () => 0)
+    });
+    expect(over.isError).toBe(true);
+    expect(over.content[0]?.text).toContain(
+      `arguments contain more than the maximum of ${MCP_MAX_TOOL_INPUT_ELEMENTS} elements`
+    );
   });
 
   it('rejects a sequence whose rendered output exceeds the documented byte budget', async () => {

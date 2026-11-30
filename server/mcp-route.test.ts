@@ -4,10 +4,33 @@ import http, { type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MCP_HTTP_MAX_REQUEST_BODY_BYTES } from '@canvas-sketch-vibe/triangle-mcp';
+import { ENGINE_VERSION } from '@canvas-sketch-vibe/triangle-core';
+import {
+  MCP_HTTP_MAX_REQUEST_BODY_BYTES,
+  MCP_MAX_TOOL_INPUT_ELEMENTS
+} from '@canvas-sketch-vibe/triangle-mcp';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { afterEach, describe, it } from 'vitest';
 import { type App, createApp } from './app.js';
+
+/** 1×1 PNG; enough for a hosted `sequence` frame without pulling `pngjs` into server tests. */
+const TINY_PNG_BASE64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+function sseJsonRpcResult(sse: string): {
+  result?: { isError?: boolean; content?: { type?: string; text?: string; mimeType?: string }[] };
+  error?: { code: number; message: string };
+} {
+  const data = sse
+    .split('\n')
+    .filter((line) => line.startsWith('data: '))
+    .map((line) => line.slice('data: '.length))
+    .join('');
+  return JSON.parse(data) as {
+    result?: { isError?: boolean; content?: { type?: string; text?: string; mimeType?: string }[] };
+    error?: { code: number; message: string };
+  };
+}
 
 const githubEnv = {
   GITHUB_CLIENT_ID: 'test-client-id',
@@ -233,17 +256,99 @@ describe('hosted Streamable HTTP MCP', () => {
     assert.ok(Buffer.byteLength(small) < MCP_HTTP_MAX_REQUEST_BODY_BYTES);
     const reached = await mcpPost(base, { body: small, headers: auth });
     assert.equal(reached.status, 200);
-    const sse = await reached.text();
-    const data = sse
-      .split('\n')
-      .filter((line) => line.startsWith('data: '))
-      .map((line) => line.slice('data: '.length))
-      .join('');
-    const result = JSON.parse(data) as {
-      result?: { isError?: boolean; content?: { text?: string }[] };
-    };
+    const result = sseJsonRpcResult(await reached.text());
     assert.equal(result.result?.isError, true);
     assert.match(result.result?.content?.[0]?.text ?? '', /must be PNG or JPEG/);
+  });
+
+  it('renders sequence when the request body is just under the configured 4 MiB cap', async () => {
+    const base = await serve();
+    const client = await connect(base, token, 'modern');
+    const recipe = {
+      schemaVersion: 1,
+      name: 'http-body-at-limit',
+      canvas: { width: 32, height: 32, background: '#101010' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'random', count: 1 },
+            size: { min: 40, max: 40, format: 'percent', basis: 'canvas-width' },
+            palette: ['#000000'],
+            fill: { basis: 'pixel' },
+            stroke: { basis: 'none' },
+            rotate: { basis: 'defined', value: 0 },
+            image: {
+              source: { type: 'data-uri', uri: `data:image/png;base64,${TINY_PNG_BASE64}` },
+              fit: 'fill'
+            }
+          }
+        }
+      ]
+    };
+    const buildBody = (seed: string) =>
+      JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'sequence',
+          arguments: {
+            recipe,
+            seed,
+            engineVersion: ENGINE_VERSION,
+            frames: [TINY_PNG_BASE64]
+          }
+        }
+      });
+    const emptySeedBody = buildBody('');
+    const pad = MCP_HTTP_MAX_REQUEST_BODY_BYTES - Buffer.byteLength(emptySeedBody) - 16;
+    assert.ok(pad > 1024, `expected room to pad under the body cap, got ${pad}`);
+    const atLimit = buildBody('x'.repeat(pad));
+    const atLimitBytes = Buffer.byteLength(atLimit);
+    assert.ok(atLimitBytes < MCP_HTTP_MAX_REQUEST_BODY_BYTES);
+    assert.ok(MCP_HTTP_MAX_REQUEST_BODY_BYTES - atLimitBytes < 64);
+
+    const response = await mcpPost(base, {
+      body: atLimit,
+      headers: { authorization: `Bearer ${token}` }
+    });
+    assert.equal(response.status, 200);
+    const rpc = sseJsonRpcResult(await response.text());
+    assert.equal(rpc.result?.isError, undefined);
+    assert.ok(rpc.result?.content?.some((block) => block.type === 'image' && block.mimeType === 'image/png'));
+
+    // Cross-check the same recipe through the client path (short seed) so a transport-only
+    // success is not the only evidence sequence works under the configured cap.
+    const short = await client.callTool({
+      name: 'sequence',
+      arguments: {
+        recipe,
+        seed: 'http-body-at-limit',
+        engineVersion: ENGINE_VERSION,
+        frames: [TINY_PNG_BASE64]
+      }
+    });
+    assert.ok(!short.isError);
+  });
+
+  it('rejects tools/call arguments over maxToolInputElements with a clear error', async () => {
+    const base = await serve();
+    const client = await connect(base, token, 'modern');
+    // Element check runs before schema validation: one object key + N array items.
+    const over = await client.callTool({
+      name: 'list_presets',
+      arguments: {
+        padding: Array.from({ length: MCP_MAX_TOOL_INPUT_ELEMENTS }, () => 0)
+      }
+    });
+    assert.equal(over.isError, true);
+    assert.match(
+      (over.content as { text?: string }[])[0]?.text ?? '',
+      new RegExp(`arguments contain more than the maximum of ${MCP_MAX_TOOL_INPUT_ELEMENTS} elements`)
+    );
+
+    const ok = await client.callTool({ name: 'list_presets', arguments: {} });
+    assert.ok(!ok.isError);
   });
 
   it('pages list_recipes over HTTP with the same opaque cursor contract', async () => {

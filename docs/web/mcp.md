@@ -167,10 +167,11 @@ hosted `/mcp` uses the request origin, and stdio falls back to
 an exact engine pin. Positions stay put; only the sampled image changes.
 
 - Pass `frames` as base64 PNG/JPEG, data URIs, or HTTPS URLs. Hosted decoded
-  caps are 48 frames, 2 MB per frame, and 32 MB total.
-- The hosted request body is capped at 4 MiB. Inline base64 shares that budget
-  with the JSON around it, so prefer HTTPS URLs for larger sets; the server
-  fetches them and the decoded caps still apply.
+  caps are 48 frames, 2 MB per frame, and 32 MB total (https-fetched frames).
+- The hosted request body is capped at 4 MiB (`maxRequestBodySize`, set
+  explicitly). Inline base64 shares that budget with the JSON around it
+  (~3 MiB decoded in practice), so prefer HTTPS URLs for larger sets; the
+  server fetches them and the decoded caps still apply.
 - At most 8 MiB of rendered output comes back per call. Over that, use fewer
   frames, a smaller canvas, or `encode: "gif"`.
 - `encode: "gif"` returns one GIF. There is no hosted MP4.
