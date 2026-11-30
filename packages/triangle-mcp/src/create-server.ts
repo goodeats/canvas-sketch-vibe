@@ -52,13 +52,22 @@ export const REMOTE_ROLL_PREVIEW_DEFAULT_WIDTH = 384;
  */
 export const MCP_ROLL_PREVIEW_WIDTH_BUDGET = 8192;
 /**
- * Hosted Streamable HTTP request-body ceiling, in bytes (4 MiB). This is the MCP SDK's default
- * `maxRequestBodySize`; `createHttpHandler` deliberately leaves it unset, and the SDK refuses a
- * larger body with 413 before any tool runs. Inline base64 frames plus the JSON around them
- * share this budget, so https URL frames (fetched server-side, outside the body) are the way to
- * send a larger frame set. Decoded frame limits below are separate.
+ * Hosted Streamable HTTP request-body ceiling, in bytes (4 MiB). Passed explicitly to
+ * `createMcpHandler` as `maxRequestBodySize` (PAT-151 / GHSA-46jr-4wx8-v453); matches the SDK
+ * default. A larger body gets 413 before any tool runs. Inline base64 frames plus the JSON
+ * around them share this budget, so https URL frames (fetched server-side, outside the body)
+ * are the way to send a larger frame set. Decoded frame limits below are separate.
  */
 export const MCP_HTTP_MAX_REQUEST_BODY_BYTES = 4 * 1024 * 1024;
+/**
+ * Largest combined array-element + object-key count a single `tools/call` may carry
+ * (`McpServer` `maxToolInputElements`, PAT-151 / GHSA-46jr-4wx8-v453). Sized above the
+ * densest legitimate call that still fits the 4 MiB request body: an inline
+ * `recipe.base.scene` near that byte budget is on the order of ~200k elements (a green-field
+ * 2500-item scene is ~28k). `sequence`'s 48 frames are far smaller. Unset would mean no
+ * structural cap; denser empty-object packing inside 4 MiB is rejected here before validation.
+ */
+export const MCP_MAX_TOOL_INPUT_ELEMENTS = 300_000;
 /** Default and maximum page size for the `list_rolls` / `list_recipes` cursors. */
 export const MCP_LIST_DEFAULT_LIMIT = 20;
 export const MCP_LIST_MAX_LIMIT = 200;
@@ -197,7 +206,10 @@ export interface CreateServerOptions {
 
 /** One server instance per connection; the store is opened lazily and closed with the server. */
 export function createServer(options: CreateServerOptions = {}): McpServer {
-  const server = new McpServer({ name: SERVER_NAME, version: ENGINE_VERSION });
+  const server = new McpServer(
+    { name: SERVER_NAME, version: ENGINE_VERSION },
+    { maxToolInputElements: MCP_MAX_TOOL_INPUT_ELEMENTS }
+  );
   const defaultPreviewWidth = options.remote ? REMOTE_ROLL_PREVIEW_DEFAULT_WIDTH : ROLL_PREVIEW_DEFAULT_WIDTH;
   const publicBaseUrl = canonicalBaseUrl(options.publicBaseUrl ?? process.env.APP_ORIGIN);
 
@@ -547,7 +559,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     .string()
     .min(1)
     .describe(
-      'One source frame: raw base64 PNG/JPEG, a data:image/png|jpeg;base64,… URI, or an https URL fetched server-side (SSRF-safe; size and timeout limited). Prefer https URLs: inline base64 shares the hosted 4 MiB request body with the JSON.'
+      `One source frame: raw base64 PNG/JPEG, a data:image/png|jpeg;base64,… URI, or an https URL fetched server-side (SSRF-safe; size and timeout limited). Prefer https URLs for anything that would push the POST body over ${MCP_HTTP_MAX_REQUEST_BODY_BYTES} bytes (4 MiB): inline base64 shares that configured request cap with the JSON.`
     );
 
   server.registerTool(
@@ -558,8 +570,8 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
         'Rotoscope source frames through one recipe layer at one seed and one exact engine pin (required; no fallback to the latest engine).',
         `Mirrors CLI \`triangle sequence\`. Frames are ephemeral PNGs (or one GIF when encode=gif) plus a sequence.json-shaped manifest; they are not saved as rolls.`,
         "recipe.base may be { rollId, lock, ids? } instead of { scene } (exactly one): the boundary loads that stored roll's saved scene before generate.",
-        `Hosted transport cap: a single POST /mcp request body must stay under ${MCP_HTTP_MAX_REQUEST_BODY_BYTES} bytes (4 MiB, the MCP SDK default; the server does not raise it). Inline base64 frames and the JSON around them share that budget (base64 is 4/3 the decoded size), so a request that would fit the decoded caps below can still get 413 before this tool runs. Send https URL frames instead: the server fetches them, so they do not count toward the body. Stored frame references are planned in PAT-88.`,
-        `Pass "frames" as an array of base64 PNG/JPEG, data URIs, or https URLs (max ${HOSTED_SEQUENCE_FRAME_CAP}; per-frame max ${HOSTED_SEQUENCE_FRAME_MAX_BYTES} bytes decoded; total max ${HOSTED_SEQUENCE_TOTAL_MAX_BYTES} bytes decoded). These decoded budgets are separate from the 4 MiB HTTP body cap.`,
+        `Hosted transport cap: createHttpHandler sets maxRequestBodySize to ${MCP_HTTP_MAX_REQUEST_BODY_BYTES} bytes (4 MiB). A single POST /mcp body over that gets 413 before this tool runs. Inline base64 frames and the JSON around them share that budget (base64 is 4/3 the decoded size; realistically about 3 MiB of decoded inline frames), so a request that would fit the decoded caps below can still get 413. Send https URL frames instead: the server fetches them, so they do not count toward the body. Stored frame references are planned in PAT-88.`,
+        `Pass "frames" as an array of base64 PNG/JPEG, data URIs, or https URLs (max ${HOSTED_SEQUENCE_FRAME_CAP}; per-frame max ${HOSTED_SEQUENCE_FRAME_MAX_BYTES} bytes decoded; total max ${HOSTED_SEQUENCE_TOTAL_MAX_BYTES} bytes decoded). The 32 MiB decoded total applies to https URL frames fetched outside the body; inline frames are limited by the 4 MiB request cap first.`,
         `Output budget: rendered PNG frames (or the one GIF) may total at most ${HOSTED_SEQUENCE_OUTPUT_MAX_BYTES} bytes. Over that, the call fails with isError; send fewer frames, use a smaller canvas, or use encode "gif".`,
         'Refuse recipes that use placement.action "retry" (same message as the CLI). MP4 is not available on the hosted tool.'
       ].join(' '),
@@ -575,7 +587,9 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
           .array(sequenceFrame)
           .min(1)
           .max(HOSTED_SEQUENCE_FRAME_CAP)
-          .describe(`Source frames in order (1–${HOSTED_SEQUENCE_FRAME_CAP})`),
+          .describe(
+            `Source frames in order (1–${HOSTED_SEQUENCE_FRAME_CAP}). Inline base64/data-URI frames must fit under the hosted ${MCP_HTTP_MAX_REQUEST_BODY_BYTES}-byte (4 MiB) request body with the rest of the JSON; use https URLs for larger sets (decoded caps still apply).`
+          ),
         layer: z.number().int().min(0).default(0).describe('Layer whose designs.image receives each frame'),
         fps: z
           .number()
