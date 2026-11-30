@@ -4,12 +4,7 @@ Hosted catalog of shared frontend pieces (rolls shell, cards, contact sheet, the
 
 ## Operator (Fly)
 
-Pat sets the secret himself (never commit a value, never ask an agent to paste one):
-
-```bash
-fly secrets set REGISTRY_TOKEN=$(openssl rand -hex 32) --app canvas-sketch-vibe-staging
-fly secrets set REGISTRY_TOKEN=$(openssl rand -hex 32) --app canvas-sketch-vibe
-```
+Pat sets the Fly secret `REGISTRY_TOKEN` himself (never commit a value, never ask an agent to paste one). Token-minting steps are kept privately, not in this repo.
 
 Use the same value in local `.env` as `REGISTRY_TOKEN` when exercising `npx shadcn add @traingles/…`. Unset or wrong token → `GET /r/*.json` returns **401** JSON with `WWW-Authenticate: Bearer`. The rest of the app still boots.
 

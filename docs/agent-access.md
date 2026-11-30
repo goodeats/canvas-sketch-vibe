@@ -8,10 +8,12 @@ Deploys need no agent credentials. A merge into `dev` or `main` triggers `.githu
 
 Add these in *Cursor Dashboard → Cloud Agents → Secrets*, scoped to this repo. They are injected as environment variables into **new** agent VMs only, so start a new agent after adding them.
 
+Token-minting and secret-creation steps are kept privately, not in this repo.
+
 | Name | Required | Value | Lets agents |
 | ---- | -------- | ----- | ----------- |
-| `GITHUB_MERGE_TOKEN` | To merge | A fine-grained personal access token (see *GitHub token*) | Merge PRs, re-run failed deploys |
-| `FLY_API_TOKEN` | Recommended | `fly tokens create org --name cursor-agents --expiry 2160h` (90 days) | `fly logs`, `fly status`, `fly releases`, `fly ssh console` (engine CLI on hosted data), roll back, rotate app secrets. `flyctl` reads this variable automatically |
+| `GITHUB_MERGE_TOKEN` | To merge | Fine-grained GitHub PAT (mint privately) | Merge PRs, re-run failed deploys |
+| `FLY_API_TOKEN` | Recommended | Fly org token (mint privately) | `fly logs`, `fly status`, `fly releases`, `fly ssh console` (engine CLI on hosted data), roll back, rotate app secrets. `flyctl` reads this variable automatically |
 | `STAGING_ACCESS_PIN` | Unused | Was the staging PIN; GitHub OAuth replaced it (PAT-99) | Leave unset. Agents check staging with `/healthz`; browser APIs need a GitHub session |
 | `HF_TOKEN` | Optional | Hugging Face token (see `.env.example`) | Image generation in the Prompts workspace during agent runs |
 
@@ -19,15 +21,7 @@ Don't give agents GitHub OAuth client secrets or `SESSION_SECRET`. Production ch
 
 ### GitHub token
 
-Cursor's built-in GitHub access is read-only, so merging needs your own token. Create it at *GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token*:
-- **Resource owner:** `goodeats`. **Repository access:** only `goodeats/canvas-sketch-vibe`.
-- **Expiration:** 90 days. Rotate it when GitHub emails you.
-- **Repository permissions:**
-  - *Contents:* read and write (merging writes to the base branch).
-  - *Pull requests:* read and write.
-  - *Issues:* read and write (file follow-up work for other agents).
-  - *Actions:* read and write (re-run a failed deploy).
-  - *Metadata:* read (added automatically).
+Cursor's built-in GitHub access is read-only, so merging needs your own fine-grained PAT as `GITHUB_MERGE_TOKEN`. Token-minting steps (resource owner, repository access, expiry, and permission scopes) are kept privately, not in this repo.
 
 On GitHub Free nothing blocks a direct push to `dev` or `main`, and this token could do one. The guards are the rules below, plus the production deploy check that refuses `main` commits that didn't come from `dev`.
 
@@ -35,7 +29,7 @@ On GitHub Free nothing blocks a direct push to `dev` or `main`, and this token c
 
 Cloud Agent VMs have `fly` and `flyctl` on the default PATH: the environment's install step runs the [Fly installer](https://fly.io/docs/flyctl/install/) and links the binary into `/usr/local/bin`. If `fly` is missing (an agent booted from an older build), run `curl -fsSL https://fly.io/install.sh | sh` and prefix PATH with `$HOME/.fly/bin`.
 
-An org token can touch every app in your Fly org. If this org holds other projects, put these two apps in their own org (`fly orgs create`), and create the token with `--org <that org>`.
+Token-minting steps for `FLY_API_TOKEN` are kept privately, not in this repo. An org token can touch every app in your Fly org. If this org holds other projects, prefer a token scoped to an org that only holds these two apps.
 
 ## Rules for agents
 

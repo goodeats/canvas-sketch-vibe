@@ -53,13 +53,7 @@ Do not quote those values in Sentry, Slack, or PRs.
 After this change is deployed to staging (merge to `dev`):
 
 1. Confirm the machine is the new commit: `curl -fsS https://staging.traingles.com/healthz`. The Deploy workflow does this, plus `GET /sentry-config` (environment `staging`, release equal to the commit, DSN not printed).
-2. Set a probe token **on staging only** if it is not already there:
-
-   ```bash
-   fly secrets set SENTRY_PROBE_TOKEN="$(openssl rand -hex 32)" --app canvas-sketch-vibe-staging
-   ```
-
-   (omit `--stage` so the running machine restarts with the token, or wait for the next deploy.)
+2. Ensure Fly secret `SENTRY_PROBE_TOKEN` is set **on staging only** if it is not already there (do not set it on production). Token-minting steps are kept privately, not in this repo.
 3. Fire one event:
 
    ```bash
