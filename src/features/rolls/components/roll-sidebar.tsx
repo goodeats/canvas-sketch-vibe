@@ -8,6 +8,7 @@ import {
   LayoutTemplate,
   Link2,
   LogOut,
+  Package,
   Palette,
   PenTool,
   Sparkles,
@@ -40,7 +41,8 @@ export type RollsSection =
   | 'studio'
   | 'artworks'
   | 'shares'
-  | 'collections';
+  | 'collections'
+  | 'offers';
 
 const itemClass =
   'min-h-11 min-w-11 data-active:bg-sidebar-accent data-active:shadow-[inset_2px_0_0_0_var(--brand)]';
@@ -184,6 +186,19 @@ export function RollSidebarBody({
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'offers'}
+                  tooltip="Offers"
+                  className={itemClass}
+                >
+                  <Link to="/offers" aria-current={section === 'offers' ? 'page' : undefined}>
+                    <Package />
+                    <span>Offers</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -256,6 +271,14 @@ export function RollSidebarBody({
                   <Link to="/collections">
                     <Layers />
                     <span>Collections</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Offers" className={itemClass}>
+                  <Link to="/offers">
+                    <Package />
+                    <span>Offers</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

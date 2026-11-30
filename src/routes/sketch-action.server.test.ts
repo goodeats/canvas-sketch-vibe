@@ -28,7 +28,8 @@ function args(intent: string, payload?: unknown, sketchId?: string) {
     rollFeed: {} as HostServices['rollFeed'],
     artworks: {} as HostServices['artworks'],
     shares: {} as HostServices['shares'],
-    collections: {} as HostServices['collections']
+    collections: {} as HostServices['collections'],
+    offers: {} as HostServices['offers']
   };
 
   return {

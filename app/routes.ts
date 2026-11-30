@@ -48,6 +48,10 @@ export default [
       index(`${pages}/collections._index.tsx`),
       route(':collectionId', `${pages}/collections.$collectionId.tsx`)
     ]),
+    ...prefix('offers', [
+      index(`${pages}/offers._index.tsx`),
+      route(':offerId', `${pages}/offers.$offerId.tsx`)
+    ]),
     ...prefix('api', [
       route('recipes', `${pages}/api.recipes.ts`),
       route('rolls', `${pages}/api.rolls.ts`),
