@@ -92,7 +92,7 @@ Base paths under `/api/generation`. Types in `@shared/generation`.
 
 - `image.data` is base64; client converts to blob URL for preview/download.
 - Server proxies Hugging Face via `HF_TOKEN` (see `.env.example`).
-- **HF_TOKEN permissions:** `inference.serverless.write` (generate) + `billing.read` (credits). Pre-filled token URL in `.env.example`.
+- **HF_TOKEN permissions:** `inference.serverless.write` (generate) + `billing.read` (credits). Token-minting steps are kept privately, not in this repo.
 - Provider errors map to 400/502/503/504 with `{ message }`.
 
 Client: `src/features/generation/api/generation-client.ts`, hooks in `use-generation.ts`. Workspace: `/prompts` (`/generate` redirects).
