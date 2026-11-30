@@ -70,24 +70,20 @@ These are the same steps as [Epic Stack's deployment guide](https://github.com/e
    fly storage create --app canvas-sketch-vibe --name canvas-sketch-vibe-store --yes
    fly storage create --app canvas-sketch-vibe-staging --name canvas-sketch-vibe-staging-store --yes
    ```
-5. **Set the app secrets.** Set these in the [Fly dashboard](https://fly.io/dashboard), on each app's *Secrets* page, or from a terminal. GitHub OAuth setup is in *Access* below — create the OAuth apps **before** setting these, and set them on **both** Fly apps **before** merging a PR that requires them (use `--stage` so the running PIN-gated machines are not restarted).
+5. **Set the app secrets.** Set these in the [Fly dashboard](https://fly.io/dashboard), on each app's *Secrets* page, or from a terminal. GitHub OAuth setup is in *Access* below — create the OAuth apps **before** setting these, and set them on **both** Fly apps **before** merging a PR that requires them (use `--stage` so the running PIN-gated machines are not restarted). Token-minting and secret-creation steps are kept privately, not in this repo.
    - `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` (required): from that environment's GitHub OAuth app.
    - `ALLOWED_GITHUB_USER_ID` (required): the numeric GitHub user id of `goodeats` (not the login string). See *Access*.
-   - `SESSION_SECRET` (required): a random value that nobody types. Already set on the apps; an agent may rotate it: `fly secrets set --stage SESSION_SECRET=$(openssl rand -hex 32) --app <app>`. Rotating it signs every browser out.
-   - `MCP_BEARER_TOKEN` (optional, required for remote MCP): a long random value nobody types. `fly secrets set MCP_BEARER_TOKEN=$(openssl rand -hex 32) --app <app>`. The app boots without it; `POST /mcp` then returns 503 until you set one.
+   - `SESSION_SECRET` (required): a random value that nobody types. Already set on the apps. Rotating it signs every browser out.
+   - `MCP_BEARER_TOKEN` (optional, required for remote MCP): a long random value nobody types. The app boots without it; `POST /mcp` then returns 503 until you set one.
    - `MCP_ALLOWED_ORIGINS` (optional): comma-separated origins (`https://host[:port]`) allowed when a request sends `Origin`. Compared as canonical scheme+host+port, not hostnames. Same-origin and clients with no `Origin` are already allowed.
-   - `REGISTRY_TOKEN` (optional, required for the private `@traingles` shadcn registry): a long random value nobody types. Pat sets it as a Fly secret himself: `fly secrets set REGISTRY_TOKEN=$(openssl rand -hex 32) --app <app>`. Never commit. Unset or wrong → `GET /r/*.json` is 401 JSON. See [`../registry.md`](../registry.md).
+   - `REGISTRY_TOKEN` (optional, required for the private `@traingles` shadcn registry): a long random value nobody types. Pat sets it as a Fly secret himself. Never commit. Unset or wrong → `GET /r/*.json` is 401 JSON. See [`../registry.md`](../registry.md).
    - `APP_ORIGIN` (optional): canonical origin for OAuth `redirect_uri` and the browser mutation allowlist (`https://traingles.com` or `https://staging.traingles.com`). If unset, staging/production Fly app names map to those URLs; local default is `http://localhost:5173`. Never taken from the `Host` header.
    - `HF_TOKEN` (optional): used by the Prompts workspace.
    - `SENTRY_DSN` (optional until the Sentry SDK ships, then required for events): per-app DSN from Sentry org `patn-dev`. Staging DSN on `canvas-sketch-vibe-staging`, production DSN on `canvas-sketch-vibe`. Unset = SDK no-op. Do not use `fly ext sentry create` (retired). See [`../ops-sentry.md`](../ops-sentry.md) and [`self-healing.md`](self-healing.md).
    - `SENTRY_PROBE_TOKEN` (optional, **staging only**): Bearer token for `GET /debug-sentry`. Do not set on production.
 
    `--stage` applies secrets on the next deploy. Without `--stage` the machine restarts with them right away. `ACCESS_PIN` is unused after the GitHub gate ships; leave it until the new deploy is healthy, then `fly secrets unset ACCESS_PIN --app <app>`.
-6. **Give GitHub one deploy token.** Create it and copy it in one step, so no line breaks get in:
-   ```bash
-   fly tokens create org --name github-deploy --expiry 8760h | tr -d '\n' | pbcopy   # macOS; or pipe to: gh secret set FLY_API_TOKEN
-   ```
-   Then go to *Settings → Secrets and variables → Actions → New repository secret*, name it `FLY_API_TOKEN`, and paste. It covers both apps, as in Epic Stack. Repository secrets are free on private repos; environment secrets are not. `invalid header field value for "Authorization"` in the deploy log means the pasted token was broken across lines.
+6. **Give GitHub one deploy token.** Create a Fly org token and store it as the repository secret `FLY_API_TOKEN` (*Settings → Secrets and variables → Actions*). Token-minting steps are kept privately, not in this repo. It covers both apps, as in Epic Stack. Repository secrets are free on private repos; environment secrets are not. `invalid header field value for "Authorization"` in the deploy log means the pasted token was broken across lines.
 7. **First deploy.** Merge any PR into `dev`, or run *Actions → Deploy → Run workflow* on `dev`. Then open https://staging.traingles.com.
 
 Until steps 5–6 are done, the deploy job fails. Without `FLY_API_TOKEN` it can't deploy. Without `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `ALLOWED_GITHUB_USER_ID`, and `SESSION_SECRET`, the deploy job stops before touching the running machine. The server would refuse to start without them anyway, by design.
@@ -96,7 +92,7 @@ Until steps 5–6 are done, the deploy job fails. Without `FLY_API_TOKEN` it can
 
 The agent runs `fly auth login` in a terminal on its VM and posts the `https://fly.io/app/auth/cli/...` link. You open it, approve, and the agent runs steps 2–4 and checks the result. Don't paste passwords or tokens into chat; set them yourself with steps 5–6. When setup is done, the agent runs `fly auth logout`.
 
-To let future agents run `fly` without the login link, add a Fly token as `FLY_API_TOKEN` in *Cursor Dashboard → Cloud Agents → Secrets*. It's injected into new agent VMs. That gives agents full access to your Fly org, so prefer a token with an expiry, and revoke it when you're done.
+To let future agents run `fly` without the login link, add a Fly token as `FLY_API_TOKEN` in *Cursor Dashboard → Cloud Agents → Secrets*. It's injected into new agent VMs. Token-minting steps are kept privately, not in this repo. That gives agents full access to your Fly org, so prefer a token with an expiry, and revoke it when you're done.
 
 ## Day to day
 
@@ -138,42 +134,17 @@ Locally, leave the GitHub env vars unset and the editor stays open. Production (
 
 Make **two** OAuth apps (staging and production) while signed in as `goodeats`. GitHub OAuth apps allow [up to 10 callback URLs](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app); we register **one** per app — that environment's custom domain. Sign in at the custom domain; the server sends GitHub `redirect_uri` from the canonical origin (`APP_ORIGIN`, else the Fly app name), never the request `Host`.
 
-1. Open [GitHub → Settings → Developer settings → OAuth Apps](https://github.com/settings/developers) → **New OAuth App**.
-2. Fill in (the public host is **traingles.com**, intentional spelling):
+Public host is **traingles.com** (intentional spelling). Each OAuth app needs:
 
-   | | Staging | Production |
-   | --- | --- | --- |
-   | Application name | Canvas Sketch Vibe (staging) | Canvas Sketch Vibe |
-   | Homepage URL | https://staging.traingles.com | https://traingles.com |
-   | Authorization callback URL | `https://staging.traingles.com/auth/github/callback` | `https://traingles.com/auth/github/callback` |
+| | Staging | Production |
+| --- | --- | --- |
+| Application name | Canvas Sketch Vibe (staging) | Canvas Sketch Vibe |
+| Homepage URL | https://staging.traingles.com | https://traingles.com |
+| Authorization callback URL | `https://staging.traingles.com/auth/github/callback` | `https://traingles.com/auth/github/callback` |
 
-   Leave extra callback slots empty. Do not enable wildcard matching on the callback URL.
-3. Register the app, copy **Client ID**, then **Generate a new client secret** and copy it. You cannot see the secret again.
-4. Repeat for the other environment.
-5. Look up your numeric GitHub user id (immutable; do not use the `goodeats` login string):
+Leave extra callback slots empty. Do not enable wildcard matching on the callback URL.
 
-   ```bash
-   curl -s https://api.github.com/users/goodeats | jq .id
-   ```
-
-   That id is currently `3760184`. Confirm it yourself; put the number in `ALLOWED_GITHUB_USER_ID`.
-6. **Before merging the GitHub-auth PR**, stage the secrets on both Fly apps so the current machines keep serving the PIN page until the new image boots:
-
-   ```bash
-   fly secrets set --stage \
-     GITHUB_CLIENT_ID=<staging-client-id> \
-     GITHUB_CLIENT_SECRET=<staging-client-secret> \
-     ALLOWED_GITHUB_USER_ID=3760184 \
-     --app canvas-sketch-vibe-staging
-
-   fly secrets set --stage \
-     GITHUB_CLIENT_ID=<prod-client-id> \
-     GITHUB_CLIENT_SECRET=<prod-client-secret> \
-     ALLOWED_GITHUB_USER_ID=3760184 \
-     --app canvas-sketch-vibe
-   ```
-
-   `SESSION_SECRET` is already on both apps. If the deploy job says a secret is missing, set it and re-run Deploy — it fails *before* replacing the running machine.
+Client-secret creation and staging of `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, and `ALLOWED_GITHUB_USER_ID` on each Fly app are kept privately, not in this repo. Confirm your numeric GitHub user id yourself (`curl -s https://api.github.com/users/goodeats | jq .id`; currently `3760184`) before setting `ALLOWED_GITHUB_USER_ID`. `SESSION_SECRET` is already on both apps. If the deploy job says a secret is missing, set it and re-run Deploy — it fails *before* replacing the running machine.
 
 Agents checking pages: `/healthz` stays public. Browser APIs need a real GitHub session cookie (OAuth cannot be completed with `curl` alone).
 

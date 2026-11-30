@@ -75,10 +75,12 @@ When the loop stops on two consecutive same-check failures (or a hard cap), it c
 
 ## Secrets and safety
 
+Token-minting and secret-creation steps are kept privately, not in this repo.
+
 | Name | Who sets it | Purpose |
 | ---- | ----------- | ------- |
 | `DEEPSEEK_API_KEY` | Pat (repo Actions secret) | DeepSeek API only. Never commit or print it. |
-| `AGENT_BUILD_GITHUB_TOKEN` | Optional | Fine-grained PAT with contents + pull requests + issues write if the default `GITHUB_TOKEN` cannot open PRs (repo setting *Allow GitHub Actions to create and approve pull requests* is off). |
+| `AGENT_BUILD_GITHUB_TOKEN` | Optional | Fine-grained PAT (contents + pull requests + issues write) if the default `GITHUB_TOKEN` cannot open PRs (repo setting *Allow GitHub Actions to create and approve pull requests* is off). |
 
 The job refuses non-collaborators (needs `write` / `maintain` / `admin`). Fork PR label events are ignored (`head.repo` must be this repository). The workflow never checks out untrusted fork code with secrets.
 
