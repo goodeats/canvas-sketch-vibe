@@ -466,6 +466,173 @@ describe('hosted Streamable HTTP MCP', () => {
     assert.equal(Buffer.from(image.data, 'base64').readUInt32BE(16), 384);
   });
 
+  it('tool success/isError matrix over createMcpHandler (RecipeError → isError)', async () => {
+    // Mirrors packages/triangle-mcp/test/tool-error-matrix.test.ts and docs/web/mcp.md § Tool errors.
+    const base = await serve();
+    const client = await connect(base, token, 'modern');
+    const textOf = (result: { content: unknown; isError?: boolean }) => {
+      const block = (result.content as { type?: string; text?: string }[]).find(
+        (entry) => entry.type === 'text'
+      );
+      return block?.text ?? '';
+    };
+    const tinyRecipe = (name: string) => ({
+      schemaVersion: 1,
+      name,
+      canvas: { width: 64, height: 64, background: '#000000' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'random', count: 1 },
+            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ffffff'],
+            fill: { basis: 'defined', color: '#ffffff' }
+          }
+        }
+      ]
+    });
+    const invalidRecipe = { schemaVersion: 1, layers: [] };
+    const recipe = tinyRecipe('matrix-http');
+
+    const listed = await client.listTools();
+    assert.deepEqual(
+      listed.tools.map((tool) => tool.name),
+      tools
+    );
+    for (const tool of listed.tools) {
+      assert.equal(tool.annotations?.openWorldHint, tool.name === 'sequence', `${tool.name} openWorldHint`);
+    }
+
+    const presets = await client.callTool({ name: 'list_presets', arguments: {} });
+    assert.ok(!presets.isError);
+
+    const valid = await client.callTool({ name: 'validate_recipe', arguments: { recipe } });
+    assert.ok(!valid.isError);
+    const invalid = await client.callTool({
+      name: 'validate_recipe',
+      arguments: { recipe: invalidRecipe }
+    });
+    assert.equal(invalid.isError, true);
+    assert.match(textOf(invalid), /invalid recipe/);
+
+    const rolled = await client.callTool({
+      name: 'roll',
+      arguments: { recipe, seed: 'matrix-http', width: 64, save: true }
+    });
+    assert.ok(!rolled.isError);
+    const rollId = (rolled.structuredContent as { rolls: { rollId: string }[] }).rolls[0]?.rollId;
+    assert.ok(rollId);
+    const rollBad = await client.callTool({
+      name: 'roll',
+      arguments: { recipe: invalidRecipe, save: false, width: 64 }
+    });
+    assert.equal(rollBad.isError, true);
+    assert.match(textOf(rollBad), /invalid recipe/);
+
+    const sequenced = await client.callTool({
+      name: 'sequence',
+      arguments: {
+        recipe,
+        seed: 'matrix-http-seq',
+        engineVersion: ENGINE_VERSION,
+        frames: [TINY_PNG_BASE64]
+      }
+    });
+    assert.ok(!sequenced.isError);
+    const sequenceBad = await client.callTool({
+      name: 'sequence',
+      arguments: {
+        recipe: invalidRecipe,
+        seed: 'x',
+        engineVersion: ENGINE_VERSION,
+        frames: [TINY_PNG_BASE64]
+      }
+    });
+    assert.equal(sequenceBad.isError, true);
+    assert.match(textOf(sequenceBad), /invalid recipe/);
+
+    const saved = await client.callTool({
+      name: 'save_recipe',
+      arguments: { recipe: tinyRecipe('matrix-http-saved') }
+    });
+    assert.ok(!saved.isError);
+    const saveBad = await client.callTool({
+      name: 'save_recipe',
+      arguments: { recipe: invalidRecipe, name: 'nope' }
+    });
+    assert.equal(saveBad.isError, true);
+    assert.match(textOf(saveBad), /invalid recipe/);
+
+    const recipes = await client.callTool({ name: 'list_recipes', arguments: { limit: 5 } });
+    assert.ok(!recipes.isError);
+    const recipesBad = await client.callTool({
+      name: 'list_recipes',
+      arguments: { cursor: 'not-a-cursor' }
+    });
+    assert.equal(recipesBad.isError, true);
+    assert.match(textOf(recipesBad), /invalid recipes cursor/);
+
+    const got = await client.callTool({ name: 'get_recipe', arguments: { name: 'matrix-http-saved' } });
+    assert.ok(!got.isError);
+    const getBad = await client.callTool({ name: 'get_recipe', arguments: { name: 'no-such-recipe' } });
+    assert.equal(getBad.isError, true);
+    assert.match(textOf(getBad), /no stored recipe/);
+
+    const rolls = await client.callTool({ name: 'list_rolls', arguments: { limit: 5 } });
+    assert.ok(!rolls.isError);
+    const rollsBad = await client.callTool({
+      name: 'list_rolls',
+      arguments: { cursor: 'not-a-cursor' }
+    });
+    assert.equal(rollsBad.isError, true);
+    assert.match(textOf(rollsBad), /invalid rolls cursor/);
+
+    const starred = await client.callTool({
+      name: 'star_roll',
+      arguments: { rollId, starred: true }
+    });
+    assert.ok(!starred.isError);
+    const starBad = await client.callTool({
+      name: 'star_roll',
+      arguments: { rollId: 'missing-roll', starred: true }
+    });
+    assert.equal(starBad.isError, true);
+    assert.match(textOf(starBad), /no roll with id/);
+
+    const image = await client.callTool({ name: 'get_roll_image', arguments: { rollId } });
+    assert.ok(!image.isError);
+    const imageBad = await client.callTool({
+      name: 'get_roll_image',
+      arguments: { rollId: 'missing-roll' }
+    });
+    assert.equal(imageBad.isError, true);
+    assert.match(textOf(imageBad), /no roll with id/);
+
+    const upgradedRecipe = await client.callTool({
+      name: 'upgrade_recipe',
+      arguments: { name: 'matrix-http-saved', engineVersion: ENGINE_VERSION }
+    });
+    assert.ok(!upgradedRecipe.isError);
+    const upgradeRecipeBad = await client.callTool({
+      name: 'upgrade_recipe',
+      arguments: { name: 'no-such-recipe' }
+    });
+    assert.equal(upgradeRecipeBad.isError, true);
+    assert.match(textOf(upgradeRecipeBad), /no stored recipe/);
+
+    const upgradedRoll = await client.callTool({
+      name: 'upgrade_roll',
+      arguments: { rollId, engineVersion: ENGINE_VERSION }
+    });
+    assert.ok(!upgradedRoll.isError);
+    const upgradeRollBad = await client.callTool({
+      name: 'upgrade_roll',
+      arguments: { rollId: 'missing-roll' }
+    });
+    assert.equal(upgradeRollBad.isError, true);
+    assert.match(textOf(upgradeRollBad), /no roll with id/);
+  });
+
   it('still serves 2025-era clients (initialize handshake) over HTTP', async () => {
     const base = await serve();
     const client = await connect(base, token, 'legacy');
