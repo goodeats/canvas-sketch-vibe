@@ -7,67 +7,72 @@ test.describe('docs shell', () => {
     await page.goto('/docs');
     await expect(page.getByRole('heading', { name: 'Docs', level: 1 })).toBeVisible();
     await expect(page.getByText('generative triangle art')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Guides' }).first()).toHaveAttribute('href', '/guides');
-    await expect(page.getByRole('link', { name: 'Getting started' }).first()).toHaveAttribute(
+    const article = page.locator('article');
+    await expect(article.getByRole('link', { name: 'Guides' }).first()).toHaveAttribute('href', '/guides');
+    await expect(article.getByRole('link', { name: 'Getting started' }).first()).toHaveAttribute(
       'href',
       '/docs/getting-started'
     );
-    await expect(page.getByRole('link', { name: 'Lab' }).first()).toHaveAttribute('href', '/lab');
-    await expect(page.getByRole('link', { name: 'Rolls' }).first()).toHaveAttribute('href', '/rolls');
-    await expect(page.getByRole('link', { name: 'Lab reference' })).toHaveAttribute('href', '/docs/lab');
-    await expect(page.getByRole('link', { name: 'Rolls reference' })).toHaveAttribute('href', '/docs/rolls');
-    await expect(page.getByRole('link', { name: 'Recipe reference' })).toHaveAttribute(
+    await expect(article.getByRole('link', { name: 'Lab' }).first()).toHaveAttribute('href', '/lab');
+    await expect(article.getByRole('link', { name: 'Rolls' }).first()).toHaveAttribute('href', '/rolls');
+    await expect(article.getByRole('link', { name: 'Lab reference' })).toHaveAttribute('href', '/docs/lab');
+    await expect(article.getByRole('link', { name: 'Rolls reference' })).toHaveAttribute('href', '/docs/rolls');
+    await expect(article.getByRole('link', { name: 'Recipe reference' })).toHaveAttribute(
       'href',
       '/docs/recipes'
     );
-    await expect(page.getByRole('link', { name: 'Presets' })).toHaveAttribute('href', '/docs/presets');
-    await expect(page.getByRole('link', { name: 'MCP server', exact: true })).toHaveAttribute(
+    await expect(article.getByRole('link', { name: 'Presets' })).toHaveAttribute('href', '/docs/presets');
+    await expect(article.getByRole('link', { name: 'MCP server', exact: true })).toHaveAttribute(
       'href',
       '/docs/mcp'
     );
-    await expect(page.getByRole('link', { name: 'Sketch editor (legacy)' })).toHaveAttribute(
+    await expect(article.getByRole('link', { name: 'Sketch editor (legacy)' })).toHaveAttribute(
       'href',
       '/docs/sketch-editor'
     );
-    await expect(page.getByRole('link', { name: 'Engine pins' })).toHaveAttribute('href', '/docs/lab/engines');
-    await expect(page.getByRole('link', { name: 'Images and pixel fill' })).toHaveAttribute(
+    await expect(article.getByRole('link', { name: 'Engine pins' })).toHaveAttribute(
+      'href',
+      '/docs/lab/engines'
+    );
+    await expect(article.getByRole('link', { name: 'Images and pixel fill' })).toHaveAttribute(
       'href',
       '/docs/lab/images'
     );
-    await expect(page.getByRole('link', { name: 'Tone' })).toHaveAttribute('href', '/docs/lab/tone');
-    await expect(page.getByRole('link', { name: 'Placement (stub)' })).toHaveAttribute(
+    await expect(article.getByRole('link', { name: 'Tone' })).toHaveAttribute('href', '/docs/lab/tone');
+    await expect(article.getByRole('link', { name: 'Placement (stub)' })).toHaveAttribute(
       'href',
       '/docs/lab/placement'
     );
-    await expect(page.getByRole('link', { name: 'Fields (stub)' })).toHaveAttribute(
+    await expect(article.getByRole('link', { name: 'Fields (stub)' })).toHaveAttribute(
       'href',
       '/docs/lab/fields'
     );
-    await expect(page.getByRole('link', { name: 'Make your first image in Lab' })).toHaveAttribute(
+    await expect(article.getByRole('link', { name: 'Make your first image in Lab' })).toHaveAttribute(
       'href',
       '/guides/first-image'
     );
-    await expect(page.getByRole('link', { name: 'Connect the MCP server' })).toHaveAttribute(
+    await expect(article.getByRole('link', { name: 'Connect the MCP server' })).toHaveAttribute(
       'href',
       '/guides/connect-mcp'
     );
-    await expect(page.getByRole('link', { name: 'Export and print' })).toHaveAttribute(
+    await expect(article.getByRole('link', { name: 'Export and print' })).toHaveAttribute(
       'href',
       '/guides/export-and-print'
     );
 
     await page.goto('/guides');
     await expect(page.getByRole('heading', { name: 'Guides', level: 1 })).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'Make your first image in Lab' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Make your first image in Lab' })).toHaveAttribute(
+    const guidesArticle = page.locator('article');
+    await expect(guidesArticle.getByRole('cell', { name: 'Make your first image in Lab' })).toBeVisible();
+    await expect(guidesArticle.getByRole('link', { name: 'Make your first image in Lab' })).toHaveAttribute(
       'href',
       '/guides/first-image'
     );
-    await expect(page.getByRole('link', { name: 'Connect the MCP server' })).toHaveAttribute(
+    await expect(guidesArticle.getByRole('link', { name: 'Connect the MCP server' })).toHaveAttribute(
       'href',
       '/guides/connect-mcp'
     );
-    await expect(page.getByRole('link', { name: 'Export and print' })).toHaveAttribute(
+    await expect(guidesArticle.getByRole('link', { name: 'Export and print' })).toHaveAttribute(
       'href',
       '/guides/export-and-print'
     );
@@ -102,9 +107,10 @@ test.describe('docs shell', () => {
     await expect(page.getByText('Sign in with GitHub')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Save a roll', level: 2 })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Put it on your phone', level: 2 })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Lab' }).first()).toHaveAttribute('href', '/lab');
-    await expect(page.getByRole('link', { name: 'Rolls' }).first()).toHaveAttribute('href', '/rolls');
-    const hrefs = await page.locator('article a').evaluateAll((links) =>
+    const article = page.locator('article');
+    await expect(article.getByRole('link', { name: 'Lab' }).first()).toHaveAttribute('href', '/lab');
+    await expect(article.getByRole('link', { name: 'Rolls' }).first()).toHaveAttribute('href', '/rolls');
+    const hrefs = await article.locator('a').evaluateAll((links) =>
       links.map((link) => link.getAttribute('href') ?? '')
     );
     expect(hrefs.filter((href) => href.includes('traingles.com'))).toEqual([]);
@@ -273,5 +279,113 @@ test.describe('docs shell', () => {
       links.map((link) => link.getAttribute('href') ?? '')
     );
     expect(hrefs.some((href) => href.includes('view='))).toBe(false);
+  });
+
+  test('docs section sidebar groups pages and marks the active page', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/docs/recipes');
+    const nav = page.getByRole('navigation', { name: 'Docs sections' });
+    await expect(nav.getByRole('heading', { name: 'Start here' })).toBeVisible();
+    await expect(nav.getByRole('heading', { name: 'Guides' })).toBeVisible();
+    await expect(nav.getByRole('heading', { name: 'Reference' })).toBeVisible();
+    await expect(nav.getByRole('heading', { name: 'More' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Recipes', exact: true })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    await expect(nav.getByRole('link', { name: 'Tech stack' })).toHaveAttribute('href', '/docs/tech-stack');
+    await expect(nav.getByRole('link', { name: 'First image' })).toHaveAttribute(
+      'href',
+      '/guides/first-image'
+    );
+    await expect(nav.getByRole('link', { name: 'Connect MCP' })).toHaveAttribute(
+      'href',
+      '/guides/connect-mcp'
+    );
+    await expect(nav.getByRole('link', { name: 'Export and print' })).toHaveAttribute(
+      'href',
+      '/guides/export-and-print'
+    );
+
+    const hrefs = await nav.getByRole('link').evaluateAll((links) =>
+      links.map((link) => link.getAttribute('href') ?? '')
+    );
+    expect(hrefs.length).toBeGreaterThan(10);
+    expect(hrefs.every((href) => href.startsWith('/'))).toBe(true);
+    expect(hrefs.some((href) => href.includes('view='))).toBe(false);
+    expect(hrefs.some((href) => href.includes('?'))).toBe(false);
+
+    await nav.getByRole('link', { name: 'Recipes', exact: true }).click();
+    await expect(page).toHaveURL('/docs/recipes');
+  });
+
+  test('nested sidebar section links scroll on the same page', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/docs/getting-started');
+    const nav = page.getByRole('navigation', { name: 'Docs sections' });
+    const sectionLink = nav.getByRole('link', { name: '4. Save a roll' });
+    await expect(sectionLink).toHaveAttribute('href', '/docs/getting-started#4-save-a-roll');
+    await sectionLink.click();
+    await expect(page).toHaveURL(/\/docs\/getting-started#4-save-a-roll/);
+    await expect(page.getByRole('heading', { name: 'Save a roll', level: 2 })).toBeInViewport();
+  });
+
+  test('glossary stays one route with nested h2 sidebar links', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/docs/glossary');
+    await expect(page).toHaveURL('/docs/glossary');
+    const nav = page.getByRole('navigation', { name: 'Docs sections' });
+    await expect(nav.getByRole('link', { name: 'Glossary', exact: true })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    for (const [label, id] of [
+      ['The one-minute version', 'the-one-minute-version'],
+      ['Making art', 'making-art'],
+      ['Keeping art', 'keeping-art'],
+      ['Versions: six different things', 'versions-six-different-things'],
+      ['Ways in', 'ways-in'],
+      ['How names are spelled', 'how-names-are-spelled'],
+      ['Say this, not that', 'say-this-not-that']
+    ] as const) {
+      await expect(nav.getByRole('link', { name: label })).toHaveAttribute(
+        'href',
+        `/docs/glossary#${id}`
+      );
+    }
+    await nav.getByRole('link', { name: 'Say this, not that' }).click();
+    await expect(page).toHaveURL(/\/docs\/glossary#say-this-not-that/);
+    await expect(page.getByRole('heading', { name: 'Say this, not that', level: 2 })).toBeInViewport();
+  });
+
+  test('phone docs menu is a drawer without sideways scroll', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/docs/glossary');
+    await expect(page.locator('header[data-panels-ready="true"]')).toBeAttached();
+    const menuButton = page.locator('button[aria-controls="docs-menu-sheet"]');
+    await expect(menuButton).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Docs sections' })).toHaveCount(0);
+
+    await menuButton.click();
+    const dialog = page.locator('#docs-menu-sheet');
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveAttribute('role', 'dialog');
+    const nav = dialog.getByRole('navigation', { name: 'Docs sections' });
+    await expect(nav.getByRole('link', { name: 'Glossary', exact: true })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    await expect(nav.getByRole('link', { name: 'Tech stack' })).toHaveAttribute('href', '/docs/tech-stack');
+    await expect(nav.getByRole('link', { name: 'First image' })).toHaveAttribute(
+      'href',
+      '/guides/first-image'
+    );
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(menuButton).toBeFocused();
+
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
   });
 });

@@ -56,6 +56,10 @@ Script mode (`evaluate-sketch-script.ts`):
 
 IDs normalize to kebab-case filenames: `triangle-field-v1.json`.
 
+## In-app docs
+
+Allowlisted Markdown under `docs/web/` and `docs/guides/*/README.md` renders on real `/docs/*` and `/guides/*` routes via `DocsView`. `IN_APP_DOCS` is the content allowlist; `docs-nav.ts` is the section sidebar manifest (path, title, section, order) and must stay in sync with the allowlist and `app/routes.ts`. `MarkdownDoc` stamps stable heading `id`s (via `remarkHeadingIds`) so sidebar `#` anchors scroll on the page. The section sidebar nests the active page's `h2`s as same-page `#` links. Desktop shows the nav beside the article; phones use a fixed "Docs menu" drawer (not a nested Radix Sheet — AppPanels already owns chrome Sheets). Operator docs stay outside `docs/web/` and 404 as routes. Prev/next and a wide-screen TOC are a follow-up (PAT-189 part B).
+
 ## Registry blocks
 
 `src/registry/radix-nova/blocks/sketch-workspace/` contains composable workspace UI exported for shadcn registry. Sketch route composition lives in `src/features/sketches/components/sketch-workspace.tsx`.

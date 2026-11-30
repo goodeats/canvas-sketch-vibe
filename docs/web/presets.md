@@ -78,6 +78,8 @@ it to modulate size, rotation, fill lightness, or density (engine 2.5.0).
   grout lines (1.5.0).
 - **tessellate-jitter** — an edge-sharing tessellation whose mesh cells keep
   their indices but drift on a small seeded jitter (2.6.0, layout `jitter`).
+- **plot-tessellate** — a one-ink tessellation with line width 0, built for
+  plotter / print-separation SVG export (`--plot`).
 
 ## Images and pixels
 
