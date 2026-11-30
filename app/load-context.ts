@@ -8,6 +8,7 @@ import type { SharesApi } from '@shared/rolls/shares';
 import type { SketchListItem } from '@shared/sketch';
 import type { ArtworksApi } from '@shared/studio/artworks';
 import type { CollectionsApi } from '@shared/studio/collections';
+import type { OffersApi } from '@shared/studio/offers';
 
 export type HostServices = {
   sketchService: {
@@ -29,6 +30,7 @@ export type HostServices = {
   artworks: ArtworksApi;
   shares: SharesApi;
   collections: CollectionsApi;
+  offers: OffersApi;
 };
 
 declare module 'react-router' {

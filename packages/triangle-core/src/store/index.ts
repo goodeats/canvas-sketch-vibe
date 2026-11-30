@@ -10,7 +10,11 @@ export {
   type CollectionArtworkRow,
   type CollectionDetailRow,
   type CollectionInputRow,
-  type CollectionSummaryRow
+  type CollectionSummaryRow,
+  type OfferArtworkRow,
+  type OfferDetailRow,
+  type OfferInputRow,
+  type OfferSummaryRow
 } from './artwork-store.js';
 export {
   type AuthSession,

@@ -23,6 +23,12 @@ test.describe('responsive shell', () => {
       .getAttribute('href');
     if (!collectionHref) throw new Error('seeded collection was not listed');
 
+    await page.goto('/offers');
+    const offerHref = await page
+      .getByRole('link', { name: 'nursery-digital-pack', exact: true })
+      .getAttribute('href');
+    if (!offerHref) throw new Error('seeded offer was not listed');
+
     for (const width of [360, 390]) {
       await page.setViewportSize({ width, height: 800 });
       for (const url of [
@@ -32,6 +38,8 @@ test.describe('responsive shell', () => {
         `/artworks/${rollId}`,
         '/collections',
         collectionHref,
+        '/offers',
+        offerHref,
         '/lab',
         '/docs',
         '/guides',
