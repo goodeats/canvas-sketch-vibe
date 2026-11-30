@@ -134,7 +134,8 @@ How:
 - Additive optional params are free.
 - Breaking a shape: change it, update **every caller in the repo** (skills, scripts, fixtures, UI) in the same PR, and record it in the decision log. There are no external consumers, so no long deprecation.
 - The tool description is part of the contract. Update it with the shape.
-- MCP recipe inputs advertise the current schema's JSON Schema but pass the raw JSON to `parseRecipe` (see `recipeInput` in `create-server.ts`). When a new `schemaVersion` lands, advertise the new schema; older recipes still parse because migration happens in `parseRecipe`.
+- MCP recipe inputs advertise the current schema's JSON Schema but pass the raw JSON to `parseRecipe` (see `generationRecipeInput` in `packages/triangle-mcp/src/create-server.ts`: `z.unknown().meta({…z.toJSONSchema(recipeV1)})`). When a new `schemaVersion` lands, advertise the new schema; older recipes still parse because migration happens in `parseRecipe`.
+- **On every `schemaVersion` or engine bump that changes recipe shape or field docs:** check that the advertised JSON Schema stays in sync with what `parseRecipe` accepts. Concretely: (1) `z.toJSONSchema(recipeV1)` (or the new frozen schema) still feeds `generationRecipeInput`'s `.meta(...)`; (2) `tools/list` for `roll` / `sequence` / `save_recipe` still exposes the current fields (covered by `test:mcp` schema/advert assertions); (3) update the long `recipeDescription` string next to that advert when new bases or fields need model-facing prose. Do not validate the advert by tightening runtime Zod on the MCP boundary — `parseRecipe` remains the only recipe validator.
 - The **MCP protocol revision** (currently `2026-07-28`, via `@modelcontextprotocol/server` v2) is not our tool contract. Upgrade the SDK in its own commit; `test:mcp` pins the revision and also checks legacy-handshake clients.
 
 ## Renderer goldens
@@ -164,5 +165,6 @@ The current editor's `SketchDocument` has no version field and is out of scope f
 - [ ] Routing table checked; every applicable version bumped, or a written reason why not
 - [ ] Old fixtures untouched and passing; new fixtures added
 - [ ] New goldens added for new behavior; existing golden and fixture files not edited (`pr-guard`)
+- [ ] Advertised MCP recipe JSON Schema (`generationRecipeInput` / `z.unknown().meta(...)`) still matches `parseRecipe` after a schema or engine bump (see Tool contracts above)
 - [ ] `npm run verify` passes (see the `verify` skill)
 - [ ] Decision log updated if a schema, engine-major, scene, or contract change happened

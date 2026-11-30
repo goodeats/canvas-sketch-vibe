@@ -102,6 +102,33 @@ send no `Origin` header, such as Cursor and curl, are allowed.
 | `upgrade_recipe` | Copies a revision onto a newer pin. The original stays. |
 | `upgrade_roll` | Copies a roll onto a newer pin, keeps the source seed, and sets `parentRollId` to the source. |
 
+### Tool errors
+
+Tool failures come back as a normal tool result with `isError: true` and actionable
+text (not a JSON-RPC protocol error). A thrown `RecipeError` is remapped to
+`invalid recipe:…` and still sets `isError: true` on both stdio and hosted
+`POST /mcp` (`createMcpHandler`). This table mirrors the matrix tests in
+`packages/triangle-mcp/test/tool-error-matrix.test.ts` and
+`server/mcp-route.test.ts`.
+
+| Tool | Success sample | `isError` sample |
+| ---- | -------------- | ---------------- |
+| `list_presets` | Empty args → preset list | — (no application failure path) |
+| `validate_recipe` | Valid recipe → `{ ok: true, … }` | Invalid recipe JSON (`RecipeError`) |
+| `roll` | Tiny recipe, `save: true` | Invalid recipe JSON (`RecipeError`) |
+| `sequence` | One frame + exact `engineVersion` | Invalid recipe JSON (`RecipeError`) |
+| `save_recipe` | Valid named recipe | Invalid recipe JSON (`RecipeError`) |
+| `list_recipes` | First page | Tampered / invalid `cursor` |
+| `get_recipe` | Stored name | Unknown name |
+| `list_rolls` | First page | Tampered / invalid `cursor` |
+| `star_roll` | Existing `rollId` | Unknown `rollId` |
+| `get_roll_image` | Existing `rollId` | Unknown `rollId` |
+| `upgrade_recipe` | Stored name + retained pin | Unknown name |
+| `upgrade_roll` | Existing `rollId` + retained pin | Unknown `rollId` |
+
+Every tool sets `openWorldHint` explicitly: `false` for the closed art DB, except
+`sequence` (`true`) because it may fetch https frame URLs.
+
 New work in the app starts at **1080×1920 (9:16 iPhone portrait)**. MCP does not
 invent a canvas: `recipe.canvas.width` and `height` are required, so pass them in
 an inline recipe or copy the `iphone-portrait` preset returned by
