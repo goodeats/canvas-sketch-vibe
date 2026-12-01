@@ -137,10 +137,11 @@ export function savedDesignPagePath(id: string): string {
   return `${SAVED_DESIGNS_PATH}/${encodeURIComponent(id)}`;
 }
 
-export function parseSavedDesignId(value: FormDataEntryValue | null): string {
-  const id = typeof value === 'string' ? value.trim() : '';
-  if (!id) throw new SavedDesignInputError('Saved design id is required.');
-  return id;
+export function parseSavedDesignId(value: unknown): string {
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new SavedDesignInputError('Saved design id is required.');
+  }
+  return value.trim();
 }
 
 export function parseRenamePaletteForm(form: Record<string, unknown>): { name: string } {

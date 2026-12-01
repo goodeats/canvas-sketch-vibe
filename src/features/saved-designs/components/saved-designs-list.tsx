@@ -2,8 +2,8 @@ import { formatCreated } from '@features/rolls/components/roll-time';
 import {
   PALETTE_NAME_MAX,
   type PaletteSummary,
-  type SavedDesignActionResult,
   paletteLinkLabel,
+  type SavedDesignActionResult,
   savedDesignPagePath
 } from '@shared/saved-designs';
 import { PenLine, SwatchBook, Trash2 } from 'lucide-react';

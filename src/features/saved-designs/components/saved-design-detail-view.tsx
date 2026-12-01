@@ -2,9 +2,9 @@ import { formatCreated } from '@features/rolls/components/roll-time';
 import {
   PALETTE_NAME_MAX,
   type PaletteSummary,
+  paletteLinkLabel,
   SAVED_DESIGNS_PATH,
-  type SavedDesignActionResult,
-  paletteLinkLabel
+  type SavedDesignActionResult
 } from '@shared/saved-designs';
 import { ArrowLeft, Trash2 } from 'lucide-react';
 import { Form, Link, useNavigation } from 'react-router';
