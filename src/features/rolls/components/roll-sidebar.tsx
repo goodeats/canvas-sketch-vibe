@@ -1,5 +1,6 @@
 import { usePostHog } from '@posthog/react';
 import { ROLLS_PATH, STARRED_ROLLS_PATH } from '@shared/rolls/feed';
+import { SAVED_DESIGNS_PATH } from '@shared/saved-designs';
 import {
   BookOpen,
   GraduationCap,
@@ -9,11 +10,13 @@ import {
   LayoutTemplate,
   Link2,
   LogOut,
+  Megaphone,
   Package,
   Palette,
   PenTool,
   Sparkles,
-  Star
+  Star,
+  SwatchBook
 } from 'lucide-react';
 import { Link } from 'react-router';
 import { ModeToggle } from '@/components/mode-toggle';
@@ -43,7 +46,9 @@ export type RollsSection =
   | 'artworks'
   | 'shares'
   | 'collections'
-  | 'offers';
+  | 'offers'
+  | 'publications'
+  | 'saved-designs';
 
 const itemClass =
   'min-h-11 min-w-11 data-active:bg-sidebar-accent data-active:shadow-[inset_2px_0_0_0_var(--brand)]';
@@ -128,6 +133,22 @@ export function RollSidebarBody({
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'saved-designs'}
+                  tooltip="Saved designs"
+                  className={itemClass}
+                >
+                  <Link
+                    to={SAVED_DESIGNS_PATH}
+                    aria-current={section === 'saved-designs' ? 'page' : undefined}
+                  >
+                    <SwatchBook />
+                    <span>Saved designs</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -199,6 +220,19 @@ export function RollSidebarBody({
                   <Link to="/offers" aria-current={section === 'offers' ? 'page' : undefined}>
                     <Package />
                     <span>Offers</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'publications'}
+                  tooltip="Publications"
+                  className={itemClass}
+                >
+                  <Link to="/publications" aria-current={section === 'publications' ? 'page' : undefined}>
+                    <Megaphone />
+                    <span>Publications</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -282,6 +316,22 @@ export function RollSidebarBody({
                   <Link to="/offers">
                     <Package />
                     <span>Offers</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Publications" className={itemClass}>
+                  <Link to="/publications">
+                    <Megaphone />
+                    <span>Publications</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Saved designs" className={itemClass}>
+                  <Link to={SAVED_DESIGNS_PATH}>
+                    <SwatchBook />
+                    <span>Saved designs</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

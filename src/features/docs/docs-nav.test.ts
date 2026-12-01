@@ -22,7 +22,13 @@ describe('docs-nav', () => {
       docsNavBySection().map((group) => [group.section, group.items.map((item) => item.path)])
     );
     expect(DOCS_NAV_SECTIONS).toEqual(['start', 'guides', 'reference', 'more']);
-    expect(bySection.start).toEqual(['/docs', '/docs/getting-started', '/docs/tech-stack', '/docs/glossary']);
+    expect(bySection.start).toEqual([
+      '/docs',
+      '/docs/getting-started',
+      '/docs/tech-stack',
+      '/docs/releases',
+      '/docs/glossary'
+    ]);
     expect(bySection.guides).toEqual([
       '/guides',
       '/guides/first-image',
@@ -69,6 +75,14 @@ describe('docs-nav', () => {
     expect(getDocsNavNeighbors('gettingStarted')).toEqual({
       prev: expect.objectContaining({ path: '/docs', title: 'Docs' }),
       next: expect.objectContaining({ path: '/docs/tech-stack', title: 'Tech stack' })
+    });
+    expect(getDocsNavNeighbors('techStack')).toEqual({
+      prev: expect.objectContaining({ path: '/docs/getting-started', title: 'Getting started' }),
+      next: expect.objectContaining({ path: '/docs/releases', title: 'Releases' })
+    });
+    expect(getDocsNavNeighbors('releases')).toEqual({
+      prev: expect.objectContaining({ path: '/docs/tech-stack', title: 'Tech stack' }),
+      next: expect.objectContaining({ path: '/docs/glossary', title: 'Glossary' })
     });
     expect(getDocsNavNeighbors('sketchEditor')).toEqual({
       prev: expect.objectContaining({ path: '/docs/mcp', title: 'MCP server' }),

@@ -124,6 +124,8 @@ export interface OfferArtworkRow {
 
 export interface OfferDetailRow extends OfferSummaryRow {
   artworks: OfferArtworkRow[];
+  /** Publications that list this offer or promote it (offer_id or target_offer_id). */
+  publications: PublicationSummaryRow[];
 }
 
 /** The fields an offer row owns. An offer always needs at least one roll. */
@@ -147,6 +149,64 @@ export interface ArtworkPublicationRow {
   publishedAt: string | null;
   priceCents: number | null;
   netCents: number | null;
+}
+
+/** Full publication row for /publications CRUD (PAT-185). */
+export interface PublicationSummaryRow {
+  id: string;
+  type: 'sale' | 'promo';
+  channel: string;
+  url: string | null;
+  status: 'draft' | 'live' | 'paused' | 'removed';
+  publishedAt: string | null;
+  priceCents: number | null;
+  feesCents: number | null;
+  netCents: number | null;
+  visits: number;
+  favorites: number;
+  orders: number;
+  clicks: number;
+  referralTag: string | null;
+  renewsAt: string | null;
+  notes: string | null;
+  rollId: string | null;
+  offerId: string | null;
+  targetOfferId: string | null;
+  subjectLabel: string;
+  targetOfferLabel: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PublicationDetailRow extends PublicationSummaryRow {}
+
+/** Raw rows the Studio dashboard rollup needs (assembled in the publications service). */
+export interface DashboardMetricsSource {
+  publications: PublicationSummaryRow[];
+  offerNames: Record<string, string>;
+  offerRolls: Record<string, string[]>;
+  collections: Array<{ id: string; name: string; rollIds: string[] }>;
+}
+
+export interface PublicationInputRow {
+  type: 'sale' | 'promo';
+  channel: string;
+  url: string | null;
+  status: 'draft' | 'live' | 'paused' | 'removed';
+  publishedAt: string | null;
+  priceCents: number | null;
+  feesCents: number | null;
+  netCents: number | null;
+  visits: number;
+  favorites: number;
+  orders: number;
+  clicks: number;
+  referralTag: string | null;
+  renewsAt: string | null;
+  notes: string | null;
+  rollId: string | null;
+  offerId: string | null;
+  targetOfferId: string | null;
 }
 
 /** A roll as the sell-side catalog shows it. Identity fields come from the roll row, never a copy. */
@@ -497,7 +557,18 @@ export class ArtworkStore {
         canvasWidth: artwork.canvasWidth ?? artwork.pngWidth,
         canvasHeight: artwork.canvasHeight ?? artwork.pngWidth
       }));
-    return { ...row, artworkCount, artworks };
+    const publicationRows = this.db
+      .select()
+      .from(publications)
+      .where(or(eq(publications.offerId, offerId), eq(publications.targetOfferId, offerId)))
+      .orderBy(desc(publications.createdAt), desc(publications.id))
+      .all();
+    return {
+      ...row,
+      artworkCount,
+      artworks,
+      publications: publicationRows.map((publication) => this.toPublicationSummary(publication))
+    };
   }
 
   /** Create an offer with at least one artwork. Extra roll ids are assigned in order. */
@@ -590,6 +661,219 @@ export class ArtworkStore {
       .run();
     this.db.update(offers).set({ updatedAt: now() }).where(eq(offers.id, offerId)).run();
     return this.getOffer(offerId);
+  }
+
+  /** Publications are channel listings and promos. All metrics are stored as typed numbers. */
+  listPublications(): PublicationSummaryRow[] {
+    return this.db
+      .select()
+      .from(publications)
+      .orderBy(desc(publications.createdAt), desc(publications.id))
+      .all()
+      .map((row) => this.toPublicationSummary(row));
+  }
+
+  getPublication(publicationId: string): PublicationDetailRow {
+    const row = this.db.select().from(publications).where(eq(publications.id, publicationId)).get();
+    if (!row) throw new StoreError(`no publication with id "${publicationId}"`);
+    return this.toPublicationSummary(row);
+  }
+
+  /**
+   * Create a publication. Exactly one of rollId/offerId must be set. A promo also needs
+   * targetOfferId. Deleting the publication later never deletes the offer or roll.
+   */
+  createPublication(input: PublicationInputRow): PublicationDetailRow {
+    this.assertPublicationLinks(input);
+    const id = randomUUID();
+    const timestamp = now();
+    this.db
+      .insert(publications)
+      .values({
+        id,
+        type: input.type,
+        channel: input.channel,
+        url: input.url,
+        status: input.status,
+        publishedAt: input.publishedAt,
+        priceCents: input.priceCents,
+        feesCents: input.feesCents,
+        netCents: input.netCents,
+        visits: input.visits,
+        favorites: input.favorites,
+        orders: input.orders,
+        clicks: input.clicks,
+        referralTag: input.referralTag,
+        renewsAt: input.renewsAt,
+        notes: input.notes,
+        rollId: input.rollId,
+        offerId: input.offerId,
+        targetOfferId: input.targetOfferId,
+        createdAt: timestamp,
+        updatedAt: timestamp
+      })
+      .run();
+    return this.getPublication(id);
+  }
+
+  updatePublication(publicationId: string, input: PublicationInputRow): PublicationDetailRow {
+    this.assertPublication(publicationId);
+    this.assertPublicationLinks(input);
+    this.db
+      .update(publications)
+      .set({
+        type: input.type,
+        channel: input.channel,
+        url: input.url,
+        status: input.status,
+        publishedAt: input.publishedAt,
+        priceCents: input.priceCents,
+        feesCents: input.feesCents,
+        netCents: input.netCents,
+        visits: input.visits,
+        favorites: input.favorites,
+        orders: input.orders,
+        clicks: input.clicks,
+        referralTag: input.referralTag,
+        renewsAt: input.renewsAt,
+        notes: input.notes,
+        rollId: input.rollId,
+        offerId: input.offerId,
+        targetOfferId: input.targetOfferId,
+        updatedAt: now()
+      })
+      .where(eq(publications.id, publicationId))
+      .run();
+    return this.getPublication(publicationId);
+  }
+
+  /** Delete the publication only. The linked offer and roll stay. */
+  deletePublication(publicationId: string): void {
+    this.assertPublication(publicationId);
+    this.db.delete(publications).where(eq(publications.id, publicationId)).run();
+  }
+
+  /**
+   * Source rows for Studio dashboard rollups (PAT-186). The publications service
+   * runs the pure aggregator; the store only reads hand-entered publication fields
+   * plus offer/collection membership for breakdowns.
+   */
+  getDashboardMetricsSource(): DashboardMetricsSource {
+    const publicationRows = this.listPublications();
+    const offerRows = this.db.select({ id: offers.id, name: offers.name }).from(offers).all();
+    const offerNames = Object.fromEntries(offerRows.map((row) => [row.id, row.name]));
+    const offerRollRows = this.db
+      .select({ offerId: offerRolls.offerId, rollId: offerRolls.rollId })
+      .from(offerRolls)
+      .all();
+    const offerRollMap: Record<string, string[]> = {};
+    for (const row of offerRollRows) {
+      const list = offerRollMap[row.offerId] ?? [];
+      list.push(row.rollId);
+      offerRollMap[row.offerId] = list;
+    }
+    const collectionRows = this.listCollections();
+    const membership = this.db
+      .select({ collectionId: collectionRolls.collectionId, rollId: collectionRolls.rollId })
+      .from(collectionRolls)
+      .all();
+    const rollsByCollection = new Map<string, string[]>();
+    for (const row of membership) {
+      const list = rollsByCollection.get(row.collectionId) ?? [];
+      list.push(row.rollId);
+      rollsByCollection.set(row.collectionId, list);
+    }
+
+    return {
+      publications: publicationRows,
+      offerNames,
+      offerRolls: offerRollMap,
+      collections: collectionRows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        rollIds: rollsByCollection.get(row.id) ?? []
+      }))
+    };
+  }
+
+  private toPublicationSummary(row: typeof publications.$inferSelect): PublicationSummaryRow {
+    return {
+      id: row.id,
+      type: row.type,
+      channel: row.channel,
+      url: row.url,
+      status: row.status,
+      publishedAt: row.publishedAt,
+      priceCents: row.priceCents,
+      feesCents: row.feesCents,
+      netCents: row.netCents,
+      visits: row.visits,
+      favorites: row.favorites,
+      orders: row.orders,
+      clicks: row.clicks,
+      referralTag: row.referralTag,
+      renewsAt: row.renewsAt,
+      notes: row.notes,
+      rollId: row.rollId,
+      offerId: row.offerId,
+      targetOfferId: row.targetOfferId,
+      subjectLabel: this.publicationSubjectLabel(row.rollId, row.offerId),
+      targetOfferLabel: row.targetOfferId ? this.offerName(row.targetOfferId) : null,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt
+    };
+  }
+
+  private publicationSubjectLabel(rollId: string | null, offerId: string | null): string {
+    if (offerId) {
+      const offer = this.db.select({ name: offers.name }).from(offers).where(eq(offers.id, offerId)).get();
+      return offer?.name ?? 'Unknown offer';
+    }
+    if (rollId) {
+      const roll = this.db
+        .select({ recipe: recipes.name, seed: rolls.seed })
+        .from(rolls)
+        .innerJoin(recipeRevisions, eq(rolls.revisionId, recipeRevisions.id))
+        .innerJoin(recipes, eq(recipeRevisions.recipeId, recipes.id))
+        .where(eq(rolls.id, rollId))
+        .get();
+      return roll ? `${roll.recipe} · ${roll.seed}` : 'Unknown artwork';
+    }
+    return 'Unknown item';
+  }
+
+  private offerName(offerId: string): string {
+    return (
+      this.db.select({ name: offers.name }).from(offers).where(eq(offers.id, offerId)).get()?.name ??
+      'Unknown offer'
+    );
+  }
+
+  private assertPublication(publicationId: string): void {
+    const row = this.db
+      .select({ id: publications.id })
+      .from(publications)
+      .where(eq(publications.id, publicationId))
+      .get();
+    if (!row) throw new StoreError(`no publication with id "${publicationId}"`);
+  }
+
+  private assertPublicationLinks(input: PublicationInputRow): void {
+    const hasRoll = Boolean(input.rollId);
+    const hasOffer = Boolean(input.offerId);
+    if (hasRoll === hasOffer) {
+      throw new StoreError('a publication needs exactly one of an artwork or an offer');
+    }
+    if (input.rollId) this.assertRoll(input.rollId);
+    if (input.offerId) this.assertOffer(input.offerId);
+    if (input.type === 'promo') {
+      if (!input.targetOfferId) {
+        throw new StoreError('a promo publication needs a target offer');
+      }
+      this.assertOffer(input.targetOfferId);
+    } else if (input.targetOfferId) {
+      throw new StoreError('only a promo publication can have a target offer');
+    }
   }
 
   private assertCollection(collectionId: string): void {

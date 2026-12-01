@@ -6,8 +6,13 @@ export default [
   // Signed-out, unlisted share links. The auth gate lets GET/HEAD through for this prefix only.
   route('s/:slug/image.png', `${pages}/s.$slug.image.png.ts`),
   route('s/:slug', `${pages}/s.$slug.tsx`),
-  // PAT-109 fills this with /login, /auth/github, /logout. Express owns those paths until then.
-  layout(`${pages}/_auth.tsx`, { id: 'auth' }, []),
+  layout(`${pages}/_auth.tsx`, { id: 'auth' }, [
+    route('login', `${pages}/login.tsx`),
+    route('auth/github', `${pages}/auth.github.tsx`),
+    route('auth/github/callback', `${pages}/auth.github.callback.tsx`),
+    route('logout', `${pages}/logout.tsx`),
+    route('logout-everywhere', `${pages}/logout-everywhere.tsx`)
+  ]),
   layout(`${pages}/_app.tsx`, { id: 'app' }, [
     index(`${pages}/_index.tsx`),
     route('lab', `${pages}/lab.tsx`),
@@ -26,6 +31,7 @@ export default [
     route('docs/mcp', `${pages}/docs.mcp.tsx`),
     route('docs/sketch-editor', `${pages}/docs.sketch-editor.tsx`),
     route('docs/tech-stack', `${pages}/docs.tech-stack.tsx`),
+    route('docs/releases', `${pages}/docs.releases.tsx`),
     route('guides', `${pages}/guides.tsx`),
     route('guides/first-image', `${pages}/guides.first-image.tsx`),
     route('guides/connect-mcp', `${pages}/guides.connect-mcp.tsx`),
@@ -51,6 +57,14 @@ export default [
     ...prefix('offers', [
       index(`${pages}/offers._index.tsx`),
       route(':offerId', `${pages}/offers.$offerId.tsx`)
+    ]),
+    ...prefix('publications', [
+      index(`${pages}/publications._index.tsx`),
+      route(':publicationId', `${pages}/publications.$publicationId.tsx`)
+    ]),
+    ...prefix('saved-designs', [
+      index(`${pages}/saved-designs._index.tsx`),
+      route(':id', `${pages}/saved-designs.$id.tsx`)
     ]),
     ...prefix('api', [
       route('recipes', `${pages}/api.recipes.ts`),

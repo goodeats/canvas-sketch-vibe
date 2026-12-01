@@ -58,4 +58,26 @@ describe('saved-design service', () => {
     assert.equal(deleted.status, 204);
     assert.equal(api.getJson(id).status, 404);
   });
+
+  it('lists, finds, renames, and deletes through the page helpers', () => {
+    store = openStore(':memory:');
+    const api = createSavedDesigns(store);
+    assert.deepEqual(api.list(), []);
+
+    const created = api.createJson({ name: 'Ink', colors: ['#111111', '#eeeeee'] });
+    assert.equal(created.kind, 'json');
+    const id = (created.body as { design: { id: string } }).design.id;
+
+    assert.equal(api.list().length, 1);
+    assert.equal(api.find(id)?.name, 'Ink');
+    assert.equal(api.find('missing'), null);
+
+    const renamed = api.rename(id, 'Night ink');
+    assert.equal(renamed.name, 'Night ink');
+    assert.equal(api.find(id)?.name, 'Night ink');
+
+    api.delete(id);
+    assert.equal(api.find(id), null);
+    assert.deepEqual(api.list(), []);
+  });
 });

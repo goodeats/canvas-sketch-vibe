@@ -33,6 +33,7 @@ const DOCS_NAV_ENTRIES: ReadonlyArray<Omit<DocsNavItem, 'order'>> = [
   { key: 'docs', path: '/docs', title: 'Docs', section: 'start' },
   { key: 'gettingStarted', path: '/docs/getting-started', title: 'Getting started', section: 'start' },
   { key: 'techStack', path: '/docs/tech-stack', title: 'Tech stack', section: 'start' },
+  { key: 'releases', path: '/docs/releases', title: 'Releases', section: 'start' },
   { key: 'glossary', path: '/docs/glossary', title: 'Glossary', section: 'start' },
   { key: 'guides', path: '/guides', title: 'Guides', section: 'guides' },
   { key: 'guideFirstImage', path: '/guides/first-image', title: 'First image', section: 'guides' },

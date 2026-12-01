@@ -1,5 +1,5 @@
 import { RollsShell } from '@features/rolls/components/rolls-shell';
-import { BookOpen, BookOpenText, Compass, GraduationCap, Layers, Menu, X } from 'lucide-react';
+import { BookOpen, BookOpenText, Compass, GraduationCap, History, Layers, Menu, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,7 @@ const learnItems = [
   { key: 'gettingStarted', to: '/docs/getting-started', label: 'Getting started', icon: Compass },
   { key: 'glossary', to: '/docs/glossary', label: 'Glossary', icon: BookOpenText },
   { key: 'techStack', to: '/docs/tech-stack', label: 'Tech stack', icon: Layers },
+  { key: 'releases', to: '/docs/releases', label: 'Releases', icon: History },
   { key: 'guides', to: '/guides', label: 'Guides', icon: GraduationCap }
 ] as const satisfies ReadonlyArray<{
   key: InAppDocKey;

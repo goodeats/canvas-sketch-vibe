@@ -96,6 +96,7 @@ A roll is still the artwork. These rows only reference `rolls.id`; none of them 
 | **collection** | A style series; many-to-many with rolls. Carries hand-entered tags and listing SEO keywords. Deleting it never deletes a roll. | `collections` (`tags`, `keywords`), `collection_rolls` |
 | **offer** | A sellable pack built from one or more rolls, with format (`digital`/`physical`), license (`personal`/`commercial`), standard size set, optional compliance status, and base price in cents. | `offers`, `offer_rolls` |
 | **publication** | One offer or one roll on one channel: type (`sale`/`promo`), channel, URL, status, dates, price/fees/net, visits, favorites, orders, clicks, referral tag, notes. A promo links to the offer it advertises. Entered by hand; no storefront sync. | `publications` |
+| **Studio dashboard** | `/dashboard` rollups of hand-entered publication fields: net revenue, paid orders, live count, conversion, and offer/collection/referral breakdowns. Never invents numbers; visits 0 shows an empty conversion state. | `computeDashboardMetrics`, `PublicationsApi.dashboardMetrics` |
 
 
 ## Versions: six different things

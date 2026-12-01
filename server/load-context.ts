@@ -1,0 +1,73 @@
+import type { Request } from 'express';
+import type { ServerBuild } from 'react-router';
+import type { App } from './app.js';
+import { createAuthApi } from './auth/create-auth-api.js';
+import { authRequestMeta, type CookieSessionBag } from './auth/flow.js';
+import { createArtworks } from './services/artwork-service.js';
+import { createCollections } from './services/collection-service.js';
+import { imageGenerationService } from './services/image-generation-service.js';
+import { createOffers } from './services/offer-service.js';
+import { createPublications } from './services/publication-service.js';
+import { createRollFeed } from './services/roll-feed-service.js';
+import { createSavedDesigns } from './services/saved-design-service.js';
+import { createShares } from './services/share-service.js';
+import { sketchService } from './services/sketch-service.js';
+
+/**
+ * React Router compares action `Origin` to `request.url`. Behind Fly the Host can
+ * disagree with the canonical app origin; allow that origin host so origin-guard
+ * (not RR) remains the cross-site gate. See `allowedActionOrigins` in react-router.config.
+ */
+export function withAllowedActionOrigins(build: ServerBuild, app: App): ServerBuild {
+  if (!app.authConfig) return build;
+  try {
+    const host = new URL(app.authConfig.appOrigin).host;
+    return { ...build, allowedActionOrigins: [host] };
+  } catch {
+    return build;
+  }
+}
+
+/** Services passed to React Router loaders/actions via getLoadContext. */
+export function createHostServices(app: App, request: Request) {
+  const services = {
+    sketchService,
+    imageGenerationService,
+    rollFeed: createRollFeed(app.store),
+    artworks: createArtworks(app.store),
+    shares: createShares(app.store),
+    collections: createCollections(app.store),
+    offers: createOffers(app.store),
+    publications: createPublications(app.store),
+    savedDesigns: createSavedDesigns(app.store),
+    auth: undefined as ReturnType<typeof createAuthApi> | undefined
+  };
+
+  if (app.authConfig) {
+    services.auth = createAuthApi({
+      store: app.store,
+      config: app.authConfig,
+      fetchImpl: app.fetchImpl,
+      getSession: () => request.session as CookieSessionBag | undefined,
+      setSession: (value) => {
+        request.session = value;
+      },
+      meta: () =>
+        authRequestMeta({
+          method: request.method,
+          path: request.path,
+          origin: request.get('origin'),
+          host: request.get('host'),
+          protocol: request.protocol,
+          forwardedProto: request.get('x-forwarded-proto'),
+          forwardedHost: request.get('x-forwarded-host'),
+          flyClientIp: request.get('fly-client-ip'),
+          ip: request.ip,
+          secure: request.secure,
+          cookie: request.headers.cookie
+        })
+    });
+  }
+
+  return services;
+}

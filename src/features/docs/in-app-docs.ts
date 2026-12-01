@@ -25,6 +25,7 @@ import docsLabTone from '../../../docs/web/lab-tone.md?raw';
 import docsMcp from '../../../docs/web/mcp.md?raw';
 import docsPresets from '../../../docs/web/presets.md?raw';
 import docsRecipes from '../../../docs/web/recipes.md?raw';
+import docsReleases from '../../../docs/web/releases.md?raw';
 import docsRolls from '../../../docs/web/rolls.md?raw';
 import docsSketchEditor from '../../../docs/web/sketch-editor.md?raw';
 import docsTechStack from '../../../docs/web/tech-stack.md?raw';
@@ -84,6 +85,10 @@ const IN_APP_DOC_SOURCES = {
   techStack: {
     title: 'Tech stack',
     source: docsTechStack
+  },
+  releases: {
+    title: 'Releases',
+    source: docsReleases
   },
   labPlacement: {
     title: 'Placement',

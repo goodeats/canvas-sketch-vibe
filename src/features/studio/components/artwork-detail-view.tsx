@@ -435,12 +435,27 @@ export function ArtworkDetailView({
             Publications
           </h2>
           {artwork.publications.length === 0 ? (
-            <EmptyNote>Channel listings and promos land in the publications ticket.</EmptyNote>
+            <EmptyNote>
+              Not on any channel yet. Create a listing or promo in{' '}
+              <Link
+                to="/publications"
+                className="underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                Publications
+              </Link>
+              .
+            </EmptyNote>
           ) : (
             <ul className="list-none text-sm">
               {artwork.publications.map((publication) => (
                 <li key={publication.id} className="break-words">
-                  {publication.channel} · {publication.type} · {publication.status}
+                  <Link
+                    to={`/publications/${encodeURIComponent(publication.id)}`}
+                    className="underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                  >
+                    {publication.channel}
+                  </Link>{' '}
+                  · {publication.type} · {publication.status}
                 </li>
               ))}
             </ul>

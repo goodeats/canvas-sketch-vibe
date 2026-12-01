@@ -20,3 +20,25 @@ test('the login form posts to GitHub OAuth with a honeypot field', async ({ page
   await expect(form.locator('input[name="csrf"]')).toHaveCount(0);
   await expect(form.locator('input[name="next"]')).toHaveValue('/api/sketches');
 });
+
+test('login and logout round-trip through React Router auth routes', async ({ page, request }) => {
+  await page.goto('/login?next=/rolls');
+  await expect(page.getByRole('button', { name: 'Sign in with GitHub' })).toBeVisible();
+
+  // Without a real GitHub, POST still creates the OAuth attempt and shows the continue page
+  // (or is origin-blocked in some environments). Hitting logout without a session still 303s.
+  const logout = await request.post('/logout', {
+    headers: {
+      origin: 'http://localhost:3101',
+      'sec-fetch-site': 'same-origin',
+      'content-type': 'application/x-www-form-urlencoded'
+    },
+    maxRedirects: 0,
+    failOnStatusCode: false
+  });
+  expect(logout.status()).toBe(303);
+  expect(logout.headers().location).toBe('/login');
+
+  const logoutGet = await request.get('/logout', { maxRedirects: 0, failOnStatusCode: false });
+  expect(logoutGet.status()).toBe(405);
+});
