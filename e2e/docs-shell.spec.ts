@@ -17,6 +17,10 @@ test.describe('docs shell', () => {
       'href',
       '/docs/tech-stack'
     );
+    await expect(article.getByRole('link', { name: 'Releases' }).first()).toHaveAttribute(
+      'href',
+      '/docs/releases'
+    );
     await expect(article.getByRole('link', { name: 'Lab' }).first()).toHaveAttribute('href', '/lab');
     await expect(article.getByRole('link', { name: 'Rolls' }).first()).toHaveAttribute('href', '/rolls');
     await expect(article.getByRole('link', { name: 'Lab reference' })).toHaveAttribute('href', '/docs/lab');
@@ -200,6 +204,46 @@ test.describe('docs shell', () => {
     expect(hrefs.some((href) => href.includes('view='))).toBe(false);
   });
 
+  test('releases page shows production and engine sections with real paths', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/docs');
+    await expect(page.locator('header[data-panels-ready="true"]')).toBeAttached();
+    await page.getByRole('button', { name: 'Open details' }).first().click();
+    const learn = page.getByRole('navigation', { name: 'Learn' });
+    await learn.getByRole('link', { name: 'Releases' }).click();
+    await expect(page).toHaveURL('/docs/releases');
+    expect(new URL(page.url()).search).toBe('');
+    await expect(page.getByRole('heading', { name: 'Releases', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Production releases', level: 2 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Engine and library', level: 2 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /2\.6\.0/ }).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: /2\.1\.0/ }).first()).toBeVisible();
+    const article = page.locator('article');
+    await expect(
+      article.getByRole('heading', { name: /2026-11-28 — Release #196/ })
+    ).toBeVisible();
+    await expect(article.getByRole('link', { name: 'Engine pins' }).first()).toHaveAttribute(
+      'href',
+      '/docs/lab/engines'
+    );
+    const hrefs = await article.locator('a').evaluateAll((links) =>
+      links.map((link) => link.getAttribute('href') ?? '')
+    );
+    expect(hrefs.some((href) => href.includes('view='))).toBe(false);
+    for (const text of [
+      /fly secrets set/i,
+      /openssl/i,
+      /MCP_BEARER_TOKEN/,
+      /hooks\.slack\.com/i,
+      /ghp_[A-Za-z0-9]+/,
+      /github_pat_[A-Za-z0-9_]+/,
+      /sk-[A-Za-z0-9]+/,
+      /-----BEGIN/
+    ]) {
+      await expect(page.getByText(text)).toHaveCount(0);
+    }
+  });
+
   test('presets page names every fixture preset', async ({ page }) => {
     await page.goto('/docs/presets');
     for (const preset of listPresets()) {
@@ -207,8 +251,10 @@ test.describe('docs shell', () => {
     }
   });
 
-  test('MCP and tech stack pages have no secrets or token-minting commands', async ({ page }) => {
-    for (const path of ['/docs/mcp', '/docs/tech-stack']) {
+  test('MCP, tech stack, and releases pages have no secrets or token-minting commands', async ({
+    page
+  }) => {
+    for (const path of ['/docs/mcp', '/docs/tech-stack', '/docs/releases']) {
       await page.goto(path);
       for (const text of [
         /fly secrets set/i,
@@ -255,6 +301,7 @@ test.describe('docs shell', () => {
       ['/docs/mcp', 'MCP server'],
       ['/docs/sketch-editor', 'Sketch editor (legacy)'],
       ['/docs/tech-stack', 'Tech stack'],
+      ['/docs/releases', 'Releases'],
       ['/guides', 'Guides'],
       ['/guides/first-image', 'Make your first image in Lab'],
       ['/guides/connect-mcp', 'Connect the triangle MCP server'],
@@ -333,6 +380,7 @@ test.describe('docs shell', () => {
       'page'
     );
     await expect(nav.getByRole('link', { name: 'Tech stack' })).toHaveAttribute('href', '/docs/tech-stack');
+    await expect(nav.getByRole('link', { name: 'Releases' })).toHaveAttribute('href', '/docs/releases');
     await expect(nav.getByRole('link', { name: 'First image' })).toHaveAttribute(
       'href',
       '/guides/first-image'
@@ -429,6 +477,7 @@ test.describe('docs shell', () => {
       'page'
     );
     await expect(nav.getByRole('link', { name: 'Tech stack' })).toHaveAttribute('href', '/docs/tech-stack');
+    await expect(nav.getByRole('link', { name: 'Releases' })).toHaveAttribute('href', '/docs/releases');
     await expect(nav.getByRole('link', { name: 'First image' })).toHaveAttribute(
       'href',
       '/guides/first-image'
@@ -450,6 +499,12 @@ test.describe('docs shell', () => {
     await expect(pager.getByRole('link', { name: /Next/ })).toHaveAttribute('href', '/docs/tech-stack');
     await pager.getByRole('link', { name: /Next/ }).click();
     await expect(page).toHaveURL('/docs/tech-stack');
+
+    const techPager = page.getByRole('navigation', { name: 'Previous and next' });
+    await expect(techPager.getByRole('link', { name: /Next/ })).toHaveAttribute('href', '/docs/releases');
+    await techPager.getByRole('link', { name: /Next/ }).click();
+    await expect(page).toHaveURL('/docs/releases');
+    await expect(page.getByRole('heading', { name: 'Releases', level: 1 })).toBeVisible();
 
     await page.goto('/docs');
     const firstPager = page.getByRole('navigation', { name: 'Previous and next' });

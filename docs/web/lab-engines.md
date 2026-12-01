@@ -51,4 +51,5 @@ field.
 
 - [Lab](/docs/lab) — the Engine dropdown and save flow.
 - [Rolls](/docs/rolls) — re-roll and export with the stored pin.
+- [Releases](/docs/releases) — plain-English notes for each engine version.
 - [Glossary](/docs/glossary) — pinned engine, revision, roll, and upgrade.

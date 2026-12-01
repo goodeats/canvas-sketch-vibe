@@ -12,6 +12,8 @@ New here? Read [Getting started](/docs/getting-started), then make something.
   a roll, and install the app on your phone.
 - [Tech stack](/docs/tech-stack) — the app shape, the services it uses, and how
   the agent-build loop lands code on staging.
+- [Releases](/docs/releases) — what shipped to production, and what each
+  engine version added.
 - [Lab](/lab) — start from a preset or stored recipe, change the seed, and
   preview before you save.
 - [Rolls](/rolls) — every saved roll, newest first. Star a keeper or download
