@@ -8,14 +8,34 @@ description: >-
 
 # Responsive route
 
-Signed-in pages are phone-first. Base styles target a 360–430px screen. `md` (768), `lg` (1024), and `xl` (1280) only add layout. `src/routes/lab.tsx` is the worked copy of [`template-route.tsx`](template-route.tsx). Its right panel is the recipe controls.
+Signed-in pages are phone-first. Base styles target a 360–430px screen. `md` (768), `lg` (1024), and `xl` (1280) only add layout. `src/routes/lab.tsx` is the worked copy of [`template-route.tsx`](template-route.tsx).
+
+## Layout rule: one nav edge, one controls edge
+
+Each page gets at most **one navigation edge** and **one controls edge**. A "sidebar" is whichever edge holds the controls for the current task — not only a strip on the left. Do not invent a per-page bespoke sidebar or a second primary nav.
+
+- **Navigation edge:** the shared app destinations (desktop left nav / phone bottom tabs + More). Same `href` and label in both lists.
+- **Controls edge:** the task chrome for that page (Lab layers + design panel, roll detail metadata, docs "On this page" TOC, and so on). Not every page needs a controls edge.
+- **Real routes only.** Register paths in `app/routes.ts`. Never use `?view=` (or similar query flags) to swap primary destinations. Old `?view=` bookmarks may 302 to a real path; new links must not emit them.
+- **Cmd-K** is later and optional. It is never the primary way to move around the app.
+
+Reuse `AppPanels` / `RollsShell`. Do not copy a fixed left-rail width or docked-panel pair onto every new page — edges depend on the page model below. Phone breakpoints and safe-area rules still apply everywhere.
+
+## Per-page model
+
+| Kind | Routes | Nav edge | Controls edge |
+| ---- | ------ | -------- | ------------- |
+| **Library** | `/rolls`, `/rolls/starred`, `/saved-designs`, `/saved-designs/:id` | Desktop: Slack-style left nav (real routes). Phone: bottom tabs **Rolls**, **Lab**, **Docs**, **More**. Saved designs sits in the Library group on desktop and under **More** on phones (PAT-213). PAT-217 adds **Home** to the desktop left nav without a phone Home tab unless requested. PAT-186 later swaps **Docs** for **Studio** on phones while keeping one nav edge. | Page tools only when needed (e.g. roll detail metadata in the right panel; `/rolls` search/filters stay behind the quiet sticky bar — popover on desktop, bottom sheet on phones). |
+| **Lab** | `/lab` | Desktop nav collapses to an **icon rail**. | Right-side Figma-style layers + design panel (layer rows). On phones: canvas on top, that panel as a **bottom sheet** (planned UI: PAT-219). |
+| **Lab composer** | `/lab` (same route) | — | Type-to-focus composer pinned at the bottom on desktop and above phone tabs. One shared composer, later shared with PAT-111 chat (planned UI: PAT-220). |
+| **Docs / Guides** | `/docs/*`, `/guides/*` | Same shared app nav. Desktop also shows a **left contents** list (`DocsSectionNav`) in the reading well. Phone uses the top **"Docs menu"** drawer for section browsing — not a second bottom bar. | Sticky right **"On this page"** TOC on wide screens (`xl`, `DocsPageToc`). Phone uses the top **"On this page"** dropdown (`DocsOnThisPageMenu`). Shipped with PAT-189 part B. |
 
 ## Add the page
 
 1. Copy `template-route.tsx` to `src/routes/<name>.tsx` (kebab-case). Export the page as `default`.
-2. Register it in `app/routes.ts` under the pathless `_app` layout: `route('your-path', '../src/routes/<name>.tsx')`.
-3. Wrap the page in `AppPanels` (the template) or `RollsShell` (the library nav, tabs, and wordmark already wired through `AppPanels`). Pass `right` for the context panel; the roll detail route puts metadata and the thread there, and the feed shows a short "open a roll" empty state. The `/rolls` feed keeps search and filters behind the quiet sticky bar: a popover on desktop and a full-width bottom sheet on phones so the art leads.
-4. Add a bottom-tab and sidebar entry in `src/features/rolls/components/rolls-shell.tsx` (`tabs`) and `src/features/rolls/components/roll-sidebar.tsx` when the page is a primary destination. Both lists must use the same href and label.
+2. Register it in `app/routes.ts` under the pathless `_app` layout: `route('your-path', '../src/routes/<name>.tsx')`. Use a real path segment, not a query view.
+3. Wrap the page in `AppPanels` (the template) or `RollsShell` (the library nav, tabs, and wordmark already wired through `AppPanels`). Pass `right` only when this page's **controls edge** belongs in the shared right panel (roll detail metadata/thread is the worked example). Do not add a second nav list beside the shared left nav.
+4. Add a bottom-tab and/or sidebar entry in `src/features/rolls/components/rolls-shell.tsx` (`tabs`) and `src/features/rolls/components/roll-sidebar.tsx` when the page is a primary destination. Both lists must use the same href and label. Prefer an existing group (Library, Create, Studio, Learn, More) over a new chrome pattern. Follow the per-page model: Library destinations do not get their own phone tab unless Pat asks.
 5. Read cookies in the root loader if the page has docked panel state. `sidebar_state` and `panel_right_state` are already on the root loader so the first paint matches. Do not read `localStorage` for layout.
 
 ## Mobile-first classes
@@ -29,9 +49,9 @@ Write the small-screen classes first, then the breakpoint:
 | Token | Width | Use |
 | ----- | ----- | --- |
 | (none) | 360–430 | One column, 16px body, 48px top bar, bottom tabs |
-| `md:` | 768 | Drop the bottom tab bar. Right panel is a right sheet. |
-| `lg:` | 1024 | Dock the left and right panels. They collapse to icons. |
-| `xl:` | 1280 | Wider feed rows only. Do not invent a new shell. |
+| `md:` | 768 | Drop the bottom tab bar. Shared right panel (when the page has one) is a right sheet. |
+| `lg:` | 1024 | Dock the shared nav edge and, when present, the page's controls edge. Collapsed icon rail is for Lab (and other pages that opt into icon collapse) — not a mandate that every page mirrors Lab's widths. |
+| `xl:` | 1280 | Wider feed rows; Docs sticky "On this page" TOC. Do not invent a new shell. |
 
 ## Rules that fail the audit
 
@@ -43,6 +63,7 @@ Write the small-screen classes first, then the breakpoint:
 - The `/rolls` gallery is a two-column square grid below `md`; the justified wall returns at 768. Pin a story with `data-layout="phone"` when the grid must follow the phone shell in a desktop browser.
 - Below `lg`, panels are overlays. The left one is a sheet. On a phone the right one is a full-screen panel with its own scroll and a visible close button; it sizes to the visual viewport so a focused input stays above the keyboard. The bottom tab bar hides while a text field has focus or the visual viewport shrinks for the keyboard. `AppPanels` already traps focus, closes on Escape or swipe (left sheet), and returns focus to the button that opened it. On a phone the left nav closes when the route changes. Shortcuts are Cmd/Ctrl+B and Cmd/Ctrl+. Do not add another listener for those keys.
 - Every icon button has an `aria-label`.
+- Do not add a second bottom tab bar, a page-local primary nav that duplicates the shared destinations, or a `?view=` switcher for Library / Lab / Docs destinations.
 
 ## Stories
 
@@ -52,4 +73,4 @@ In `*.stories.tsx`, render both themes at a phone frame and a desktop frame. Pin
 
 Add a case next to the gallery shots in `e2e/visual.spec.ts`: 390×844 and 1440×900, light and dark. Name the files `<page>-<theme>-<size>.png`. Update with `npm run test:e2e -- e2e/visual.spec.ts --update-snapshots` only when the change is intentional.
 
-Overflow and panel toggles live in `e2e/responsive-shell.spec.ts`. Extend the URL list when the new page is signed in.
+Overflow and panel toggles live in `e2e/responsive-shell.spec.ts`. Extend the URL list when the new page is signed in. Docs chrome (contents, TOC, Docs menu, On this page) is covered in `e2e/docs-shell.spec.ts`.
