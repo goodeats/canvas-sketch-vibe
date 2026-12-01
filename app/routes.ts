@@ -62,6 +62,10 @@ export default [
       index(`${pages}/publications._index.tsx`),
       route(':publicationId', `${pages}/publications.$publicationId.tsx`)
     ]),
+    ...prefix('saved-designs', [
+      index(`${pages}/saved-designs._index.tsx`),
+      route(':id', `${pages}/saved-designs.$id.tsx`)
+    ]),
     ...prefix('api', [
       route('recipes', `${pages}/api.recipes.ts`),
       route('rolls', `${pages}/api.rolls.ts`),

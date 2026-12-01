@@ -1,4 +1,5 @@
 import { ROLLS_PATH, STARRED_ROLLS_PATH } from '@shared/rolls/feed';
+import { SAVED_DESIGNS_PATH } from '@shared/saved-designs';
 import {
   BookOpen,
   GraduationCap,
@@ -13,7 +14,8 @@ import {
   Palette,
   PenTool,
   Sparkles,
-  Star
+  Star,
+  SwatchBook
 } from 'lucide-react';
 import { Link } from 'react-router';
 import { ModeToggle } from '@/components/mode-toggle';
@@ -44,7 +46,8 @@ export type RollsSection =
   | 'shares'
   | 'collections'
   | 'offers'
-  | 'publications';
+  | 'publications'
+  | 'saved-designs';
 
 const itemClass =
   'min-h-11 min-w-11 data-active:bg-sidebar-accent data-active:shadow-[inset_2px_0_0_0_var(--brand)]';
@@ -124,6 +127,22 @@ export function RollSidebarBody({
                   <Link to="/shares" aria-current={section === 'shares' ? 'page' : undefined}>
                     <Link2 />
                     <span>Shared</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'saved-designs'}
+                  tooltip="Saved designs"
+                  className={itemClass}
+                >
+                  <Link
+                    to={SAVED_DESIGNS_PATH}
+                    aria-current={section === 'saved-designs' ? 'page' : undefined}
+                  >
+                    <SwatchBook />
+                    <span>Saved designs</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -302,6 +321,14 @@ export function RollSidebarBody({
                   <Link to="/publications">
                     <Megaphone />
                     <span>Publications</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Saved designs" className={itemClass}>
+                  <Link to={SAVED_DESIGNS_PATH}>
+                    <SwatchBook />
+                    <span>Saved designs</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

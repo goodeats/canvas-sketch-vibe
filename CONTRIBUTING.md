@@ -46,6 +46,8 @@ These paths are real (no `?view=` query params):
 | `/artworks` | Studio artworks |
 | `/collections` | Studio collections |
 | `/offers` | Studio offers |
+| `/saved-designs` | Named palette library (Saved designs) |
+| `/saved-designs/:id` | One saved palette |
 | `/shares` | Published share links |
 | `/s/:slug` | Public unlisted share page |
 

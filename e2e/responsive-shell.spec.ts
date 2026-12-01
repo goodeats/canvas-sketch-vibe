@@ -35,6 +35,12 @@ test.describe('responsive shell', () => {
       .getAttribute('href');
     if (!publicationHref) throw new Error('seeded publication was not listed');
 
+    await page.goto('/saved-designs');
+    const savedDesignHref = await page
+      .getByRole('link', { name: 'seeded-dusk', exact: true })
+      .getAttribute('href');
+    if (!savedDesignHref) throw new Error('seeded saved design was not listed');
+
     for (const width of [360, 390]) {
       await page.setViewportSize({ width, height: 800 });
       for (const url of [
@@ -48,6 +54,8 @@ test.describe('responsive shell', () => {
         offerHref,
         '/publications',
         publicationHref,
+        '/saved-designs',
+        savedDesignHref,
         '/lab',
         '/docs',
         '/guides',

@@ -54,7 +54,7 @@ function failure(error: unknown, fallback: string): SavedDesignHttpResult {
   return json({ message: error instanceof Error && error.message ? error.message : fallback }, 500);
 }
 
-/** Named palette CRUD + apply for Lab / JSON clients (PAT-212). */
+/** Named palette CRUD + apply for Lab / JSON clients (PAT-212) and library pages (PAT-213). */
 export function createSavedDesigns(store: RecipeStore): SavedDesignsApi {
   return {
     listJson(url) {
@@ -135,6 +135,27 @@ export function createSavedDesigns(store: RecipeStore): SavedDesignsApi {
       } catch (error) {
         return failure(error, 'Could not apply palette.');
       }
+    },
+
+    list() {
+      return store.savedDesigns.listPalettes().map(toSummary);
+    },
+
+    find(id) {
+      try {
+        return toSummary(store.savedDesigns.getPalette(id));
+      } catch (error) {
+        if (error instanceof StoreError) return null;
+        throw error;
+      }
+    },
+
+    rename(id, name) {
+      return toSummary(store.savedDesigns.renamePalette(id, name));
+    },
+
+    delete(id) {
+      store.savedDesigns.deletePalette(id);
     }
   };
 }
