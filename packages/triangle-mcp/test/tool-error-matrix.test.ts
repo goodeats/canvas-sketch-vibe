@@ -54,7 +54,13 @@ const TOOL_NAMES = [
   'star_roll',
   'get_roll_image',
   'upgrade_recipe',
-  'upgrade_roll'
+  'upgrade_roll',
+  'list_palettes',
+  'get_palette',
+  'save_palette',
+  'rename_palette',
+  'delete_palette',
+  'apply_palette'
 ] as const;
 
 const clients: Client[] = [];
@@ -208,5 +214,59 @@ describe('stdio MCP tool success/isError matrix', () => {
     const upgradeRollBad = await call('upgrade_roll', { rollId: 'missing-roll' });
     expect(upgradeRollBad.isError).toBe(true);
     expect(textOf(upgradeRollBad)).toMatch(/no roll with id/);
+
+    // list_palettes — success only (empty library is valid).
+    const palettes = await call('list_palettes');
+    expect(palettes.isError).toBeFalsy();
+    expect(Array.isArray((palettes.structuredContent as { palettes: unknown[] }).palettes)).toBe(true);
+
+    // save_palette / get_palette / rename_palette / apply_palette / delete_palette
+    const savedPalette = await call('save_palette', {
+      name: 'matrix-palette',
+      colors: ['#ff0000', '#00ff00']
+    });
+    expect(savedPalette.isError).toBeFalsy();
+    expect(savedPalette.structuredContent).toMatchObject({
+      created: true,
+      palette: { name: 'matrix-palette', kind: 'palette' }
+    });
+    const savePaletteBad = await call('save_palette', { name: 'bad', colors: [] });
+    expect(savePaletteBad.isError).toBe(true);
+
+    const gotPalette = await call('get_palette', { name: 'matrix-palette' });
+    expect(gotPalette.isError).toBeFalsy();
+    const getPaletteBad = await call('get_palette', { name: 'no-such-palette' });
+    expect(getPaletteBad.isError).toBe(true);
+    expect(textOf(getPaletteBad)).toMatch(/no palette/);
+
+    const renamedPalette = await call('rename_palette', {
+      name: 'matrix-palette',
+      newName: 'matrix-palette-renamed'
+    });
+    expect(renamedPalette.isError).toBeFalsy();
+    expect(renamedPalette.structuredContent).toMatchObject({ name: 'matrix-palette-renamed' });
+    const renamePaletteBad = await call('rename_palette', { name: 'missing', newName: 'x' });
+    expect(renamePaletteBad.isError).toBe(true);
+
+    const applied = await call('apply_palette', {
+      name: 'matrix-palette-renamed',
+      recipe: 'matrix-saved',
+      layerIndex: 0,
+      mode: 'copy'
+    });
+    expect(applied.isError).toBeFalsy();
+    expect(applied.structuredContent).toMatchObject({ mode: 'copy', recipe: 'matrix-saved' });
+    const applyBad = await call('apply_palette', {
+      name: 'matrix-palette-renamed',
+      recipe: 'no-such-recipe',
+      layerIndex: 0
+    });
+    expect(applyBad.isError).toBe(true);
+    expect(textOf(applyBad)).toMatch(/no stored recipe/);
+
+    const deletedPalette = await call('delete_palette', { name: 'matrix-palette-renamed' });
+    expect(deletedPalette.isError).toBeFalsy();
+    const deletePaletteBad = await call('delete_palette', { name: 'no-such-palette' });
+    expect(deletePaletteBad.isError).toBe(true);
   });
 });

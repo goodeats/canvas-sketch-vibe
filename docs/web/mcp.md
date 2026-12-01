@@ -101,6 +101,12 @@ send no `Origin` header, such as Cursor and curl, are allowed.
 | `get_roll_image` | Returns a roll's PNG plus `resource_link` blocks for its HTTPS PNG and SVG. Omit `width` to get the stored image; a width re-renders with the roll's pinned engine. |
 | `upgrade_recipe` | Copies a revision onto a newer pin. The original stays. |
 | `upgrade_roll` | Copies a roll onto a newer pin, keeps the source seed, and sets `parentRollId` to the source. |
+| `list_palettes` | Lists saved named palettes (`kind: "palette"`). |
+| `get_palette` | Returns one named palette by name or id. |
+| `save_palette` | Creates or overwrites a named palette. Overwrite propagates live-linked layers as new revisions. |
+| `rename_palette` | Renames a named palette. Links stay by id. |
+| `delete_palette` | Deletes a named palette and its live links. Recipe hex snapshots stay. |
+| `apply_palette` | Copies a palette into a stored recipe layer. `mode: "copy"` (default) is unlinked; `mode: "link"` keeps a live reference outside the recipe schema. |
 
 ### Tool errors
 
@@ -125,6 +131,12 @@ text (not a JSON-RPC protocol error). A thrown `RecipeError` is remapped to
 | `get_roll_image` | Existing `rollId` | Unknown `rollId` |
 | `upgrade_recipe` | Stored name + retained pin | Unknown name |
 | `upgrade_roll` | Existing `rollId` + retained pin | Unknown `rollId` |
+| `list_palettes` | Empty args → palette list | — (empty library is success) |
+| `get_palette` | Saved name | Unknown name |
+| `save_palette` | Name + `#rrggbb` list | Empty / invalid colors |
+| `rename_palette` | Existing name → new name | Unknown name |
+| `delete_palette` | Existing name | Unknown name |
+| `apply_palette` | Palette + stored recipe | Unknown palette or recipe |
 
 Every tool sets `openWorldHint` explicitly: `false` for the closed art DB, except
 `sequence` (`true`) because it may fetch https frame URLs.

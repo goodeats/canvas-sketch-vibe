@@ -29,7 +29,8 @@ function args(intent: string, payload?: unknown, sketchId?: string) {
     artworks: {} as HostServices['artworks'],
     shares: {} as HostServices['shares'],
     collections: {} as HostServices['collections'],
-    offers: {} as HostServices['offers']
+    offers: {} as HostServices['offers'],
+    savedDesigns: {} as HostServices['savedDesigns']
   };
 
   return {
