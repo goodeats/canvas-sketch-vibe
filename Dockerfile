@@ -1,5 +1,7 @@
 # syntax=docker/dockerfile:1
 # One image for staging and production on Fly.io (fly.toml). Data lives on the volume mounted at /data.
+# Layering (T-46): deps → build / prod-deps → runtime copies node_modules separately from app code so
+# a one-line edit in app/src/server does not re-ship or invalidate the pruned dependency layer.
 
 ARG NODE_VERSION=24
 FROM node:${NODE_VERSION}-bookworm-slim AS base
@@ -10,15 +12,24 @@ COPY package.json package-lock.json ./
 COPY packages/triangle-core/package.json packages/triangle-core/
 COPY packages/triangle-mcp/package.json packages/triangle-mcp/
 COPY scripts/patch-radix-ui-exports.mjs scripts/
-# Dev dependencies stay: the server and the triangle CLI run TypeScript through tsx (T-02).
+# Full install for the build stage (Vite, React Router, types). Runtime prunes most of this (see prod-deps).
 # As root, npm runs install scripts that `allowScripts` blocks elsewhere (better-sqlite3's node-gyp
 # fallback); skip them so the image matches CI and native modules load their bundled prebuilds.
-RUN npm ci --ignore-scripts && npm run postinstall
+RUN --mount=type=cache,target=/root/.npm \
+  npm ci --ignore-scripts && npm run postinstall
 
 FROM deps AS build
 COPY . .
 # react-router build → build/client (assets) + build/server (request handler)
+# In-app docs/guides Markdown + guide PNGs are imported here (docs/web, docs/guides); keep them in context.
 RUN npm run build
+
+# Drop Playwright, Storybook, Vitest, Biome, Vite, etc. Keep tsx so Express / MCP / CLI run TypeScript (T-02).
+FROM deps AS prod-deps
+RUN npm prune --omit=dev \
+  && TSX_VERSION="$(node -p "require('./package-lock.json').packages['node_modules/tsx'].version")" \
+  && npm install --no-save --ignore-scripts "tsx@${TSX_VERSION}" \
+  && npm cache clean --force
 
 FROM base AS runtime
 ARG LITESTREAM_VERSION=0.5.17
@@ -32,7 +43,25 @@ RUN apt-get update \
   && rm /tmp/litestream.deb \
   && apt-get purge -y curl && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
 
-COPY --from=build /app /app
+# Dependency layer: invalidated by lockfile / package.json changes, not by app edits.
+COPY --from=prod-deps /app/node_modules ./node_modules
+COPY --from=prod-deps /app/package.json /app/package-lock.json ./
+COPY --from=prod-deps /app/packages/triangle-core/package.json ./packages/triangle-core/
+COPY --from=prod-deps /app/packages/triangle-mcp/package.json ./packages/triangle-mcp/
+
+# App + engine runtime. UI is only build/{client,server}; Express/MCP/CLI still need .ts sources (tsx).
+COPY --from=build /app/build ./build
+COPY --from=build /app/server ./server
+COPY --from=build /app/shared ./shared
+COPY --from=build /app/packages/triangle-core/src ./packages/triangle-core/src
+COPY --from=build /app/packages/triangle-core/migrations ./packages/triangle-core/migrations
+COPY --from=build /app/packages/triangle-core/fixtures/recipes ./packages/triangle-core/fixtures/recipes
+COPY --from=build /app/packages/triangle-mcp/src ./packages/triangle-mcp/src
+COPY --from=build /app/registry/r ./registry/r
+COPY --from=build /app/sketches/examples ./sketches/examples
+COPY --from=build /app/sketches/assets ./sketches/assets
+COPY --from=build /app/scripts/start-fly.sh ./scripts/start-fly.sh
+COPY --from=build /app/litestream.yml ./litestream.yml
 
 # Writable legacy-editor paths point at the volume; committed example assets are re-seeded on boot.
 RUN mv sketches/assets sketches/assets-seed \

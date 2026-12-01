@@ -6,6 +6,7 @@ build
 storybook-static
 playwright-report
 test-results
+coverage
 .git
 .github
 .cursor
@@ -21,6 +22,45 @@ sketches/my
 sketches/assets/*
 !sketches/assets/example-*
 
-# Large docs assets the server doesn't read
-docs/plans/assets
-docs/guides/**/images
+# Dev / agent / test trees: edits here must not bust `npm run build` or runtime app layers
+e2e
+.storybook
+reference
+AGENTS.md
+CONTRIBUTING.md
+SECURITY.md
+README.md
+opencode.json
+skills-lock.json
+biome.json
+playwright.config.ts
+playwright.storybook.config.ts
+vitest.shims.d.ts
+.git-blame-ignore-revs
+Dockerfile
+fly.toml
+
+# Unit/story files and package test trees (not needed to build or run)
+**/*.test.ts
+**/*.test.tsx
+**/*.stories.tsx
+**/*.spec.ts
+packages/*/test
+packages/*/vitest.config.ts
+packages/*/drizzle.config.ts
+packages/*/scripts
+server/test
+
+# Operator / plan docs. In-app content is docs/web + docs/guides (Markdown + images) and MUST stay
+# in context — Vite inlines those at `npm run build`. Do not re-add docs/guides/**/images.
+docs/plans
+docs/agent-access.md
+docs/agent-build.md
+docs/ops-sentry.md
+docs/shipping.md
+docs/tech-decisions.md
+docs/user-guide.md
+docs/glossary.md
+docs/recipes.md
+docs/registry.md
+docs/reference-inspiration.md

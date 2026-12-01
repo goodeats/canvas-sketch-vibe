@@ -77,6 +77,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-43 | Pan/zoom canvas | One `PanZoomCanvas` over `react-zoom-pan-pinch` for Lab, Focus, and Board; `fitOnInit`, `minScale < 1`, shared zoom/fit/100% controls | 88% | Rolls needs a node canvas (it does not), or the library stops working |
 | T-44 | Share links | Unlisted `/s/<slug>` capability links for one roll: 128-bit base64url slug, stored PNG only, recipe/seed opt-in, revoke deletes the slug; no public index or per-user ownership | 90% | Multi-user accounts, expiring links, or collections (PAT-183) need share rows to grow |
 | T-45 | Signed-in page edges | One navigation edge + one controls edge per page; shared `AppPanels`/`RollsShell`; real routes only (no `?view=`); Cmd-K optional later | 90% | A page type needs a third persistent edge, or phone tabs stop mapping 1:1 to the desktop left nav |
+| T-46 | Docker runtime layers | BuildKit `npm` cache; pruned runtime `node_modules` (keep `tsx`); separate deps vs app COPY; tight `.dockerignore` (keep `docs/web` + guide images for build) | 88% | Server is bundled to JS (no `tsx`), or Fly remote builders change cache behavior |
 
 ---
 
@@ -294,6 +295,17 @@ PAT-218. Every signed-in page uses at most one **navigation edge** and one **con
 
 **Why:** Pat locked the Web App UX direction (Nov 30 2026) from the sidebar-alignment chart so later page PRs reuse one chrome pattern instead of inventing new rails. **Alternatives:** per-page custom sidebars; Cmd-K as primary nav; `?view=` toggles inside a single path. **Revisit when:** a page type needs a third persistent edge, or phone tabs stop mapping cleanly to the desktop left nav.
 
+### T-46 Docker runtime image layers (88%)
+
+PAT-208. Fly builds one image from `Dockerfile` for staging and production. The old runtime stage did `COPY --from=build /app /app`, so every app edit re-shipped full `node_modules` (including Playwright, Storybook, Vitest, Biome) and edits under `e2e/`, tests, or `docs/plans/` busted the build context.
+
+- **deps:** `npm ci --ignore-scripts` with BuildKit `--mount=type=cache,target=/root/.npm`, then `postinstall`.
+- **build:** full tree needed for `react-router build` (including `docs/web` and `docs/guides/**` Markdown + PNGs — Vite inlines them; never ignore guide images).
+- **prod-deps:** `npm prune --omit=dev`, then reinstall locked `tsx` only (T-02: Express, MCP, and `npm run triangle` still run `.ts` sources). `better-sqlite3` / `@resvg` stay on production deps and their prebuilds.
+- **runtime:** Litestream + sqlite3 first; `COPY` pruned `node_modules` as its own layer; then selective app paths (`build/`, `server/`, `shared/`, engine/MCP sources, migrations, preset fixtures, `registry/r/`, sketch examples + seed assets, `scripts/start-fly.sh`, `litestream.yml`). No `app/`, `src/`, operator docs, or test trees in the final image.
+
+**Why:** Smaller deploys and cached rebuilds on one-line app edits without changing Fly machine size or app behavior. **Alternatives:** bundle the server to drop `tsx` (larger change); keep monolithic `COPY /app` (simple, wasteful). **Revisit when:** the server is bundled to JS, or Fly remote builder cache behavior changes.
+
 ### T-33 Opt-in squash auto-merge into dev (85%)
 
 PAT-128. The repeated engine-PR checklist (green checks, frozen engines and existing goldens untouched, no lockfile or workflow diff, squash, staging curl, Linear close) is deterministic. GitHub should do it.
@@ -457,3 +469,4 @@ One cap sits outside the tool, at the hosted transport (PAT-156, PAT-151). [`pac
 | 2026-11-28 | agent | T-44 (PAT-94): unlisted `/s/<slug>` share links for rolls (migration `0008_roll-shares`); 128-bit slug is the capability, GET/HEAD-only bypass of the GitHub gate, stored PNG plus OG meta, recipe/seed only on opt-in, revoke deletes the slug. No public index. |
 | 2026-12-01 | agent | T-26 HOLD (PAT-109): `/login`, POST `/auth/github`, `/auth/github/callback`, `/logout` moved into `_auth` route modules; AuthStore/session reused; Express keeps cookie gate + GET `/auth/github` misdirect; `allowedActionOrigins` from APP_ORIGIN at runtime. |
 | 2026-12-01 | agent | T-45 (PAT-218): document one-nav-edge / one-controls-edge layout rule in `AGENTS.md`, `responsive-route` skill, and this file. Docs/Guides TOC + phone "On this page" already shipped (PAT-189 B). No product UI change. |
+| 2026-12-01 | agent | T-46 (PAT-208): slim Fly runtime image — BuildKit npm cache, prune devDeps (keep `tsx`), separate `node_modules` vs app COPY, tighter `.dockerignore` while keeping in-app docs/guide images for build. |
