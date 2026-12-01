@@ -91,12 +91,32 @@ export default function seedRolls() {
     favorites: 3,
     orders: 1,
     clicks: 8,
-    referralTag: null,
+    referralTag: 'utm_campaign=nursery',
     renewsAt: '2027-03-01',
     notes: 'Seeded Gumroad listing.',
     rollId: null,
     offerId: nurseryOffer.id,
     targetOfferId: null
+  });
+  store.artwork.createPublication({
+    type: 'promo',
+    channel: 'x-nursery-promo',
+    url: 'https://x.com/example/status/1',
+    status: 'live',
+    publishedAt: '2026-11-20',
+    priceCents: null,
+    feesCents: null,
+    netCents: null,
+    visits: 0,
+    favorites: 0,
+    orders: 0,
+    clicks: 12,
+    referralTag: 'utm_source=x',
+    renewsAt: null,
+    notes: 'Seeded promo with a referral tag and zero visits.',
+    rollId: alpha.id,
+    offerId: null,
+    targetOfferId: nurseryOffer.id
   });
   let parentId: string | undefined;
   const threadRolls: { id: string; seed: string }[] = [];

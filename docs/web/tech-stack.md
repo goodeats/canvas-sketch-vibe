@@ -213,8 +213,9 @@ These are real gaps in the code today, not a roadmap.
   session and require-auth catch-all (PAT-109).
 - **Lab field controls are a stub.** Engine 2.5.0 supports seeded fields, but Lab
   has no panel for them yet. See [Fields (stub)](/docs/lab/fields).
-- **Studio is partial.** `/dashboard` has Artworks, Collections, Offers, and
-  Publications. Dashboard metrics are still to come.
+- **Studio dashboard uses hand-entered publication fields only.** `/dashboard`
+  rolls up net, orders, live count, conversion, and offer/collection/referral
+  breakdowns from Publications. There is no checkout or storefront sync.
 - **The 768–1023px range has one way in.** In `AppPanels`, `belowLg` is
   `max-width: 1023px` and `belowMd` is `max-width: 767px`. Between those widths
   the panels are overlays and the phone tab bar is hidden, so only the hamburger

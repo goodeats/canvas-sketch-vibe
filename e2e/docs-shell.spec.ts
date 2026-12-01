@@ -267,11 +267,11 @@ test.describe('docs shell', () => {
     }
   });
 
-  test('dashboard shows Studio and the shared chrome', async ({ page }) => {
+  test('dashboard shows Studio rollups and the shared chrome', async ({ page }) => {
     await page.goto('/dashboard');
     await expect(page.getByRole('heading', { name: 'Studio', level: 1 })).toBeVisible();
-    await expect(page.getByText(/manage the selling side of your art/)).toBeVisible();
-    await expect(page.getByText('In progress', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Hand-entered publication metrics/)).toBeVisible();
+    await expect(page.getByText('In progress', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('complementary', { name: 'Navigation' })).toBeVisible();
     await expect(page.getByText(/selling tables/i)).toHaveCount(0);
   });
@@ -290,19 +290,20 @@ test.describe('docs shell', () => {
     }
   });
 
-  test('phone tabs swap Starred for Docs, and More keeps the library', async ({ page }) => {
+  test('phone tabs show Studio instead of Docs, and More keeps Docs and Starred', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/docs');
+    await page.goto('/dashboard');
     await expect(page.locator('header[data-panels-ready="true"]')).toBeAttached();
     const tabs = page.getByRole('navigation', { name: 'Primary' });
-    await expect(tabs.getByRole('link', { name: 'Docs' })).toHaveAttribute('aria-current', 'page');
+    await expect(tabs.getByRole('link', { name: 'Studio' })).toHaveAttribute('aria-current', 'page');
+    await expect(tabs.getByRole('link', { name: 'Docs' })).toHaveCount(0);
     await expect(tabs.getByRole('link', { name: 'Starred' })).toHaveCount(0);
 
     await page.getByRole('button', { name: 'More' }).click();
     const navigation = page.getByRole('dialog', { name: 'Navigation' });
     await expect(navigation).toBeVisible();
     await expect(navigation.getByRole('link', { name: 'Starred' })).toHaveAttribute('href', '/rolls/starred');
-    await expect(navigation.getByRole('link', { name: 'Studio' })).toHaveAttribute('href', '/dashboard');
+    await expect(navigation.getByRole('link', { name: 'Docs' })).toHaveAttribute('href', '/docs');
     await expect(navigation.getByRole('link', { name: 'Guides' })).toHaveAttribute('href', '/guides');
   });
 

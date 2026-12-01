@@ -11,6 +11,7 @@ export {
   type CollectionDetailRow,
   type CollectionInputRow,
   type CollectionSummaryRow,
+  type DashboardMetricsSource,
   type OfferArtworkRow,
   type OfferDetailRow,
   type OfferInputRow,

@@ -25,7 +25,7 @@ Reuse `AppPanels` / `RollsShell`. Do not copy a fixed left-rail width or docked-
 
 | Kind | Routes | Nav edge | Controls edge |
 | ---- | ------ | -------- | ------------- |
-| **Library** | `/rolls`, `/rolls/starred`, `/saved-designs`, `/saved-designs/:id` | Desktop: Slack-style left nav (real routes). Phone: bottom tabs **Rolls**, **Lab**, **Docs**, **More**. Saved designs sits in the Library group on desktop and under **More** on phones (PAT-213). PAT-217 adds **Home** to the desktop left nav without a phone Home tab unless requested. PAT-186 later swaps **Docs** for **Studio** on phones while keeping one nav edge. | Page tools only when needed (e.g. roll detail metadata in the right panel; `/rolls` search/filters stay behind the quiet sticky bar — popover on desktop, bottom sheet on phones). |
+| **Library** | `/rolls`, `/rolls/starred`, `/saved-designs`, `/saved-designs/:id` | Desktop: Slack-style left nav (real routes). Phone: bottom tabs **Rolls**, **Lab**, **Studio** (`/dashboard`), **More**. Docs and Guides stay in the More sheet and in the desktop **Learn** group (PAT-186). Saved designs sits in the Library group on desktop and under **More** on phones (PAT-213). PAT-217 adds **Home** to the desktop left nav without a phone Home tab unless requested. | Page tools only when needed (e.g. roll detail metadata in the right panel; `/rolls` search/filters stay behind the quiet sticky bar — popover on desktop, bottom sheet on phones). |
 | **Lab** | `/lab` | Desktop nav collapses to an **icon rail**. | Right-side Figma-style layers + design panel (layer rows). On phones: canvas on top, that panel as a **bottom sheet** (planned UI: PAT-219). |
 | **Lab composer** | `/lab` (same route) | — | Type-to-focus composer pinned at the bottom on desktop and above phone tabs. One shared composer, later shared with PAT-111 chat (planned UI: PAT-220). |
 | **Docs / Guides** | `/docs/*`, `/guides/*` | Same shared app nav. Desktop also shows a **left contents** list (`DocsSectionNav`) in the reading well. Phone uses the top **"Docs menu"** drawer for section browsing — not a second bottom bar. | Sticky right **"On this page"** TOC on wide screens (`xl`, `DocsPageToc`). Phone uses the top **"On this page"** dropdown (`DocsOnThisPageMenu`). Shipped with PAT-189 part B. |
@@ -63,7 +63,7 @@ Write the small-screen classes first, then the breakpoint:
 - The `/rolls` gallery is a two-column square grid below `md`; the justified wall returns at 768. Pin a story with `data-layout="phone"` when the grid must follow the phone shell in a desktop browser.
 - Below `lg`, panels are overlays. The left one is a sheet. On a phone the right one is a full-screen panel with its own scroll and a visible close button; it sizes to the visual viewport so a focused input stays above the keyboard. The bottom tab bar hides while a text field has focus or the visual viewport shrinks for the keyboard. `AppPanels` already traps focus, closes on Escape or swipe (left sheet), and returns focus to the button that opened it. On a phone the left nav closes when the route changes. Shortcuts are Cmd/Ctrl+B and Cmd/Ctrl+. Do not add another listener for those keys.
 - Every icon button has an `aria-label`.
-- Do not add a second bottom tab bar, a page-local primary nav that duplicates the shared destinations, or a `?view=` switcher for Library / Lab / Docs destinations.
+- Do not add a second bottom tab bar, a page-local primary nav that duplicates the shared destinations, or a `?view=` switcher for Library / Lab / Studio / Docs destinations.
 
 ## Stories
 

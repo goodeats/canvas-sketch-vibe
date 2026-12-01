@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { DashboardMetrics } from './dashboard-metrics.js';
 
 /** Studio publications (PAT-185): one offer or roll on one channel. All figures are typed by hand. */
 export const PUBLICATIONS_PATH = '/publications';
@@ -109,6 +110,8 @@ export interface PublicationsApi {
   create(form: Record<string, unknown>): PublicationDetail;
   update(publicationId: string, form: Record<string, unknown>): PublicationDetail;
   delete(publicationId: string): void;
+  /** Hand-entered publication rollups for `/dashboard` (PAT-186). */
+  dashboardMetrics(): DashboardMetrics;
 }
 
 const channelSchema = z
