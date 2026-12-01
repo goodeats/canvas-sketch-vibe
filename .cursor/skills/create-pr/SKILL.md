@@ -29,7 +29,7 @@ Skim the diff for:
 - Tests added or updated
 - Docs/skills that should move with the change (update in the same PR if small; note in test plan if deferred)
 
-Do **not** commit secrets (`.env`, keys). Stop if the working tree has unrelated changes — commit or stash first.
+Do **not** commit secrets (`.env`, `.env.*` except tracked `.env.example`, `*.pem`, `*.key`). Stop if the working tree has unrelated changes — commit or stash first.
 
 ## Title
 

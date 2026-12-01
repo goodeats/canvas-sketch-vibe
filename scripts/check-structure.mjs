@@ -121,7 +121,9 @@ for (const file of [
   ...walkText(join(root, 'scripts')),
   join(root, '.env.example'),
   join(root, 'README.md'),
-  join(root, 'AGENTS.md')
+  join(root, 'AGENTS.md'),
+  join(root, 'SECURITY.md'),
+  join(root, 'CONTRIBUTING.md')
 ]) {
   if (!existsSync(file)) continue;
   const rel = relative(root, file);

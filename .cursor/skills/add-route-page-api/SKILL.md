@@ -37,7 +37,7 @@ Use this when extending the app beyond the sketch workspace — especially when 
 3. **Errors** — use `ValidationError` (400), `NotFoundError` (404), `ProviderError` (502/503/504) from `server/errors.ts`.
 4. **Route handler pattern** — try/catch, `getErrorStatus` + `getErrorMessage`, JSON `{ message }` on failure.
 5. **Secrets** — read from `process.env` only on server; document in `.env.example`; load via `dotenv` in `server/index.ts`.
-6. **Never commit** `.env` — listed in `.gitignore`.
+6. **Never commit** `.env`, `.env.*` overrides, `*.pem`, or `*.key` — listed in `.gitignore`. Keep `.env.example` tracked (`!.env.example`).
 7. **No mutating GET.** Browser POST/PUT/PATCH/DELETE are origin-checked by `server/middleware/origin-guard.ts` (skip `/mcp` and `/healthz`). Don't add a CSRF token; don't switch cookies off `SameSite=Lax`.
 
 ### External service provider pattern
