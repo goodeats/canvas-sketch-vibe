@@ -5,10 +5,12 @@ import { join } from 'node:path';
 
 const dbPath = join(tmpdir(), 'canvas-sketch-vibe-playwright', 'art.sqlite');
 const created: string[] = [];
+const createdPalettes: string[] = [];
 
 test.describe.configure({ mode: 'serial' });
 
 type ListedRoll = { id: string; seed: string; parentRollId: string | null; recipe: string };
+type ListedPalette = { id: string; name: string; colors: string[] };
 
 async function listRolls(request: APIRequestContext): Promise<ListedRoll[]> {
   const response = await request.get('/api/rolls?limit=60');
@@ -50,7 +52,20 @@ async function assertNoOverflow(page: Page) {
   expect(overflow.body).toBeLessThanOrEqual(overflow.width);
 }
 
-test.afterAll(() => {
+async function listPalettes(request: APIRequestContext): Promise<ListedPalette[]> {
+  const response = await request.get('/api/saved-designs?kind=palette');
+  const body = (await response.json()) as { designs: ListedPalette[] };
+  return body.designs;
+}
+
+function applySheet(page: Page) {
+  return page.locator('[data-slot="drawer-content"]:visible, [data-slot="sheet-content"]:visible');
+}
+
+test.afterAll(async ({ request }) => {
+  for (const id of [...createdPalettes].reverse()) {
+    await request.delete(`/api/saved-designs/${encodeURIComponent(id)}`);
+  }
   if (created.length === 0) return;
   const sqlite = new Database(dbPath);
   const remove = sqlite.prepare('DELETE FROM rolls WHERE id = ?');
@@ -351,4 +366,97 @@ test('a one-roll thread shows a still and disables playback', async ({ page, req
   await expect(player.getByRole('button', { name: 'Next frame' })).toBeDisabled();
   await expect(player.getByText(/Re-roll it to add a second frame/)).toBeVisible();
   await expect(player.locator('[data-frame-counter]')).toContainText('1 / 1');
+});
+
+test('lab saves a named palette from the current layer colors', async ({ page, request }) => {
+  const name = `lab-save-${Date.now()}`;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/lab?recipe=field-notes');
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+
+  const panel = shown(page);
+  await panel.getByLabel('Palette 1', { exact: true }).fill('#aa1122');
+  await panel.getByRole('button', { name: 'Save palette' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'Save palette' })).toBeVisible();
+  await dialog.getByLabel('Name', { exact: true }).fill(name);
+  await dialog.getByRole('button', { name: 'Save palette' }).click();
+  await expect(panel.getByText(`From “${name}” (unlinked).`)).toBeVisible();
+
+  const saved = (await listPalettes(request)).find((item) => item.name === name);
+  expect(saved?.colors[0]?.toLowerCase()).toBe('#aa1122');
+  if (saved) createdPalettes.push(saved.id);
+});
+
+test('lab apply defaults to unlinked copy and can link live', async ({ page, request }) => {
+  const paletteName = `lab-apply-${Date.now()}`;
+  const create = await request.post('/api/saved-designs', {
+    data: { name: paletteName, colors: ['#102030', '#908070', '#405060'] }
+  });
+  expect(create.ok()).toBeTruthy();
+  const createdBody = (await create.json()) as { design: ListedPalette };
+  createdPalettes.push(createdBody.design.id);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/lab?recipe=field-notes');
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  const panel = shown(page);
+
+  await panel.getByRole('button', { name: 'Apply palette' }).click();
+  const sheet = applySheet(page);
+  await expect(sheet.getByRole('heading', { name: 'Apply palette' })).toBeVisible();
+  await expect(sheet.getByRole('radio', { name: /Unlinked copy/ })).toBeChecked();
+  await sheet.getByRole('button', { name: paletteName }).click();
+  await expect(panel.getByText(`From “${paletteName}” (unlinked).`)).toBeVisible();
+  await expect(panel.getByLabel('Palette 1', { exact: true })).toHaveValue('#102030');
+  await expect(panel.getByLabel('Palette 2', { exact: true })).toHaveValue('#908070');
+
+  await panel.getByRole('button', { name: 'Apply palette' }).click();
+  const sheetAgain = applySheet(page);
+  await sheetAgain.getByRole('radio', { name: /Link live/ }).click();
+  await sheetAgain.getByRole('button', { name: paletteName }).click();
+  await expect(panel.getByText(`Linked to “${paletteName}”.`)).toBeVisible();
+  await expect(panel.getByLabel('Palette 1', { exact: true })).toHaveValue('#102030');
+});
+
+test('lab overwrite asks for confirmation before replacing a named palette', async ({
+  page,
+  request
+}) => {
+  const paletteName = `lab-overwrite-${Date.now()}`;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/lab?recipe=field-notes');
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  const panel = shown(page);
+
+  await panel.getByLabel('Palette 1', { exact: true }).fill('#abcdef');
+  await panel.getByRole('button', { name: 'Save palette' }).click();
+  const saveDialog = page.getByRole('dialog');
+  await saveDialog.getByLabel('Name', { exact: true }).fill(paletteName);
+  await saveDialog.getByRole('button', { name: 'Save palette' }).click();
+  await expect(panel.getByText(`From “${paletteName}” (unlinked).`)).toBeVisible();
+
+  const saved = (await listPalettes(request)).find((item) => item.name === paletteName);
+  if (saved) createdPalettes.push(saved.id);
+
+  await panel.getByLabel('Palette 1', { exact: true }).fill('#010203');
+  await panel.getByRole('button', { name: 'Overwrite' }).click();
+  const confirm = page.getByRole('alertdialog');
+  await expect(confirm.getByRole('heading', { name: `Overwrite “${paletteName}”?` })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(confirm).toHaveCount(0);
+
+  const untouched = (await listPalettes(request)).find((item) => item.name === paletteName);
+  expect(untouched?.colors[0]?.toLowerCase()).toBe('#abcdef');
+
+  await panel.getByRole('button', { name: 'Overwrite' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Overwrite' }).click();
+  await expect(panel.getByText(`From “${paletteName}” (unlinked).`)).toBeVisible();
+
+  const overwritten = (await listPalettes(request)).find((item) => item.name === paletteName);
+  expect(overwritten?.colors[0]?.toLowerCase()).toBe('#010203');
+  await assertNoOverflow(page);
 });
