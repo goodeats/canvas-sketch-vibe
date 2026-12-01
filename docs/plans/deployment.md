@@ -114,7 +114,7 @@ To let future agents run `fly` without the login link, add a Fly token as `FLY_A
 - One machine per app, so there's a few seconds of downtime per deploy and a cold start after auto-stop. That's fine for one user. Don't scale to two machines: they would each have their own volume and SQLite file.
 - Litestream is asynchronous: a hard crash can lose up to about the last second of writes. A normal stop syncs first (`kill_timeout = 30`).
 - Each app replicates to its own bucket. Never point two apps at the same bucket and path (Litestream warns that this corrupts the replica).
-- The image keeps dev dependencies because the server and CLI run TypeScript through `tsx` (T-02). Slimming it down (prune, or bundle the server) is an optimization, not a blocker.
+- The runtime image keeps `tsx` (T-02) after `npm prune --omit=dev` so Express, MCP, and the triangle CLI still run TypeScript sources. Playwright, Storybook, Vitest, Biome, and other build/test tools are pruned (T-46). Bundling the server to drop `tsx` entirely remains a later optimization.
 - Browser access is the GitHub account of one owner. See *Access*. Anyone else who authorizes the OAuth app gets a 403 and no row in `users`. Remote MCP stays on a Bearer secret until PAT-82.
 
 ## Access: GitHub OAuth (owner only)
@@ -166,3 +166,4 @@ Trust proxy is on in production so `Secure` cookies, `https://` `redirect_uri`, 
 | 2026-11-07 | PAT-110: Epic Stack 035 CSRF. SameSite=Lax cookies, no mutating GET, origin allowlist middleware on browser mutations, login honeypot, OAuth state/PKCE in AuthStore, `redirect_uri` from canonical origin. |
 | 2026-11-07 | Monitoring (PAT-104/105 design): `fly ext sentry create` is retired (live API error on `canvas-sketch-vibe-staging`). Reuse the Fly-SSO Sentry org and set `SENTRY_DSN` by hand. Dashboards stay on fly-metrics.net. Plan: [`self-healing.md`](self-healing.md). |
 | 2026-11-22 | PAT-138: origin guard allows `Sec-Fetch-Site: same-origin` with `Origin: null` (login form POST); auth pages `Referrer-Policy: same-origin`. |
+| 2026-12-01 | PAT-208 (T-46): slim the Fly runtime image — BuildKit npm cache mount, `npm prune --omit=dev` plus keep `tsx`, copy pruned `node_modules` separately from app/engine paths, tighten `.dockerignore` (still ship `docs/web` + guide images into the build stage). |

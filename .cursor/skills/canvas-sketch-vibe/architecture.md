@@ -56,6 +56,10 @@ Script mode (`evaluate-sketch-script.ts`):
 
 IDs normalize to kebab-case filenames: `triangle-field-v1.json`.
 
+## Docker runtime (Fly)
+
+`Dockerfile` builds deps → build + prod-deps → runtime (T-46). Runtime keeps pruned `node_modules` (plus `tsx`) in its own layer, then copies only what the process reads: `build/{client,server}`, `server/`, `shared/`, `packages/triangle-{core,mcp}` sources, core migrations + preset fixtures, `registry/r/`, sketch examples/seed assets, `scripts/start-fly.sh`, `litestream.yml`. In-app docs/guides are baked into the React Router build from `docs/web` and `docs/guides` (including guide PNGs) — they are not read from disk at runtime. `.dockerignore` excludes e2e/tests/plans so those edits do not bust `npm run build`.
+
 ## In-app docs
 
 Allowlisted Markdown under `docs/web/` and `docs/guides/*/README.md` renders on real `/docs/*` and `/guides/*` routes via `DocsView`. `IN_APP_DOCS` is the content allowlist; `docs-nav.ts` is the section sidebar / prev-next manifest (path, title, section, order) and must stay in sync with the allowlist and `app/routes.ts`. `MarkdownDoc` stamps stable heading `id`s (via `remarkHeadingIds`) so sidebar and TOC `#` anchors scroll on the page. The section sidebar nests the active page's `h2`s as same-page `#` links. Desktop shows the section nav beside the article; wide screens also get a sticky on-page TOC (`h2`/`h3`); phones use a fixed "Docs menu" drawer for page-to-page nav (not a nested Radix Sheet — AppPanels already owns chrome Sheets) plus a collapsible "On this page" menu at the top of the article. Article footers link previous/next pages from flat `DOCS_NAV` order. `/docs/tech-stack` is the cold-start map of the stack, service/setting **names** (never secret values), and the agent-build loop (static SVG at `public/diagrams/agent-build-loop.svg`). `/docs/releases` is the user-facing changelog: production promotions to `main` / `traingles.com`, then a separate `triangle-core` engine/library section (source: `docs/web/releases.md`; keep in sync when releasing — see `docs/shipping.md`). Operator docs stay outside `docs/web/` and 404 as routes.
