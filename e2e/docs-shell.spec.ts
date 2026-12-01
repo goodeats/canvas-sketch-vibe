@@ -13,6 +13,10 @@ test.describe('docs shell', () => {
       'href',
       '/docs/getting-started'
     );
+    await expect(article.getByRole('link', { name: 'Tech stack' }).first()).toHaveAttribute(
+      'href',
+      '/docs/tech-stack'
+    );
     await expect(article.getByRole('link', { name: 'Lab' }).first()).toHaveAttribute('href', '/lab');
     await expect(article.getByRole('link', { name: 'Rolls' }).first()).toHaveAttribute('href', '/rolls');
     await expect(article.getByRole('link', { name: 'Lab reference' })).toHaveAttribute('href', '/docs/lab');
@@ -173,9 +177,23 @@ test.describe('docs shell', () => {
     await learn.getByRole('link', { name: 'Tech stack' }).click();
     await expect(page).toHaveURL('/docs/tech-stack');
     await expect(page.getByRole('heading', { name: 'Tech stack', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Services and settings', level: 2 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'How the agent-build loop works', level: 2 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Agent-build loop diagram', level: 2 })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Improve next', level: 2 })).toBeVisible();
     await expect(page.getByText('React Router v7')).toBeVisible();
     await expect(page.getByText('triangle-core', { exact: true })).toBeVisible();
+    await expect(page.getByText('DEEPSEEK_API_KEY')).toBeVisible();
+    await expect(page.getByText('AGENT_BUILD_GITHUB_TOKEN')).toBeVisible();
+    await expect(page.getByText('REGISTRY_TOKEN').first()).toBeVisible();
+    await expect(page.getByText('SLACK_ALERTS_WEBHOOK_URL').first()).toBeVisible();
+    await expect(page.getByText('PM Bot')).toBeVisible();
+    const diagram = page.locator('article img[src="/diagrams/agent-build-loop.svg"]');
+    await diagram.scrollIntoViewIfNeeded();
+    await expect(diagram).toBeVisible();
+    await expect
+      .poll(() => diagram.evaluate((image) => (image as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0);
     const hrefs = await page.locator('article a').evaluateAll((links) =>
       links.map((link) => link.getAttribute('href') ?? '')
     );
@@ -192,9 +210,30 @@ test.describe('docs shell', () => {
   test('MCP and tech stack pages have no secrets or token-minting commands', async ({ page }) => {
     for (const path of ['/docs/mcp', '/docs/tech-stack']) {
       await page.goto(path);
-      for (const text of [/fly secrets set/i, /openssl/i, /MCP_BEARER_TOKEN/, /fly\.dev/i]) {
+      for (const text of [
+        /fly secrets set/i,
+        /openssl/i,
+        /MCP_BEARER_TOKEN/,
+        /fly\.dev/i,
+        /hooks\.slack\.com/i,
+        /ghp_[A-Za-z0-9]+/,
+        /github_pat_[A-Za-z0-9_]+/,
+        /sk-[A-Za-z0-9]+/,
+        /-----BEGIN/
+      ]) {
         await expect(page.getByText(text)).toHaveCount(0);
       }
+    }
+
+    await page.goto('/docs/tech-stack');
+    for (const name of [
+      'DEEPSEEK_API_KEY',
+      'AGENT_BUILD_GITHUB_TOKEN',
+      'SENTRY_DSN',
+      'SLACK_ALERTS_WEBHOOK_URL',
+      'REGISTRY_TOKEN'
+    ]) {
+      await expect(page.getByText(name).first()).toBeVisible();
     }
   });
 
@@ -328,6 +367,20 @@ test.describe('docs shell', () => {
     await sectionLink.click();
     await expect(page).toHaveURL(/\/docs\/getting-started#4-save-a-roll/);
     await expect(page.getByRole('heading', { name: 'Save a roll', level: 2 })).toBeInViewport();
+
+    await page.goto('/docs/tech-stack');
+    const techNav = page.getByRole('navigation', { name: 'Docs sections' });
+    await expect(techNav.getByRole('link', { name: 'Services and settings' })).toHaveAttribute(
+      'href',
+      '/docs/tech-stack#services-and-settings'
+    );
+    await expect(techNav.getByRole('link', { name: 'How the agent-build loop works' })).toHaveAttribute(
+      'href',
+      '/docs/tech-stack#how-the-agent-build-loop-works'
+    );
+    await techNav.getByRole('link', { name: 'Agent-build loop diagram' }).click();
+    await expect(page).toHaveURL(/\/docs\/tech-stack#agent-build-loop-diagram/);
+    await expect(page.getByRole('heading', { name: 'Agent-build loop diagram', level: 2 })).toBeInViewport();
   });
 
   test('glossary stays one route with nested h2 sidebar links', async ({ page }) => {
