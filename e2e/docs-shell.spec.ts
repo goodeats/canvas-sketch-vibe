@@ -388,4 +388,57 @@ test.describe('docs shell', () => {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(1);
   });
+
+  test('prev and next follow flat DOCS_NAV order', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/docs/getting-started');
+    const pager = page.getByRole('navigation', { name: 'Previous and next' });
+    await expect(pager.getByRole('link', { name: /Previous/ })).toHaveAttribute('href', '/docs');
+    await expect(pager.getByRole('link', { name: /Next/ })).toHaveAttribute('href', '/docs/tech-stack');
+    await pager.getByRole('link', { name: /Next/ }).click();
+    await expect(page).toHaveURL('/docs/tech-stack');
+
+    await page.goto('/docs');
+    const firstPager = page.getByRole('navigation', { name: 'Previous and next' });
+    await expect(firstPager.getByRole('link', { name: /Previous/ })).toHaveCount(0);
+    await expect(firstPager.getByRole('link', { name: /Next/ })).toHaveAttribute(
+      'href',
+      '/docs/getting-started'
+    );
+
+    await page.goto('/docs/sketch-editor');
+    const lastPager = page.getByRole('navigation', { name: 'Previous and next' });
+    await expect(lastPager.getByRole('link', { name: /Next/ })).toHaveCount(0);
+    await expect(lastPager.getByRole('link', { name: /Previous/ })).toHaveAttribute('href', '/docs/mcp');
+  });
+
+  test('wide-screen TOC jumps to heading ids without changing path', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/docs/getting-started');
+    const toc = page.locator('[data-docs-toc="wide"]');
+    await expect(toc).toBeVisible();
+    const tocNav = toc.getByRole('navigation', { name: 'On this page' });
+    const link = tocNav.getByRole('link', { name: '4. Save a roll' });
+    await expect(link).toHaveAttribute('href', '/docs/getting-started#4-save-a-roll');
+    await link.click();
+    await expect(page).toHaveURL(/\/docs\/getting-started#4-save-a-roll/);
+    expect(new URL(page.url()).search).toBe('');
+    await expect(page.getByRole('heading', { name: 'Save a roll', level: 2 })).toBeInViewport();
+  });
+
+  test('phone On this page menu scrolls to headings without sideways scroll', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/docs/getting-started');
+    await expect(page.locator('[data-docs-toc="wide"]')).toBeHidden();
+    const onThisPage = page.locator('details').filter({ hasText: 'On this page' });
+    await expect(onThisPage).toBeVisible();
+    await onThisPage.locator('summary').click();
+    const tocNav = onThisPage.getByRole('navigation', { name: 'On this page' });
+    await tocNav.getByRole('link', { name: '4. Save a roll' }).click();
+    await expect(page).toHaveURL(/\/docs\/getting-started#4-save-a-roll/);
+    expect(new URL(page.url()).search).toBe('');
+    await expect(page.getByRole('heading', { name: 'Save a roll', level: 2 })).toBeInViewport();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+  });
 });

@@ -1,7 +1,7 @@
 /**
  * Single docs/guides nav manifest: path, title, section, order.
- * Sidebar (and later prev/next) read this. Stays in sync with `IN_APP_DOCS`
- * and `app/routes.ts` — see `docs-nav.test.ts`.
+ * Sidebar, prev/next, and TOC neighbors all read this. Stays in sync with
+ * `IN_APP_DOCS` and `app/routes.ts` — see `docs-nav.test.ts`.
  */
 
 import { IN_APP_DOCS, type InAppDocKey } from './in-app-docs';
@@ -79,6 +79,21 @@ export function getDocsNavItem(key: InAppDocKey): DocsNavItem {
 
 export function getDocsNavItemByPath(path: string): DocsNavItem | undefined {
   return byPath.get(path);
+}
+
+/** Previous and next pages in flat `DOCS_NAV` order. Ends omit the missing side. */
+export function getDocsNavNeighbors(key: InAppDocKey): {
+  prev: DocsNavItem | null;
+  next: DocsNavItem | null;
+} {
+  const index = DOCS_NAV.findIndex((item) => item.key === key);
+  if (index < 0) {
+    throw new Error(`Missing docs nav entry for ${key}`);
+  }
+  return {
+    prev: index > 0 ? (DOCS_NAV[index - 1] ?? null) : null,
+    next: index < DOCS_NAV.length - 1 ? (DOCS_NAV[index + 1] ?? null) : null
+  };
 }
 
 export function docsNavBySection(): ReadonlyArray<{

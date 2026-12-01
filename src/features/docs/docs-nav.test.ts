@@ -6,7 +6,8 @@ import {
   DOCS_NAV,
   DOCS_NAV_SECTIONS,
   docsNavBySection,
-  getDocsNavItem
+  getDocsNavItem,
+  getDocsNavNeighbors
 } from './docs-nav';
 import { IN_APP_DOCS } from './in-app-docs';
 
@@ -57,6 +58,21 @@ describe('docs-nav', () => {
       path: '/docs/glossary',
       section: 'start',
       title: 'Glossary'
+    });
+  });
+
+  it('derives prev/next from flat DOCS_NAV order', () => {
+    expect(getDocsNavNeighbors('docs')).toEqual({
+      prev: null,
+      next: expect.objectContaining({ path: '/docs/getting-started', title: 'Getting started' })
+    });
+    expect(getDocsNavNeighbors('gettingStarted')).toEqual({
+      prev: expect.objectContaining({ path: '/docs', title: 'Docs' }),
+      next: expect.objectContaining({ path: '/docs/tech-stack', title: 'Tech stack' })
+    });
+    expect(getDocsNavNeighbors('sketchEditor')).toEqual({
+      prev: expect.objectContaining({ path: '/docs/mcp', title: 'MCP server' }),
+      next: null
     });
   });
 });

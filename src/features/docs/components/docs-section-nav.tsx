@@ -3,23 +3,13 @@ import { cn } from '@/lib/utils';
 import { type DocsNavItem, docsNavBySection } from '../docs-nav';
 import { extractMarkdownHeadings } from '../heading-slug';
 import { IN_APP_DOCS, type InAppDocKey } from '../in-app-docs';
+import { scrollToHeading } from '../scroll-to-heading';
 
 const pageLinkClass =
   'flex min-h-11 items-center rounded-md px-2 text-sm hover:bg-accent aria-[current=page]:bg-accent aria-[current=page]:font-medium';
 
 const sectionLinkClass =
   'flex min-h-11 items-center rounded-md px-2 pl-4 text-sm text-muted-foreground hover:bg-accent hover:text-foreground';
-
-function scrollToHeading(id: string) {
-  const el = document.getElementById(id);
-  if (!el) {
-    return;
-  }
-  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  const url = new URL(window.location.href);
-  url.hash = id;
-  window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
-}
 
 function PageSections({ item, onNavigate }: { item: DocsNavItem; onNavigate?: () => void }) {
   const headings = extractMarkdownHeadings(IN_APP_DOCS[item.key].source).filter((h) => h.depth === 2);
