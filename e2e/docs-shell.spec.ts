@@ -188,10 +188,11 @@ test.describe('docs shell', () => {
     await expect(page.getByText('REGISTRY_TOKEN').first()).toBeVisible();
     await expect(page.getByText('SLACK_ALERTS_WEBHOOK_URL').first()).toBeVisible();
     await expect(page.getByText('PM Bot')).toBeVisible();
-    const diagram = page.locator('article img[alt*="agent-build" i], article img[src="/diagrams/agent-build-loop.svg"]');
-    await expect(diagram.first()).toBeVisible();
+    const diagram = page.locator('article img[src="/diagrams/agent-build-loop.svg"]');
+    await diagram.scrollIntoViewIfNeeded();
+    await expect(diagram).toBeVisible();
     await expect
-      .poll(() => diagram.first().evaluate((image) => (image as HTMLImageElement).naturalWidth))
+      .poll(() => diagram.evaluate((image) => (image as HTMLImageElement).naturalWidth))
       .toBeGreaterThan(0);
     const hrefs = await page.locator('article a').evaluateAll((links) =>
       links.map((link) => link.getAttribute('href') ?? '')
