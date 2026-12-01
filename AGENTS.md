@@ -43,7 +43,7 @@ npm run stack:report     # dependency versions, latest, downloads
 
 1. `npm run verify` passes.
 2. The real artifact was checked: route opened, endpoint hit, or image rendered and looked at. See the `verify` skill.
-3. Docs and skills that describe the changed area were updated in the same change.
+3. **Skills & docs check:** if the change introduces or changes a pattern, route, or architecture choice, add or update the matching `.cursor/skills/` skill and/or `docs/` / `docs/web/` page in the same change. Skip only when nothing explainable changed (pure bugfix, chore, or typo) — say so in the PR.
 4. One logical change per commit.
 
 Tests: E2E over unit. Unit tests are fine while developing and can be deleted once E2E covers the behavior. Technical choices follow `docs/tech-decisions.md` (confidence rubric: > 75% decide, 50–75% suggest, < 50% trade-offs).
