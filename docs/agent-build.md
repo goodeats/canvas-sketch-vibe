@@ -2,6 +2,8 @@
 
 Labeled GitHub Actions loop: OpenCode + DeepSeek V4.1 Flash runs a capped Ralph loop, evaluates with the same checks CI uses (`npm run verify` + `npm run build`), then opens a PR into `dev` with the `automerge` label.
 
+Cold-start overview (services, six-step loop, flowchart): in-app [`/docs/tech-stack`](../docs/web/tech-stack.md). This file is the operator runbook.
+
 Parent roadmap: [PAT-140](https://linear.app/patndev/issue/PAT-140). This stage: [PAT-141](https://linear.app/patndev/issue/PAT-141).
 
 ## How to trigger
