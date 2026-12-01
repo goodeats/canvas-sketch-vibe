@@ -3,6 +3,8 @@ import { BookOpen, BookOpenText, Compass, GraduationCap, Layers, Menu, X } from 
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { Button } from '@/components/ui/button';
+import { DocsOnThisPageMenu, DocsPageToc } from './components/docs-page-toc';
+import { DocsPrevNext } from './components/docs-prev-next';
 import { DocsSectionNav } from './components/docs-section-nav';
 import { MarkdownDoc } from './components/markdown-doc';
 import { getDocsNavItem } from './docs-nav';
@@ -189,16 +191,21 @@ export function DocsView({ doc, staging }: { doc: InAppDocKey; staging: boolean 
       right={<LearnPanel current={isGuideDoc(doc) ? 'guides' : doc} />}
     >
       <main className="flex min-w-0 flex-col gap-4 p-4 md:flex-row md:items-start md:p-6">
-        <aside className="hidden w-56 shrink-0 md:block lg:w-64">
-          <div className="sticky top-4 max-h-[calc(100dvh-6rem)] overflow-y-auto pr-2">
+        <aside className="sticky top-[var(--app-topbar,0px)] hidden w-56 shrink-0 md:block lg:w-64">
+          <div className="max-h-[calc(100dvh-var(--app-topbar,0px)-1.5rem)] overflow-y-auto pr-2">
             <DocsSectionNav current={doc} />
           </div>
         </aside>
         <div className="flex min-w-0 flex-1 flex-col gap-4">
           <DocsMenuDrawer current={doc} />
-          <article className="mx-auto w-full min-w-0 max-w-3xl" data-docs-path={navItem.path}>
-            <MarkdownDoc source={page.source} images={page.images} />
-          </article>
+          <DocsOnThisPageMenu current={doc} />
+          <div className="flex min-w-0 flex-1 items-start gap-6">
+            <article className="mx-auto w-full min-w-0 max-w-3xl" data-docs-path={navItem.path}>
+              <MarkdownDoc source={page.source} images={page.images} />
+              <DocsPrevNext current={doc} />
+            </article>
+            <DocsPageToc current={doc} />
+          </div>
         </div>
       </main>
     </RollsShell>
