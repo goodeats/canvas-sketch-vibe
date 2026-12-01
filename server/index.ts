@@ -13,6 +13,7 @@ import { createCollections } from './services/collection-service.js';
 import { imageGenerationService } from './services/image-generation-service.js';
 import { createOffers } from './services/offer-service.js';
 import { createRollFeed } from './services/roll-feed-service.js';
+import { createSavedDesigns } from './services/saved-design-service.js';
 import { createShares } from './services/share-service.js';
 import { sketchService } from './services/sketch-service.js';
 
@@ -35,7 +36,8 @@ function getLoadContext() {
     artworks: createArtworks(app.store),
     shares: createShares(app.store),
     collections: createCollections(app.store),
-    offers: createOffers(app.store)
+    offers: createOffers(app.store),
+    savedDesigns: createSavedDesigns(app.store)
   };
 }
 

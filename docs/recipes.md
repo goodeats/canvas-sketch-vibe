@@ -66,9 +66,15 @@ npm run triangle -- export-roll <rollId> --plot -o out    # plotter SVG: outline
 npm run triangle -- upgrade my-piece --to 1.1.0           # new revision at that engine; original unchanged
 npm run triangle -- upgrade-roll <rollId> --to 1.1.0      # new roll at that engine; original unchanged
 npm run triangle -- export my-piece -r 1                  # recipe JSON exactly as saved
+npm run triangle -- save-palette Sunset --colors '#e85d4c,#f4a261,#1b2a4a'
+npm run triangle -- apply-palette Sunset my-piece --layer 0          # unlinked copy into designs.palette
+npm run triangle -- apply-palette Sunset my-piece --layer 0 --link   # also keep a live store link
+npm run triangle -- palettes
 ```
 
 `npm run triangle -- --help` lists every command and option. Add `--db <file>` to use another database.
+
+Named palettes are saved designs (`kind: "palette"`) in SQLite. Apply always snapshots the hex list into the layer's `designs.palette` (so rolls stay reproducible). `--link` / MCP `mode: "link"` also stores a live binding outside the recipe schema; later `save-palette` overwrites can push a new revision onto linked recipes without rewriting already-saved rolls. HTTP: `/api/saved-designs`.
 
 ### Print sizes
 

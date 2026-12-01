@@ -5,6 +5,7 @@ import type {
 } from '@shared/generation';
 import type { RollFeedApi } from '@shared/rolls/feed';
 import type { SharesApi } from '@shared/rolls/shares';
+import type { SavedDesignsApi } from '@shared/saved-designs';
 import type { SketchListItem } from '@shared/sketch';
 import type { ArtworksApi } from '@shared/studio/artworks';
 import type { CollectionsApi } from '@shared/studio/collections';
@@ -31,6 +32,7 @@ export type HostServices = {
   shares: SharesApi;
   collections: CollectionsApi;
   offers: OffersApi;
+  savedDesigns: SavedDesignsApi;
 };
 
 declare module 'react-router' {

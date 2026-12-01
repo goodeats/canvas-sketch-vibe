@@ -65,7 +65,13 @@ const tools = [
   'star_roll',
   'get_roll_image',
   'upgrade_recipe',
-  'upgrade_roll'
+  'upgrade_roll',
+  'list_palettes',
+  'get_palette',
+  'save_palette',
+  'rename_palette',
+  'delete_palette',
+  'apply_palette'
 ];
 
 let app: App | undefined;
@@ -631,6 +637,50 @@ describe('hosted Streamable HTTP MCP', () => {
     });
     assert.equal(upgradeRollBad.isError, true);
     assert.match(textOf(upgradeRollBad), /no roll with id/);
+
+    const palettes = await client.callTool({ name: 'list_palettes', arguments: {} });
+    assert.ok(!palettes.isError);
+    const savedPalette = await client.callTool({
+      name: 'save_palette',
+      arguments: { name: 'matrix-http-palette', colors: ['#ff0000'] }
+    });
+    assert.ok(!savedPalette.isError);
+    const getPaletteBad = await client.callTool({
+      name: 'get_palette',
+      arguments: { name: 'no-such-palette' }
+    });
+    assert.equal(getPaletteBad.isError, true);
+    assert.match(textOf(getPaletteBad), /no palette/);
+    const renamedPalette = await client.callTool({
+      name: 'rename_palette',
+      arguments: { name: 'matrix-http-palette', newName: 'matrix-http-palette-2' }
+    });
+    assert.ok(!renamedPalette.isError);
+    const applied = await client.callTool({
+      name: 'apply_palette',
+      arguments: {
+        name: 'matrix-http-palette-2',
+        recipe: 'matrix-http-saved',
+        layerIndex: 0,
+        mode: 'copy'
+      }
+    });
+    assert.ok(!applied.isError);
+    const applyBad = await client.callTool({
+      name: 'apply_palette',
+      arguments: { name: 'matrix-http-palette-2', recipe: 'missing', layerIndex: 0 }
+    });
+    assert.equal(applyBad.isError, true);
+    const deletedPalette = await client.callTool({
+      name: 'delete_palette',
+      arguments: { name: 'matrix-http-palette-2' }
+    });
+    assert.ok(!deletedPalette.isError);
+    const deletePaletteBad = await client.callTool({
+      name: 'delete_palette',
+      arguments: { name: 'no-such-palette' }
+    });
+    assert.equal(deletePaletteBad.isError, true);
   });
 
   it('still serves 2025-era clients (initialize handshake) over HTTP', async () => {

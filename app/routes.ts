@@ -61,7 +61,10 @@ export default [
       route('rolls/:rollId/reroll', `${pages}/api.rolls.$rollId.reroll.ts`),
       route('rolls/:rollId.png', `${pages}/api.rolls.$rollId.png.ts`),
       route('rolls/:rollId.svg', `${pages}/api.rolls.$rollId.svg.ts`),
-      route('rolls/:rollId', `${pages}/api.rolls.$rollId.ts`)
+      route('rolls/:rollId', `${pages}/api.rolls.$rollId.ts`),
+      route('saved-designs', `${pages}/api.saved-designs.ts`),
+      route('saved-designs/:id/apply', `${pages}/api.saved-designs.$id.apply.ts`),
+      route('saved-designs/:id', `${pages}/api.saved-designs.$id.ts`)
     ]),
     route('new', `${pages}/new.tsx`),
     route('sketches/:sketchId', `${pages}/sketches.$sketchId.tsx`),

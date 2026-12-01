@@ -66,7 +66,10 @@ The engine was built alongside the editor as a spike. The editor still works but
 
 | Term | Means | In code |
 | ---- | ----- | ------- |
-| **store** | The SQLite file holding recipes, revisions, rolls, hosted-web `users` / `connections` / `sessions`, and the Studio selling tables. Default `data/art.sqlite`; override with `--db` or `ART_DB_PATH`. Copy it to move everything; `npm run backup` snapshots it. | `openStore()`, `RecipeStore`, `AuthStore`, `ArtworkStore` |
+| **store** | The SQLite file holding recipes, revisions, rolls, named saved designs, hosted-web `users` / `connections` / `sessions`, and the Studio selling tables. Default `data/art.sqlite`; override with `--db` or `ART_DB_PATH`. Copy it to move everything; `npm run backup` snapshots it. | `openStore()`, `RecipeStore`, `AuthStore`, `ArtworkStore`, `SavedDesignStore` |
+| **saved design** | A reusable named library entry stored outside recipe JSON. Typed by `kind`. v1 implements only `palette`; later kinds (`design-group`, `layer`, `layer-group`) share the same tables. | `saved_designs`, `SavedDesignStore` |
+| **named palette** | A saved design with `kind: "palette"`: a name plus an ordered `#rrggbb` list. Apply as an unlinked copy (default) or a live link. | `save-palette` / `save_palette`; `designs.palette` still holds the hex snapshot |
+| **live link** | A store binding from a recipe layer to a named palette, kept in `saved_design_links` (not in the recipe schema). Later palette edits can push a new recipe revision with updated hexes; already-saved rolls keep their old snapshotted colors. | `saved_design_links`; `apply-palette --link` / `apply_palette` `mode: "link"` |
 | **save** | Store a recipe under its `name`. Saving changed JSON adds a revision; saving identical JSON does nothing. | `saveRecipe()`; `save` / `save_recipe` |
 | **revision** | One saved state of a recipe, numbered 1, 2, 3… History is a straight line: no branches. Never edited after saving. Each revision is pinned to an exact engine SemVer. | `recipe_revisions` |
 | **starred** | A roll you marked as a keeper. Your "grid" is the starred rolls. | `rolls.starred`; `star` / `star_roll` |
@@ -112,8 +115,8 @@ Never say just "version". Full rules: `versioning` skill.
 
 | Term | Means |
 | ---- | ----- |
-| **CLI** | `npm run triangle -- <command>`. Commands: `validate`, `save`, `roll`, `sequence`, `sweep`, `encode`, `recipes`, `rolls`, `star`, `unstar`, `export`, `export-roll`, `upgrade`, `upgrade-roll`. Source: `packages/triangle-core/src/cli.ts`. |
-| **MCP server** | `triangle`, configured in `.cursor/mcp.json` (stdio) or `POST /mcp` on the hosted app (Streamable HTTP, `Authorization: Bearer`). Tools: `list_presets`, `validate_recipe`, `roll`, `sequence`, `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`, `upgrade_recipe`, `upgrade_roll`. `roll` saves unless `save` is false. An unnamed inline recipe is stored as `untitled-<hash>`. `parentRollId` stores a child roll when save is true. `sequence` is ephemeral (no rolls); requires an exact `engineVersion` pin; optional `encode: "gif"`. Prompt `make-art` mirrors the guide. Roll PNG/SVG are **resources** at the app's `/api/rolls/<id>.png` and `.svg`; `roll` / `get_roll_image` return `resource_link` blocks. Source: `packages/triangle-mcp/src/create-server.ts`. |
+| **CLI** | `npm run triangle -- <command>`. Commands: `validate`, `save`, `roll`, `sequence`, `sweep`, `encode`, `recipes`, `rolls`, `star`, `unstar`, `export`, `export-roll`, `upgrade`, `upgrade-roll`, `palettes`, `palette`, `save-palette`, `rename-palette`, `delete-palette`, `apply-palette`. Source: `packages/triangle-core/src/cli.ts`. |
+| **MCP server** | `triangle`, configured in `.cursor/mcp.json` (stdio) or `POST /mcp` on the hosted app (Streamable HTTP, `Authorization: Bearer`). Tools: `list_presets`, `validate_recipe`, `roll`, `sequence`, `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`, `upgrade_recipe`, `upgrade_roll`, `list_palettes`, `get_palette`, `save_palette`, `rename_palette`, `delete_palette`, `apply_palette`. `roll` saves unless `save` is false. An unnamed inline recipe is stored as `untitled-<hash>`. `parentRollId` stores a child roll when save is true. `sequence` is ephemeral (no rolls); requires an exact `engineVersion` pin; optional `encode: "gif"`. Prompt `make-art` mirrors the guide. Roll PNG/SVG are **resources** at the app's `/api/rolls/<id>.png` and `.svg`; `roll` / `get_roll_image` return `resource_link` blocks. Source: `packages/triangle-mcp/src/create-server.ts`. |
 | **rolls feed** | Hosted library of every stored roll, newest first, at `/rolls`, with `/rolls/starred` for the starred channel and `/rolls/:rollId` for one roll and its thread. Filters are query params; the channel is the path. | `src/routes/rolls._index.tsx`, `src/routes/rolls.starred.tsx` |
 | **shared list** | Signed-in list of live share links at `/shares`. Copy, open, change the recipe/seed opt-in per roll, or unpublish. There is no public version of this list. | `src/routes/shares.tsx`, `src/routes/s.$slug.tsx` |
 | **Lab** | The signed-in canvas at `/lab`. Grouped recipe controls, a live SVG preview, Save as roll, Re-roll, and a thread flipbook. Opening a roll does not change it until one of those writes. | `src/routes/lab.tsx` |
@@ -146,6 +149,8 @@ Never say just "version". Full rules: `versioning` skill.
 | design | attribute, property, setting | Original project's word, and the recipe key. |
 | basis | mode, type, strategy | The recipe key. |
 | starred | favorite, pinned, liked | Matches the column and command. |
+| named palette / saved design | palette preset, swatch library | Store terms; recipe `palette` is still the hex list on the layer. |
+| live link | palette reference in recipe JSON | Links stay outside the recipe schema so rolls snapshot hexes. |
 | pinned engine | certified pair, compatible engine | Resize runs the exact retained implementation; there is no certified-pair substitution. |
 | artwork (Studio only) | artwork (for a piece in creative work) | Studio's sell-side name for one roll. Everywhere else, say roll. |
 | `values-random` (engine) | `visible-random` | The original project and legacy editor say `visible-*`. Recipes use `values-*`. |
