@@ -1,3 +1,4 @@
+import { usePostHog } from '@posthog/react';
 import { ROLLS_PATH, STARRED_ROLLS_PATH } from '@shared/rolls/feed';
 import {
   BookOpen,
@@ -78,6 +79,8 @@ export function RollSidebarBody({
   starred: boolean;
   staging: boolean;
 }) {
+  const posthog = usePostHog();
+
   return (
     <>
       <SidebarHeader>
@@ -294,7 +297,7 @@ export function RollSidebarBody({
             </div>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <form method="post" action="/logout">
+            <form method="post" action="/logout" onSubmit={() => posthog.reset()}>
               <SidebarMenuButton type="submit" tooltip="Sign out" className="min-h-11">
                 <LogOut />
                 <span>Sign out</span>

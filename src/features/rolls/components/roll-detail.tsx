@@ -1,3 +1,4 @@
+import { usePostHog } from '@posthog/react';
 import { type RollFeedItem, rollDownloadName } from '@shared/rolls/feed';
 import { PRINT_PRESETS, printExportSuffix, resolvePrintSize } from '@shared/rolls/print';
 import type { ShareListItem } from '@shared/rolls/shares';
@@ -86,6 +87,7 @@ export function RollDetailProvider({
   defaultFullscreen?: boolean;
   children: ReactNode;
 }) {
+  const posthog = usePostHog();
   const navigate = useNavigate();
   const [starred, setStarred] = useState(roll.starred);
   const [pending, setPending] = useState(false);
@@ -128,6 +130,7 @@ export function RollDetailProvider({
         body: JSON.stringify({ starred: next })
       });
       if (!response.ok) throw new Error(await readError(response));
+      posthog.capture('roll_star_updated', { starred: next });
       setStatus(next ? `Starred ${roll.recipe}.` : `Removed the star from ${roll.recipe}.`);
     } catch (error) {
       setStarred(previous);
@@ -171,6 +174,11 @@ export function RollDetailProvider({
     anchor.href = url;
     anchor.download = rollDownloadName(roll.recipe, roll.seed, kind, suffix);
     anchor.click();
+    posthog.capture('roll_exported', {
+      export_format: kind,
+      has_print_settings: Boolean(printSize),
+      has_custom_width: Boolean(width.trim())
+    });
     URL.revokeObjectURL(url);
   }
 
@@ -187,6 +195,7 @@ export function RollDetailProvider({
       const payload = (await response.json()) as { roll?: { id?: unknown } };
       const id = payload.roll?.id;
       if (typeof id !== 'string' || id.length === 0) throw new Error('Re-roll did not return a roll.');
+      posthog.capture('roll_rerolled', { engine_selection: engine });
       navigate(`/rolls/${id}${window.location.search}`);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Could not re-roll.');

@@ -11,7 +11,15 @@ import type { ArtworksApi } from '@shared/studio/artworks';
 import type { CollectionsApi } from '@shared/studio/collections';
 import type { OffersApi } from '@shared/studio/offers';
 
+export type AuthenticatedUser = {
+  id: string;
+  username: string;
+  name: string | null;
+  email: string | null;
+};
+
 export type HostServices = {
+  currentUser?: AuthenticatedUser;
   sketchService: {
     listSketches(): Promise<SketchListItem[]>;
     getSketch(id: string): Promise<SketchListItem | null>;

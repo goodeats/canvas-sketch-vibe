@@ -1,13 +1,13 @@
-import './instrument.js';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { config as loadEnv } from 'dotenv';
-import type { RequestHandler } from 'express';
+import type { Request, RequestHandler } from 'express';
 import type { ServerBuild } from 'react-router';
 import type { App } from './app.js';
 import { createApp } from './app.js';
 import { clientAssets } from './client-static.js';
 import { skipExpressPaths } from './express-owned.js';
+import { closePostHogLogs, logPostHog } from './instrument.js';
 import { createArtworks } from './services/artwork-service.js';
 import { createCollections } from './services/collection-service.js';
 import { imageGenerationService } from './services/image-generation-service.js';
@@ -28,8 +28,12 @@ const serverBuildPath = path.join(projectRoot, 'build', 'server', 'index.js');
 
 let app: App;
 
-function getLoadContext() {
+function getLoadContext(request: Request) {
+  const sessionId = request.session?.sessionId;
+  const currentUser = sessionId ? app.store.auth.getValidSession(sessionId)?.user : undefined;
+
   return {
+    currentUser,
     sketchService,
     imageGenerationService,
     rollFeed: createRollFeed(app.store),
@@ -72,19 +76,22 @@ async function listen() {
   app = createApp({ beforeAuth, afterRoutes });
   const server = app.listen(port, () => {
     console.log(`Canvas Sketch Vibe listening on http://localhost:${port}`);
+    logPostHog('info', 'server_listening', { mode: isDevelopment ? 'development' : 'production' });
   });
   server.on('error', (error) => {
     console.error(error);
-    process.exit(1);
+    logPostHog('error', 'server_listen_failed');
+    void closePostHogLogs().finally(() => process.exit(1));
   });
 
   let shuttingDown = false;
   const shutdown = () => {
     if (shuttingDown) return;
     shuttingDown = true;
+    logPostHog('info', 'server_shutdown_started');
     const stop = () => {
       app.closeStore();
-      server.close(() => process.exit(0));
+      void closePostHogLogs().finally(() => server.close(() => process.exit(0)));
     };
     void app.closeMcp().finally(() => {
       if (closeVite) {
