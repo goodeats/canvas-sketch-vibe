@@ -72,7 +72,9 @@ handler.
 - Shared chrome: `src/components/layout/app-panels.tsx`
 
 Signed-in pages sit under the pathless `_app` layout. Authenticated `/` redirects
-to `/rolls`.
+to `/rolls`. Each page keeps at most one navigation edge and one controls edge
+(shared left nav / phone tabs, plus the page's task chrome) — see T-45 in
+`docs/tech-decisions.md` and the `responsive-route` skill.
 
 ### The engine
 
