@@ -3,6 +3,9 @@ import { z } from 'zod';
 /** Named saved designs (PAT-212). v1 is palettes only. */
 export const SAVED_DESIGNS_API_PATH = '/api/saved-designs';
 
+/** Library pages for named palettes (PAT-213 Part B). Never call this Presets. */
+export const SAVED_DESIGNS_PATH = '/saved-designs';
+
 export const SAVED_DESIGN_KIND_PALETTE = 'palette' as const;
 export type SavedDesignApiKind = typeof SAVED_DESIGN_KIND_PALETTE;
 
@@ -44,6 +47,12 @@ export class SavedDesignInputError extends Error {
   }
 }
 
+/** What a saved-design form action returns. Errors keep the entered values and show a message. */
+export interface SavedDesignActionResult {
+  ok: boolean;
+  message: string;
+}
+
 export interface SavedDesignsApi {
   listJson(url: URL): SavedDesignHttpResult;
   getJson(id: string): SavedDesignHttpResult;
@@ -51,6 +60,11 @@ export interface SavedDesignsApi {
   patchJson(id: string, body: unknown): SavedDesignHttpResult;
   deleteJson(id: string): SavedDesignHttpResult;
   applyJson(id: string, body: unknown): SavedDesignHttpResult;
+  /** Page helpers for `/saved-designs` (PAT-213). */
+  list(): PaletteSummary[];
+  find(id: string): PaletteSummary | null;
+  rename(id: string, name: string): PaletteSummary;
+  delete(id: string): void;
 }
 
 const nameSchema = z
@@ -113,6 +127,30 @@ export function parseApplyPaletteBody(body: unknown): {
   return parsed.data;
 }
 
+/** JSON API path for one saved design (Lab client / fetch). */
 export function savedDesignPath(id: string): string {
   return `${SAVED_DESIGNS_API_PATH}/${encodeURIComponent(id)}`;
+}
+
+/** Library page path for one saved design. */
+export function savedDesignPagePath(id: string): string {
+  return `${SAVED_DESIGNS_PATH}/${encodeURIComponent(id)}`;
+}
+
+export function parseSavedDesignId(value: unknown): string {
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new SavedDesignInputError('Saved design id is required.');
+  }
+  return value.trim();
+}
+
+export function parseRenamePaletteForm(form: Record<string, unknown>): { name: string } {
+  const patch = parsePatchPaletteBody({ name: form.name });
+  if (!patch.name) throw new SavedDesignInputError('Name is required.');
+  return { name: patch.name };
+}
+
+export function paletteLinkLabel(linkCount: number): string {
+  if (linkCount === 1) return '1 live link';
+  return `${linkCount} live links`;
 }

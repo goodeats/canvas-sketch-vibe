@@ -144,6 +144,10 @@ export default function seedRolls() {
   });
   store.setStarred(beta.id, true);
   store.setStarred(delta.id, true);
+  store.savedDesigns.savePalette({
+    name: 'seeded-dusk',
+    colors: ['#264653', '#2a9d8f', '#e9c46a', '#f4a261', '#e76f51']
+  });
   store.close();
 
   const sqlite = new Database(rollsDbPath);

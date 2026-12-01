@@ -74,7 +74,7 @@ npm run triangle -- palettes
 
 `npm run triangle -- --help` lists every command and option. Add `--db <file>` to use another database.
 
-Named palettes are saved designs (`kind: "palette"`) in SQLite. Apply always snapshots the hex list into the layer's `designs.palette` (so rolls stay reproducible). `--link` / MCP `mode: "link"` also stores a live binding outside the recipe schema; later `save-palette` overwrites can push a new revision onto linked recipes without rewriting already-saved rolls. HTTP: `/api/saved-designs`. Lab exposes Save / Apply / Overwrite on the layer being edited (unlinked copy is the default apply mode).
+Named palettes are saved designs (`kind: "palette"`) in SQLite. Apply always snapshots the hex list into the layer's `designs.palette` (so rolls stay reproducible). `--link` / MCP `mode: "link"` also stores a live binding outside the recipe schema; later `save-palette` overwrites can push a new revision onto linked recipes without rewriting already-saved rolls. HTTP: `/api/saved-designs`. Lab exposes Save / Apply / Overwrite on the layer being edited (unlinked copy is the default apply mode). Rename and delete live on `/saved-designs` and `/saved-designs/:id` (not Presets).
 
 ### Print sizes
 

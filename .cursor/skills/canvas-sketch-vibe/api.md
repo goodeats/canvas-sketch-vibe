@@ -76,6 +76,21 @@ Resource routes (React Router loaders, session + the existing origin check, no H
 
 A missing pinned engine returns JSON 409 and leaves the width-less PNG download working. `/api` paths that are not a resource route stay JSON 404.
 
+## Saved designs API
+
+Named palettes (`kind: "palette"` only in v1). Types in `@shared/saved-designs`. Lab Save/Apply uses these JSON routes; `/saved-designs` pages call the same service via loaders/actions. Do not call this library Presets.
+
+| Method | Path | Body | Response |
+|--------|------|------|----------|
+| GET | `/api/saved-designs` | optional `?kind=palette` | `{ designs: PaletteSummary[] }` |
+| POST | `/api/saved-designs` | `{ kind?: "palette", name, colors }` | 201 create / 200 overwrite `{ design, created, propagated }` |
+| GET | `/api/saved-designs/:id` | — | `{ design }` or JSON 404 |
+| PATCH | `/api/saved-designs/:id` | `{ name? and/or colors? }` | `{ design, propagated }` |
+| DELETE | `/api/saved-designs/:id` | — | 204 |
+| POST | `/api/saved-designs/:id/apply` | `{ recipe, layerIndex?=0, mode?="copy"\|"link" }` | `{ apply }` |
+
+Library pages: `/saved-designs` (list/rename/delete) and `/saved-designs/:id` (swatches + rename/delete). Missing ids use the same clear 404 pattern as collections.
+
 ## Public share pages
 
 `/s/<slug>` and `/s/<slug>/image.png` are GET/HEAD-only and skip the GitHub gate. They are the only signed-out surfaces besides PWA assets and `/healthz`; `/lab`, `/api`, and `/mcp` stay gated. The page shows the stored PNG and OG tags. Seed and recipe JSON appear only when `includeRecipe` was set at publish. Revoking deletes the row, so both routes 404. Types and parsers: `@shared/rolls/shares`.

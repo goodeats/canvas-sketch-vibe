@@ -89,8 +89,8 @@ not call these Presets — presets are the built-in starting recipes.
 - **Overwrite** appears, with a confirmation, when this layer's palette came
   from a named palette. **Save as** is always available.
 
-The `/saved-designs` library pages land in a follow-up; Lab does not use
-`?view=` query params for this flow.
+Manage names and deletes on [Saved designs](/saved-designs) (Library nav on
+desktop; under **More** on a phone). Lab does not use `?view=` for this flow.
 
 Optional attachments add more:
 
