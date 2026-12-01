@@ -60,7 +60,7 @@ test('detail shows hex swatches, renames, and deletes with confirmation', async 
   await expect(page.getByText('#abcdef')).toBeVisible();
 
   const renamed = `${name} kept`;
-  await page.getByLabel('Name').fill(renamed);
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(renamed);
   await page.getByRole('button', { name: 'Save name' }).click();
   await expect(page.getByRole('status')).toContainText('saved');
   await page.reload();
