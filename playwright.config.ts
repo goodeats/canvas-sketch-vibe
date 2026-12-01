@@ -31,10 +31,8 @@ export default defineConfig({
         ...process.env,
         ART_DB_PATH: rollsDbPath,
         // Dev entry throws without these; e2e only needs hydration, not real capture.
-        VITE_PUBLIC_POSTHOG_PROJECT_TOKEN:
-          process.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN ?? 'phc_e2e_dummy',
-        VITE_PUBLIC_POSTHOG_HOST:
-          process.env.VITE_PUBLIC_POSTHOG_HOST ?? 'https://us.i.posthog.com'
+        VITE_PUBLIC_POSTHOG_PROJECT_TOKEN: process.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN ?? 'phc_e2e_dummy',
+        VITE_PUBLIC_POSTHOG_HOST: process.env.VITE_PUBLIC_POSTHOG_HOST ?? 'https://us.i.posthog.com'
       },
       reuseExistingServer: !process.env.CI,
       timeout: 120_000
