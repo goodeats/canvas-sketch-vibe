@@ -8,6 +8,7 @@ import type { App } from './app.js';
 import { createApp } from './app.js';
 import { clientAssets } from './client-static.js';
 import { skipExpressPaths } from './express-owned.js';
+import { closePostHogLogs, logPostHog } from './instrument.js';
 import { createHostServices, withAllowedActionOrigins } from './load-context.js';
 
 loadEnv();
@@ -65,19 +66,22 @@ async function listen() {
   app = createApp({ beforeAuth, afterRoutes });
   const server = app.listen(port, () => {
     console.log(`Canvas Sketch Vibe listening on http://localhost:${port}`);
+    logPostHog('info', 'server_listening', { mode: isDevelopment ? 'development' : 'production' });
   });
   server.on('error', (error) => {
     console.error(error);
-    process.exit(1);
+    logPostHog('error', 'server_listen_failed');
+    void closePostHogLogs().finally(() => process.exit(1));
   });
 
   let shuttingDown = false;
   const shutdown = () => {
     if (shuttingDown) return;
     shuttingDown = true;
+    logPostHog('info', 'server_shutdown_started');
     const stop = () => {
       app.closeStore();
-      server.close(() => process.exit(0));
+      void closePostHogLogs().finally(() => server.close(() => process.exit(0)));
     };
     void app.closeMcp().finally(() => {
       if (closeVite) {

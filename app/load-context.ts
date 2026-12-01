@@ -13,7 +13,15 @@ import type { OffersApi } from '@shared/studio/offers';
 import type { PublicationsApi } from '@shared/studio/publications';
 import type { AuthApi } from '../server/auth/create-auth-api.js';
 
+export type AuthenticatedUser = {
+  id: string;
+  username: string;
+  name: string | null;
+  email: string | null;
+};
+
 export type HostServices = {
+  currentUser?: AuthenticatedUser;
   sketchService: {
     listSketches(): Promise<SketchListItem[]>;
     getSketch(id: string): Promise<SketchListItem | null>;

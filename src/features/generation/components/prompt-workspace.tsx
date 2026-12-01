@@ -6,6 +6,7 @@ import { RenamePromptDialog } from '@features/generation/components/rename-promp
 import { useGenerateImage, useGenerationCredits } from '@features/generation/hooks/use-generation';
 import { usePromptActions } from '@features/generation/hooks/use-prompt-actions';
 import type { PromptWorkspaceMode } from '@features/generation/model/prompt-workspace-mode';
+import { usePostHog } from '@posthog/react';
 import {
   DEFAULT_IMAGE_GENERATION_MODEL_ID,
   type ImageGenerationCatalogResponse,
@@ -32,6 +33,7 @@ export interface PromptWorkspaceProps {
 }
 
 export function PromptWorkspace({ mode, promptId, catalog, items }: PromptWorkspaceProps) {
+  const posthog = usePostHog();
   const navigate = useNavigate();
   const selectedPromptId = mode === 'detail' ? promptId : undefined;
 
@@ -79,6 +81,7 @@ export function PromptWorkspace({ mode, promptId, catalog, items }: PromptWorksp
         prompt: trimmedPrompt,
         modelId
       });
+      posthog.capture('image_generated', { model_id: modelId });
       navigate(`/prompts/${result.libraryItem.id}`);
       void creditsQuery.refetch();
       toast.success('Image generated and saved.');
