@@ -98,8 +98,8 @@ export function ArtworkDetailRoute() {
         <section className="flex flex-col gap-2 p-4">
           <h2 className="text-sm font-medium">Sell-side view</h2>
           <p className="text-muted-foreground text-sm leading-6">
-            Provenance stays on the roll. Add curation notes, file variants, collection and offer assignments
-            here; publications appear as that page lands.
+            Provenance stays on the roll. Add curation notes, file variants, and collection or offer
+            assignments here. Linked publications show up once you create them.
           </p>
           <p className="text-muted-foreground mt-2 text-xs">
             {artwork.variants.length} {artwork.variants.length === 1 ? 'file variant' : 'file variants'} ·{' '}

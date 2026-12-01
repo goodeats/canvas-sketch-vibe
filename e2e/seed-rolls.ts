@@ -65,7 +65,7 @@ export default function seedRolls() {
   });
   store.artwork.addRollToCollection(nursery.id, alpha.id);
   store.artwork.addRollToCollection(nursery.id, beta.id);
-  store.artwork.createOffer(
+  const nurseryOffer = store.artwork.createOffer(
     {
       name: 'nursery-digital-pack',
       description: 'Print-at-home nursery set.',
@@ -78,6 +78,26 @@ export default function seedRolls() {
     },
     [alpha.id, beta.id]
   );
+  store.artwork.createPublication({
+    type: 'sale',
+    channel: 'gumroad-nursery',
+    url: 'https://gumroad.com/l/nursery',
+    status: 'live',
+    publishedAt: '2026-03-01',
+    priceCents: 1299,
+    feesCents: 180,
+    netCents: 1119,
+    visits: 40,
+    favorites: 3,
+    orders: 1,
+    clicks: 8,
+    referralTag: null,
+    renewsAt: '2027-03-01',
+    notes: 'Seeded Gumroad listing.',
+    rollId: null,
+    offerId: nurseryOffer.id,
+    targetOfferId: null
+  });
   let parentId: string | undefined;
   const threadRolls: { id: string; seed: string }[] = [];
   for (const seedName of ['thread-0', 'thread-1', 'thread-2', 'thread-3', 'thread-4', 'thread-5']) {

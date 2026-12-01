@@ -14,7 +14,10 @@ export {
   type OfferArtworkRow,
   type OfferDetailRow,
   type OfferInputRow,
-  type OfferSummaryRow
+  type OfferSummaryRow,
+  type PublicationDetailRow,
+  type PublicationInputRow,
+  type PublicationSummaryRow
 } from './artwork-store.js';
 export {
   type AuthSession,

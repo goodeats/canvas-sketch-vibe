@@ -13,7 +13,7 @@ export function DashboardView({ staging }: { staging: boolean }) {
         <section className="flex flex-col gap-2 p-4">
           <h2 className="text-sm font-medium">Studio</h2>
           <p className="text-muted-foreground text-sm leading-6">
-            Artworks, Collections, and Offers are live. Publications and dashboard metrics follow.
+            Artworks, Collections, Offers, and Publications are live. Dashboard metrics follow.
           </p>
         </section>
       }
@@ -26,7 +26,7 @@ export function DashboardView({ staging }: { staging: boolean }) {
         <p className="text-muted-foreground max-w-xl text-sm leading-6">
           Studio is where you manage the selling side of your art. Start with the artwork catalog: every roll
           is there with its provenance, plus curation notes and file variants you enter by hand. Group pieces
-          into collections, then pack them into offers with format, license, sizes, and a stored base price.
+          into collections, pack them into offers, then track channel listings and promos in Publications.
           Your rolls, stars, and exports keep working exactly as they do today.
         </p>
         <div className="rounded-lg border border-dashed p-4 md:p-6">
@@ -57,6 +57,16 @@ export function DashboardView({ staging }: { staging: boolean }) {
           </p>
           <Button asChild variant="outline" className="mt-3 min-h-11">
             <Link to="/offers">Open Offers</Link>
+          </Button>
+        </div>
+        <div className="rounded-lg border border-dashed p-4 md:p-6">
+          <h2 className="text-sm font-medium">Publications</h2>
+          <p className="text-muted-foreground mt-1 text-sm leading-6">
+            Track Gumroad, Etsy, X, and print-shop listings by hand — price, fees, net, visits, and promo
+            tags. No storefront sync or checkout.
+          </p>
+          <Button asChild variant="outline" className="mt-3 min-h-11">
+            <Link to="/publications">Open Publications</Link>
           </Button>
         </div>
       </main>
