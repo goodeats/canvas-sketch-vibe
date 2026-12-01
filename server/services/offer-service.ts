@@ -27,7 +27,7 @@ function toSummary(row: OfferSummaryRow): OfferSummary {
 }
 
 function toDetail(row: OfferDetailRow): OfferDetail {
-  return { ...toSummary(row), artworks: row.artworks };
+  return { ...toSummary(row), artworks: row.artworks, publications: row.publications };
 }
 
 /** Offer CRUD entry points the routes call. Validation happens here, not in the page. */

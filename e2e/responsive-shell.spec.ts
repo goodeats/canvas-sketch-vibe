@@ -29,6 +29,12 @@ test.describe('responsive shell', () => {
       .getAttribute('href');
     if (!offerHref) throw new Error('seeded offer was not listed');
 
+    await page.goto('/publications');
+    const publicationHref = await page
+      .getByRole('link', { name: 'gumroad-nursery', exact: true })
+      .getAttribute('href');
+    if (!publicationHref) throw new Error('seeded publication was not listed');
+
     for (const width of [360, 390]) {
       await page.setViewportSize({ width, height: 800 });
       for (const url of [
@@ -40,6 +46,8 @@ test.describe('responsive shell', () => {
         collectionHref,
         '/offers',
         offerHref,
+        '/publications',
+        publicationHref,
         '/lab',
         '/docs',
         '/guides',

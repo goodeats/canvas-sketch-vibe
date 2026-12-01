@@ -1,0 +1,243 @@
+import { expect, type Page, test } from '@playwright/test';
+
+async function newestRoll(page: Page) {
+  const listed = await page.request.get('/api/rolls');
+  expect(listed.status()).toBe(200);
+  const body = (await listed.json()) as {
+    rolls: { id: string; seed: string; recipe: string; engineVersion: string }[];
+  };
+  const roll = body.rolls[0];
+  if (!roll) throw new Error('seeded rolls were not listed');
+  return roll;
+}
+
+function uniqueChannel(prefix: string) {
+  return `${prefix} ${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+async function createPublication(
+  page: Page,
+  channel: string,
+  options: {
+    type?: string;
+    subject?: 'offer' | 'artwork';
+    status?: string;
+    url?: string;
+    publishedAt?: string;
+    renewsAt?: string;
+    price?: string;
+    fees?: string;
+    net?: string;
+    visits?: string;
+    favorites?: string;
+    orders?: string;
+    clicks?: string;
+    referralTag?: string;
+    notes?: string;
+    targetOffer?: string;
+  } = {}
+) {
+  await page.goto('/publications');
+  await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+  await page.getByLabel('Channel').fill(channel);
+  await page.getByLabel('Type').selectOption(options.type ?? 'sale');
+  await page.getByLabel('Published item').selectOption(options.subject ?? 'offer');
+  await page.getByLabel('Status').selectOption(options.status ?? 'draft');
+  await page.getByLabel('URL').fill(options.url ?? '');
+  if (options.publishedAt) await page.getByLabel('Published date').fill(options.publishedAt);
+  if (options.renewsAt) await page.getByLabel('Renewal or expiry date').fill(options.renewsAt);
+  await page.getByLabel('Price (USD)').fill(options.price ?? '');
+  await page.getByLabel('Fees (USD)').fill(options.fees ?? '');
+  await page.getByLabel('Net (USD)').fill(options.net ?? '');
+  await page.getByLabel('Visits / views').fill(options.visits ?? '0');
+  await page.getByLabel('Favorites').fill(options.favorites ?? '0');
+  await page.getByLabel('Orders').fill(options.orders ?? '0');
+  await page.getByLabel('Clicks').fill(options.clicks ?? '0');
+  await page.getByLabel('Referral or UTM tag').fill(options.referralTag ?? '');
+  await page.getByLabel('Notes').fill(options.notes ?? '');
+  if (options.targetOffer) {
+    await page.getByLabel('Promo target offer').selectOption({ label: options.targetOffer });
+  }
+  await page.getByRole('button', { name: 'Create publication' }).click();
+  await expect(page.getByRole('status')).toContainText('created');
+}
+
+async function openPublication(page: Page, channel: string) {
+  await page.getByRole('link', { name: channel, exact: true }).click();
+  await expect(page.getByRole('heading', { name: channel, level: 1 })).toBeVisible();
+  await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+}
+
+async function assertNoOverflow(page: Page) {
+  const overflow = await page.evaluate(() => ({
+    root: document.documentElement.scrollWidth,
+    body: document.body.scrollWidth,
+    width: window.innerWidth
+  }));
+  expect(overflow.root).toBeLessThanOrEqual(overflow.width);
+  expect(overflow.body).toBeLessThanOrEqual(overflow.width);
+}
+
+test('create a publication with manual fields, edit them, and reload the saved values', async ({
+  page
+}) => {
+  const channel = uniqueChannel('Gumroad listing');
+  await createPublication(page, channel, {
+    type: 'sale',
+    subject: 'offer',
+    status: 'live',
+    url: 'https://gumroad.com/l/example',
+    publishedAt: '2026-03-15',
+    renewsAt: '2027-03-15',
+    price: '12.99',
+    fees: '1.80',
+    net: '11.19',
+    visits: '100',
+    favorites: '4',
+    orders: '2',
+    clicks: '10',
+    referralTag: 'utm_source=x',
+    notes: 'Direct Gumroad listing.'
+  });
+
+  const card = page.getByRole('listitem').filter({ hasText: channel });
+  await expect(card).toContainText('Direct Gumroad listing.');
+  await expect(card).toContainText('$12.99');
+  await expect(card).toContainText('Visits 100');
+
+  await openPublication(page, channel);
+  await expect(page.getByLabel('Channel')).toHaveValue(channel);
+  await expect(page.getByLabel('Type')).toHaveValue('sale');
+  await expect(page.getByLabel('Status')).toHaveValue('live');
+  await expect(page.getByLabel('URL')).toHaveValue('https://gumroad.com/l/example');
+  await expect(page.getByLabel('Published date')).toHaveValue('2026-03-15');
+  await expect(page.getByLabel('Renewal or expiry date')).toHaveValue('2027-03-15');
+  await expect(page.getByLabel('Price (USD)')).toHaveValue('12.99');
+  await expect(page.getByLabel('Fees (USD)')).toHaveValue('1.80');
+  await expect(page.getByLabel('Net (USD)')).toHaveValue('11.19');
+  await expect(page.getByLabel('Visits / views')).toHaveValue('100');
+  await expect(page.getByLabel('Favorites')).toHaveValue('4');
+  await expect(page.getByLabel('Orders')).toHaveValue('2');
+  await expect(page.getByLabel('Clicks')).toHaveValue('10');
+  await expect(page.getByLabel('Referral or UTM tag')).toHaveValue('utm_source=x');
+  await expect(page.getByLabel('Notes')).toHaveValue('Direct Gumroad listing.');
+
+  const renamed = `${channel} edited`;
+  await page.getByLabel('Channel').fill(renamed);
+  await page.getByLabel('Status').selectOption('paused');
+  await page.getByLabel('Fees (USD)').fill('2.20');
+  await page.getByLabel('Net (USD)').fill('10.79');
+  await page.getByLabel('Visits / views').fill('250');
+  await page.getByLabel('Clicks').fill('33');
+  await page.getByLabel('Referral or UTM tag').fill('utm_source=newsletter');
+  await page.getByRole('button', { name: 'Save publication' }).click();
+  await expect(page.getByRole('status')).toContainText('saved');
+  await page.reload();
+
+  await expect(page.getByRole('heading', { name: renamed, level: 1 })).toBeVisible();
+  await expect(page.getByLabel('Channel')).toHaveValue(renamed);
+  await expect(page.getByLabel('Status')).toHaveValue('paused');
+  await expect(page.getByLabel('Fees (USD)')).toHaveValue('2.20');
+  await expect(page.getByLabel('Net (USD)')).toHaveValue('10.79');
+  await expect(page.getByLabel('Visits / views')).toHaveValue('250');
+  await expect(page.getByLabel('Clicks')).toHaveValue('33');
+  await expect(page.getByLabel('Referral or UTM tag')).toHaveValue('utm_source=newsletter');
+});
+
+test('offer and artwork detail pages list linked publications', async ({ page }) => {
+  const channel = uniqueChannel('Offer listing');
+  await createPublication(page, channel, {
+    subject: 'offer',
+    status: 'live',
+    notes: 'Shown on offer detail.'
+  });
+
+  await page.goto('/offers');
+  await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+  await page.getByRole('link', { name: 'nursery-digital-pack', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'nursery-digital-pack', level: 1 })).toBeVisible();
+  await expect(page.getByRole('link', { name: channel, exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'gumroad-nursery', exact: true })).toBeVisible();
+
+  const roll = await newestRoll(page);
+  const artworkChannel = uniqueChannel('Artwork listing');
+  await createPublication(page, artworkChannel, {
+    subject: 'artwork',
+    status: 'draft',
+    notes: 'Shown on artwork detail.'
+  });
+  await page.goto(`/artworks/${roll.id}`);
+  await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+  await expect(page.getByRole('link', { name: artworkChannel, exact: true })).toBeVisible();
+});
+
+test('deleting a publication keeps the offer and artwork and leaves a clear empty state', async ({
+  page
+}) => {
+  const channel = uniqueChannel('Delete me');
+  await createPublication(page, channel, {
+    subject: 'offer',
+    price: '',
+    fees: '',
+    net: ''
+  });
+
+  page.on('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: `Delete ${channel} publication` }).click();
+  await expect(page.getByRole('status')).toContainText('Publication deleted');
+  await expect(page.getByRole('listitem').filter({ hasText: channel })).toHaveCount(0);
+
+  await page.goto('/offers');
+  await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'nursery-digital-pack', exact: true })).toBeVisible();
+
+  const roll = await newestRoll(page);
+  await page.goto(`/artworks/${roll.id}`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+});
+
+test('publications can be created and edited on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const channel = uniqueChannel('Phone listing');
+  await createPublication(page, channel, {
+    subject: 'offer',
+    status: 'live',
+    price: '8',
+    visits: '12'
+  });
+
+  await openPublication(page, channel);
+  await page.getByLabel('Channel').fill(`${channel} phone`);
+  await page.getByLabel('Visits / views').fill('20');
+  await page.getByRole('button', { name: 'Save publication' }).click();
+  await expect(page.getByRole('status')).toContainText('saved');
+  await page.reload();
+
+  await expect(page.getByRole('heading', { name: `${channel} phone`, level: 1 })).toBeVisible();
+  await expect(page.getByLabel('Status')).toHaveValue('live');
+  await expect(page.getByLabel('Price (USD)')).toHaveValue('8');
+  await expect(page.getByLabel('Visits / views')).toHaveValue('20');
+});
+
+test('publications list and detail fit a phone screen at 360 and 390', async ({ page }) => {
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/publications');
+    await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+    await assertNoOverflow(page);
+
+    await page.getByRole('link', { name: 'gumroad-nursery', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'gumroad-nursery', level: 1 })).toBeVisible();
+    await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+    await assertNoOverflow(page);
+  }
+});
+
+test('a missing publication is a clear 404 with a way back', async ({ page }) => {
+  await page.goto('/publications/not-a-real-publication');
+  await expect(page.getByRole('heading', { name: 'That publication does not exist.' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Back to Publications' })).toHaveAttribute(
+    'href',
+    '/publications'
+  );
+});

@@ -15,6 +15,7 @@ import {
   offerArtworkCount,
   offerSizeSetText
 } from '@shared/studio/offers';
+import { PUBLICATION_STATUS_LABELS, publicationPath } from '@shared/studio/publications';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { Form, Link, useNavigation } from 'react-router';
 import { Badge } from '@/components/ui/badge';
@@ -286,6 +287,52 @@ export function OfferDetailView({
               </Button>
             </div>
           </Form>
+        )}
+      </section>
+
+      <section
+        aria-labelledby="offer-publications-heading"
+        className="flex min-w-0 flex-col gap-3 border-t pt-6"
+      >
+        <div className="flex flex-col gap-1">
+          <h2 id="offer-publications-heading" className="text-sm font-medium">
+            Publications
+          </h2>
+          <p className="text-muted-foreground text-sm leading-6">
+            Channel listings that publish this offer, and promos that send traffic to it.
+          </p>
+        </div>
+        {offer.publications.length === 0 ? (
+          <p className="text-muted-foreground text-sm leading-6">
+            Not on any channel yet. Create a listing or promo in{' '}
+            <Link
+              to="/publications"
+              className="underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              Publications
+            </Link>
+            .
+          </p>
+        ) : (
+          <ul className="grid min-w-0 list-none grid-cols-1 gap-2 md:grid-cols-2">
+            {offer.publications.map((publication) => (
+              <li
+                key={publication.id}
+                className="bg-card flex min-w-0 flex-col gap-1 rounded-lg border p-2.5"
+              >
+                <Link
+                  to={publicationPath(publication.id)}
+                  className="min-w-0 truncate text-sm font-medium underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  {publication.channel}
+                </Link>
+                <p className="text-muted-foreground text-xs">
+                  {publication.type} · {PUBLICATION_STATUS_LABELS[publication.status]}
+                  {publication.targetOfferId === offer.id ? ' · promo target' : ''}
+                </p>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
 

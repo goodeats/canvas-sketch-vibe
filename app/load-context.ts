@@ -10,6 +10,7 @@ import type { SketchListItem } from '@shared/sketch';
 import type { ArtworksApi } from '@shared/studio/artworks';
 import type { CollectionsApi } from '@shared/studio/collections';
 import type { OffersApi } from '@shared/studio/offers';
+import type { PublicationsApi } from '@shared/studio/publications';
 import type { AuthApi } from '../server/auth/create-auth-api.js';
 
 export type HostServices = {
@@ -33,6 +34,7 @@ export type HostServices = {
   shares: SharesApi;
   collections: CollectionsApi;
   offers: OffersApi;
+  publications: PublicationsApi;
   savedDesigns: SavedDesignsApi;
   /** Present when GitHub OAuth env is configured (always in production). */
   auth?: AuthApi;

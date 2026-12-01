@@ -8,6 +8,7 @@ import {
   LayoutTemplate,
   Link2,
   LogOut,
+  Megaphone,
   Package,
   Palette,
   PenTool,
@@ -42,7 +43,8 @@ export type RollsSection =
   | 'artworks'
   | 'shares'
   | 'collections'
-  | 'offers';
+  | 'offers'
+  | 'publications';
 
 const itemClass =
   'min-h-11 min-w-11 data-active:bg-sidebar-accent data-active:shadow-[inset_2px_0_0_0_var(--brand)]';
@@ -199,6 +201,19 @@ export function RollSidebarBody({
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'publications'}
+                  tooltip="Publications"
+                  className={itemClass}
+                >
+                  <Link to="/publications" aria-current={section === 'publications' ? 'page' : undefined}>
+                    <Megaphone />
+                    <span>Publications</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -279,6 +294,14 @@ export function RollSidebarBody({
                   <Link to="/offers">
                     <Package />
                     <span>Offers</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Publications" className={itemClass}>
+                  <Link to="/publications">
+                    <Megaphone />
+                    <span>Publications</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
