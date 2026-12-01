@@ -111,14 +111,16 @@ Generated images auto-save under `prompts/` on disk. Names and filenames use hyp
 
 Off locally unless GitHub env vars are set. Production requires them (`docs/plans/deployment.md`). `/healthz`, `/sentry-config`, `/hooks/sentry`, and `/mcp` are not gated. Staging-only `/debug-sentry` uses `SENTRY_PROBE_TOKEN`, not the GitHub session.
 
+Auth UI routes live under the React Router `_auth` layout (`src/routes/login.tsx`, `auth.github.tsx`, `auth.github.callback.tsx`, `logout.tsx`). Express keeps the session cookie, rate limit, require-auth catch-all, and GET `/auth/github` misdirect handling.
+
 | Method | Path | Body | Response |
 |--------|------|------|----------|
-| GET | `/login` | — | HTML login page (honeypot + **Sign in with GitHub**) |
-| GET | `/auth/github` | — | 303 `/login`. If GitHub sent `code`/`state` here, 303 `/auth/github/callback?…` |
-| POST | `/auth/github` | `next` | 200 HTML + `Refresh` to GitHub authorize (PKCE + `state`; attempt stored in SQLite, cookie holds the opaque id). 403 on honeypot or origin-guard failure |
-| GET | `/auth/github/callback` | `code`, `state` | 303 to `next`, or 403 if the GitHub user id is not allowlisted |
-| POST | `/logout` | — | 303 `/login`; deletes this session. GET is 405 |
-| POST | `/logout-everywhere` | — | 303 `/login`; deletes every session for the owner. GET is 405 |
+| GET | `/login` | — | React login page (honeypot + **Sign in with GitHub**) |
+| GET | `/auth/github` | — | Express: 303 `/login`. If GitHub sent `code`/`state` here, 303 `/auth/github/callback?…` |
+| POST | `/auth/github` | `next` | Route action: 200 React redirect page + `Refresh` to GitHub authorize (PKCE + `state`; attempt stored in SQLite, cookie holds the opaque id). 403 on honeypot or origin-guard failure |
+| GET | `/auth/github/callback` | `code`, `state` | Route loader: 303 to `next`, or 403 if the GitHub user id is not allowlisted |
+| POST | `/logout` | — | Route action: 303 `/login`; deletes this session. GET is 405 |
+| POST | `/logout-everywhere` | — | Route action: 303 `/login`; deletes every session for the owner. GET is 405 |
 
 Unauthenticated pages redirect to `/login?next=…`. Unauthenticated `/api/*` returns `401 {"error":"Sign in required","login":"/login"}`.
 

@@ -32,10 +32,13 @@ export default defineConfig({
       timeout: 120_000
     },
     {
+      // Production mode mounts the React Router build (auth routes under `_auth`).
       command: 'node --import tsx server/index.ts',
       url: 'http://localhost:3101/healthz',
       env: {
+        NODE_ENV: 'production',
         PORT: '3101',
+        APP_ORIGIN: 'http://localhost:3101',
         GITHUB_CLIENT_ID: 'test-client-id',
         GITHUB_CLIENT_SECRET: 'test-client-secret',
         ALLOWED_GITHUB_USER_ID: '3760184',
