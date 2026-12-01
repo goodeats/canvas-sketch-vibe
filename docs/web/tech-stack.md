@@ -224,6 +224,7 @@ These are real gaps in the code today, not a roadmap.
 
 - [Docs](/docs) — start here.
 - [Getting started](/docs/getting-started) — use the app first.
+- [Releases](/docs/releases) — production promotions and engine changelog.
 - [MCP server](/docs/mcp) — the agent surface.
 - [Engine pins](/docs/lab/engines) — why rolls keep their engine version.
 - [Glossary](/docs/glossary) — recipe, roll, revision, and pin.

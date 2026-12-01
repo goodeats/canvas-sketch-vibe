@@ -26,7 +26,7 @@ The repo is public. Required-check rulesets and native auto-merge are still park
 1. `git switch dev && git pull`, then branch: `git switch -c <prefix>/<topic>`.
 2. Commit in logical steps; `npm run verify` before pushing.
 3. Open the PR **into `dev`** with `Fixes PAT-xxx` in the body (Linear closes the issue on merge). Routine PRs opt into squash auto-merge: add the `automerge` label, or `gh pr merge --auto --squash` once *Allow auto-merge* is on. The label path merges when `verify + build`, `branch flow`, `pr-guard`, and `GitGuardian Security Checks` are success. Skipped or neutral on those four does not count. Into `dev`, **squash**.
-4. Release: open a PR `dev` → `main` titled `Release: <what changed>`, wait for green, and choose **Create a merge commit**. Releases are never auto-merged.
+4. Release: open a PR `dev` → `main` titled `Release: <what changed>`, wait for green, and choose **Create a merge commit**. Releases are never auto-merged. Before or with that PR, add a plain-English entry under **Production releases** in [`docs/web/releases.md`](web/releases.md) (date, release PR or merge SHA, notes). New engine versions get a row under **Engine and library** when they freeze.
 5. If something breaks in production, fix it on a branch from `dev`, PR into `dev`, then release. There is no direct-to-`main` path.
 
 **Work that depends on an unmerged PR:** don't stack. Either put both changes in one PR as separate commits, or wait until the first merges into `dev` and branch from the new `dev`. Independent PRs should touch different lines so they merge in any order.
