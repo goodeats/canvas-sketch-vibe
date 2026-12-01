@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -6,6 +5,7 @@ import type { RequestHandler } from 'express';
 import type { ServerBuild } from 'react-router';
 import type { App } from '../app.js';
 import { createHostServices, withAllowedActionOrigins } from '../load-context.js';
+import { ensureReactRouterBuild } from './ensure-react-router-build.js';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const serverBuildPath = path.join(projectRoot, 'build', 'server', 'index.js');
@@ -13,8 +13,9 @@ const serverBuildPath = path.join(projectRoot, 'build', 'server', 'index.js');
 let buildPromise: Promise<ServerBuild> | undefined;
 
 async function loadServerBuild(): Promise<ServerBuild> {
+  await ensureReactRouterBuild();
   if (!existsSync(serverBuildPath)) {
-    execFileSync('npm', ['run', 'build'], { cwd: projectRoot, stdio: 'inherit' });
+    throw new Error(`React Router server build missing at ${serverBuildPath}`);
   }
   // Bust Node's ESM cache so a rebuild in this process is visible to later imports.
   const url = `${pathToFileURL(serverBuildPath).href}?t=${Date.now()}`;

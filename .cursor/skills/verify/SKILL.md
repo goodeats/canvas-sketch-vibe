@@ -102,6 +102,7 @@ Record new checks in the table below.
 | `/new` default sketch golden stays in sync | `default-new-sketch.test.ts` |
 | Old recipes keep loading | Fixture test (planned, `versioning` skill) |
 | Incident-fix / `self-heal` PRs never auto-merge | `docs/agent-access.md` + `docs/plans/self-healing.md` (owner merges; Cursor Automations may open the PR) |
+| Unit tests that need the RR server build never inherit `VITEST` into `npm run build` (that drops the React Router Vite plugin) | `server/test/ensure-react-router-build.ts` (+ unit `globalSetup`); auth/host/origin tests fail if the build is missing or raced |
 
 ## Reporting
 
