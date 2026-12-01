@@ -3,6 +3,7 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, it } from 'vitest';
 import { type App, createApp } from './app.js';
+import { reactRouterAfterRoutes } from './test/react-router-handler.js';
 
 const envKeys = [
   'NODE_ENV',
@@ -125,7 +126,15 @@ describe('host contracts (PAT-106)', () => {
   });
 
   it('unauthenticated HTML pages redirect to /login and GET /login is the GitHub page', async () => {
-    const base = await serve(githubEnv);
+    setEnv(githubEnv);
+    let created!: App;
+    const afterRoutes = await reactRouterAfterRoutes(() => created);
+    created = createApp({ afterRoutes });
+    app = created;
+    server = await new Promise<Server>((resolve) => {
+      const listening = created.listen(0, () => resolve(listening));
+    });
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
     const home = await fetch(`${base}/`, {
       redirect: 'manual',
@@ -141,9 +150,10 @@ describe('host contracts (PAT-106)', () => {
     const login = await fetch(`${base}/login?next=/`);
     assert.equal(login.status, 200);
     assert.equal(login.headers.get('content-type')?.includes('text/html'), true);
+    assert.ok(login.headers.get('content-security-policy'));
     const html = await login.text();
     assert.match(html, /Sign in with GitHub/);
-    assert.doesNotMatch(html, /<div id="app">/);
+    assert.match(html, /Owner sign-in only/);
     assert.doesNotMatch(html, /Canvas Sketch Vibe listening/);
   });
 

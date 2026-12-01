@@ -6,8 +6,13 @@ export default [
   // Signed-out, unlisted share links. The auth gate lets GET/HEAD through for this prefix only.
   route('s/:slug/image.png', `${pages}/s.$slug.image.png.ts`),
   route('s/:slug', `${pages}/s.$slug.tsx`),
-  // PAT-109 fills this with /login, /auth/github, /logout. Express owns those paths until then.
-  layout(`${pages}/_auth.tsx`, { id: 'auth' }, []),
+  layout(`${pages}/_auth.tsx`, { id: 'auth' }, [
+    route('login', `${pages}/login.tsx`),
+    route('auth/github', `${pages}/auth.github.tsx`),
+    route('auth/github/callback', `${pages}/auth.github.callback.tsx`),
+    route('logout', `${pages}/logout.tsx`),
+    route('logout-everywhere', `${pages}/logout-everywhere.tsx`)
+  ]),
   layout(`${pages}/_app.tsx`, { id: 'app' }, [
     index(`${pages}/_index.tsx`),
     route('lab', `${pages}/lab.tsx`),

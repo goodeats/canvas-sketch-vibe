@@ -52,8 +52,9 @@ A signed-in page load and a Lab save share the first four steps.
 
 `/api/rolls` and `/api/recipes` are React Router resource routes. Express
 forwards those prefixes and returns a JSON 404 for every other `/api/*` path.
-`/login`, `/auth/github`, and `/logout` are still Express-owned until the React
-Router `_auth` layout takes them over.
+`/login`, POST `/auth/github`, `/auth/github/callback`, and `/logout` are React
+Router routes under `_auth`. Express still owns the session cookie, require-auth
+gate, and GET `/auth/github` misdirect redirects.
 
 ## The full-stack map
 
@@ -66,7 +67,7 @@ handler.
 
 - Routes: `app/routes.ts`
 - Signed-in layout: `src/routes/_app.tsx`
-- Auth layout: `src/routes/_auth.tsx` (empty for now)
+- Auth layout: `src/routes/_auth.tsx` (`/login`, `/auth/github`, `/logout`)
 - Root route and error boundary: `src/routes/root.tsx`
 - Shared chrome: `src/components/layout/app-panels.tsx`
 
@@ -205,8 +206,9 @@ These are real gaps in the code today, not a roadmap.
   than before traffic reaches the new machine.
 - **No coverage gate.** `@vitest/coverage-v8` is a devDependency, but
   `npm run verify` does not fail on low coverage.
-- **Auth is split.** Login, the GitHub callback, and logout are Express-owned,
-  and the React Router `_auth` layout is empty. That move is part of PAT-109.
+- **Auth UX is React Router; the session gate is Express.** Login, OAuth start,
+  callback, and logout are `_auth` route modules; Express keeps the cookie
+  session and require-auth catch-all (PAT-109).
 - **Lab field controls are a stub.** Engine 2.5.0 supports seeded fields, but Lab
   has no panel for them yet. See [Fields (stub)](/docs/lab/fields).
 - **Studio is partial.** `/dashboard` has Artworks, Collections, and Offers.

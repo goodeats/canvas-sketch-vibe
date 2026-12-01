@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openStore, type RecipeStore } from '@canvas-sketch-vibe/triangle-core/store';
 import express, { type RequestHandler } from 'express';
-import { readAuthConfig } from './auth/config.js';
+import { type AuthConfig, readAuthConfig } from './auth/config.js';
 import { readOriginConfig } from './auth/origins.js';
 import { mountMcp } from './mcp-route.js';
 import { authGate } from './middleware/auth-gate.js';
@@ -17,6 +17,8 @@ export type App = express.Express & {
   closeMcp: () => Promise<void>;
   closeStore: () => void;
   store: RecipeStore;
+  authConfig: AuthConfig | undefined;
+  fetchImpl: typeof fetch;
 };
 
 /** Resource routes in app/routes.ts. Keep this list in step with that file. */
@@ -78,6 +80,7 @@ export function createApp(options: CreateAppOptions = {}): App {
     app.use(middleware);
   }
 
+  const fetchImpl = options.fetch ?? fetch;
   const auth = readAuthConfig(process.env, isProduction);
   const store = openStore();
   if (auth) {
@@ -85,7 +88,6 @@ export function createApp(options: CreateAppOptions = {}): App {
       authGate({
         store,
         config: auth,
-        fetchImpl: options.fetch ?? fetch,
         secureCookies: isProduction
       })
     );
@@ -117,6 +119,8 @@ export function createApp(options: CreateAppOptions = {}): App {
 
   return Object.assign(app, {
     store,
+    authConfig: auth,
+    fetchImpl,
     closeMcp: () => mcp.close(),
     closeStore: () => {
       store.close();

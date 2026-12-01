@@ -243,11 +243,11 @@ One owner (`goodeats`). PAT-99 replaces the PIN page with GitHub OAuth, modeled 
 - **Sources (2026-11-07):** reactrouter.com framework conventions (`routes.ts`, custom Express server template); PAT-106.
 
 ### T-26 UI pages as route modules with loaders/actions (86%)
-- **Decision:** Each UI page is a route module under the pathless `_app` layout. Loaders and actions call the existing Express services through `getLoadContext` (not a Vite-bundled `server/app.ts`, and not `fetch('/api')` for first paint or saves). Missing sketch/prompt/template ids and unknown paths throw HTTP 404. `/` redirects to the first sketch when one exists. `_auth` is registered as an empty pathless layout so PAT-109 can drop login/OAuth/logout into it without a URL change. Image generation POST, asset uploads, GitHub OAuth, `/healthz`, and `POST /mcp` stay on Express. `/lab` is still PAT-71 — this ticket does not add it or redirect `/` there.
+- **Decision:** Each UI page is a route module under the pathless `_app` layout. Loaders and actions call the existing Express services through `getLoadContext` (not a Vite-bundled `server/app.ts`, and not `fetch('/api')` for first paint or saves). Missing sketch/prompt/template ids and unknown paths throw HTTP 404. `/` redirects to `/rolls`. `_auth` holds `/login`, POST `/auth/github`, `/auth/github/callback`, and `/logout` (PAT-109); Express keeps the cookie-session gate, rate limit, and GET `/auth/github` misdirect redirects. Image generation POST, asset uploads, `/healthz`, and `POST /mcp` stay on Express.
 - **Why:** Epic Stack's loader/action model is the point of framework mode. Passing services via `getLoadContext` keeps better-sqlite3 and the auth gate out of the React Router server bundle (T-25). Browser mutations are origin-checked (PAT-110). `/api` resource routes stay PAT-108.
-- **Alternatives:** Loaders that `fetch` `/api` (extra hop, still ClientOnly-shaped); importing `sketchService` directly from route modules (bundles `server/` into Vite SSR); building `/lab` here (PAT-71).
-- **Revisit when:** PAT-108, PAT-109, or the contact sheet lands.
-- **Sources (2026-11-07):** PAT-107; Epic Stack pathless `_app`/`_auth` layouts.
+- **Alternatives:** Loaders that `fetch` `/api` (extra hop, still ClientOnly-shaped); importing `sketchService` directly from route modules (bundles `server/` into Vite SSR).
+- **Revisit when:** further auth UX, or the contact sheet lands.
+- **Sources (2026-11-07):** PAT-107; Epic Stack pathless `_app`/`_auth` layouts; PAT-109.
 
 
 ### T-24 Dependabot automerge into dev (85%)
@@ -449,3 +449,4 @@ One cap sits outside the tool, at the hosted transport (PAT-156, PAT-151). [`pac
 | 2026-11-28 | agent | T-42 (PAT-87): export-only physical print presets with DPI, 0.125 in bleed, and crop marks. `renderPrintSvg` wraps the frozen engine SVG (contain inside trim, background through the margin); the SVG root uses real units. Print cap is the 20,000 px recipe canvas max; generic `width` stays 4096. No schema, engine, scene, DB, or stored-PNG change. |
 | 2026-11-28 | agent | T-43 (PAT-192): shared `PanZoomCanvas` for Lab/Focus/Board over `react-zoom-pan-pinch`; `fitOnInit`, `minScale < 1`, view-only transform so export/save keep `recipe.canvas`. |
 | 2026-11-28 | agent | T-44 (PAT-94): unlisted `/s/<slug>` share links for rolls (migration `0008_roll-shares`); 128-bit slug is the capability, GET/HEAD-only bypass of the GitHub gate, stored PNG plus OG meta, recipe/seed only on opt-in, revoke deletes the slug. No public index. |
+| 2026-12-01 | agent | T-26 HOLD (PAT-109): `/login`, POST `/auth/github`, `/auth/github/callback`, `/logout` moved into `_auth` route modules; AuthStore/session reused; Express keeps cookie gate + GET `/auth/github` misdirect; `allowedActionOrigins` from APP_ORIGIN at runtime. |

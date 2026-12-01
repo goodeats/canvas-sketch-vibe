@@ -8,6 +8,7 @@ import { afterEach, describe, it } from 'vitest';
 import { type App, createApp } from './app.js';
 import { GITHUB_TOKEN_URL, GITHUB_USER_URL } from './auth/github.js';
 import { PRODUCTION_ORIGIN, STAGING_ORIGIN } from './auth/origins.js';
+import { reactRouterAfterRoutes } from './test/react-router-handler.js';
 
 const envKeys = [
   'NODE_ENV',
@@ -76,7 +77,14 @@ async function serve(
     ...githubEnv,
     ...env
   });
-  const created = createApp({ fetch: githubFetch(), ...options });
+  let created!: App;
+  const rrRoutes = await reactRouterAfterRoutes(() => created);
+  created = createApp({
+    fetch: githubFetch(),
+    ...options,
+    // Custom stubs first (e.g. fake /new action); React Router handles auth routes.
+    afterRoutes: [...(options.afterRoutes ?? []), ...rrRoutes]
+  });
   app = created;
   server = await new Promise<Server>((resolve) => {
     const listening = created.listen(0, () => resolve(listening));

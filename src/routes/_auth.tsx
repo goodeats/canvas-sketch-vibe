@@ -1,13 +1,21 @@
-import { Outlet } from 'react-router';
+import { authPageHeaders } from '@shared/auth/headers';
+import { type HeadersArgs, Outlet } from 'react-router';
 import { GeneralErrorBoundary } from '@/components/error-boundary';
 
 /**
- * Pathless login shell. Express still owns `/login`, `/auth/github`, and `/logout`
- * (PAT-109 moves those into children of this layout).
+ * Pathless login shell for `/login`, `/auth/github`, and `/logout` (PAT-109).
  */
+export function headers({ actionHeaders, loaderHeaders }: HeadersArgs) {
+  return {
+    ...authPageHeaders,
+    ...Object.fromEntries(loaderHeaders),
+    ...Object.fromEntries(actionHeaders)
+  };
+}
+
 export function AuthLayout() {
   return (
-    <div className="flex min-h-svh flex-col items-center justify-center p-6">
+    <div className="bg-background text-foreground flex min-h-svh flex-col items-center justify-center p-6">
       <Outlet />
     </div>
   );
