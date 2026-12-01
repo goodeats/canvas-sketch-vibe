@@ -1,3 +1,4 @@
+import { usePostHog } from '@posthog/react';
 import { type ShareListItem, sharePath } from '@shared/rolls/shares';
 import { ExternalLink, Link2, Link2Off } from 'lucide-react';
 import { useState } from 'react';
@@ -21,6 +22,7 @@ export function RollShareControls({
   rollId: string;
   initialShare?: ShareListItem | null;
 }) {
+  const posthog = usePostHog();
   const [share, setShare] = useState<ShareListItem | null>(initialShare);
   const [includeRecipe, setIncludeRecipe] = useState(initialShare?.includeRecipe ?? false);
   const [pending, setPending] = useState(false);
@@ -43,6 +45,7 @@ export function RollShareControls({
       if (!payload.share) throw new Error('Publish did not return a share link.');
       setShare(payload.share);
       setIncludeRecipe(payload.share.includeRecipe);
+      posthog.capture('roll_share_published', { include_recipe: payload.share.includeRecipe });
       setStatus(
         payload.share.includeRecipe
           ? 'Share link ready. The page now shows the seed and recipe JSON.'
@@ -66,6 +69,7 @@ export function RollShareControls({
     if (!share) return;
     try {
       await navigator.clipboard.writeText(absoluteShareUrl(share.slug));
+      posthog.capture('roll_share_link_copied', { include_recipe: share.includeRecipe });
       setError(false);
       setStatus('Copied the share link.');
     } catch {
@@ -86,6 +90,7 @@ export function RollShareControls({
       if (!response.ok) throw new Error(await readError(response));
       setShare(null);
       setIncludeRecipe(false);
+      posthog.capture('roll_share_revoked');
       setStatus('Unpublished. The old link now returns 404.');
     } catch (revokeError) {
       setError(true);

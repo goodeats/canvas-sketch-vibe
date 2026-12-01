@@ -27,20 +27,27 @@ import { RegisterPwa } from '@/pwa/register-pwa';
 import '@/styles.css';
 import './load-context';
 
-type RootData = {
+export type RootData = {
   theme: ThemeChoice;
   sidebarOpen: boolean;
   panelRightOpen: boolean | null;
   pwa: boolean;
+  currentUser: {
+    id: string;
+    username: string;
+    name: string | null;
+    email: string | null;
+  } | null;
 };
 
-export function loader({ request }: LoaderFunctionArgs) {
+export function loader({ request, context }: LoaderFunctionArgs) {
   const cookie = request.headers.get('cookie');
   return {
     theme: readThemeChoice(cookie),
     sidebarOpen: readSidebarOpen(cookie),
     panelRightOpen: readPanelRightOpen(cookie),
-    pwa: isInstallableHost(new URL(request.url).hostname)
+    pwa: isInstallableHost(new URL(request.url).hostname),
+    currentUser: context.currentUser ?? null
   } satisfies RootData;
 }
 

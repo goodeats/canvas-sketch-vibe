@@ -65,6 +65,59 @@ export default function seedRolls() {
   });
   store.artwork.addRollToCollection(nursery.id, alpha.id);
   store.artwork.addRollToCollection(nursery.id, beta.id);
+  const nurseryOffer = store.artwork.createOffer(
+    {
+      name: 'nursery-digital-pack',
+      description: 'Print-at-home nursery set.',
+      format: 'digital',
+      license: 'personal',
+      sizeSet: ['5x7', '8x10'],
+      complianceStatus: null,
+      basePriceCents: 1299,
+      currency: 'usd'
+    },
+    [alpha.id, beta.id]
+  );
+  store.artwork.createPublication({
+    type: 'sale',
+    channel: 'gumroad-nursery',
+    url: 'https://gumroad.com/l/nursery',
+    status: 'live',
+    publishedAt: '2026-03-01',
+    priceCents: 1299,
+    feesCents: 180,
+    netCents: 1119,
+    visits: 40,
+    favorites: 3,
+    orders: 1,
+    clicks: 8,
+    referralTag: 'utm_campaign=nursery',
+    renewsAt: '2027-03-01',
+    notes: 'Seeded Gumroad listing.',
+    rollId: null,
+    offerId: nurseryOffer.id,
+    targetOfferId: null
+  });
+  store.artwork.createPublication({
+    type: 'promo',
+    channel: 'x-nursery-promo',
+    url: 'https://x.com/example/status/1',
+    status: 'live',
+    publishedAt: '2026-11-20',
+    priceCents: null,
+    feesCents: null,
+    netCents: null,
+    visits: 0,
+    favorites: 0,
+    orders: 0,
+    clicks: 12,
+    referralTag: 'utm_source=x',
+    renewsAt: null,
+    notes: 'Seeded promo with a referral tag and zero visits.',
+    rollId: alpha.id,
+    offerId: null,
+    targetOfferId: nurseryOffer.id
+  });
   let parentId: string | undefined;
   const threadRolls: { id: string; seed: string }[] = [];
   for (const seedName of ['thread-0', 'thread-1', 'thread-2', 'thread-3', 'thread-4', 'thread-5']) {
@@ -91,6 +144,10 @@ export default function seedRolls() {
   });
   store.setStarred(beta.id, true);
   store.setStarred(delta.id, true);
+  store.savedDesigns.savePalette({
+    name: 'seeded-dusk',
+    colors: ['#264653', '#2a9d8f', '#e9c46a', '#f4a261', '#e76f51']
+  });
   store.close();
 
   const sqlite = new Database(rollsDbPath);

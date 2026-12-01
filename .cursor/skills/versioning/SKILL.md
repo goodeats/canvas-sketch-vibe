@@ -98,8 +98,9 @@ When shipping a new engine version:
 
 1. Leave existing `src/engines/v*.ts`, `rng-v*.ts`, `svg-v*.ts`, `color-v*.ts`, and `image-v*.ts` files frozen. Add `v{x}-{y}-{z}.ts` that stamps its own SemVer (do not import `ENGINE_VERSION`), plus `rng-v{x}-{y}-{z}.ts` and `svg-v{x}-{y}-{z}.ts` even when they currently match the previous engine (copy, do not re-export live `random.ts` / `render-svg.ts`). `pr-guard` fails a PR into `dev` that modifies, deletes, or renames an older one of those files. The exceptions are an **additive** throw whose message contains `does not support` (plus the `if` / `case` / braces around it) and the one-way PAT-118 PNG import retarget (removed `../image/png-data-uri.js`, added `./png-v1-4-0.js`; the reverse fails). Put that `if` *before* the existing statement so the old line stays and TypeScript narrows the union. Rewriting an existing line, as 1.6.0 did for `line.width`, does not pass. Existing goldens and fixtures stay byte-for-byte; add new files.
 2. Register the literal key in `releasedEngines` and `releasedSvgs` in `src/engines.ts`. Append the same SemVer to the browser-safe list in `src/engine-info.ts` (client gates import that subpath; `test/engine-info.test.ts` fails on drift). Set `ENGINE_VERSION`. Do not retarget an old key.
-3. Historical goldens must still pass through the dispatcher: `fixtures/engine-compat/<old>/` (scene JSON + SVG), `fixtures/engines/<old>/historical-matrix.json` (all fill/stroke bases, rotations, multiple seeds/sizes, non-square), and `fixtures/engines/<old>/rng-vectors.json`. Record provenance (`sourceCommit`, runtime) on those fixtures. CLI and MCP resize of a historically pinned roll must match a PNG rendered from that frozen scene. Distinguish exact scene/SVG identity from PNG rasterizer fidelity.
-4. `schemaVersion` stays on its own track. Migrating a recipe still creates a new revision; it does not rewrite historical pins.
+3. Add a newest-first row under **Engine and library** in [`docs/web/releases.md`](../../../docs/web/releases.md) (`### x.y.z — …`). `releases-doc.test.ts` requires every `RELEASED_ENGINE_VERSIONS` entry to appear there.
+4. Historical goldens must still pass through the dispatcher: `fixtures/engine-compat/<old>/` (scene JSON + SVG), `fixtures/engines/<old>/historical-matrix.json` (all fill/stroke bases, rotations, multiple seeds/sizes, non-square), and `fixtures/engines/<old>/rng-vectors.json`. Record provenance (`sourceCommit`, runtime) on those fixtures. CLI and MCP resize of a historically pinned roll must match a PNG rendered from that frozen scene. Distinguish exact scene/SVG identity from PNG rasterizer fidelity.
+5. `schemaVersion` stays on its own track. Migrating a recipe still creates a new revision; it does not rewrite historical pins.
 
 A major bump (same recipe + seed, different scene) still re-renders guide images. It does not edit an existing file under `test/__goldens__/` or `fixtures/` (`pr-guard`); add a new fixture and golden for the new behavior and leave the old pair byte-identical. Old engines keep their historical goldens.
 
@@ -134,7 +135,8 @@ How:
 - Additive optional params are free.
 - Breaking a shape: change it, update **every caller in the repo** (skills, scripts, fixtures, UI) in the same PR, and record it in the decision log. There are no external consumers, so no long deprecation.
 - The tool description is part of the contract. Update it with the shape.
-- MCP recipe inputs advertise the current schema's JSON Schema but pass the raw JSON to `parseRecipe` (see `recipeInput` in `create-server.ts`). When a new `schemaVersion` lands, advertise the new schema; older recipes still parse because migration happens in `parseRecipe`.
+- MCP recipe inputs advertise the current schema's JSON Schema but pass the raw JSON to `parseRecipe` (see `generationRecipeInput` in `packages/triangle-mcp/src/create-server.ts`: `z.unknown().meta({…z.toJSONSchema(recipeV1)})`). When a new `schemaVersion` lands, advertise the new schema; older recipes still parse because migration happens in `parseRecipe`.
+- **On every `schemaVersion` or engine bump that changes recipe shape or field docs:** check that the advertised JSON Schema stays in sync with what `parseRecipe` accepts. Concretely: (1) `z.toJSONSchema(recipeV1)` (or the new frozen schema) still feeds `generationRecipeInput`'s `.meta(...)`; (2) `tools/list` for `roll` / `sequence` / `save_recipe` still exposes the current fields (covered by `test:mcp` schema/advert assertions); (3) update the long `recipeDescription` string next to that advert when new bases or fields need model-facing prose. Do not validate the advert by tightening runtime Zod on the MCP boundary — `parseRecipe` remains the only recipe validator.
 - The **MCP protocol revision** (currently `2026-07-28`, via `@modelcontextprotocol/server` v2) is not our tool contract. Upgrade the SDK in its own commit; `test:mcp` pins the revision and also checks legacy-handshake clients.
 
 ## Renderer goldens
@@ -164,5 +166,6 @@ The current editor's `SketchDocument` has no version field and is out of scope f
 - [ ] Routing table checked; every applicable version bumped, or a written reason why not
 - [ ] Old fixtures untouched and passing; new fixtures added
 - [ ] New goldens added for new behavior; existing golden and fixture files not edited (`pr-guard`)
+- [ ] Advertised MCP recipe JSON Schema (`generationRecipeInput` / `z.unknown().meta(...)`) still matches `parseRecipe` after a schema or engine bump (see Tool contracts above)
 - [ ] `npm run verify` passes (see the `verify` skill)
 - [ ] Decision log updated if a schema, engine-major, scene, or contract change happened

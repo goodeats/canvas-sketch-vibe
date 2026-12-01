@@ -76,6 +76,21 @@ Resource routes (React Router loaders, session + the existing origin check, no H
 
 A missing pinned engine returns JSON 409 and leaves the width-less PNG download working. `/api` paths that are not a resource route stay JSON 404.
 
+## Saved designs API
+
+Named palettes (`kind: "palette"` only in v1). Types in `@shared/saved-designs`. Lab Save/Apply uses these JSON routes; `/saved-designs` pages call the same service via loaders/actions. Do not call this library Presets.
+
+| Method | Path | Body | Response |
+|--------|------|------|----------|
+| GET | `/api/saved-designs` | optional `?kind=palette` | `{ designs: PaletteSummary[] }` |
+| POST | `/api/saved-designs` | `{ kind?: "palette", name, colors }` | 201 create / 200 overwrite `{ design, created, propagated }` |
+| GET | `/api/saved-designs/:id` | — | `{ design }` or JSON 404 |
+| PATCH | `/api/saved-designs/:id` | `{ name? and/or colors? }` | `{ design, propagated }` |
+| DELETE | `/api/saved-designs/:id` | — | 204 |
+| POST | `/api/saved-designs/:id/apply` | `{ recipe, layerIndex?=0, mode?="copy"\|"link" }` | `{ apply }` |
+
+Library pages: `/saved-designs` (list/rename/delete) and `/saved-designs/:id` (swatches + rename/delete). Missing ids use the same clear 404 pattern as collections.
+
 ## Public share pages
 
 `/s/<slug>` and `/s/<slug>/image.png` are GET/HEAD-only and skip the GitHub gate. They are the only signed-out surfaces besides PWA assets and `/healthz`; `/lab`, `/api`, and `/mcp` stay gated. The page shows the stored PNG and OG tags. Seed and recipe JSON appear only when `includeRecipe` was set at publish. Revoking deletes the row, so both routes 404. Types and parsers: `@shared/rolls/shares`.
@@ -92,7 +107,7 @@ Base paths under `/api/generation`. Types in `@shared/generation`.
 
 - `image.data` is base64; client converts to blob URL for preview/download.
 - Server proxies Hugging Face via `HF_TOKEN` (see `.env.example`).
-- **HF_TOKEN permissions:** `inference.serverless.write` (generate) + `billing.read` (credits). Pre-filled token URL in `.env.example`.
+- **HF_TOKEN permissions:** `inference.serverless.write` (generate) + `billing.read` (credits). Token-minting steps are kept privately, not in this repo.
 - Provider errors map to 400/502/503/504 with `{ message }`.
 
 Client: `src/features/generation/api/generation-client.ts`, hooks in `use-generation.ts`. Workspace: `/prompts` (`/generate` redirects).
@@ -111,14 +126,16 @@ Generated images auto-save under `prompts/` on disk. Names and filenames use hyp
 
 Off locally unless GitHub env vars are set. Production requires them (`docs/plans/deployment.md`). `/healthz`, `/sentry-config`, `/hooks/sentry`, and `/mcp` are not gated. Staging-only `/debug-sentry` uses `SENTRY_PROBE_TOKEN`, not the GitHub session.
 
+Auth UI routes live under the React Router `_auth` layout (`src/routes/login.tsx`, `auth.github.tsx`, `auth.github.callback.tsx`, `logout.tsx`). Express keeps the session cookie, rate limit, require-auth catch-all, and GET `/auth/github` misdirect handling.
+
 | Method | Path | Body | Response |
 |--------|------|------|----------|
-| GET | `/login` | — | HTML login page (honeypot + **Sign in with GitHub**) |
-| GET | `/auth/github` | — | 303 `/login`. If GitHub sent `code`/`state` here, 303 `/auth/github/callback?…` |
-| POST | `/auth/github` | `next` | 200 HTML + `Refresh` to GitHub authorize (PKCE + `state`; attempt stored in SQLite, cookie holds the opaque id). 403 on honeypot or origin-guard failure |
-| GET | `/auth/github/callback` | `code`, `state` | 303 to `next`, or 403 if the GitHub user id is not allowlisted |
-| POST | `/logout` | — | 303 `/login`; deletes this session. GET is 405 |
-| POST | `/logout-everywhere` | — | 303 `/login`; deletes every session for the owner. GET is 405 |
+| GET | `/login` | — | React login page (honeypot + **Sign in with GitHub**) |
+| GET | `/auth/github` | — | Express: 303 `/login`. If GitHub sent `code`/`state` here, 303 `/auth/github/callback?…` |
+| POST | `/auth/github` | `next` | Route action: 200 React redirect page + `Refresh` to GitHub authorize (PKCE + `state`; attempt stored in SQLite, cookie holds the opaque id). 403 on honeypot or origin-guard failure |
+| GET | `/auth/github/callback` | `code`, `state` | Route loader: 303 to `next`, or 403 if the GitHub user id is not allowlisted |
+| POST | `/logout` | — | Route action: 303 `/login`; deletes this session. GET is 405 |
+| POST | `/logout-everywhere` | — | Route action: 303 `/login`; deletes every session for the owner. GET is 405 |
 
 Unauthenticated pages redirect to `/login?next=…`. Unauthenticated `/api/*` returns `401 {"error":"Sign in required","login":"/login"}`.
 

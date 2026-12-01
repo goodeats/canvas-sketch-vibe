@@ -289,3 +289,45 @@ export const oauthAttempts = sqliteTable(
   },
   (table) => [index('oauth_attempts_expiration').on(table.expirationDate)]
 );
+
+/**
+ * Named saved designs (PAT-212). v1 stores palettes only (`kind: "palette"`); later kinds
+ * (`design-group`, `layer`, `layer-group`) share this table. The recipe schema stays unchanged:
+ * live links live in `saved_design_links`, and each linked layer still snapshots hex colors into
+ * `designs.palette` so rolls never rewrite.
+ */
+export const savedDesigns = sqliteTable(
+  'saved_designs',
+  {
+    id: text('id').primaryKey(),
+    /** Discriminator for the typed library. v1 only writes `palette`. */
+    kind: text('kind', { enum: ['palette'] }).notNull(),
+    name: text('name').notNull(),
+    /** Kind-specific JSON. For `palette`: `{ "colors": ["#rrggbb", ...] }`. */
+    body: text('body', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull()
+  },
+  (table) => [uniqueIndex('saved_designs_kind_name').on(table.kind, table.name)]
+);
+
+/**
+ * Live link from a stored recipe layer to a saved design (PAT-212). Outside the recipe schema so
+ * no engine bump is needed. One link per layer; deleting the design or recipe cascades.
+ */
+export const savedDesignLinks = sqliteTable(
+  'saved_design_links',
+  {
+    savedDesignId: text('saved_design_id')
+      .notNull()
+      .references(() => savedDesigns.id, { onDelete: 'cascade' }),
+    recipeId: text('recipe_id')
+      .notNull()
+      .references(() => recipes.id, { onDelete: 'cascade' }),
+    layerIndex: integer('layer_index').notNull()
+  },
+  (table) => [
+    primaryKey({ columns: [table.recipeId, table.layerIndex] }),
+    index('saved_design_links_design').on(table.savedDesignId)
+  ]
+);

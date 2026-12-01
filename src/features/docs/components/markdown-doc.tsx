@@ -2,14 +2,23 @@ import type { Components } from 'react-markdown';
 import Markdown from 'react-markdown';
 import { Link } from 'react-router';
 import remarkGfm from 'remark-gfm';
+import { remarkHeadingIds } from '../remark-heading-ids';
 
 const linkClass = 'font-medium underline underline-offset-4 hover:text-muted-foreground';
 
 /** Tailwind styles for the small set of Markdown the in-app docs use. */
 const components: Components = {
   h1: ({ children }) => <h1 className="text-2xl font-semibold tracking-tight">{children}</h1>,
-  h2: ({ children }) => <h2 className="mt-8 text-lg font-semibold tracking-tight">{children}</h2>,
-  h3: ({ children }) => <h3 className="mt-6 text-base font-semibold">{children}</h3>,
+  h2: ({ children, id }) => (
+    <h2 id={id} className="mt-8 scroll-mt-24 text-lg font-semibold tracking-tight">
+      {children}
+    </h2>
+  ),
+  h3: ({ children, id }) => (
+    <h3 id={id} className="mt-6 scroll-mt-24 text-base font-semibold">
+      {children}
+    </h3>
+  ),
   p: ({ children }) => <p className="text-sm leading-6">{children}</p>,
   ul: ({ children }) => <ul className="list-disc space-y-1 pl-5 text-sm leading-6">{children}</ul>,
   ol: ({ children }) => <ol className="list-decimal space-y-1 pl-5 text-sm leading-6">{children}</ol>,
@@ -68,7 +77,7 @@ export function MarkdownDoc({ source, images }: { source: string; images?: Recor
 
   return (
     <div className="flex flex-col gap-4">
-      <Markdown remarkPlugins={[remarkGfm]} components={componentsWithImages}>
+      <Markdown remarkPlugins={[remarkGfm, remarkHeadingIds]} components={componentsWithImages}>
         {source}
       </Markdown>
     </div>

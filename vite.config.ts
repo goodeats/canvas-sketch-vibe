@@ -83,6 +83,9 @@ export default defineConfig({
         test: {
           name: 'unit',
           environment: 'node',
+          // Auth/UI route tests import the production RR server build; build once before workers
+          // (and never under VITEST — see server/test/ensure-react-router-build.ts).
+          globalSetup: ['./server/test/ensure-react-router-build.ts'],
           include: [
             'src/**/*.test.{ts,tsx}',
             'shared/**/*.test.ts',

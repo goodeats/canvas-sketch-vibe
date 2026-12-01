@@ -37,7 +37,7 @@ Use this when extending the app beyond the sketch workspace — especially when 
 3. **Errors** — use `ValidationError` (400), `NotFoundError` (404), `ProviderError` (502/503/504) from `server/errors.ts`.
 4. **Route handler pattern** — try/catch, `getErrorStatus` + `getErrorMessage`, JSON `{ message }` on failure.
 5. **Secrets** — read from `process.env` only on server; document in `.env.example`; load via `dotenv` in `server/index.ts`.
-6. **Never commit** `.env` — listed in `.gitignore`.
+6. **Never commit** `.env`, `.env.*` overrides, `*.pem`, or `*.key` — listed in `.gitignore`. Keep `.env.example` tracked (`!.env.example`).
 7. **No mutating GET.** Browser POST/PUT/PATCH/DELETE are origin-checked by `server/middleware/origin-guard.ts` (skip `/mcp` and `/healthz`). Don't add a CSRF token; don't switch cookies off `SameSite=Lax`.
 
 ### External service provider pattern
@@ -67,8 +67,8 @@ Add a vendor = new provider file + register in `index.ts` + add models to `share
 2. **HTTP** — reuse `requestJson` / `parseJson` from `@features/sketches/api/http`.
 3. **Query keys** — `src/features/{feature}/api/query-keys.ts` for cache identity.
 4. **Workspace / view** — compose hooks + UI in `src/features/{feature}/components/`; pass an explicit route mode prop instead of sniffing `pathname`.
-5. **Route** — add an Epic-ish module under `src/routes/` with a server `loader` (call services via `context` from `getLoadContext`, not `/api` fetch) and `action`s for saves. Render the workspace with mode + loader data. Register it in `app/routes.ts` with `route()` / `index()` / `layout()` / `prefix()` from `@react-router/dev/routes` (real paths like `/your-path`, not hash). Signed-in pages go under the pathless `_app` layout and follow the `responsive-route` skill (copy its template, wrap with `AppPanels` / `RollsShell`). Login pages will go under `_auth` (PAT-109). Export the page as `default`. Do not wrap the page in `ClientOnly`.
-6. **Discoverability** — link from sidebar or relevant panel if users need to find the page.
+5. **Route** — add an Epic-ish module under `src/routes/` with a server `loader` (call services via `context` from `getLoadContext`, not `/api` fetch) and `action`s for saves. Render the workspace with mode + loader data. Register it in `app/routes.ts` with `route()` / `index()` / `layout()` / `prefix()` from `@react-router/dev/routes` (real paths like `/your-path`, not hash). Signed-in pages go under the pathless `_app` layout and follow the `responsive-route` skill (copy its template, wrap with `AppPanels` / `RollsShell`). Auth pages (`/login`, `/auth/github`, `/logout`) go under `_auth`. Export the page as `default`. Do not wrap the page in `ClientOnly`.
+6. **Discoverability** — link from the shared left nav / phone tabs (same href + label) or the page's controls edge if users need to find it. Follow the one-nav-edge / one-controls-edge rule in the `responsive-route` skill; do not add a bespoke sidebar or `?view=` switcher.
 
 ## Checklist — Storybook (recommended for pages)
 

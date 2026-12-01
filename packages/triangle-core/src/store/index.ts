@@ -10,7 +10,15 @@ export {
   type CollectionArtworkRow,
   type CollectionDetailRow,
   type CollectionInputRow,
-  type CollectionSummaryRow
+  type CollectionSummaryRow,
+  type DashboardMetricsSource,
+  type OfferArtworkRow,
+  type OfferDetailRow,
+  type OfferInputRow,
+  type OfferSummaryRow,
+  type PublicationDetailRow,
+  type PublicationInputRow,
+  type PublicationSummaryRow
 } from './artwork-store.js';
 export {
   type AuthSession,
@@ -50,6 +58,19 @@ export {
   StoreError
 } from './recipe-store.js';
 export {
+  type ApplyPaletteResult,
+  PALETTE_COLORS_MAX,
+  PALETTE_NAME_MAX,
+  type PaletteApplyMode,
+  type PaletteLinkRow,
+  type PaletteRecipeBridge,
+  type PaletteRow,
+  SAVED_DESIGN_KINDS,
+  type SavedDesignKind,
+  SavedDesignStore,
+  withLayerPalette
+} from './saved-design-store.js';
+export {
   artworkVariants,
   collectionRolls,
   collections,
@@ -59,6 +80,8 @@ export {
   offers,
   publications,
   rollShares,
+  savedDesignLinks,
+  savedDesigns,
   sessions,
   users
 } from './schema.js';

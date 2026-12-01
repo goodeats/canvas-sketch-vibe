@@ -20,6 +20,8 @@ import {
   recipes,
   rollShares,
   rolls,
+  savedDesignLinks,
+  savedDesigns,
   sessions,
   users
 } from '../src/store/schema.js';
@@ -189,7 +191,9 @@ describe('recipe store via the CLI', () => {
       collectionRolls,
       offers,
       offerRolls,
-      publications
+      publications,
+      savedDesigns,
+      savedDesignLinks
     ]) {
       const { name, columns } = getTableConfig(table);
       const actual = (
@@ -248,7 +252,9 @@ describe('recipe store via the CLI', () => {
       collectionRolls,
       offers,
       offerRolls,
-      publications
+      publications,
+      savedDesigns,
+      savedDesignLinks
     ]) {
       const { name, columns } = getTableConfig(table);
       const actual = (
@@ -329,7 +335,9 @@ describe('recipe store via the CLI', () => {
       collectionRolls,
       offers,
       offerRolls,
-      publications
+      publications,
+      savedDesigns,
+      savedDesignLinks
     ]) {
       const { name, columns } = getTableConfig(table);
       const actual = (
@@ -542,5 +550,36 @@ describe('recipe store via the CLI', () => {
     const scenePath = rolled.lines[0].scene as string;
     const scene = JSON.parse(readFileSync(scenePath, 'utf8')) as { engineVersion: string };
     expect(scene.engineVersion).toBe('1.0.0');
+  });
+
+  it('saves, applies, and lists named palettes through the CLI', async () => {
+    expect((await triangle('save', greenField)).code).toBe(0);
+    const saved = await triangle('save-palette', 'Sunset', '--colors', '#e85d4c,#f4a261');
+    expect(saved.code).toBe(0);
+    expect(saved.lines[0]).toMatchObject({
+      kind: 'palette',
+      name: 'Sunset',
+      colors: ['#e85d4c', '#f4a261'],
+      created: true
+    });
+
+    const linked = await triangle('apply-palette', 'Sunset', 'green-field', '--layer', '0', '--link');
+    expect(linked.code).toBe(0);
+    expect(linked.lines[0]).toMatchObject({ mode: 'link', recipe: 'green-field', layerIndex: 0 });
+
+    const listed = await triangle('palettes');
+    expect(listed.code).toBe(0);
+    expect(listed.lines[0]).toMatchObject({ name: 'Sunset', linkCount: 1 });
+
+    const overwritten = await triangle('save-palette', 'Sunset', '--colors', '#112233');
+    expect(overwritten.code).toBe(0);
+    expect(overwritten.lines[0]).toMatchObject({
+      created: false,
+      propagated: [expect.objectContaining({ recipe: 'green-field', created: true })]
+    });
+
+    const deleted = await triangle('delete-palette', 'Sunset');
+    expect(deleted.code).toBe(0);
+    expect((await triangle('palettes')).lines).toEqual([]);
   });
 });

@@ -72,8 +72,27 @@ is older than the app's engine. The original roll is not changed.
 ## Shape the piece
 
 Each layer has its own controls for layout, size, palette, fill, stroke, and
-line. Rotation is a recipe field today; Lab has no control for it yet. Optional
-attachments add more:
+line. Rotation is a recipe field today; Lab has no control for it yet.
+
+### Saved palettes
+
+On the layer you are editing, **Apply palette**, **Save palette**, **Save as**,
+and **Overwrite** talk to the named-palette library (`/api/saved-designs`). Do
+not call these Presets — presets are the built-in starting recipes.
+
+- **Save palette** asks for a name and stores this layer's `#rrggbb` colors.
+- **Apply palette** opens a sheet (drawer on a phone) of saved palettes with
+  swatch previews. **Unlinked copy** is the default: it pastes colors into the
+  layer and does not stay linked. **Link live** keeps the layer pointed at the
+  named palette in the store (the recipe needs a name). Apply is an action in
+  Lab, not a separate page.
+- **Overwrite** appears, with a confirmation, when this layer's palette came
+  from a named palette. **Save as** is always available.
+
+Manage names and deletes on [Saved designs](/saved-designs) (Library nav on
+desktop; under **More** on a phone). Lab does not use `?view=` for this flow.
+
+Optional attachments add more:
 
 - [Images and pixel fill](/docs/lab/images) — attach a PNG, choose a fit, and
   sample its pixels.

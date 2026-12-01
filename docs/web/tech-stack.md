@@ -52,8 +52,9 @@ A signed-in page load and a Lab save share the first four steps.
 
 `/api/rolls` and `/api/recipes` are React Router resource routes. Express
 forwards those prefixes and returns a JSON 404 for every other `/api/*` path.
-`/login`, `/auth/github`, and `/logout` are still Express-owned until the React
-Router `_auth` layout takes them over.
+`/login`, POST `/auth/github`, `/auth/github/callback`, and `/logout` are React
+Router routes under `_auth`. Express still owns the session cookie, require-auth
+gate, and GET `/auth/github` misdirect redirects.
 
 ## The full-stack map
 
@@ -66,12 +67,14 @@ handler.
 
 - Routes: `app/routes.ts`
 - Signed-in layout: `src/routes/_app.tsx`
-- Auth layout: `src/routes/_auth.tsx` (empty for now)
+- Auth layout: `src/routes/_auth.tsx` (`/login`, `/auth/github`, `/logout`)
 - Root route and error boundary: `src/routes/root.tsx`
 - Shared chrome: `src/components/layout/app-panels.tsx`
 
 Signed-in pages sit under the pathless `_app` layout. Authenticated `/` redirects
-to `/rolls`.
+to `/rolls`. Each page keeps at most one navigation edge and one controls edge
+(shared left nav / phone tabs, plus the page's task chrome) — see T-45 in
+`docs/tech-decisions.md` and the `responsive-route` skill.
 
 ### The engine
 
@@ -79,7 +82,7 @@ to `/rolls`.
 plus SVG or PNG. It is headless: no React, no three.js, no browser APIs. The CLI,
 the MCP server, the web routes, and the tests all call the same package.
 
-The current engine is **2.5.0**. Every roll stores the exact engine version that
+The current engine is **2.6.0**. Every roll stores the exact engine version that
 made it. Historical engines stay frozen, and `pr-guard` rejects edits to frozen
 engines or existing goldens. When output must change, add a new engine version
 instead of editing an old one.
@@ -122,7 +125,7 @@ server with Litestream when an object-storage bucket is configured. There is no
 `release_command` in `fly.toml`: migrations run inside `openStore()` when the
 process starts.
 
-### Hosting, CI, and the agent-build loop
+### Hosting and CI
 
 Staging deploys from `dev` to `staging.traingles.com`; production deploys from
 `main` to `traingles.com`. Both live in `.github/workflows/deploy.yml`, which
@@ -131,12 +134,8 @@ smoke-checks only those two hosts.
 Four checks are required on `dev`: `verify + build`, `branch flow`, `pr-guard`,
 and `GitGuardian Security Checks`. `verify + build` runs `npm run verify` and
 then `npm run build` from `.github/workflows/ci.yml`. `npm run verify` is
-structure checks, lint, typecheck, unit tests, core tests, and MCP tests.
-
-Agent-build is a capped OpenCode loop. A GitHub issue labelled `agent-build`
-starts `.github/workflows/agent-build.yml`, which works on a branch such as
-`agent/<ticket>` cut from `dev` and opens a pull request with the `automerge`
-label. The loop is capped and the PR still has to pass the required checks.
+structure checks, lint, typecheck, unit tests, core tests, and MCP tests. The
+labeled agent-build loop that opens those PRs is covered below.
 
 ### Sentry and Slack alerts
 
@@ -151,6 +150,53 @@ new issue and event alerts to a Slack incoming webhook. An unconfigured webhook
 returns 503 and a bad signature returns 401. If Slack itself fails, the error is
 logged and the webhook response is unchanged.
 
+## Services and settings
+
+These are the services the project actually uses. Only setting **names** appear
+here — never secret values, and never token-minting commands.
+
+| Service | What it does | Setting names |
+| ------- | ------------ | ------------- |
+| **DeepSeek** | Writes code for the agent-build loop inside GitHub Actions (OpenCode + DeepSeek Flash). | `DEEPSEEK_API_KEY` (GitHub Actions secret) |
+| **GitHub Actions** | Public repo CI, deploys, and the agent-build workflow. | `AGENT_BUILD_GITHUB_TOKEN` (fine-grained PAT when the default token cannot open PRs) |
+| **Fly.io** | Hosts staging at `staging.traingles.com` and production at `traingles.com`. | `SENTRY_DSN`, `SLACK_ALERTS_WEBHOOK_URL` (staging alerts), `REGISTRY_TOKEN` |
+| **Sentry** | Captures exceptions for org `patn-dev` on the free plan. | `SENTRY_DSN`, `SENTRY_WEBHOOK_SECRET` |
+| **Linear** | Issue tracking for team Patn / patndev. PRs use `Fixes PAT-xxx` so merge closes the issue. | — |
+| **Slack alerts** | Staging alert relay from Sentry issue/event webhooks. | `SLACK_ALERTS_WEBHOOK_URL` (name only; no webhook URL here) |
+| **GitGuardian** | One of the four required PR gates; scans the diff for leaked secrets. | — |
+| **Cursor cloud agents** | Human-driven cloud agents (model Auto/default) for reviews, merges, and follow-ups. | `REGISTRY_TOKEN` as a runtime secret when installing private `@traingles` components |
+| **Grok Bot** | PM Bot coordinator plus specialist bots. PM Bot is the only router, with a two-handoff cap, and it reacts to event triggers only (no high-frequency routines). | — |
+| **Hosted MCP server** | The hosted triangle-mcp endpoint on the app (`POST /mcp`), sharing the same library as the browser. | Bearer token for `/mcp` (ask the owner; never printed here) |
+
+Operator runbooks for how secrets are minted live outside the in-app docs.
+
+## How the agent-build loop works
+
+Agent-build turns a labeled GitHub issue into a pull request that can land on
+`dev` without a human pushing the branch. It is capped, event-only, and still
+has to pass the same gates as every other PR.
+
+1. **Open a GitHub issue** titled `PAT-NNN: …` with only the `agent-build`
+   label. The body holds the spec, a Markdown link to the Linear issue, and the
+   line the PR summary should keep (`Fixes PAT-NNN`).
+2. **DeepSeek writes the code in GitHub Actions** (OpenCode Ralph loop) on a
+   fresh `agent/PAT-NNN` branch cut from `dev`, then opens or updates a PR with
+   the `automerge` label.
+3. **Four gates must pass:** `verify + build`, `branch flow`, `pr-guard`, and
+   `GitGuardian Security Checks`. Skipped or neutral on those four does not
+   count.
+4. **Infra changes also need `infra-reviewed`.** Touching a lockfile,
+   `Dockerfile`, `fly.toml`, `.github/workflows/`, or `reference/` blocks
+   auto-merge until Pat adds that label by hand. Agents never add it.
+5. **Staging deploys from `dev`** to `staging.traingles.com`. Automerge refuses
+   if the last staging deploy failed.
+6. **Production promotion** (`dev` → `main` / `traingles.com`) is Pat's call.
+   Release PRs use a merge commit and never auto-merge.
+
+## Agent-build loop diagram
+
+![Flow from a labeled GitHub issue through DeepSeek, gates, staging, and production](/diagrams/agent-build-loop.svg)
+
 ## Improve next
 
 These are real gaps in the code today, not a roadmap.
@@ -162,12 +208,14 @@ These are real gaps in the code today, not a roadmap.
   than before traffic reaches the new machine.
 - **No coverage gate.** `@vitest/coverage-v8` is a devDependency, but
   `npm run verify` does not fail on low coverage.
-- **Auth is split.** Login, the GitHub callback, and logout are Express-owned,
-  and the React Router `_auth` layout is empty. That move is part of PAT-109.
+- **Auth UX is React Router; the session gate is Express.** Login, OAuth start,
+  callback, and logout are `_auth` route modules; Express keeps the cookie
+  session and require-auth catch-all (PAT-109).
 - **Lab field controls are a stub.** Engine 2.5.0 supports seeded fields, but Lab
   has no panel for them yet. See [Fields (stub)](/docs/lab/fields).
-- **Studio is partial.** `/dashboard` has the Artworks catalog, but collections,
-  offers, publications, and dashboard metrics are still to come.
+- **Studio dashboard uses hand-entered publication fields only.** `/dashboard`
+  rolls up net, orders, live count, conversion, and offer/collection/referral
+  breakdowns from Publications. There is no checkout or storefront sync.
 - **The 768–1023px range has one way in.** In `AppPanels`, `belowLg` is
   `max-width: 1023px` and `belowMd` is `max-width: 767px`. Between those widths
   the panels are overlays and the phone tab bar is hidden, so only the hamburger
@@ -177,6 +225,7 @@ These are real gaps in the code today, not a roadmap.
 
 - [Docs](/docs) — start here.
 - [Getting started](/docs/getting-started) — use the app first.
+- [Releases](/docs/releases) — production promotions and engine changelog.
 - [MCP server](/docs/mcp) — the agent surface.
 - [Engine pins](/docs/lab/engines) — why rolls keep their engine version.
 - [Glossary](/docs/glossary) — recipe, roll, revision, and pin.

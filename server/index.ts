@@ -8,12 +8,8 @@ import type { App } from './app.js';
 import { createApp } from './app.js';
 import { clientAssets } from './client-static.js';
 import { skipExpressPaths } from './express-owned.js';
-import { createArtworks } from './services/artwork-service.js';
-import { createCollections } from './services/collection-service.js';
-import { imageGenerationService } from './services/image-generation-service.js';
-import { createRollFeed } from './services/roll-feed-service.js';
-import { createShares } from './services/share-service.js';
-import { sketchService } from './services/sketch-service.js';
+import { closePostHogLogs, logPostHog } from './instrument.js';
+import { createHostServices, withAllowedActionOrigins } from './load-context.js';
 
 loadEnv();
 
@@ -26,15 +22,8 @@ const serverBuildPath = path.join(projectRoot, 'build', 'server', 'index.js');
 
 let app: App;
 
-function getLoadContext() {
-  return {
-    sketchService,
-    imageGenerationService,
-    rollFeed: createRollFeed(app.store),
-    artworks: createArtworks(app.store),
-    shares: createShares(app.store),
-    collections: createCollections(app.store)
-  };
+function getLoadContext(request: Parameters<typeof createHostServices>[1]) {
+  return createHostServices(app, request);
 }
 
 async function listen() {
@@ -54,7 +43,11 @@ async function listen() {
     beforeAuth.push(skipExpressPaths(vite.middlewares as RequestHandler));
     afterRoutes.push(
       createRequestHandler({
-        build: () => vite.ssrLoadModule('virtual:react-router/server-build') as Promise<ServerBuild>,
+        build: async () =>
+          withAllowedActionOrigins(
+            (await vite.ssrLoadModule('virtual:react-router/server-build')) as ServerBuild,
+            app
+          ),
         getLoadContext
       })
     );
@@ -62,25 +55,33 @@ async function listen() {
     const { createRequestHandler } = await import('@react-router/express');
     afterRoutes.push(clientAssets(clientDir));
     const build = (await import(pathToFileURL(serverBuildPath).href)) as ServerBuild;
-    afterRoutes.push(createRequestHandler({ build, getLoadContext }));
+    afterRoutes.push(
+      createRequestHandler({
+        build: async () => withAllowedActionOrigins(build, app),
+        getLoadContext
+      })
+    );
   }
 
   app = createApp({ beforeAuth, afterRoutes });
   const server = app.listen(port, () => {
     console.log(`Canvas Sketch Vibe listening on http://localhost:${port}`);
+    logPostHog('info', 'server_listening', { mode: isDevelopment ? 'development' : 'production' });
   });
   server.on('error', (error) => {
     console.error(error);
-    process.exit(1);
+    logPostHog('error', 'server_listen_failed');
+    void closePostHogLogs().finally(() => process.exit(1));
   });
 
   let shuttingDown = false;
   const shutdown = () => {
     if (shuttingDown) return;
     shuttingDown = true;
+    logPostHog('info', 'server_shutdown_started');
     const stop = () => {
       app.closeStore();
-      server.close(() => process.exit(0));
+      void closePostHogLogs().finally(() => server.close(() => process.exit(0)));
     };
     void app.closeMcp().finally(() => {
       if (closeVite) {

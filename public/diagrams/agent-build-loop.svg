@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="520" viewBox="0 0 920 520" role="img" aria-labelledby="title desc">
+  <title id="title">Agent-build loop</title>
+  <desc id="desc">Flow from a labeled GitHub issue through DeepSeek, an automerge pull request, four gates, staging deploy, and production promotion by Pat.</desc>
+  <defs>
+    <style>
+      :root {
+        --bg: #f8fafc;
+        --surface: #ffffff;
+        --border: #64748b;
+        --text: #0f172a;
+        --muted: #334155;
+        --accent: #0f766e;
+        --accent-fill: #ecfdf5;
+        --arrow: #475569;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0b1220;
+          --surface: #111827;
+          --border: #94a3b8;
+          --text: #f8fafc;
+          --muted: #cbd5e1;
+          --accent: #2dd4bf;
+          --accent-fill: #042f2e;
+          --arrow: #94a3b8;
+        }
+      }
+      .frame { fill: var(--bg); }
+      .box {
+        fill: var(--surface);
+        stroke: var(--border);
+        stroke-width: 1.5;
+      }
+      .box-accent {
+        fill: var(--accent-fill);
+        stroke: var(--accent);
+        stroke-width: 1.75;
+      }
+      .label {
+        fill: var(--text);
+        font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .sub {
+        fill: var(--muted);
+        font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif;
+        font-size: 12px;
+        font-weight: 400;
+      }
+      .arrow {
+        stroke: var(--arrow);
+        stroke-width: 2;
+        fill: none;
+        marker-end: url(#arrowHead);
+      }
+    </style>
+    <marker id="arrowHead" markerWidth="10" markerHeight="8" refX="8" refY="4" orient="auto">
+      <path d="M0,0 L9,4 L0,8 Z" fill="var(--arrow)" />
+    </marker>
+  </defs>
+
+  <rect class="frame" x="0" y="0" width="920" height="520" rx="12" />
+
+  <!-- 1. Issue -->
+  <rect class="box" x="40" y="36" width="260" height="88" rx="10" />
+  <text class="label" x="170" y="72" text-anchor="middle">1. GitHub issue</text>
+  <text class="sub" x="170" y="94" text-anchor="middle">PAT-NNN: … + agent-build</text>
+  <text class="sub" x="170" y="112" text-anchor="middle">label only</text>
+
+  <path class="arrow" d="M170 124 L170 156" />
+
+  <!-- 2. DeepSeek -->
+  <rect class="box" x="40" y="160" width="260" height="88" rx="10" />
+  <text class="label" x="170" y="196" text-anchor="middle">2. DeepSeek in Actions</text>
+  <text class="sub" x="170" y="218" text-anchor="middle">writes code, opens an</text>
+  <text class="sub" x="170" y="236" text-anchor="middle">automerge PR into dev</text>
+
+  <path class="arrow" d="M170 248 L170 280" />
+
+  <!-- 3. PR -->
+  <rect class="box" x="40" y="284" width="260" height="72" rx="10" />
+  <text class="label" x="170" y="316" text-anchor="middle">3. automerge PR</text>
+  <text class="sub" x="170" y="338" text-anchor="middle">branch agent/PAT-NNN</text>
+
+  <path class="arrow" d="M300 320 L360 320" />
+
+  <!-- 4. Gates -->
+  <rect class="box-accent" x="360" y="248" width="300" height="144" rx="10" />
+  <text class="label" x="510" y="280" text-anchor="middle">4. Four gates</text>
+  <text class="sub" x="510" y="304" text-anchor="middle">verify + build</text>
+  <text class="sub" x="510" y="322" text-anchor="middle">branch flow · pr-guard</text>
+  <text class="sub" x="510" y="340" text-anchor="middle">GitGuardian</text>
+  <text class="sub" x="510" y="366" text-anchor="middle">infra also needs infra-reviewed</text>
+
+  <path class="arrow" d="M660 320 L720 320" />
+
+  <!-- 5. Staging -->
+  <rect class="box" x="720" y="248" width="160" height="88" rx="10" />
+  <text class="label" x="800" y="284" text-anchor="middle">5. Staging</text>
+  <text class="sub" x="800" y="306" text-anchor="middle">deploy from dev</text>
+  <text class="sub" x="800" y="324" text-anchor="middle">refuse if last failed</text>
+
+  <path class="arrow" d="M800 336 L800 380" />
+
+  <!-- 6. Prod -->
+  <rect class="box-accent" x="700" y="392" width="200" height="88" rx="10" />
+  <text class="label" x="800" y="428" text-anchor="middle">6. Production</text>
+  <text class="sub" x="800" y="450" text-anchor="middle">dev → main</text>
+  <text class="sub" x="800" y="468" text-anchor="middle">Pat's call</text>
+</svg>

@@ -16,19 +16,23 @@ describe('expressOwned (Vite combined-server skip list)', () => {
     '/s/abcdefghijklmnopqrstuv',
     '/s/abcdefghijklmnopqrstuv/image.png',
     '/api/sketches',
-    '/login',
-    '/logout',
-    '/logout-everywhere',
-    '/auth/github',
     '/sketches/assets/x.png'
   ])('skips %s', (path) => {
     assert.equal(expressOwned.test(path), true);
   });
 
-  it.each(['/', '/sketches/foo', '/new', '/debug-sentry-nope', '/hooks/other'])(
-    'lets Vite handle %s',
-    (path) => {
-      assert.equal(expressOwned.test(path), false);
-    }
-  );
+  it.each([
+    '/',
+    '/sketches/foo',
+    '/new',
+    '/login',
+    '/logout',
+    '/logout-everywhere',
+    '/auth/github',
+    '/auth/github/callback',
+    '/debug-sentry-nope',
+    '/hooks/other'
+  ])('lets Vite/React Router handle %s', (path) => {
+    assert.equal(expressOwned.test(path), false);
+  });
 });

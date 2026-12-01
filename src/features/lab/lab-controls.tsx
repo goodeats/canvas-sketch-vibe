@@ -37,6 +37,8 @@ import {
   type ToneTarget,
   tonePresetOf
 } from './lab-draft';
+import { SavedPaletteActions } from './saved-palette-actions';
+import type { LayerPaletteSource } from './saved-palettes-client';
 
 const controlClass =
   'h-11 min-h-11 w-full min-w-0 rounded-lg border border-input bg-background px-2.5 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30';
@@ -285,6 +287,7 @@ function LayerFields({
   index,
   count,
   engineVersion,
+  recipeName,
   issues,
   onChange,
   onRemove
@@ -293,6 +296,7 @@ function LayerFields({
   index: number;
   count: number;
   engineVersion: string;
+  recipeName: string | null;
   issues: LabIssue[];
   onChange: (layer: LayerDraft) => void;
   onRemove: () => void;
@@ -315,6 +319,7 @@ function LayerFields({
   const targets = tone?.targets ?? ['fill'];
   const amount = Number(tone?.amount);
   const [imageError, setImageError] = useState<string | null>(null);
+  const [paletteSource, setPaletteSource] = useState<LayerPaletteSource | null>(null);
   const imageInput = useRef<HTMLInputElement>(null);
   const fillBases = image ? FILL_BASES : FILL_BASES.filter((basis) => basis !== 'pixel');
   const strokeBases = image ? STROKE_BASES : STROKE_BASES.filter((basis) => basis !== 'pixel');
@@ -541,6 +546,18 @@ function LayerFields({
             next.designs.palette = colors;
           })
         }
+      />
+      <SavedPaletteActions
+        colors={layer.designs.palette}
+        layerIndex={index}
+        recipeName={recipeName}
+        source={paletteSource}
+        onColors={(colors) =>
+          edit((next) => {
+            next.designs.palette = colors;
+          })
+        }
+        onSource={setPaletteSource}
       />
       <section className="flex min-w-0 flex-col gap-2 rounded-lg border p-3" aria-label="Image">
         <h4 className="font-medium text-sm">Image</h4>
@@ -1259,6 +1276,7 @@ export function LabControls({
                 index={index}
                 count={recipe.layers.length}
                 engineVersion={engineVersion}
+                recipeName={typeof recipe.name === 'string' ? recipe.name : null}
                 issues={issues}
                 onChange={(next) =>
                   onRecipe(

@@ -4,10 +4,33 @@ import http, { type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MCP_HTTP_MAX_REQUEST_BODY_BYTES } from '@canvas-sketch-vibe/triangle-mcp';
+import { ENGINE_VERSION } from '@canvas-sketch-vibe/triangle-core';
+import {
+  MCP_HTTP_MAX_REQUEST_BODY_BYTES,
+  MCP_MAX_TOOL_INPUT_ELEMENTS
+} from '@canvas-sketch-vibe/triangle-mcp';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { afterEach, describe, it } from 'vitest';
 import { type App, createApp } from './app.js';
+
+/** 1×1 PNG; enough for a hosted `sequence` frame without pulling `pngjs` into server tests. */
+const TINY_PNG_BASE64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+function sseJsonRpcResult(sse: string): {
+  result?: { isError?: boolean; content?: { type?: string; text?: string; mimeType?: string }[] };
+  error?: { code: number; message: string };
+} {
+  const data = sse
+    .split('\n')
+    .filter((line) => line.startsWith('data: '))
+    .map((line) => line.slice('data: '.length))
+    .join('');
+  return JSON.parse(data) as {
+    result?: { isError?: boolean; content?: { type?: string; text?: string; mimeType?: string }[] };
+    error?: { code: number; message: string };
+  };
+}
 
 const githubEnv = {
   GITHUB_CLIENT_ID: 'test-client-id',
@@ -42,7 +65,13 @@ const tools = [
   'star_roll',
   'get_roll_image',
   'upgrade_recipe',
-  'upgrade_roll'
+  'upgrade_roll',
+  'list_palettes',
+  'get_palette',
+  'save_palette',
+  'rename_palette',
+  'delete_palette',
+  'apply_palette'
 ];
 
 let app: App | undefined;
@@ -233,17 +262,99 @@ describe('hosted Streamable HTTP MCP', () => {
     assert.ok(Buffer.byteLength(small) < MCP_HTTP_MAX_REQUEST_BODY_BYTES);
     const reached = await mcpPost(base, { body: small, headers: auth });
     assert.equal(reached.status, 200);
-    const sse = await reached.text();
-    const data = sse
-      .split('\n')
-      .filter((line) => line.startsWith('data: '))
-      .map((line) => line.slice('data: '.length))
-      .join('');
-    const result = JSON.parse(data) as {
-      result?: { isError?: boolean; content?: { text?: string }[] };
-    };
+    const result = sseJsonRpcResult(await reached.text());
     assert.equal(result.result?.isError, true);
     assert.match(result.result?.content?.[0]?.text ?? '', /must be PNG or JPEG/);
+  });
+
+  it('renders sequence when the request body is just under the configured 4 MiB cap', async () => {
+    const base = await serve();
+    const client = await connect(base, token, 'modern');
+    const recipe = {
+      schemaVersion: 1,
+      name: 'http-body-at-limit',
+      canvas: { width: 32, height: 32, background: '#101010' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'random', count: 1 },
+            size: { min: 40, max: 40, format: 'percent', basis: 'canvas-width' },
+            palette: ['#000000'],
+            fill: { basis: 'pixel' },
+            stroke: { basis: 'none' },
+            rotate: { basis: 'defined', value: 0 },
+            image: {
+              source: { type: 'data-uri', uri: `data:image/png;base64,${TINY_PNG_BASE64}` },
+              fit: 'fill'
+            }
+          }
+        }
+      ]
+    };
+    const buildBody = (seed: string) =>
+      JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'sequence',
+          arguments: {
+            recipe,
+            seed,
+            engineVersion: ENGINE_VERSION,
+            frames: [TINY_PNG_BASE64]
+          }
+        }
+      });
+    const emptySeedBody = buildBody('');
+    const pad = MCP_HTTP_MAX_REQUEST_BODY_BYTES - Buffer.byteLength(emptySeedBody) - 16;
+    assert.ok(pad > 1024, `expected room to pad under the body cap, got ${pad}`);
+    const atLimit = buildBody('x'.repeat(pad));
+    const atLimitBytes = Buffer.byteLength(atLimit);
+    assert.ok(atLimitBytes < MCP_HTTP_MAX_REQUEST_BODY_BYTES);
+    assert.ok(MCP_HTTP_MAX_REQUEST_BODY_BYTES - atLimitBytes < 64);
+
+    const response = await mcpPost(base, {
+      body: atLimit,
+      headers: { authorization: `Bearer ${token}` }
+    });
+    assert.equal(response.status, 200);
+    const rpc = sseJsonRpcResult(await response.text());
+    assert.equal(rpc.result?.isError, undefined);
+    assert.ok(rpc.result?.content?.some((block) => block.type === 'image' && block.mimeType === 'image/png'));
+
+    // Cross-check the same recipe through the client path (short seed) so a transport-only
+    // success is not the only evidence sequence works under the configured cap.
+    const short = await client.callTool({
+      name: 'sequence',
+      arguments: {
+        recipe,
+        seed: 'http-body-at-limit',
+        engineVersion: ENGINE_VERSION,
+        frames: [TINY_PNG_BASE64]
+      }
+    });
+    assert.ok(!short.isError);
+  });
+
+  it('rejects tools/call arguments over maxToolInputElements with a clear error', async () => {
+    const base = await serve();
+    const client = await connect(base, token, 'modern');
+    // Element check runs before schema validation: one object key + N array items.
+    const over = await client.callTool({
+      name: 'list_presets',
+      arguments: {
+        padding: Array.from({ length: MCP_MAX_TOOL_INPUT_ELEMENTS }, () => 0)
+      }
+    });
+    assert.equal(over.isError, true);
+    assert.match(
+      (over.content as { text?: string }[])[0]?.text ?? '',
+      new RegExp(`arguments contain more than the maximum of ${MCP_MAX_TOOL_INPUT_ELEMENTS} elements`)
+    );
+
+    const ok = await client.callTool({ name: 'list_presets', arguments: {} });
+    assert.ok(!ok.isError);
   });
 
   it('pages list_recipes over HTTP with the same opaque cursor contract', async () => {
@@ -359,6 +470,217 @@ describe('hosted Streamable HTTP MCP', () => {
     const image = result.content.find((block) => block.type === 'image') as { data: string } | undefined;
     assert.ok(image);
     assert.equal(Buffer.from(image.data, 'base64').readUInt32BE(16), 384);
+  });
+
+  it('tool success/isError matrix over createMcpHandler (RecipeError → isError)', async () => {
+    // Mirrors packages/triangle-mcp/test/tool-error-matrix.test.ts and docs/web/mcp.md § Tool errors.
+    const base = await serve();
+    const client = await connect(base, token, 'modern');
+    const textOf = (result: { content: unknown; isError?: boolean }) => {
+      const block = (result.content as { type?: string; text?: string }[]).find(
+        (entry) => entry.type === 'text'
+      );
+      return block?.text ?? '';
+    };
+    const tinyRecipe = (name: string) => ({
+      schemaVersion: 1,
+      name,
+      canvas: { width: 64, height: 64, background: '#000000' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'random', count: 1 },
+            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ffffff'],
+            fill: { basis: 'defined', color: '#ffffff' }
+          }
+        }
+      ]
+    });
+    const invalidRecipe = { schemaVersion: 1, layers: [] };
+    const recipe = tinyRecipe('matrix-http');
+
+    const listed = await client.listTools();
+    assert.deepEqual(
+      listed.tools.map((tool) => tool.name),
+      tools
+    );
+    for (const tool of listed.tools) {
+      assert.equal(tool.annotations?.openWorldHint, tool.name === 'sequence', `${tool.name} openWorldHint`);
+    }
+
+    const presets = await client.callTool({ name: 'list_presets', arguments: {} });
+    assert.ok(!presets.isError);
+
+    const valid = await client.callTool({ name: 'validate_recipe', arguments: { recipe } });
+    assert.ok(!valid.isError);
+    const invalid = await client.callTool({
+      name: 'validate_recipe',
+      arguments: { recipe: invalidRecipe }
+    });
+    assert.equal(invalid.isError, true);
+    assert.match(textOf(invalid), /invalid recipe/);
+
+    const rolled = await client.callTool({
+      name: 'roll',
+      arguments: { recipe, seed: 'matrix-http', width: 64, save: true }
+    });
+    assert.ok(!rolled.isError);
+    const rollId = (rolled.structuredContent as { rolls: { rollId: string }[] }).rolls[0]?.rollId;
+    assert.ok(rollId);
+    const rollBad = await client.callTool({
+      name: 'roll',
+      arguments: { recipe: invalidRecipe, save: false, width: 64 }
+    });
+    assert.equal(rollBad.isError, true);
+    assert.match(textOf(rollBad), /invalid recipe/);
+
+    const sequenced = await client.callTool({
+      name: 'sequence',
+      arguments: {
+        recipe,
+        seed: 'matrix-http-seq',
+        engineVersion: ENGINE_VERSION,
+        frames: [TINY_PNG_BASE64]
+      }
+    });
+    assert.ok(!sequenced.isError);
+    const sequenceBad = await client.callTool({
+      name: 'sequence',
+      arguments: {
+        recipe: invalidRecipe,
+        seed: 'x',
+        engineVersion: ENGINE_VERSION,
+        frames: [TINY_PNG_BASE64]
+      }
+    });
+    assert.equal(sequenceBad.isError, true);
+    assert.match(textOf(sequenceBad), /invalid recipe/);
+
+    const saved = await client.callTool({
+      name: 'save_recipe',
+      arguments: { recipe: tinyRecipe('matrix-http-saved') }
+    });
+    assert.ok(!saved.isError);
+    const saveBad = await client.callTool({
+      name: 'save_recipe',
+      arguments: { recipe: invalidRecipe, name: 'nope' }
+    });
+    assert.equal(saveBad.isError, true);
+    assert.match(textOf(saveBad), /invalid recipe/);
+
+    const recipes = await client.callTool({ name: 'list_recipes', arguments: { limit: 5 } });
+    assert.ok(!recipes.isError);
+    const recipesBad = await client.callTool({
+      name: 'list_recipes',
+      arguments: { cursor: 'not-a-cursor' }
+    });
+    assert.equal(recipesBad.isError, true);
+    assert.match(textOf(recipesBad), /invalid recipes cursor/);
+
+    const got = await client.callTool({ name: 'get_recipe', arguments: { name: 'matrix-http-saved' } });
+    assert.ok(!got.isError);
+    const getBad = await client.callTool({ name: 'get_recipe', arguments: { name: 'no-such-recipe' } });
+    assert.equal(getBad.isError, true);
+    assert.match(textOf(getBad), /no stored recipe/);
+
+    const rolls = await client.callTool({ name: 'list_rolls', arguments: { limit: 5 } });
+    assert.ok(!rolls.isError);
+    const rollsBad = await client.callTool({
+      name: 'list_rolls',
+      arguments: { cursor: 'not-a-cursor' }
+    });
+    assert.equal(rollsBad.isError, true);
+    assert.match(textOf(rollsBad), /invalid rolls cursor/);
+
+    const starred = await client.callTool({
+      name: 'star_roll',
+      arguments: { rollId, starred: true }
+    });
+    assert.ok(!starred.isError);
+    const starBad = await client.callTool({
+      name: 'star_roll',
+      arguments: { rollId: 'missing-roll', starred: true }
+    });
+    assert.equal(starBad.isError, true);
+    assert.match(textOf(starBad), /no roll with id/);
+
+    const image = await client.callTool({ name: 'get_roll_image', arguments: { rollId } });
+    assert.ok(!image.isError);
+    const imageBad = await client.callTool({
+      name: 'get_roll_image',
+      arguments: { rollId: 'missing-roll' }
+    });
+    assert.equal(imageBad.isError, true);
+    assert.match(textOf(imageBad), /no roll with id/);
+
+    const upgradedRecipe = await client.callTool({
+      name: 'upgrade_recipe',
+      arguments: { name: 'matrix-http-saved', engineVersion: ENGINE_VERSION }
+    });
+    assert.ok(!upgradedRecipe.isError);
+    const upgradeRecipeBad = await client.callTool({
+      name: 'upgrade_recipe',
+      arguments: { name: 'no-such-recipe' }
+    });
+    assert.equal(upgradeRecipeBad.isError, true);
+    assert.match(textOf(upgradeRecipeBad), /no stored recipe/);
+
+    const upgradedRoll = await client.callTool({
+      name: 'upgrade_roll',
+      arguments: { rollId, engineVersion: ENGINE_VERSION }
+    });
+    assert.ok(!upgradedRoll.isError);
+    const upgradeRollBad = await client.callTool({
+      name: 'upgrade_roll',
+      arguments: { rollId: 'missing-roll' }
+    });
+    assert.equal(upgradeRollBad.isError, true);
+    assert.match(textOf(upgradeRollBad), /no roll with id/);
+
+    const palettes = await client.callTool({ name: 'list_palettes', arguments: {} });
+    assert.ok(!palettes.isError);
+    const savedPalette = await client.callTool({
+      name: 'save_palette',
+      arguments: { name: 'matrix-http-palette', colors: ['#ff0000'] }
+    });
+    assert.ok(!savedPalette.isError);
+    const getPaletteBad = await client.callTool({
+      name: 'get_palette',
+      arguments: { name: 'no-such-palette' }
+    });
+    assert.equal(getPaletteBad.isError, true);
+    assert.match(textOf(getPaletteBad), /no palette/);
+    const renamedPalette = await client.callTool({
+      name: 'rename_palette',
+      arguments: { name: 'matrix-http-palette', newName: 'matrix-http-palette-2' }
+    });
+    assert.ok(!renamedPalette.isError);
+    const applied = await client.callTool({
+      name: 'apply_palette',
+      arguments: {
+        name: 'matrix-http-palette-2',
+        recipe: 'matrix-http-saved',
+        layerIndex: 0,
+        mode: 'copy'
+      }
+    });
+    assert.ok(!applied.isError);
+    const applyBad = await client.callTool({
+      name: 'apply_palette',
+      arguments: { name: 'matrix-http-palette-2', recipe: 'missing', layerIndex: 0 }
+    });
+    assert.equal(applyBad.isError, true);
+    const deletedPalette = await client.callTool({
+      name: 'delete_palette',
+      arguments: { name: 'matrix-http-palette-2' }
+    });
+    assert.ok(!deletedPalette.isError);
+    const deletePaletteBad = await client.callTool({
+      name: 'delete_palette',
+      arguments: { name: 'no-such-palette' }
+    });
+    assert.equal(deletePaletteBad.isError, true);
   });
 
   it('still serves 2025-era clients (initialize handshake) over HTTP', async () => {

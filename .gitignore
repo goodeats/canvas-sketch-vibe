@@ -5,6 +5,10 @@ build
 .DS_Store
 *.log
 .env
+.env.*
+!.env.example
+*.pem
+*.key
 
 # Local prompt library (generated images)
 prompts/

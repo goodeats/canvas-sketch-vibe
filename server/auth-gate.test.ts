@@ -10,6 +10,7 @@ import { type App, createApp } from './app.js';
 import { readAuthConfig } from './auth/config.js';
 import { GITHUB_TOKEN_URL, GITHUB_USER_URL } from './auth/github.js';
 import { authPageHeaders } from './auth/pages.js';
+import { reactRouterAfterRoutes } from './test/react-router-handler.js';
 
 const envKeys = [
   'NODE_ENV',
@@ -77,7 +78,9 @@ async function serve(
 ): Promise<string> {
   dbPath = join(mkdtempSync(join(tmpdir(), 'auth-gate-')), 'art.sqlite');
   setEnv({ ...githubEnv, ART_DB_PATH: dbPath, ...env });
-  const created = createApp({ fetch: githubFetch(user) });
+  let created!: App;
+  const afterRoutes = await reactRouterAfterRoutes(() => created);
+  created = createApp({ fetch: githubFetch(user), afterRoutes });
   app = created;
   server = await new Promise<Server>((resolve) => {
     const listening = created.listen(0, () => resolve(listening));
@@ -614,9 +617,15 @@ describe('hosted GitHub OAuth gate', () => {
     }
   });
 
-  it('lets PWA assets past the gate without a session and leaves /healthz alone', async () => {
+  it('lets PWA and client assets past the gate without a session and leaves /healthz alone', async () => {
     const base = await serve();
-    for (const path of ['/sw.js', '/manifest.webmanifest', '/offline.html', '/icons/icon-192.png']) {
+    for (const path of [
+      '/sw.js',
+      '/manifest.webmanifest',
+      '/offline.html',
+      '/icons/icon-192.png',
+      '/assets/root.css'
+    ]) {
       const response = await fetch(`${base}${path}`, { redirect: 'manual', headers: { accept: '*/*' } });
       assert.notEqual(response.status, 303, path);
       assert.equal(response.headers.get('location'), null, path);

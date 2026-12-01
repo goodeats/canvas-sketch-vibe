@@ -20,6 +20,7 @@ import { ENGINE_VERSION } from '../version.js';
 import { ArtworkStore } from './artwork-store.js';
 import { AuthStore } from './auth-store.js';
 import { summarizeRollChange } from './roll-thread-summary.js';
+import { SavedDesignStore } from './saved-design-store.js';
 import * as schema from './schema.js';
 import { recipeRevisions, recipes, rolls } from './schema.js';
 import { ShareStore } from './share-store.js';
@@ -287,6 +288,7 @@ export class RecipeStore {
   readonly auth: AuthStore;
   readonly artwork: ArtworkStore;
   readonly shares: ShareStore;
+  readonly savedDesigns: SavedDesignStore;
 
   constructor(
     private readonly db: BetterSQLite3Database<typeof schema>,
@@ -295,6 +297,7 @@ export class RecipeStore {
     this.auth = new AuthStore(db);
     this.artwork = new ArtworkStore(db);
     this.shares = new ShareStore(db);
+    this.savedDesigns = new SavedDesignStore(db, this);
   }
 
   close(): void {

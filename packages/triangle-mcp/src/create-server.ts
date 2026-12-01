@@ -52,13 +52,22 @@ export const REMOTE_ROLL_PREVIEW_DEFAULT_WIDTH = 384;
  */
 export const MCP_ROLL_PREVIEW_WIDTH_BUDGET = 8192;
 /**
- * Hosted Streamable HTTP request-body ceiling, in bytes (4 MiB). This is the MCP SDK's default
- * `maxRequestBodySize`; `createHttpHandler` deliberately leaves it unset, and the SDK refuses a
- * larger body with 413 before any tool runs. Inline base64 frames plus the JSON around them
- * share this budget, so https URL frames (fetched server-side, outside the body) are the way to
- * send a larger frame set. Decoded frame limits below are separate.
+ * Hosted Streamable HTTP request-body ceiling, in bytes (4 MiB). Passed explicitly to
+ * `createMcpHandler` as `maxRequestBodySize` (PAT-151 / GHSA-46jr-4wx8-v453); matches the SDK
+ * default. A larger body gets 413 before any tool runs. Inline base64 frames plus the JSON
+ * around them share this budget, so https URL frames (fetched server-side, outside the body)
+ * are the way to send a larger frame set. Decoded frame limits below are separate.
  */
 export const MCP_HTTP_MAX_REQUEST_BODY_BYTES = 4 * 1024 * 1024;
+/**
+ * Largest combined array-element + object-key count a single `tools/call` may carry
+ * (`McpServer` `maxToolInputElements`, PAT-151 / GHSA-46jr-4wx8-v453). Sized above the
+ * densest legitimate call that still fits the 4 MiB request body: an inline
+ * `recipe.base.scene` near that byte budget is on the order of ~200k elements (a green-field
+ * 2500-item scene is ~28k). `sequence`'s 48 frames are far smaller. Unset would mean no
+ * structural cap; denser empty-object packing inside 4 MiB is rejected here before validation.
+ */
+export const MCP_MAX_TOOL_INPUT_ELEMENTS = 300_000;
 /** Default and maximum page size for the `list_rolls` / `list_recipes` cursors. */
 export const MCP_LIST_DEFAULT_LIMIT = 20;
 export const MCP_LIST_MAX_LIMIT = 200;
@@ -116,7 +125,7 @@ function withRecipeErrors<A, R>(handler: (args: A) => R): (args: A) => R {
 // validates it (any supported schemaVersion, readable errors) and the store saves it exactly as given.
 type JsonSchemaObject = Record<string, unknown>;
 const { $schema: _, ...recipeJsonSchema } = z.toJSONSchema(recipeV1, { io: 'input' }) as JsonSchemaObject;
-const recipeDescription = `Triangle recipe JSON (schemaVersion ${CURRENT_SCHEMA_VERSION}). Start from list_presets. Every roll re-randomizes positions, sizes, colors, rotations, and (when line.width is {min, max}) stroke widths within the ranges the recipe allows. line.width is a fixed number or {min, max} (engine 1.6.0; older pins accept only a number). Fill and stroke basis "range" (engine 1.7.0) samples each triangle on the OKLCH segment from \`from\` to \`to\` using seed:layerN:fill or seed:layerN:stroke; older pins reject it. Fill basis "match-stroke" copies that sampled stroke when the hex is in colors; a range stroke is copied for every triangle (engine 2.0.0). designs.placement (engine 2.1.0) skips or retries a triangle whose sampled points match a pixel condition on designs.image (color ΔE, a channel range, or alpha). when describes the pixels to avoid; invert: true flips it. Default sample is the centre; engine 2.4.0 adds sample centroid|vertices|all (older pins reject sample). Engine 2.4.0 treats contain letterbox samples as transparent alpha 0. skip drops a match. retry draws a new position in the layer frame from seed:layerN:placement, up to maxAttempts (default 4; prefer 8–16 for half-frame subjects). Older pins reject placement. designs.tone (engine 2.3.0) darkens or brightens fill/stroke OKLCH lightness where the same pixel condition matches (shift or proportional; no RNG). Embedded PNGs are capped at 512 KiB decoded (engine 2.3.0+; older pins keep the base64-character cap). designs.fields (engine 2.5.0) samples a noise, radial, linear, or wave field at each triangle centre; target "size" sets the side in designs.size units (clamped to min/max, then format/basis), target "rotation" sets the angle in degrees clockwise from up (absolute, replacing the rotate draw), target "colour" shifts fill OKLCH lightness by the sampled value through tone's shift mapping, and target "density" is a keep probability clamped to 0..1 that culls triangles after placement using one draw per slot from seed:layerN:field. Older pins reject fields. Layout (engine 2.6.0): "grid" rows × columns and "tessellate" mesh give triangle N a stable cell index across frames and, at jitter 0, across seeds; the optional layout "jitter" (0..1, omitted = 0) blends the cell centre toward a seeded random point inside the layer frame and is drawn from seed:layerN:position only when greater than 0. Colours, size, rotation, and fields stay seeded. Old pins reject jitter. Presets: placement-skip-quadrant, placement-retry-subject, placement-sample-vertices, tone-darken-quadrant, grid-jitter, tessellate-jitter.`;
+const recipeDescription = `Triangle recipe JSON (schemaVersion ${CURRENT_SCHEMA_VERSION}). Start from list_presets. Every roll re-randomizes positions, sizes, colors, rotations, and (when line.width is {min, max}) stroke widths within the ranges the recipe allows. Rotation turns the apex clockwise from up (degrees or compass N..NW). Equilateral triangles have 3-fold symmetry, so only rotation mod 120° is visible and the largest apparent tilt is 30° (NE looks like an inverted triangle tilted ~15°); prefer 15, 30, or 90 for an obvious tilt, and pair with a non-symmetric cue for a readable direction. line.width is a fixed number or {min, max} (engine 1.6.0; older pins accept only a number). Fill and stroke basis "range" (engine 1.7.0) samples each triangle on the OKLCH segment from \`from\` to \`to\` using seed:layerN:fill or seed:layerN:stroke; older pins reject it. Fill basis "match-stroke" copies that sampled stroke when the hex is in colors; a range stroke is copied for every triangle (engine 2.0.0). designs.placement (engine 2.1.0) skips or retries a triangle whose sampled points match a pixel condition on designs.image (color ΔE, a channel range, or alpha). when describes the pixels to avoid; invert: true flips it. Default sample is the centre; engine 2.4.0 adds sample centroid|vertices|all (older pins reject sample). Engine 2.4.0 treats contain letterbox samples as transparent alpha 0. skip drops a match. retry draws a new position in the layer frame from seed:layerN:placement, up to maxAttempts (default 4; prefer 8–16 for half-frame subjects). Older pins reject placement. designs.tone (engine 2.3.0) darkens or brightens fill/stroke OKLCH lightness where the same pixel condition matches (shift or proportional; no RNG). Embedded PNGs are capped at 512 KiB decoded (engine 2.3.0+; older pins keep the base64-character cap). designs.fields (engine 2.5.0) samples a noise, radial, linear, or wave field at each triangle centre; target "size" sets the side in designs.size units (clamped to min/max, then format/basis), target "rotation" sets the angle in degrees clockwise from up (absolute, replacing the rotate draw), target "colour" shifts fill OKLCH lightness by the sampled value through tone's shift mapping, and target "density" is a keep probability clamped to 0..1 that culls triangles after placement using one draw per slot from seed:layerN:field. Older pins reject fields. Layout (engine 2.6.0): "grid" rows × columns and "tessellate" mesh give triangle N a stable cell index across frames and, at jitter 0, across seeds; the optional layout "jitter" (0..1, omitted = 0) blends the cell centre toward a seeded random point inside the layer frame and is drawn from seed:layerN:position only when greater than 0. Colours, size, rotation, and fields stay seeded. Old pins reject jitter. Presets: placement-skip-quadrant, placement-retry-subject, placement-sample-vertices, tone-darken-quadrant, grid-jitter, tessellate-jitter.`;
 
 /**
  * Generating tools also accept `base.rollId` (PAT-139): the store/API boundary loads that
@@ -197,7 +206,10 @@ export interface CreateServerOptions {
 
 /** One server instance per connection; the store is opened lazily and closed with the server. */
 export function createServer(options: CreateServerOptions = {}): McpServer {
-  const server = new McpServer({ name: SERVER_NAME, version: ENGINE_VERSION });
+  const server = new McpServer(
+    { name: SERVER_NAME, version: ENGINE_VERSION },
+    { maxToolInputElements: MCP_MAX_TOOL_INPUT_ELEMENTS }
+  );
   const defaultPreviewWidth = options.remote ? REMOTE_ROLL_PREVIEW_DEFAULT_WIDTH : ROLL_PREVIEW_DEFAULT_WIDTH;
   const publicBaseUrl = canonicalBaseUrl(options.publicBaseUrl ?? process.env.APP_ORIGIN);
 
@@ -547,7 +559,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     .string()
     .min(1)
     .describe(
-      'One source frame: raw base64 PNG/JPEG, a data:image/png|jpeg;base64,… URI, or an https URL fetched server-side (SSRF-safe; size and timeout limited). Prefer https URLs: inline base64 shares the hosted 4 MiB request body with the JSON.'
+      `One source frame: raw base64 PNG/JPEG, a data:image/png|jpeg;base64,… URI, or an https URL fetched server-side (SSRF-safe; size and timeout limited). Prefer https URLs for anything that would push the POST body over ${MCP_HTTP_MAX_REQUEST_BODY_BYTES} bytes (4 MiB): inline base64 shares that configured request cap with the JSON.`
     );
 
   server.registerTool(
@@ -558,8 +570,8 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
         'Rotoscope source frames through one recipe layer at one seed and one exact engine pin (required; no fallback to the latest engine).',
         `Mirrors CLI \`triangle sequence\`. Frames are ephemeral PNGs (or one GIF when encode=gif) plus a sequence.json-shaped manifest; they are not saved as rolls.`,
         "recipe.base may be { rollId, lock, ids? } instead of { scene } (exactly one): the boundary loads that stored roll's saved scene before generate.",
-        `Hosted transport cap: a single POST /mcp request body must stay under ${MCP_HTTP_MAX_REQUEST_BODY_BYTES} bytes (4 MiB, the MCP SDK default; the server does not raise it). Inline base64 frames and the JSON around them share that budget (base64 is 4/3 the decoded size), so a request that would fit the decoded caps below can still get 413 before this tool runs. Send https URL frames instead: the server fetches them, so they do not count toward the body. Stored frame references are planned in PAT-88.`,
-        `Pass "frames" as an array of base64 PNG/JPEG, data URIs, or https URLs (max ${HOSTED_SEQUENCE_FRAME_CAP}; per-frame max ${HOSTED_SEQUENCE_FRAME_MAX_BYTES} bytes decoded; total max ${HOSTED_SEQUENCE_TOTAL_MAX_BYTES} bytes decoded). These decoded budgets are separate from the 4 MiB HTTP body cap.`,
+        `Hosted transport cap: createHttpHandler sets maxRequestBodySize to ${MCP_HTTP_MAX_REQUEST_BODY_BYTES} bytes (4 MiB). A single POST /mcp body over that gets 413 before this tool runs. Inline base64 frames and the JSON around them share that budget (base64 is 4/3 the decoded size; realistically about 3 MiB of decoded inline frames), so a request that would fit the decoded caps below can still get 413. Send https URL frames instead: the server fetches them, so they do not count toward the body. Stored frame references are planned in PAT-88.`,
+        `Pass "frames" as an array of base64 PNG/JPEG, data URIs, or https URLs (max ${HOSTED_SEQUENCE_FRAME_CAP}; per-frame max ${HOSTED_SEQUENCE_FRAME_MAX_BYTES} bytes decoded; total max ${HOSTED_SEQUENCE_TOTAL_MAX_BYTES} bytes decoded). The 32 MiB decoded total applies to https URL frames fetched outside the body; inline frames are limited by the 4 MiB request cap first.`,
         `Output budget: rendered PNG frames (or the one GIF) may total at most ${HOSTED_SEQUENCE_OUTPUT_MAX_BYTES} bytes. Over that, the call fails with isError; send fewer frames, use a smaller canvas, or use encode "gif".`,
         'Refuse recipes that use placement.action "retry" (same message as the CLI). MP4 is not available on the hosted tool.'
       ].join(' '),
@@ -575,7 +587,9 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
           .array(sequenceFrame)
           .min(1)
           .max(HOSTED_SEQUENCE_FRAME_CAP)
-          .describe(`Source frames in order (1–${HOSTED_SEQUENCE_FRAME_CAP})`),
+          .describe(
+            `Source frames in order (1–${HOSTED_SEQUENCE_FRAME_CAP}). Inline base64/data-URI frames must fit under the hosted ${MCP_HTTP_MAX_REQUEST_BODY_BYTES}-byte (4 MiB) request body with the rest of the JSON; use https URLs for larger sets (decoded caps still apply).`
+          ),
         layer: z.number().int().min(0).default(0).describe('Layer whose designs.image receives each frame'),
         fps: z
           .number()
@@ -921,6 +935,177 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
         [image(png)]
       );
     })
+  );
+
+  const paletteRow = z.object({
+    id: z.string(),
+    kind: z.literal('palette'),
+    name: z.string(),
+    colors: z.array(z.string()),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+    linkCount: z.number()
+  });
+  const paletteColors = z
+    .array(z.string().regex(/^#[0-9a-fA-F]{6}$/, 'expected a #rrggbb color'))
+    .min(1)
+    .describe('Ordered #rrggbb list copied into designs.palette');
+  const applyMode = z
+    .enum(['copy', 'link'])
+    .default('copy')
+    .describe(
+      'copy (default): unlinked snapshot into the layer palette. link: also keep a live reference outside the recipe schema so later palette edits can push new revisions; already-saved rolls stay on their old hex snapshot.'
+    );
+
+  server.registerTool(
+    'list_palettes',
+    {
+      title: 'List named palettes',
+      description:
+        'Saved named palettes (saved designs v1, kind palette). Colors are #rrggbb lists. Live links to recipe layers are counted but stored outside recipe JSON.',
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+      outputSchema: z.object({ palettes: z.array(paletteRow) })
+    },
+    () => result({ palettes: db().savedDesigns.listPalettes() })
+  );
+
+  server.registerTool(
+    'get_palette',
+    {
+      title: 'Get a named palette',
+      description: 'Return one saved named palette by name or id.',
+      inputSchema: z.object({ name: z.string().min(1).describe('Palette name or id') }),
+      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+      outputSchema: paletteRow
+    },
+    ({ name }) => result(db().savedDesigns.getPalette(name))
+  );
+
+  server.registerTool(
+    'save_palette',
+    {
+      title: 'Save a named palette',
+      description:
+        'Create or overwrite a named palette. Overwrite propagates new colors into every live-linked recipe layer as a new revision; already-saved rolls keep their old snapshotted hex list.',
+      inputSchema: z.object({
+        name: z.string().min(1).describe('Palette name'),
+        colors: paletteColors
+      }),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      outputSchema: z.object({
+        palette: paletteRow,
+        created: z.boolean(),
+        propagated: z.array(
+          z.object({
+            recipe: z.string(),
+            layerIndex: z.number(),
+            revision: z.number(),
+            created: z.boolean()
+          })
+        )
+      })
+    },
+    ({ name, colors }) => {
+      const saved = db().savedDesigns.savePalette({ name, colors });
+      return result({
+        palette: saved.palette,
+        created: saved.created,
+        propagated: saved.propagated.map((row) => ({
+          recipe: row.recipe,
+          layerIndex: row.layerIndex,
+          revision: row.revision,
+          created: row.created
+        }))
+      });
+    }
+  );
+
+  server.registerTool(
+    'rename_palette',
+    {
+      title: 'Rename a named palette',
+      description: 'Rename a saved named palette. Live links stay attached by id.',
+      inputSchema: z.object({
+        name: z.string().min(1).describe('Current palette name or id'),
+        newName: z.string().min(1).describe('New palette name')
+      }),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      outputSchema: paletteRow
+    },
+    ({ name, newName }) => result(db().savedDesigns.renamePalette(name, newName))
+  );
+
+  server.registerTool(
+    'delete_palette',
+    {
+      title: 'Delete a named palette',
+      description:
+        'Delete a saved named palette and its live links. Linked recipes keep their last snapshotted designs.palette colors.',
+      inputSchema: z.object({ name: z.string().min(1).describe('Palette name or id') }),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      outputSchema: z.object({ deleted: z.boolean(), name: z.string() })
+    },
+    ({ name }) => {
+      db().savedDesigns.deletePalette(name);
+      return result({ deleted: true, name });
+    }
+  );
+
+  server.registerTool(
+    'apply_palette',
+    {
+      title: 'Apply a named palette to a recipe layer',
+      description:
+        "Copy a named palette into a stored recipe layer's designs.palette (new revision when colors change). mode=copy (default) is an unlinked snapshot; mode=link also stores a live reference outside the recipe schema so later palette edits can update the layer. Already-saved rolls are never rewritten.",
+      inputSchema: z.object({
+        name: z.string().min(1).describe('Palette name or id'),
+        recipe: storedName,
+        layerIndex: z.number().int().min(0).default(0),
+        mode: applyMode
+      }),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      outputSchema: z.object({
+        palette: paletteRow,
+        recipe: z.string(),
+        recipeId: z.string(),
+        layerIndex: z.number(),
+        mode: z.enum(['copy', 'link']),
+        revision: z.number(),
+        engineVersion: z.string(),
+        created: z.boolean(),
+        colors: z.array(z.string())
+      })
+    },
+    ({ name, recipe, layerIndex, mode }) =>
+      result(
+        db().savedDesigns.applyPalette({
+          palette: name,
+          recipe,
+          layerIndex,
+          mode
+        })
+      )
   );
 
   return server;

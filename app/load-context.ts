@@ -5,11 +5,23 @@ import type {
 } from '@shared/generation';
 import type { RollFeedApi } from '@shared/rolls/feed';
 import type { SharesApi } from '@shared/rolls/shares';
+import type { SavedDesignsApi } from '@shared/saved-designs';
 import type { SketchListItem } from '@shared/sketch';
 import type { ArtworksApi } from '@shared/studio/artworks';
 import type { CollectionsApi } from '@shared/studio/collections';
+import type { OffersApi } from '@shared/studio/offers';
+import type { PublicationsApi } from '@shared/studio/publications';
+import type { AuthApi } from '../server/auth/create-auth-api.js';
+
+export type AuthenticatedUser = {
+  id: string;
+  username: string;
+  name: string | null;
+  email: string | null;
+};
 
 export type HostServices = {
+  currentUser?: AuthenticatedUser;
   sketchService: {
     listSketches(): Promise<SketchListItem[]>;
     getSketch(id: string): Promise<SketchListItem | null>;
@@ -29,6 +41,11 @@ export type HostServices = {
   artworks: ArtworksApi;
   shares: SharesApi;
   collections: CollectionsApi;
+  offers: OffersApi;
+  publications: PublicationsApi;
+  savedDesigns: SavedDesignsApi;
+  /** Present when GitHub OAuth env is configured (always in production). */
+  auth?: AuthApi;
 };
 
 declare module 'react-router' {

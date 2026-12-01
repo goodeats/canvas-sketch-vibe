@@ -101,6 +101,45 @@ send no `Origin` header, such as Cursor and curl, are allowed.
 | `get_roll_image` | Returns a roll's PNG plus `resource_link` blocks for its HTTPS PNG and SVG. Omit `width` to get the stored image; a width re-renders with the roll's pinned engine. |
 | `upgrade_recipe` | Copies a revision onto a newer pin. The original stays. |
 | `upgrade_roll` | Copies a roll onto a newer pin, keeps the source seed, and sets `parentRollId` to the source. |
+| `list_palettes` | Lists saved named palettes (`kind: "palette"`). |
+| `get_palette` | Returns one named palette by name or id. |
+| `save_palette` | Creates or overwrites a named palette. Overwrite propagates live-linked layers as new revisions. |
+| `rename_palette` | Renames a named palette. Links stay by id. |
+| `delete_palette` | Deletes a named palette and its live links. Recipe hex snapshots stay. |
+| `apply_palette` | Copies a palette into a stored recipe layer. `mode: "copy"` (default) is unlinked; `mode: "link"` keeps a live reference outside the recipe schema. |
+
+### Tool errors
+
+Tool failures come back as a normal tool result with `isError: true` and actionable
+text (not a JSON-RPC protocol error). A thrown `RecipeError` is remapped to
+`invalid recipe:…` and still sets `isError: true` on both stdio and hosted
+`POST /mcp` (`createMcpHandler`). This table mirrors the matrix tests in
+`packages/triangle-mcp/test/tool-error-matrix.test.ts` and
+`server/mcp-route.test.ts`.
+
+| Tool | Success sample | `isError` sample |
+| ---- | -------------- | ---------------- |
+| `list_presets` | Empty args → preset list | — (no application failure path) |
+| `validate_recipe` | Valid recipe → `{ ok: true, … }` | Invalid recipe JSON (`RecipeError`) |
+| `roll` | Tiny recipe, `save: true` | Invalid recipe JSON (`RecipeError`) |
+| `sequence` | One frame + exact `engineVersion` | Invalid recipe JSON (`RecipeError`) |
+| `save_recipe` | Valid named recipe | Invalid recipe JSON (`RecipeError`) |
+| `list_recipes` | First page | Tampered / invalid `cursor` |
+| `get_recipe` | Stored name | Unknown name |
+| `list_rolls` | First page | Tampered / invalid `cursor` |
+| `star_roll` | Existing `rollId` | Unknown `rollId` |
+| `get_roll_image` | Existing `rollId` | Unknown `rollId` |
+| `upgrade_recipe` | Stored name + retained pin | Unknown name |
+| `upgrade_roll` | Existing `rollId` + retained pin | Unknown `rollId` |
+| `list_palettes` | Empty args → palette list | — (empty library is success) |
+| `get_palette` | Saved name | Unknown name |
+| `save_palette` | Name + `#rrggbb` list | Empty / invalid colors |
+| `rename_palette` | Existing name → new name | Unknown name |
+| `delete_palette` | Existing name | Unknown name |
+| `apply_palette` | Palette + stored recipe | Unknown palette or recipe |
+
+Every tool sets `openWorldHint` explicitly: `false` for the closed art DB, except
+`sequence` (`true`) because it may fetch https frame URLs.
 
 New work in the app starts at **1080×1920 (9:16 iPhone portrait)**. MCP does not
 invent a canvas: `recipe.canvas.width` and `height` are required, so pass them in
@@ -167,10 +206,11 @@ hosted `/mcp` uses the request origin, and stdio falls back to
 an exact engine pin. Positions stay put; only the sampled image changes.
 
 - Pass `frames` as base64 PNG/JPEG, data URIs, or HTTPS URLs. Hosted decoded
-  caps are 48 frames, 2 MB per frame, and 32 MB total.
-- The hosted request body is capped at 4 MiB. Inline base64 shares that budget
-  with the JSON around it, so prefer HTTPS URLs for larger sets; the server
-  fetches them and the decoded caps still apply.
+  caps are 48 frames, 2 MB per frame, and 32 MB total (https-fetched frames).
+- The hosted request body is capped at 4 MiB (`maxRequestBodySize`, set
+  explicitly). Inline base64 shares that budget with the JSON around it
+  (~3 MiB decoded in practice), so prefer HTTPS URLs for larger sets; the
+  server fetches them and the decoded caps still apply.
 - At most 8 MiB of rendered output comes back per call. Over that, use fewer
   frames, a smaller canvas, or `encode: "gif"`.
 - `encode: "gif"` returns one GIF. There is no hosted MP4.

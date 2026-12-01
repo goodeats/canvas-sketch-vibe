@@ -27,9 +27,9 @@ Skim the diff for:
 - User-facing behavior (routes, inspector panels, preview/export)
 - Shared model changes (`shared/sketch/`, `shared/templates/`)
 - Tests added or updated
-- Docs/skills that should move with the change (update in the same PR if small; note in test plan if deferred)
+- **Skills & docs check:** if the change introduces or changes a pattern, route, or architecture choice, add or update the matching `.cursor/skills/` skill and/or `docs/` / `docs/web/` page in this PR (same change if small; note in the test plan if deferred). In the PR body, briefly say whether a skill/doc was added, updated, or why none was needed (e.g. pure bugfix / chore).
 
-Do **not** commit secrets (`.env`, keys). Stop if the working tree has unrelated changes — commit or stash first.
+Do **not** commit secrets (`.env`, `.env.*` except tracked `.env.example`, `*.pem`, `*.key`). Stop if the working tree has unrelated changes — commit or stash first.
 
 ## Title
 
@@ -56,6 +56,10 @@ Avoid: `Update files` or a laundry list of paths.
 [PAT-xxx](https://linear.app/patndev/issue/PAT-xxx)
 
 Fixes PAT-xxx
+
+## Skills & docs
+
+[Added/updated: path(s) — or "none needed: <one-line why>"]
 
 ## How it was tested
 
@@ -107,6 +111,10 @@ gh pr create --base dev --title "..." --body "$(cat <<'EOF'
 [PAT-xxx](https://linear.app/patndev/issue/PAT-xxx)
 
 Fixes PAT-xxx
+
+## Skills & docs
+
+...
 
 ## How it was tested
 

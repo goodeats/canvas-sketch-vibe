@@ -8,6 +8,7 @@ import {
   variantLabel
 } from '@shared/studio/artworks';
 import { type CollectionSummary, collectionPath } from '@shared/studio/collections';
+import { formatOfferPrice, type OfferSummary, offerPath } from '@shared/studio/offers';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Form, Link, useNavigation } from 'react-router';
@@ -69,16 +70,20 @@ function EmptyNote({ children }: { children: ReactNode }) {
 export function ArtworkDetailView({
   artwork,
   collections,
+  offers,
   result
 }: {
   artwork: ArtworkDetail;
   collections: CollectionSummary[];
+  offers: OfferSummary[];
   result?: ArtworkActionResult | null;
 }) {
   const navigation = useNavigation();
   const busy = navigation.state !== 'idle';
   const assigned = new Set(artwork.collections.map((collection) => collection.id));
   const availableCollections = collections.filter((collection) => !assigned.has(collection.id));
+  const assignedOffers = new Set(artwork.offers.map((offer) => offer.id));
+  const availableOffers = offers.filter((offer) => !assignedOffers.has(offer.id));
 
   return (
     <main className="flex min-w-0 flex-col gap-6 p-4 md:p-6">
@@ -368,13 +373,61 @@ export function ArtworkDetailView({
             Offers
           </h2>
           {artwork.offers.length === 0 ? (
-            <EmptyNote>Packs and pricing land in the offers ticket.</EmptyNote>
+            <EmptyNote>Not in any offer yet.</EmptyNote>
           ) : (
-            <ul className="list-none text-sm">
+            <ul className="flex list-none flex-col gap-1.5 text-sm">
               {artwork.offers.map((offer) => (
-                <li key={offer.id}>{offer.name}</li>
+                <li key={offer.id} className="flex min-w-0 items-center justify-between gap-2">
+                  <Link
+                    to={offerPath(offer.id)}
+                    className="min-w-0 truncate underline-offset-4 hover:underline"
+                  >
+                    {offer.name}
+                  </Link>
+                  <Form method="post">
+                    <input type="hidden" name="intent" value="remove-from-offer" />
+                    <input type="hidden" name="offerId" value={offer.id} />
+                    <Button
+                      type="submit"
+                      variant="ghost"
+                      size="icon-lg"
+                      className="text-muted-foreground hover:text-destructive size-11 shrink-0"
+                      aria-label={`Remove from ${offer.name}`}
+                      disabled={busy}
+                    >
+                      <Trash2 aria-hidden="true" />
+                    </Button>
+                  </Form>
+                </li>
               ))}
             </ul>
+          )}
+          {availableOffers.length > 0 ? (
+            <Form method="post" className="mt-1 flex min-w-0 flex-col gap-2">
+              <input type="hidden" name="intent" value="add-to-offer" />
+              <Label htmlFor="add-to-offer">Add to offer</Label>
+              <select
+                id="add-to-offer"
+                name="offerId"
+                defaultValue={availableOffers[0]?.id ?? ''}
+                className="border-input bg-background min-h-11 w-full min-w-0 rounded-lg border px-2 text-base"
+              >
+                {availableOffers.map((offer) => (
+                  <option key={offer.id} value={offer.id}>
+                    {offer.name} · {formatOfferPrice(offer.basePriceCents, offer.currency)}
+                  </option>
+                ))}
+              </select>
+              <Button type="submit" variant="outline" className="min-h-11" disabled={busy}>
+                Add
+              </Button>
+            </Form>
+          ) : (
+            <p className="text-muted-foreground text-xs">
+              {offers.length === 0
+                ? 'No offers exist yet. Create one in Offers.'
+                : 'This artwork is in every offer.'}
+            </p>
           )}
         </section>
         <section aria-labelledby="publications-heading" className="flex min-w-0 flex-col gap-2">
@@ -382,12 +435,27 @@ export function ArtworkDetailView({
             Publications
           </h2>
           {artwork.publications.length === 0 ? (
-            <EmptyNote>Channel listings and promos land in the publications ticket.</EmptyNote>
+            <EmptyNote>
+              Not on any channel yet. Create a listing or promo in{' '}
+              <Link
+                to="/publications"
+                className="underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                Publications
+              </Link>
+              .
+            </EmptyNote>
           ) : (
             <ul className="list-none text-sm">
               {artwork.publications.map((publication) => (
                 <li key={publication.id} className="break-words">
-                  {publication.channel} · {publication.type} · {publication.status}
+                  <Link
+                    to={`/publications/${encodeURIComponent(publication.id)}`}
+                    className="underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                  >
+                    {publication.channel}
+                  </Link>{' '}
+                  · {publication.type} · {publication.status}
                 </li>
               ))}
             </ul>
