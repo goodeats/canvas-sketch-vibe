@@ -9,7 +9,8 @@ recipe with one **seed**, one **pinned engine**, and a stored PNG.
 - **Starred** is your keeper list at [Starred](/rolls/starred). On desktop it is
   in the sidebar; on a phone it is under **More**.
 
-The bottom bar on a phone has **Rolls**, **Lab**, **Docs**, and **More**.
+The bottom bar on a phone has **Rolls**, **Lab**, **Studio**, and **More**.
+Docs stays under **More**.
 
 ## Find a roll
 

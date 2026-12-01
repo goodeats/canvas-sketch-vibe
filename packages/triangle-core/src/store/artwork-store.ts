@@ -180,6 +180,14 @@ export interface PublicationSummaryRow {
 
 export interface PublicationDetailRow extends PublicationSummaryRow {}
 
+/** Raw rows the Studio dashboard rollup needs (assembled in the publications service). */
+export interface DashboardMetricsSource {
+  publications: PublicationSummaryRow[];
+  offerNames: Record<string, string>;
+  offerRolls: Record<string, string[]>;
+  collections: Array<{ id: string; name: string; rollIds: string[] }>;
+}
+
 export interface PublicationInputRow {
   type: 'sale' | 'promo';
   channel: string;
@@ -743,6 +751,49 @@ export class ArtworkStore {
   deletePublication(publicationId: string): void {
     this.assertPublication(publicationId);
     this.db.delete(publications).where(eq(publications.id, publicationId)).run();
+  }
+
+  /**
+   * Source rows for Studio dashboard rollups (PAT-186). The publications service
+   * runs the pure aggregator; the store only reads hand-entered publication fields
+   * plus offer/collection membership for breakdowns.
+   */
+  getDashboardMetricsSource(): DashboardMetricsSource {
+    const publicationRows = this.listPublications();
+    const offerRows = this.db.select({ id: offers.id, name: offers.name }).from(offers).all();
+    const offerNames = Object.fromEntries(offerRows.map((row) => [row.id, row.name]));
+    const offerRollRows = this.db
+      .select({ offerId: offerRolls.offerId, rollId: offerRolls.rollId })
+      .from(offerRolls)
+      .all();
+    const offerRollMap: Record<string, string[]> = {};
+    for (const row of offerRollRows) {
+      const list = offerRollMap[row.offerId] ?? [];
+      list.push(row.rollId);
+      offerRollMap[row.offerId] = list;
+    }
+    const collectionRows = this.listCollections();
+    const membership = this.db
+      .select({ collectionId: collectionRolls.collectionId, rollId: collectionRolls.rollId })
+      .from(collectionRolls)
+      .all();
+    const rollsByCollection = new Map<string, string[]>();
+    for (const row of membership) {
+      const list = rollsByCollection.get(row.collectionId) ?? [];
+      list.push(row.rollId);
+      rollsByCollection.set(row.collectionId, list);
+    }
+
+    return {
+      publications: publicationRows,
+      offerNames,
+      offerRolls: offerRollMap,
+      collections: collectionRows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        rollIds: rollsByCollection.get(row.id) ?? []
+      }))
+    };
   }
 
   private toPublicationSummary(row: typeof publications.$inferSelect): PublicationSummaryRow {

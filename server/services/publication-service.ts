@@ -4,6 +4,7 @@ import type {
   RecipeStore
 } from '@canvas-sketch-vibe/triangle-core/store';
 import { StoreError } from '@canvas-sketch-vibe/triangle-core/store';
+import { computeDashboardMetrics } from '../../shared/studio/dashboard-metrics.js';
 import {
   type PublicationDetail,
   type PublicationSummary,
@@ -69,6 +70,30 @@ export function createPublications(store: RecipeStore): PublicationsApi {
 
     delete(publicationId) {
       store.artwork.deletePublication(publicationId);
+    },
+
+    dashboardMetrics() {
+      const source = store.artwork.getDashboardMetricsSource();
+      return computeDashboardMetrics({
+        publications: source.publications.map((row) => ({
+          id: row.id,
+          channel: row.channel,
+          type: row.type,
+          status: row.status,
+          publishedAt: row.publishedAt,
+          netCents: row.netCents,
+          visits: row.visits,
+          orders: row.orders,
+          referralTag: row.referralTag,
+          rollId: row.rollId,
+          offerId: row.offerId,
+          targetOfferId: row.targetOfferId,
+          subjectLabel: row.subjectLabel
+        })),
+        offerNames: source.offerNames,
+        offerRolls: source.offerRolls,
+        collections: source.collections
+      });
     }
   };
 }

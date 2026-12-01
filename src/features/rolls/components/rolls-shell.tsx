@@ -1,10 +1,18 @@
 import { ROLLS_PATH } from '@shared/rolls/feed';
-import { BookOpen, Images, PenTool } from 'lucide-react';
+import { Images, LayoutDashboard, PenTool } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useRouteLoaderData } from 'react-router';
 import { AppPanels, type AppPanelsLayout, type AppPanelTab } from '@/components/layout/app-panels';
 import { RollSidebarBody, type RollsSection } from './roll-sidebar';
 import { Wordmark } from './wordmark';
+
+const STUDIO_SECTIONS = new Set<RollsSection>([
+  'studio',
+  'artworks',
+  'collections',
+  'offers',
+  'publications'
+]);
 
 export function RollsShell({
   section,
@@ -33,7 +41,7 @@ export function RollsShell({
   const leftOpen = defaultOpen ?? root?.sidebarOpen ?? true;
   const rightOpen = root?.panelRightOpen ?? defaultRightOpen;
   const onFeed = section === 'feed' || section === 'detail';
-  const onLearn = section === 'docs' || section === 'guides';
+  const onStudio = STUDIO_SECTIONS.has(section);
   const tabs: AppPanelTab[] = [
     {
       id: 'rolls',
@@ -50,11 +58,11 @@ export function RollsShell({
       current: section === 'lab'
     },
     {
-      id: 'docs',
-      label: 'Docs',
-      href: '/docs',
-      icon: <BookOpen aria-hidden="true" />,
-      current: onLearn
+      id: 'studio',
+      label: 'Studio',
+      href: '/dashboard',
+      icon: <LayoutDashboard aria-hidden="true" />,
+      current: onStudio
     }
   ];
 

@@ -59,8 +59,8 @@ Open [the app](/) in your phone's browser, then add it to the home screen:
 - **Android (Chrome):** menu → **Install app** (or **Add to Home screen**).
 
 The app opens on Rolls, works in a standalone window, and keeps the Rolls, Lab,
-Docs, and More tabs on the bottom bar. The theme control in the sidebar switches
-light, dark, and system.
+Studio, and More tabs on the bottom bar. Docs and Guides stay under More. The
+theme control in the sidebar switches light, dark, and system.
 
 ## Where next
 
