@@ -8,6 +8,7 @@ import type { SharesApi } from '@shared/rolls/shares';
 import type { SavedDesignsApi } from '@shared/saved-designs';
 import type { SketchListItem } from '@shared/sketch';
 import type { ArtworksApi } from '@shared/studio/artworks';
+import type { CampaignsApi } from '@shared/studio/campaigns';
 import type { CollectionsApi } from '@shared/studio/collections';
 import type { OffersApi } from '@shared/studio/offers';
 import type { PublicationsApi } from '@shared/studio/publications';
@@ -43,6 +44,7 @@ export type HostServices = {
   collections: CollectionsApi;
   offers: OffersApi;
   publications: PublicationsApi;
+  campaigns: CampaignsApi;
   savedDesigns: SavedDesignsApi;
   /** Present when GitHub OAuth env is configured (always in production). */
   auth?: AuthApi;

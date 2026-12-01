@@ -9,6 +9,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { ENGINE_VERSION, UNRESOLVED_ENGINE_PIN } from '../src/index.js';
 import {
   artworkVariants,
+  campaigns,
+  campaignVariantPublications,
+  campaignVariants,
   collectionRolls,
   collections,
   connections,
@@ -192,6 +195,9 @@ describe('recipe store via the CLI', () => {
       offers,
       offerRolls,
       publications,
+      campaigns,
+      campaignVariants,
+      campaignVariantPublications,
       savedDesigns,
       savedDesignLinks
     ]) {
@@ -253,6 +259,9 @@ describe('recipe store via the CLI', () => {
       offers,
       offerRolls,
       publications,
+      campaigns,
+      campaignVariants,
+      campaignVariantPublications,
       savedDesigns,
       savedDesignLinks
     ]) {
@@ -336,6 +345,9 @@ describe('recipe store via the CLI', () => {
       offers,
       offerRolls,
       publications,
+      campaigns,
+      campaignVariants,
+      campaignVariantPublications,
       savedDesigns,
       savedDesignLinks
     ]) {

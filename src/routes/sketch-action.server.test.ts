@@ -31,6 +31,7 @@ function args(intent: string, payload?: unknown, sketchId?: string) {
     collections: {} as HostServices['collections'],
     offers: {} as HostServices['offers'],
     publications: {} as HostServices['publications'],
+    campaigns: {} as HostServices['campaigns'],
     savedDesigns: {} as HostServices['savedDesigns']
   };
 

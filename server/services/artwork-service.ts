@@ -31,7 +31,8 @@ function toDetail(row: ArtworkDetailRow): ArtworkDetail {
     recipeJson: row.recipeJson,
     collections: row.collections,
     offers: row.offers,
-    publications: row.publications
+    publications: row.publications,
+    campaigns: row.campaigns
   };
 }
 
