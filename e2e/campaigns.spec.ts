@@ -54,7 +54,7 @@ test('create a campaign, add a variant, declare a winner, and reload', async ({ 
   await expect(page.getByRole('table')).toContainText('calm nursery');
   await expect(page.getByRole('table')).toContainText('Gumroad');
 
-  await page.getByLabel('Winner').selectOption({ label: 'calm nursery' });
+  await page.locator('#winner-variant').selectOption({ label: 'calm nursery' });
   await page.getByRole('button', { name: 'Save winner' }).click();
   await expect(page.getByRole('status')).toContainText('Winner declared');
   await expect(page.getByText('Declared winner').first()).toBeVisible();
@@ -74,7 +74,7 @@ test('seeded campaign appears on offer detail and dashboard links to campaigns',
 
   await page.goto('/dashboard');
   await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Campaigns', exact: true })).toHaveAttribute(
+  await expect(page.locator('#rolls-content').getByRole('link', { name: 'Campaigns', exact: true })).toHaveAttribute(
     'href',
     '/campaigns'
   );
