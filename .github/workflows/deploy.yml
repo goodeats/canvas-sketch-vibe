@@ -54,6 +54,9 @@ jobs:
       - uses: actions/checkout@v7
       - uses: superfly/flyctl-actions/setup-flyctl@1.6
       - name: Deploy to Fly
+        env:
+          VITE_PUBLIC_POSTHOG_PROJECT_TOKEN: ${{ secrets.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN }}
+          VITE_PUBLIC_POSTHOG_HOST: ${{ secrets.VITE_PUBLIC_POSTHOG_HOST }}
         run: |
           # Tokens copied out of a terminal often carry line breaks, which flyctl rejects as an invalid header.
           FLY_API_TOKEN="$(printf '%s' "$FLY_API_TOKEN" | tr -d '\r\n')"
@@ -62,9 +65,19 @@ jobs:
             exit 1
           fi
           export FLY_API_TOKEN
-          # The server refuses to start without these; fail here so the running machine is never replaced.
+          # Vite inlines these at image build time; empty secrets would ship a silent PostHog client.
+          if [ -z "$VITE_PUBLIC_POSTHOG_PROJECT_TOKEN" ]; then
+            echo "::error::Repository secret VITE_PUBLIC_POSTHOG_PROJECT_TOKEN is missing (docs/plans/deployment.md, step 6)."
+            exit 1
+          fi
+          if [ -z "$VITE_PUBLIC_POSTHOG_HOST" ]; then
+            echo "::error::Repository secret VITE_PUBLIC_POSTHOG_HOST is missing (docs/plans/deployment.md, step 6)."
+            exit 1
+          fi
+          # The server refuses to start without the GitHub gate secrets; PostHog runtime vars feed
+          # server OTEL lifecycle logs (server/instrument.ts). Fail here so the running machine is never replaced.
           names=$(flyctl secrets list --app "$APP" --json | jq -r '.[].name')
-          for secret in GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET ALLOWED_GITHUB_USER_ID SESSION_SECRET; do
+          for secret in GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET ALLOWED_GITHUB_USER_ID SESSION_SECRET VITE_PUBLIC_POSTHOG_PROJECT_TOKEN VITE_PUBLIC_POSTHOG_HOST; do
             if ! printf '%s\n' "$names" | grep -qx "$secret"; then
               echo "::error::Fly app $APP is missing secret $secret (docs/plans/deployment.md, step 5)."
               exit 1
@@ -72,6 +85,8 @@ jobs:
           done
           flyctl deploy --remote-only --app "$APP" \
             --build-arg COMMIT_SHA=${{ github.sha }} \
+            --build-arg VITE_PUBLIC_POSTHOG_PROJECT_TOKEN="$VITE_PUBLIC_POSTHOG_PROJECT_TOKEN" \
+            --build-arg VITE_PUBLIC_POSTHOG_HOST="$VITE_PUBLIC_POSTHOG_HOST" \
             --image-label ${{ github.sha }}
       - name: Smoke check staging
         if: github.ref_name == 'dev'

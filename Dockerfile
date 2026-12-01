@@ -19,6 +19,14 @@ RUN --mount=type=cache,target=/root/.npm \
   npm ci --ignore-scripts && npm run postinstall
 
 FROM deps AS build
+# Vite inlines VITE_* at `npm run build`. Pass these as --build-arg from deploy.yml
+# (GitHub Actions secrets). Staging and production share one image + one PostHog project;
+# do not bake VITE_PUBLIC_POSTHOG_ENVIRONMENT here — the client derives `environment`
+# from hostname (shared/posthog/environment.ts).
+ARG VITE_PUBLIC_POSTHOG_PROJECT_TOKEN
+ARG VITE_PUBLIC_POSTHOG_HOST
+ENV VITE_PUBLIC_POSTHOG_PROJECT_TOKEN=${VITE_PUBLIC_POSTHOG_PROJECT_TOKEN} \
+  VITE_PUBLIC_POSTHOG_HOST=${VITE_PUBLIC_POSTHOG_HOST}
 COPY . .
 # react-router build → build/client (assets) + build/server (request handler)
 # In-app docs/guides Markdown + guide PNGs are imported here (docs/web, docs/guides); keep them in context.
@@ -70,11 +78,17 @@ RUN mv sketches/assets sketches/assets-seed \
   && ln -s /data/prompts prompts
 
 ARG COMMIT_SHA=unknown
+# Same public PostHog vars for server OTEL lifecycle logs (server/instrument.ts).
+# Fly secrets with these names override the image ENV at runtime when set.
+ARG VITE_PUBLIC_POSTHOG_PROJECT_TOKEN
+ARG VITE_PUBLIC_POSTHOG_HOST
 ENV NODE_ENV=production \
   PORT=8080 \
   DATA_DIR=/data \
   ART_DB_PATH=/data/art.sqlite \
-  COMMIT_SHA=${COMMIT_SHA}
+  COMMIT_SHA=${COMMIT_SHA} \
+  VITE_PUBLIC_POSTHOG_PROJECT_TOKEN=${VITE_PUBLIC_POSTHOG_PROJECT_TOKEN} \
+  VITE_PUBLIC_POSTHOG_HOST=${VITE_PUBLIC_POSTHOG_HOST}
 
 EXPOSE 8080
 CMD ["/app/scripts/start-fly.sh"]
