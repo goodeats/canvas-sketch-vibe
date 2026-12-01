@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { CampaignSummary } from './campaigns.js';
 import type { PublicationSummary } from './publications.js';
 
 /** Studio offers (PAT-184): a sellable pack of one or more rolls. Price is stored, never charged. */
@@ -62,6 +63,8 @@ export interface OfferDetail extends OfferSummary {
   artworks: OfferArtwork[];
   /** Channel listings and promos that publish or advertise this offer. */
   publications: PublicationSummary[];
+  /** Campaigns that test this offer (PAT-228). */
+  campaigns: CampaignSummary[];
 }
 
 /** The hand-entered fields on the offer form. */

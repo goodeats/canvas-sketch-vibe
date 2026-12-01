@@ -11,7 +11,8 @@ const STUDIO_SECTIONS = new Set<RollsSection>([
   'artworks',
   'collections',
   'offers',
-  'publications'
+  'publications',
+  'campaigns'
 ]);
 
 export function RollsShell({

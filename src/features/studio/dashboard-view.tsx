@@ -240,6 +240,9 @@ export function DashboardView({ staging, metrics }: { staging: boolean; metrics:
           <Button asChild variant="outline" className="min-h-11">
             <Link to="/publications">Publications</Link>
           </Button>
+          <Button asChild variant="outline" className="min-h-11">
+            <Link to="/campaigns">Campaigns</Link>
+          </Button>
         </section>
       </main>
     </RollsShell>

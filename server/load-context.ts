@@ -4,6 +4,7 @@ import type { App } from './app.js';
 import { createAuthApi } from './auth/create-auth-api.js';
 import { authRequestMeta, type CookieSessionBag } from './auth/flow.js';
 import { createArtworks } from './services/artwork-service.js';
+import { createCampaigns } from './services/campaign-service.js';
 import { createCollections } from './services/collection-service.js';
 import { imageGenerationService } from './services/image-generation-service.js';
 import { createOffers } from './services/offer-service.js';
@@ -39,6 +40,7 @@ export function createHostServices(app: App, request: Request) {
     collections: createCollections(app.store),
     offers: createOffers(app.store),
     publications: createPublications(app.store),
+    campaigns: createCampaigns(app.store),
     savedDesigns: createSavedDesigns(app.store),
     auth: undefined as ReturnType<typeof createAuthApi> | undefined
   };

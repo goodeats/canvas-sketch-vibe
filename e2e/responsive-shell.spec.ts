@@ -54,6 +54,7 @@ test.describe('responsive shell', () => {
         offerHref,
         '/publications',
         publicationHref,
+        '/campaigns',
         '/saved-designs',
         savedDesignHref,
         '/lab',

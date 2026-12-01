@@ -3,6 +3,7 @@ import { ROLLS_PATH, STARRED_ROLLS_PATH } from '@shared/rolls/feed';
 import { SAVED_DESIGNS_PATH } from '@shared/saved-designs';
 import {
   BookOpen,
+  FlaskConical,
   GraduationCap,
   Images,
   Layers,
@@ -48,6 +49,7 @@ export type RollsSection =
   | 'collections'
   | 'offers'
   | 'publications'
+  | 'campaigns'
   | 'saved-designs';
 
 const itemClass =
@@ -236,6 +238,19 @@ export function RollSidebarBody({
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'campaigns'}
+                  tooltip="Campaigns"
+                  className={itemClass}
+                >
+                  <Link to="/campaigns" aria-current={section === 'campaigns' ? 'page' : undefined}>
+                    <FlaskConical />
+                    <span>Campaigns</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -324,6 +339,14 @@ export function RollSidebarBody({
                   <Link to="/publications">
                     <Megaphone />
                     <span>Publications</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Campaigns" className={itemClass}>
+                  <Link to="/campaigns">
+                    <FlaskConical />
+                    <span>Campaigns</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

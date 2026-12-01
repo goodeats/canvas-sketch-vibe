@@ -7,6 +7,12 @@ import {
   type ArtworkVariant,
   variantLabel
 } from '@shared/studio/artworks';
+import {
+  CAMPAIGN_STATUS_LABELS,
+  CAMPAIGN_VARIANT_RESULT_LABELS,
+  campaignPath,
+  formatMetricValue
+} from '@shared/studio/campaigns';
 import { type CollectionSummary, collectionPath } from '@shared/studio/collections';
 import { formatOfferPrice, type OfferSummary, offerPath } from '@shared/studio/offers';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
@@ -456,6 +462,39 @@ export function ArtworkDetailView({
                     {publication.channel}
                   </Link>{' '}
                   · {publication.type} · {publication.status}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <section aria-labelledby="campaigns-heading" className="flex min-w-0 flex-col gap-2">
+          <h2 id="campaigns-heading" className="text-sm font-medium">
+            Campaigns
+          </h2>
+          {artwork.campaigns.length === 0 ? (
+            <EmptyNote>
+              Not featured in any campaign variant yet. Open{' '}
+              <Link
+                to="/campaigns"
+                className="underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                Campaigns
+              </Link>{' '}
+              to package this artwork with different angles.
+            </EmptyNote>
+          ) : (
+            <ul className="list-none text-sm">
+              {artwork.campaigns.map((link) => (
+                <li key={link.variantId} className="break-words">
+                  <Link
+                    to={campaignPath(link.campaignId)}
+                    className="underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                  >
+                    {link.campaignName}
+                  </Link>{' '}
+                  · {link.angleName} · {CAMPAIGN_STATUS_LABELS[link.campaignStatus]} ·{' '}
+                  {CAMPAIGN_VARIANT_RESULT_LABELS[link.result]} · {link.metricLabel}{' '}
+                  {formatMetricValue(link.metricValue)}
                 </li>
               ))}
             </ul>

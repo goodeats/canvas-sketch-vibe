@@ -28,6 +28,7 @@ function args(intent: string, payload: unknown, pathname = '/prompts/p1') {
     collections: {} as HostServices['collections'],
     offers: {} as HostServices['offers'],
     publications: {} as HostServices['publications'],
+    campaigns: {} as HostServices['campaigns'],
     savedDesigns: {} as HostServices['savedDesigns']
   };
 

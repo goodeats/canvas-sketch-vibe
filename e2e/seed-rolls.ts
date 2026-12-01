@@ -98,7 +98,7 @@ export default function seedRolls() {
     offerId: nurseryOffer.id,
     targetOfferId: null
   });
-  store.artwork.createPublication({
+  const nurseryPromo = store.artwork.createPublication({
     type: 'promo',
     channel: 'x-nursery-promo',
     url: 'https://x.com/example/status/1',
@@ -118,6 +118,38 @@ export default function seedRolls() {
     offerId: null,
     targetOfferId: nurseryOffer.id
   });
+  const nurseryCampaign = store.artwork.createCampaign({
+    name: 'nursery-angle-test',
+    hypothesis: 'Calm nursery copy will beat bold graphic on clicks.',
+    offerId: nurseryOffer.id,
+    metricLabel: 'clicks',
+    startDate: '2026-03-01',
+    endDate: null,
+    status: 'active',
+    notes: 'Seeded campaign for Studio e2e.'
+  });
+  const calmVariant = store.artwork.createCampaignVariant(nurseryCampaign.id, {
+    angleName: 'calm nursery',
+    channel: 'Gumroad',
+    positioning: 'Soft, quiet wall art.',
+    headline: 'Calm corners',
+    body: null,
+    ctaLabel: 'Shop the print',
+    cropMockupNotes: null,
+    featuredRollId: alpha.id,
+    artworkVariantId: null,
+    startDate: null,
+    endDate: null,
+    metricValue: 8,
+    result: 'pending',
+    landingSlug: 'calm-nursery',
+    landingPublished: false,
+    storefrontUrl: null
+  });
+  const calmVariantId = calmVariant.variants[0]?.id;
+  if (calmVariantId) {
+    store.artwork.linkCampaignPublication(nurseryCampaign.id, calmVariantId, nurseryPromo.id);
+  }
   let parentId: string | undefined;
   const threadRolls: { id: string; seed: string }[] = [];
   for (const seedName of ['thread-0', 'thread-1', 'thread-2', 'thread-3', 'thread-4', 'thread-5']) {

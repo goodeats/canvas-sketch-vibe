@@ -5,6 +5,7 @@ import {
   index,
   integer,
   primaryKey,
+  real,
   sqliteTable,
   text,
   uniqueIndex
@@ -232,6 +233,98 @@ export const publications = sqliteTable(
     index('publications_offer').on(table.offerId),
     index('publications_target_offer').on(table.targetOfferId),
     index('publications_channel').on(table.channel)
+  ]
+);
+
+/**
+ * A selling test of one offer across creative angles (PAT-228). Metric values and pass/fail stay
+ * manual; deleting a campaign never deletes the offer, rolls, or publications.
+ */
+export const campaigns = sqliteTable(
+  'campaigns',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull().unique(),
+    hypothesis: text('hypothesis').notNull(),
+    offerId: text('offer_id')
+      .notNull()
+      .references(() => offers.id, { onDelete: 'cascade' }),
+    /** Shared metric label for comparing variants, e.g. clicks, orders, visits. */
+    metricLabel: text('metric_label').notNull(),
+    startDate: text('start_date'),
+    endDate: text('end_date'),
+    status: text('status', { enum: ['draft', 'active', 'completed'] })
+      .notNull()
+      .default('draft'),
+    /** Hand-picked winning variant id. Soft reference; validated in the store. */
+    winnerVariantId: text('winner_variant_id'),
+    notes: text('notes'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull()
+  },
+  (table) => [index('campaigns_offer').on(table.offerId), index('campaigns_status').on(table.status)]
+);
+
+/**
+ * One creative angle / packaging of a campaign's offer (PAT-228). Optional featured roll must
+ * already sit on that offer. Landing slug is stored for PAT-231; no public route here.
+ */
+export const campaignVariants = sqliteTable(
+  'campaign_variants',
+  {
+    id: text('id').primaryKey(),
+    campaignId: text('campaign_id')
+      .notNull()
+      .references(() => campaigns.id, { onDelete: 'cascade' }),
+    angleName: text('angle_name').notNull(),
+    channel: text('channel'),
+    positioning: text('positioning'),
+    headline: text('headline'),
+    body: text('body'),
+    ctaLabel: text('cta_label'),
+    cropMockupNotes: text('crop_mockup_notes'),
+    featuredRollId: text('featured_roll_id').references(() => rolls.id, { onDelete: 'set null' }),
+    artworkVariantId: text('artwork_variant_id').references(() => artworkVariants.id, {
+      onDelete: 'set null'
+    }),
+    startDate: text('start_date'),
+    endDate: text('end_date'),
+    /** Manual metric value only in v1; empty is allowed. */
+    metricValue: real('metric_value'),
+    result: text('result', { enum: ['pending', 'pass', 'fail'] })
+      .notNull()
+      .default('pending'),
+    /** Human-readable unique slug for a future public landing page (PAT-231). */
+    landingSlug: text('landing_slug'),
+    landingPublished: integer('landing_published', { mode: 'boolean' }).notNull().default(false),
+    storefrontUrl: text('storefront_url'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull()
+  },
+  (table) => [
+    index('campaign_variants_campaign').on(table.campaignId),
+    index('campaign_variants_featured_roll').on(table.featuredRollId),
+    uniqueIndex('campaign_variants_landing_slug').on(table.landingSlug)
+  ]
+);
+
+/**
+ * Many-to-many link from a creative variant to existing publications (PAT-228). Cascades on both
+ * sides so deleting a campaign or publication only drops the join row.
+ */
+export const campaignVariantPublications = sqliteTable(
+  'campaign_variant_publications',
+  {
+    variantId: text('variant_id')
+      .notNull()
+      .references(() => campaignVariants.id, { onDelete: 'cascade' }),
+    publicationId: text('publication_id')
+      .notNull()
+      .references(() => publications.id, { onDelete: 'cascade' })
+  },
+  (table) => [
+    primaryKey({ columns: [table.variantId, table.publicationId] }),
+    index('campaign_variant_publications_publication').on(table.publicationId)
   ]
 );
 

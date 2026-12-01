@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { CampaignIncomingLink } from './campaigns.js';
 import type { DashboardMetrics } from './dashboard-metrics.js';
 
 /** Studio publications (PAT-185): one offer or roll on one channel. All figures are typed by hand. */
@@ -66,7 +67,10 @@ export interface PublicationSummary {
   updatedAt: string;
 }
 
-export interface PublicationDetail extends PublicationSummary {}
+export interface PublicationDetail extends PublicationSummary {
+  /** Creative variants that link this publication (PAT-228). */
+  campaigns: CampaignIncomingLink[];
+}
 
 /** Hand-entered fields on the create/edit form. */
 export interface PublicationInput {

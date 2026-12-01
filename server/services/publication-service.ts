@@ -41,7 +41,7 @@ function toSummary(row: PublicationSummaryRow): PublicationSummary {
 }
 
 function toDetail(row: PublicationDetailRow): PublicationDetail {
-  return toSummary(row);
+  return { ...toSummary(row), campaigns: row.campaigns };
 }
 
 /** Publication CRUD entry points the routes call. Validation happens here, not in the page. */
