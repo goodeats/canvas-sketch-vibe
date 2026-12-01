@@ -174,4 +174,4 @@ Use **Reset** to reload the last saved version from disk and discard unsaved edi
 - Confirm nothing else is blocking “localhost” (corporate VPN or firewall sometimes do — your IT helper can advise).  
 - If the screen shows an error about the **API** or **network**, both parts of `npm run dev` must be running; restart the command and watch for error text in the terminal.
 
-For developers: see the main [README](../README.md) for stack details and project layout.
+For developers: see the main [README](../README.md) for stack details and project layout, and [CONTRIBUTING.md](../CONTRIBUTING.md) for branch flow and verify commands. Report vulnerabilities via [SECURITY.md](../SECURITY.md).

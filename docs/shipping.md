@@ -10,7 +10,7 @@ Deploys arrive with the hosting slice ([`plans/deployment.md`](plans/deployment.
 
 ## Rules
 
-The repo is private on GitHub Free, so GitHub can't block a merge. The checks still run on every PR, and anything that would ship broken is stopped at deploy time instead.
+The repo is public. Required-check rulesets and native auto-merge are still parked (separate follow-up); until they are imported, the merge button can stay clickable on red. The checks still run on every PR, and anything that would ship broken is stopped at deploy time instead.
 
 | Rule | Why | Enforced by (Free) |
 | ---- | --- | ------------------ |
@@ -73,7 +73,7 @@ Create the two labels if they are missing: *Settings → Labels → New label*, 
    - Set workflow permissions to *Read repository contents*.
    - Untick *Allow GitHub Actions to create and approve pull requests*.
 4. **Security** (*Settings → Code security*):
-   - Turn on Dependabot alerts ✓ and Dependabot security updates ✓; both are free on private repos.
+   - Turn on Dependabot alerts ✓ and Dependabot security updates ✓ (available on this public repo).
    - Version updates come from `.github/dependabot.yml` (weekly, grouped, into `dev`, majors excluded). Green ones merge themselves; see *Dependabot* below.
    - The GitGuardian app already scans PRs for secrets.
 5. **Old PRs:** retarget [#8](https://github.com/goodeats/canvas-sketch-vibe/pull/8) to `dev`, or close it.
@@ -89,16 +89,16 @@ Create the two labels if they are missing: *Settings → Labels → New label*, 
   ```
 - **Before deleting a branch by hand,** run `gh pr list --base <branch>`.
 
-### Parked: rulesets and native auto-merge (need GitHub Pro or a public repo)
+### Parked: rulesets and native auto-merge
 
 `.github/rulesets/dev.json` and `main.json` are kept, ready to import. They make the habits above hard rules:
 - Required checks block the merge button: `verify + build`, `branch flow`, `pr-guard`, and `GitGuardian Security Checks` (GitGuardian app id `46505`, from the check on PR 79).
 - No deletion or force push on `dev`/`main`.
 - Squash only into `dev`. Merge commits only into `main`.
 
-Checked again on 2026-11-13. On this private Free repo, `GET /repos/goodeats/canvas-sketch-vibe/rulesets` answers `403: Upgrade to GitHub Pro or make this repository public`. `allow_auto_merge` is false. `PATCH` to turn it on answers `403: Resource not accessible by integration` with the cloud-agent token. The same plan limit applies to GitHub environments. The label workflow above is the substitute that works today; do not invent a second bot to imitate a ruleset.
+The repo is public (as of the Nov 2026 readiness work), so the old Free-private `403` on rulesets no longer applies. Importing the rulesets and turning on native auto-merge is still a separate follow-up; do not invent a second bot to imitate a ruleset. `allow_auto_merge` stays false until someone turns it on in settings. The `automerge` label workflow above is the substitute that works today.
 
-To un-park, either upgrade to GitHub Pro or make the repo public (review history for anything private first). Then:
+To un-park:
 1. *Settings → General → Pull Requests*: Allow auto-merge on. Keep allow merge commits on (main releases) and allow squash merging on. Leave rebase off.
 2. Import both files: *Settings → Rules → Rulesets → New ruleset → Import a ruleset*, or `gh api -X POST repos/goodeats/canvas-sketch-vibe/rulesets --input .github/rulesets/<file>.json`. If GitGuardian's check does not bind, pick `GitGuardian Security Checks` in the ruleset UI.
 3. Optionally add environments `staging`/`production` and a `required_deployments: ["staging"]` rule on `main`.
