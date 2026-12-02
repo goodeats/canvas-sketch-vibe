@@ -97,7 +97,7 @@ Library pages: `/saved-designs` (list/rename/delete) and `/saved-designs/:id` (s
 
 ## Studio storefront redirect (PAT-230)
 
-Public click-out for a live publication. Express mounts it after `openStore()` and before the GitHub gate (same pattern as `/hooks/sentry`). Landing/share CTAs should point here, not at the storefront URL directly.
+Public click-out for a live publication. Express mounts it after `openAppStore()` and before the GitHub gate (same pattern as `/hooks/sentry`). Landing/share CTAs should point here, not at the storefront URL directly.
 
 | Method | Path | Auth | Response |
 |--------|------|------|----------|

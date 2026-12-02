@@ -79,6 +79,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-45 | Signed-in page edges | One navigation edge + one controls edge per page; shared `AppPanels`/`RollsShell`; real routes only (no `?view=`); Cmd-K optional later | 90% | A page type needs a third persistent edge, or phone tabs stop mapping 1:1 to the desktop left nav |
 | T-46 | Docker runtime layers | BuildKit `npm` cache; pruned runtime `node_modules` (keep `tsx`); separate deps vs app COPY; tight `.dockerignore` (keep `docs/web` + guide images for build) | 88% | Server is bundled to JS (no `tsx`), or Fly remote builders change cache behavior |
 | T-47 | Studio funnel analytics | PostHog project 780198; client `$pageview` query-param register; public Express `GET /go/:publicationId` + `posthog-node` `storefront_click_out`; `order_logged` from PublicationsApi with `distinct_id=publication:<id>`; no new tables / no in-app checkout | 88% | In-app checkout or person-level buyer identity arrives |
+| T-48 | App vs recipe persistence | triangle-core keeps recipe/roll schema + store; Studio/auth/share/saved-design schema + stores live in `server/persistence/` (`openAppStore`); same `art.sqlite` + migrations `0000`–`0010` untouched | 90% | A second SQLite file or multi-tenant DB |
 
 ---
 
@@ -148,7 +149,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 
 ### T-16 Drizzle ORM + drizzle-kit for storage (was S-01)
 - **Decision:** Drizzle (~28M/wk) for typed queries and generated migrations over `better-sqlite3`, using SQLite generated columns (`generatedAlwaysAs`) for attributes pulled out of the stored recipe JSON.
-- **Implemented (2026-10-18):** `drizzle-orm` 0.45 + `drizzle-kit` 0.31 (stable line; 1.0 is beta), `better-sqlite3` 13 (prebuilt binaries ship in the package, so its `node-gyp` install script stays blocked by npm 11). Schema in `src/store/schema.ts`, SQL in `migrations/`, `npm run db:generate -w @canvas-sketch-vibe/triangle-core -- --name <kebab>`. A store E2E test fails when `schema.ts` and the migrations disagree.
+- **Implemented (2026-10-18):** `drizzle-orm` 0.45 + `drizzle-kit` 0.31 (stable line; 1.0 is beta), `better-sqlite3` 13 (prebuilt binaries ship in the package, so its `node-gyp` install script stays blocked by npm 11). Recipe/roll schema in `packages/triangle-core/src/store/schema.ts`; Studio/auth/share/saved-design schema in `server/persistence/schema.ts` (PAT-245 / T-48). SQL in `packages/triangle-core/migrations/`, `npm run db:generate -w @canvas-sketch-vibe/triangle-core -- --name <kebab>`. A store E2E test fails when the schema files and the migrations disagree.
 - **Watch:** Drizzle 1.0 (in beta) changes the migration folder format; applied migrations are never edited (see `versioning` skill).
 
 ### T-17 One test runner: Vitest (was S-02)
@@ -405,6 +406,14 @@ One cap sits outside the tool, at the hosted transport (PAT-156, PAT-151). [`pac
 - **Alternatives:** protocol pagination (does not cover custom tool results); offset/limit cursors (unstable when matching rows change); deriving `count` from width alone (the response size is `count × width`).
 - **Revisit when:** PAT-88 links stored frames instead of inlining them, or remote MCP needs per-user cursors and its own quota.
 
+### T-48 App vs recipe persistence (90%) (PAT-245)
+
+`packages/triangle-core` owns the headless recipe engine and the recipe/roll domain only (`recipes`, `recipe_revisions`, `rolls`, `RecipeStore`, `openStore` / `openMigratedSqlite`). Hosted Studio, auth, share, and saved-design tables and store classes live in `server/persistence/` behind `openAppStore()` / `AppStore`. Both layers share one SQLite file (`data/art.sqlite` / `ART_DB_PATH`) and the existing Drizzle migration chain in `packages/triangle-core/migrations/` (`0000`–`0010` stay byte-identical). `drizzle.config.ts` lists both schema paths. MCP, CLI palette commands, and Express use `openAppStore`; recipe-only tests can keep `openStore`.
+
+- **Why:** triangle-core was documented as a headless recipe engine but owned hosted app persistence; lifting keeps the package boundary honest without splitting the portable DB.
+- **Alternatives:** a second SQLite file (breaks shared FKs and backup); a new workspace package (extra surface for the same files); leaving stores in triangle-core (rejects the headless boundary).
+- **Revisit when:** multi-tenant DBs or a second SQLite file becomes necessary.
+
 ---
 
 ## Watchlist
@@ -476,3 +485,4 @@ One cap sits outside the tool, at the hosted transport (PAT-156, PAT-151). [`pac
 | 2026-12-01 | agent | T-45 (PAT-218): document one-nav-edge / one-controls-edge layout rule in `AGENTS.md`, `responsive-route` skill, and this file. Docs/Guides TOC + phone "On this page" already shipped (PAT-189 B). No product UI change. |
 | 2026-12-01 | agent | T-46 (PAT-208): slim Fly runtime image — BuildKit npm cache, prune devDeps (keep `tsx`), separate `node_modules` vs app COPY, tighter `.dockerignore` while keeping in-app docs/guide images for build. |
 | 2026-12-02 | agent | T-47 (PAT-230): Studio funnel v1 — `$pageview` attribution, `/go/:publicationId` → `storefront_click_out`, `order_logged` via `posthog-node`; property breakdown not unique-user funnel; no new tables. |
+| 2026-12-02 | agent | T-48 (PAT-245): lift Studio/auth/share/saved-design schema + stores into `server/persistence/`; triangle-core keeps recipe/roll; same `art.sqlite` + migrations `0000`–`0010` untouched. |

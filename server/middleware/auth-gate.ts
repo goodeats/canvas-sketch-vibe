@@ -1,4 +1,3 @@
-import type { RecipeStore } from '@canvas-sketch-vibe/triangle-core/store';
 import cookieSession from 'cookie-session';
 import type { Request, Response } from 'express';
 import { Router } from 'express';
@@ -8,6 +7,7 @@ import { SESSION_MS } from '../auth/constants.js';
 import { misdirectedGithubCallbackParams, signedIn } from '../auth/flow.js';
 import { logAuth } from '../auth/log.js';
 import { sanitizeLoggedOrigin } from '../auth/origins.js';
+import type { AppStore } from '../persistence/index.js';
 
 const pwaAsset =
   /^\/(?:sw\.js|manifest\.webmanifest|offline\.html|pwa-precache\.json|icons\/[A-Za-z0-9._-]+\.png)$/;
@@ -56,11 +56,7 @@ function authMeta(request: Request) {
  * React Router `_auth` route modules (PAT-109). This middleware still owns the
  * session cookie and redirects unsigned-in HTML to `/login`.
  */
-export function authGate(options: {
-  store: RecipeStore;
-  config: AuthConfig;
-  secureCookies: boolean;
-}): Router {
+export function authGate(options: { store: AppStore; config: AuthConfig; secureCookies: boolean }): Router {
   const { store, config, secureCookies } = options;
   const router = Router();
 

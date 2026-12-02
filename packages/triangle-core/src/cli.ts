@@ -1,4 +1,5 @@
 import { Command } from 'commander';
+import { type AppStore, openAppStore } from '../../../server/persistence/index.js';
 import { registerEncodeCommand } from './cli/encode.js';
 import { registerExportCommand } from './cli/export.js';
 import { registerExportRollCommand } from './cli/export-roll.js';
@@ -13,7 +14,7 @@ import type { GetStore } from './cli/types.js';
 import { registerUpgradeCommand, registerUpgradeRollCommand } from './cli/upgrade.js';
 import { registerValidateCommand } from './cli/validate.js';
 import { ENGINE_VERSION, RecipeError } from './index.js';
-import { DEFAULT_DB_PATH, openStore, type RecipeStore } from './store/index.js';
+import { DEFAULT_DB_PATH } from './store/index.js';
 
 process.stdout.on('error', (error: NodeJS.ErrnoException) => {
   if (error.code === 'EPIPE') process.exit(0);
@@ -26,9 +27,9 @@ const program = new Command()
   .version(ENGINE_VERSION)
   .option('--db <path>', `SQLite file (default: $ART_DB_PATH or ${DEFAULT_DB_PATH})`);
 
-let store: RecipeStore | undefined;
+let store: AppStore | undefined;
 const db: GetStore = () => {
-  store ??= openStore(program.opts<{ db?: string }>().db);
+  store ??= openAppStore(program.opts<{ db?: string }>().db);
   return store;
 };
 

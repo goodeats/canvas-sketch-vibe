@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { recipeRevisions, recipes, rolls, StoreError } from '@canvas-sketch-vibe/triangle-core/store';
 import { and, count, desc, eq, inArray, ne, or } from 'drizzle-orm';
-import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
-import type * as schema from './schema.js';
 import {
   artworkVariants,
   campaigns,
@@ -11,14 +10,9 @@ import {
   collections,
   offerRolls,
   offers,
-  publications,
-  recipeRevisions,
-  recipes,
-  rolls
+  publications
 } from './schema.js';
-import { StoreError } from './store-error.js';
-
-type StoreDb = BetterSQLite3Database<typeof schema>;
+import type { StoreDb } from './store-db.js';
 
 export interface ArtworkVariantRow {
   id: string;

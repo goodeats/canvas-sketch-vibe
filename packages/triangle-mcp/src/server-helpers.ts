@@ -5,9 +5,10 @@ import {
   RecipeError,
   recipeV1
 } from '@canvas-sketch-vibe/triangle-core';
-import type { RecipeStore, StoredRevision } from '@canvas-sketch-vibe/triangle-core/store';
+import type { StoredRevision } from '@canvas-sketch-vibe/triangle-core/store';
 import type { McpServer, ResourceLink } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+import type { AppStore } from '../../../server/persistence/index.js';
 import { untitledRecipeName } from './untitled-recipe-name.js';
 
 export const SERVER_NAME = 'triangle';
@@ -174,7 +175,7 @@ export type ResolvedRecipe = {
 
 /** Shared store/URL helpers wired once in `createServer` and passed into each tool group. */
 export type ToolContext = {
-  db: () => RecipeStore;
+  db: () => AppStore;
   defaultPreviewWidth: number;
   publicBaseUrl: string;
   rollLink: (rollId: string, format: 'png' | 'svg') => ResourceLink;

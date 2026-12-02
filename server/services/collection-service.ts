@@ -1,8 +1,3 @@
-import type {
-  CollectionDetailRow,
-  CollectionSummaryRow,
-  RecipeStore
-} from '@canvas-sketch-vibe/triangle-core/store';
 import { StoreError } from '@canvas-sketch-vibe/triangle-core/store';
 import {
   type CollectionDetail,
@@ -10,6 +5,7 @@ import {
   type CollectionsApi,
   parseCollectionInput
 } from '../../shared/studio/collections.js';
+import type { AppStore, CollectionDetailRow, CollectionSummaryRow } from '../persistence/index.js';
 
 function toSummary(row: CollectionSummaryRow): CollectionSummary {
   return {
@@ -29,7 +25,7 @@ function toDetail(row: CollectionDetailRow): CollectionDetail {
 }
 
 /** Collection CRUD entry points the routes call. Validation happens here, not in the page. */
-export function createCollections(store: RecipeStore): CollectionsApi {
+export function createCollections(store: AppStore): CollectionsApi {
   return {
     list() {
       return store.artwork.listCollections().map(toSummary);

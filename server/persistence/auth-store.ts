@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, gt, lte } from 'drizzle-orm';
-import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
-import type * as schema from './schema.js';
 import { connections, oauthAttempts, sessions, users } from './schema.js';
+import type { StoreDb } from './store-db.js';
 
 const now = () => new Date().toISOString();
 
@@ -39,7 +38,7 @@ export type GitHubProfileInput = {
 };
 
 export class AuthStore {
-  constructor(private readonly db: BetterSQLite3Database<typeof schema>) {}
+  constructor(private readonly db: StoreDb) {}
 
   findConnection(providerName: string, providerId: string): { id: string; userId: string } | undefined {
     return this.db

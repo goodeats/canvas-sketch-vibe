@@ -1,13 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { hexColor } from '@canvas-sketch-vibe/triangle-core';
+import { recipes, StoreError } from '@canvas-sketch-vibe/triangle-core/store';
 import { and, count, eq, ne } from 'drizzle-orm';
-import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { z } from 'zod';
-import { hexColor } from '../recipe/schema-v1.js';
-import type * as schema from './schema.js';
-import { recipes, savedDesignLinks, savedDesigns } from './schema.js';
-import { StoreError } from './store-error.js';
-
-type StoreDb = BetterSQLite3Database<typeof schema>;
+import { savedDesignLinks, savedDesigns } from './schema.js';
+import type { StoreDb } from './store-db.js';
 
 /** Saved-design kinds. v1 implements only `palette`; later kinds share the same store. */
 export const SAVED_DESIGN_KINDS = ['palette'] as const;

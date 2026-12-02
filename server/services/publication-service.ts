@@ -1,8 +1,3 @@
-import type {
-  PublicationDetailRow,
-  PublicationSummaryRow,
-  RecipeStore
-} from '@canvas-sketch-vibe/triangle-core/store';
 import { StoreError } from '@canvas-sketch-vibe/triangle-core/store';
 import { posthogEnvironment } from '../../shared/posthog/environment.js';
 import {
@@ -18,6 +13,7 @@ import {
   type PublicationsApi,
   parsePublicationInput
 } from '../../shared/studio/publications.js';
+import type { AppStore, PublicationDetailRow, PublicationSummaryRow } from '../persistence/index.js';
 import { captureServerEvent } from '../posthog.js';
 
 function toSummary(row: PublicationSummaryRow): PublicationSummary {
@@ -82,7 +78,7 @@ function maybeCaptureOrderLogged(publication: PublicationDetail, prevOrders: num
 }
 
 /** Publication CRUD entry points the routes call. Validation happens here, not in the page. */
-export function createPublications(store: RecipeStore): PublicationsApi {
+export function createPublications(store: AppStore): PublicationsApi {
   return {
     list() {
       return store.artwork.listPublications().map(toSummary);

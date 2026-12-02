@@ -1,13 +1,23 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { ENGINE_VERSION } from '@canvas-sketch-vibe/triangle-core';
 import { describe, expect, it } from 'vitest';
-import { ENGINE_VERSION } from '../src/index.js';
-import { openStore } from '../src/store/index.js';
+import { openAppStore } from './index.js';
 
-const greenField = join(import.meta.dirname, '..', 'fixtures', 'recipes', 'v1', 'green-field.json');
+const greenField = join(
+  import.meta.dirname,
+  '..',
+  '..',
+  'packages',
+  'triangle-core',
+  'fixtures',
+  'recipes',
+  'v1',
+  'green-field.json'
+);
 
 function seedRolls() {
-  const store = openStore(':memory:');
+  const store = openAppStore(':memory:');
   const revision = store.saveRecipe(JSON.parse(readFileSync(greenField, 'utf8'))).revision;
   const add = (seed: string) =>
     store.addRoll({

@@ -45,7 +45,7 @@ Script mode (`evaluate-sketch-script.ts`):
 - `server/instrument.ts` — `Sentry.init` when `SENTRY_DSN` is set; no-op otherwise. Also loaded via `node --import` on Fly.
 - `app/entry.client.tsx` — `initBrowserSentry()` then `hydrateRoot` (not `createRoot`)
 - `app/entry.server.tsx` — SSR `handleRequest` + `handleError` captures loader/render exceptions
-- `server/app.ts` — `createApp`: `GET /healthz` → `/sentry-config` and optional `/debug-sentry` → MCP → origin guard → optional Vite-before-auth → `openStore` → public `GET /go/:publicationId` → GitHub OAuth gate → `/api` (JSON 404 for unknown paths) → `sketches/assets` → optional React Router handler. Tests call `createApp()` without the router.
+- `server/app.ts` — `createApp`: `GET /healthz` → `/sentry-config` and optional `/debug-sentry` → MCP → origin guard → optional Vite-before-auth → `openAppStore` (`server/persistence/`) → public `GET /go/:publicationId` → GitHub OAuth gate → `/api` (JSON 404 for unknown paths) → `sketches/assets` → optional React Router handler. Tests call `createApp()` without the router.
 - `server/posthog.ts` — `posthog-node` product-analytics capture (Studio funnel); no-ops without a project token; flushed on process shutdown alongside OTEL logs in `server/instrument.ts`
 - `server/middleware/origin-guard.ts` — PAT-110: `Sec-Fetch-Site` + this deploy’s Origin/Referer (staging is not trusted on production); skips GET/HEAD/OPTIONS, `/mcp`, `/healthz`
 - `server/middleware/auth-gate.ts` — owner-only GitHub OAuth, SQLite sessions + oauth_attempts, SameSite=Lax cookies, honeypot, rate limits
