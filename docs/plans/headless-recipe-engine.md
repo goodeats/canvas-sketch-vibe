@@ -183,7 +183,7 @@ CREATE TABLE assets (id TEXT PRIMARY KEY, name TEXT, mime TEXT, bytes BLOB);
 - [x] Share one roll on an unlisted `/s/<slug>` link that works signed out; signed-in list at `/shares` (PAT-94). Rolls only until collections merge
 - [ ] Optional: Cloud Agents run Node 24 by default (S-06) so cloud agents can use the MCP server too
 
-**Engine layout** (`packages/triangle-core/src/`): `version.ts` (engine/scene/schema versions), `engines/` (frozen per-SemVer implementations), `engines.ts` (dispatcher), `recipe/schema-v1.ts` (v1 schema; additive bases allowed), `recipe/parse-recipe.ts` (boundary parser + migration chain), `random.ts` (seeded streams), `generate.ts`, `render/render-svg.ts`, `render/render-png.ts` (Node-only, `/png` subpath), `store/` (Node-only `/store` subpath: Drizzle `schema.ts`, `recipe-store.ts`; generated SQL in `../migrations/`), `cli.ts`.
+**Engine layout** (`packages/triangle-core/src/`): `version.ts` (engine/scene/schema versions), `engines/` (frozen per-SemVer implementations), `engines.ts` (dispatcher), `recipe/schema-v1.ts` (v1 schema; additive bases allowed), `recipe/parse-recipe.ts` (boundary parser + migration chain), `random.ts` (seeded streams), `generate.ts`, `render/render-svg.ts`, `render/render-png.ts` (Node-only, `/png` subpath), `store/` (Node-only `/store` subpath: Drizzle `schema.ts`, `recipe-store.ts` facade over `recipe-revision-store.ts` + `roll-store.ts`; generated SQL in `../migrations/`), `cli.ts`.
 
 Follow `.cursor/rules/file-naming.mdc` (kebab-case) and run `npm run typecheck`.
 
