@@ -1,5 +1,6 @@
 import { PostHogErrorBoundary, PostHogProvider } from '@posthog/react';
 import { resolvePostHogClientConfig } from '@shared/posthog/environment';
+import { pageviewAttributionFromSearchParams } from '@shared/posthog/funnel';
 import posthog from 'posthog-js';
 import { StrictMode, startTransition } from 'react';
 import { hydrateRoot } from 'react-dom/client';
@@ -23,11 +24,19 @@ if (!posthogConfig.ok) {
   }
   console.warn(message);
 } else {
+  const pageviewAttribution =
+    typeof window === 'undefined'
+      ? {}
+      : pageviewAttributionFromSearchParams(new URLSearchParams(window.location.search));
+  // Register environment + campaign query props before the first autocaptured `$pageview`.
   posthog.init(posthogConfig.token, {
     api_host: posthogConfig.host,
-    defaults: '2026-08-30'
+    defaults: '2026-08-30',
+    loaded: (client) => {
+      client.register({ environment: posthogConfig.environment, ...pageviewAttribution });
+    }
   });
-  posthog.register({ environment: posthogConfig.environment });
+  posthog.register({ environment: posthogConfig.environment, ...pageviewAttribution });
 }
 
 async function hydrate() {

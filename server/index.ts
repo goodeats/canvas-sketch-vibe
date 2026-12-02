@@ -10,6 +10,7 @@ import { clientAssets } from './client-static.js';
 import { skipExpressPaths } from './express-owned.js';
 import { closePostHogLogs, logPostHog } from './instrument.js';
 import { createHostServices, withAllowedActionOrigins } from './load-context.js';
+import { closeServerPostHog } from './posthog.js';
 
 loadEnv();
 
@@ -71,7 +72,11 @@ async function listen() {
   server.on('error', (error) => {
     console.error(error);
     logPostHog('error', 'server_listen_failed');
-    void closePostHogLogs().finally(() => process.exit(1));
+    void closeServerPostHog()
+      .catch(() => undefined)
+      .finally(() => {
+        void closePostHogLogs().finally(() => process.exit(1));
+      });
   });
 
   let shuttingDown = false;
@@ -81,7 +86,11 @@ async function listen() {
     logPostHog('info', 'server_shutdown_started');
     const stop = () => {
       app.closeStore();
-      void closePostHogLogs().finally(() => server.close(() => process.exit(0)));
+      void closeServerPostHog()
+        .catch(() => undefined)
+        .finally(() => {
+          void closePostHogLogs().finally(() => server.close(() => process.exit(0)));
+        });
     };
     void app.closeMcp().finally(() => {
       if (closeVite) {

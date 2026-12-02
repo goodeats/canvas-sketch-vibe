@@ -9,6 +9,7 @@ import { authGate } from './middleware/auth-gate.js';
 import { originGuard } from './middleware/origin-guard.js';
 import { mountRegistry } from './registry-route.js';
 import { generationRoutes } from './routes/generation-routes.js';
+import { mountGoRoutes } from './routes/go-routes.js';
 import { mountSentryHookRoutes } from './routes/sentry-hook-routes.js';
 import { sketchRoutes } from './routes/sketch-routes.js';
 import { mountSentryPublicRoutes } from './sentry.js';
@@ -83,6 +84,10 @@ export function createApp(options: CreateAppOptions = {}): App {
   const fetchImpl = options.fetch ?? fetch;
   const auth = readAuthConfig(process.env, isProduction);
   const store = openStore();
+
+  // Public storefront click-out. Needs the store; stays before the GitHub gate so ads can hit it signed-out.
+  mountGoRoutes(app, store);
+
   if (auth) {
     app.use(
       authGate({
