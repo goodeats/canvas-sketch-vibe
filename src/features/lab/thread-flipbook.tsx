@@ -31,11 +31,17 @@ export function ThreadFlipbook({
   const count = frames.length;
   const canPlay = count > 1;
   const [index, setIndex] = useState(0);
-  const [playing, setPlaying] = useState(autoPlay && canPlay);
+  // Start paused on SSR/first paint so Pause is not clickable until hydration
+  // attaches React handlers (Playwright was clicking inert SSR markup).
+  const [playing, setPlaying] = useState(false);
   const [fps, setFps] = useState<number>(DEFAULT_FPS);
   const [loop, setLoop] = useState(true);
 
   const frame = frames[Math.min(index, count - 1)];
+
+  useEffect(() => {
+    if (autoPlay && canPlay) setPlaying(true);
+  }, [autoPlay, canPlay]);
 
   useEffect(() => {
     for (const item of frames) {
