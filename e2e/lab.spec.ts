@@ -33,12 +33,7 @@ function seedField(page: Page) {
 async function openControls(page: Page) {
   const save = shown(page).getByRole('button', { name: 'Save as roll' });
   if (await save.isVisible()) return;
-  const open = page.getByRole('button', { name: 'Open details' });
-  if (await open.isVisible()) {
-    await open.click();
-  } else {
-    await page.getByRole('button', { name: 'Expand details' }).click();
-  }
+  await page.getByRole('button', { name: 'Open details' }).click();
   await expect(shown(page).getByRole('button', { name: 'Save as roll' })).toBeVisible();
 }
 
