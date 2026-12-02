@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -26,6 +26,16 @@ function schemaTerms(node: unknown, terms: string[] = []): string[] {
 const source = (path: string) => readFileSync(join(repoRoot, path), 'utf8');
 const matches = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].map((match) => match[1] ?? '');
 
+/** CLI entry plus per-command modules under packages/triangle-core/src/cli/. */
+function cliSources(): string {
+  const entry = source('packages/triangle-core/src/cli.ts');
+  const dir = join(repoRoot, 'packages', 'triangle-core', 'src', 'cli');
+  const modules = readdirSync(dir)
+    .filter((name) => name.endsWith('.ts'))
+    .map((name) => readFileSync(join(dir, name), 'utf8'));
+  return [entry, ...modules].join('\n');
+}
+
 describe('docs/glossary.md', () => {
   const recipeSchema = z.toJSONSchema(recipeV1, { io: 'input' }) as unknown as {
     properties: { layers: { items: { properties: { designs: { properties: Record<string, unknown> } } } } };
@@ -42,7 +52,7 @@ describe('docs/glossary.md', () => {
   });
 
   it('lists every CLI command', () => {
-    const cli = source('packages/triangle-core/src/cli.ts');
+    const cli = cliSources();
     expect(
       missing([...matches(cli, /\.command\('([\w-]+)'\)/g), ...matches(cli, /\['(\w+)', (?:true|false)\]/g)])
     ).toEqual([]);
