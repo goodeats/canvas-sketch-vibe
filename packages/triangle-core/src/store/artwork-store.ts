@@ -302,6 +302,40 @@ export interface CampaignIncomingLinkRow {
   metricValue: number | null;
 }
 
+/** Public landing lookup by human-readable slug (PAT-231). */
+export interface LandingBySlugRow {
+  variantId: string;
+  campaignId: string;
+  campaignName: string;
+  campaignStatus: CampaignStatus;
+  angleName: string;
+  headline: string | null;
+  body: string | null;
+  ctaLabel: string | null;
+  landingSlug: string;
+  landingPublished: boolean;
+  storefrontUrl: string | null;
+  featuredRollId: string | null;
+  pngWidth: number | null;
+  canvasWidth: number | null;
+  canvasHeight: number | null;
+  offerId: string;
+  offerName: string;
+  offerDescription: string;
+  offerLicense: 'personal' | 'commercial';
+  offerSizeSet: string[];
+  offerBasePriceCents: number | null;
+  offerCurrency: string;
+  /** Linked publications (any status); the landing service picks a live hop target. */
+  publications: Array<{
+    id: string;
+    status: 'draft' | 'live' | 'paused' | 'removed';
+    url: string | null;
+    referralTag: string | null;
+    channel: string;
+  }>;
+}
+
 export interface PublicationInputRow {
   type: 'sale' | 'promo';
   channel: string;
@@ -940,6 +974,104 @@ export class ArtworkStore {
   deleteCampaign(campaignId: string): void {
     this.assertCampaign(campaignId);
     this.db.delete(campaigns).where(eq(campaigns.id, campaignId)).run();
+  }
+
+  /**
+   * Resolve a public landing by human-readable slug. Visibility (published vs preview) is
+   * decided in the landings service — this returns the row whenever the slug exists.
+   */
+  getLandingBySlug(slug: string): LandingBySlugRow | null {
+    const normalized = slug.trim().toLowerCase();
+    if (!normalized) return null;
+    const row = this.db
+      .select({
+        variantId: campaignVariants.id,
+        campaignId: campaigns.id,
+        campaignName: campaigns.name,
+        campaignStatus: campaigns.status,
+        angleName: campaignVariants.angleName,
+        headline: campaignVariants.headline,
+        body: campaignVariants.body,
+        ctaLabel: campaignVariants.ctaLabel,
+        landingSlug: campaignVariants.landingSlug,
+        landingPublished: campaignVariants.landingPublished,
+        storefrontUrl: campaignVariants.storefrontUrl,
+        featuredRollId: campaignVariants.featuredRollId,
+        pngWidth: rolls.pngWidth,
+        canvasWidth: recipeRevisions.canvasWidth,
+        canvasHeight: recipeRevisions.canvasHeight,
+        offerId: offers.id,
+        offerName: offers.name,
+        offerDescription: offers.description,
+        offerLicense: offers.license,
+        offerSizeSet: offers.sizeSet,
+        offerBasePriceCents: offers.basePriceCents,
+        offerCurrency: offers.currency
+      })
+      .from(campaignVariants)
+      .innerJoin(campaigns, eq(campaigns.id, campaignVariants.campaignId))
+      .innerJoin(offers, eq(offers.id, campaigns.offerId))
+      .leftJoin(rolls, eq(rolls.id, campaignVariants.featuredRollId))
+      .leftJoin(recipeRevisions, eq(rolls.revisionId, recipeRevisions.id))
+      .where(eq(campaignVariants.landingSlug, normalized))
+      .get();
+    if (!row || !row.landingSlug) return null;
+
+    const publicationRows = this.db
+      .select({
+        id: publications.id,
+        status: publications.status,
+        url: publications.url,
+        referralTag: publications.referralTag,
+        channel: publications.channel
+      })
+      .from(campaignVariantPublications)
+      .innerJoin(publications, eq(publications.id, campaignVariantPublications.publicationId))
+      .where(eq(campaignVariantPublications.variantId, row.variantId))
+      .all();
+
+    return {
+      variantId: row.variantId,
+      campaignId: row.campaignId,
+      campaignName: row.campaignName,
+      campaignStatus: row.campaignStatus,
+      angleName: row.angleName,
+      headline: row.headline,
+      body: row.body,
+      ctaLabel: row.ctaLabel,
+      landingSlug: row.landingSlug,
+      landingPublished: row.landingPublished,
+      storefrontUrl: row.storefrontUrl,
+      featuredRollId: row.featuredRollId,
+      pngWidth: row.pngWidth,
+      canvasWidth: row.canvasWidth,
+      canvasHeight: row.canvasHeight,
+      offerId: row.offerId,
+      offerName: row.offerName,
+      offerDescription: row.offerDescription,
+      offerLicense: row.offerLicense,
+      offerSizeSet: Array.isArray(row.offerSizeSet) ? row.offerSizeSet : [],
+      offerBasePriceCents: row.offerBasePriceCents,
+      offerCurrency: row.offerCurrency,
+      publications: publicationRows
+    };
+  }
+
+  /** First-party click count for `/go/:publicationId` (PAT-231). */
+  incrementPublicationClicks(publicationId: string): number {
+    const row = this.db
+      .select({ clicks: publications.clicks })
+      .from(publications)
+      .where(eq(publications.id, publicationId))
+      .get();
+    if (!row) throw new StoreError(`no publication with id "${publicationId}"`);
+    const next = row.clicks + 1;
+    this.db
+      .update(publications)
+      .set({ clicks: next, updatedAt: now() })
+      .where(eq(publications.id, publicationId))
+      .run();
+    return next;
   }
 
   createCampaignVariant(campaignId: string, input: CampaignVariantInputRow): CampaignDetailRow {

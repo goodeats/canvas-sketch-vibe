@@ -294,8 +294,9 @@ export const campaignVariants = sqliteTable(
     result: text('result', { enum: ['pending', 'pass', 'fail'] })
       .notNull()
       .default('pending'),
-    /** Human-readable unique slug for a future public landing page (PAT-231). */
+    /** Human-readable unique slug for the public landing at `/o/:slug` (PAT-231). */
     landingSlug: text('landing_slug'),
+    /** When true and the campaign is active/completed, `/o/:slug` is publicly visible. */
     landingPublished: integer('landing_published', { mode: 'boolean' }).notNull().default(false),
     storefrontUrl: text('storefront_url'),
     createdAt: text('created_at').notNull(),

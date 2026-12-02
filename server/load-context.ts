@@ -2,11 +2,12 @@ import type { Request } from 'express';
 import type { ServerBuild } from 'react-router';
 import type { App } from './app.js';
 import { createAuthApi } from './auth/create-auth-api.js';
-import { authRequestMeta, type CookieSessionBag } from './auth/flow.js';
+import { authRequestMeta, type CookieSessionBag, signedIn } from './auth/flow.js';
 import { createArtworks } from './services/artwork-service.js';
 import { createCampaigns } from './services/campaign-service.js';
 import { createCollections } from './services/collection-service.js';
 import { imageGenerationService } from './services/image-generation-service.js';
+import { createLandings } from './services/landing-service.js';
 import { createOffers } from './services/offer-service.js';
 import { createPublications } from './services/publication-service.js';
 import { createRollFeed } from './services/roll-feed-service.js';
@@ -31,7 +32,17 @@ export function withAllowedActionOrigins(build: ServerBuild, app: App): ServerBu
 
 /** Services passed to React Router loaders/actions via getLoadContext. */
 export function createHostServices(app: App, request: Request) {
+  const sessionBag = request.session as CookieSessionBag | undefined;
+  const session = app.authConfig ? signedIn(app.store, sessionBag) : undefined;
   const services = {
+    currentUser: session
+      ? {
+          id: session.user.id,
+          username: session.user.username,
+          name: session.user.name,
+          email: session.user.email
+        }
+      : undefined,
     sketchService,
     imageGenerationService,
     rollFeed: createRollFeed(app.store),
@@ -41,6 +52,7 @@ export function createHostServices(app: App, request: Request) {
     offers: createOffers(app.store),
     publications: createPublications(app.store),
     campaigns: createCampaigns(app.store),
+    landings: createLandings(app.store),
     savedDesigns: createSavedDesigns(app.store),
     auth: undefined as ReturnType<typeof createAuthApi> | undefined
   };

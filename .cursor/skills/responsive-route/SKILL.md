@@ -29,6 +29,7 @@ Reuse `AppPanels` / `RollsShell`. Do not copy a fixed left-rail width or docked-
 | **Lab** | `/lab` | Desktop nav collapses to an **icon rail**. | Right-side Figma-style layers + design panel (layer rows). On phones: canvas on top, that panel as a **bottom sheet** (planned UI: PAT-219). |
 | **Lab composer** | `/lab` (same route) | — | Type-to-focus composer pinned at the bottom on desktop and above phone tabs. One shared composer, later shared with PAT-111 chat (planned UI: PAT-220). |
 | **Docs / Guides** | `/docs/*`, `/guides/*` | Same shared app nav. Desktop also shows a **left contents** list (`DocsSectionNav`) in the reading well. Phone uses the top **"Docs menu"** drawer for section browsing — not a second bottom bar. | Sticky right **"On this page"** TOC on wide screens (`xl`, `DocsPageToc`). Phone uses the top **"On this page"** dropdown (`DocsOnThisPageMenu`). Shipped with PAT-189 part B. |
+| **Public landing** | `/o/:slug` | **Not** `RollsShell`. Wordmark-only top nav (`trAIngles`). Register outside `_app` in `app/routes.ts`. | Single CTA (`min-h-11`) through `/go/:publicationId`. No phone tab bar, no Studio links. Pattern: PAT-231 / T-48. |
 
 ## Add the page
 

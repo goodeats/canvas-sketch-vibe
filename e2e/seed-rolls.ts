@@ -143,11 +143,12 @@ export default function seedRolls() {
     metricValue: 8,
     result: 'pending',
     landingSlug: 'calm-nursery',
-    landingPublished: false,
+    landingPublished: true,
     storefrontUrl: null
   });
   const calmVariantId = calmVariant.variants[0]?.id;
   if (calmVariantId) {
+    // Promo is live for CTA hop; sale listing stays on the offer for Studio metrics.
     store.artwork.linkCampaignPublication(nurseryCampaign.id, calmVariantId, nurseryPromo.id);
   }
   let parentId: string | undefined;
