@@ -637,6 +637,28 @@ describe('hosted GitHub OAuth gate', () => {
     assert.deepEqual(await health.json(), { ok: true, commit: 'dev' });
   });
 
+  it('lets GET/HEAD /o past the gate without a login redirect (PAT-231)', async () => {
+    const base = await serve();
+    for (const path of ['/o/calm-nursery', '/o/calm-nursery/image.png', '/o/does-not-exist']) {
+      const get = await fetch(`${base}${path}`, {
+        redirect: 'manual',
+        headers: { accept: 'text/html,application/xhtml+xml' }
+      });
+      assert.notEqual(get.status, 303, `GET ${path}`);
+      assert.equal(get.headers.get('location'), null, `GET ${path}`);
+      // Unknown/unpublished landings 404 in the route — never bounce to /login.
+      assert.equal(get.status, 404, `GET ${path}`);
+
+      const head = await fetch(`${base}${path}`, {
+        method: 'HEAD',
+        redirect: 'manual',
+        headers: { accept: 'text/html,application/xhtml+xml' }
+      });
+      assert.notEqual(head.status, 303, `HEAD ${path}`);
+      assert.equal(head.headers.get('location'), null, `HEAD ${path}`);
+    }
+  });
+
   it('stays open locally when GitHub auth is not configured', async () => {
     setEnv({});
     const created = createApp();

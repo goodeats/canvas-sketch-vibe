@@ -10,11 +10,13 @@ import {
   studioFunnelSharedProperties,
   utmPropertiesFromAttribution
 } from '../../shared/posthog/funnel.js';
+import { appendStorefrontTrackingParams } from '../../shared/studio/landings.js';
 import { captureServerEvent, distinctIdFromRequestCookie } from '../posthog.js';
 
 /**
  * Public storefront redirect: look up a live publication, capture `storefront_click_out`,
- * then 302 to its http(s) URL. Mount after `openStore()` and before the GitHub gate.
+ * increment first-party clicks, append UTM/referral tags, then 302. Mount after `openStore()`
+ * and before the GitHub gate.
  */
 export function mountGoRoutes(app: Express, store: RecipeStore): void {
   app.get('/go/:publicationId', (request, response) => {
@@ -87,5 +89,18 @@ function handleGo(request: Request, response: Response, store: RecipeStore): voi
     }
   });
 
-  response.redirect(302, url);
+  try {
+    store.artwork.incrementPublicationClicks(publication.id);
+  } catch {
+    // Click accounting must not block the visitor from reaching the storefront.
+  }
+
+  const trackedUrl = appendStorefrontTrackingParams(url, {
+    utmSource: inbound.utm_source ?? 'traingles',
+    utmCampaign: inbound.utm_campaign,
+    utmContent: inbound.utm_content,
+    referralTag: publication.referralTag
+  });
+
+  response.redirect(302, trackedUrl);
 }

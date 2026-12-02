@@ -6,6 +6,9 @@ export default [
   // Signed-out, unlisted share links. The auth gate lets GET/HEAD through for this prefix only.
   route('s/:slug/image.png', `${pages}/s.$slug.image.png.ts`),
   route('s/:slug', `${pages}/s.$slug.tsx`),
+  // Public offer-angle landings (PAT-231). Outside `_app`; auth gate allows GET/HEAD under `/o`.
+  route('o/:slug/image.png', `${pages}/o.$slug.image.png.ts`),
+  route('o/:slug', `${pages}/o.$slug.tsx`),
   layout(`${pages}/_auth.tsx`, { id: 'auth' }, [
     route('login', `${pages}/login.tsx`),
     route('auth/github', `${pages}/auth.github.tsx`),
