@@ -326,7 +326,7 @@ const toneTarget = z.enum(['fill', 'stroke']);
 // Additive optional `designs.fields` (engine 2.5.0). Each field samples a scalar at
 // a triangle's normalized (x, y) and modulates one design target. Absence keeps every
 // earlier engine's output byte-identical. The engine-pin gate lives in
-// `parse-recipe.ts` (`assertFieldsForEngine`), not inside a frozen engine file.
+// `parse-recipe.ts` (`ENGINE_FEATURE_GATES` / `assertEngineFeatureGates`), not inside a frozen engine file.
 const fieldTarget = z.enum(['size', 'rotation', 'colour', 'density']);
 
 const fieldRange = z
