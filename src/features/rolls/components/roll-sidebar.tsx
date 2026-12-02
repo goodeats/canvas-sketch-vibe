@@ -53,7 +53,7 @@ export type RollsSection =
   | 'saved-designs';
 
 const itemClass =
-  'min-h-11 min-w-11 data-active:bg-sidebar-accent data-active:shadow-[inset_2px_0_0_0_var(--brand)]';
+  'min-h-11 min-w-11 group-data-[collapsible=icon]:[&>span]:sr-only data-active:bg-sidebar-accent data-active:shadow-[inset_2px_0_0_0_var(--brand)]';
 
 export function RollSidebar({
   section,
@@ -92,8 +92,14 @@ export function RollSidebarBody({
     <>
       <SidebarHeader>
         <div className="flex items-center gap-2 px-1 py-1">
-          <TriangleMark />
-          <Wordmark className="group-data-[collapsible=icon]:hidden" />
+          <Link
+            to="/"
+            aria-label="trAIngles home"
+            className="flex min-w-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          >
+            <TriangleMark />
+            <Wordmark className="group-data-[collapsible=icon]:hidden" />
+          </Link>
           {staging ? (
             <Badge variant="secondary" className="group-data-[collapsible=icon]:hidden">
               Staging
@@ -371,7 +377,11 @@ export function RollSidebarBody({
           </SidebarMenuItem>
           <SidebarMenuItem>
             <form method="post" action="/logout" onSubmit={() => posthog.reset()}>
-              <SidebarMenuButton type="submit" tooltip="Sign out" className="min-h-11">
+              <SidebarMenuButton
+                type="submit"
+                tooltip="Sign out"
+                className="min-h-11 group-data-[collapsible=icon]:[&>span]:sr-only"
+              >
                 <LogOut />
                 <span>Sign out</span>
               </SidebarMenuButton>

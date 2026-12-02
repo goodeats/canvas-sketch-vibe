@@ -9,6 +9,7 @@ import {
 import { SearchIcon } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useNavigation, useRevalidator } from 'react-router';
+import { AppHeaderActions, AppHeaderTitle } from '@/components/layout/app-panels';
 import { Button } from '@/components/ui/button';
 import {
   Drawer,
@@ -331,14 +332,58 @@ export function RollFeed({
     </div>
   );
 
+  const searchControls = phoneSheet ? (
+    <Drawer open={filtersOpen} onOpenChange={setFiltersOpen}>
+      <DrawerTrigger asChild>{searchTrigger}</DrawerTrigger>
+      <DrawerContent className="max-h-[85dvh]">
+        <DrawerHeader>
+          <DrawerTitle>Find rolls</DrawerTitle>
+          <DrawerDescription>Search by name, seed, or id, then narrow by recipe or engine.</DrawerDescription>
+        </DrawerHeader>
+        <div
+          data-scroll-region="search"
+          className="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]"
+        >
+          {filterFields}
+        </div>
+      </DrawerContent>
+    </Drawer>
+  ) : (
+    <Popover open={filtersOpen} onOpenChange={setFiltersOpen}>
+      <PopoverTrigger asChild>{searchTrigger}</PopoverTrigger>
+      <PopoverContent
+        align="end"
+        aria-label="Find rolls"
+        className="w-[min(20rem,calc(100vw-1.5rem))]"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          searchRef.current?.focus();
+        }}
+      >
+        <PopoverHeader>
+          <PopoverTitle>Find rolls</PopoverTitle>
+          <PopoverDescription>
+            Search by name, seed, or id, then narrow by recipe or engine.
+          </PopoverDescription>
+        </PopoverHeader>
+        {filterFields}
+      </PopoverContent>
+    </Popover>
+  );
+
   return (
     <div className="flex flex-col gap-4">
+      <AppHeaderTitle>
+        <h1 className="min-w-0 truncate font-semibold text-lg tracking-tight">
+          {filters.starred ? 'Starred' : 'Recent'}
+        </h1>
+      </AppHeaderTitle>
+      <AppHeaderActions>{searchControls}</AppHeaderActions>
       <form
         ref={formRef}
         method="get"
         action={filters.starred ? STARRED_ROLLS_PATH : ROLLS_PATH}
         onSubmit={applyFilters}
-        className="sticky top-[var(--app-topbar,0px)] z-20"
       >
         <noscript>
           <div className="flex flex-wrap items-end gap-2 px-4 py-2">
@@ -379,53 +424,6 @@ export function RollFeed({
         </noscript>
         <input type="hidden" name="recipe" defaultValue={filters.recipe} />
         <input type="hidden" name="engine" defaultValue={filters.engine} />
-        <div className="border-border/60 bg-background/80 flex min-h-12 items-center gap-2 border-b px-3 py-1 backdrop-blur sm:px-4">
-          <h1 className="min-w-0 truncate text-lg font-medium tracking-tight">
-            {filters.starred ? 'Starred' : 'Recent'}
-          </h1>
-          <div className="ml-auto flex shrink-0 items-center gap-1">
-            {phoneSheet ? (
-              <Drawer open={filtersOpen} onOpenChange={setFiltersOpen}>
-                <DrawerTrigger asChild>{searchTrigger}</DrawerTrigger>
-                <DrawerContent className="max-h-[85dvh]">
-                  <DrawerHeader>
-                    <DrawerTitle>Find rolls</DrawerTitle>
-                    <DrawerDescription>
-                      Search by name, seed, or id, then narrow by recipe or engine.
-                    </DrawerDescription>
-                  </DrawerHeader>
-                  <div
-                    data-scroll-region="search"
-                    className="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]"
-                  >
-                    {filterFields}
-                  </div>
-                </DrawerContent>
-              </Drawer>
-            ) : (
-              <Popover open={filtersOpen} onOpenChange={setFiltersOpen}>
-                <PopoverTrigger asChild>{searchTrigger}</PopoverTrigger>
-                <PopoverContent
-                  align="end"
-                  aria-label="Find rolls"
-                  className="w-[min(20rem,calc(100vw-1.5rem))]"
-                  onOpenAutoFocus={(event) => {
-                    event.preventDefault();
-                    searchRef.current?.focus();
-                  }}
-                >
-                  <PopoverHeader>
-                    <PopoverTitle>Find rolls</PopoverTitle>
-                    <PopoverDescription>
-                      Search by name, seed, or id, then narrow by recipe or engine.
-                    </PopoverDescription>
-                  </PopoverHeader>
-                  {filterFields}
-                </PopoverContent>
-              </Popover>
-            )}
-          </div>
-        </div>
       </form>
       {chips.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5 px-3 sm:px-4">

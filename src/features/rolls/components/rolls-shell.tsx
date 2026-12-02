@@ -1,7 +1,7 @@
 import { ROLLS_PATH } from '@shared/rolls/feed';
 import { Images, LayoutDashboard, PenTool } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useRouteLoaderData } from 'react-router';
+import { Link, useRouteLoaderData } from 'react-router';
 import { AppPanels, type AppPanelsLayout, type AppPanelTab } from '@/components/layout/app-panels';
 import { RollSidebarBody, type RollsSection } from './roll-sidebar';
 import { Wordmark } from './wordmark';
@@ -22,6 +22,8 @@ export function RollsShell({
   defaultOpen,
   defaultRightOpen = false,
   layout = 'auto',
+  headerTitle,
+  headerActions,
   right,
   children,
   className
@@ -32,6 +34,8 @@ export function RollsShell({
   defaultOpen?: boolean;
   defaultRightOpen?: boolean;
   layout?: AppPanelsLayout;
+  headerTitle?: ReactNode;
+  headerActions?: ReactNode;
   right?: ReactNode;
   children: ReactNode;
   className?: string;
@@ -74,11 +78,17 @@ export function RollsShell({
       defaultLeftOpen={leftOpen}
       defaultRightOpen={rightOpen}
       tabs={tabs}
+      headerTitle={headerTitle}
+      headerActions={headerActions}
       brand={
-        <>
+        <Link
+          to="/"
+          aria-label="trAIngles home"
+          className="flex min-w-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
           <Wordmark className="text-foreground" />
           {staging ? <span className="text-muted-foreground text-xs">Staging</span> : null}
-        </>
+        </Link>
       }
       left={
         <RollSidebarBody
@@ -88,7 +98,7 @@ export function RollsShell({
           staging={staging}
         />
       }
-      right={right ?? <p className="text-muted-foreground p-4 text-sm">Open a roll to see its details.</p>}
+      right={right}
     >
       {children}
     </AppPanels>

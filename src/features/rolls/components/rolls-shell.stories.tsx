@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { type ReactNode, useEffect, useRef } from 'react';
+import { AppHeaderActions, AppHeaderTitle } from '@/components/layout/app-panels';
 import { StoryDataRouter } from '../stories/story-data-router';
 import { RollsShell } from './rolls-shell';
 
@@ -9,6 +10,21 @@ function OpenDetailsOnMount({ children }: { children: ReactNode }) {
     ref.current?.querySelector<HTMLElement>('[data-panel-toggle="right"]')?.click();
   }, []);
   return <div ref={ref}>{children}</div>;
+}
+
+function FeedChrome({ title }: { title: string }) {
+  return (
+    <>
+      <AppHeaderTitle>
+        <h1 className="min-w-0 truncate font-semibold text-lg tracking-tight">{title}</h1>
+      </AppHeaderTitle>
+      <AppHeaderActions>
+        <button type="button" className="text-muted-foreground min-h-11 px-2 text-sm">
+          Search
+        </button>
+      </AppHeaderActions>
+    </>
+  );
 }
 
 const meta = {
@@ -34,7 +50,12 @@ const shellArgs = {
   section: 'feed' as const,
   starred: false,
   staging: true,
-  children: <p className="p-4 text-sm">Recent</p>
+  children: (
+    <>
+      <FeedChrome title="Recent" />
+      <p className="p-4 text-sm">Recent</p>
+    </>
+  )
 };
 
 export const DesktopLight: Story = {
@@ -52,13 +73,44 @@ export const DesktopCollapsed: Story = {
   globals: { theme: 'light' }
 };
 
+export const DesktopLabInspector: Story = {
+  args: {
+    section: 'lab',
+    starred: false,
+    staging: true,
+    layout: 'desktop',
+    defaultOpen: false,
+    defaultRightOpen: true,
+    right: (
+      <section className="flex flex-col gap-2 p-4">
+        <h2 className="text-sm font-medium">Lab controls</h2>
+        <p className="text-muted-foreground text-sm">Single right inspector for /lab.</p>
+      </section>
+    ),
+    children: (
+      <>
+        <AppHeaderTitle>
+          <h1 className="min-w-0 truncate font-semibold text-lg tracking-tight">Lab</h1>
+        </AppHeaderTitle>
+        <p className="p-4 text-sm">Canvas</p>
+      </>
+    )
+  },
+  globals: { theme: 'light' }
+};
+
 export const DesktopStarred: Story = {
   args: {
     ...shellArgs,
     starred: true,
     layout: 'desktop',
     defaultOpen: true,
-    children: <p className="p-4 text-sm">Starred</p>
+    children: (
+      <>
+        <FeedChrome title="Starred" />
+        <p className="p-4 text-sm">Starred</p>
+      </>
+    )
   },
   globals: { theme: 'light' }
 };
