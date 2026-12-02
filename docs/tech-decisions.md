@@ -80,6 +80,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-46 | Docker runtime layers | BuildKit `npm` cache; pruned runtime `node_modules` (keep `tsx`); separate deps vs app COPY; tight `.dockerignore` (keep `docs/web` + guide images for build) | 88% | Server is bundled to JS (no `tsx`), or Fly remote builders change cache behavior |
 | T-47 | Studio funnel analytics | PostHog project 780198; client `$pageview` query-param register; public Express `GET /go/:publicationId` + `posthog-node` `storefront_click_out`; `order_logged` from PublicationsApi with `distinct_id=publication:<id>`; no new tables / no in-app checkout | 88% | In-app checkout or person-level buyer identity arrives |
 | T-48 | App vs recipe persistence | triangle-core keeps recipe/roll schema + store; Studio/auth/share/saved-design schema + stores live in `server/persistence/` (`openAppStore`); same `art.sqlite` + migrations `0000`–`0010` untouched | 90% | A second SQLite file or multi-tenant DB |
+| T-49 | Public landings `/o/:slug` | Marketing page per offer angle outside `_app`; dedicated `/o/:slug/image.png`; auth-gate GET/HEAD after session for draft preview; CTA via `/go` with UTM + referral_tag + click increment | 88% | A/B assignment, public gallery index, or in-app checkout |
 
 ---
 
@@ -312,6 +313,10 @@ PAT-208. Fly builds one image from `Dockerfile` for staging and production. The 
 
 Manual-first selling loop on traingles.com: attributed `$pageview` → public `GET /go/:publicationId` (`storefront_click_out`) → `order_logged` when Studio bumps a publication's `orders`. Shared props in `shared/posthog/funnel.ts` (omit nulls; never PII or full secret-bearing destination URLs). Server capture uses `posthog-node` (`server/posthog.ts`) with the same token/host helpers as PAT-229; click-outs prefer the PostHog cookie `distinct_id`, else `publication:<id>`; order events always use `publication:<id>` so the owner's signed-in id does not fake a person funnel. No new tables, no in-app checkout. **Why:** ad blockers drop client click beacons; property breakdowns answer the 1-day check without buyer identity. **Revisit when:** checkout or a real buyer id exists.
 
+### T-49 Public offer-angle landings (88%) (PAT-231)
+
+Reusable marketing page at `/o/:slug` (and `/o/:slug/image.png`) outside the signed-in `_app` shell. Reads campaign variant copy + offer facts + featured roll PNG. Signed-out: only `landingPublished` variants on `active`/`completed` campaigns; drafts/unknown 404 (never login redirect). Signed-in owner previews drafts at the same path with a “Preview · not live” banner (`noindex`; live is indexable). Auth gate allows GET/HEAD under `/o` **after** the session cookie (unlike `/s`, which early-skips session) so preview can detect sign-in. CTA goes through `/go/:publicationId` with standard UTMs + `referral_tag` appended on the destination and first-party click increments. Brand wordmark only (`trAIngles`); no Studio nav. **Why:** one real public path per angle feeding Gumroad/Etsy without in-app checkout. **Revisit when:** traffic splitting or a public gallery of landings.
+
 ### T-33 Opt-in squash auto-merge into dev (85%)
 
 PAT-128. The repeated engine-PR checklist (green checks, frozen engines and existing goldens untouched, no lockfile or workflow diff, squash, staging curl, Linear close) is deterministic. GitHub should do it.
@@ -486,3 +491,4 @@ One cap sits outside the tool, at the hosted transport (PAT-156, PAT-151). [`pac
 | 2026-12-01 | agent | T-46 (PAT-208): slim Fly runtime image — BuildKit npm cache, prune devDeps (keep `tsx`), separate `node_modules` vs app COPY, tighter `.dockerignore` while keeping in-app docs/guide images for build. |
 | 2026-12-02 | agent | T-47 (PAT-230): Studio funnel v1 — `$pageview` attribution, `/go/:publicationId` → `storefront_click_out`, `order_logged` via `posthog-node`; property breakdown not unique-user funnel; no new tables. |
 | 2026-12-02 | agent | T-48 (PAT-245): lift Studio/auth/share/saved-design schema + stores into `server/persistence/`; triangle-core keeps recipe/roll; same `art.sqlite` + migrations `0000`–`0010` untouched. |
+| 2026-12-02 | agent | T-49 (PAT-231): public `/o/:slug` landings + `/o/:slug/image.png`; auth-gate allowlist; `/go` appends UTM/referral and increments clicks; Studio view/copy landing link. |

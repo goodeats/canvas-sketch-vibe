@@ -22,6 +22,7 @@ export {
   type CollectionInputRow,
   type CollectionSummaryRow,
   type DashboardMetricsSource,
+  type LandingBySlugRow,
   type OfferArtworkRow,
   type OfferDetailRow,
   type OfferInputRow,

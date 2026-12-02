@@ -162,7 +162,9 @@ describe('GET /go/:publicationId (PAT-230)', () => {
       }
     });
     assert.equal(response.status, 302);
-    assert.equal(response.headers.get('location'), 'https://gumroad.com/l/pack?secret=abc');
+    // Keeps secret=, adds inbound utm_source, and skips publication referral_tag `utm_source=x`
+    // because that key is already present.
+    assert.equal(response.headers.get('location'), 'https://gumroad.com/l/pack?secret=abc&utm_source=x');
     assert.equal(captures.length, 1);
     assert.equal(captures[0]?.event, STOREFRONT_CLICK_OUT_EVENT);
     assert.equal(captures[0]?.distinctId, 'visitor-99');
@@ -179,6 +181,22 @@ describe('GET /go/:publicationId (PAT-230)', () => {
       utm_source: 'x',
       utm_medium: 'social'
     });
+    assert.equal(app?.store.artwork.getPublication(publicationId).clicks, 1);
+  });
+
+  it('appends standard UTM + plain referral_tag and increments clicks', async () => {
+    const base = await serve({ VITE_PUBLIC_POSTHOG_PROJECT_TOKEN: TOKEN });
+    const publicationId = seedLivePublication({ referralTag: 'spring-ad' });
+    const response = await fetch(
+      `${base}/go/${publicationId}?utm_source=traingles&utm_campaign=nursery&utm_content=calm-nursery`,
+      { redirect: 'manual' }
+    );
+    assert.equal(response.status, 302);
+    assert.equal(
+      response.headers.get('location'),
+      'https://gumroad.com/l/pack?secret=abc&utm_source=traingles&utm_campaign=nursery&utm_content=calm-nursery&ref=spring-ad'
+    );
+    assert.equal(app?.store.artwork.getPublication(publicationId).clicks, 1);
   });
 
   it('uses publication:<id> when the PostHog cookie is absent', async () => {
@@ -186,6 +204,10 @@ describe('GET /go/:publicationId (PAT-230)', () => {
     const publicationId = seedLivePublication();
     const response = await fetch(`${base}/go/${publicationId}`, { redirect: 'manual' });
     assert.equal(response.status, 302);
+    assert.equal(
+      response.headers.get('location'),
+      'https://gumroad.com/l/pack?secret=abc&utm_source=traingles'
+    );
     assert.equal(captures[0]?.distinctId, `publication:${publicationId}`);
   });
 
@@ -224,7 +246,11 @@ describe('GET /go/:publicationId (PAT-230)', () => {
     const publicationId = seedLivePublication();
     const response = await fetch(`${base}/go/${publicationId}`, { redirect: 'manual' });
     assert.equal(response.status, 302);
-    assert.equal(response.headers.get('location'), 'https://gumroad.com/l/pack?secret=abc');
+    // Default utm_source wins; publication referral_tag `utm_source=x` is skipped (key present).
+    assert.equal(
+      response.headers.get('location'),
+      'https://gumroad.com/l/pack?secret=abc&utm_source=traingles'
+    );
     captureServerEvent({ distinctId: 'x', event: STOREFRONT_CLICK_OUT_EVENT });
     assert.equal(hasServerPostHogClientForTests(), false);
   });
