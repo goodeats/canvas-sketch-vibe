@@ -40,6 +40,7 @@ If anything fails, fix boot/type errors before feature work.
 | Templates | `src/features/templates/` | `TemplateWorkspace`, draw-step preview |
 | Routes | `app/routes.ts` + `src/routes/` | Explicit React Router v7 config (`route`/`layout`/`index`/`prefix`); pathless `_app`/`_auth`; loaders/actions; Express hosts the handler |
 | Editor | `src/features/editor/` | Form + script inspector |
+| Lab | `src/features/lab/` | `/lab` canvas editor; `lab-controls.tsx` shell + `controls/` design groups |
 | Preview | `src/features/preview/` | Three.js scene, script eval, Focus/Board views |
 | Docs | `src/features/docs/` | In-app `/docs/*` + `/guides/*`: allowlist, nav manifest, section sidebar, prev/next, sticky/wide TOC + phone "On this page", Markdown (one-nav / one-controls: `responsive-route`) |
 | UI shell | `src/registry/radix-nova/blocks/sketch-workspace/` | Workspace layout blocks |
