@@ -156,7 +156,7 @@ The current editor's `SketchDocument` has no version field and is out of scope f
 | Migration chain (boundary) | `migrations` map in `src/recipe/parse-recipe.ts` |
 | Fixtures, every version | `fixtures/recipes/v{n}/*.json` |
 | DB tables / migrations | `src/store/schema.ts` / `migrations/` |
-| Tool contracts | CLI: `src/cli.ts`; MCP: `packages/triangle-mcp/src/create-server.ts` (names, schemas, descriptions); callers: `make-art` skill, `docs/recipes.md`, tests |
+| Tool contracts | CLI: `src/cli.ts` entry + `src/cli/` command modules; MCP: `packages/triangle-mcp/src/create-server.ts` (names, schemas, descriptions); callers: `make-art` skill, `docs/recipes.md`, tests |
 | Golden SVGs (seed `golden`) | `test/__goldens__/v{n}/*.svg`; regenerate with `npx vitest run -u` only for a deliberate bump |
 | Released engines | `src/engines/v{x}-{y}-{z}.ts`; dispatcher `src/engines.ts` + `generate.ts` |
 | Historical engine goldens | `fixtures/engine-compat/<semver>/` and `fixtures/engines/<semver>/historical-matrix.json` |
