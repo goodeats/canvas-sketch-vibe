@@ -2,7 +2,7 @@ import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-http';
 import { resourceFromAttributes } from '@opentelemetry/resources';
 import { BatchLogRecordProcessor, LoggerProvider } from '@opentelemetry/sdk-logs';
 import { config as loadEnv } from 'dotenv';
-import { posthogEnvironment } from '../shared/posthog/environment.js';
+import { posthogEnvironment, posthogHost, posthogProjectToken } from '../shared/posthog/environment.js';
 import { initSentry } from './sentry.js';
 
 type LogAttributes = Record<string, string | number | boolean>;
@@ -19,11 +19,12 @@ function missingConfigurationWarning(variable: string): void {
 export function initPostHogLogs(): void {
   if (provider) return;
 
-  const token = process.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim();
-  const host = process.env.VITE_PUBLIC_POSTHOG_HOST?.trim();
-  if (!token) missingConfigurationWarning('VITE_PUBLIC_POSTHOG_PROJECT_TOKEN');
-  if (!host) missingConfigurationWarning('VITE_PUBLIC_POSTHOG_HOST');
-  if (!token || !host) return;
+  const token = posthogProjectToken(process.env);
+  const host = posthogHost(process.env);
+  if (!token) {
+    missingConfigurationWarning('POSTHOG_API_KEY or VITE_PUBLIC_POSTHOG_PROJECT_TOKEN');
+    return;
+  }
 
   const environment = posthogEnvironment(process.env);
   const logExporter = new OTLPLogExporter({

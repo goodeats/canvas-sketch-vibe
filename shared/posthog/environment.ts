@@ -2,7 +2,22 @@ export type EnvMap = Record<string, string | undefined>;
 
 export type DeployEnvironment = 'production' | 'staging' | 'development';
 
+/** US Cloud ingest host for project 780198. Used when `VITE_PUBLIC_POSTHOG_HOST` is unset. */
+export const DEFAULT_POSTHOG_HOST = 'https://us.i.posthog.com';
+
 const knownEnvironments = new Set<string>(['production', 'staging', 'development']);
+
+/**
+ * Project token: prefer the Vite public name, accept Fly-native `POSTHOG_API_KEY` as alias.
+ */
+export function posthogProjectToken(env: EnvMap): string {
+  return env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim() || env.POSTHOG_API_KEY?.trim() || '';
+}
+
+/** Ingest host; defaults to US Cloud when unset. */
+export function posthogHost(env: EnvMap): string {
+  return env.VITE_PUBLIC_POSTHOG_HOST?.trim() || DEFAULT_POSTHOG_HOST;
+}
 
 /**
  * Resolve the deploy environment for PostHog (and shared filters).
@@ -29,7 +44,7 @@ export function posthogEnvironment(env: EnvMap, options?: { hostname?: string })
 
 export type PostHogClientConfig =
   | { ok: true; token: string; host: string; environment: DeployEnvironment }
-  | { ok: false; missing: 'token' | 'host'; environment: DeployEnvironment };
+  | { ok: false; missing: 'token'; environment: DeployEnvironment };
 
 /** Pure config for `posthog-js` init + `register({ environment })`. */
 export function resolvePostHogClientConfig(
@@ -37,9 +52,8 @@ export function resolvePostHogClientConfig(
   options?: { hostname?: string }
 ): PostHogClientConfig {
   const environment = posthogEnvironment(env, options);
-  const token = env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim() ?? '';
-  const host = env.VITE_PUBLIC_POSTHOG_HOST?.trim() ?? '';
+  const token = posthogProjectToken(env);
+  const host = posthogHost(env);
   if (!token) return { ok: false, missing: 'token', environment };
-  if (!host) return { ok: false, missing: 'host', environment };
   return { ok: true, token, host, environment };
 }

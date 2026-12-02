@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
-import { posthogEnvironment, resolvePostHogClientConfig } from './environment.js';
+import {
+  DEFAULT_POSTHOG_HOST,
+  posthogEnvironment,
+  posthogHost,
+  posthogProjectToken,
+  resolvePostHogClientConfig
+} from './environment.js';
 
 describe('posthogEnvironment', () => {
   it('prefers an explicit PostHog environment over Fly app name and hostname', () => {
@@ -45,8 +51,33 @@ describe('posthogEnvironment', () => {
   });
 });
 
+describe('posthogProjectToken / posthogHost', () => {
+  it('prefers VITE_PUBLIC_POSTHOG_PROJECT_TOKEN over POSTHOG_API_KEY', () => {
+    assert.equal(
+      posthogProjectToken({
+        VITE_PUBLIC_POSTHOG_PROJECT_TOKEN: 'phc_vite',
+        POSTHOG_API_KEY: 'phc_fly'
+      }),
+      'phc_vite'
+    );
+  });
+
+  it('falls back to POSTHOG_API_KEY when the Vite public token is unset', () => {
+    assert.equal(posthogProjectToken({ POSTHOG_API_KEY: 'phc_fly' }), 'phc_fly');
+    assert.equal(posthogProjectToken({}), '');
+  });
+
+  it('defaults the host to US Cloud when unset', () => {
+    assert.equal(posthogHost({}), DEFAULT_POSTHOG_HOST);
+    assert.equal(
+      posthogHost({ VITE_PUBLIC_POSTHOG_HOST: 'https://eu.i.posthog.com' }),
+      'https://eu.i.posthog.com'
+    );
+  });
+});
+
 describe('resolvePostHogClientConfig', () => {
-  it('returns token, host, and environment when both public vars are set', () => {
+  it('returns token, host, and environment when the Vite public token is set', () => {
     assert.deepEqual(
       resolvePostHogClientConfig(
         {
@@ -65,22 +96,23 @@ describe('resolvePostHogClientConfig', () => {
     );
   });
 
-  it('reports which public var is missing and still derives environment from hostname', () => {
+  it('accepts POSTHOG_API_KEY and defaults the host', () => {
+    assert.deepEqual(
+      resolvePostHogClientConfig({ POSTHOG_API_KEY: 'phc_fly' }, { hostname: 'traingles.com' }),
+      {
+        ok: true,
+        token: 'phc_fly',
+        host: DEFAULT_POSTHOG_HOST,
+        environment: 'production'
+      }
+    );
+  });
+
+  it('reports a missing token and still derives environment from hostname', () => {
     assert.deepEqual(resolvePostHogClientConfig({}, { hostname: 'traingles.com' }), {
       ok: false,
       missing: 'token',
       environment: 'production'
     });
-    assert.deepEqual(
-      resolvePostHogClientConfig(
-        { VITE_PUBLIC_POSTHOG_PROJECT_TOKEN: 'phc_test' },
-        { hostname: 'staging.traingles.com' }
-      ),
-      {
-        ok: false,
-        missing: 'host',
-        environment: 'staging'
-      }
-    );
   });
 });

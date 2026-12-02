@@ -16,9 +16,8 @@ const posthogConfig = resolvePostHogClientConfig(
 );
 
 if (!posthogConfig.ok) {
-  const variable =
-    posthogConfig.missing === 'token' ? 'VITE_PUBLIC_POSTHOG_PROJECT_TOKEN' : 'VITE_PUBLIC_POSTHOG_HOST';
-  const message = `${variable} variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once ${variable} is configured`;
+  const message =
+    'VITE_PUBLIC_POSTHOG_PROJECT_TOKEN (or POSTHOG_API_KEY at build time) variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once the project token is configured';
   if (import.meta.env.DEV) {
     throw new Error(message);
   }

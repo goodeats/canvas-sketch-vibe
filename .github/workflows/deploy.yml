@@ -55,6 +55,7 @@ jobs:
       - uses: superfly/flyctl-actions/setup-flyctl@1.6
       - name: Deploy to Fly
         env:
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
           VITE_PUBLIC_POSTHOG_PROJECT_TOKEN: ${{ secrets.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN }}
           VITE_PUBLIC_POSTHOG_HOST: ${{ secrets.VITE_PUBLIC_POSTHOG_HOST }}
         run: |
@@ -65,28 +66,33 @@ jobs:
             exit 1
           fi
           export FLY_API_TOKEN
-          # Vite inlines these at image build time; empty secrets would ship a silent PostHog client.
-          if [ -z "$VITE_PUBLIC_POSTHOG_PROJECT_TOKEN" ]; then
-            echo "::error::Repository secret VITE_PUBLIC_POSTHOG_PROJECT_TOKEN is missing (docs/plans/deployment.md, step 6)."
+          # Prefer VITE_PUBLIC_*; accept POSTHOG_API_KEY (already on Fly) as the GitHub Actions alias.
+          # Host defaults to US Cloud so deploy does not fail closed on the host secret alone.
+          POSTHOG_TOKEN="${VITE_PUBLIC_POSTHOG_PROJECT_TOKEN:-$POSTHOG_API_KEY}"
+          POSTHOG_HOST="${VITE_PUBLIC_POSTHOG_HOST:-https://us.i.posthog.com}"
+          if [ -z "$POSTHOG_TOKEN" ]; then
+            echo "::error::Repository secret POSTHOG_API_KEY or VITE_PUBLIC_POSTHOG_PROJECT_TOKEN is missing (docs/plans/deployment.md, step 6)."
             exit 1
           fi
-          if [ -z "$VITE_PUBLIC_POSTHOG_HOST" ]; then
-            echo "::error::Repository secret VITE_PUBLIC_POSTHOG_HOST is missing (docs/plans/deployment.md, step 6)."
-            exit 1
-          fi
-          # The server refuses to start without the GitHub gate secrets; PostHog runtime vars feed
+          # The server refuses to start without the GitHub gate secrets; PostHog runtime token feeds
           # server OTEL lifecycle logs (server/instrument.ts). Fail here so the running machine is never replaced.
           names=$(flyctl secrets list --app "$APP" --json | jq -r '.[].name')
-          for secret in GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET ALLOWED_GITHUB_USER_ID SESSION_SECRET VITE_PUBLIC_POSTHOG_PROJECT_TOKEN VITE_PUBLIC_POSTHOG_HOST; do
+          for secret in GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET ALLOWED_GITHUB_USER_ID SESSION_SECRET; do
             if ! printf '%s\n' "$names" | grep -qx "$secret"; then
               echo "::error::Fly app $APP is missing secret $secret (docs/plans/deployment.md, step 5)."
               exit 1
             fi
           done
+          if ! printf '%s\n' "$names" | grep -qx "POSTHOG_API_KEY" \
+            && ! printf '%s\n' "$names" | grep -qx "VITE_PUBLIC_POSTHOG_PROJECT_TOKEN"; then
+            echo "::error::Fly app $APP is missing PostHog token secret POSTHOG_API_KEY or VITE_PUBLIC_POSTHOG_PROJECT_TOKEN (docs/plans/deployment.md, step 5)."
+            exit 1
+          fi
           flyctl deploy --remote-only --app "$APP" \
             --build-arg COMMIT_SHA=${{ github.sha }} \
-            --build-arg VITE_PUBLIC_POSTHOG_PROJECT_TOKEN="$VITE_PUBLIC_POSTHOG_PROJECT_TOKEN" \
-            --build-arg VITE_PUBLIC_POSTHOG_HOST="$VITE_PUBLIC_POSTHOG_HOST" \
+            --build-arg VITE_PUBLIC_POSTHOG_PROJECT_TOKEN="$POSTHOG_TOKEN" \
+            --build-arg POSTHOG_API_KEY="$POSTHOG_TOKEN" \
+            --build-arg VITE_PUBLIC_POSTHOG_HOST="$POSTHOG_HOST" \
             --image-label ${{ github.sha }}
       - name: Smoke check staging
         if: github.ref_name == 'dev'
