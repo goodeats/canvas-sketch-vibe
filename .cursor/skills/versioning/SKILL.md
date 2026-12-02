@@ -52,7 +52,7 @@ Bump when a previously valid recipe would be **rejected** or would **mean someth
 Don't bump for additive, optional changes whose absence keeps old behavior. Ask first: *can this be a new basis value or optional field instead?* That is usually the smaller change.
 
 How:
-1. Freeze the current schema file (`schema-v{n}.ts` is never edited again). Create `schema-v{n+1}.ts`.
+1. Freeze the current live schema module set (`schema-v{n}.ts` and its `schema-*.ts` subschemas under `recipe/` are never edited again). Create `schema-v{n+1}.ts` (and new subschemas as needed).
 2. Write `migrate-v{n}-to-v{n+1}.ts` as a **pure** function. Migrations chain; reads always migrate up to current at the boundary (CLI, HTTP, MCP, DB read).
 3. Add fixtures under `fixtures/recipes/v{n+1}/`. **Never delete old fixture folders.**
 4. The fixture test must prove every fixture of every version migrates, validates, and generates.
@@ -86,7 +86,7 @@ PNG rasterization (`renderPng`, `@resvg/resvg-js`) is **not** frozen per engine.
 
 The 200k total-triangle budget is engine policy for **1.2.0 and later** (the `item-budget` row in `ENGINE_FEATURE_GATES` / `assertEngineFeatureGates` on generate and save/upgrade; CLI/MCP `validateRecipe` still calls `assertItemBudget` directly). `parseRecipe` stays cap-free so a historically valid 1000×1000 grid pinned to 1.0.0 or 1.1.0 still loads, rolls, and resizes. Do not put that sum in `recipeV1.superRefine` — the revision store parses stored JSON through the current parser before dispatching on the pin. Add a future pin-gated capability as one `ENGINE_FEATURE_GATES` row (feature → minimum → checker), not a new `assert*ForEngine` helper plus scattered call sites.
 
-Recipe JSON is portable and does **not** contain `engineVersion`. The pin lives on the stored revision/roll. `export` then `save` on another host pins that host's current engine. `schemaVersion` defaults for omitted fields are frozen in `schema-v{n}.ts` and `fixtures/schemas/v{n}/applied-defaults.json`; changing them is a schema bump, not an engine bump.
+Recipe JSON is portable and does **not** contain `engineVersion`. The pin lives on the stored revision/roll. `export` then `save` on another host pins that host's current engine. `schemaVersion` defaults for omitted fields are frozen in the live `schema-v{n}.ts` module set and `fixtures/schemas/v{n}/applied-defaults.json`; changing them is a schema bump, not an engine bump.
 
 Existing DBs that predate `recipe_revisions.engine_version` are backfilled under the invariant that **#70 is not deployed** (#71 supersedes it; merge order is #69 then #71). A pre-pinning revision is `1.0.0` only if it has no 1.1.0-only features (`match-stroke`) and every roll (if any) is `1.0.0`. `match-stroke` with every roll (if any) `1.1.0` is `1.1.0`. Any 1.1.0 rolls on a non-match-stroke revision, unanimous unavailable roll engines, or mixed evidence stay `unresolved`. Generate/roll of `unresolved` errors until an explicit `upgrade`.
 
@@ -152,7 +152,7 @@ The current editor's `SketchDocument` has no version field and is out of scope f
 | Concern | Path |
 | ------- | ---- |
 | Version constants | `src/version.ts` |
-| Frozen schemas | `src/recipe/schema-v{n}.ts` |
+| Frozen schemas | `src/recipe/schema-v{n}.ts` (public barrel) + live `schema-*.ts` subschemas under `recipe/` |
 | Migration chain (boundary) | `migrations` map in `src/recipe/parse-recipe.ts` |
 | Fixtures, every version | `fixtures/recipes/v{n}/*.json` |
 | DB tables / migrations | recipe/roll: `src/store/schema.ts`; hosted app: `server/persistence/schema.ts`; SQL: `migrations/` |
