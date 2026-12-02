@@ -90,7 +90,7 @@ instead of editing an old one.
 - Engine registry: `packages/triangle-core/src/engines.ts`
 - Browser-safe version list: `packages/triangle-core/src/engine-info.ts`
 - Current version and schema version: `packages/triangle-core/src/version.ts`
-- Store and migrations: `packages/triangle-core/src/store/recipe-store.ts`
+- Store and migrations: `packages/triangle-core/src/store/` (`recipe-store.ts` facade, `recipe-revision-store.ts`, `roll-store.ts`, `schema.ts`)
 
 `RELEASED_ENGINE_VERSIONS` in `engine-info.ts` must match `releasedEngines` in
 `engines.ts`; `test/engine-info.test.ts` fails when they drift.
@@ -112,9 +112,10 @@ See [MCP server](/docs/mcp) for the client side.
 
 The store is one SQLite file: `data/art.sqlite` by default, overridable when the
 process starts. `openStore()` in `packages/triangle-core/src/store/recipe-store.ts`
-copies an existing file to a timestamped `.bak-*` backup, turns foreign keys on,
-sets `busy_timeout` to 5000 for Litestream checkpoints, and applies pending
-Drizzle migrations from `packages/triangle-core/migrations/`.
+(the public facade over recipe-revision and roll modules) copies an existing file
+to a timestamped `.bak-*` backup, turns foreign keys on, sets `busy_timeout` to
+5000 for Litestream checkpoints, and applies pending Drizzle migrations from
+`packages/triangle-core/migrations/`.
 
 `0005_roll-scene-json.sql` adds `rolls.scene_json` so a roll can be re-rendered
 or used as a base. List and CLI row queries leave that column out so JSON lines
