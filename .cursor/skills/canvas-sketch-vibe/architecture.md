@@ -6,6 +6,8 @@
 src/features/
 ├── editor/          # SketchEditor, form fields, type selection
 ├── generation/      # Text-to-image prompt page, generation client/hooks
+├── lab/             # /lab editor shell, draft helpers, stage, flipbook
+│   └── controls/    # Focused inspector groups (layout, size, palette, …); LabControls stays a thin shell
 ├── preview/         # Canvas views, Three.js runtime, script evaluation
 │   ├── components/  # FocusCanvasView, SketchBoardView, SketchCanvas
 │   ├── hooks/       # usePreviewMode
