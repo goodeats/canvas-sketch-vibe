@@ -20,6 +20,7 @@ import {
   useRouteLoaderData
 } from 'react-router';
 import { GeneralErrorBoundary } from '@/components/error-boundary';
+import { PostHogPageviewAttribution } from '@/components/posthog-pageview-attribution';
 import { ThemeProvider } from '@/components/theme-provider';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -99,6 +100,7 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider theme={data?.theme ?? 'system'}>
         <TooltipProvider>
+          <PostHogPageviewAttribution />
           <Outlet />
           <RegisterPwa enabled={data?.pwa ?? false} />
           <Toaster

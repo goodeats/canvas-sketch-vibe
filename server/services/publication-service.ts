@@ -4,6 +4,13 @@ import type {
   RecipeStore
 } from '@canvas-sketch-vibe/triangle-core/store';
 import { StoreError } from '@canvas-sketch-vibe/triangle-core/store';
+import { posthogEnvironment } from '../../shared/posthog/environment.js';
+import {
+  ORDER_LOGGED_EVENT,
+  omitNullishProperties,
+  publicationDistinctId,
+  studioFunnelSharedProperties
+} from '../../shared/posthog/funnel.js';
 import { computeDashboardMetrics } from '../../shared/studio/dashboard-metrics.js';
 import {
   type PublicationDetail,
@@ -11,6 +18,7 @@ import {
   type PublicationsApi,
   parsePublicationInput
 } from '../../shared/studio/publications.js';
+import { captureServerEvent } from '../posthog.js';
 
 function toSummary(row: PublicationSummaryRow): PublicationSummary {
   return {
@@ -44,6 +52,35 @@ function toDetail(row: PublicationDetailRow): PublicationDetail {
   return { ...toSummary(row), campaigns: row.campaigns };
 }
 
+/** Capture `order_logged` when orders first become > 0 or increase after a successful write. */
+function maybeCaptureOrderLogged(publication: PublicationDetail, prevOrders: number): void {
+  const ordersTotal = publication.orders;
+  if (ordersTotal <= prevOrders) return;
+  captureServerEvent({
+    distinctId: publicationDistinctId(publication.id),
+    event: ORDER_LOGGED_EVENT,
+    properties: omitNullishProperties({
+      ...studioFunnelSharedProperties(
+        {
+          id: publication.id,
+          type: publication.type,
+          channel: publication.channel,
+          offerId: publication.offerId,
+          targetOfferId: publication.targetOfferId,
+          rollId: publication.rollId,
+          referralTag: publication.referralTag
+        },
+        posthogEnvironment(process.env)
+      ),
+      orders_delta: ordersTotal - prevOrders,
+      orders_total: ordersTotal,
+      net_cents: publication.netCents,
+      price_cents: publication.priceCents,
+      fees_cents: publication.feesCents
+    })
+  });
+}
+
 /** Publication CRUD entry points the routes call. Validation happens here, not in the page. */
 export function createPublications(store: RecipeStore): PublicationsApi {
   return {
@@ -61,11 +98,21 @@ export function createPublications(store: RecipeStore): PublicationsApi {
     },
 
     create(form) {
-      return toDetail(store.artwork.createPublication(parsePublicationInput(form)));
+      const created = toDetail(store.artwork.createPublication(parsePublicationInput(form)));
+      maybeCaptureOrderLogged(created, 0);
+      return created;
     },
 
     update(publicationId, form) {
-      return toDetail(store.artwork.updatePublication(publicationId, parsePublicationInput(form)));
+      let prevOrders = 0;
+      try {
+        prevOrders = store.artwork.getPublication(publicationId).orders;
+      } catch (error) {
+        if (!(error instanceof StoreError)) throw error;
+      }
+      const updated = toDetail(store.artwork.updatePublication(publicationId, parsePublicationInput(form)));
+      maybeCaptureOrderLogged(updated, prevOrders);
+      return updated;
     },
 
     delete(publicationId) {

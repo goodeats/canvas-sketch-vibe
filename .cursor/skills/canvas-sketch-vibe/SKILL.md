@@ -109,7 +109,7 @@ When making non-trivial changes, ask: **what else should move with this?**
 | Inspector / design controls from pppaaattt | `.cursor/skills/port-pppaaattt-design-controls/SKILL.md` |
 | Architecture shift | [architecture.md](architecture.md), README stack section |
 | Hosted Sentry / exception capture | [`docs/ops-sentry.md`](../../../docs/ops-sentry.md) |
-| Hosted PostHog / product analytics | [`docs/plans/deployment.md`](../../../docs/plans/deployment.md) (build-args + Fly `POSTHOG_API_KEY`; `shared/posthog/environment.ts`) |
+| Hosted PostHog / product analytics | [`docs/plans/deployment.md`](../../../docs/plans/deployment.md) (build-args + Fly `POSTHOG_API_KEY`; `shared/posthog/environment.ts`); Studio funnel: `shared/posthog/funnel.ts`, public `GET /go/:publicationId`, `server/posthog.ts` (`storefront_click_out` / `order_logged`) |
 | Hosted monitoring / incident-fix PRs | [`docs/plans/self-healing.md`](../../../docs/plans/self-healing.md) |
 | Repeated agent mistakes | Relevant `.cursor/skills/*/SKILL.md` |
 

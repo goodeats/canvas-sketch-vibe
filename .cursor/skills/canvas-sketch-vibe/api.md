@@ -93,7 +93,17 @@ Library pages: `/saved-designs` (list/rename/delete) and `/saved-designs/:id` (s
 
 ## Public share pages
 
-`/s/<slug>` and `/s/<slug>/image.png` are GET/HEAD-only and skip the GitHub gate. They are the only signed-out surfaces besides PWA assets and `/healthz`; `/lab`, `/api`, and `/mcp` stay gated. The page shows the stored PNG and OG tags. Seed and recipe JSON appear only when `includeRecipe` was set at publish. Revoking deletes the row, so both routes 404. Types and parsers: `@shared/rolls/shares`.
+`/s/<slug>` and `/s/<slug>/image.png` are GET/HEAD-only and skip the GitHub gate. They are signed-out surfaces besides PWA assets, `/healthz`, and `/go/:publicationId`; `/lab`, `/api`, and `/mcp` stay gated. The page shows the stored PNG and OG tags. Seed and recipe JSON appear only when `includeRecipe` was set at publish. Revoking deletes the row, so both routes 404. Types and parsers: `@shared/rolls/shares`.
+
+## Studio storefront redirect (PAT-230)
+
+Public click-out for a live publication. Express mounts it after `openStore()` and before the GitHub gate (same pattern as `/hooks/sentry`). Landing/share CTAs should point here, not at the storefront URL directly.
+
+| Method | Path | Auth | Response |
+|--------|------|------|----------|
+| GET | `/go/:publicationId` | public | `302` to `publications.url` when the row is `live` and the URL is `http`/`https`. Captures `storefront_click_out` via `posthog-node` (fire-and-forget) with shared Studio funnel props + `destination_host` (hostname only). Uses the PostHog `distinct_id` cookie when present, else `publication:<id>`. `404` when missing, not live, or the URL is missing/non-http(s) — never open-redirects. |
+
+Shared funnel property builders live in `shared/posthog/funnel.ts`. Server capture helper: `server/posthog.ts`. `order_logged` fires from `PublicationsApi.create` / `update` when `orders` first becomes > 0 or increases.
 
 ## Generation API
 
@@ -124,7 +134,7 @@ Generated images auto-save under `prompts/` on disk. Names and filenames use hyp
 
 ## Hosted auth (GitHub OAuth)
 
-Off locally unless GitHub env vars are set. Production requires them (`docs/plans/deployment.md`). `/healthz`, `/sentry-config`, `/hooks/sentry`, and `/mcp` are not gated. Staging-only `/debug-sentry` uses `SENTRY_PROBE_TOKEN`, not the GitHub session.
+Off locally unless GitHub env vars are set. Production requires them (`docs/plans/deployment.md`). `/healthz`, `/sentry-config`, `/hooks/sentry`, `/go/:publicationId`, and `/mcp` are not gated. Staging-only `/debug-sentry` uses `SENTRY_PROBE_TOKEN`, not the GitHub session.
 
 Auth UI routes live under the React Router `_auth` layout (`src/routes/login.tsx`, `auth.github.tsx`, `auth.github.callback.tsx`, `logout.tsx`). Express keeps the session cookie, rate limit, require-auth catch-all, and GET `/auth/github` misdirect handling.
 

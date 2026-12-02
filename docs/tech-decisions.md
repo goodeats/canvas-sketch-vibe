@@ -78,6 +78,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-44 | Share links | Unlisted `/s/<slug>` capability links for one roll: 128-bit base64url slug, stored PNG only, recipe/seed opt-in, revoke deletes the slug; no public index or per-user ownership | 90% | Multi-user accounts, expiring links, or collections (PAT-183) need share rows to grow |
 | T-45 | Signed-in page edges | One navigation edge + one controls edge per page; shared `AppPanels`/`RollsShell`; real routes only (no `?view=`); Cmd-K optional later | 90% | A page type needs a third persistent edge, or phone tabs stop mapping 1:1 to the desktop left nav |
 | T-46 | Docker runtime layers | BuildKit `npm` cache; pruned runtime `node_modules` (keep `tsx`); separate deps vs app COPY; tight `.dockerignore` (keep `docs/web` + guide images for build) | 88% | Server is bundled to JS (no `tsx`), or Fly remote builders change cache behavior |
+| T-47 | Studio funnel analytics | PostHog project 780198; client `$pageview` query-param register; public Express `GET /go/:publicationId` + `posthog-node` `storefront_click_out`; `order_logged` from PublicationsApi with `distinct_id=publication:<id>`; no new tables / no in-app checkout | 88% | In-app checkout or person-level buyer identity arrives |
 
 ---
 
@@ -306,6 +307,10 @@ PAT-208. Fly builds one image from `Dockerfile` for staging and production. The 
 
 **Why:** Smaller deploys and cached rebuilds on one-line app edits without changing Fly machine size or app behavior. **Alternatives:** bundle the server to drop `tsx` (larger change); keep monolithic `COPY /app` (simple, wasteful). **Revisit when:** the server is bundled to JS, or Fly remote builder cache behavior changes.
 
+### T-47 Studio funnel analytics (88%) (PAT-230)
+
+Manual-first selling loop on traingles.com: attributed `$pageview` → public `GET /go/:publicationId` (`storefront_click_out`) → `order_logged` when Studio bumps a publication's `orders`. Shared props in `shared/posthog/funnel.ts` (omit nulls; never PII or full secret-bearing destination URLs). Server capture uses `posthog-node` (`server/posthog.ts`) with the same token/host helpers as PAT-229; click-outs prefer the PostHog cookie `distinct_id`, else `publication:<id>`; order events always use `publication:<id>` so the owner's signed-in id does not fake a person funnel. No new tables, no in-app checkout. **Why:** ad blockers drop client click beacons; property breakdowns answer the 1-day check without buyer identity. **Revisit when:** checkout or a real buyer id exists.
+
 ### T-33 Opt-in squash auto-merge into dev (85%)
 
 PAT-128. The repeated engine-PR checklist (green checks, frozen engines and existing goldens untouched, no lockfile or workflow diff, squash, staging curl, Linear close) is deterministic. GitHub should do it.
@@ -470,3 +475,4 @@ One cap sits outside the tool, at the hosted transport (PAT-156, PAT-151). [`pac
 | 2026-12-01 | agent | T-26 HOLD (PAT-109): `/login`, POST `/auth/github`, `/auth/github/callback`, `/logout` moved into `_auth` route modules; AuthStore/session reused; Express keeps cookie gate + GET `/auth/github` misdirect; `allowedActionOrigins` from APP_ORIGIN at runtime. |
 | 2026-12-01 | agent | T-45 (PAT-218): document one-nav-edge / one-controls-edge layout rule in `AGENTS.md`, `responsive-route` skill, and this file. Docs/Guides TOC + phone "On this page" already shipped (PAT-189 B). No product UI change. |
 | 2026-12-01 | agent | T-46 (PAT-208): slim Fly runtime image — BuildKit npm cache, prune devDeps (keep `tsx`), separate `node_modules` vs app COPY, tighter `.dockerignore` while keeping in-app docs/guide images for build. |
+| 2026-12-02 | agent | T-47 (PAT-230): Studio funnel v1 — `$pageview` attribution, `/go/:publicationId` → `storefront_click_out`, `order_logged` via `posthog-node`; property breakdown not unique-user funnel; no new tables. |
