@@ -147,6 +147,6 @@ Browser mutations (non-GET/HEAD/OPTIONS, including route actions and `/api` writ
 |--------|------|------|----------|
 | GET | `/sentry-config` | public | `{ dsn, environment, release }`. `dsn` is `null` when `SENTRY_DSN` is unset. |
 | GET | `/debug-sentry` | `Authorization: Bearer <SENTRY_PROBE_TOKEN>` | Only when `FLY_APP_NAME` is `canvas-sketch-vibe-staging` (or explicit `SENTRY_ENVIRONMENT=staging` off Fly). `200 { ok, flushed, environment, release }` or `401`. Everywhere else (local, production, unknown apps): `404`. |
-| POST | `/hooks/sentry` | `Sentry-Hook-Signature` HMAC-SHA256 over the raw body with `SENTRY_WEBHOOK_SECRET`; public and stateless | `200 { ok, relayed }`, `401` bad/missing signature, `503` when the webhook secret or `SLACK_ALERTS_WEBHOOK_URL` is unset. Relays `issue`/`created` and `event_alert` to Slack; other resources are a no-op `200`. |
+| POST | `/hooks/sentry` | `Sentry-Hook-Signature` HMAC-SHA256 over the raw body with `SENTRY_WEBHOOK_SECRET`; public and stateless | `200 { ok, relayed }` (or `deduped: true` when a second delivery for the same Sentry issue id is suppressed), `401` bad/missing signature, `503` when the webhook secret or `SLACK_ALERTS_WEBHOOK_URL` is unset. Relays `issue`/`created` and `event_alert` to Slack once per issue id (10-minute in-memory TTL); other resources are a no-op `200`. |
 
 Ops: [`docs/ops-sentry.md`](../../../docs/ops-sentry.md).

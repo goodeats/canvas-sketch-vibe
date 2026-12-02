@@ -146,9 +146,10 @@ scrubbed in `shared/sentry/scrub.ts` before they leave the process.
 
 `POST /hooks/sentry` in `server/routes/sentry-hook-routes.ts` is mounted before
 auth and before `express.json()` so it can verify the raw signed body. It relays
-new issue and event alerts to a Slack incoming webhook. An unconfigured webhook
-returns 503 and a bad signature returns 401. If Slack itself fails, the error is
-logged and the webhook response is unchanged.
+new issue and event alerts to a Slack incoming webhook, deduping the common
+`issue.created` + `event_alert.triggered` pair for the same Sentry issue id.
+An unconfigured webhook returns 503 and a bad signature returns 401. If Slack
+itself fails, the error is logged and the webhook response is unchanged.
 
 ## Services and settings
 
