@@ -59,8 +59,15 @@ describe('docs/glossary.md', () => {
   });
 
   it('lists every MCP tool', () => {
-    const server = source('packages/triangle-mcp/src/create-server.ts');
-    const tools = matches(server, /registerTool\(\s*'(\w+)'/g);
+    // Tools live in packages/triangle-mcp/src/tools/{recipe,roll,sequence,palette}.ts;
+    // create-server.ts is the thin assembler and no longer registers tools inline.
+    const toolModules = [
+      'packages/triangle-mcp/src/tools/recipe.ts',
+      'packages/triangle-mcp/src/tools/roll.ts',
+      'packages/triangle-mcp/src/tools/sequence.ts',
+      'packages/triangle-mcp/src/tools/palette.ts'
+    ];
+    const tools = toolModules.flatMap((path) => matches(source(path), /registerTool\(\s*'(\w+)'/g));
     expect(tools.length).toBeGreaterThan(0);
     expect(missing(tools)).toEqual([]);
   });

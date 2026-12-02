@@ -10,7 +10,10 @@ const repoRoot = join(import.meta.dirname, '..', '..', '..');
 const recipes = readFileSync(join(repoRoot, 'docs', 'recipes.md'), 'utf8');
 const webRecipes = readFileSync(join(repoRoot, 'docs', 'web', 'recipes.md'), 'utf8');
 const makeArt = readFileSync(join(repoRoot, '.cursor', 'skills', 'make-art', 'SKILL.md'), 'utf8');
-const mcpServer = readFileSync(join(repoRoot, 'packages', 'triangle-mcp', 'src', 'create-server.ts'), 'utf8');
+const mcpServer = readFileSync(
+  join(repoRoot, 'packages', 'triangle-mcp', 'src', 'server-helpers.ts'),
+  'utf8'
+);
 
 const requiredWording = [
   'clockwise from',
