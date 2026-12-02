@@ -19,10 +19,13 @@ export {
 export { generate, generatePinned } from './generate.js';
 export { newSeed } from './random.js';
 export {
+  assertEngineFeatureGates,
   assertFieldsForEngine,
   assertItemBudget,
   assertLayoutForEngine,
   assertPngLimitsForEngine,
+  ENGINE_FEATURE_GATES,
+  type EngineFeatureGate,
   engineAppliesItemBudget,
   engineSupportsFields,
   engineSupportsStructuredLayouts,

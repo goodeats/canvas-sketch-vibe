@@ -98,56 +98,9 @@ export function engineSupportsFields(engineVersion: string): boolean {
   return engineVersionAtLeast(engineVersion, FIELDS_ENGINE_VERSION);
 }
 
-/**
- * Reject `designs.fields` on a pin that predates engine 2.5.0. Kept here, in shared
- * recipe/pin validation, so frozen engine files never learn about a later feature.
- */
-export function assertFieldsForEngine(recipe: Recipe, engineVersion: string): void {
-  if (engineSupportsFields(engineVersion)) return;
-  for (const [index, layer] of recipe.layers.entries()) {
-    if (layer.designs.fields === undefined) continue;
-    const path = ['layers', index, 'designs', 'fields'] as const;
-    const message = `layers[${index}].designs.fields requires engine 2.5.0 or later; engine ${engineVersion} does not support fields`;
-    throw new RecipeError(message, [{ code: 'custom', path: [...path], message } as z.core.$ZodIssue]);
-  }
-}
-
 /** True for 2.6.0 and later. Older pins reject structured-layout jitter. */
 export function engineSupportsStructuredLayouts(engineVersion: string): boolean {
   return engineVersionAtLeast(engineVersion, STRUCTURED_LAYOUT_ENGINE_VERSION);
-}
-
-/**
- * Reject the 2.6.0 structured-layout jitter on an older pin. Shared, like the
- * fields gate, so frozen engine files never learn about a later feature.
- */
-export function assertLayoutForEngine(recipe: Recipe, engineVersion: string): void {
-  if (engineSupportsStructuredLayouts(engineVersion)) return;
-  for (const [index, layer] of recipe.layers.entries()) {
-    const layout = layer.designs.layout;
-    if ('jitter' in layout && layout.jitter !== undefined) {
-      const path = ['layers', index, 'designs', 'layout', 'jitter'] as const;
-      const message = `layers[${index}].designs.layout.jitter requires engine 2.6.0 or later; engine ${engineVersion} does not support layout jitter`;
-      throw new RecipeError(message, [{ code: 'custom', path: [...path], message } as z.core.$ZodIssue]);
-    }
-  }
-}
-
-/**
- * When a revision is pinned below {@link PNG_DECODED_LIMIT_ENGINE}, reject PNGs that
- * exceed the frozen base64-character cap with an upgrade hint. Never silently re-pins.
- */
-export function assertPngLimitsForEngine(recipe: Recipe, engineVersion: string): void {
-  if (engineUsesDecodedPngLimit(engineVersion)) return;
-  for (const [index, layer] of recipe.layers.entries()) {
-    const uri = layer.designs.image?.source.uri;
-    if (uri === undefined || !uri.startsWith(PNG_DATA_URI_PREFIX)) continue;
-    const payload = uri.slice(PNG_DATA_URI_PREFIX.length);
-    if (payload.length <= LEGACY_MAX_PNG_BASE64_CHARS) continue;
-    const path = ['layers', index, 'designs', 'image', 'source', 'uri'] as const;
-    const message = `engine ${engineVersion} caps PNG data URIs at ${LEGACY_MAX_PNG_BASE64_CHARS} base64 characters (got ${payload.length}); upgrade explicitly to engine ${ENGINE_VERSION} or later for the ${LEGACY_MAX_PNG_BASE64_CHARS}-byte decoded limit`;
-    throw new RecipeError(message, [{ code: 'custom', path: [...path], message } as z.core.$ZodIssue]);
-  }
 }
 
 export function assertItemBudget(recipe: Recipe): void {
@@ -161,6 +114,132 @@ export function assertItemBudget(recipe: Recipe): void {
       ]);
     }
   }
+}
+
+function checkItemBudget(recipe: Recipe, _engineVersion: string): void {
+  assertItemBudget(recipe);
+}
+
+/**
+ * When a revision is pinned below {@link PNG_DECODED_LIMIT_ENGINE}, reject PNGs that
+ * exceed the frozen base64-character cap with an upgrade hint. Never silently re-pins.
+ */
+function checkPngLegacyLimits(recipe: Recipe, engineVersion: string): void {
+  for (const [index, layer] of recipe.layers.entries()) {
+    const uri = layer.designs.image?.source.uri;
+    if (uri === undefined || !uri.startsWith(PNG_DATA_URI_PREFIX)) continue;
+    const payload = uri.slice(PNG_DATA_URI_PREFIX.length);
+    if (payload.length <= LEGACY_MAX_PNG_BASE64_CHARS) continue;
+    const path = ['layers', index, 'designs', 'image', 'source', 'uri'] as const;
+    const message = `engine ${engineVersion} caps PNG data URIs at ${LEGACY_MAX_PNG_BASE64_CHARS} base64 characters (got ${payload.length}); upgrade explicitly to engine ${ENGINE_VERSION} or later for the ${LEGACY_MAX_PNG_BASE64_CHARS}-byte decoded limit`;
+    throw new RecipeError(message, [{ code: 'custom', path: [...path], message } as z.core.$ZodIssue]);
+  }
+}
+
+/** Reject `designs.fields` on a pin that predates engine 2.5.0. */
+function checkFields(recipe: Recipe, engineVersion: string): void {
+  for (const [index, layer] of recipe.layers.entries()) {
+    if (layer.designs.fields === undefined) continue;
+    const path = ['layers', index, 'designs', 'fields'] as const;
+    const message = `layers[${index}].designs.fields requires engine 2.5.0 or later; engine ${engineVersion} does not support fields`;
+    throw new RecipeError(message, [{ code: 'custom', path: [...path], message } as z.core.$ZodIssue]);
+  }
+}
+
+/** Reject the 2.6.0 structured-layout jitter on an older pin. */
+function checkLayoutJitter(recipe: Recipe, engineVersion: string): void {
+  for (const [index, layer] of recipe.layers.entries()) {
+    const layout = layer.designs.layout;
+    if ('jitter' in layout && layout.jitter !== undefined) {
+      const path = ['layers', index, 'designs', 'layout', 'jitter'] as const;
+      const message = `layers[${index}].designs.layout.jitter requires engine 2.6.0 or later; engine ${engineVersion} does not support layout jitter`;
+      throw new RecipeError(message, [{ code: 'custom', path: [...path], message } as z.core.$ZodIssue]);
+    }
+  }
+}
+
+/**
+ * One pin-policy row: feature id → minimum SemVer → whether the check runs → checker.
+ * Add a future capability as a new row; do not teach frozen engines about later features.
+ */
+export interface EngineFeatureGate {
+  /** Stable id for docs and debugging. */
+  id: string;
+  /** First pin that understands or enforces this feature. */
+  minimum: string;
+  /** True when {@link check} should run for this pin. */
+  applies: (engineVersion: string) => boolean;
+  check: (recipe: Recipe, engineVersion: string) => void;
+}
+
+/**
+ * Shared engine feature gates for generate, store save/upgrade, and any other pin boundary.
+ * Order matches the historical assert*ForEngine call order (budget → PNG → fields → layout).
+ */
+export const ENGINE_FEATURE_GATES: readonly EngineFeatureGate[] = [
+  {
+    id: 'item-budget',
+    minimum: '1.2.0',
+    applies: engineAppliesItemBudget,
+    check: checkItemBudget
+  },
+  {
+    id: 'png-legacy-base64',
+    minimum: PNG_DECODED_LIMIT_ENGINE,
+    applies: (engineVersion) => !engineUsesDecodedPngLimit(engineVersion),
+    check: checkPngLegacyLimits
+  },
+  {
+    id: 'fields',
+    minimum: FIELDS_ENGINE_VERSION,
+    applies: (engineVersion) => !engineSupportsFields(engineVersion),
+    check: checkFields
+  },
+  {
+    id: 'layout-jitter',
+    minimum: STRUCTURED_LAYOUT_ENGINE_VERSION,
+    applies: (engineVersion) => !engineSupportsStructuredLayouts(engineVersion),
+    check: checkLayoutJitter
+  }
+];
+
+function runFeatureGate(id: string, recipe: Recipe, engineVersion: string): void {
+  const gate = ENGINE_FEATURE_GATES.find((entry) => entry.id === id);
+  if (gate === undefined) throw new Error(`unknown engine feature gate "${id}"`);
+  if (!gate.applies(engineVersion)) return;
+  gate.check(recipe, engineVersion);
+}
+
+/** Run every pin gate for this recipe. Same messages and paths as the former assert*ForEngine helpers. */
+export function assertEngineFeatureGates(recipe: Recipe, engineVersion: string): void {
+  for (const gate of ENGINE_FEATURE_GATES) {
+    if (!gate.applies(engineVersion)) continue;
+    gate.check(recipe, engineVersion);
+  }
+}
+
+/**
+ * Reject `designs.fields` on a pin that predates engine 2.5.0. Thin wrapper over the
+ * feature-gate table so existing callers and tests keep the same export.
+ */
+export function assertFieldsForEngine(recipe: Recipe, engineVersion: string): void {
+  runFeatureGate('fields', recipe, engineVersion);
+}
+
+/**
+ * Reject the 2.6.0 structured-layout jitter on an older pin. Thin wrapper over the
+ * feature-gate table so existing callers and tests keep the same export.
+ */
+export function assertLayoutForEngine(recipe: Recipe, engineVersion: string): void {
+  runFeatureGate('layout-jitter', recipe, engineVersion);
+}
+
+/**
+ * When a revision is pinned below {@link PNG_DECODED_LIMIT_ENGINE}, reject PNGs that
+ * exceed the frozen base64-character cap with an upgrade hint. Never silently re-pins.
+ */
+export function assertPngLimitsForEngine(recipe: Recipe, engineVersion: string): void {
+  runFeatureGate('png-legacy-base64', recipe, engineVersion);
 }
 
 /** Migrations from version n to n + 1, applied in order before validating against the current schema. */

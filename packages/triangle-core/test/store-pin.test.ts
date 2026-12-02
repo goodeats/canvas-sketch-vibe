@@ -164,4 +164,35 @@ describe('library engine pins', () => {
     expect(() => generate(loaded.recipe, 'golden')).toThrow(RecipeError);
     store.close();
   });
+
+  it('rejects structured-layout jitter on save and upgrade before 2.6.0', () => {
+    const withJitter = {
+      schemaVersion: 1,
+      name: 'store-jitter-gate',
+      canvas: { width: 300, height: 200, background: '#101014' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'grid', rows: 3, columns: 4, jitter: 0.5 },
+            size: { min: 2, max: 6, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ffffff'],
+            fill: { basis: 'palette-random' },
+            stroke: { basis: 'none' }
+          }
+        }
+      ]
+    };
+    const store = openStore(':memory:');
+    expect(() => store.saveRecipe(withJitter, { engineVersion: '2.5.0' })).toThrow(RecipeError);
+    expect(() => store.saveRecipe(withJitter, { engineVersion: '2.5.0' })).toThrow(/requires engine 2\.6\.0/);
+
+    const { revision } = store.saveRecipe(withJitter, { engineVersion: '2.6.0' });
+    expect(revision.engineVersion).toBe('2.6.0');
+    // Copying a jitter recipe onto a pre-2.6.0 pin must fail the same way generate does.
+    expect(() => store.upgradeRevision('store-jitter-gate', { engineVersion: '2.5.0' })).toThrow(
+      /requires engine 2\.6\.0/
+    );
+    expect(() => generate(revision.recipe, 'golden', '2.5.0')).toThrow(/requires engine 2\.6\.0/);
+    store.close();
+  });
 });
