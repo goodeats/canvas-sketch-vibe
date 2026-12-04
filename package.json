@@ -16,6 +16,7 @@
     "test:core": "npm run test --workspace packages/triangle-core",
     "test:stories": "vitest run --project storybook",
     "triangle": "tsx packages/triangle-core/src/cli.ts",
+    "scaffold:engine": "npm run scaffold:engine --workspace packages/triangle-core --",
     "check:structure": "node scripts/check-structure.mjs",
     "stack:report": "node scripts/stack-report.mjs",
     "verify": "npm run check:structure && npm run lint && npm run typecheck && npm run test:unit && npm run test:core && npm run test:mcp",
