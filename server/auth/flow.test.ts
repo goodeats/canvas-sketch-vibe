@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openStore } from '@canvas-sketch-vibe/triangle-core/store';
 import { afterEach, describe, it } from 'vitest';
+import { openAppStore } from '../persistence/index.js';
 import { HONEYPOT_FIELD } from './constants.js';
 import {
   authRequestMeta,
@@ -49,7 +49,7 @@ describe('auth flow helpers', () => {
   it('starts GitHub OAuth with PKCE and stores an opaque attempt id on the session', () => {
     const dbPath = join(mkdtempSync(join(tmpdir(), 'auth-flow-')), 'art.sqlite');
     process.env.ART_DB_PATH = dbPath;
-    const store = openStore();
+    const store = openAppStore();
     close = () => store.close();
     const session: { oauthAttemptId?: string } = {};
     const result = startGithubOAuth({

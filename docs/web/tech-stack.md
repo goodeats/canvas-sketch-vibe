@@ -111,11 +111,13 @@ See [MCP server](/docs/mcp) for the client side.
 ### Data and migrations
 
 The store is one SQLite file: `data/art.sqlite` by default, overridable when the
-process starts. `openStore()` in `packages/triangle-core/src/store/recipe-store.ts`
-(the public facade over recipe-revision and roll modules) copies an existing file
-to a timestamped `.bak-*` backup, turns foreign keys on, sets `busy_timeout` to
+process starts. Hosted code opens it with `openAppStore()` in
+`server/persistence/app-store.ts` (recipe/roll facade plus Studio/auth/share/saved-design
+stores). That path calls triangle-core `openMigratedSqlite()`, which copies an existing
+file to a timestamped `.bak-*` backup, turns foreign keys on, sets `busy_timeout` to
 5000 for Litestream checkpoints, and applies pending Drizzle migrations from
-`packages/triangle-core/migrations/`.
+`packages/triangle-core/migrations/`. Recipe-only `openStore()` remains for engine tests
+that do not need app tables.
 
 `0005_roll-scene-json.sql` adds `rolls.scene_json` so a roll can be re-rendered
 or used as a base. List and CLI row queries leave that column out so JSON lines
@@ -123,7 +125,7 @@ stay small.
 
 On Fly, `fly.toml` mounts the volume at `/data`. `scripts/start-fly.sh` wraps the
 server with Litestream when an object-storage bucket is configured. There is no
-`release_command` in `fly.toml`: migrations run inside `openStore()` when the
+`release_command` in `fly.toml`: migrations run inside `openMigratedSqlite()` when the
 process starts.
 
 ### Hosting and CI
@@ -206,7 +208,7 @@ These are real gaps in the code today, not a roadmap.
 - **MCP auth is a static Bearer token.** Full OAuth 2.1 with RFC 9728 is tracked
   in [PAT-82](https://linear.app/patndev/issue/PAT-82).
 - **Migrations are not a Fly release step.** `fly.toml` has no
-  `release_command`, so `openStore()` migrates when the process starts rather
+  `release_command`, so `openMigratedSqlite()` migrates when the process starts rather
   than before traffic reaches the new machine.
 - **No coverage gate.** `@vitest/coverage-v8` is a devDependency, but
   `npm run verify` does not fail on low coverage.

@@ -1,5 +1,4 @@
-import type { RecipeStore } from '@canvas-sketch-vibe/triangle-core/store';
-import { GITHUB_PROVIDER } from '@canvas-sketch-vibe/triangle-core/store';
+import { type AppStore, GITHUB_PROVIDER } from '../persistence/index.js';
 import { type AuthConfig, equalDigest, safeNext } from './config.js';
 import { HONEYPOT_FIELD, SESSION_MS } from './constants.js';
 import {
@@ -68,13 +67,13 @@ export function honeypotFilled(form: FormData | URLSearchParams | Record<string,
   return typeof value === 'string' && value.trim() !== '';
 }
 
-export function signedIn(store: RecipeStore, session: CookieSessionBag | null | undefined) {
+export function signedIn(store: AppStore, session: CookieSessionBag | null | undefined) {
   const sessionId = session?.sessionId;
   if (!sessionId) return undefined;
   return store.auth.getValidSession(sessionId);
 }
 
-export function clearOAuthAttempt(store: RecipeStore, session: CookieSessionBag | null | undefined) {
+export function clearOAuthAttempt(store: AppStore, session: CookieSessionBag | null | undefined) {
   const attemptId = session?.oauthAttemptId;
   if (attemptId) store.auth.deleteOAuthAttempt(attemptId);
   if (session) session.oauthAttemptId = undefined;
@@ -104,7 +103,7 @@ export type StartGithubResult =
   | { kind: 'redirect'; authorizeUrl: string };
 
 export function startGithubOAuth(options: {
-  store: RecipeStore;
+  store: AppStore;
   config: AuthConfig;
   session: CookieSessionBag;
   next: unknown;
@@ -143,7 +142,7 @@ export type CompleteGithubResult =
   | { kind: 'error'; status: number; message: string };
 
 export async function completeGithubOAuth(options: {
-  store: RecipeStore;
+  store: AppStore;
   config: AuthConfig;
   fetchImpl: typeof fetch;
   session: CookieSessionBag;
@@ -234,7 +233,7 @@ export async function completeGithubOAuth(options: {
 }
 
 export function logoutSession(options: {
-  store: RecipeStore;
+  store: AppStore;
   session: CookieSessionBag | null | undefined;
   setSession: (value: CookieSessionBag | null) => void;
   everywhere: boolean;

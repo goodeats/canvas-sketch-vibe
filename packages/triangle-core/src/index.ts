@@ -43,7 +43,13 @@ export {
   STRUCTURED_LAYOUT_ENGINE_VERSION
 } from './recipe/parse-recipe.js';
 export { type BaseSceneLookup, resolveRecipeBase } from './recipe/resolve-base.js';
-export { type FieldDesign, type FieldTarget, type RecipeV1Input, recipeV1 } from './recipe/schema-v1.js';
+export {
+  type FieldDesign,
+  type FieldTarget,
+  hexColor,
+  type RecipeV1Input,
+  recipeV1
+} from './recipe/schema-v1.js';
 export {
   type RecipeValidation,
   type RecipeWarning,

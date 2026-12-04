@@ -114,17 +114,17 @@ Bump when a scene field is renamed or removed, or its unit or meaning changes (d
 
 **Think about:** the `.sqlite` file is portable. It gets copied between machines and may be several migrations behind.
 
-Drizzle (tech-decisions T-16). Tables are defined in `src/store/schema.ts`; migrations are generated SQL in `migrations/` and applied by `openStore()`.
+Drizzle (tech-decisions T-16). Recipe/roll tables live in `packages/triangle-core/src/store/schema.ts`; Studio/auth/share/saved-design tables live in `server/persistence/schema.ts` (PAT-245). Migrations are generated SQL in `packages/triangle-core/migrations/` and applied by `openMigratedSqlite()` / `openStore()` / `openAppStore()`.
 
 How:
-1. Edit `src/store/schema.ts`.
-2. `npm run db:generate -w @canvas-sketch-vibe/triangle-core -- --name <kebab-name>`. Read the generated SQL; commit it with the schema change.
+1. Edit the matching schema file (recipe/roll vs hosted app).
+2. `npm run db:generate -w @canvas-sketch-vibe/triangle-core -- --name <kebab-name>` (drizzle.config points at both schema paths; `out` stays `./migrations`). Read the generated SQL; commit it with the schema change.
 3. Never edit or delete a committed migration (or `migrations/meta/`). Fix mistakes with a new migration.
 4. SQLite can't add a `STORED` generated column to an existing table; new generated columns on existing tables must be `VIRTUAL` (or rebuild the table in the migration).
 
-- `openStore()` copies an existing file to `<file>.bak-<timestamp>` before applying pending migrations.
+- `openMigratedSqlite()` copies an existing file to `<file>.bak-<timestamp>` before applying pending migrations.
 - DB migrations change **tables**, never recipe blobs. Blob changes are schema migrations (above).
-- Proof: `test/store.e2e.test.ts` builds a fresh DB and asserts every table's columns match `schema.ts` (forgot `db:generate` → fails). When the second migration lands, also check in a DB file built at the first migration and test that it upgrades with its data intact.
+- Proof: `test/store.e2e.test.ts` builds a fresh DB and asserts every table's columns match both schema files (forgot `db:generate` → fails). When the second migration lands, also check in a DB file built at the first migration and test that it upgrades with its data intact.
 - Journal `idx` values must be unique and sequential (`check:structure`). Two open PRs must not both add `0002_*`. After the earlier PR merges, merge `origin/dev` and renumber, then rebuild `migrations/meta/` snapshots so both SQL files survive (`prevId` chained). Current chain: `0002_oauth-attempts` (#69) then `0003_revision-engine-version` (#71). Do not force-push.
 
 ## Tool contracts (MCP / HTTP / CLI)
@@ -155,7 +155,7 @@ The current editor's `SketchDocument` has no version field and is out of scope f
 | Frozen schemas | `src/recipe/schema-v{n}.ts` |
 | Migration chain (boundary) | `migrations` map in `src/recipe/parse-recipe.ts` |
 | Fixtures, every version | `fixtures/recipes/v{n}/*.json` |
-| DB tables / migrations | `src/store/schema.ts` / `migrations/` |
+| DB tables / migrations | recipe/roll: `src/store/schema.ts`; hosted app: `server/persistence/schema.ts`; SQL: `migrations/` |
 | Tool contracts | CLI: `src/cli.ts` entry + `src/cli/` command modules; MCP: `packages/triangle-mcp/src/tools/{recipe,roll,sequence,palette}.ts` (names, schemas, descriptions; assembled by `create-server.ts`); callers: `make-art` skill, `docs/recipes.md`, tests |
 | Golden SVGs (seed `golden`) | `test/__goldens__/v{n}/*.svg`; regenerate with `npx vitest run -u` only for a deliberate bump |
 | Released engines | `src/engines/v{x}-{y}-{z}.ts`; dispatcher `src/engines.ts` + `generate.ts` |

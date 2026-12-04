@@ -2,10 +2,10 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { GITHUB_PROVIDER, openStore, type RecipeStore } from '../src/store/index.js';
+import { type AppStore, GITHUB_PROVIDER, openAppStore } from './index.js';
 
 describe('AuthStore', () => {
-  let store: RecipeStore | undefined;
+  let store: AppStore | undefined;
 
   afterEach(() => {
     store?.close();
@@ -14,7 +14,7 @@ describe('AuthStore', () => {
 
   function open() {
     const dir = mkdtempSync(join(tmpdir(), 'triangle-auth-'));
-    store = openStore(join(dir, 'art.sqlite'));
+    store = openAppStore(join(dir, 'art.sqlite'));
     return store;
   }
 

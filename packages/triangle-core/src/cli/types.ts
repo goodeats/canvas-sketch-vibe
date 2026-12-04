@@ -1,4 +1,4 @@
-import type { RecipeStore } from '../store/index.js';
+import type { AppStore } from '../../../../server/persistence/index.js';
 
 /** Lazy store opener bound to the program's `--db` option. */
-export type GetStore = () => RecipeStore;
+export type GetStore = () => AppStore;

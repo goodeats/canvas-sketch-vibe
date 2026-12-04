@@ -66,8 +66,8 @@ The engine was built alongside the editor as a spike. The editor still works but
 
 | Term | Means | In code |
 | ---- | ----- | ------- |
-| **store** | The SQLite file holding recipes, revisions, rolls, named saved designs, hosted-web `users` / `connections` / `sessions`, and the Studio selling tables. Default `data/art.sqlite`; override with `--db` or `ART_DB_PATH`. Copy it to move everything; `npm run backup` snapshots it. | `openStore()`, `RecipeStore`, `AuthStore`, `ArtworkStore`, `SavedDesignStore` |
-| **saved design** | A reusable named library entry stored outside recipe JSON. Typed by `kind`. v1 implements only `palette`; later kinds (`design-group`, `layer`, `layer-group`) share the same tables. | `saved_designs`, `SavedDesignStore` |
+| **store** | The SQLite file holding recipes, revisions, rolls, named saved designs, hosted-web `users` / `connections` / `sessions`, and the Studio selling tables. Default `data/art.sqlite`; override with `--db` or `ART_DB_PATH`. Copy it to move everything; `npm run backup` snapshots it. Recipe/roll APIs: `openStore()` / `RecipeStore` in triangle-core. Hosted Studio/auth/share/saved-design APIs: `openAppStore()` / `AppStore` in `server/persistence/` (PAT-245). | `openStore()`, `openAppStore()`, `RecipeStore`, `AppStore`, `AuthStore`, `ArtworkStore`, `SavedDesignStore` |
+| **saved design** | A reusable named library entry stored outside recipe JSON. Typed by `kind`. v1 implements only `palette`; later kinds (`design-group`, `layer`, `layer-group`) share the same tables. | `saved_designs`, `SavedDesignStore` (`server/persistence/`) |
 | **named palette** | A saved design with `kind: "palette"`: a name plus an ordered `#rrggbb` list. Apply as an unlinked copy (default) or a live link. | `save-palette` / `save_palette`; `designs.palette` still holds the hex snapshot |
 | **live link** | A store binding from a recipe layer to a named palette, kept in `saved_design_links` (not in the recipe schema). Later palette edits can push a new recipe revision with updated hexes; already-saved rolls keep their old snapshotted colors. | `saved_design_links`; `apply-palette --link` / `apply_palette` `mode: "link"` |
 | **save** | Store a recipe under its `name`. Saving changed JSON adds a revision; saving identical JSON does nothing. | `saveRecipe()`; `save` / `save_recipe` |
@@ -90,7 +90,7 @@ A roll is still the artwork. These rows only reference `rolls.id`; none of them 
 
 | Term | Means | In code |
 | ---- | ----- | ------- |
-| **artwork** | The sell-side view of one roll at `/artworks` and `/artworks/:rollId`. Provenance is read from the roll row; curation notes live on the roll; variants and selling rows reference it. Not a second artwork table. | `rolls` + `artwork_variants`; `ArtworkStore` |
+| **artwork** | The sell-side view of one roll at `/artworks` and `/artworks/:rollId`. Provenance is read from the roll row; curation notes live on the roll; variants and selling rows reference it. Not a second artwork table. | `rolls` + `artwork_variants`; `ArtworkStore` (`server/persistence/`) |
 | **curation notes** | Free-text selection, authorship, and copyright notes entered by hand for posting or listing. | `rolls.curation_notes` |
 | **file variant** | Metadata for a file made from an artwork: label, pixel width/height, aspect ratio, print size, DPI. No second PNG blob. | `artwork_variants` |
 | **collection** | A style series; many-to-many with rolls. Carries hand-entered tags and listing SEO keywords. Deleting it never deletes a roll. | `collections` (`tags`, `keywords`), `collection_rolls` |
@@ -124,7 +124,7 @@ Never say just "version". Full rules: `versioning` skill.
 | **rolls feed** | Hosted library of every stored roll, newest first, at `/rolls`, with `/rolls/starred` for the starred channel and `/rolls/:rollId` for one roll and its thread. Filters are query params; the channel is the path. | `src/routes/rolls._index.tsx`, `src/routes/rolls.starred.tsx` |
 | **shared list** | Signed-in list of live share links at `/shares`. Copy, open, change the recipe/seed opt-in per roll, or unpublish. There is no public version of this list. | `src/routes/shares.tsx`, `src/routes/s.$slug.tsx` |
 | **Lab** | The signed-in canvas at `/lab`. Grouped recipe controls, a live SVG preview, Save as roll, Re-roll, and a thread flipbook. Opening a roll does not change it until one of those writes. | `src/routes/lab.tsx`; inspector shell `src/features/lab/lab-controls.tsx` + focused groups under `src/features/lab/controls/` |
-| **session** (hosted web) | A row in `sessions` plus an httpOnly cookie. Not an MCP session. Created after GitHub OAuth as the allowlisted user. `AuthStore`. |
+| **session** (hosted web) | A row in `sessions` plus an httpOnly cookie. Not an MCP session. Created after GitHub OAuth as the allowlisted user. `AuthStore` (`server/persistence/`). |
 | **connection** | A GitHub identity (`provider_name` + `provider_id`) linked to a `users` row. Epic Stack's word. |
 | **guide** | A walkthrough in `docs/guides/<name>/` whose images are real rolls from a manifest (`guide.json`). Re-render with `npm run guide:render`. |
 
@@ -169,7 +169,7 @@ Never say just "version". Full rules: `versioning` skill.
 | MCP tool names | snake_case verb_noun | `star_roll` |
 | CLI commands and flags | kebab-case | `export-roll --width` |
 | Files under `src/`, `shared/`, `server/`, `packages/` | kebab-case | `recipe-store.ts` |
-| TypeScript exports | PascalCase types, camelCase functions | `RecipeStore`, `openStore` |
+| TypeScript exports | PascalCase types, camelCase functions | `RecipeStore`, `openStore`, `AppStore`, `openAppStore` |
 
 ## Legacy editor terms
 

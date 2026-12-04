@@ -1,12 +1,12 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openStore, type RecipeStore } from '@canvas-sketch-vibe/triangle-core/store';
 import express, { type RequestHandler } from 'express';
 import { type AuthConfig, readAuthConfig } from './auth/config.js';
 import { readOriginConfig } from './auth/origins.js';
 import { mountMcp } from './mcp-route.js';
 import { authGate } from './middleware/auth-gate.js';
 import { originGuard } from './middleware/origin-guard.js';
+import { type AppStore, openAppStore } from './persistence/index.js';
 import { mountRegistry } from './registry-route.js';
 import { generationRoutes } from './routes/generation-routes.js';
 import { mountGoRoutes } from './routes/go-routes.js';
@@ -17,7 +17,7 @@ import { mountSentryPublicRoutes } from './sentry.js';
 export type App = express.Express & {
   closeMcp: () => Promise<void>;
   closeStore: () => void;
-  store: RecipeStore;
+  store: AppStore;
   authConfig: AuthConfig | undefined;
   fetchImpl: typeof fetch;
 };
@@ -83,7 +83,7 @@ export function createApp(options: CreateAppOptions = {}): App {
 
   const fetchImpl = options.fetch ?? fetch;
   const auth = readAuthConfig(process.env, isProduction);
-  const store = openStore();
+  const store = openAppStore();
 
   // Public storefront click-out. Needs the store; stays before the GitHub gate so ads can hit it signed-out.
   mountGoRoutes(app, store);

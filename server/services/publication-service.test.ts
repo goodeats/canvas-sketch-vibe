@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ENGINE_VERSION } from '@canvas-sketch-vibe/triangle-core';
-import { openStore, type RecipeStore } from '@canvas-sketch-vibe/triangle-core/store';
 import { afterEach, describe, it } from 'vitest';
 import { ORDER_LOGGED_EVENT } from '../../shared/posthog/funnel.js';
+import { type AppStore, openAppStore } from '../persistence/index.js';
 import { resetServerPostHogForTests, type ServerCaptureInput, setServerCaptureForTests } from '../posthog.js';
 import { createPublications } from './publication-service.js';
 
@@ -23,7 +23,7 @@ const greenField = join(
 const envKeys = ['POSTHOG_ENVIRONMENT', 'FLY_APP_NAME', 'VITE_PUBLIC_POSTHOG_ENVIRONMENT'] as const;
 const savedEnv = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
 
-let store: RecipeStore | undefined;
+let store: AppStore | undefined;
 let captures: ServerCaptureInput[] = [];
 
 afterEach(() => {
@@ -39,7 +39,7 @@ afterEach(() => {
 });
 
 function seedOffer() {
-  store = openStore(':memory:');
+  store = openAppStore(':memory:');
   process.env.POSTHOG_ENVIRONMENT = 'development';
   captures = [];
   setServerCaptureForTests((input) => {

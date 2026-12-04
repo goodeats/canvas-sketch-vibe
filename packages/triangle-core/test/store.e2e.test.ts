@@ -6,7 +6,6 @@ import { promisify } from 'node:util';
 import Database from 'better-sqlite3';
 import { getTableConfig } from 'drizzle-orm/sqlite-core';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ENGINE_VERSION, UNRESOLVED_ENGINE_PIN } from '../src/index.js';
 import {
   artworkVariants,
   campaigns,
@@ -19,15 +18,14 @@ import {
   offerRolls,
   offers,
   publications,
-  recipeRevisions,
-  recipes,
   rollShares,
-  rolls,
   savedDesignLinks,
   savedDesigns,
   sessions,
   users
-} from '../src/store/schema.js';
+} from '../../../server/persistence/schema.js';
+import { ENGINE_VERSION, UNRESOLVED_ENGINE_PIN } from '../src/index.js';
+import { recipeRevisions, recipes, rolls } from '../src/store/schema.js';
 
 const run = promisify(execFile);
 const packageRoot = join(import.meta.dirname, '..');

@@ -69,8 +69,8 @@ the engine in `packages/triangle-core/`.
 
 | Term | Means | In code |
 | ---- | ----- | ------- |
-| **store** | The SQLite file holding recipes, revisions, rolls, named saved designs, and hosted-web users and sessions. The hosted app uses one; locally the default is `data/art.sqlite`, override with `--db` or `ART_DB_PATH`. Copy it to move everything; `npm run backup` snapshots it. | `openStore()`, `RecipeStore`, `AuthStore`, `SavedDesignStore` |
-| **saved design** | A reusable named library entry stored outside recipe JSON. Typed by `kind`. v1 implements only `palette`. | `saved_designs`, `SavedDesignStore` |
+| **store** | The SQLite file holding recipes, revisions, rolls, named saved designs, and hosted-web users and sessions. The hosted app uses one; locally the default is `data/art.sqlite`, override with `--db` or `ART_DB_PATH`. Copy it to move everything; `npm run backup` snapshots it. Recipe/roll: `openStore()` / `RecipeStore`. Hosted Studio/auth/share/saved-design: `openAppStore()` / `AppStore` in `server/persistence/`. | `openStore()`, `openAppStore()`, `RecipeStore`, `AppStore`, `AuthStore`, `SavedDesignStore` |
+| **saved design** | A reusable named library entry stored outside recipe JSON. Typed by `kind`. v1 implements only `palette`. | `saved_designs`, `SavedDesignStore` (`server/persistence/`) |
 | **named palette** | A saved design with `kind: "palette"`: a name plus an ordered `#rrggbb` list. | `save-palette` / `save_palette` |
 | **live link** | A store binding from a recipe layer to a named palette (`saved_design_links`), outside the recipe schema. | `apply-palette --link` / `apply_palette` `mode: "link"` |
 | **save** | Store a recipe under its `name`. Saving changed JSON adds a revision; saving identical JSON does nothing. | `saveRecipe()`; `save` / `save_recipe` |
@@ -119,7 +119,7 @@ Never say just "version".
 | MCP tool names | snake_case verb_noun | `star_roll` |
 | CLI commands and flags | kebab-case | `export-roll --width` |
 | Files under `src/`, `shared/`, `server/`, `packages/` | kebab-case | `recipe-store.ts` |
-| TypeScript exports | PascalCase types, camelCase functions | `RecipeStore`, `openStore` |
+| TypeScript exports | PascalCase types, camelCase functions | `RecipeStore`, `openStore`, `AppStore`, `openAppStore` |
 
 ## Say this, not that
 

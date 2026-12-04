@@ -6,7 +6,7 @@ import {
   renderSvg,
   resolveRecipeBase
 } from '@canvas-sketch-vibe/triangle-core';
-import { openStore, type RecipeStore, StoreError } from '@canvas-sketch-vibe/triangle-core/store';
+import { StoreError } from '@canvas-sketch-vibe/triangle-core/store';
 import {
   McpServer,
   type ResourceLink,
@@ -14,6 +14,7 @@ import {
   ResourceTemplate
 } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+import { type AppStore, openAppStore } from '../../../server/persistence/index.js';
 import {
   canonicalBaseUrl,
   inlineStoreName,
@@ -69,9 +70,9 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
   const defaultPreviewWidth = options.remote ? REMOTE_ROLL_PREVIEW_DEFAULT_WIDTH : ROLL_PREVIEW_DEFAULT_WIDTH;
   const publicBaseUrl = canonicalBaseUrl(options.publicBaseUrl ?? process.env.APP_ORIGIN);
 
-  let store: RecipeStore | undefined;
+  let store: AppStore | undefined;
   const db = () => {
-    store ??= openStore(options.dbPath);
+    store ??= openAppStore(options.dbPath);
     return store;
   };
   server.server.onclose = () => store?.close();

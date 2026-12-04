@@ -1,4 +1,3 @@
-import type { OfferDetailRow, OfferSummaryRow, RecipeStore } from '@canvas-sketch-vibe/triangle-core/store';
 import { StoreError } from '@canvas-sketch-vibe/triangle-core/store';
 import {
   type OfferComplianceStatus,
@@ -8,6 +7,7 @@ import {
   parseOfferInput,
   parseOfferRollId
 } from '../../shared/studio/offers.js';
+import type { AppStore, OfferDetailRow, OfferSummaryRow } from '../persistence/index.js';
 
 function toSummary(row: OfferSummaryRow): OfferSummary {
   return {
@@ -36,7 +36,7 @@ function toDetail(row: OfferDetailRow): OfferDetail {
 }
 
 /** Offer CRUD entry points the routes call. Validation happens here, not in the page. */
-export function createOffers(store: RecipeStore): OffersApi {
+export function createOffers(store: AppStore): OffersApi {
   return {
     list() {
       return store.artwork.listOffers().map(toSummary);

@@ -1,8 +1,3 @@
-import type {
-  CampaignDetailRow,
-  CampaignSummaryRow,
-  RecipeStore
-} from '@canvas-sketch-vibe/triangle-core/store';
 import { StoreError } from '@canvas-sketch-vibe/triangle-core/store';
 import {
   type CampaignDetail,
@@ -11,6 +6,7 @@ import {
   parseCampaignInput,
   parseCampaignVariantInput
 } from '../../shared/studio/campaigns.js';
+import type { AppStore, CampaignDetailRow, CampaignSummaryRow } from '../persistence/index.js';
 
 function toSummary(row: CampaignSummaryRow): CampaignSummary {
   return {
@@ -40,7 +36,7 @@ function toDetail(row: CampaignDetailRow): CampaignDetail {
 }
 
 /** Campaign CRUD entry points the routes call. Validation happens here, not in the page. */
-export function createCampaigns(store: RecipeStore): CampaignsApi {
+export function createCampaigns(store: AppStore): CampaignsApi {
   return {
     list() {
       return store.artwork.listCampaigns().map(toSummary);

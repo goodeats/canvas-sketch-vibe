@@ -1,4 +1,3 @@
-import type { RecipeStore } from '@canvas-sketch-vibe/triangle-core/store';
 import { StoreError } from '@canvas-sketch-vibe/triangle-core/store';
 import type { Express, Request, Response } from 'express';
 import { posthogEnvironment } from '../../shared/posthog/environment.js';
@@ -10,19 +9,20 @@ import {
   studioFunnelSharedProperties,
   utmPropertiesFromAttribution
 } from '../../shared/posthog/funnel.js';
+import type { AppStore } from '../persistence/index.js';
 import { captureServerEvent, distinctIdFromRequestCookie } from '../posthog.js';
 
 /**
  * Public storefront redirect: look up a live publication, capture `storefront_click_out`,
- * then 302 to its http(s) URL. Mount after `openStore()` and before the GitHub gate.
+ * then 302 to its http(s) URL. Mount after `openAppStore()` and before the GitHub gate.
  */
-export function mountGoRoutes(app: Express, store: RecipeStore): void {
+export function mountGoRoutes(app: Express, store: AppStore): void {
   app.get('/go/:publicationId', (request, response) => {
     handleGo(request, response, store);
   });
 }
 
-function handleGo(request: Request, response: Response, store: RecipeStore): void {
+function handleGo(request: Request, response: Response, store: AppStore): void {
   const publicationId = String(request.params.publicationId ?? '').trim();
   if (!publicationId) {
     response.status(404).type('text/plain').send('Not found');

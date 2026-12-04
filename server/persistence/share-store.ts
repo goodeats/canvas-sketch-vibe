@@ -1,11 +1,8 @@
 import { randomBytes } from 'node:crypto';
+import { recipeRevisions, recipes, rolls, StoreError } from '@canvas-sketch-vibe/triangle-core/store';
 import { desc, eq } from 'drizzle-orm';
-import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
-import type * as schema from './schema.js';
-import { recipeRevisions, recipes, rollShares, rolls } from './schema.js';
-import { StoreError } from './store-error.js';
-
-type StoreDb = BetterSQLite3Database<typeof schema>;
+import { rollShares } from './schema.js';
+import type { StoreDb } from './store-db.js';
 
 /** One unlisted public link. The slug is the capability; it names no account. */
 export interface RollShareRow {

@@ -1,4 +1,3 @@
-import type { ApplyPaletteResult, PaletteRow, RecipeStore } from '@canvas-sketch-vibe/triangle-core/store';
 import { StoreError } from '@canvas-sketch-vibe/triangle-core/store';
 import {
   type PaletteApplyResult,
@@ -10,6 +9,7 @@ import {
   SavedDesignInputError,
   type SavedDesignsApi
 } from '../../shared/saved-designs.js';
+import type { ApplyPaletteResult, AppStore, PaletteRow } from '../persistence/index.js';
 
 const json = (body: unknown, status = 200, allow?: string): SavedDesignHttpResult => ({
   kind: 'json',
@@ -55,7 +55,7 @@ function failure(error: unknown, fallback: string): SavedDesignHttpResult {
 }
 
 /** Named palette CRUD + apply for Lab / JSON clients (PAT-212) and library pages (PAT-213). */
-export function createSavedDesigns(store: RecipeStore): SavedDesignsApi {
+export function createSavedDesigns(store: AppStore): SavedDesignsApi {
   return {
     listJson(url) {
       try {

@@ -6,8 +6,6 @@ import { type BetterSQLite3Database, drizzle } from 'drizzle-orm/better-sqlite3'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { assertReleasedEngine } from '../engines.js';
 import type { Scene } from '../scene.js';
-import { ArtworkStore } from './artwork-store.js';
-import { AuthStore } from './auth-store.js';
 import {
   type RecipeListQuery,
   type RecipePage,
@@ -25,9 +23,7 @@ import {
   RollStore,
   type RollThread
 } from './roll-store.js';
-import { SavedDesignStore } from './saved-design-store.js';
 import * as schema from './schema.js';
-import { ShareStore } from './share-store.js';
 import { StoreError } from './store-error.js';
 
 const migrationsFolder = resolve(import.meta.dirname, '..', '..', 'migrations');
@@ -89,8 +85,11 @@ function pendingMigrations(path: string): number {
 /**
  * Opens (creating if needed) the portable SQLite file and applies pending migrations.
  * An existing file is copied to `<file>.bak-<timestamp>` before any migration touches it.
+ * Shared by `openStore()` and the app-layer `openAppStore()`.
  */
-export function openStore(path: string = process.env.ART_DB_PATH ?? DEFAULT_DB_PATH): RecipeStore {
+export function openMigratedSqlite(
+  path: string = process.env.ART_DB_PATH ?? DEFAULT_DB_PATH
+): Database.Database {
   const file = path === ':memory:' ? path : resolve(path);
   if (file !== ':memory:') {
     if (existsSync(file) && pendingMigrations(file) > 0) {
@@ -104,19 +103,25 @@ export function openStore(path: string = process.env.ART_DB_PATH ?? DEFAULT_DB_P
   sqlite.pragma('busy_timeout = 5000');
   const db = drizzle(sqlite, { schema });
   migrate(db, { migrationsFolder });
+  return sqlite;
+}
+
+/**
+ * Opens (creating if needed) the portable SQLite file and applies pending migrations.
+ * Returns the recipe/roll store only. Hosted Studio/auth/share/saved-design APIs use
+ * `openAppStore()` in `server/persistence/` (PAT-245).
+ */
+export function openStore(path: string = process.env.ART_DB_PATH ?? DEFAULT_DB_PATH): RecipeStore {
+  const sqlite = openMigratedSqlite(path);
+  const db = drizzle(sqlite, { schema });
   return new RecipeStore(db, sqlite);
 }
 
 /**
  * Public store facade: one SQLite connection, recipe/revision + roll modules underneath.
- * Callers keep using this class; method signatures match the pre-split RecipeStore.
+ * Callers keep using this class; method signatures match the pre-split RecipeStore recipe/roll API.
  */
 export class RecipeStore {
-  readonly auth: AuthStore;
-  readonly artwork: ArtworkStore;
-  readonly shares: ShareStore;
-  readonly savedDesigns: SavedDesignStore;
-
   private readonly revisions: RecipeRevisionStore;
   private readonly rollStore: RollStore;
 
@@ -126,10 +131,6 @@ export class RecipeStore {
   ) {
     this.revisions = new RecipeRevisionStore(db);
     this.rollStore = new RollStore(db);
-    this.auth = new AuthStore(db);
-    this.artwork = new ArtworkStore(db);
-    this.shares = new ShareStore(db);
-    this.savedDesigns = new SavedDesignStore(db, this);
   }
 
   close(): void {
