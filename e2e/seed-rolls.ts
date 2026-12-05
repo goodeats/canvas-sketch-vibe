@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { generate, renderSvg } from '@canvas-sketch-vibe/triangle-core';
 import { renderPng } from '@canvas-sketch-vibe/triangle-core/png';
-import { openStore } from '@canvas-sketch-vibe/triangle-core/store';
 import Database from 'better-sqlite3';
+import { openAppStore } from '../server/persistence/index.js';
 
 const rollsDbPath = join(tmpdir(), 'canvas-sketch-vibe-playwright', 'art.sqlite');
 
@@ -29,7 +29,7 @@ function recipe(name: string, width: number, height: number) {
 export default function seedRolls() {
   rmSync(rollsDbPath, { force: true });
   mkdirSync(dirname(rollsDbPath), { recursive: true });
-  const store = openStore(rollsDbPath);
+  const store = openAppStore(rollsDbPath);
   const field = store.saveRecipe(recipe('field-notes', 120, 80)).revision;
   const night = store.saveRecipe(recipe('night-grid', 64, 64)).revision;
   const pngFor = (revision: typeof field) => {
@@ -143,11 +143,12 @@ export default function seedRolls() {
     metricValue: 8,
     result: 'pending',
     landingSlug: 'calm-nursery',
-    landingPublished: false,
+    landingPublished: true,
     storefrontUrl: null
   });
   const calmVariantId = calmVariant.variants[0]?.id;
   if (calmVariantId) {
+    // Promo is live for CTA hop; sale listing stays on the offer for Studio metrics.
     store.artwork.linkCampaignPublication(nurseryCampaign.id, calmVariantId, nurseryPromo.id);
   }
   let parentId: string | undefined;

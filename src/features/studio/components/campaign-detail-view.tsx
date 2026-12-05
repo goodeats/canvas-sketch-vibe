@@ -21,15 +21,54 @@ import {
   campaignVariantCount,
   formatMetricValue
 } from '@shared/studio/campaigns';
+import { absoluteLandingUrl, landingPath } from '@shared/studio/landings';
 import { type OfferSummary, offerPath } from '@shared/studio/offers';
 import { type PublicationSummary, publicationPath } from '@shared/studio/publications';
-import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Link2, Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import { Form, Link, useNavigation } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+
+function LandingLinkActions({ slug }: { slug: string }) {
+  const [status, setStatus] = useState('');
+  const href = absoluteLandingUrl(slug, typeof window !== 'undefined' ? window.location.origin : undefined);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(href);
+      setStatus('Copied landing link.');
+    } catch {
+      setStatus('Could not copy the link.');
+    }
+  }
+
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <div className="flex min-w-0 flex-wrap gap-2">
+        <Button asChild variant="outline" className="min-h-11">
+          <a href={landingPath(slug)} target="_blank" rel="noreferrer">
+            <ExternalLink aria-hidden="true" />
+            View landing
+          </a>
+        </Button>
+        <Button type="button" variant="outline" className="min-h-11" onClick={() => void copy()}>
+          <Link2 aria-hidden="true" />
+          Copy link
+        </Button>
+      </div>
+      <code className="bg-muted/60 block rounded-md px-2 py-1 font-mono text-xs break-all">{href}</code>
+      {status ? (
+        <p role="status" className="text-muted-foreground text-xs">
+          {status}
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
 function VariantThumb({ variant }: { variant: CampaignVariant }) {
   if (!variant.featuredRollId) {
@@ -176,6 +215,28 @@ function VariantRow({
             className="min-h-11 text-base"
           />
         </div>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Label htmlFor={`landing-live-${variant.id}`}>Landing published</Label>
+          <label
+            htmlFor={`landing-live-${variant.id}`}
+            className="border-input bg-background flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm"
+          >
+            <input
+              id={`landing-live-${variant.id}`}
+              name="landingPublished"
+              type="checkbox"
+              value="true"
+              defaultChecked={variant.landingPublished}
+              className="size-4"
+            />
+            Live on /o/:slug when the campaign is active or completed
+          </label>
+        </div>
+        {variant.landingSlug ? (
+          <div className="md:col-span-2">
+            <LandingLinkActions slug={variant.landingSlug} />
+          </div>
+        ) : null}
         <div className="flex min-w-0 flex-col gap-1.5 md:col-span-2">
           <Label htmlFor={`positioning-${variant.id}`}>Positioning</Label>
           <Textarea

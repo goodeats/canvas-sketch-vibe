@@ -93,7 +93,11 @@ Library pages: `/saved-designs` (list/rename/delete) and `/saved-designs/:id` (s
 
 ## Public share pages
 
-`/s/<slug>` and `/s/<slug>/image.png` are GET/HEAD-only and skip the GitHub gate. They are signed-out surfaces besides PWA assets, `/healthz`, and `/go/:publicationId`; `/lab`, `/api`, and `/mcp` stay gated. The page shows the stored PNG and OG tags. Seed and recipe JSON appear only when `includeRecipe` was set at publish. Revoking deletes the row, so both routes 404. Types and parsers: `@shared/rolls/shares`.
+`/s/<slug>` and `/s/<slug>/image.png` are GET/HEAD-only and skip the GitHub gate. They are signed-out surfaces besides PWA assets, `/healthz`, `/o/:slug`, and `/go/:publicationId`; `/lab`, `/api`, and `/mcp` stay gated. The page shows the stored PNG and OG tags. Seed and recipe JSON appear only when `includeRecipe` was set at publish. Revoking deletes the row, so both routes 404. Types and parsers: `@shared/rolls/shares`.
+
+## Public landing pages (PAT-231)
+
+`/o/<slug>` and `/o/<slug>/image.png` are GET/HEAD-only marketing pages outside `_app` (no `RollsShell`). Auth gate allows them without a login redirect; the session cookie still runs so a signed-in owner can preview drafts. Signed-out visitors only see variants with `landingPublished` on an `active`/`completed` campaign. Draft/unknown slugs 404 with a calm message (never a teaser, never `/login`). Live landings are indexable; drafts are `noindex`. Types: `@shared/studio/landings`. CTA prefers `/go/:publicationId` when a live publication is linked.
 
 ## Studio storefront redirect (PAT-230)
 
@@ -101,9 +105,9 @@ Public click-out for a live publication. Express mounts it after `openAppStore()
 
 | Method | Path | Auth | Response |
 |--------|------|------|----------|
-| GET | `/go/:publicationId` | public | `302` to `publications.url` when the row is `live` and the URL is `http`/`https`. Captures `storefront_click_out` via `posthog-node` (fire-and-forget) with shared Studio funnel props + `destination_host` (hostname only). Uses the PostHog `distinct_id` cookie when present, else `publication:<id>`. `404` when missing, not live, or the URL is missing/non-http(s) — never open-redirects. |
+| GET | `/go/:publicationId` | public | `302` to `publications.url` when the row is `live` and the URL is `http`/`https`. Appends `utm_source` / `utm_campaign` / `utm_content` (from the hop query, defaulting `utm_source=traingles`) and the publication `referral_tag` without dropping existing destination query params or overwriting keys. Increments first-party `publications.clicks`. Captures `storefront_click_out` via `posthog-node` (fire-and-forget) with shared Studio funnel props + `destination_host` (hostname only). Uses the PostHog `distinct_id` cookie when present, else `publication:<id>`. `404` when missing, not live, or the URL is missing/non-http(s) — never open-redirects. |
 
-Shared funnel property builders live in `shared/posthog/funnel.ts`. Server capture helper: `server/posthog.ts`. `order_logged` fires from `PublicationsApi.create` / `update` when `orders` first becomes > 0 or increases.
+Shared funnel property builders live in `shared/posthog/funnel.ts`. Destination tag helper: `appendStorefrontTrackingParams` in `shared/studio/landings.ts`. Server capture helper: `server/posthog.ts`. `order_logged` fires from `PublicationsApi.create` / `update` when `orders` first becomes > 0 or increases.
 
 ## Generation API
 
@@ -134,7 +138,7 @@ Generated images auto-save under `prompts/` on disk. Names and filenames use hyp
 
 ## Hosted auth (GitHub OAuth)
 
-Off locally unless GitHub env vars are set. Production requires them (`docs/plans/deployment.md`). `/healthz`, `/sentry-config`, `/hooks/sentry`, `/go/:publicationId`, and `/mcp` are not gated. Staging-only `/debug-sentry` uses `SENTRY_PROBE_TOKEN`, not the GitHub session.
+Off locally unless GitHub env vars are set. Production requires them (`docs/plans/deployment.md`). `/healthz`, `/sentry-config`, `/hooks/sentry`, `/go/:publicationId`, `/o/:slug`, `/s/:slug`, and `/mcp` are not gated. Staging-only `/debug-sentry` uses `SENTRY_PROBE_TOKEN`, not the GitHub session.
 
 Auth UI routes live under the React Router `_auth` layout (`src/routes/login.tsx`, `auth.github.tsx`, `auth.github.callback.tsx`, `logout.tsx`). Express keeps the session cookie, rate limit, require-auth catch-all, and GET `/auth/github` misdirect handling.
 
