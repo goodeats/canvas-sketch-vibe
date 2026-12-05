@@ -83,10 +83,10 @@ export function RollsShell({
       brand={
         <Link
           to="/"
-          aria-label="trAIngles home"
           className="flex min-w-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Wordmark className="text-foreground" />
+          <span className="sr-only"> home</span>
           {staging ? <span className="text-muted-foreground text-xs">Staging</span> : null}
         </Link>
       }

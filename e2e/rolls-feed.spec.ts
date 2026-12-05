@@ -14,9 +14,30 @@ async function openFilters(page: Page) {
   await page.getByRole('button', { name: 'Search and filter rolls' }).click();
 }
 
-test('the signed-in home is the newest-first rolls feed', async ({ page }) => {
+test('the signed-in home is the dashboard at /', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
+  await expect(page).toHaveURL('/');
+  await expect(page).toHaveTitle(/Home/);
+  await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('href', '/');
+  await expect(page.getByRole('link', { name: /Recent rolls/ })).toHaveAttribute('href', '/rolls');
+  await expect(page.getByRole('main').getByRole('link', { name: /^Starred/ })).toHaveAttribute(
+    'href',
+    '/rolls/starred'
+  );
+  await expect(page.getByRole('main').getByRole('link', { name: /^Lab/ })).toHaveAttribute('href', '/lab');
+  await expect(page.getByRole('main').getByRole('link', { name: /^Studio/ })).toHaveAttribute(
+    'href',
+    '/dashboard'
+  );
+  await page.screenshot({ path: '/opt/cursor/artifacts/home-dashboard-desktop.png', fullPage: true });
+});
+
+test('the rolls feed is still newest-first at /rolls', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/rolls');
   await expect(page).toHaveURL('/rolls');
   await expect(page.getByRole('heading', { name: 'Recent' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Recent' })).toHaveAttribute('aria-current', 'page');

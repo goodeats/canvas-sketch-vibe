@@ -9,6 +9,7 @@ const config: StorybookConfig = {
     '../src/components/ui/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../src/features/editor/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../src/features/generation/**/*.stories.@(js|jsx|mjs|ts|tsx)',
+    '../src/features/home/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../src/features/rolls/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../src/features/sketches/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../src/registry/radix-nova/blocks/sketch-workspace/**/*.stories.@(js|jsx|mjs|ts|tsx)'

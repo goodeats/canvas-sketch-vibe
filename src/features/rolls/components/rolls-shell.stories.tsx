@@ -115,6 +115,25 @@ export const DesktopStarred: Story = {
   globals: { theme: 'light' }
 };
 
+export const DesktopHome: Story = {
+  args: {
+    section: 'home',
+    starred: false,
+    staging: true,
+    layout: 'desktop',
+    defaultOpen: true,
+    children: (
+      <>
+        <AppHeaderTitle>
+          <h1 className="min-w-0 truncate font-semibold text-lg tracking-tight">Home</h1>
+        </AppHeaderTitle>
+        <p className="p-4 text-sm">Home dashboard</p>
+      </>
+    )
+  },
+  globals: { theme: 'light' }
+};
+
 export const DesktopStarredDark: Story = {
   ...DesktopStarred,
   globals: { theme: 'dark' }
