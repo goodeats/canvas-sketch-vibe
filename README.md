@@ -1,6 +1,6 @@
 # Canvas Sketch Vibe
 
-Public generative-art toolkit for triangle compositions. There are two surfaces in one repo:
+Canvas Sketch Vibe is a public toolkit for creating generative triangle art. It includes two ways to make art:
 
 1. **Headless recipe engine** — JSON recipe in, layered triangles out as PNG/SVG (and optional plot SVG), stored in SQLite, driven by CLI or MCP.
 2. **Local editor** — React + Express app over `sketches/*.json` with a Three.js preview (the original workflow; still useful, not the long-term product core).
