@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { ExportSheetTrigger } from '@/features/export/export-sheet';
 
 function ProvenanceRow({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -111,6 +112,17 @@ export function ArtworkDetailView({
           This is the same roll as in the creative feed. Provenance comes from the roll row; curation notes
           and file variants are the sell-side additions.
         </p>
+        <ExportSheetTrigger
+          className="min-h-11 w-fit"
+          target={{
+            kind: 'roll',
+            rollId: artwork.id,
+            title: artwork.recipe,
+            seed: artwork.seed,
+            canvasWidth: artwork.canvasWidth,
+            canvasHeight: artwork.canvasHeight
+          }}
+        />
       </header>
 
       {result ? (

@@ -26,6 +26,12 @@ describe('print sizes', () => {
     assert.equal(eightByTen.width, '8in');
     assert.equal(eightByTen.height, '10in');
 
+    const twelveByEighteen = resolvePrintSize('12x18');
+    assert.equal(twelveByEighteen.widthPx, 3600);
+    assert.equal(twelveByEighteen.heightPx, 5400);
+    assert.equal(twelveByEighteen.width, '12in');
+    assert.equal(twelveByEighteen.height, '18in');
+
     const eighteenByTwentyFour = resolvePrintSize('18x24');
     assert.equal(eighteenByTwentyFour.widthPx, 5400);
     assert.equal(eighteenByTwentyFour.heightPx, 7200);

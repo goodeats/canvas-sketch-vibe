@@ -70,11 +70,14 @@ Resource routes (React Router loaders, session + the existing origin check, no H
 | POST | `/api/rolls/:rollId/reroll` | `{ engine?: "same" \| "current" }` | 201 `{ roll }`. Child of that roll, new seed. `current` pins the child to this engine (2.0.0) and appends a linear revision when the pin differs. The parent row stays as it was |
 | POST | `/api/rolls/:rollId/share` | `{ includeRecipe?: boolean }` | `{ share }`. Publishes or updates the unlisted link; republishing keeps the slug. Does not rewrite the roll |
 | DELETE | `/api/rolls/:rollId/share` | — | `{ revoked: true }`, or 404 if not published. The old `/s/<slug>` now 404s |
-| GET | `/api/rolls/:rollId.png` | — | Stored PNG. `width` (64–4096) re-renders on the roll's pinned engine |
-| GET | `/api/rolls/:rollId.svg` | — | SVG re-render. Same `width` rule |
+| GET | `/api/rolls/:rollId.png` | — | Display PNG (`Content-Disposition: inline`). `width` (64–4096) re-renders on the roll's pinned engine. Print: `size`, `dpi`, `bleed`, `crop`. `?download=1` → attachment with deterministic `traingles-…` filename. `metadata=0\|1` (default on for downloads). |
+| GET | `/api/rolls/:rollId.svg` | — | SVG re-render. Same width/print/`download`/`metadata` rules; `plot=1` for color-separated plotter SVG |
+| GET | `/api/rolls/:rollId.webp` / `.jpg` | — | Rasterized from PNG via sharp (quality default 90; JPG flattens on canvas background). Defaults to attachment |
+| GET | `/api/rolls/:rollId.json` | — | Recipe sidecar JSON (`{ recipe, seed, engineVersion, rollId, exportedAt }`), always attachment |
+| POST | `/api/lab/export` | Lab preview body (`recipe`, `seed`, `engineVersion`, format/scale/print options) | In-memory export without creating a roll. Used by Lab Export Sheet and Cmd/Ctrl+S |
 | GET | `/api/recipes` | — | `{ recipes }` for the filter control |
 
-A missing pinned engine returns JSON 409 and leaves the width-less PNG download working. `/api` paths that are not a resource route stay JSON 404.
+Filenames follow `shared/rolls/export.ts` (`buildRollDownloadName`). Express `isReactRouterApi` must allow `/api/lab/export` and the new roll extensions or they 404 before React Router. A missing pinned engine returns JSON 409 and leaves the width-less PNG download working. `/api` paths that are not a resource route stay JSON 404.
 
 ## Saved designs API
 

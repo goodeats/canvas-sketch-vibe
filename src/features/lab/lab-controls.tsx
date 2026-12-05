@@ -6,6 +6,8 @@ import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import type { ExportTarget } from '@/features/export/build-export-request';
+import { ExportSheetTrigger } from '@/features/export/export-sheet';
 import { AspectPresets } from './controls/aspect-presets';
 import { ColorField, Field, NumberField, SelectField, useRowKeys } from './controls/field-helpers';
 import { LayerFields } from './controls/layer-fields';
@@ -21,6 +23,8 @@ export function LabControls({
   saveError,
   pending,
   canSave,
+  canExport,
+  exportTarget,
   presets,
   recipes,
   onRecipe,
@@ -38,6 +42,8 @@ export function LabControls({
   saveError: string | null;
   pending: boolean;
   canSave: boolean;
+  canExport: boolean;
+  exportTarget: Extract<ExportTarget, { kind: 'lab' }> | null;
   presets: LabPresetOption[];
   recipes: StoredRecipeOption[];
   onRecipe: (recipe: RecipeDraft) => void;
@@ -70,6 +76,13 @@ export function LabControls({
               Re-roll
             </Button>
           </div>
+          {exportTarget && canExport ? (
+            <ExportSheetTrigger className="min-h-11 w-full" target={exportTarget} label="Export" />
+          ) : (
+            <Button type="button" variant="outline" className="min-h-11 w-full" disabled>
+              Export
+            </Button>
+          )}
           <div className="flex min-w-0 gap-2">
             <div className="min-w-0 flex-1">
               <Label htmlFor={seedId} className="sr-only">

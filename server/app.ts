@@ -24,10 +24,15 @@ export type App = express.Express & {
 
 /** Resource routes in app/routes.ts. Keep this list in step with that file. */
 function isReactRouterApi(pathname: string): boolean {
-  if (pathname === '/api/recipes' || pathname === '/api/rolls' || pathname === '/api/saved-designs') {
+  if (
+    pathname === '/api/recipes' ||
+    pathname === '/api/rolls' ||
+    pathname === '/api/saved-designs' ||
+    pathname === '/api/lab/export'
+  ) {
     return true;
   }
-  if (/^\/api\/rolls\/[^/]+(\.(png|svg))?$/.test(pathname)) return true;
+  if (/^\/api\/rolls\/[^/]+(\.(png|svg|webp|jpg|json))?$/.test(pathname)) return true;
   if (/^\/api\/rolls\/[^/]+\/(star|thread|reroll|share)$/.test(pathname)) return true;
   if (/^\/api\/saved-designs\/[^/]+$/.test(pathname)) return true;
   return /^\/api\/saved-designs\/[^/]+\/apply$/.test(pathname);

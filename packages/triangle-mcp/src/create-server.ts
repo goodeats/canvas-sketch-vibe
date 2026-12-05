@@ -15,6 +15,7 @@ import {
 } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { type AppStore, openAppStore } from '../../../server/persistence/index.js';
+import { buildRollDownloadName } from '../../../shared/rolls/export.js';
 import {
   canonicalBaseUrl,
   inlineStoreName,
@@ -77,13 +78,28 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
   };
   server.server.onclose = () => store?.close();
 
-  const rollLink = (rollId: string, format: 'png' | 'svg'): ResourceLink => ({
-    type: 'resource_link',
-    uri: `${publicBaseUrl}/api/rolls/${encodeURIComponent(rollId)}.${format}`,
-    name: `${rollId}.${format}`,
-    description: `Stored roll ${rollId} as ${format.toUpperCase()}`,
-    mimeType: format === 'png' ? 'image/png' : 'image/svg+xml'
-  });
+  const rollLink = (rollId: string, format: 'png' | 'svg'): ResourceLink => {
+    let name = `${rollId}.${format}`;
+    try {
+      const item = db().getRollFeed(rollId);
+      name = buildRollDownloadName({
+        title: item.recipe,
+        seed: item.seed,
+        widthPx: item.canvasWidth,
+        heightPx: item.canvasHeight,
+        extension: format
+      });
+    } catch {
+      // Fall back to the roll id when the feed row is missing.
+    }
+    return {
+      type: 'resource_link',
+      uri: `${publicBaseUrl}/api/rolls/${encodeURIComponent(rollId)}.${format}?download=1`,
+      name,
+      description: `Stored roll ${rollId} as ${format.toUpperCase()}`,
+      mimeType: format === 'png' ? 'image/png' : 'image/svg+xml'
+    };
+  };
 
   /**
    * Hosted app routes own the bytes (`/api/rolls/:id.png` and `.svg`, same as `/lab` and the
@@ -96,22 +112,45 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
       list: () => ({
         resources: db()
           .listRollPage({ limit: MCP_RESOURCE_LIST_LIMIT })
-          .rolls.flatMap((roll) => [
-            {
-              uri: `${publicBaseUrl}/api/rolls/${encodeURIComponent(roll.id)}.png`,
-              name: `${roll.id}.png`,
-              title: `${roll.recipe} roll ${roll.id} (PNG)`,
-              description: `Stored PNG for seed ${roll.seed}, engine ${roll.engineVersion}.`,
-              mimeType: 'image/png'
-            },
-            {
-              uri: `${publicBaseUrl}/api/rolls/${encodeURIComponent(roll.id)}.svg`,
-              name: `${roll.id}.svg`,
-              title: `${roll.recipe} roll ${roll.id} (SVG)`,
-              description: `SVG re-rendered with the roll's pinned engine ${roll.engineVersion}.`,
-              mimeType: 'image/svg+xml'
+          .rolls.flatMap((roll) => {
+            let pngName = `${roll.id}.png`;
+            let svgName = `${roll.id}.svg`;
+            try {
+              const feed = db().getRollFeed(roll.id);
+              pngName = buildRollDownloadName({
+                title: feed.recipe,
+                seed: feed.seed,
+                widthPx: feed.canvasWidth,
+                heightPx: feed.canvasHeight,
+                extension: 'png'
+              });
+              svgName = buildRollDownloadName({
+                title: feed.recipe,
+                seed: feed.seed,
+                widthPx: feed.canvasWidth,
+                heightPx: feed.canvasHeight,
+                extension: 'svg'
+              });
+            } catch {
+              // Keep the roll-id fallback.
             }
-          ])
+            return [
+              {
+                uri: `${publicBaseUrl}/api/rolls/${encodeURIComponent(roll.id)}.png?download=1`,
+                name: pngName,
+                title: `${roll.recipe} roll ${roll.id} (PNG)`,
+                description: `Stored PNG for seed ${roll.seed}, engine ${roll.engineVersion}.`,
+                mimeType: 'image/png'
+              },
+              {
+                uri: `${publicBaseUrl}/api/rolls/${encodeURIComponent(roll.id)}.svg?download=1`,
+                name: svgName,
+                title: `${roll.recipe} roll ${roll.id} (SVG)`,
+                description: `SVG re-rendered with the roll's pinned engine ${roll.engineVersion}.`,
+                mimeType: 'image/svg+xml'
+              }
+            ];
+          })
       })
     }),
     {
@@ -121,7 +160,8 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     },
     (uri, variables) => {
       const rollId = String(variables.rollId ?? '');
-      const format = String(variables.format ?? '');
+      // Clickable export links append ?download=1; resources/read still matches the path.
+      const format = String(variables.format ?? '').split('?')[0] ?? '';
       if (!rollId || (format !== 'png' && format !== 'svg')) {
         throw new ResourceNotFoundError(uri.href, `Unknown roll resource format "${format}"`);
       }

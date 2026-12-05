@@ -7,10 +7,13 @@ import {
 } from '@canvas-sketch-vibe/triangle-core';
 import type { LabIssue, LabOpen } from '@shared/rolls/lab';
 import { Play } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
+import { toast } from 'sonner';
 import type { AppPanelsLayout } from '@/components/layout/app-panels';
 import { Button } from '@/components/ui/button';
+import { downloadExport, toastExportSuccess } from '@/features/export/download-export';
+import { loadExportPreset } from '@/features/export/use-export-preset';
 import { RollsShell } from '@/features/rolls/components/rolls-shell';
 import { LabControls } from './lab-controls';
 import { asDraft, blankRecipe, type RecipeDraft } from './lab-draft';
@@ -115,6 +118,35 @@ function LabSession({
     }
   }
 
+  const labExportTarget =
+    recipe && preview.ready
+      ? {
+          kind: 'lab' as const,
+          recipe,
+          seed,
+          engineVersion,
+          title: recipe.name || source?.name || 'Lab',
+          canvasWidth: width,
+          canvasHeight: height
+        }
+      : null;
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 's') return;
+      event.preventDefault();
+      if (!labExportTarget || pending) return;
+      const preset = loadExportPreset();
+      void downloadExport(labExportTarget, preset)
+        .then((filename) => toastExportSuccess(filename, preset))
+        .catch((error) => {
+          toast.error(error instanceof Error ? error.message : 'Could not export.');
+        });
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [labExportTarget, pending]);
+
   const controls = (
     <LabControls
       recipe={recipe}
@@ -125,6 +157,8 @@ function LabSession({
       saveError={saveError}
       pending={pending}
       canSave={Boolean(recipe) && preview.ready && !pending}
+      canExport={Boolean(labExportTarget) && !pending}
+      exportTarget={labExportTarget}
       presets={open.presets}
       recipes={open.recipes}
       onRecipe={(next) => {

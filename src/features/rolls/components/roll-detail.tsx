@@ -1,9 +1,8 @@
 import { usePostHog } from '@posthog/react';
-import { type RollFeedItem, rollDownloadName } from '@shared/rolls/feed';
-import { PRINT_PRESETS, printExportSuffix, resolvePrintSize } from '@shared/rolls/print';
+import type { RollFeedItem } from '@shared/rolls/feed';
 import type { ShareListItem } from '@shared/rolls/shares';
 import type { RollThread } from '@shared/rolls/thread';
-import { ChevronDownIcon, Ellipsis, Play, Star, X } from 'lucide-react';
+import { Ellipsis, Play, Star, X } from 'lucide-react';
 import { type CSSProperties, createContext, type ReactNode, useContext, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
@@ -14,9 +13,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
-import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import type { ExportTarget } from '@/features/export/build-export-request';
+import { ExportSheetTrigger } from '@/features/export/export-sheet';
 import { cn } from '@/lib/utils';
 import { RollShareControls } from './roll-share-controls';
 import { emptyThread, RerollButton, RollThread as RollThreadPanel } from './roll-thread';
@@ -25,6 +23,17 @@ import { formatCreated, rollTransitionName } from './roll-time';
 async function readError(response: Response): Promise<string> {
   const payload = (await response.json().catch(() => null)) as { message?: unknown } | null;
   return typeof payload?.message === 'string' ? payload.message : 'Request failed.';
+}
+
+function rollExportTarget(roll: RollFeedItem) {
+  return {
+    kind: 'roll' as const,
+    rollId: roll.id,
+    title: roll.recipe,
+    seed: roll.seed,
+    canvasWidth: roll.canvasWidth,
+    canvasHeight: roll.canvasHeight
+  };
 }
 
 type RollDetailState = {
@@ -36,29 +45,17 @@ type RollDetailState = {
   pending: boolean;
   rerolling: boolean;
   status: string;
-  width: string;
-  setWidth: (width: string) => void;
-  printSize: string;
-  setPrintSize: (size: string) => void;
-  printBleed: boolean;
-  setPrintBleed: (bleed: boolean) => void;
-  printCropMarks: boolean;
-  setPrintCropMarks: (cropMarks: boolean) => void;
-  exportError: string;
   failed: boolean;
   loaded: boolean;
   setLoaded: (loaded: boolean) => void;
   setFailed: (failed: boolean) => void;
-  mobileWidthOpen: boolean;
-  setMobileWidthOpen: (open: boolean) => void;
   artSrc: string;
   fullscreen: boolean;
   setFullscreen: (open: boolean) => void;
   onStar: () => void;
   onReroll: (rollId: string, engine: 'same' | 'current') => void;
-  onExport: (kind: 'png' | 'svg') => void;
   copyId: () => void;
-  errorCopy: string;
+  exportTarget: ExportTarget;
 };
 
 const RollDetailContext = createContext<RollDetailState | null>(null);
@@ -93,14 +90,8 @@ export function RollDetailProvider({
   const [pending, setPending] = useState(false);
   const [rerolling, setRerolling] = useState(false);
   const [status, setStatus] = useState('');
-  const [width, setWidth] = useState('');
-  const [printSize, setPrintSize] = useState('');
-  const [printBleed, setPrintBleed] = useState(false);
-  const [printCropMarks, setPrintCropMarks] = useState(false);
-  const [exportError, setExportError] = useState('');
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const [mobileWidthOpen, setMobileWidthOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(defaultFullscreen);
   const imageSrc = artSrc ?? `/api/rolls/${roll.id}.png`;
 
@@ -140,48 +131,6 @@ export function RollDetailProvider({
     }
   }
 
-  async function onExport(kind: 'png' | 'svg') {
-    setExportError('');
-    const params = new URLSearchParams();
-    let suffix: string | undefined;
-    if (printSize) {
-      params.set('size', printSize);
-      if (printBleed) params.set('bleed', '1');
-      if (printCropMarks) params.set('crop', '1');
-      try {
-        suffix = printExportSuffix(
-          resolvePrintSize(printSize, {
-            dpi: 300,
-            bleed: printBleed,
-            cropMarks: printCropMarks
-          })
-        );
-      } catch {
-        suffix = printSize;
-      }
-    } else if (width.trim()) {
-      params.set('width', width.trim());
-    }
-    const query = params.toString();
-    const response = await fetch(`/api/rolls/${roll.id}.${kind}${query ? `?${query}` : ''}`);
-    if (!response.ok) {
-      setExportError(await readError(response));
-      return;
-    }
-    const blob = await response.blob();
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = rollDownloadName(roll.recipe, roll.seed, kind, suffix);
-    anchor.click();
-    posthog.capture('roll_exported', {
-      export_format: kind,
-      has_print_settings: Boolean(printSize),
-      has_custom_width: Boolean(width.trim())
-    });
-    URL.revokeObjectURL(url);
-  }
-
   async function onReroll(rollId: string, engine: 'same' | 'current') {
     setRerolling(true);
     setStatus('');
@@ -213,10 +162,6 @@ export function RollDetailProvider({
     }
   }
 
-  const errorCopy = exportError
-    ? `${exportError} The original PNG is still available with no width or print size.`
-    : '';
-
   return (
     <RollDetailContext.Provider
       value={{
@@ -228,29 +173,17 @@ export function RollDetailProvider({
         pending,
         rerolling,
         status,
-        width,
-        setWidth,
-        printSize,
-        setPrintSize,
-        printBleed,
-        setPrintBleed,
-        printCropMarks,
-        setPrintCropMarks,
-        exportError,
         failed,
         loaded,
         setLoaded,
         setFailed,
-        mobileWidthOpen,
-        setMobileWidthOpen,
         artSrc: imageSrc,
         fullscreen,
         setFullscreen,
         onStar: () => void onStar(),
         onReroll: (rollId, engine) => void onReroll(rollId, engine),
-        onExport: (kind) => void onExport(kind),
         copyId: () => void copyId(),
-        errorCopy
+        exportTarget: rollExportTarget(roll)
       }}
     >
       {children}
@@ -365,9 +298,11 @@ export function RollDetailStage() {
           disabled={detail.rerolling}
           onReroll={(engine) => detail.onReroll(roll.id, engine)}
         />
-        <Button type="button" className="min-h-11 min-w-11 flex-1" onClick={() => detail.onExport('png')}>
-          Download
-        </Button>
+        <ExportSheetTrigger
+          className="min-h-11 min-w-11 flex-1"
+          label="Export"
+          target={detail.exportTarget}
+        />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button type="button" variant="outline" className="size-11" aria-label="More actions">
@@ -375,12 +310,6 @@ export function RollDetailStage() {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem className="min-h-11" onSelect={() => detail.onExport('svg')}>
-              SVG
-            </DropdownMenuItem>
-            <DropdownMenuItem className="min-h-11" onSelect={() => detail.setMobileWidthOpen(true)}>
-              Size & print…
-            </DropdownMenuItem>
             <DropdownMenuItem asChild className="min-h-11">
               <Link to={`/lab?rollId=${encodeURIComponent(roll.id)}`}>Open in Lab</Link>
             </DropdownMenuItem>
@@ -392,18 +321,7 @@ export function RollDetailStage() {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <Popover open={detail.mobileWidthOpen} onOpenChange={detail.setMobileWidthOpen}>
-          <PopoverAnchor className="absolute" />
-          <PopoverContent align="end" className="w-72 max-w-[calc(100vw-2rem)]">
-            <WidthFields id="export-width-mobile" onExport={detail.onExport} />
-          </PopoverContent>
-        </Popover>
       </div>
-      {detail.errorCopy ? (
-        <p className="text-destructive px-4 pb-2 text-sm lg:hidden" role="alert">
-          {detail.errorCopy}
-        </p>
-      ) : null}
     </div>
   );
 }
@@ -445,7 +363,7 @@ export function RollDetailPanel({ share = null }: { share?: ShareListItem | null
           disabled={detail.rerolling}
           onReroll={(engine) => detail.onReroll(roll.id, engine)}
         />
-        <DownloadSplit onExport={detail.onExport} inputId="export-width" />
+        <ExportSheetTrigger className="min-h-11 w-full" label="Export" target={detail.exportTarget} />
         <Button asChild variant="outline" className="min-h-11">
           <Link to={`/lab?rollId=${encodeURIComponent(roll.id)}`}>Open in Lab</Link>
         </Button>
@@ -455,11 +373,6 @@ export function RollDetailPanel({ share = null }: { share?: ShareListItem | null
             Play thread
           </Link>
         </Button>
-        {detail.errorCopy ? (
-          <p className="text-destructive text-sm" role="alert">
-            {detail.errorCopy}
-          </p>
-        ) : null}
       </div>
       <RollShareControls rollId={roll.id} initialShare={share} />
       <div className="rounded-lg border bg-card p-4">
@@ -539,141 +452,5 @@ export function RollDetail({
         </div>
       </div>
     </RollDetailProvider>
-  );
-}
-
-function DownloadSplit({ onExport, inputId }: { onExport: (kind: 'png' | 'svg') => void; inputId: string }) {
-  const [widthOpen, setWidthOpen] = useState(false);
-  return (
-    <Popover open={widthOpen} onOpenChange={setWidthOpen}>
-      <PopoverAnchor asChild>
-        <div className="flex">
-          <Button type="button" className="min-h-11 flex-1 rounded-r-none" onClick={() => onExport('png')}>
-            PNG
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                className="min-h-11 min-w-11 rounded-l-none border-l border-primary-foreground/20 px-0"
-                aria-label="More download options"
-              >
-                <ChevronDownIcon />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem className="min-h-11" onSelect={() => onExport('svg')}>
-                SVG
-              </DropdownMenuItem>
-              <DropdownMenuItem className="min-h-11" onSelect={() => setWidthOpen(true)}>
-                Size & print…
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </PopoverAnchor>
-      <PopoverContent align="end" className="w-72">
-        <WidthFields id={inputId} onExport={onExport} />
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-function WidthFields({ id, onExport }: { id: string; onExport: (kind: 'png' | 'svg') => void }) {
-  const detail = useRollDetail();
-  let sizeHint = '';
-  if (detail.printSize) {
-    try {
-      const size = resolvePrintSize(detail.printSize, {
-        dpi: 300,
-        bleed: detail.printBleed,
-        cropMarks: detail.printCropMarks
-      });
-      sizeHint = `${size.widthPx} × ${size.heightPx} px at ${size.dpi} DPI · ${size.width} × ${size.height}`;
-    } catch (error) {
-      sizeHint = error instanceof Error ? error.message : 'That print size is not available.';
-    }
-  }
-
-  return (
-    <form
-      className="flex flex-col gap-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onExport('png');
-      }}
-    >
-      <label htmlFor={`${id}-size`} className="flex flex-col gap-1 text-base">
-        Print size
-        <Select
-          value={detail.printSize || 'none'}
-          onValueChange={(value) => detail.setPrintSize(value === 'none' ? '' : value)}
-        >
-          <SelectTrigger id={`${id}-size`} className="h-11! w-full text-base">
-            <SelectValue placeholder="Custom width / original" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">Custom width / original</SelectItem>
-            {PRINT_PRESETS.map((preset) => (
-              <SelectItem key={preset.id} value={preset.id}>
-                {preset.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </label>
-      {detail.printSize ? (
-        <>
-          <p className="text-muted-foreground text-sm tabular-nums" role="note">
-            {sizeHint}
-          </p>
-          <div className="flex flex-col gap-2 text-sm">
-            <label className="flex min-h-11 items-center gap-2">
-              <input
-                type="checkbox"
-                className="size-4 accent-primary"
-                checked={detail.printBleed}
-                onChange={(event) => detail.setPrintBleed(event.target.checked)}
-              />
-              Bleed · 0.125 in past trim
-            </label>
-            <label className="flex min-h-11 items-center gap-2">
-              <input
-                type="checkbox"
-                className="size-4 accent-primary"
-                checked={detail.printCropMarks}
-                onChange={(event) => detail.setPrintCropMarks(event.target.checked)}
-              />
-              Crop marks
-            </label>
-          </div>
-        </>
-      ) : (
-        <label htmlFor={id} className="flex flex-col gap-1 text-base">
-          Width
-          <Input
-            id={id}
-            value={detail.width}
-            inputMode="numeric"
-            placeholder="Original"
-            className="h-11 text-base"
-            onChange={(event) => detail.setWidth(event.target.value)}
-          />
-        </label>
-      )}
-      <div className="flex gap-2">
-        <Button type="submit" className="min-h-11 flex-1">
-          Download PNG
-        </Button>
-        <Button type="button" variant="outline" className="min-h-11" onClick={() => onExport('svg')}>
-          Download SVG
-        </Button>
-      </div>
-      {detail.errorCopy ? (
-        <p className="text-destructive text-sm" role="alert">
-          {detail.errorCopy}
-        </p>
-      ) : null}
-    </form>
   );
 }

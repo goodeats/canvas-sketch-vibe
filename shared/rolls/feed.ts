@@ -1,6 +1,32 @@
+import type { ExportFileExtension } from './export.js';
 import type { LabOpen } from './lab.js';
 
 /** Query contract for the hosted rolls feed. Shared by the page, the API, and tests. */
+export {
+  buildRollDownloadName,
+  contentDispositionHeader,
+  createExportMetadata,
+  DEFAULT_EXPORT_SHEET_PRESET,
+  EXPORT_BRAND_SLUG,
+  EXPORT_FILENAME_MAX,
+  EXPORT_PRESET_STORAGE_KEY,
+  EXPORT_QUALITY_DEFAULT,
+  type ExportFileExtension,
+  type ExportMetadataPayload,
+  type ExportScaleFactor,
+  type ExportSheetPreset,
+  embedSvgMetadata,
+  exportPresetLabel,
+  exportSidecarJson,
+  parseBooleanQueryFlag,
+  parseExportQuality,
+  parseMetadataFlag,
+  type RollDownloadNameInput,
+  readStoredExportPreset,
+  sanitizeExportToken,
+  scaleExportWidth,
+  wantsAttachmentDownload
+} from './export.js';
 
 export const ROLL_FEED_DEFAULT_LIMIT = 24;
 export const ROLL_FEED_MAX_LIMIT = 60;
@@ -73,6 +99,49 @@ export class RollFeedInputError extends Error {
   }
 }
 
+export type RollHttpResult =
+  | { kind: 'json'; status: number; body: unknown; allow?: string }
+  | {
+      kind: 'file';
+      body: Uint8Array | string;
+      contentType: string;
+      filename: string;
+      /** Defaults to inline so `<img>` and public shares keep displaying. */
+      disposition?: 'inline' | 'attachment';
+    };
+
+/** Options for `/api/rolls/:id.{png|svg|webp|jpg|json}` and `POST /api/lab/export`. */
+export interface RollExportOptions {
+  format: ExportFileExtension;
+  width?: string | null;
+  print?: PrintExportQuery | null;
+  plot?: boolean;
+  includeMetadata?: boolean;
+  quality?: number;
+  prefix?: string | null;
+  disposition?: 'inline' | 'attachment';
+}
+
+export interface LabExportBody {
+  recipe: unknown;
+  seed: string;
+  engineVersion: string;
+  name?: string | null;
+  format?: ExportFileExtension;
+  width?: number | null;
+  scale?: number | null;
+  size?: string | null;
+  dpi?: number | null;
+  bleed?: boolean;
+  cropMarks?: boolean;
+  plot?: boolean;
+  includeMetadata?: boolean;
+  quality?: number;
+  prefix?: string | null;
+  /** When true, return the JSON sidecar instead of the image. */
+  sidecar?: boolean;
+}
+
 /** True when a feed URL (path or full URL) points at the Starred route. */
 export function isStarredFeedHref(href: string): boolean {
   try {
@@ -138,10 +207,6 @@ export function parseExportWidth(value: string | null): number | undefined {
   return width;
 }
 
-export type RollHttpResult =
-  | { kind: 'json'; status: number; body: unknown; allow?: string }
-  | { kind: 'file'; body: Uint8Array | string; contentType: string; filename: string };
-
 export interface RollFeedApi {
   /** This build's engine SemVer. Re-roll can pin a child to it without rewriting the parent. */
   currentEngine: string;
@@ -157,8 +222,11 @@ export interface RollFeedApi {
   starJson(rollId: string, body: unknown): RollHttpResult;
   png(rollId: string, width: string | null, print?: PrintExportQuery | null): RollHttpResult;
   svg(rollId: string, width: string | null, print?: PrintExportQuery | null): RollHttpResult;
+  exportRoll(rollId: string, options: RollExportOptions): Promise<RollHttpResult>;
+  exportLab(body: unknown): Promise<RollHttpResult>;
 }
 
+/** @deprecated Prefer `buildRollDownloadName` when width and height are known. */
 export function rollDownloadName(
   recipe: string,
   seed: string,
