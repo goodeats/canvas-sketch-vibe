@@ -98,7 +98,7 @@ send no `Origin` header, such as Cursor and curl, are allowed.
 | `get_recipe` | Returns a stored recipe and its pin. |
 | `list_rolls` | Lists rolls. |
 | `star_roll` | Adds or removes a roll from Starred. |
-| `get_roll_image` | Returns a roll's PNG plus `resource_link` blocks for its HTTPS PNG and SVG. Omit `width` to get the stored image; a width re-renders with the roll's pinned engine. |
+| `get_roll_image` | Returns a roll's PNG plus `resource_link` blocks for its HTTPS PNG and SVG. Omit `width` to get the stored image; a width re-renders with the roll's pinned engine. Pass `size` (preset or custom `WxH`, plus optional `units`, `orientation`, `dpi`, `bleed`, `cropMarks`) for an export-only physical print. |
 | `upgrade_recipe` | Copies a revision onto a newer pin. The original stays. |
 | `upgrade_roll` | Copies a roll onto a newer pin, keeps the source seed, and sets `parentRollId` to the source. |
 | `list_palettes` | Lists saved named palettes (`kind: "palette"`). |

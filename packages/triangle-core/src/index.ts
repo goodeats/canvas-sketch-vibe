@@ -66,12 +66,15 @@ export {
   PRINT_MAX_DIMENSION,
   PRINT_PRESET_IDS,
   PRINT_PRESETS,
+  type PrintOrientation,
   type PrintPreset,
   type PrintPresetId,
   type PrintPresetUnit,
   type PrintSize,
   PrintSizeError,
+  type PrintSizeInput,
   type PrintSizeOptions,
+  type PrintSizeSpec,
   resolvePrintSize
 } from './render/print-size.js';
 export { type PlotSvgOptions, renderPlotSvg } from './render/render-plot-svg.js';
