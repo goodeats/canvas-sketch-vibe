@@ -2,17 +2,14 @@ import {
   assertReleasedEngine,
   ENGINE_VERSION,
   generate,
-  generatePinned,
   MCP_RERENDER_RECOVERY_HINT,
   newSeed,
   PRINT_DPI_MAX,
   PRINT_DPI_MIN,
   PRINT_PRESET_IDS,
-  renderPrintSvg,
-  renderSvg,
-  resolvePrintSize
+  renderSvg
 } from '@canvas-sketch-vibe/triangle-core';
-import { renderPng } from '@canvas-sketch-vibe/triangle-core/png';
+import { exportRoll, renderPng } from '@canvas-sketch-vibe/triangle-core/png';
 import type { ResourceLink } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import {
@@ -108,8 +105,14 @@ export const registerRoll: RegisterTools = (server, ctx) => {
       for (let index = 0; index < args.count; index += 1) {
         const seed = args.seed ?? newSeed();
         const scene = generate(recipe, seed, engineVersion);
-        const svg = renderSvg(scene);
-        const png = renderPng(svg, { width: args.width });
+        const preview = exportRoll({
+          scene,
+          canvasWidth: recipe.canvas.width,
+          canvasHeight: recipe.canvas.height,
+          width: args.width,
+          format: 'png'
+        })[0]!;
+        const png = preview.data as Buffer;
         images.push(image(png));
         const savedRoll = stored
           ? db().addRoll({
@@ -117,7 +120,15 @@ export const registerRoll: RegisterTools = (server, ctx) => {
               seed,
               engineVersion: scene.engineVersion,
               itemCount: scene.items.length,
-              png: args.width === recipe.canvas.width ? png : renderPng(svg),
+              png:
+                args.width === recipe.canvas.width
+                  ? png
+                  : (exportRoll({
+                      scene,
+                      canvasWidth: recipe.canvas.width,
+                      canvasHeight: recipe.canvas.height,
+                      format: 'png'
+                    })[0]!.data as Buffer),
               pngWidth: recipe.canvas.width,
               scene,
               parentRollId: args.parentRollId
@@ -234,25 +245,24 @@ export const registerGetRollImage: RegisterTools = (server, ctx) => {
         throw new Error('"width" and "size" are mutually exclusive; pass one of them.');
       }
       const { roll, png } = db().getRollPng(rollId);
-      const links = [rollLink(rollId, 'png'), rollLink(rollId, 'svg')];
-      if (size !== undefined) {
-        const print = resolvePrintSize({ preset: size, units, orientation }, { dpi, bleed, cropMarks });
-        const { recipe } = db().getRevision(roll.recipe, roll.revision);
-        const scene = generatePinned(recipe, roll.seed, roll.engineVersion, {
-          rollId,
-          width: print.widthPx,
-          recoveryHint: MCP_RERENDER_RECOVERY_HINT
-        });
-        return result(roll, [image(renderPng(renderPrintSvg(scene, print, { unit: 'pixel' })))], links);
-      }
-      if (width === undefined || width === roll.pngWidth) return result(roll, [image(png)], links);
       const { recipe } = db().getRevision(roll.recipe, roll.revision);
-      const scene = generatePinned(recipe, roll.seed, roll.engineVersion, {
+      const links = [rollLink(rollId, 'png'), rollLink(rollId, 'svg')];
+      const artifact = exportRoll({
+        canvasWidth: recipe.canvas.width,
+        canvasHeight: recipe.canvas.height,
+        recipe,
+        seed: roll.seed,
+        engineVersion: roll.engineVersion,
         rollId,
+        recoveryHint: MCP_RERENDER_RECOVERY_HINT,
+        storedPng: png,
+        storedPngWidth: roll.pngWidth,
         width,
-        recoveryHint: MCP_RERENDER_RECOVERY_HINT
-      });
-      return result(roll, [image(renderPng(renderSvg(scene), { width }))], links);
+        print: size !== undefined ? { preset: size, units, orientation } : undefined,
+        printOptions: size !== undefined ? { dpi, bleed, cropMarks } : undefined,
+        format: 'png'
+      })[0]!;
+      return result(roll, [image(artifact.data as Buffer)], links);
     })
   );
 };

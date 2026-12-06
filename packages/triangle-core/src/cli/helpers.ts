@@ -69,18 +69,6 @@ export function chainBaseMode(value: string): 'first' | 'previous' {
   throw new InvalidArgumentError('expected first or previous');
 }
 
-/** Shared width rewrite for export-roll SVG (single copy until PAT-237 exportRoll()). */
-export function svgAtWidth(
-  svg: string,
-  width: number | undefined,
-  canvasWidth: number,
-  canvasHeight: number
-): string {
-  if (width === undefined || width === canvasWidth) return svg;
-  const height = Math.max(1, Math.round((width * canvasHeight) / canvasWidth));
-  return svg.replace(/^(<svg\b[^>]*?)\swidth="\d+"\sheight="\d+"/, `$1 width="${width}" height="${height}"`);
-}
-
 export function paletteColorsArg(value: string): string[] {
   const parts = value
     .split(',')

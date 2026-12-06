@@ -4,19 +4,16 @@ import {
   ENGINE_VERSION,
   engineAppliesItemBudget,
   generate,
-  generatePinned,
   MCP_RERENDER_RECOVERY_HINT,
   MissingEngineError,
   newSeed,
   parseRecipe,
   RecipeError,
-  renderPlotSvg,
-  renderPrintSvg,
   renderSvg,
   resolveRecipeBase,
   UnresolvedEnginePinError
 } from '@canvas-sketch-vibe/triangle-core';
-import { renderPng } from '@canvas-sketch-vibe/triangle-core/png';
+import { exportRoll, renderPng } from '@canvas-sketch-vibe/triangle-core/png';
 import { listPresets } from '@canvas-sketch-vibe/triangle-core/presets';
 import {
   type RecipeStore,
@@ -147,12 +144,6 @@ function enginesOf(store: RecipeStore): string[] {
   }
 }
 
-function sizedSvg(svg: string, width: number | undefined, canvasWidth: number, canvasHeight: number): string {
-  if (width === undefined || width === canvasWidth) return svg;
-  const height = Math.max(1, Math.round((width * canvasHeight) / canvasWidth));
-  return svg.replace(/^(<svg\b[^>]*?)\swidth="\d+"\sheight="\d+"/, `$1 width="${width}" height="${height}"`);
-}
-
 type ExportBuild = {
   body: Uint8Array | string;
   contentType: string;
@@ -281,19 +272,25 @@ function buildStoredRollExport(store: RecipeStore, rollId: string, options: Roll
     };
   }
 
-  if (options.format === 'svg') {
-    let svg: string;
-    if (print) {
-      const scene = sceneFor(store, roll, print.widthPx);
-      svg = options.plot
-        ? renderPlotSvg(scene, { widthIn: print.widthIn, heightIn: print.heightIn })
-        : renderPrintSvg(scene, print);
-    } else {
-      const scene = sceneFor(store, roll, width ?? item.canvasWidth);
-      svg = options.plot
-        ? renderPlotSvg(scene)
-        : sizedSvg(renderSvg(scene), width, item.canvasWidth, item.canvasHeight);
-    }
+  const rasterFormat = options.format === 'svg' ? 'svg' : 'png';
+  const artifact = exportRoll({
+    canvasWidth: item.canvasWidth,
+    canvasHeight: item.canvasHeight,
+    recipe: stored.recipe,
+    seed: roll.seed,
+    engineVersion: roll.engineVersion,
+    rollId: roll.id,
+    recoveryHint: MCP_RERENDER_RECOVERY_HINT,
+    storedPng: png,
+    storedPngWidth: roll.pngWidth,
+    width,
+    print: print ?? undefined,
+    plot: options.plot === true,
+    format: rasterFormat
+  })[0]!;
+
+  if (artifact.kind === 'svg' || artifact.kind === 'plot-svg') {
+    let svg = String(artifact.data);
     if (includeMetadata) {
       svg = embedSvgMetadata(
         svg,
@@ -314,26 +311,18 @@ function buildStoredRollExport(store: RecipeStore, rollId: string, options: Roll
     };
   }
 
-  let pngBytes: Uint8Array;
-  if (print) {
-    pngBytes = new Uint8Array(
-      renderPng(renderPrintSvg(sceneFor(store, roll, print.widthPx), print, { unit: 'pixel' }))
-    );
-  } else if (width === undefined || width === roll.pngWidth) {
-    pngBytes = new Uint8Array(png);
-  } else {
-    pngBytes = new Uint8Array(renderPng(renderSvg(sceneFor(store, roll, width)), { width }));
-  }
-
+  let pngBytes = new Uint8Array(artifact.data as Buffer);
   if (includeMetadata) {
-    pngBytes = embedPngMetadata(
-      pngBytes,
-      createExportMetadata({
-        recipe: stored.json,
-        seed: roll.seed,
-        engineVersion: roll.engineVersion,
-        rollId: roll.id
-      })
+    pngBytes = new Uint8Array(
+      embedPngMetadata(
+        pngBytes,
+        createExportMetadata({
+          recipe: stored.json,
+          seed: roll.seed,
+          engineVersion: roll.engineVersion,
+          rollId: roll.id
+        })
+      )
     );
   }
 
@@ -459,22 +448,19 @@ function buildLabExport(
     };
   }
 
-  if (input.format === 'svg') {
-    let svg: string;
-    if (print) {
-      svg = input.plot
-        ? renderPlotSvg(scene, { widthIn: print.widthIn, heightIn: print.heightIn })
-        : renderPrintSvg(scene, print);
-    } else {
-      svg = input.plot
-        ? renderPlotSvg(scene)
-        : sizedSvg(
-            renderSvg(scene),
-            widthPx === recipe.canvas.width ? undefined : widthPx,
-            recipe.canvas.width,
-            recipe.canvas.height
-          );
-    }
+  const rasterFormat = input.format === 'svg' ? 'svg' : 'png';
+  const artifact = exportRoll({
+    scene,
+    canvasWidth: recipe.canvas.width,
+    canvasHeight: recipe.canvas.height,
+    width: print ? undefined : widthPx === recipe.canvas.width ? undefined : widthPx,
+    print: print ?? undefined,
+    plot: input.plot === true,
+    format: rasterFormat
+  })[0]!;
+
+  if (artifact.kind === 'svg' || artifact.kind === 'plot-svg') {
+    let svg = String(artifact.data);
     if (input.includeMetadata !== false) svg = embedSvgMetadata(svg, payload);
     return {
       body: svg,
@@ -485,10 +471,7 @@ function buildLabExport(
     };
   }
 
-  const svgSource = print ? renderPrintSvg(scene, print, { unit: 'pixel' }) : renderSvg(scene);
-  let pngBytes = new Uint8Array(
-    renderPng(svgSource, print || widthPx === recipe.canvas.width ? {} : { width: widthPx })
-  );
+  let pngBytes = new Uint8Array(artifact.data as Buffer);
   if (input.includeMetadata !== false) {
     pngBytes = new Uint8Array(embedPngMetadata(pngBytes, payload));
   }
@@ -749,18 +732,5 @@ function lineageFrames(store: RecipeStore, rollId: string): LabThreadFrame[] {
       canvasWidth: item.canvasWidth,
       canvasHeight: item.canvasHeight
     };
-  });
-}
-
-function sceneFor(
-  store: RecipeStore,
-  roll: { id: string; recipe: string; revision: number; seed: string; engineVersion: string },
-  width: number
-) {
-  const { recipe } = store.getRevision(roll.recipe, roll.revision);
-  return generatePinned(recipe, roll.seed, roll.engineVersion, {
-    rollId: roll.id,
-    width,
-    recoveryHint: MCP_RERENDER_RECOVERY_HINT
   });
 }

@@ -7,7 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./engine-info": "./src/engine-info.ts",
-    "./png": "./src/render/render-png.ts",
+    "./png": "./src/png.ts",
     "./tone": "./src/tone.ts",
     "./sequence": "./src/sequence/index.ts",
     "./store": "./src/store/index.ts",

@@ -1,5 +1,7 @@
 import {
   CURRENT_SCHEMA_VERSION,
+  EXPORT_WIDTH_MAX,
+  EXPORT_WIDTH_MIN,
   parseRecipe,
   type Recipe,
   RecipeError,
@@ -146,8 +148,8 @@ export const storedName = z.string().min(1).describe('Name (or id) of a stored r
 export const previewWidth = z
   .number()
   .int()
-  .min(64)
-  .max(4096)
+  .min(EXPORT_WIDTH_MIN)
+  .max(EXPORT_WIDTH_MAX)
   .describe('PNG width in pixels (height keeps the canvas aspect ratio)');
 export const listCursor = z
   .string()
