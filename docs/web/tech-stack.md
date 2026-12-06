@@ -136,8 +136,10 @@ smoke-checks only those two hosts.
 
 Four checks are required on `dev`: `verify + build`, `branch flow`, `pr-guard`,
 and `GitGuardian Security Checks`. `verify + build` runs `npm run verify` and
-then `npm run build` from `.github/workflows/ci.yml`. `npm run verify` is
-structure checks, lint, typecheck, unit tests, core tests, and MCP tests. The
+then `npm run build` from `.github/workflows/ci.yml` (operator-docs-only PRs
+skip those steps but still report the check green). `npm run verify` is
+structure checks, lint, typecheck, unit tests, core tests, and MCP tests. Deploy
+skips a duplicate verify when the same git tree already passed. The
 labeled agent-build loop that opens those PRs is covered below.
 
 ### Sentry and Slack alerts
