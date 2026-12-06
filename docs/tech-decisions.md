@@ -493,3 +493,4 @@ One cap sits outside the tool, at the hosted transport (PAT-156, PAT-151). [`pac
 | 2026-12-02 | agent | T-48 (PAT-245): lift Studio/auth/share/saved-design schema + stores into `server/persistence/`; triangle-core keeps recipe/roll; same `art.sqlite` + migrations `0000`–`0010` untouched. |
 | 2026-12-02 | agent | T-49 (PAT-231): public `/o/:slug` landings + `/o/:slug/image.png`; auth-gate allowlist; `/go` appends UTM/referral and increments clicks; Studio view/copy landing link. |
 | 2026-12-06 | agent | T-21 (PAT-206): cut duplicate Actions minutes — deploy reuses same-tree green verify; CI operator-docs pass-through (not workflow paths-ignore); branch-flow/pr-guard cancel-in-progress. |
+| 2026-12-06 | agent | T-32 HOLD (PAT-216): `/login` inherits the root layout's PWA head tags because PAT-109 moved it under React Router; manifest `start_url` moves to `/` now that PAT-217 made Home real; new `pwa` skill owns manifest/worker/install work. |
