@@ -3,16 +3,27 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { type Command, InvalidArgumentError, Option } from 'commander';
 import {
   ENGINE_VERSION,
+  ExportWidthError,
   generate,
   newSeed,
+  parseExportPixelWidth,
   parseRecipe,
-  type Recipe,
-  renderPlotSvg,
-  renderSvg
+  type Recipe
 } from '../index.js';
-import { renderPng } from '../render/render-png.js';
+import { exportRoll } from '../png.js';
 import { LOCK_TRAITS, parseLockList, positiveInt, print, readJson } from './helpers.js';
 import type { GetStore } from './types.js';
+
+function exportWidthArg(value: string): number {
+  try {
+    const width = parseExportPixelWidth(value);
+    if (width === undefined) throw new InvalidArgumentError('expected a pixel width');
+    return width;
+  } catch (error) {
+    if (error instanceof ExportWidthError) throw new InvalidArgumentError(error.message);
+    throw error;
+  }
+}
 
 export function registerRollCommand(program: Command, db: GetStore): void {
   program
@@ -27,7 +38,7 @@ export function registerRollCommand(program: Command, db: GetStore): void {
         .choices(['svg', 'png', 'both', 'none'])
         .default('both')
     )
-    .option('-w, --width <px>', 'PNG width in pixels (default: canvas width)', positiveInt)
+    .option('-w, --width <px>', 'PNG width in pixels (default: canvas width)', exportWidthArg)
     .option('--scene', 'also write the scene JSON next to the other outputs')
     .option('--plot', 'also write a plotter SVG with outlines grouped by ink colour')
     .option('--scene-out <file>', 'write the resolved scene JSON to this path')
@@ -104,29 +115,48 @@ export function registerRollCommand(program: Command, db: GetStore): void {
         for (let roll = 0; roll < options.count; roll += 1) {
           const seed = options.seed ?? newSeed();
           const scene = generate(recipe, seed, engineVersion);
-          const svg = renderSvg(scene);
-          const png =
-            options.format === 'png' || options.format === 'both' || options.save
-              ? renderPng(svg, { width: options.width })
-              : undefined;
           const fileBase = join(outDir, `${name}-${seed}`);
           const written: Record<string, string> = {};
 
-          if (options.format === 'svg' || options.format === 'both') {
-            written.svg = `${fileBase}.svg`;
-            writeFileSync(written.svg, svg);
+          let png: Buffer | undefined;
+          const needPng = options.format === 'png' || options.format === 'both' || options.save === true;
+          const needSvg = options.format === 'svg' || options.format === 'both';
+          if (needPng || needSvg) {
+            const artifacts = exportRoll({
+              scene,
+              canvasWidth: recipe.canvas.width,
+              canvasHeight: recipe.canvas.height,
+              width: options.width,
+              format: needPng && needSvg ? 'both' : needPng ? 'png' : 'svg'
+            });
+            for (const artifact of artifacts) {
+              if (artifact.kind === 'png') {
+                png = artifact.data as Buffer;
+                if (options.format === 'png' || options.format === 'both') {
+                  written.png = `${fileBase}.png`;
+                  writeFileSync(written.png, png);
+                }
+              } else if (artifact.kind === 'svg') {
+                written.svg = `${fileBase}.svg`;
+                writeFileSync(written.svg, artifact.data);
+              }
+            }
           }
-          if (png && (options.format === 'png' || options.format === 'both')) {
-            written.png = `${fileBase}.png`;
-            writeFileSync(written.png, png);
-          }
+
           if (options.scene) {
             written.scene = `${fileBase}.scene.json`;
             writeFileSync(written.scene, JSON.stringify(scene));
           }
           if (options.plot) {
+            const plot = exportRoll({
+              scene,
+              canvasWidth: recipe.canvas.width,
+              canvasHeight: recipe.canvas.height,
+              plot: true
+            })[0];
+            if (!plot) throw new Error('exportRoll returned no plot artifact');
             written.plot = `${fileBase}.plot.svg`;
-            writeFileSync(written.plot, renderPlotSvg(scene));
+            writeFileSync(written.plot, plot.data);
           }
           if (options.sceneOut) {
             const sceneOut = resolve(options.sceneOut);

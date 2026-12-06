@@ -1,18 +1,26 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { type Command, Option } from 'commander';
+import { type Command, InvalidArgumentError, Option } from 'commander';
 import {
   CLI_RERENDER_RECOVERY_HINT,
-  generatePinned,
+  ExportWidthError,
   PRINT_PRESET_IDS,
-  renderPlotSvg,
-  renderPrintSvg,
-  renderSvg,
-  resolvePrintSize
+  parseExportPixelWidth
 } from '../index.js';
-import { renderPng } from '../render/render-png.js';
-import { positiveInt, print, svgAtWidth } from './helpers.js';
+import { exportRoll } from '../png.js';
+import { positiveInt, print } from './helpers.js';
 import type { GetStore } from './types.js';
+
+function exportWidthArg(value: string): number {
+  try {
+    const width = parseExportPixelWidth(value);
+    if (width === undefined) throw new InvalidArgumentError('expected a pixel width');
+    return width;
+  } catch (error) {
+    if (error instanceof ExportWidthError) throw new InvalidArgumentError(error.message);
+    throw error;
+  }
+}
 
 export function registerExportRollCommand(program: Command, db: GetStore): void {
   program
@@ -25,7 +33,7 @@ export function registerExportRollCommand(program: Command, db: GetStore): void 
     .option(
       '-w, --width <px>',
       "re-render at this width from the revision + seed using the roll's exact pinned engine",
-      positiveInt
+      exportWidthArg
     )
     .option('--plot', 'write a plotter SVG (outlines grouped by ink colour) instead of the PNG')
     .option(
@@ -90,103 +98,103 @@ export function registerExportRollCommand(program: Command, db: GetStore): void 
 
         const stored = db().getRollPng(rollId);
         const { roll } = stored;
+        const { recipe } = db().getRevision(roll.recipe, roll.revision);
         const outDir = resolve(options.out);
         mkdirSync(outDir, { recursive: true });
 
-        if (options.plot) {
-          const storedScene = db().getRollScene(rollId);
-          let scene = storedScene;
-          if (!scene) {
-            const { recipe } = db().getRevision(roll.recipe, roll.revision);
-            scene = generatePinned(recipe, roll.seed, roll.engineVersion, {
-              rollId,
-              width: recipe.canvas.width,
-              recoveryHint: 'Drop --plot for the stored PNG.'
-            });
+        const storedScene = options.plot ? db().getRollScene(rollId) : undefined;
+        const artifacts = exportRoll({
+          canvasWidth: recipe.canvas.width,
+          canvasHeight: recipe.canvas.height,
+          scene: storedScene ?? undefined,
+          recipe,
+          seed: roll.seed,
+          engineVersion: roll.engineVersion,
+          rollId: roll.id,
+          recoveryHint: options.plot ? 'Drop --plot for the stored PNG.' : CLI_RERENDER_RECOVERY_HINT,
+          storedPng: stored.png,
+          storedPngWidth: roll.pngWidth,
+          width: options.width,
+          print: sizeId,
+          printOptions: sizeId
+            ? {
+                dpi: options.dpi,
+                bleed: options.bleed === true,
+                cropMarks: options.cropMarks === true,
+                units: options.units,
+                orientation: options.orientation
+              }
+            : undefined,
+          plot: options.plot === true,
+          format: options.format
+        });
+
+        const base = `${roll.recipe}-r${roll.revision}-${roll.seed}`;
+        let path: string | undefined;
+        let svgPath: string | undefined;
+        let widthPx: number | undefined;
+        let heightPx: number | undefined;
+        let printMeta: (typeof artifacts)[number]['print'];
+
+        for (const artifact of artifacts) {
+          widthPx = artifact.widthPx;
+          heightPx = artifact.heightPx;
+          printMeta = artifact.print;
+          if (artifact.kind === 'plot-svg') {
+            path = resolve(outDir, `${base}.plot.svg`);
+            writeFileSync(path, artifact.data);
+            continue;
           }
-          const path = resolve(outDir, `${roll.recipe}-r${roll.revision}-${roll.seed}.plot.svg`);
-          writeFileSync(path, renderPlotSvg(scene));
+          if (artifact.print) {
+            const printBase = `${base}-${artifact.print.id}-${artifact.print.dpi}dpi`;
+            if (artifact.kind === 'png') {
+              path = resolve(outDir, `${printBase}.png`);
+              writeFileSync(path, artifact.data);
+            } else {
+              svgPath = resolve(outDir, `${printBase}.svg`);
+              writeFileSync(svgPath, artifact.data);
+              if (options.format === 'svg') path = svgPath;
+            }
+            continue;
+          }
+          if (artifact.kind === 'png') {
+            path = resolve(outDir, `${base}-${artifact.widthPx}.png`);
+            writeFileSync(path, artifact.data);
+          } else {
+            svgPath = resolve(outDir, `${base}-${artifact.widthPx}.svg`);
+            writeFileSync(svgPath, artifact.data);
+            if (options.format === 'svg') path = svgPath;
+          }
+        }
+
+        if (options.plot) {
           print({ ...roll, path, plot: true });
           return;
         }
 
-        if (sizeId) {
-          const size = resolvePrintSize(sizeId, {
-            dpi: options.dpi ?? 300,
-            bleed: options.bleed === true,
-            cropMarks: options.cropMarks === true,
-            units: options.units,
-            orientation: options.orientation
-          });
-          const { recipe } = db().getRevision(roll.recipe, roll.revision);
-          const scene = generatePinned(recipe, roll.seed, roll.engineVersion, {
-            rollId,
-            width: size.widthPx,
-            recoveryHint: CLI_RERENDER_RECOVERY_HINT
-          });
-          const base = `${roll.recipe}-r${roll.revision}-${roll.seed}-${size.id}-${size.dpi}dpi`;
-          const pngPath = resolve(outDir, `${base}.png`);
-          const svgPath = resolve(outDir, `${base}.svg`);
-          if (options.format !== 'svg') {
-            const png = renderPng(renderPrintSvg(scene, size, { unit: 'pixel' }));
-            writeFileSync(pngPath, png);
-          }
-          if (options.format !== 'png') {
-            writeFileSync(svgPath, renderPrintSvg(scene, size));
-          }
+        if (printMeta) {
           print({
             ...roll,
-            path: options.format === 'svg' ? svgPath : pngPath,
-            ...(options.format === 'both' ? { svgPath } : {}),
-            width: size.widthPx,
-            height: size.heightPx,
-            printSize: size.id,
-            orientation: size.orientation,
-            dpi: size.dpi,
-            bleed: size.bleed,
-            cropMarks: size.cropMarks,
-            physicalWidth: size.width,
-            physicalHeight: size.height
+            path: options.format === 'svg' ? svgPath : path,
+            ...(options.format === 'both' && svgPath ? { svgPath } : {}),
+            width: widthPx,
+            height: heightPx,
+            printSize: printMeta.id,
+            orientation: printMeta.orientation,
+            dpi: printMeta.dpi,
+            bleed: printMeta.bleed,
+            cropMarks: printMeta.cropMarks,
+            physicalWidth: printMeta.width,
+            physicalHeight: printMeta.height
           });
           return;
-        }
-
-        let png = stored.png;
-        if (options.width !== undefined && options.width !== roll.pngWidth) {
-          const { recipe } = db().getRevision(roll.recipe, roll.revision);
-          png = renderPng(
-            renderSvg(
-              generatePinned(recipe, roll.seed, roll.engineVersion, {
-                rollId,
-                width: options.width,
-                recoveryHint: CLI_RERENDER_RECOVERY_HINT
-              })
-            ),
-            { width: options.width }
-          );
-        }
-        const width = options.width ?? roll.pngWidth;
-        const path = resolve(outDir, `${roll.recipe}-r${roll.revision}-${roll.seed}-${width}.png`);
-        writeFileSync(path, png);
-
-        let svgPath: string | undefined;
-        if (options.format !== 'png') {
-          const { recipe } = db().getRevision(roll.recipe, roll.revision);
-          const scene = generatePinned(recipe, roll.seed, roll.engineVersion, {
-            rollId,
-            width,
-            recoveryHint: CLI_RERENDER_RECOVERY_HINT
-          });
-          const svg = svgAtWidth(renderSvg(scene), options.width, recipe.canvas.width, recipe.canvas.height);
-          svgPath = resolve(outDir, `${roll.recipe}-r${roll.revision}-${roll.seed}-${width}.svg`);
-          writeFileSync(svgPath, svg);
         }
 
         print({
           ...roll,
           path: options.format === 'svg' && svgPath ? svgPath : path,
           ...(svgPath ? { svgPath } : {}),
-          width
+          width: widthPx
         });
       }
     );
