@@ -1,9 +1,15 @@
 name: Dev automerge
 
 # Opt-in squash merge into dev for PRs labeled `automerge`, after checks are green.
-# The workflow file and the checkout both come from `dev`. A check_suite or status
-# event would otherwise check out the commit that finished, which can be the PR
-# head, and a PR must not be able to edit the script that merges it.
+# The checkout always uses `dev`. A check_suite or status event would otherwise check
+# out the commit that finished, which can be the PR head, and a PR must not be able
+# to edit the script that merges it.
+#
+# Label trigger uses `pull_request` (same-repo only), not `pull_request_target`.
+# GitHub's Dec 2026 default Actions policy blocks `pull_request_target` on public
+# repos unless an event policy allowlists it; every label run ended in
+# `startup_failure` with zero jobs (PAT-249). Same pattern as agent-build.yml:
+# same-repo gate + checkout `ref: dev` so the merge script is still from `dev`.
 # Native Allow auto-merge is a repo setting this token cannot flip (and rulesets
 # need GitHub Pro); see docs/shipping.md. Production (dev -> main) is never merged here.
 #
@@ -17,7 +23,7 @@ on:
   check_suite:
     types: [completed]
   status:
-  pull_request_target:
+  pull_request:
     types: [labeled]
 
 permissions: {}
@@ -34,9 +40,10 @@ jobs:
         && github.event.workflow_run.conclusion == 'success'
         && github.event.workflow_run.event == 'pull_request'
         && github.event.workflow_run.head_repository.full_name == github.repository)
-      || (github.event_name == 'pull_request_target'
+      || (github.event_name == 'pull_request'
         && github.event.action == 'labeled'
-        && github.event.label.name == 'automerge')
+        && github.event.label.name == 'automerge'
+        && github.event.pull_request.head.repo.full_name == github.repository)
       || (github.event_name == 'check_suite'
         && github.event.action == 'completed'
         && github.event.check_suite.app.slug != 'github-actions')
@@ -51,7 +58,7 @@ jobs:
       checks: read
       statuses: read
     steps:
-      # Always `dev`, including for check_suite and status. Do not pass the event SHA.
+      # Always `dev`, including for check_suite, status, and labeled PRs. Do not pass the event SHA.
       - uses: actions/checkout@v7
         with:
           ref: dev
