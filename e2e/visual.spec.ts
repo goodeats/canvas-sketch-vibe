@@ -53,6 +53,12 @@ test.describe('gallery screenshots', () => {
       ['desktop', desktop],
       ['phone', phone]
     ] as const) {
+      test(`/ home ${theme} ${size}`, async ({ page }) => {
+        await openThemed(page, 'http://localhost:5173/', theme, viewport);
+        await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
+        await expect(page).toHaveScreenshot(`home-${theme}-${size}.png`, { animations: 'disabled' });
+      });
+
       test(`/rolls ${theme} ${size}`, async ({ page }) => {
         await openThemed(page, 'http://localhost:5173/rolls', theme, viewport);
         await expect(page.getByRole('heading', { name: 'Recent' })).toBeVisible();

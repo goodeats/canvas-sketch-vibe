@@ -5,6 +5,7 @@ import {
   BookOpen,
   FlaskConical,
   GraduationCap,
+  Home,
   Images,
   Layers,
   LayoutDashboard,
@@ -38,6 +39,7 @@ import {
 import { TriangleMark, Wordmark } from './wordmark';
 
 export type RollsSection =
+  | 'home'
   | 'feed'
   | 'detail'
   | 'lab'
@@ -94,11 +96,11 @@ export function RollSidebarBody({
         <div className="flex items-center gap-2 px-1 py-1">
           <Link
             to="/"
-            aria-label="trAIngles home"
             className="flex min-w-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
           >
             <TriangleMark />
             <Wordmark className="group-data-[collapsible=icon]:hidden" />
+            <span className="sr-only"> home</span>
           </Link>
           {staging ? (
             <Badge variant="secondary" className="group-data-[collapsible=icon]:hidden">
@@ -112,6 +114,14 @@ export function RollSidebarBody({
           <SidebarGroupLabel>Library</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={section === 'home'} tooltip="Home" className={itemClass}>
+                  <Link to="/" aria-current={section === 'home' ? 'page' : undefined}>
+                    <Home />
+                    <span>Home</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={recent} tooltip="Recent" className={itemClass}>
                   <Link to={ROLLS_PATH} aria-current={recent ? 'page' : undefined}>

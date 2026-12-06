@@ -44,6 +44,7 @@ test.describe('responsive shell', () => {
     for (const width of [360, 390]) {
       await page.setViewportSize({ width, height: 800 });
       for (const url of [
+        '/',
         '/rolls',
         `/rolls/${rollId}`,
         '/artworks',
@@ -211,7 +212,12 @@ test.describe('responsive shell', () => {
     const home = page.locator('#app-nav-docked').getByRole('link', { name: 'trAIngles home' });
     await expect(home).toHaveAttribute('href', '/');
     await home.click();
-    await expect(page).toHaveURL(/\/(rolls)?$/);
+    await expect(page).toHaveURL('/');
+    await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
+    await expect(page.locator('#app-nav-docked').getByRole('link', { name: 'Home', exact: true })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
 
     await page.goto('/rolls');
     await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();

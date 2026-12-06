@@ -71,8 +71,9 @@ handler.
 - Root route and error boundary: `src/routes/root.tsx`
 - Shared chrome: `src/components/layout/app-panels.tsx`
 
-Signed-in pages sit under the pathless `_app` layout. Authenticated `/` redirects
-to `/rolls`. Each page keeps at most one navigation edge and one controls edge
+Signed-in pages sit under the pathless `_app` layout. Authenticated `/` is the
+Home dashboard (counts and links into existing routes; PAT-217). Studio stays at
+`/dashboard`. Each page keeps at most one navigation edge and one controls edge
 (shared left nav / phone tabs, plus the page's task chrome) — see T-45 in
 `docs/tech-decisions.md` and the `responsive-route` skill.
 
