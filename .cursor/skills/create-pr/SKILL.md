@@ -74,7 +74,7 @@ Keep file paths and inline code exactly as written. Do not cut a sentence at a p
 
 ## Auto-merge into dev
 
-Routine PRs into `dev` opt in. They are not hand-merged.
+Routine PRs into `dev` opt in. They are not hand-merged. The `automerge` label wakes `.github/workflows/dev-automerge.yml` via same-repo `pull_request` (GitHub blocks `pull_request_target` on public repos by default).
 
 ```bash
 GH_TOKEN="$GITHUB_MERGE_TOKEN" gh pr edit <n> --add-label automerge
