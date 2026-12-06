@@ -29,12 +29,13 @@ export interface PrintPreset {
   units: PrintPresetUnit;
 }
 
-export type PrintPresetId = '8x10' | '11x14' | '16x20' | '18x24' | 'a4' | 'a3';
+export type PrintPresetId = '8x10' | '11x14' | '12x18' | '16x20' | '18x24' | 'a4' | 'a3';
 
 /** Portrait presets, in the order the roll export UI lists them. */
 export const PRINT_PRESETS: readonly PrintPreset[] = [
   { id: '8x10', label: '8 × 10 in', width: 8, height: 10, units: 'in' },
   { id: '11x14', label: '11 × 14 in', width: 11, height: 14, units: 'in' },
+  { id: '12x18', label: '12 × 18 in', width: 12, height: 18, units: 'in' },
   { id: '16x20', label: '16 × 20 in', width: 16, height: 20, units: 'in' },
   { id: '18x24', label: '18 × 24 in', width: 18, height: 24, units: 'in' },
   { id: 'a4', label: 'A4 · 210 × 297 mm', width: 210, height: 297, units: 'mm' },

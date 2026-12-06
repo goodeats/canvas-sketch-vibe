@@ -194,8 +194,9 @@ describe('triangle MCP server over stdio', () => {
     const links = rolled.content.filter((block) => block.type === 'resource_link') as Content[];
     const pngLink = links.find((block) => block.mimeType === 'image/png');
     const svgLink = links.find((block) => block.mimeType === 'image/svg+xml');
-    expect(pngLink?.uri).toBe(`${LOCAL_PUBLIC_BASE_URL}/api/rolls/${roll?.rollId}.png`);
-    expect(svgLink?.uri).toBe(`${LOCAL_PUBLIC_BASE_URL}/api/rolls/${roll?.rollId}.svg`);
+    expect(pngLink?.uri).toBe(`${LOCAL_PUBLIC_BASE_URL}/api/rolls/${roll?.rollId}.png?download=1`);
+    expect(svgLink?.uri).toBe(`${LOCAL_PUBLIC_BASE_URL}/api/rolls/${roll?.rollId}.svg?download=1`);
+    expect(pngLink?.name).toMatch(/^traingles-/);
 
     const listed = await client.listResources();
     expect(listed.resources.map((resource) => resource.uri)).toEqual(
