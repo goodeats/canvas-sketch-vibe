@@ -73,10 +73,13 @@ export interface StoredRecipeOption {
 
 /**
  * Raw print-export query values from `/api/rolls/:id.png` / `.svg`. `size` is a
- * print preset id; `dpi`, `bleed`, and `crop` are validated by the print module.
+ * print preset id or custom `WxH` value; `units`, `orientation`, `dpi`, `bleed`,
+ * and `crop` are validated by the print module.
  */
 export interface PrintExportQuery {
   size: string | null;
+  units?: string | null;
+  orientation?: string | null;
   dpi: string | null;
   bleed: string | null;
   crop: string | null;

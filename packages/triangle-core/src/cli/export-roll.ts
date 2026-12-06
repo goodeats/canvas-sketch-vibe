@@ -29,10 +29,19 @@ export function registerExportRollCommand(program: Command, db: GetStore): void 
     )
     .option('--plot', 'write a plotter SVG (outlines grouped by ink colour) instead of the PNG')
     .option(
-      '-s, --size <preset>',
-      `print size preset (${PRINT_PRESET_IDS.join(', ')}); PNG in real pixels plus a real-unit SVG`
+      '-s, --size <size>',
+      `print size preset (${PRINT_PRESET_IDS.join(', ')}) or custom WxH such as 8.5x11 or 210x297mm; PNG in real pixels plus a real-unit SVG`
     )
-    .option('--preset <preset>', 'alias for --size')
+    .option('--preset <size>', 'alias for --size')
+    .addOption(
+      new Option('--units <units>', 'units for a custom --size that does not name one').choices(['in', 'mm'])
+    )
+    .addOption(
+      new Option('--orientation <orientation>', 'swap the trim to landscape or keep portrait').choices([
+        'portrait',
+        'landscape'
+      ])
+    )
     .option('--dpi <dpi>', 'print pixels per inch (default 300; requires --size)', positiveInt)
     .option('--bleed', 'extend the background 0.125 in past trim (requires --size)')
     .option('--crop-marks', 'draw crop marks outside trim (requires --size)')
@@ -50,6 +59,8 @@ export function registerExportRollCommand(program: Command, db: GetStore): void 
           plot?: boolean;
           size?: string;
           preset?: string;
+          units?: 'in' | 'mm';
+          orientation?: 'portrait' | 'landscape';
           dpi?: number;
           bleed?: boolean;
           cropMarks?: boolean;
@@ -66,8 +77,15 @@ export function registerExportRollCommand(program: Command, db: GetStore): void 
         if (sizeId && options.width !== undefined) {
           throw new Error('--size and --width are mutually exclusive; pass one of them.');
         }
-        if (!sizeId && (options.dpi !== undefined || options.bleed || options.cropMarks)) {
-          throw new Error('--dpi, --bleed, and --crop-marks require --size.');
+        if (
+          !sizeId &&
+          (options.dpi !== undefined ||
+            options.bleed ||
+            options.cropMarks ||
+            options.units !== undefined ||
+            options.orientation !== undefined)
+        ) {
+          throw new Error('--dpi, --bleed, --crop-marks, --units, and --orientation require --size.');
         }
 
         const stored = db().getRollPng(rollId);
@@ -96,7 +114,9 @@ export function registerExportRollCommand(program: Command, db: GetStore): void 
           const size = resolvePrintSize(sizeId, {
             dpi: options.dpi ?? 300,
             bleed: options.bleed === true,
-            cropMarks: options.cropMarks === true
+            cropMarks: options.cropMarks === true,
+            units: options.units,
+            orientation: options.orientation
           });
           const { recipe } = db().getRevision(roll.recipe, roll.revision);
           const scene = generatePinned(recipe, roll.seed, roll.engineVersion, {
@@ -104,7 +124,7 @@ export function registerExportRollCommand(program: Command, db: GetStore): void 
             width: size.widthPx,
             recoveryHint: CLI_RERENDER_RECOVERY_HINT
           });
-          const base = `${roll.recipe}-r${roll.revision}-${roll.seed}-${size.preset.id}-${size.dpi}dpi`;
+          const base = `${roll.recipe}-r${roll.revision}-${roll.seed}-${size.id}-${size.dpi}dpi`;
           const pngPath = resolve(outDir, `${base}.png`);
           const svgPath = resolve(outDir, `${base}.svg`);
           if (options.format !== 'svg') {
@@ -120,7 +140,8 @@ export function registerExportRollCommand(program: Command, db: GetStore): void 
             ...(options.format === 'both' ? { svgPath } : {}),
             width: size.widthPx,
             height: size.heightPx,
-            printSize: size.preset.id,
+            printSize: size.id,
+            orientation: size.orientation,
             dpi: size.dpi,
             bleed: size.bleed,
             cropMarks: size.cropMarks,
