@@ -6,6 +6,10 @@ on:
   pull_request:
     types: [opened, reopened, edited, synchronize]
 
+concurrency:
+  group: branch-flow-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions: {}
 
 jobs:

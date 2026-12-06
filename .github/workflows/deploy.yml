@@ -1,6 +1,7 @@
 name: Deploy
 
 # dev -> canvas-sketch-vibe-staging, main -> canvas-sketch-vibe (docs/plans/deployment.md).
+# verify+build is skipped when this tree already has a green CI/Deploy check (PAT-206).
 on:
   push:
     branches: [dev, main]
@@ -12,6 +13,8 @@ concurrency:
 
 permissions:
   contents: read
+  checks: read
+  pull-requests: read
 
 jobs:
   verify:
@@ -34,13 +37,33 @@ jobs:
             && git merge-base --is-ancestor "$head^2" origin/dev; then exit 0; fi
           echo "::error::$head on main is not dev or a merge of dev. Production deploys only from release PRs (dev -> main, merge commit)."
           exit 1
+      - name: Reuse prior verify + build when this tree already passed
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          # Fetch associated PR heads so git can resolve their trees when still reachable.
+          git fetch --no-tags origin '+refs/pull/*/head:refs/remotes/origin/pr/*' 2>/dev/null || true
+          out=$(node scripts/deploy-reuse-verify.mjs)
+          echo "$out"
+          reused=$(printf '%s\n' "$out" | sed -n 's/^reused=//p' | head -n1)
+          reason=$(printf '%s\n' "$out" | sed -n 's/^reason=//p' | head -n1)
+          echo "reused=${reused:-false}" >> "$GITHUB_OUTPUT"
+          echo "::notice::deploy verify reuse: reused=${reused:-false} (${reason:-unknown})"
       - uses: actions/setup-node@v7
+        if: steps.reuse.outputs.reused != 'true'
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
-      - run: npm run verify
-      - run: npm run build
+      - if: steps.reuse.outputs.reused != 'true'
+        run: npm ci
+      - if: steps.reuse.outputs.reused != 'true'
+        run: npm run verify
+      - if: steps.reuse.outputs.reused != 'true'
+        run: npm run build
 
   deploy:
     name: deploy ${{ github.ref_name == 'main' && 'production' || 'staging' }}

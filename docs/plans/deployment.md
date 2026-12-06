@@ -20,14 +20,14 @@ Merges to `dev` deploy **staging**; release PRs `dev` → `main` deploy **produc
 | Data | own volume + own Tigris bucket | own volume + own Tigris bucket |
 
 `.github/workflows/deploy.yml` follows Epic Stack's workflow:
-1. It runs `verify` + `build`.
+1. It runs `verify` + `build`, unless this commit's tree already has a green `verify + build` (same SHA, or a same-tree associated PR head — the usual squash onto `dev`). `scripts/deploy-reuse-verify.mjs` decides; on any doubt it runs verify. Production still always checks that `main` only takes commits from `dev`.
 2. It runs `flyctl deploy --remote-only` to the matching app, using repo secrets `FLY_API_TOKEN` and a PostHog project token (`POSTHOG_API_KEY` or `VITE_PUBLIC_POSTHOG_PROJECT_TOKEN`; host defaults to `https://us.i.posthog.com`). The resolved token/host are Docker `--build-arg`s so Vite can inline them.
 3. Staging then runs `scripts/staging-smoke.sh` against **https://staging.traingles.com** (never `*.fly.dev`) until `/healthz` reports the deployed commit, then checks login (including its Content-Security-Policy header), MCP, Sentry config, the debug probe, the cross-site POST, signed-out redirects, and the public service worker and manifest. Production checks `https://traingles.com/healthz` for the commit. Production serves `/sw.js` with `Cache-Control: no-cache`.
 
 Fly's own health check (`/healthz`) gates the machine swap.
 
 **Free-plan enforcement.** Rulesets and GitHub environments need a paid plan on a private repo (parked, [`../shipping.md`](../shipping.md)), so the deploy workflow is the gate:
-- A red `verify` never reaches staging or production.
+- A red `verify` never reaches staging or production. Skipping verify only happens after a prior green check for the same tree.
 - Production deploys only if the `main` commit is on `dev`, or is a merge commit of `dev`. A squash release, a feature merged straight into `main`, or a direct push fails before deploy.
 
 ## Why Fly (and not Cloudflare, LiteFS, Turso, or Trigger.dev)
