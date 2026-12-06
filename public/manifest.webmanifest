@@ -3,7 +3,7 @@
   "name": "trAIngles",
   "short_name": "trAIngles",
   "description": "Generative triangle rolls.",
-  "start_url": "/rolls",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#fbfaf8",

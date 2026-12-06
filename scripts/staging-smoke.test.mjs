@@ -98,7 +98,7 @@ function healthy(request, response) {
   }
   if (request.method === 'GET' && url.pathname === '/manifest.webmanifest') {
     response.writeHead(200, { 'content-type': 'application/manifest+json' });
-    response.end(JSON.stringify({ name: 'trAIngles', start_url: '/rolls' }));
+    response.end(JSON.stringify({ name: 'trAIngles', start_url: '/' }));
     return;
   }
   response.writeHead(500);
