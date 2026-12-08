@@ -204,7 +204,7 @@ check_pwa() {
       console.error("::error::GET /manifest.webmanifest was not JSON");
       process.exit(1);
     }
-    if (body.name !== "trAIngles" || body.start_url !== "/rolls") {
+    if (body.name !== "trAIngles" || body.start_url !== "/") {
       console.error("::error::GET /manifest.webmanifest name or start_url is wrong");
       process.exit(1);
     }

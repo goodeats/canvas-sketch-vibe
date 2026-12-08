@@ -63,7 +63,8 @@ Skills live in `.cursor/skills/<name>/SKILL.md`. Read the ones that match. Don't
 | Recipe/scene shape, generation randomness, SQLite tables, MCP/CLI contracts | `versioning` + the plan doc |
 | New sketch type (legacy editor) | `add-sketch-type` |
 | New route, page, API endpoint, external service | `add-route-page-api` |
-| New signed-in page, phone layout, panels, or PWA chrome | `responsive-route` |
+| New signed-in page, phone layout, or panels | `responsive-route` |
+| PWA, Home Screen install, manifest, service worker, Apple icon | `pwa` |
 | Image upload, assets, pixel sampling | `image-upload` |
 | Porting controls from the original project | `port-pppaaattt-design-controls` |
 | Opening a PR / after merge / releasing to `main` | `create-pr` / `post-merge-cleanup` + `docs/shipping.md` |

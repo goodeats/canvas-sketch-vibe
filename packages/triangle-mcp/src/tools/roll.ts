@@ -2,12 +2,14 @@ import {
   assertReleasedEngine,
   ENGINE_VERSION,
   generate,
-  generatePinned,
   MCP_RERENDER_RECOVERY_HINT,
   newSeed,
+  PRINT_DPI_MAX,
+  PRINT_DPI_MIN,
+  PRINT_PRESET_IDS,
   renderSvg
 } from '@canvas-sketch-vibe/triangle-core';
-import { renderPng } from '@canvas-sketch-vibe/triangle-core/png';
+import { exportRoll, renderPng } from '@canvas-sketch-vibe/triangle-core/png';
 import type { ResourceLink } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import {
@@ -103,8 +105,14 @@ export const registerRoll: RegisterTools = (server, ctx) => {
       for (let index = 0; index < args.count; index += 1) {
         const seed = args.seed ?? newSeed();
         const scene = generate(recipe, seed, engineVersion);
-        const svg = renderSvg(scene);
-        const png = renderPng(svg, { width: args.width });
+        const preview = exportRoll({
+          scene,
+          canvasWidth: recipe.canvas.width,
+          canvasHeight: recipe.canvas.height,
+          width: args.width,
+          format: 'png'
+        })[0]!;
+        const png = preview.data as Buffer;
         images.push(image(png));
         const savedRoll = stored
           ? db().addRoll({
@@ -112,7 +120,15 @@ export const registerRoll: RegisterTools = (server, ctx) => {
               seed,
               engineVersion: scene.engineVersion,
               itemCount: scene.items.length,
-              png: args.width === recipe.canvas.width ? png : renderPng(svg),
+              png:
+                args.width === recipe.canvas.width
+                  ? png
+                  : (exportRoll({
+                      scene,
+                      canvasWidth: recipe.canvas.width,
+                      canvasHeight: recipe.canvas.height,
+                      format: 'png'
+                    })[0]!.data as Buffer),
               pngWidth: recipe.canvas.width,
               scene,
               parentRollId: args.parentRollId
@@ -183,23 +199,70 @@ export const registerGetRollImage: RegisterTools = (server, ctx) => {
     'get_roll_image',
     {
       title: 'Show a stored roll',
-      description:
-        'Return the PNG stored with a roll plus resource_link blocks for its HTTPS PNG and SVG at /api/rolls/:id.png and .svg (read either with resources/read). Pass "width" to re-render at another size from its recipe revision and seed using the roll\'s exact pinned engine. A missing engine fails with isError (omit width to retrieve stored PNG). This does not upgrade or rewrite the stored roll.',
-      inputSchema: z.object({ rollId: z.string().min(1), width: previewWidth.optional() }),
+      description: [
+        'Return the PNG stored with a roll plus resource_link blocks for its HTTPS PNG and SVG at /api/rolls/:id.png and .svg (read either with resources/read).',
+        'Pass "width" to re-render at another pixel size from its recipe revision and seed using the roll\'s exact pinned engine.',
+        `Pass "size" for an export-only physical print: a preset (${PRINT_PRESET_IDS.join(', ')}) or custom WxH such as 8.5x11 or 210x297mm, with optional units, orientation, dpi (default 300), bleed, and cropMarks. It fits the same frozen composition onto the trim; the stored recipe, scene, and PNG are unchanged. "size" and "width" are mutually exclusive.`,
+        'A missing engine fails with isError (omit width and size to retrieve stored PNG). This does not upgrade or rewrite the stored roll.'
+      ].join(' '),
+      inputSchema: z.object({
+        rollId: z.string().min(1),
+        width: previewWidth.optional(),
+        size: z
+          .string()
+          .min(1)
+          .optional()
+          .describe(`Print preset (${PRINT_PRESET_IDS.join(', ')}) or custom WxH, e.g. 8.5x11 or 210x297mm`),
+        units: z
+          .enum(['in', 'mm'])
+          .optional()
+          .describe('Units for a custom size that does not name one; defaults to in'),
+        orientation: z
+          .enum(['portrait', 'landscape'])
+          .optional()
+          .describe('Landscape swaps the trim width and height; defaults to portrait'),
+        dpi: z
+          .number()
+          .int()
+          .min(PRINT_DPI_MIN)
+          .max(PRINT_DPI_MAX)
+          .optional()
+          .describe('Print pixels per inch; defaults to 300'),
+        bleed: z.boolean().optional().describe('Extend the background 0.125 in past trim'),
+        cropMarks: z.boolean().optional().describe('Draw crop marks outside trim')
+      }),
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
       outputSchema: rollRow
     },
-    withRecipeErrors(({ rollId, width }) => {
+    withRecipeErrors(({ rollId, width, size, units, orientation, dpi, bleed, cropMarks }) => {
+      if (size === undefined && width !== undefined && (dpi !== undefined || bleed || cropMarks)) {
+        throw new Error('"dpi", "bleed", and "cropMarks" require "size".');
+      }
+      if (size === undefined && (units !== undefined || orientation !== undefined)) {
+        throw new Error('"units" and "orientation" require "size".');
+      }
+      if (size !== undefined && width !== undefined) {
+        throw new Error('"width" and "size" are mutually exclusive; pass one of them.');
+      }
       const { roll, png } = db().getRollPng(rollId);
-      const links = [rollLink(rollId, 'png'), rollLink(rollId, 'svg')];
-      if (width === undefined || width === roll.pngWidth) return result(roll, [image(png)], links);
       const { recipe } = db().getRevision(roll.recipe, roll.revision);
-      const scene = generatePinned(recipe, roll.seed, roll.engineVersion, {
+      const links = [rollLink(rollId, 'png'), rollLink(rollId, 'svg')];
+      const artifact = exportRoll({
+        canvasWidth: recipe.canvas.width,
+        canvasHeight: recipe.canvas.height,
+        recipe,
+        seed: roll.seed,
+        engineVersion: roll.engineVersion,
         rollId,
+        recoveryHint: MCP_RERENDER_RECOVERY_HINT,
+        storedPng: png,
+        storedPngWidth: roll.pngWidth,
         width,
-        recoveryHint: MCP_RERENDER_RECOVERY_HINT
-      });
-      return result(roll, [image(renderPng(renderSvg(scene), { width }))], links);
+        print: size !== undefined ? { preset: size, units, orientation } : undefined,
+        printOptions: size !== undefined ? { dpi, bleed, cropMarks } : undefined,
+        format: 'png'
+      })[0]!;
+      return result(roll, [image(artifact.data as Buffer)], links);
     })
   );
 };

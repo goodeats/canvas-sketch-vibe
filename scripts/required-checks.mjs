@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 
 // Decide whether the four merge gates passed. The automerge job is not one of them.
 // Skipped and neutral count as not passed for these four only. Other checks are ignored.
+// Duplicate check runs (cancel-in-progress) keep the most recent non-cancelled twin.
 //
 //   node scripts/required-checks.mjs < checks.json
 //   node scripts/required-checks.mjs --check-runs runs.json --status status.json
@@ -61,11 +62,57 @@ export function classifyRequiredChecks(checks) {
 }
 
 /**
+ * Recency key for a check run. Higher is newer. Prefer completed_at, then
+ * started_at, then numeric id (GitHub check-run ids increase over time).
+ *
+ * @param {{ id?: number, completed_at?: string | null, started_at?: string | null }} run
+ * @returns {number}
+ */
+function runRecency(run) {
+  const completed = run.completed_at ? Date.parse(run.completed_at) : Number.NaN;
+  if (Number.isFinite(completed)) return completed;
+  const started = run.started_at ? Date.parse(run.started_at) : Number.NaN;
+  if (Number.isFinite(started)) return started;
+  return typeof run.id === 'number' ? run.id : 0;
+}
+
+/**
+ * When several check runs share a name (cancel-in-progress leaves a cancelled
+ * twin), keep the most recent non-cancelled run. Only report cancelled when no
+ * other run with that name exists.
+ *
+ * @param {{ name?: string, status?: string, conclusion?: string | null, id?: number, completed_at?: string | null, started_at?: string | null }[]} runs
+ * @returns {{ name?: string, status?: string, conclusion?: string | null, id?: number, completed_at?: string | null, started_at?: string | null }[]}
+ */
+export function preferNonCancelledRuns(runs) {
+  /** @type {Map<string, typeof runs[number]>} */
+  const byName = new Map();
+  for (const run of runs) {
+    if (!run || typeof run.name !== 'string' || run.name.length === 0) continue;
+    const existing = byName.get(run.name);
+    if (!existing) {
+      byName.set(run.name, run);
+      continue;
+    }
+    const runCancelled = String(run.conclusion ?? '').toUpperCase() === 'CANCELLED';
+    const existingCancelled = String(existing.conclusion ?? '').toUpperCase() === 'CANCELLED';
+    if (existingCancelled && !runCancelled) {
+      byName.set(run.name, run);
+      continue;
+    }
+    if (!existingCancelled && runCancelled) continue;
+    if (runRecency(run) >= runRecency(existing)) byName.set(run.name, run);
+  }
+  return [...byName.values()];
+}
+
+/**
  * Map REST check runs and commit statuses into the `{name, state, bucket}` shape
  * `classifyRequiredChecks` already understands. A check run wins when a status
  * shares its name. A finished `stale` conclusion is not the pending `STALE` state.
+ * Duplicate names prefer the most recent non-cancelled run (cancel-in-progress).
  *
- * @param {{ check_runs?: { name?: string, status?: string, conclusion?: string | null }[] }} checkRunsPayload
+ * @param {{ check_runs?: { name?: string, status?: string, conclusion?: string | null, id?: number, completed_at?: string | null, started_at?: string | null }[] }} checkRunsPayload
  * @param {{ statuses?: { context?: string, state?: string }[] }} statusPayload
  * @returns {{ name: string, state: string, bucket: string }[]}
  */
@@ -78,7 +125,7 @@ export function checksFromRest(checkRunsPayload, statusPayload) {
   /** @type {{ name: string, state: string, bucket: string }[]} */
   const checks = [];
   const names = new Set();
-  for (const run of runs) {
+  for (const run of preferNonCancelledRuns(runs)) {
     if (!run || typeof run.name !== 'string' || run.name.length === 0) continue;
     const conclusion = typeof run.conclusion === 'string' ? run.conclusion.toUpperCase() : '';
     const status = typeof run.status === 'string' ? run.status.toUpperCase() : '';

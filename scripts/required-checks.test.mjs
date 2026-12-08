@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { checksFromRest, classifyRequiredChecks } from './required-checks.mjs';
+import { checksFromRest, classifyRequiredChecks, preferNonCancelledRuns } from './required-checks.mjs';
 
 const gates = ['verify + build', 'branch flow', 'pr-guard', 'GitGuardian Security Checks'];
 
@@ -79,6 +79,103 @@ function restRuns(overrides = {}) {
     }))
   };
 }
+
+describe('prefer non-cancelled duplicate check runs', () => {
+  const t0 = '2026-12-06T16:20:00Z';
+  const t1 = '2026-12-06T16:20:10Z';
+  const t2 = '2026-12-06T16:20:20Z';
+
+  it('uses a later success when an earlier cancelled twin exists', () => {
+    const picked = preferNonCancelledRuns([
+      { name: 'pr-guard', conclusion: 'cancelled', id: 1, completed_at: t0 },
+      { name: 'pr-guard', conclusion: 'success', id: 2, completed_at: t1 }
+    ]);
+    expect(picked).toHaveLength(1);
+    expect(picked[0].conclusion).toBe('success');
+    const result = classifyRequiredChecks(
+      checksFromRest(
+        {
+          check_runs: [
+            ...restRuns().check_runs.filter((run) => run.name !== 'pr-guard'),
+            { name: 'pr-guard', status: 'completed', conclusion: 'cancelled', id: 1, completed_at: t0 },
+            { name: 'pr-guard', status: 'completed', conclusion: 'success', id: 2, completed_at: t1 }
+          ]
+        },
+        { statuses: [] }
+      )
+    );
+    expect(result.status).toBe('pass');
+  });
+
+  it('keeps an earlier success when a later cancelled twin appears (API newest-first)', () => {
+    // GitHub lists check runs newest-first. Last-wins used to keep the cancelled twin.
+    const picked = preferNonCancelledRuns([
+      { name: 'pr-guard', conclusion: 'success', id: 2, completed_at: t2 },
+      { name: 'pr-guard', conclusion: 'cancelled', id: 1, completed_at: t1 }
+    ]);
+    expect(picked).toHaveLength(1);
+    expect(picked[0].conclusion).toBe('success');
+    const result = classifyRequiredChecks(
+      checksFromRest(
+        {
+          check_runs: [
+            { name: 'pr-guard', status: 'completed', conclusion: 'success', id: 2, completed_at: t2 },
+            { name: 'pr-guard', status: 'completed', conclusion: 'cancelled', id: 1, completed_at: t1 },
+            ...restRuns().check_runs.filter((run) => run.name !== 'pr-guard')
+          ]
+        },
+        { statuses: [] }
+      )
+    );
+    expect(result.status).toBe('pass');
+  });
+
+  it('reports cancelled only when every run with that name was cancelled', () => {
+    const picked = preferNonCancelledRuns([
+      { name: 'pr-guard', conclusion: 'cancelled', id: 2, completed_at: t2 },
+      { name: 'pr-guard', conclusion: 'cancelled', id: 1, completed_at: t1 }
+    ]);
+    expect(picked).toHaveLength(1);
+    expect(picked[0].id).toBe(2);
+    const result = classifyRequiredChecks(
+      checksFromRest(
+        {
+          check_runs: [
+            ...restRuns().check_runs.filter((run) => run.name !== 'pr-guard'),
+            { name: 'pr-guard', status: 'completed', conclusion: 'cancelled', id: 2, completed_at: t2 },
+            { name: 'pr-guard', status: 'completed', conclusion: 'cancelled', id: 1, completed_at: t1 }
+          ]
+        },
+        { statuses: [] }
+      )
+    );
+    expect(result.status).toBe('blocked');
+    expect(result.detail).toContain('pr-guard is CANCELLED');
+  });
+
+  it('still blocks when the preferred run failed', () => {
+    const picked = preferNonCancelledRuns([
+      { name: 'pr-guard', conclusion: 'failure', id: 2, completed_at: t2 },
+      { name: 'pr-guard', conclusion: 'cancelled', id: 1, completed_at: t1 }
+    ]);
+    expect(picked).toHaveLength(1);
+    expect(picked[0].conclusion).toBe('failure');
+    const result = classifyRequiredChecks(
+      checksFromRest(
+        {
+          check_runs: [
+            ...restRuns().check_runs.filter((run) => run.name !== 'pr-guard'),
+            { name: 'pr-guard', status: 'completed', conclusion: 'failure', id: 2, completed_at: t2 },
+            { name: 'pr-guard', status: 'completed', conclusion: 'cancelled', id: 1, completed_at: t1 }
+          ]
+        },
+        { statuses: [] }
+      )
+    );
+    expect(result.status).toBe('blocked');
+    expect(result.detail).toContain('pr-guard is FAILURE');
+  });
+});
 
 describe('checks from REST', () => {
   it('passes when the four check runs succeeded and ignores other runs', () => {

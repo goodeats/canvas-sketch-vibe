@@ -1,5 +1,7 @@
 import {
   PRINT_PRESETS,
+  type PrintOrientation,
+  type PrintPresetUnit,
   type PrintSize,
   PrintSizeError,
   resolvePrintSize
@@ -11,7 +13,8 @@ export { PRINT_PRESETS, type PrintSize, resolvePrintSize };
 /**
  * Read the print-export query from a roll PNG/SVG URL. Returns null when no print
  * option is present, so the existing `width` export path stays unchanged.
- * `size` / `preset` / `print` are aliases; `crop` / `cropMarks` / `crop-marks` are too.
+ * `size` / `preset` / `print` / `paper`, `crop` / `cropMarks` / `crop-marks`, and
+ * `units` / `unit` are aliases.
  */
 export function readPrintExportQuery(searchParams: URLSearchParams): PrintExportQuery | null {
   const pick = (...names: string[]): string | null => {
@@ -24,6 +27,8 @@ export function readPrintExportQuery(searchParams: URLSearchParams): PrintExport
 
   const query: PrintExportQuery = {
     size: pick('size', 'preset', 'print', 'paper'),
+    units: pick('units', 'unit'),
+    orientation: pick('orientation', 'orient'),
     dpi: pick('dpi'),
     bleed: pick('bleed'),
     crop: pick('crop', 'crop-marks', 'cropMarks', 'marks')
@@ -49,27 +54,54 @@ function dpiValue(value: string | null): number | undefined {
   return parsed;
 }
 
+function unitsValue(value: string | null | undefined): PrintPresetUnit | undefined {
+  if (value == null) return undefined;
+  const normalized = value.trim().toLowerCase();
+  if (normalized === 'in' || normalized === 'inch' || normalized === 'inches') return 'in';
+  if (normalized === 'mm' || normalized === 'millimetre' || normalized === 'millimeter') return 'mm';
+  throw new RollFeedInputError('units must be in or mm.');
+}
+
+function orientationValue(value: string | null | undefined): PrintOrientation | undefined {
+  if (value == null) return undefined;
+  const normalized = value.trim().toLowerCase();
+  if (normalized === 'portrait' || normalized === 'landscape') return normalized;
+  throw new RollFeedInputError('orientation must be portrait or landscape.');
+}
+
 /** Validate a raw print query into a resolved physical size (or null when absent). */
 export function resolvePrintExport(query: PrintExportQuery | null): PrintSize | null {
   if (!query) return null;
   if (!query.size) {
     throw new RollFeedInputError(
-      `print options need a size (${PRINT_PRESETS.map((preset) => preset.id).join(', ')}).`
+      `print options need a size (${PRINT_PRESETS.map((preset) => preset.id).join(', ')}, or a custom size such as 8.5x11 or 210x297mm).`
     );
   }
   const bleed = booleanFlag(query.bleed, 'bleed');
   const cropMarks = booleanFlag(query.crop, 'crop');
   try {
-    return resolvePrintSize(query.size, { dpi: dpiValue(query.dpi), bleed, cropMarks });
+    return resolvePrintSize(
+      {
+        preset: query.size,
+        units: unitsValue(query.units),
+        orientation: orientationValue(query.orientation)
+      },
+      { dpi: dpiValue(query.dpi), bleed, cropMarks }
+    );
   } catch (error) {
     if (error instanceof PrintSizeError) throw new RollFeedInputError(error.message);
     throw error;
   }
 }
 
-/** File-name suffix for a print export, e.g. `18x24-300dpi-bleed`. */
+/** File-name suffix for a print export, e.g. `18x24-300dpi-bleed` or `custom-8.5x11in-300dpi`. */
 export function printExportSuffix(size: PrintSize): string {
-  return [`${size.preset.id}-${size.dpi}dpi`, size.bleed ? 'bleed' : '', size.cropMarks ? 'marks' : '']
+  return [
+    `${size.id}-${size.dpi}dpi`,
+    size.orientation === 'landscape' ? 'landscape' : '',
+    size.bleed ? 'bleed' : '',
+    size.cropMarks ? 'marks' : ''
+  ]
     .filter(Boolean)
     .join('-');
 }

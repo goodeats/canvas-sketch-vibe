@@ -23,10 +23,14 @@ would silently change the art. Existing pins never move; a new engine is a new
 opt-in choice.
 
 Engine versions follow SemVer, and `schemaVersion` stays 1 when a field is
-added. The current build draws with `2.6.0`, and older pins remain available.
-Engine 2.6.0 adds structured-layout jitter and stable cell indices for `grid`
-and `tessellate`; recipes that do not set `jitter` look exactly as they did on
-2.5.0. The [Glossary](/docs/glossary) lists what each engine version added.
+added. The current build draws with `2.8.0`, and older pins remain available.
+Engine 2.8.0 clips framed tessellate layers to their layer frame; unframed
+tessellate and other layouts match 2.7.0. Engine 2.7.0 covers anti-aliased
+seams on stroke-less tessellate tiles with a same-colour hairline; user strokes
+and other layouts match 2.6.0. Engine 2.6.0 adds structured-layout jitter and
+stable cell indices for `grid` and `tessellate`; recipes that do not set
+`jitter` look exactly as they did on 2.5.0. The [Glossary](/docs/glossary) lists
+what each engine version added.
 
 ## When to upgrade
 

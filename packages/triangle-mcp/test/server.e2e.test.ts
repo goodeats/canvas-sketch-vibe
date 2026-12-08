@@ -348,6 +348,61 @@ describe('triangle MCP server over stdio', () => {
     });
   });
 
+  it('prints a stored roll at a custom physical size with the shared normalizer', async () => {
+    const { call } = await connect('modern');
+    const recipe = {
+      schemaVersion: 1,
+      name: 'mcp-print-size',
+      canvas: { width: 64, height: 64, background: '#000000' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'random', count: 1 },
+            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ffffff'],
+            fill: { basis: 'defined', color: '#ffffff' }
+          }
+        }
+      ]
+    };
+    const rolled = await call('roll', { recipe, seed: 'print-size', save: true, width: 64 });
+    expect(rolled.isError).toBeFalsy();
+    const [roll] = structured<{ rolls: Roll[] }>(rolled).rolls;
+    if (!roll?.rollId) throw new Error('roll returned no rollId');
+
+    const printed = await call('get_roll_image', {
+      rollId: roll.rollId,
+      size: '2x3',
+      units: 'in',
+      bleed: false
+    });
+    expect(printed.isError).toBeFalsy();
+    const printPng = printed.content.find((block) => block.type === 'image') as Content;
+    expect(pngWidth(printPng)).toBe(600);
+    expect(pngHeight(printPng)).toBe(900);
+
+    const landscape = await call('get_roll_image', {
+      rollId: roll.rollId,
+      size: '2x3',
+      orientation: 'landscape',
+      dpi: 100
+    });
+    expect(landscape.isError).toBeFalsy();
+    const landscapePng = landscape.content.find((block) => block.type === 'image') as Content;
+    expect(pngWidth(landscapePng)).toBe(300);
+    expect(pngHeight(landscapePng)).toBe(200);
+
+    const stored = await call('get_roll_image', { rollId: roll.rollId });
+    expect(pngWidth(stored.content.find((block) => block.type === 'image') as Content)).toBe(64);
+
+    const rejected = await call('get_roll_image', {
+      rollId: roll.rollId,
+      size: 'poster'
+    });
+    expect(rejected.isError).toBe(true);
+    expect(rejected.content[0]?.text).toContain('unknown print size');
+  });
+
   it('validates, saves, and rolls match-stroke recipes with CLI/MCP same-seed parity', async () => {
     const { call } = await connect('modern');
     const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
@@ -696,7 +751,7 @@ describe('triangle MCP server over stdio', () => {
     const rolled = await call('roll', { recipe, seed: 'golden', width: 200, save: false });
     expect(rolled.isError).toBeFalsy();
     expect(structured<{ rolls: Roll[] }>(rolled).rolls[0]).toMatchObject({
-      engineVersion: '2.6.0',
+      engineVersion: '2.8.0',
       items: 12
     });
 

@@ -38,7 +38,7 @@ export const layoutDesign = z.discriminatedUnion('style', [
       jitter: layoutJitter.optional()
     })
     .describe(
-      'Edge-to-edge tessellation: an edge-sharing mesh of alternating up/down equilateral triangles filling the layer frame (engine 1.5.0+). Side s = 2 × frame width / columns; rows = ceil(frame height / (s·√3/2)); (columns + 1) × rows items, at most 200000. Triangle index N maps to a stable mesh cell across frames and, at jitter 0, across seeds. Fixes side and rotation: size is ignored and rotate must be omitted or {basis:"defined", value:0}. Optional jitter (engine 2.6.0) moves the centre, not the cell index.'
+      'Edge-to-edge tessellation: an edge-sharing mesh of alternating up/down equilateral triangles filling the layer frame (engine 1.5.0+). Side s = 2 × frame width / columns; rows = ceil(frame height / (s·√3/2)); (columns + 1) × rows items, at most 200000. Triangle index N maps to a stable mesh cell across frames and, at jitter 0, across seeds. Fixes side and rotation: size is ignored and rotate must be omitted or {basis:"defined", value:0} (compass "N" is accepted as 0). Optional jitter (engine 2.6.0) moves the centre, not the cell index. Engine 2.8.0 clips framed tessellate layers to the layer frame so overhanging edge tiles do not spill past it; unframed tessellate and other layouts stay unclipped.'
     )
 ]);
 

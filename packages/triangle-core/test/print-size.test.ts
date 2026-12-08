@@ -25,6 +25,11 @@ describe('print sizes', () => {
     assert.equal(eightByTen.heightPx, 3000);
     assert.equal(eightByTen.width, '8in');
     assert.equal(eightByTen.height, '10in');
+    assert.equal(eightByTen.id, '8x10');
+
+    const elevenByFourteen = resolvePrintSize('11x14');
+    assert.equal(elevenByFourteen.widthPx, 3300);
+    assert.equal(elevenByFourteen.heightPx, 4200);
 
     const twelveByEighteen = resolvePrintSize('12x18');
     assert.equal(twelveByEighteen.widthPx, 3600);
@@ -32,11 +37,57 @@ describe('print sizes', () => {
     assert.equal(twelveByEighteen.width, '12in');
     assert.equal(twelveByEighteen.height, '18in');
 
+    const sixteenByTwenty = resolvePrintSize('16x20');
+    assert.equal(sixteenByTwenty.widthPx, 4800);
+    assert.equal(sixteenByTwenty.heightPx, 6000);
+
     const eighteenByTwentyFour = resolvePrintSize('18x24');
     assert.equal(eighteenByTwentyFour.widthPx, 5400);
     assert.equal(eighteenByTwentyFour.heightPx, 7200);
     assert.equal(eighteenByTwentyFour.width, '18in');
     assert.equal(eighteenByTwentyFour.height, '24in');
+    assert.equal(eighteenByTwentyFour.preset?.id, '18x24');
+  });
+
+  it('resolves custom inch and millimetre sizes', () => {
+    const inches = resolvePrintSize([8.5, 11]);
+    assert.equal(inches.widthPx, 2550);
+    assert.equal(inches.heightPx, 3300);
+    assert.equal(inches.width, '8.5in');
+    assert.equal(inches.height, '11in');
+    assert.equal(inches.preset, null);
+    assert.equal(inches.id, 'custom-8.5x11in');
+
+    const fromString = resolvePrintSize('8.5x11');
+    assert.equal(fromString.widthPx, 2550);
+    assert.equal(fromString.heightPx, 3300);
+
+    const millimetres = resolvePrintSize([210, 297], { units: 'mm' });
+    assert.equal(millimetres.widthPx, 2480);
+    assert.equal(millimetres.heightPx, 3508);
+    assert.equal(millimetres.width, '210mm');
+    assert.equal(millimetres.height, '297mm');
+    assert.equal(millimetres.units, 'mm');
+    assert.equal(millimetres.id, 'custom-210x297mm');
+
+    const fromMmString = resolvePrintSize('210x297mm');
+    assert.equal(fromMmString.widthPx, 2480);
+    assert.equal(fromMmString.heightPx, 3508);
+  });
+
+  it('swaps the trim for landscape orientation', () => {
+    const landscapePreset = resolvePrintSize('18x24', { orientation: 'landscape' });
+    assert.equal(landscapePreset.widthPx, 7200);
+    assert.equal(landscapePreset.heightPx, 5400);
+    assert.equal(landscapePreset.width, '24in');
+    assert.equal(landscapePreset.height, '18in');
+    assert.equal(landscapePreset.orientation, 'landscape');
+    assert.equal(landscapePreset.preset?.id, '18x24');
+
+    const landscapeCustom = resolvePrintSize([8, 10], { orientation: 'landscape' });
+    assert.equal(landscapeCustom.widthPx, 3000);
+    assert.equal(landscapeCustom.heightPx, 2400);
+    assert.equal(landscapeCustom.id, 'custom-10x8in');
   });
 
   it('maps A-series millimetres at 300 DPI', () => {
@@ -64,6 +115,12 @@ describe('print sizes', () => {
     const both = resolvePrintSize('18x24', { bleed: true, cropMarks: true });
     assert.equal(both.marginIn, 0.125);
     assert.equal(both.widthPx, 5475);
+
+    const customMm = resolvePrintSize([210, 297], { units: 'mm', bleed: true });
+    assert.equal(customMm.marginIn, 0.125);
+    assert.equal(customMm.trimWidthPx, 2480);
+    assert.equal(customMm.widthPx, 2555);
+    assert.equal(customMm.heightPx, 3583);
   });
 
   it('honours DPI and gives a clear cap error above the canvas maximum', () => {
@@ -74,11 +131,22 @@ describe('print sizes', () => {
       () => resolvePrintSize('18x24', { dpi: 1200 }),
       /needs 21600 × 28800 px.*cap is 20000 px per side/
     );
+    assert.throws(
+      () => resolvePrintSize([100, 100], { units: 'in' }),
+      /needs 30000 × 30000 px.*cap is 20000 px per side/
+    );
   });
 
-  it('rejects an unknown preset and an out-of-range DPI', () => {
+  it('rejects an unknown preset, bad custom dimensions, and an out-of-range DPI', () => {
     assert.throws(() => resolvePrintSize('poster'), /unknown print size "poster"/);
+    assert.throws(() => resolvePrintSize([0, 10]), /width must be a positive number/);
+    assert.throws(() => resolvePrintSize('8x'), /unknown print size "8x"/);
     assert.throws(() => resolvePrintSize('8x10', { dpi: 0 }), /dpi must be an integer/);
+    assert.throws(() => resolvePrintSize('8x10', { units: 'cm' as 'in' }), /units must be "in" or "mm"/);
+    assert.throws(
+      () => resolvePrintSize('8x10', { orientation: 'sideways' as 'portrait' }),
+      /orientation must be "portrait" or "landscape"/
+    );
   });
 });
 

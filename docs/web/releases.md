@@ -27,7 +27,7 @@ sheet.
 ### 2026-11-21 — Release #94 (`67d7f87`)
 
 GitHub login fix for production (same-origin form posts with a null Origin),
-engine **2.1.0** pixel-conditional placement, `triangle sequence` for
+engine **2.8.0** pixel-conditional placement, `triangle sequence` for
 rotoscoping frames, `triangle encode` for GIF/MP4 from those frames, and a
 stricter automerge gate when PR checks cannot be read.
 
@@ -54,9 +54,22 @@ public site.
 
 `triangle-core` versions are independent of app deploys. A roll stores the
 exact engine that made it; older pins stay frozen. Current engine:
-**2.6.0**. See [Engine pins](/docs/lab/engines) for why pins matter.
+**2.8.0**. See [Engine pins](/docs/lab/engines) for why pins matter.
 
 Newest first. Filenames in the repo use kebab SemVer (`v2-6-0.ts`).
+
+### 2.8.0 — Framed tessellate clip
+
+Framed tessellate layers clip to their layer frame via an SVG `clipPath`, so
+the lattice fills the frame without spilling past it. Compass `N` is accepted
+under tessellate as rotation 0. Unframed tessellate and other layouts stay
+byte-identical to 2.7.0, including the seam hairline.
+
+### 2.7.0 — Tessellate seam hairline
+
+Stroke-less tessellate tiles get a same-colour 0.5px hairline stroke (no
+stroke-fit shrink) so neighbouring fills cover the anti-aliased shared edge.
+User strokes and non-tessellate layouts stay byte-identical to 2.6.0.
 
 ### 2.6.0 — Stable layouts with jitter
 

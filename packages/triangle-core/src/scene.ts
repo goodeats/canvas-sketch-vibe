@@ -55,6 +55,12 @@ export interface SceneLayer {
   name?: string;
   opacity: number;
   blend: SceneBlend;
+  /**
+   * Optional canvas-pixel clip rectangle (engine 2.8.0+). Present on framed
+   * tessellate layers so SVG renderers can clip overhanging lattice tiles to
+   * the layer frame. Omitted for every other layout and for unframed tessellate.
+   */
+  clip?: { x: number; y: number; width: number; height: number };
 }
 
 export interface Scene {

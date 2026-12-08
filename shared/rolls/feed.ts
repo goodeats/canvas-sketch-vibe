@@ -1,3 +1,9 @@
+import {
+  EXPORT_WIDTH_MAX as CORE_EXPORT_WIDTH_MAX,
+  EXPORT_WIDTH_MIN as CORE_EXPORT_WIDTH_MIN,
+  ExportWidthError,
+  parseExportPixelWidth
+} from '@canvas-sketch-vibe/triangle-core';
 import type { ExportFileExtension } from './export.js';
 import type { LabOpen } from './lab.js';
 
@@ -30,8 +36,9 @@ export {
 
 export const ROLL_FEED_DEFAULT_LIMIT = 24;
 export const ROLL_FEED_MAX_LIMIT = 60;
-export const EXPORT_WIDTH_MIN = 64;
-export const EXPORT_WIDTH_MAX = 4096;
+/** Shared with CLI and MCP via triangle-core `parseExportPixelWidth`. */
+export const EXPORT_WIDTH_MIN = CORE_EXPORT_WIDTH_MIN;
+export const EXPORT_WIDTH_MAX = CORE_EXPORT_WIDTH_MAX;
 
 export const ROLLS_PATH = '/rolls';
 export const STARRED_ROLLS_PATH = '/rolls/starred';
@@ -73,10 +80,13 @@ export interface StoredRecipeOption {
 
 /**
  * Raw print-export query values from `/api/rolls/:id.png` / `.svg`. `size` is a
- * print preset id; `dpi`, `bleed`, and `crop` are validated by the print module.
+ * print preset id or custom `WxH` value; `units`, `orientation`, `dpi`, `bleed`,
+ * and `crop` are validated by the print module.
  */
 export interface PrintExportQuery {
   size: string | null;
+  units?: string | null;
+  orientation?: string | null;
   dpi: string | null;
   bleed: string | null;
   crop: string | null;
@@ -199,12 +209,12 @@ export function rollsReturnPath(value: string | null): string {
 }
 
 export function parseExportWidth(value: string | null): number | undefined {
-  if (value === null || value.trim() === '') return undefined;
-  const width = Number(value);
-  if (!Number.isInteger(width) || width < EXPORT_WIDTH_MIN || width > EXPORT_WIDTH_MAX) {
-    throw new RollFeedInputError(`width must be an integer from ${EXPORT_WIDTH_MIN} to ${EXPORT_WIDTH_MAX}.`);
+  try {
+    return parseExportPixelWidth(value);
+  } catch (error) {
+    if (error instanceof ExportWidthError) throw new RollFeedInputError(error.message);
+    throw error;
   }
-  return width;
 }
 
 export interface RollFeedApi {
