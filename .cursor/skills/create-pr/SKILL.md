@@ -84,6 +84,8 @@ GH_TOKEN="$GITHUB_MERGE_TOKEN" gh pr merge <n> --auto --squash
 
 Do not opt in when the diff touches a lockfile, `Dockerfile`, `fly.toml`, `.github/workflows/`, or `reference/` unless Pat has already added `infra-reviewed`. Do not add `infra-reviewed` yourself. Never opt in for a PR into `main` (release PRs stay a merge commit, Pat-only). Details: [`docs/shipping.md`](../../../docs/shipping.md).
 
+The labeled `agent-build` loop (OpenCode / DeepSeek) merges latest `origin/dev` into the PR branch **before** it adds `automerge`; a conflict skips the label and comments on the PR instead. Runbook: [`docs/agent-build.md`](../../../docs/agent-build.md).
+
 Tailor test plan to the diff. Drop bullets that do not apply. Add e2e only when the branch touched Playwright specs or fragile UI chrome.
 
 ## Ship
