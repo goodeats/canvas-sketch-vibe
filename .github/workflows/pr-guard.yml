@@ -30,4 +30,5 @@ jobs:
           PR_BASE: ${{ github.base_ref }}
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
-        run: node --import tsx scripts/pr-guard.ts
+        # No npm ci on purpose (cheap gate). Node strip-types runs the .ts script.
+        run: node --experimental-strip-types scripts/pr-guard.ts

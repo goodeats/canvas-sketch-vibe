@@ -42,7 +42,8 @@ trap 'rm -rf "$work"' EXIT
 raw='Accept: application/vnd.github.raw+json'
 gh api -H "$raw" "repos/${GH_REPO}/contents/package-lock.json?ref=$(field .base.sha)" >"$work/base.json"
 gh api -H "$raw" "repos/${GH_REPO}/contents/package-lock.json?ref=${HEAD_SHA}" >"$work/head.json"
-if ! node --import tsx "$here/classify-lockfile-update.ts" "$work/base.json" "$work/head.json" | tee "$work/classify.txt"; then
+# setup-node only (no npm ci); Node strip-types runs the TypeScript classifier.
+if ! node --experimental-strip-types "$here/classify-lockfile-update.ts" "$work/base.json" "$work/head.json" | tee "$work/classify.txt"; then
   skip "breaking version bump, review it and the changelog"
 fi
 

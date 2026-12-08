@@ -37,7 +37,8 @@ jobs:
             exit 0
           fi
           git fetch --no-tags origin "${{ github.base_ref }}"
-          out=$(node --import tsx scripts/ci-docs-only.ts)
+          # Before npm ci: use Node's strip-types (tsx is not installed yet).
+          out=$(node --experimental-strip-types scripts/ci-docs-only.ts)
           echo "$out"
           docs_only=$(printf '%s\n' "$out" | sed -n 's/^docs_only=//p' | head -n1)
           echo "docs_only=${docs_only:-false}" >> "$GITHUB_OUTPUT"

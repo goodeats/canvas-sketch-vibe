@@ -430,11 +430,11 @@ One cap sits outside the tool, at the hosted transport (PAT-156, PAT-151). [`pac
 
 ### T-51 Languages and file types (92%) (PAT-250)
 
-- **Decision:** Hand-written code is TypeScript only (`.ts` / `.tsx`), run with the repo's existing `tsx` / `node --import tsx`. Repo scripts under `scripts/` were converted from `.mjs`. `npm run check:structure` fails on new `.js`/`.mjs`/`.cjs`, new shell, or any extension outside `ALLOWED_EXTENSIONS`, unless the path is on `PATH_ALLOWLIST` / `EXTENSIONLESS_ALLOWLIST` with a reason. Doc: [`languages-and-file-types.md`](languages-and-file-types.md); Cursor rule: `.cursor/rules/languages-and-file-types.mdc`.
-- **Why:** Agents kept adding vanilla JS scripts next to a TypeScript codebase; one allowlist + CI check encodes the rule.
+- **Decision:** Hand-written code is TypeScript only (`.ts` / `.tsx`), run with the repo's existing `tsx` / `node --import tsx` after install. Cheap CI gates that must run *before* `npm ci` (`pr-guard`, docs-only detect, deploy reuse, automerge shell helpers) use `node --experimental-strip-types` so they need no `node_modules`. Repo scripts under `scripts/` were converted from `.mjs`. `npm run check:structure` fails on new `.js`/`.mjs`/`.cjs`, new shell, or any extension outside `ALLOWED_EXTENSIONS`, unless the path is on `PATH_ALLOWLIST` / `EXTENSIONLESS_ALLOWLIST` with a reason. Doc: [`languages-and-file-types.md`](languages-and-file-types.md); Cursor rule: `.cursor/rules/languages-and-file-types.mdc`.
+- **Why:** Agents kept adding vanilla JS scripts next to a TypeScript codebase; one allowlist + CI check encodes the rule. Pre-install gates cannot `node --import tsx` (PAT-250 CI red on #255).
 - **Exceptions:** `public/sw.js` (browser service worker, no TS build for `public/`); five `scripts/*.sh` Actions/Fly wrappers; `Dockerfile` / `LICENSE` (extensionless).
 - **Scripts typecheck:** `tsconfig.scripts.json` (progressive typing: `strict: false` for the migrated scripts; tighten as they are edited). Wired into `npm run typecheck`.
-- **Revisit when:** a tool truly requires committed JS beyond `public/sw.js`, or scripts typing is tightened to `strict: true`.
+- **Revisit when:** a tool truly requires committed JS beyond `public/sw.js`, scripts typing is tightened to `strict: true`, or Node makes strip-types stable / drops the flag.
 
 
 ## Watchlist

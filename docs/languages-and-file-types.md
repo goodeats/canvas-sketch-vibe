@@ -13,7 +13,7 @@ canonical lists live in that file (`ALLOWED_EXTENSIONS`, `PATH_ALLOWLIST`,
 | Area | Extensions | Notes |
 | ---- | ---------- | ----- |
 | App / shared / server / packages source | `.ts`, `.tsx` | NodeNext ESM; import siblings with a `.js` suffix |
-| Repo scripts and their unit tests | `.ts` | Run with `tsx` or `node --import tsx` |
+| Repo scripts and their unit tests | `.ts` | After `npm ci`: `tsx` / `node --import tsx`. Cheap CI gates that run *before* install use `node --experimental-strip-types` (no `tsx` yet) |
 | Styles | `.css` | Tailwind / app styles |
 | Docs, skills, guides | `.md` | Operator docs under `docs/`; in-app docs under `docs/web/` |
 | Cursor rules | `.mdc` | `.cursor/rules/` |
