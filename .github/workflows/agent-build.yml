@@ -116,8 +116,8 @@ jobs:
             COMMENT_TARGET="$NUMBER"
           fi
           TICKET="$(
-            TITLE="$TITLE" NUMBER="$NUMBER" node --input-type=module -e '
-              import { ticketSlugFrom } from "./scripts/agent-loop.mjs";
+            TITLE="$TITLE" NUMBER="$NUMBER" node --import tsx --input-type=module -e '
+              import { ticketSlugFrom } from "./scripts/agent-loop.ts";
               process.stdout.write(ticketSlugFrom(process.env.TITLE, process.env.NUMBER));
             '
           )"

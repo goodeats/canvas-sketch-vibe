@@ -123,7 +123,7 @@ flowchart TD
 - [ ] **Ship one pretzel entry:** `pretzel-triangle` only in the product sidebar.
 - [ ] **Move WIP stages** (`pretz`, `pretzel-stage-0`, `pretzel-stage-1`) to:
   - `template-inspector.stories.tsx` and/or
-  - `scripts/screenshot-pretzel-attempts.mjs` (already exists)
+  - `scripts/screenshot-pretzel-attempts.ts` (already exists)
 - [ ] Update `TemplateExamplesSidebar` to render grouped sections with headings.
 - [ ] Update `TemplateWorkspacePage` header subtitle if categories change.
 

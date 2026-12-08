@@ -17,7 +17,7 @@ description: >-
 npm run verify   # check:structure → lint → typecheck → test:unit → test:core
 ```
 
-`check:structure` (`scripts/check-structure.mjs`) enforces kebab-case filenames and the headless boundary: `shared/`, `server/`, and `packages/` must not import `three`, React, or client aliases. Each failure prints a `fix:` line. Follow it.
+`check:structure` (`scripts/check-structure.ts`) enforces kebab-case filenames, the headless boundary (`shared/`, `server/`, and `packages/` must not import `three`, React, or client aliases), and the languages/file-types allowlist (TypeScript-only sources; see `docs/languages-and-file-types.md`). Each failure prints a `fix:` line. Follow it.
 
 `lint` is Biome (`biome ci .`). Formatting failures: run `npm run lint:fix`. Lint errors: fix the code; don't add `biome-ignore` or relax `biome.json` to get green. Don't add new warnings either (legacy `src/` warnings are tolerated, not a pattern to copy). `typecheck` runs TypeScript 7's `tsc`; `tsc6` exists only to compare when TS 7 behaves unexpectedly.
 
@@ -55,7 +55,7 @@ For art output, "looks right" is a real check. Render the image and open it. Com
 When the same mistake shows up twice (in your own run or in the logs of earlier agents), fix it at the highest level that works, in this order:
 
 1. **Architecture or types**: make the bad state unrepresentable (Zod schema, discriminated union).
-2. **Lint or script**: add a check to `scripts/check-structure.mjs` with a clear `fix:` line.
+2. **Lint or script**: add a check to `scripts/check-structure.ts` with a clear `fix:` line.
 3. **Test**: a fixture or golden that fails on the mistake.
 4. **Docs/skill text**: last resort. Keep it short and put it in the narrowest skill.
 
@@ -63,16 +63,17 @@ Record new checks in the table below.
 
 | Rule | Enforced by |
 | ---- | ----------- |
-| `verify` + `build` pass before merge | CI (`.github/workflows/ci.yml`) shows red; the owner merges only green PRs. Operator-docs-only PRs still report the check green via a lightweight pass-through (not workflow `paths-ignore`, so automerge/rulesets keep a real success). Deploy reuses a prior green check for the same tree when safe (`scripts/deploy-reuse-verify.mjs`). `.github/rulesets/` would block merges but is parked on GitHub Free (`docs/shipping.md`) |
-| Frozen engines other than `ENGINE_VERSION`, and existing goldens/fixtures, stay put on PRs into `dev` | `pr-guard` (`.github/workflows/pr-guard.yml`, `scripts/pr-guard.mjs`). Additive `does not support` throws and the one-way PAT-118 PNG import retarget (live `../image/png-data-uri.js` → `./png-v1-4-0.js`) are the only edits allowed on an older engine file; the reverse retarget fails. Infra paths warn and block auto-merge until the `infra-reviewed` label |
-| Dependabot PRs merge only when green, non-breaking, root-lockfile-only | `scripts/dependabot-automerge.sh` + `scripts/classify-lockfile-update.mjs` (unit-tested), run by `.github/workflows/dependabot-automerge.yml`. `pr-guard` does not treat that lockfile-only diff as infra |
-| Opted-in dev PRs squash-merge themselves when the four gates succeeded | `.github/workflows/dev-automerge.yml` + `scripts/dev-automerge.sh` (label `automerge`). Label trigger is same-repo `pull_request` (not `pull_request_target`; GitHub blocks that on public repos by default). Gates: `verify + build`, `branch flow`, `pr-guard`, `GitGuardian Security Checks`, read from the REST check-runs and status APIs (`scripts/required-checks.mjs` ignores a cancelled duplicate when a later non-cancelled run exists). Unreadable checks fail the job. It runs again when one of those workflows, a non-Actions check suite, or a commit status completes. Skipped or neutral on those four does not count. The automerge job is not a gate. `main` is never auto-merged |
+| `verify` + `build` pass before merge | CI (`.github/workflows/ci.yml`) shows red; the owner merges only green PRs. Operator-docs-only PRs still report the check green via a lightweight pass-through (not workflow `paths-ignore`, so automerge/rulesets keep a real success). Deploy reuses a prior green check for the same tree when safe (`scripts/deploy-reuse-verify.ts`). `.github/rulesets/` would block merges but is parked on GitHub Free (`docs/shipping.md`) |
+| Frozen engines other than `ENGINE_VERSION`, and existing goldens/fixtures, stay put on PRs into `dev` | `pr-guard` (`.github/workflows/pr-guard.yml`, `scripts/pr-guard.ts`). Additive `does not support` throws and the one-way PAT-118 PNG import retarget (live `../image/png-data-uri.js` → `./png-v1-4-0.js`) are the only edits allowed on an older engine file; the reverse retarget fails. Infra paths warn and block auto-merge until the `infra-reviewed` label |
+| Dependabot PRs merge only when green, non-breaking, root-lockfile-only | `scripts/dependabot-automerge.sh` + `scripts/classify-lockfile-update.ts` (unit-tested), run by `.github/workflows/dependabot-automerge.yml`. `pr-guard` does not treat that lockfile-only diff as infra |
+| Opted-in dev PRs squash-merge themselves when the four gates succeeded | `.github/workflows/dev-automerge.yml` + `scripts/dev-automerge.sh` (label `automerge`). Label trigger is same-repo `pull_request` (not `pull_request_target`; GitHub blocks that on public repos by default). Gates: `verify + build`, `branch flow`, `pr-guard`, `GitGuardian Security Checks`, read from the REST check-runs and status APIs (`scripts/required-checks.ts` ignores a cancelled duplicate when a later non-cancelled run exists). Unreadable checks fail the job. It runs again when one of those workflows, a non-Actions check suite, or a commit status completes. Skipped or neutral on those four does not count. The automerge job is not a gate. `main` is never auto-merged |
 | Staging deploy serves this commit and the public contracts | `scripts/staging-smoke.sh` after the staging deploy in `.github/workflows/deploy.yml`, against `https://staging.traingles.com` only (about 3 minutes / 180s) |
 | Production deploy serves this commit | Inline prod smoke in `.github/workflows/deploy.yml` polls `https://traingles.com/healthz` for about 3 minutes (18 × 10s; PAT-207) |
 | PRs target `dev`; `main` only from `dev` | `branch flow` check (`.github/workflows/branch-flow.yml`) |
 | Kebab-case filenames in `src/`, `shared/`, `server/`, `packages/`, `app/` | `check:structure` |
 | `shared/`, `server/`, `packages/` stay headless (no `three`/React/client aliases) | `check:structure` |
 | Tests use Vitest, never `node:test` (one runner repo-wide) | `check:structure` |
+| TypeScript-only hand-written sources; allowed extensions / path allowlist (`docs/languages-and-file-types.md`) | `check:structure` |
 | Hosted public host is `traingles.com` (intentional spelling; never the `triangles`+`.com` misspelling) | `check:structure` |
 | Formatting and lint rules (Biome, `biome.json`) | `lint` |
 | Guide images match the engine version; recipes parse; article shows every image | `packages/triangle-core/test/guides.test.ts` |

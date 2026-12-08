@@ -5,8 +5,8 @@ import { pathToFileURL } from 'node:url';
 // Skipped and neutral count as not passed for these four only. Other checks are ignored.
 // Duplicate check runs (cancel-in-progress) keep the most recent non-cancelled twin.
 //
-//   node scripts/required-checks.mjs < checks.json
-//   node scripts/required-checks.mjs --check-runs runs.json --status status.json
+//   tsx scripts/required-checks.ts < checks.json
+//   tsx scripts/required-checks.ts --check-runs runs.json --status status.json
 // Prints `pass`, `wait\t<names>`, or `blocked\t<reasons>` on stdout.
 //
 // `--check-runs` is the REST list-check-runs payload and `--status` is the REST
@@ -151,10 +151,10 @@ export function checksFromRest(checkRunsPayload, statusPayload) {
   return checks;
 }
 
-function readStdin() {
+function readStdin(): Promise<string> {
   return new Promise((resolve, reject) => {
-    const chunks = [];
-    process.stdin.on('data', (chunk) => chunks.push(chunk));
+    const chunks: Buffer[] = [];
+    process.stdin.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
     process.stdin.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
     process.stdin.on('error', reject);
   });

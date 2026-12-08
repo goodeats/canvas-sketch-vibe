@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decideReuse, findSuccessfulVerify, VERIFY_CHECK_NAME } from './deploy-reuse-verify.mjs';
+import { decideReuse, findSuccessfulVerify, VERIFY_CHECK_NAME } from './deploy-reuse-verify.js';
 
 function successRun(extra = {}) {
   return {

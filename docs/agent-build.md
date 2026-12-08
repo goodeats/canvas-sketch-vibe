@@ -20,7 +20,7 @@ No schedule / cron. Only one run per ticket at a time (`concurrency` group).
 | ----- | ------ |
 | Config | [`opencode.json`](../opencode.json) → provider `deepseek`, model `deepseek/deepseek-flash` (`modelID` `deepseek-flash`), base URL `https://api.deepseek.com` |
 | CLI | `@opencode/cli@2.3.2` via `opencode run --standalone --auto --archived --format json` |
-| Loop | [`scripts/agent-loop.sh`](../scripts/agent-loop.sh) → [`scripts/agent-loop.mjs`](../scripts/agent-loop.mjs) |
+| Loop | [`scripts/agent-loop.sh`](../scripts/agent-loop.sh) → [`scripts/agent-loop.ts`](../scripts/agent-loop.ts) |
 | Branch | `agent/<ticket>` (e.g. `agent/PAT-139`) from a fresh `origin/dev` checkout each run |
 | Success | Push branch, open or update the PR to `dev`, **merge latest `origin/dev` into the PR branch**, then add `automerge` |
 | Log | JSON artifact `agent-build-summary-*` plus the job summary (iterations, tokens, estimated USD, result) |
@@ -29,14 +29,14 @@ No schedule / cron. Only one run per ticket at a time (`concurrency` group).
 
 Human PRs use [`.github/pull_request_template.md`](../.github/pull_request_template.md): short **What this does**, **Why**, **Linear**, and **How it was tested** sections. GitHub applies it to PRs opened in the UI; `gh pr create` and the API do not, so the loop fills the same file itself.
 
-Helpers in [`scripts/agent-loop.mjs`](../scripts/agent-loop.mjs) (`formatAgentPrTitle`, `readPrTemplate`, `parseFilledPrSections`, `buildPrBodyPrompt`, `buildAgentPrBody`, `buildGhPrCreateArgs`, `buildGhPrEditArgs`):
+Helpers in [`scripts/agent-loop.ts`](../scripts/agent-loop.ts) (`formatAgentPrTitle`, `readPrTemplate`, `parseFilledPrSections`, `buildPrBodyPrompt`, `buildAgentPrBody`, `buildGhPrCreateArgs`, `buildGhPrEditArgs`):
 
 | Piece | Rule |
 | ----- | ---- |
 | Title | `{ticket}: {issue title}`, but if the issue title already starts with `{ticket}:`, do not prefix again (avoids `PAT-150: PAT-150: Foo`). Backticks stay intact (`when`, `invert: true`) |
 | Title input | Workflow writes the issue title to `/tmp/ticket-title.txt` and passes `--title-file`. Never paste the title into a bash `"${{ … }}"` string — that ran backticks as command substitution and turned PR #121's title into `placement  describes … ( flips it)` |
 | Template | `readPrTemplate` reads `.github/pull_request_template.md`; a built-in copy keeps the loop working if the file is missing |
-| `## What this does` | One extra model call after checks pass fills the template from the diff and issue: 2-4 complete sentences in plain English. Paths (`scripts/agent-loop.mjs`) and inline code (`npm run verify`) stay exact, and nothing is cut at a period |
+| `## What this does` | One extra model call after checks pass fills the template from the diff and issue: 2-4 complete sentences in plain English. Paths (`scripts/agent-loop.ts`) and inline code (`npm run verify`) stay exact, and nothing is cut at a period |
 | `## Why` | Filled by the same call, or "Addresses the problem described in the linked issue." |
 | `## Linear` | Linear link and `Source issue: #<n>`; `Fixes <ticket>` stays above the collapsed details block |
 | `## How it was tested` | Filled by the same call (the checks that passed); defaults to checked `npm run verify` / `npm run build` |
@@ -45,7 +45,7 @@ Helpers in [`scripts/agent-loop.mjs`](../scripts/agent-loop.mjs) (`formatAgentPr
 | Details | Loop stats (iterations, tokens, estimated USD, Actions run URL) sit in a collapsed `<details><summary>Agent-build details</summary>` block |
 | Cost | The template fill is the only extra model call per run; its tokens are added to the run summary |
 
-The old first-sentence/period truncation and the `npm run verify` noise stripping are gone — they turned `scripts/agent-loop.mjs` and inline code into empty backticks.
+The old first-sentence/period truncation and the `npm run verify` noise stripping are gone — they turned `scripts/agent-loop.ts` and inline code into empty backticks.
 
 ## Re-runs on the same ticket
 
@@ -103,7 +103,7 @@ Workflow / lockfile PRs still need Pat’s `infra-reviewed` before `automerge` c
 
 ```bash
 node --test  # not used; unit project:
-npm run test:unit -- scripts/agent-loop.test.mjs
+npm run test:unit -- scripts/agent-loop.test.ts
 printf 'dry run\n' > /tmp/ticket-title.txt
 scripts/agent-loop.sh --dry-run --ticket PAT-0 --title-file /tmp/ticket-title.txt --body-file /dev/null --skip-pr --summary-out /tmp/summary.json
 ```

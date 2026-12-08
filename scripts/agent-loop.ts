@@ -5,7 +5,7 @@
  * Each iteration: OpenCode (DeepSeek Flash) → `npm run verify` + `npm run build`.
  * Hard caps: iterations, estimated USD, consecutive same-check failures.
  *
- *   node scripts/agent-loop.mjs \
+ *   tsx scripts/agent-loop.ts \
  *     --ticket PAT-139 \
  *     --title-file /tmp/ticket-title.txt \
  *     --body-file /tmp/ticket.md \
@@ -444,7 +444,7 @@ export function parseFilledPrSections(markdown) {
 
 /**
  * Clean a model's final message without cutting it at a period.
- * Periods inside paths (`scripts/agent-loop.mjs`) and inline code stay intact.
+ * Periods inside paths (`scripts/agent-loop.ts`) and inline code stay intact.
  *
  * @param {string} text
  */
@@ -560,7 +560,7 @@ ${diff}
 3. "Why": 1-3 sentences explaining the problem or motivation.
 4. "Linear": keep a single link to ${ticket} and leave the "Fixes ${ticket}" line in place.
 5. "How it was tested": state the checks that actually passed (the loop ran \`npm run verify\` and \`npm run build\`). Add manual checks only if the diff makes them obvious.
-6. Keep file paths (e.g. \`scripts/agent-loop.mjs\`) and inline code exactly as written, including backticks.
+6. Keep file paths (e.g. \`scripts/agent-loop.ts\`) and inline code exactly as written, including backticks.
 7. Do not modify files or run tools. This call only writes the PR description.`;
 }
 
@@ -678,7 +678,9 @@ export function buildAgentPrBody(input) {
  *   runId?: string | number | null
  * }} [env]
  */
-export function agentBuildRunUrl(env = {}) {
+export function agentBuildRunUrl(
+  env: { serverUrl?: string | null; repository?: string | null; runId?: string | number | null } = {}
+) {
   const server = String(env.serverUrl || process.env.GITHUB_SERVER_URL || 'https://github.com').replace(
     /\/$/,
     ''
@@ -1007,7 +1009,7 @@ export function mergeLatestDevIntoBranch(opts) {
  *
  * @param {{ baseBranch?: string, mergeOutput?: string }} [input]
  */
-export function buildMergeDevConflictComment(input = {}) {
+export function buildMergeDevConflictComment(input: { baseBranch?: string; mergeOutput?: string } = {}) {
   const baseBranch = String(input.baseBranch || 'dev').trim() || 'dev';
   const snippet = String(input.mergeOutput || '')
     .trim()
@@ -1597,7 +1599,7 @@ export async function runAgentLoop(args) {
   const summary = writeSummary();
   if (result !== 'success') {
     const code = result === 'escalated' || result === 'capped' ? 2 : 1;
-    const err = new Error(stopReason || result);
+    const err = new Error(stopReason || result) as Error & { summary?: unknown; exitCode?: number };
     err.summary = summary;
     err.exitCode = code;
     throw err;

@@ -237,3 +237,6 @@ These are real gaps in the code today, not a roadmap.
 - [MCP server](/docs/mcp) — the agent surface.
 - [Engine pins](/docs/lab/engines) — why rolls keep their engine version.
 - [Glossary](/docs/glossary) — recipe, roll, revision, and pin.
+- Operator note: hand-written code is TypeScript only. Allowed extensions and
+  exceptions live in the repo at `docs/languages-and-file-types.md` (enforced by
+  `check:structure`, T-51).

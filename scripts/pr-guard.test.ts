@@ -6,7 +6,7 @@ import {
   isInfraPath,
   parseNameStatus,
   readEngineVersion
-} from './pr-guard.mjs';
+} from './pr-guard.js';
 
 // CI checks out a shallow clone, so these are the real `git diff -U0 <rev>^ <rev>`
 // patches for the engine commits the allow-list was written against.

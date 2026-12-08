@@ -11,8 +11,8 @@
 // the PR has the `infra-reviewed` label. Dependabot lockfile-only PRs are exempt
 // so the existing dependabot automerge path keeps working.
 //
-//   BASE_REF=origin/dev PR_LABELS=... PR_AUTHOR=... node scripts/pr-guard.mjs
-//   node scripts/pr-guard.mjs --files-json files.json --mode merge-gate --version-file version.ts
+//   BASE_REF=origin/dev PR_LABELS=... PR_AUTHOR=... tsx scripts/pr-guard.ts
+//   tsx scripts/pr-guard.ts --files-json files.json --mode merge-gate --version-file version.ts
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -288,8 +288,14 @@ function filesFromApi(list) {
   }));
 }
 
-function parseArgs(argv) {
-  const out = {};
+function parseArgs(argv: string[]) {
+  const out: {
+    filesJson?: string;
+    mode?: string;
+    labels?: string;
+    author?: string;
+    versionFile?: string;
+  } = {};
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === '--files-json') out.filesJson = argv[++index];

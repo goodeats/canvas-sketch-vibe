@@ -22,7 +22,7 @@ Source of truth: [`docs/tech-decisions.md`](../../../docs/tech-decisions.md). Re
 ## Steps
 
 1. **Baseline.** Read the summary table, "revisit when" triggers, and watchlist in `docs/tech-decisions.md`.
-2. **Mechanical report.** Run `node scripts/stack-report.mjs` (add `--only a,b` to narrow it), plus `npm outdated` and `npm audit --omit=dev`. This covers versions, publish dates, downloads, and majors behind. Don't do it by hand.
+2. **Mechanical report.** Run `tsx scripts/stack-report.ts` (add `--only a,b` to narrow it), plus `npm outdated` and `npm audit --omit=dev`. This covers versions, publish dates, downloads, and majors behind. Don't do it by hand.
 3. **Research per area, in parallel.** Spawn one subagent per area (for example: runtime + TypeScript, storage, rendering + randomness, testing + lint, MCP + agents, UI). Give each:
    - the area's current entries (IDs and text) from the doc
    - these sources to check: official release notes/changelogs and GitHub releases; npm weekly downloads (`https://api.npmjs.org/downloads/point/last-week/<pkg>`); the Node.js release schedule; State of JS / State of HTML; framework blogs (Vite, Vitest, Playwright, Zod, Drizzle, MCP spec); Hacker News and Reddit (r/javascript, r/node, r/typescript) for adoption signals
