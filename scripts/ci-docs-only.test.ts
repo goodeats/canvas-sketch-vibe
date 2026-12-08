@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isDocsOnlyChange, isOperatorDocsPath } from './ci-docs-only.mjs';
+import { isDocsOnlyChange, isOperatorDocsPath } from './ci-docs-only.js';
 
 describe('isOperatorDocsPath', () => {
   it('matches operator plan and shipping docs', () => {

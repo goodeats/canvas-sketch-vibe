@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyLockfileUpdate } from './classify-lockfile-update.mjs';
+import { classifyLockfileUpdate } from './classify-lockfile-update.js';
 
 const lock = (versions) => ({
   packages: {

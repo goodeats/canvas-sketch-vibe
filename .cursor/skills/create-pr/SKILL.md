@@ -70,7 +70,7 @@ Fixes PAT-xxx
 
 `Fixes PAT-xxx` is the line Linear's GitHub integration reads. On merge it moves that issue to Done. Omit it only when the PR has no Linear issue. Keep the id exact (`Fixes PAT-128`).
 
-Keep file paths and inline code exactly as written. Do not cut a sentence at a period inside a path like `scripts/agent-loop.mjs`.
+Keep file paths and inline code exactly as written. Do not cut a sentence at a period inside a path like `scripts/agent-loop.ts`.
 
 ## Auto-merge into dev
 

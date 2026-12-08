@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Prints a markdown table of every dependency in the root and workspace package.json files:
 // declared range, latest version, last publish date, weekly downloads, and whether a major is behind.
-// Usage: node scripts/stack-report.mjs [--only name1,name2]
+// Usage: tsx scripts/stack-report.ts [--only name1,name2]
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -27,7 +27,7 @@ if (existsSync(packagesDir)) {
 const deps = [];
 for (const { where, manifest } of manifests) {
   for (const field of ['dependencies', 'devDependencies']) {
-    for (const [name, range] of Object.entries(manifest[field] ?? {})) {
+    for (const [name, range] of Object.entries(manifest[field] ?? {}) as [string, string][]) {
       if (range.startsWith('workspace:') || range.startsWith('file:')) continue;
       if (only && !only.has(name)) continue;
       deps.push({ name, range, where, dev: field === 'devDependencies' });
@@ -43,12 +43,15 @@ async function lookup(dep) {
       fetch(`https://registry.npmjs.org/${dep.name.replace('/', '%2F')}`).then((r) => r.json()),
       fetch(`https://api.npmjs.org/downloads/point/last-week/${dep.name}`).then((r) => r.json())
     ]);
-    const latest = meta['dist-tags']?.latest;
+    const pkg = meta as { 'dist-tags'?: { latest?: string }; time?: Record<string, string> };
+    const latest = pkg['dist-tags']?.latest;
+    const times = pkg.time;
+    const weekly = downloads as { downloads?: number };
     return {
       ...dep,
       latest,
-      published: meta.time?.[latest]?.slice(0, 10) ?? '?',
-      weekly: downloads.downloads ?? 0,
+      published: (latest && times?.[latest]?.slice(0, 10)) || '?',
+      weekly: weekly.downloads ?? 0,
       majorBehind: latest ? major(latest) > major(dep.range) : false
     };
   } catch (error) {

@@ -26,7 +26,7 @@ npm run verify           # required before done: check:structure + lint + typech
 npm run lint:fix         # Biome format + safe fixes (lint = `biome ci .`)
 npm run test:e2e         # Playwright (UI changes)
 npm run test:stories     # Storybook stories in Chromium (component changes)
-npm run check:structure  # kebab-case filenames + headless import boundary + Vitest-only tests
+npm run check:structure  # kebab-case + headless boundary + Vitest-only tests + languages/file-types allowlist
 npm run test:core        # recipe engine: CLI E2E + fixture goldens (Vitest)
 npm run triangle -- roll packages/triangle-core/fixtures/recipes/v1/green-field.json -n 3 -o rolls
 npm run triangle -- roll <file|stored-name> --save   # store rolls in data/art.sqlite (--db / ART_DB_PATH)
@@ -97,6 +97,7 @@ When delegating:
 
 ## Hard rules
 
+- **TypeScript only** for hand-written code: no new `.js` / `.mjs` / `.cjs`, and no other languages (`.py`, new `.sh`, …) outside the explicit allowlist. See [`docs/languages-and-file-types.md`](docs/languages-and-file-types.md); enforced by `check:structure`.
 - Kebab-case filenames under `src/`, `shared/`, `server/`, `packages/`, `app/` (enforced by `check:structure`).
 - `shared/`, `server/`, `packages/` are headless: no `three`, React, or `@/`/`@features/` imports (enforced).
 - Never edit a frozen recipe schema, an applied DB migration, old fixtures, or a frozen engine file. Version instead (`versioning` skill). `pr-guard` enforces that on PRs into `dev`.

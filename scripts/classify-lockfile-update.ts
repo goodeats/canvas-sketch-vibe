@@ -4,7 +4,7 @@
 // its semver-compatible range. Reads the lockfiles themselves instead of Dependabot's metadata
 // because security updates and transitive-only bumps carry no `update-type`.
 //
-//   node scripts/classify-lockfile-update.mjs <base-lock.json> <head-lock.json>
+//   tsx scripts/classify-lockfile-update.ts <base-lock.json> <head-lock.json>
 //
 // Exit 0: patch/minor only. Exit 1: a breaking bump (or an unreadable lockfile).
 
@@ -31,8 +31,8 @@ export function classifyLockfileUpdate(baseLock, headLock) {
   const changes = [];
   const breaking = [];
 
-  for (const [path, entry] of Object.entries(head)) {
-    const before = base[path];
+  for (const [path, entry] of Object.entries(head) as [string, { version?: string }][]) {
+    const before = base[path] as { version?: string } | undefined;
     if (path === '' || !before || before.version === entry.version) continue;
     const change = { path, from: before.version, to: entry.version };
     changes.push(change);
@@ -45,7 +45,7 @@ export function classifyLockfileUpdate(baseLock, headLock) {
 function main() {
   const [basePath, headPath] = process.argv.slice(2);
   if (!basePath || !headPath) {
-    console.error('usage: classify-lockfile-update.mjs <base-lock.json> <head-lock.json>');
+    console.error('usage: classify-lockfile-update.ts <base-lock.json> <head-lock.json>');
     process.exit(2);
   }
   const result = classifyLockfileUpdate(

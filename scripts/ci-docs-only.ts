@@ -2,8 +2,8 @@
 // Decide whether a PR diff is operator-docs-only (safe to skip full verify+build).
 // In-app docs (`docs/web`, `docs/guides`) and glossary/recipes stay in CI.
 //
-//   BASE_REF=origin/dev node scripts/ci-docs-only.mjs
-//   node scripts/ci-docs-only.mjs --files path1 path2
+//   BASE_REF=origin/dev tsx scripts/ci-docs-only.ts
+//   tsx scripts/ci-docs-only.ts --files path1 path2
 //
 // Prints `docs_only=true|false` and exits 0.
 

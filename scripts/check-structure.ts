@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 const root = process.cwd();
-const sourceExtensions = /\.(ts|tsx|mts|mjs|js|css)$/;
+const sourceExtensions = /\.(ts|tsx|mts|css)$/;
 const kebabFilename = /^[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+(-[a-z0-9]+)*)*$/;
 // src/routes uses route-module names: `$.tsx`, `_index.tsx`, `_app.tsx`, `prompts.$promptId.tsx`.
 const routeFilename =
@@ -21,11 +21,74 @@ const headlessForbiddenImports = [
   { pattern: /^@features\//, reason: '`@features/` is client code; headless code cannot depend on it' }
 ];
 
-const failures = [];
+/** Extensions allowed anywhere in the tracked tree (see docs/languages-and-file-types.md). */
+const ALLOWED_EXTENSIONS = new Set([
+  'ts',
+  'tsx',
+  'mts',
+  'css',
+  'md',
+  'mdc',
+  'json',
+  'yml',
+  'yaml',
+  'svg',
+  'png',
+  'jpg',
+  'jpeg',
+  'gif',
+  'webp',
+  'ico',
+  'sql',
+  'html',
+  'webmanifest',
+  'toml',
+  'example',
+  'diff',
+  'sha256',
+  'nvmrc',
+  'gitignore',
+  'dockerignore',
+  'git-blame-ignore-revs'
+]);
 
-function walk(dir) {
+/**
+ * Hand-written vanilla JS and shell are disallowed by default. Paths listed here
+ * are the only exceptions — keep the reason next to each entry.
+ */
+const PATH_ALLOWLIST = new Map([
+  // Browsers load the service worker as a static JS URL; no TS build step for public/.
+  ['public/sw.js', 'browser service worker must be served as JavaScript'],
+  // Thin bash wrappers for Actions / Fly entrypoints (invoke the TypeScript scripts).
+  ['scripts/agent-loop.sh', 'GitHub Actions entrypoint wrapping agent-loop.ts'],
+  ['scripts/dependabot-automerge.sh', 'Actions shell for Dependabot gate + gh merge'],
+  ['scripts/dev-automerge.sh', 'Actions shell for labeled squash-merge into dev'],
+  ['scripts/staging-smoke.sh', 'curl-based staging contract checks after deploy'],
+  ['scripts/start-fly.sh', 'Fly process wrapper (Litestream + node --import tsx)']
+]);
+
+const EXTENSIONLESS_ALLOWLIST = new Map([
+  ['Dockerfile', 'container build definition'],
+  ['LICENSE', 'license text']
+]);
+
+const SKIP_DIR_NAMES = new Set([
+  'node_modules',
+  'dist',
+  'build',
+  'coverage',
+  'storybook-static',
+  'data',
+  'rolls',
+  '.git',
+  '.react-router'
+]);
+
+const failures: { rule: string; path: string; fix: string }[] = [];
+
+function walk(dir: string): string[] {
   if (!existsSync(dir)) return [];
-  const out = [];
+  const out: string[] = [];
   for (const entry of readdirSync(dir)) {
     if (entry === 'node_modules' || entry === 'dist' || entry.startsWith('.')) continue;
     const full = join(dir, entry);
@@ -35,8 +98,29 @@ function walk(dir) {
   return out;
 }
 
-function stem(filename) {
+function walkAllFiles(dir: string): string[] {
+  if (!existsSync(dir)) return [];
+  const out: string[] = [];
+  for (const entry of readdirSync(dir)) {
+    if (SKIP_DIR_NAMES.has(entry)) continue;
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) out.push(...walkAllFiles(full));
+    else out.push(full);
+  }
+  return out;
+}
+
+function stem(filename: string) {
   return filename.replace(sourceExtensions, '').replace(/\.d$/, '');
+}
+
+function extensionOf(fileName: string): string | null {
+  if (fileName.startsWith('.') && !fileName.includes('.', 1)) {
+    // ".nvmrc" style — treat the whole name after the dot as the extension.
+    return fileName.slice(1).toLowerCase();
+  }
+  const match = /\.([A-Za-z0-9_-]+)$/.exec(fileName);
+  return match ? match[1].toLowerCase() : null;
 }
 
 for (const top of namedRoots) {
@@ -98,11 +182,11 @@ for (const top of namedRoots) {
 // Hosted public host is traingles.com (intentional spelling). Agents kept writing the misspelling.
 const wrongPublicHost = ['triangles', 'com'].join('.');
 const skipWrongHost = new Set(['node_modules', 'dist', '.git']);
-const textForHostCheck = /\.(md|example|yml|yaml|ts|tsx|mjs|js|json)$/;
+const textForHostCheck = /\.(md|example|yml|yaml|ts|tsx|json)$/;
 
-function walkText(dir) {
+function walkText(dir: string): string[] {
   if (!existsSync(dir)) return [];
-  const out = [];
+  const out: string[] = [];
   for (const entry of readdirSync(dir)) {
     if (skipWrongHost.has(entry) || entry.startsWith('.')) continue;
     const full = join(dir, entry);
@@ -199,6 +283,53 @@ if (existsSync(frozenEngine)) {
         });
       }
     }
+  }
+}
+
+// Languages and file types (docs/languages-and-file-types.md, PAT-250).
+// TypeScript only for hand-written code; every other extension must be allowlisted.
+for (const file of walkAllFiles(root)) {
+  const rel = relative(root, file).split(sep).join('/');
+  if (rel.startsWith('.git/') || rel.includes('/node_modules/')) continue;
+  const base = rel.split('/').pop() ?? rel;
+  const allowPath = PATH_ALLOWLIST.get(rel);
+  if (allowPath) continue;
+  if (EXTENSIONLESS_ALLOWLIST.has(base) && !base.includes('.')) continue;
+
+  const ext = extensionOf(base);
+  if (ext === null) {
+    failures.push({
+      rule: 'languages/file types: extensionless files need an explicit allowlist entry',
+      path: rel,
+      fix: 'add the path to EXTENSIONLESS_ALLOWLIST in scripts/check-structure.ts with a reason, or give it an allowed extension (docs/languages-and-file-types.md)'
+    });
+    continue;
+  }
+
+  if (ext === 'js' || ext === 'mjs' || ext === 'cjs') {
+    failures.push({
+      rule: 'TypeScript only: hand-written .js/.mjs/.cjs is not allowed',
+      path: rel,
+      fix: 'convert to .ts and run with tsx / node --import tsx; if a tool truly requires JS, add the path to PATH_ALLOWLIST in scripts/check-structure.ts with a reason'
+    });
+    continue;
+  }
+
+  if (ext === 'sh' || ext === 'bash') {
+    failures.push({
+      rule: 'shell scripts need an explicit allowlist entry',
+      path: rel,
+      fix: 'prefer TypeScript; if bash is required, add the path to PATH_ALLOWLIST in scripts/check-structure.ts with a reason (docs/languages-and-file-types.md)'
+    });
+    continue;
+  }
+
+  if (!ALLOWED_EXTENSIONS.has(ext)) {
+    failures.push({
+      rule: `languages/file types: '.${ext}' is not an allowed extension`,
+      path: rel,
+      fix: 'use an allowed type from docs/languages-and-file-types.md, or extend ALLOWED_EXTENSIONS / PATH_ALLOWLIST in scripts/check-structure.ts with a reason'
+    });
   }
 }
 

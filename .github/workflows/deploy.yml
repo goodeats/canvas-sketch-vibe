@@ -47,7 +47,7 @@ jobs:
         run: |
           # Fetch associated PR heads so git can resolve their trees when still reachable.
           git fetch --no-tags origin '+refs/pull/*/head:refs/remotes/origin/pr/*' 2>/dev/null || true
-          out=$(node scripts/deploy-reuse-verify.mjs)
+          out=$(node --import tsx scripts/deploy-reuse-verify.ts)
           echo "$out"
           reused=$(printf '%s\n' "$out" | sed -n 's/^reused=//p' | head -n1)
           reason=$(printf '%s\n' "$out" | sed -n 's/^reason=//p' | head -n1)

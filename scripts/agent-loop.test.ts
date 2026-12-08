@@ -31,7 +31,7 @@ import {
   summarizeAgentPrChange,
   ticketSlugFrom,
   updateBranchFromDevThenAutomerge
-} from './agent-loop.mjs';
+} from './agent-loop.js';
 
 describe('estimateUsdFromTokens', () => {
   it('prices peak Flash cache-miss input and output conservatively', () => {
@@ -237,7 +237,7 @@ describe('buildGhPrCreateArgs / buildGhPrEditArgs', () => {
       buildGhPrCreateArgs({
         base: 'dev',
         head: 'agent/PAT-157',
-        title: 'PAT-157: keep `scripts/agent-loop.mjs` intact',
+        title: 'PAT-157: keep `scripts/agent-loop.ts` intact',
         bodyFile: '/tmp/pr-body.md'
       })
     ).toEqual([
@@ -248,7 +248,7 @@ describe('buildGhPrCreateArgs / buildGhPrEditArgs', () => {
       '--head',
       'agent/PAT-157',
       '--title',
-      'PAT-157: keep `scripts/agent-loop.mjs` intact',
+      'PAT-157: keep `scripts/agent-loop.ts` intact',
       '--body-file',
       '/tmp/pr-body.md'
     ]);
@@ -295,7 +295,7 @@ describe('plainSummaryFromModelText', () => {
 
   it('does not cut at a period inside a path or inline code', () => {
     const text =
-      'Updates `buildAgentPrBody` in scripts/agent-loop.mjs so the body keeps `npm run verify` intact. The diff is small and the checks passed.';
+      'Updates `buildAgentPrBody` in scripts/agent-loop.ts so the body keeps `npm run verify` intact. The diff is small and the checks passed.';
     expect(plainSummaryFromModelText(text)).toBe(text);
   });
 
@@ -335,7 +335,7 @@ describe('parseFilledPrSections', () => {
   it('reads the template headings and keeps inline code plus dotted paths', () => {
     const sections = parseFilledPrSections(`## What this does
 
-Fill the shared PR template from \`scripts/agent-loop.mjs\` so paths like \`package.json\` survive.
+Fill the shared PR template from \`scripts/agent-loop.ts\` so paths like \`package.json\` survive.
 
 ## Why
 
@@ -352,7 +352,7 @@ Fixes PAT-157
 - [x] \`npm run verify\``);
 
     expect(sections.whatThisDoes).toBe(
-      'Fill the shared PR template from `scripts/agent-loop.mjs` so paths like `package.json` survive.'
+      'Fill the shared PR template from `scripts/agent-loop.ts` so paths like `package.json` survive.'
     );
     expect(sections.why).toBe('Loop PRs were garbled.');
     expect(sections.linear).toContain('https://linear.app/patndev/issue/PAT-157');
@@ -360,8 +360,8 @@ Fixes PAT-157
   });
 
   it('treats heading-free prose as What this does', () => {
-    expect(parseFilledPrSections('A plain summary in scripts/agent-loop.mjs.').whatThisDoes).toBe(
-      'A plain summary in scripts/agent-loop.mjs.'
+    expect(parseFilledPrSections('A plain summary in scripts/agent-loop.ts.').whatThisDoes).toBe(
+      'A plain summary in scripts/agent-loop.ts.'
     );
   });
 
@@ -396,13 +396,13 @@ describe('buildPrBodyPrompt', () => {
       ticket: 'PAT-157',
       title: 'Shared PR template',
       issueBody: 'Loop PR summaries are garbled.',
-      diff: 'diff --git a/scripts/agent-loop.mjs b/scripts/agent-loop.mjs',
-      diffStat: ' scripts/agent-loop.mjs | 40 +++--',
+      diff: 'diff --git a/scripts/agent-loop.ts b/scripts/agent-loop.ts',
+      diffStat: ' scripts/agent-loop.ts | 40 +++--',
       iterations: 2
     });
     expect(prompt).toContain('PAT-157');
     expect(prompt).toContain('## What this does');
-    expect(prompt).toContain('scripts/agent-loop.mjs');
+    expect(prompt).toContain('scripts/agent-loop.ts');
     expect(prompt).toContain('Keep file paths');
     expect(prompt).toContain('Do not modify files or run tools');
   });
@@ -443,7 +443,7 @@ describe('buildAgentPrBody', () => {
 
   it('keeps a dotted path and inline code intact with no mid-sentence cut', () => {
     const summary =
-      'Updates `buildAgentPrBody` in scripts/agent-loop.mjs and package.json so `npm run verify` keeps inline code intact. It also fills the shared template.';
+      'Updates `buildAgentPrBody` in scripts/agent-loop.ts and package.json so `npm run verify` keeps inline code intact. It also fills the shared template.';
     const body = buildAgentPrBody({
       ticket: 'PAT-157',
       sections: { whatThisDoes: summary },
@@ -452,7 +452,7 @@ describe('buildAgentPrBody', () => {
       estimatedUsd: 0
     });
     expect(body).toContain(summary);
-    expect(body).toContain('scripts/agent-loop.mjs');
+    expect(body).toContain('scripts/agent-loop.ts');
     expect(body).toContain('`npm run verify`');
     expect(body).not.toContain('scripts.agent-loop');
   });
@@ -462,15 +462,15 @@ describe('buildAgentPrBody', () => {
       ticket: 'PAT-157',
       sections: { whatThisDoes: '', why: '', linear: '', howTested: '' },
       issueBody:
-        '## Problem\n\nLoop PR summaries are cut at the first period, even one inside scripts/agent-loop.mjs.\n\n## Fix\n\nUse a template.',
+        '## Problem\n\nLoop PR summaries are cut at the first period, even one inside scripts/agent-loop.ts.\n\n## Fix\n\nUse a template.',
       diffStat:
-        ' .github/pull_request_template.md | 14 +++++\n scripts/agent-loop.mjs | 40 ++++++----\n 2 files changed, 45 insertions(+), 9 deletions(-)',
+        ' .github/pull_request_template.md | 14 +++++\n scripts/agent-loop.ts | 40 ++++++----\n 2 files changed, 45 insertions(+), 9 deletions(-)',
       iterations: 3,
       tokens: { input: 10, output: 5 },
       estimatedUsd: 0
     });
     expect(body).toContain(
-      'Loop PR summaries are cut at the first period, even one inside scripts/agent-loop.mjs. (2 files changed, 45 insertions(+), 9 deletions(-))'
+      'Loop PR summaries are cut at the first period, even one inside scripts/agent-loop.ts. (2 files changed, 45 insertions(+), 9 deletions(-))'
     );
     expect(body).toContain('- [x] `npm run verify` (agent-build iteration 3)');
     expect(body).toContain('## Why');
@@ -743,7 +743,7 @@ describe('mergeLatestDevIntoBranch', () => {
         return {
           status: 1,
           stdout:
-            'Auto-merging scripts/agent-loop.mjs\nCONFLICT (content): Merge conflict in scripts/agent-loop.mjs\n',
+            'Auto-merging scripts/agent-loop.ts\nCONFLICT (content): Merge conflict in scripts/agent-loop.ts\n',
           stderr: 'Automatic merge failed; fix conflicts and then commit the result.\n'
         };
       }
@@ -761,7 +761,7 @@ describe('mergeLatestDevIntoBranch', () => {
 describe('buildMergeDevConflictComment / buildGhPrAddLabelArgs', () => {
   it('mentions that automerge was not applied', () => {
     const body = buildMergeDevConflictComment({
-      mergeOutput: 'CONFLICT (content): Merge conflict in scripts/agent-loop.mjs'
+      mergeOutput: 'CONFLICT (content): Merge conflict in scripts/agent-loop.ts'
     });
     expect(body).toContain('Automerge was **not** applied');
     expect(body).toContain('conflict');

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { checksFromRest, classifyRequiredChecks, preferNonCancelledRuns } from './required-checks.mjs';
+import { checksFromRest, classifyRequiredChecks, preferNonCancelledRuns } from './required-checks.js';
 
 const gates = ['verify + build', 'branch flow', 'pr-guard', 'GitGuardian Security Checks'];
 
@@ -241,10 +241,14 @@ describe('checks from REST', () => {
       const status = join(dir, 'status.json');
       writeFileSync(runs, JSON.stringify(restRuns()));
       writeFileSync(status, JSON.stringify({ statuses: [] }));
-      const script = fileURLToPath(new URL('./required-checks.mjs', import.meta.url));
-      const out = execFileSync(process.execPath, [script, '--check-runs', runs, '--status', status], {
-        encoding: 'utf8'
-      });
+      const script = fileURLToPath(new URL('./required-checks.ts', import.meta.url));
+      const out = execFileSync(
+        process.execPath,
+        ['--import', 'tsx', script, '--check-runs', runs, '--status', status],
+        {
+          encoding: 'utf8'
+        }
+      );
       expect(out).toBe('pass\n');
     } finally {
       rmSync(dir, { recursive: true, force: true });

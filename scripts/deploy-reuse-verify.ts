@@ -4,7 +4,7 @@
 //
 // Fail open: any API/git problem → reused=false so verify still runs.
 //
-//   GITHUB_SHA=… GH_REPO=… GH_TOKEN=… [GITHUB_RUN_ID=…] node scripts/deploy-reuse-verify.mjs
+//   GITHUB_SHA=… GH_REPO=… GH_TOKEN=… [GITHUB_RUN_ID=…] tsx scripts/deploy-reuse-verify.ts
 //
 // Reuse when:
 // 1. This SHA already has a successful check run named "verify + build" from
@@ -22,7 +22,7 @@ export const VERIFY_CHECK_NAME = 'verify + build';
  * @param {{ excludeRunId?: string | null }} [opts]
  * @returns {{ ok: boolean, detail: string }}
  */
-export function findSuccessfulVerify(checkRuns, opts = {}) {
+export function findSuccessfulVerify(checkRuns, opts: { excludeRunId?: string | null } = {}) {
   if (!Array.isArray(checkRuns)) return { ok: false, detail: 'no check runs' };
   const exclude = opts.excludeRunId ? String(opts.excludeRunId) : null;
   for (const run of checkRuns) {
