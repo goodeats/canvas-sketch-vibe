@@ -16,6 +16,10 @@
  * Prefer --title-file / --body-file so backticks in the issue title never pass through
  * bash command substitution. `gh pr create|edit` also uses --body-file.
  *
+ * On success the loop opens/updates the PR, merges latest `origin/dev` into the
+ * branch (no rebase / force-push for that step), then adds `automerge`. A merge
+ * conflict leaves the label off and comments on the PR (PAT-210).
+ *
  * Env: DEEPSEEK_API_KEY (required unless --dry-run), GH_TOKEN / GITHUB_TOKEN for PR,
  *      GH_REPO (owner/name), GITHUB_RUN_ID (fallback for --run-id). Never print secrets.
  */
@@ -919,6 +923,252 @@ export function inspectRemotePublishState(opts) {
   return { remoteBranchExists, remoteBranchSha, openPrUrl, hasMergedPr };
 }
 
+/**
+ * Fetch `origin/<base>` and merge it into HEAD with a normal merge commit.
+ * Prefer merge over rebase so the publish path never force-pushes just to absorb
+ * concurrent `dev` landings (PAT-210). Call this after the PR exists and before
+ * adding the `automerge` label.
+ *
+ * @param {{
+ *   repoRoot: string,
+ *   baseBranch?: string,
+ *   runGit?: typeof run
+ * }} opts
+ * @returns {{
+ *   ok: boolean,
+ *   conflict: boolean,
+ *   alreadyUpToDate: boolean,
+ *   reason: string,
+ *   output: string
+ * }}
+ */
+export function mergeLatestDevIntoBranch(opts) {
+  const runGit = opts.runGit || run;
+  const repoRoot = opts.repoRoot;
+  const baseBranch = String(opts.baseBranch || 'dev').trim() || 'dev';
+  const remoteRef = `origin/${baseBranch}`;
+
+  const fetch = runGit('git', ['fetch', 'origin', baseBranch], { cwd: repoRoot });
+  if (fetch.status !== 0) {
+    const output = `${fetch.stdout}\n${fetch.stderr}`.trim();
+    return {
+      ok: false,
+      conflict: false,
+      alreadyUpToDate: false,
+      reason: `git fetch origin ${baseBranch} failed: ${output || 'unknown error'}`,
+      output
+    };
+  }
+
+  const tip = runGit('git', ['rev-parse', remoteRef], { cwd: repoRoot });
+  const base = runGit('git', ['merge-base', 'HEAD', remoteRef], { cwd: repoRoot });
+  if (
+    tip.status === 0 &&
+    base.status === 0 &&
+    tip.stdout.trim() &&
+    tip.stdout.trim() === base.stdout.trim()
+  ) {
+    return {
+      ok: true,
+      conflict: false,
+      alreadyUpToDate: true,
+      reason: `already up to date with ${remoteRef}`,
+      output: ''
+    };
+  }
+
+  const merge = runGit('git', ['merge', '--no-edit', remoteRef], { cwd: repoRoot });
+  const output = `${merge.stdout}\n${merge.stderr}`.trim();
+  if (merge.status !== 0) {
+    runGit('git', ['merge', '--abort'], { cwd: repoRoot });
+    const conflict = /CONFLICT|Automatic merge failed|fix conflicts/i.test(output);
+    return {
+      ok: false,
+      conflict,
+      alreadyUpToDate: false,
+      reason: conflict
+        ? `merge conflict while merging ${remoteRef} into the PR branch`
+        : `git merge ${remoteRef} failed: ${output || 'unknown error'}`,
+      output
+    };
+  }
+
+  return {
+    ok: true,
+    conflict: false,
+    alreadyUpToDate: false,
+    reason: `merged ${remoteRef} into the PR branch`,
+    output
+  };
+}
+
+/**
+ * PR comment when merging latest `dev` fails before the automerge label.
+ *
+ * @param {{ baseBranch?: string, mergeOutput?: string }} [input]
+ */
+export function buildMergeDevConflictComment(input = {}) {
+  const baseBranch = String(input.baseBranch || 'dev').trim() || 'dev';
+  const snippet = String(input.mergeOutput || '')
+    .trim()
+    .slice(-4000);
+  return [
+    '## agent-build: could not merge latest `dev`',
+    '',
+    `Automerge was **not** applied because merging \`origin/${baseBranch}\` into this branch failed` +
+      (snippet && /CONFLICT|Automatic merge failed|fix conflicts/i.test(snippet) ? ' with a conflict.' : '.'),
+    'Resolve the conflict (or re-run `agent-build` after updating the branch), then add the `automerge` label yourself if the PR is ready.',
+    '',
+    '<details><summary>Merge output</summary>',
+    '',
+    '```',
+    snippet || '(no merge output)',
+    '```',
+    '',
+    '</details>',
+    ''
+  ].join('\n');
+}
+
+/**
+ * Args for adding a single label after the pre-automerge merge step.
+ *
+ * @param {{ prUrl: string, label?: string }} input
+ */
+export function buildGhPrAddLabelArgs(input) {
+  return ['pr', 'edit', String(input.prUrl || ''), '--add-label', String(input.label || 'automerge')];
+}
+
+/**
+ * After the PR is open/updated: merge latest `dev`, push if needed, then add `automerge`.
+ * On conflict or merge failure, leave the label off, comment on the PR, and fail.
+ *
+ * @param {{
+ *   repoRoot: string,
+ *   branch: string,
+ *   prUrl: string,
+ *   baseBranch?: string,
+ *   runGit?: typeof run,
+ *   runGh?: typeof gh
+ * }} opts
+ * @returns {{
+ *   ok: boolean,
+ *   labeled: boolean,
+ *   alreadyUpToDate: boolean,
+ *   conflict: boolean,
+ *   reason: string,
+ *   output: string
+ * }}
+ */
+export function updateBranchFromDevThenAutomerge(opts) {
+  const runGit = opts.runGit || run;
+  const runGh = opts.runGh || gh;
+  const repoRoot = opts.repoRoot;
+  const branch = String(opts.branch || '').trim();
+  const prUrl = String(opts.prUrl || '').trim();
+  const baseBranch = String(opts.baseBranch || 'dev').trim() || 'dev';
+
+  if (!prUrl) {
+    return {
+      ok: false,
+      labeled: false,
+      alreadyUpToDate: false,
+      conflict: false,
+      reason: 'PR URL is missing; cannot merge latest dev or add automerge',
+      output: ''
+    };
+  }
+
+  const merged = mergeLatestDevIntoBranch({
+    repoRoot,
+    baseBranch,
+    runGit
+  });
+
+  if (!merged.ok) {
+    const commentBody = buildMergeDevConflictComment({
+      baseBranch,
+      mergeOutput: merged.output
+    });
+    const commentPath = resolve(repoRoot, '.git', 'agent-build-merge-conflict-comment.md');
+    mkdirSync(dirname(commentPath), { recursive: true });
+    writeFileSync(commentPath, commentBody);
+    runGh(['pr', 'comment', prUrl, '--body-file', commentPath], { cwd: repoRoot });
+    process.stderr.write(`::error::${merged.reason}\n`);
+    if (merged.output) {
+      process.stderr.write(`${merged.output}\n`);
+    }
+    return {
+      ok: false,
+      labeled: false,
+      alreadyUpToDate: false,
+      conflict: merged.conflict,
+      reason: merged.reason,
+      output: merged.output
+    };
+  }
+
+  if (!merged.alreadyUpToDate) {
+    if (!branch) {
+      return {
+        ok: false,
+        labeled: false,
+        alreadyUpToDate: false,
+        conflict: false,
+        reason: 'branch name is missing; cannot push merge of latest dev',
+        output: merged.output
+      };
+    }
+    const push = runGit('git', ['push', 'origin', `HEAD:refs/heads/${branch}`], {
+      cwd: repoRoot
+    });
+    if (push.status !== 0) {
+      const output = `${push.stdout}\n${push.stderr}`.trim();
+      const reason = `git push after merging origin/${baseBranch} failed: ${output || 'unknown error'}`;
+      process.stderr.write(`::error::${reason}\n`);
+      return {
+        ok: false,
+        labeled: false,
+        alreadyUpToDate: false,
+        conflict: false,
+        reason,
+        output
+      };
+    }
+  }
+
+  const labeled = runGh(buildGhPrAddLabelArgs({ prUrl, label: 'automerge' }), {
+    cwd: repoRoot
+  });
+  if (labeled.status !== 0) {
+    const output = `${labeled.stdout}\n${labeled.stderr}`.trim();
+    const reason = `gh pr edit --add-label automerge failed: ${output || 'unknown error'}`;
+    process.stderr.write(`::error::${reason}\n`);
+    return {
+      ok: false,
+      labeled: false,
+      alreadyUpToDate: merged.alreadyUpToDate,
+      conflict: false,
+      reason,
+      output
+    };
+  }
+
+  process.stdout.write(
+    merged.alreadyUpToDate
+      ? `PR branch already includes origin/${baseBranch}; added automerge.\n`
+      : `Merged origin/${baseBranch} into ${branch} and added automerge.\n`
+  );
+  return {
+    ok: true,
+    labeled: true,
+    alreadyUpToDate: merged.alreadyUpToDate,
+    conflict: false,
+    reason: merged.reason,
+    output: merged.output
+  };
+}
+
 function parseArgs(argv) {
   /** @type {Record<string, string | boolean>} */
   const out = {};
@@ -1298,8 +1548,7 @@ export async function runAgentLoop(args) {
               buildGhPrEditArgs({
                 prUrl,
                 title: prTitle,
-                bodyFile: prBodyPath,
-                addLabels: ['automerge']
+                bodyFile: prBodyPath
               }),
               { cwd: repoRoot }
             );
@@ -1324,8 +1573,20 @@ export async function runAgentLoop(args) {
             if (created.status !== 0 || !prUrl) {
               result = 'error';
               stopReason = `gh pr create failed: ${created.stderr || created.stdout}`;
-            } else {
-              gh(['pr', 'edit', prUrl, '--add-label', 'automerge'], { cwd: repoRoot });
+            }
+          }
+          // PAT-210: absorb the latest `dev` with a merge commit, then label.
+          // Conflict → comment + no automerge (concurrent landings no longer race the label).
+          if (result === 'success' && prUrl) {
+            const preLabel = updateBranchFromDevThenAutomerge({
+              repoRoot,
+              branch,
+              prUrl,
+              baseBranch: 'dev'
+            });
+            if (!preLabel.ok) {
+              result = preLabel.conflict ? 'failed' : 'error';
+              stopReason = preLabel.reason;
             }
           }
         }

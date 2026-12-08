@@ -6,9 +6,11 @@ import {
   agentBuildRunUrl,
   buildAgentPrBody,
   buildAgentPrompt,
+  buildGhPrAddLabelArgs,
   buildGhPrCreateArgs,
   buildGhPrEditArgs,
   buildGitPushArgs,
+  buildMergeDevConflictComment,
   buildPrBodyPrompt,
   classifyFailingCheck,
   DEFAULT_PR_TEMPLATE,
@@ -18,6 +20,7 @@ import {
   firstIssueParagraph,
   formatAgentPrTitle,
   formatJobSummaryMarkdown,
+  mergeLatestDevIntoBranch,
   parseFilledPrSections,
   parseOpenCodeJsonl,
   pickAgentPublishBranch,
@@ -26,7 +29,8 @@ import {
   readPrTemplate,
   readTitleFile,
   summarizeAgentPrChange,
-  ticketSlugFrom
+  ticketSlugFrom,
+  updateBranchFromDevThenAutomerge
 } from './agent-loop.mjs';
 
 describe('estimateUsdFromTokens', () => {
@@ -671,5 +675,237 @@ describe('planAgentPublish', () => {
     expect(plan.branch).toBe('agent/PAT-119-45047181346');
     expect(plan.pushMode).toBe('create');
     expect(plan.prAction).toBe('create');
+  });
+});
+
+describe('mergeLatestDevIntoBranch', () => {
+  it('reports already up to date when HEAD contains origin/dev', () => {
+    /** @type {string[][]} */
+    const calls = [];
+    const runGit = (cmd, args) => {
+      calls.push([cmd, ...args]);
+      const key = args.join(' ');
+      if (key === 'fetch origin dev') return { status: 0, stdout: '', stderr: '' };
+      if (key === 'rev-parse origin/dev') {
+        return { status: 0, stdout: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n', stderr: '' };
+      }
+      if (key === 'merge-base HEAD origin/dev') {
+        return { status: 0, stdout: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n', stderr: '' };
+      }
+      throw new Error(`unexpected git ${key}`);
+    };
+    const result = mergeLatestDevIntoBranch({ repoRoot: '/tmp/repo', runGit });
+    expect(result.ok).toBe(true);
+    expect(result.alreadyUpToDate).toBe(true);
+    expect(result.conflict).toBe(false);
+    expect(calls.some((c) => c.includes('merge'))).toBe(false);
+  });
+
+  it('merges origin/dev when the tip moved', () => {
+    /** @type {string[][]} */
+    const calls = [];
+    const runGit = (_cmd, args) => {
+      calls.push(args);
+      const key = args.join(' ');
+      if (key === 'fetch origin dev') return { status: 0, stdout: '', stderr: '' };
+      if (key === 'rev-parse origin/dev') {
+        return { status: 0, stdout: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n', stderr: '' };
+      }
+      if (key === 'merge-base HEAD origin/dev') {
+        return { status: 0, stdout: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n', stderr: '' };
+      }
+      if (key === 'merge --no-edit origin/dev') {
+        return { status: 0, stdout: 'Merge made by the ort strategy.\n', stderr: '' };
+      }
+      throw new Error(`unexpected git ${key}`);
+    };
+    const result = mergeLatestDevIntoBranch({ repoRoot: '/tmp/repo', runGit });
+    expect(result.ok).toBe(true);
+    expect(result.alreadyUpToDate).toBe(false);
+    expect(result.reason).toMatch(/merged origin\/dev/);
+    expect(calls.some((c) => c.join(' ') === 'merge --no-edit origin/dev')).toBe(true);
+  });
+
+  it('aborts and flags conflict when the merge fails', () => {
+    /** @type {string[][]} */
+    const calls = [];
+    const runGit = (_cmd, args) => {
+      calls.push(args);
+      const key = args.join(' ');
+      if (key === 'fetch origin dev') return { status: 0, stdout: '', stderr: '' };
+      if (key === 'rev-parse origin/dev') {
+        return { status: 0, stdout: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n', stderr: '' };
+      }
+      if (key === 'merge-base HEAD origin/dev') {
+        return { status: 0, stdout: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n', stderr: '' };
+      }
+      if (key === 'merge --no-edit origin/dev') {
+        return {
+          status: 1,
+          stdout:
+            'Auto-merging scripts/agent-loop.mjs\nCONFLICT (content): Merge conflict in scripts/agent-loop.mjs\n',
+          stderr: 'Automatic merge failed; fix conflicts and then commit the result.\n'
+        };
+      }
+      if (key === 'merge --abort') return { status: 0, stdout: '', stderr: '' };
+      throw new Error(`unexpected git ${key}`);
+    };
+    const result = mergeLatestDevIntoBranch({ repoRoot: '/tmp/repo', runGit });
+    expect(result.ok).toBe(false);
+    expect(result.conflict).toBe(true);
+    expect(result.reason).toMatch(/merge conflict/i);
+    expect(calls.some((c) => c.join(' ') === 'merge --abort')).toBe(true);
+  });
+});
+
+describe('buildMergeDevConflictComment / buildGhPrAddLabelArgs', () => {
+  it('mentions that automerge was not applied', () => {
+    const body = buildMergeDevConflictComment({
+      mergeOutput: 'CONFLICT (content): Merge conflict in scripts/agent-loop.mjs'
+    });
+    expect(body).toContain('Automerge was **not** applied');
+    expect(body).toContain('conflict');
+    expect(body).toContain('CONFLICT (content)');
+  });
+
+  it('builds a single-label edit argv', () => {
+    expect(
+      buildGhPrAddLabelArgs({
+        prUrl: 'https://github.com/goodeats/canvas-sketch-vibe/pull/99',
+        label: 'automerge'
+      })
+    ).toEqual([
+      'pr',
+      'edit',
+      'https://github.com/goodeats/canvas-sketch-vibe/pull/99',
+      '--add-label',
+      'automerge'
+    ]);
+  });
+});
+
+describe('updateBranchFromDevThenAutomerge', () => {
+  it('skips the label and comments when merging latest dev conflicts', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'agent-loop-merge-'));
+    /** @type {string[][]} */
+    const ghCalls = [];
+    const runGit = (_cmd, args) => {
+      const key = args.join(' ');
+      if (key === 'fetch origin dev') return { status: 0, stdout: '', stderr: '' };
+      if (key === 'rev-parse origin/dev') {
+        return { status: 0, stdout: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n', stderr: '' };
+      }
+      if (key === 'merge-base HEAD origin/dev') {
+        return { status: 0, stdout: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n', stderr: '' };
+      }
+      if (key === 'merge --no-edit origin/dev') {
+        return {
+          status: 1,
+          stdout: 'CONFLICT (content): Merge conflict in README.md\n',
+          stderr: 'Automatic merge failed; fix conflicts and then commit the result.\n'
+        };
+      }
+      if (key === 'merge --abort') return { status: 0, stdout: '', stderr: '' };
+      throw new Error(`unexpected git ${key}`);
+    };
+    const runGh = (args) => {
+      ghCalls.push(args);
+      return { status: 0, stdout: '', stderr: '' };
+    };
+    const result = updateBranchFromDevThenAutomerge({
+      repoRoot: tmp,
+      branch: 'agent/PAT-210',
+      prUrl: 'https://github.com/goodeats/canvas-sketch-vibe/pull/210',
+      runGit,
+      runGh
+    });
+    expect(result.ok).toBe(false);
+    expect(result.labeled).toBe(false);
+    expect(result.conflict).toBe(true);
+    expect(ghCalls[0]?.[0]).toBe('pr');
+    expect(ghCalls[0]?.[1]).toBe('comment');
+    expect(ghCalls.some((c) => c.includes('automerge'))).toBe(false);
+  });
+
+  it('pushes a merge commit then adds automerge when the tip moved', () => {
+    /** @type {string[][]} */
+    const gitCalls = [];
+    /** @type {string[][]} */
+    const ghCalls = [];
+    const runGit = (_cmd, args) => {
+      gitCalls.push(args);
+      const key = args.join(' ');
+      if (key === 'fetch origin dev') return { status: 0, stdout: '', stderr: '' };
+      if (key === 'rev-parse origin/dev') {
+        return { status: 0, stdout: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n', stderr: '' };
+      }
+      if (key === 'merge-base HEAD origin/dev') {
+        return { status: 0, stdout: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n', stderr: '' };
+      }
+      if (key === 'merge --no-edit origin/dev') {
+        return { status: 0, stdout: 'Merge made by the ort strategy.\n', stderr: '' };
+      }
+      if (key === 'push origin HEAD:refs/heads/agent/PAT-210') {
+        return { status: 0, stdout: '', stderr: '' };
+      }
+      throw new Error(`unexpected git ${key}`);
+    };
+    const runGh = (args) => {
+      ghCalls.push(args);
+      return { status: 0, stdout: '', stderr: '' };
+    };
+    const result = updateBranchFromDevThenAutomerge({
+      repoRoot: '/tmp/repo',
+      branch: 'agent/PAT-210',
+      prUrl: 'https://github.com/goodeats/canvas-sketch-vibe/pull/210',
+      runGit,
+      runGh
+    });
+    expect(result.ok).toBe(true);
+    expect(result.labeled).toBe(true);
+    expect(result.alreadyUpToDate).toBe(false);
+    expect(gitCalls.some((c) => c.join(' ') === 'push origin HEAD:refs/heads/agent/PAT-210')).toBe(true);
+    expect(ghCalls[0]).toEqual([
+      'pr',
+      'edit',
+      'https://github.com/goodeats/canvas-sketch-vibe/pull/210',
+      '--add-label',
+      'automerge'
+    ]);
+  });
+
+  it('adds automerge without pushing when already up to date', () => {
+    /** @type {string[][]} */
+    const gitCalls = [];
+    /** @type {string[][]} */
+    const ghCalls = [];
+    const runGit = (_cmd, args) => {
+      gitCalls.push(args);
+      const key = args.join(' ');
+      if (key === 'fetch origin dev') return { status: 0, stdout: '', stderr: '' };
+      if (key === 'rev-parse origin/dev') {
+        return { status: 0, stdout: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n', stderr: '' };
+      }
+      if (key === 'merge-base HEAD origin/dev') {
+        return { status: 0, stdout: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n', stderr: '' };
+      }
+      throw new Error(`unexpected git ${key}`);
+    };
+    const runGh = (args) => {
+      ghCalls.push(args);
+      return { status: 0, stdout: '', stderr: '' };
+    };
+    const result = updateBranchFromDevThenAutomerge({
+      repoRoot: '/tmp/repo',
+      branch: 'agent/PAT-210',
+      prUrl: 'https://github.com/goodeats/canvas-sketch-vibe/pull/210',
+      runGit,
+      runGh
+    });
+    expect(result.ok).toBe(true);
+    expect(result.labeled).toBe(true);
+    expect(result.alreadyUpToDate).toBe(true);
+    expect(gitCalls.some((c) => c[0] === 'push')).toBe(false);
+    expect(ghCalls).toHaveLength(1);
   });
 });

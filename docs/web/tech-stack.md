@@ -187,8 +187,9 @@ has to pass the same gates as every other PR.
    label. The body holds the spec, a Markdown link to the Linear issue, and the
    line the PR summary should keep (`Fixes PAT-NNN`).
 2. **DeepSeek writes the code in GitHub Actions** (OpenCode Ralph loop) on a
-   fresh `agent/PAT-NNN` branch cut from `dev`, then opens or updates a PR with
-   the `automerge` label.
+   fresh `agent/PAT-NNN` branch cut from `dev`, opens or updates a PR, merges
+   the latest `origin/dev` into that branch, then adds the `automerge` label
+   (skipped with a PR comment if that merge conflicts).
 3. **Four gates must pass:** `verify + build`, `branch flow`, `pr-guard`, and
    `GitGuardian Security Checks`. Skipped or neutral on those four does not
    count.

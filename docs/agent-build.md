@@ -22,7 +22,7 @@ No schedule / cron. Only one run per ticket at a time (`concurrency` group).
 | CLI | `@opencode/cli@2.3.2` via `opencode run --standalone --auto --archived --format json` |
 | Loop | [`scripts/agent-loop.sh`](../scripts/agent-loop.sh) → [`scripts/agent-loop.mjs`](../scripts/agent-loop.mjs) |
 | Branch | `agent/<ticket>` (e.g. `agent/PAT-139`) from a fresh `origin/dev` checkout each run |
-| Success | Push branch, open or update the PR to `dev`, add `automerge` |
+| Success | Push branch, open or update the PR to `dev`, **merge latest `origin/dev` into the PR branch**, then add `automerge` |
 | Log | JSON artifact `agent-build-summary-*` plus the job summary (iterations, tokens, estimated USD, result) |
 
 ## PR title and body
@@ -53,12 +53,23 @@ Each run starts fresh from `dev` (`git checkout -B agent/<ticket> origin/dev`). 
 
 | Remote state for `agent/<ticket>` | What happens |
 | --------------------------------- | ------------ |
-| No remote branch | `git push` + `gh pr create` + `automerge` |
-| Branch exists, **no** open PR (e.g. push succeeded then `gh pr create` failed) | `git push --force-with-lease` against the fetched remote SHA, then create the PR + `automerge` |
-| Open PR already exists for that head | Force-with-lease push, **update** that PR's title/body (no second `gh pr create`), ensure `automerge` |
+| No remote branch | `git push` + `gh pr create`, then merge-dev → `automerge` |
+| Branch exists, **no** open PR (e.g. push succeeded then `gh pr create` failed) | `git push --force-with-lease` against the fetched remote SHA, create the PR, then merge-dev → `automerge` |
+| Open PR already exists for that head | Force-with-lease push, **update** that PR's title/body (no second `gh pr create`), then merge-dev → `automerge` |
 | Head already has a **merged** PR | Do not reuse the branch; push `agent/<ticket>-<run_id>` and open a new PR |
 
 `--force-with-lease` (not bare `--force`) refuses to overwrite if someone else advanced the remote tip after the job listed it.
+
+### Merge latest `dev` before `automerge` (PAT-210)
+
+After the PR is opened or updated, and **immediately before** adding the `automerge` label, the loop:
+
+1. `git fetch origin dev`
+2. Merges `origin/dev` into the PR branch with a normal merge commit (not a rebase / force-push)
+3. Pushes that merge when `dev` had moved
+4. Only then runs `gh pr edit … --add-label automerge`
+
+If the merge hits a conflict (or otherwise fails), the loop **does not** add `automerge`. It comments on the PR with the merge output, prints `::error::` in the workflow log, and exits non-zero so concurrent automerges no longer race the label onto a stale head.
 
 ## Caps
 
