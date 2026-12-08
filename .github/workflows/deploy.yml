@@ -126,7 +126,8 @@ jobs:
       - name: Smoke check production
         if: github.ref_name == 'main'
         run: |
-          for attempt in 1 2 3 4 5 6; do
+          # ~180s at 10s interval (was 6 attempts / ~60s; PAT-207).
+          for attempt in $(seq 1 18); do
             body=$(curl -fsS "https://traingles.com/healthz" || true)
             echo "attempt $attempt: $body"
             case "$body" in *'"commit":"${{ github.sha }}"'*) exit 0 ;; esac
