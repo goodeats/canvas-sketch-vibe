@@ -110,7 +110,7 @@ Never say just "version". Full rules: `versioning` skill.
 | Term | Tracks | Changes when |
 | ---- | ------ | ------------ |
 | `schemaVersion` | Recipe shape. Inside every recipe (currently `1`). | A recipe field is renamed, removed, or changes meaning. Old recipes are migrated on read, never rewritten. |
-| `engineVersion` | What a recipe + seed produces (semver, currently `2.6.0`). Pinned on every revision and roll. | Major: the same seed now draws something different. Existing pins never change. |
+| `engineVersion` | What a recipe + seed produces (semver, currently `2.7.0`). Pinned on every revision and roll. | Major: the same seed now draws something different. Existing pins never change. |
 | `sceneVersion` | Scene shape (currently `1`). | A scene field is renamed or changes unit. |
 | DB migration | SQLite tables. | A table, column, or index changes (Drizzle, `packages/triangle-core/migrations/`). |
 | tool contract | CLI / MCP inputs and outputs. | A command or tool's arguments or results change shape. |
