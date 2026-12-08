@@ -60,3 +60,7 @@ npm run mcp       # triangle MCP server on stdio
 | [docs/shipping.md](docs/shipping.md) | Branch flow (`dev` → `main`) |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute |
 | [SECURITY.md](SECURITY.md) | How to report vulnerabilities |
+
+## License
+
+The source code is [MIT licensed](LICENSE). Artwork, rolls, and generated SVG/PNG outputs are © 2026 Pat Needham, all rights reserved, and are not covered by MIT — see [LICENSE-ART.md](LICENSE-ART.md).
