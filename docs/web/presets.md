@@ -76,6 +76,8 @@ it to modulate size, rotation, fill lightness, or density (engine 2.5.0).
   warm or cool tile color (1.5.0).
 - **tessellate-grout** — a full-bleed tiling with dark outlines that read as
   grout lines (1.5.0).
+- **tessellate-framed** — a 14-column tessellation inside a 15/30/70/40% frame on
+  a portrait canvas; engine 2.8.0 clips tiles to that frame
 - **tessellate-jitter** — an edge-sharing tessellation whose mesh cells keep
   their indices but drift on a small seeded jitter (2.6.0, layout `jitter`).
 - **plot-tessellate** — a one-ink tessellation with line width 0, built for

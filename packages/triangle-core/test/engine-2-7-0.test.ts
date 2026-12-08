@@ -27,8 +27,8 @@ function structuredRecipe(layout: Record<string, unknown>) {
 }
 
 describe('engine 2.7.0 tessellate seam hairline (PAT-121)', () => {
-  it('is the current released engine', () => {
-    expect(ENGINE_VERSION).toBe('2.7.0');
+  it('remains a released engine after 2.8.0', () => {
+    expect(ENGINE_VERSION).toBe('2.8.0');
     expect(isReleasedEngine('2.7.0')).toBe(true);
   });
 

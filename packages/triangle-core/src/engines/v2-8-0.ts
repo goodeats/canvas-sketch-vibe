@@ -1,0 +1,895 @@
+import { decodePngDataUri, type RgbaBuffer } from '../image/png-data-uri.js';
+import {
+  type ColorDesign,
+  type FillDesign,
+  type Recipe,
+  type RecipeDesigns,
+  RecipeError,
+  type RecipeLayer
+} from '../recipe/parse-recipe.js';
+import type { FieldDesign } from '../recipe/schema-v1.js';
+import {
+  type LockTrait,
+  parseSceneItemId,
+  type Scene,
+  type SceneItem,
+  type SceneLayer,
+  sceneItemId,
+  sceneItemSlotKey
+} from '../scene.js';
+import { applyToneHex, interpolateRangeHex } from './color-v2-4-0.js';
+import { evaluateFieldV2_8_0 } from './field-v2-8-0.js';
+import { type ImageFit, samplePixelColor } from './image-v1-4-0.js';
+import { type RgbaPixel, samplePixelRgba } from './image-v2-4-0.js';
+import { pixelConditionMatches, srgb8ToOklab } from './pixel-condition-v2-4-0.js';
+import { createStream, type RandomStream } from './rng-v2-8-0.js';
+
+/**
+ * Frozen engine 2.8.0 (PAT-122). Same as 2.7.0 (tessellate seam hairline), plus
+ * SVG clip of framed tessellate layers to their layer frame so the lattice fills
+ * the frame without spilling past it. Scene layers for framed tessellate carry an
+ * optional `clip` rect; the SVG renderer emits a per-layer `clipPath`. Unframed
+ * tessellate and every non-tessellate layout stay byte-identical to 2.7.0
+ * (aside from the engine stamp). The 2.7.0 same-colour seam hairline is kept.
+ *
+ * Structured-layout stability from 2.6.0 (PAT-194) is unchanged: `grid` keeps
+ * its rows × columns cell index, and the `tessellate` mesh keeps its row-major
+ * cell index. Triangle N is the same cell across frames and, at jitter 0,
+ * across seeds.
+ *
+ * A structured layout may set `jitter` in [0, 1]. 0 (or omitted) leaves the exact
+ * cell centre unchanged. A positive jitter blends the cell centre toward a seeded
+ * random point inside the layer frame. Non-tessellate recipes and unframed
+ * tessellate recipes stay byte-identical to 2.7.0 (aside from the engine stamp).
+ *
+ * Engine 2.5.0 fields are unchanged and frozen in `field-v2-8-0.ts`. A field with
+ * `target: "size"` samples at the triangle centre in normalized canvas space and
+ * clamps to `designs.size` min/max before format/basis. `target: "rotation"` sets
+ * the angle in degrees clockwise from up, replacing the rotate draw.
+ * `target: "colour"` adds an OKLCH lightness offset to the fill through tone's
+ * 2.3.0 `shift` mapping. `target: "density"` is a keep probability clamped to
+ * [0, 1] and culls after placement, drawing one `seed:layerN:field` uniform per
+ * slot. Locked size/rotation/fill wins; a locked position is never culled.
+ *
+ * Stream rule (skip): a locked trait does not call its RNG stream for that item.
+ * Streams are independent per trait (`position`, `size`, `fill`, `stroke`, `rotate`,
+ * `line`, `placement`, `field`), so locking one never advances another. Within a
+ * locked trait's stream, only unlocked slots consume draws, in generation order.
+ * A density field then takes one extra `field` draw per slot, in generation order,
+ * even when that slot is placement-skipped or density-culled.
+ */
+export const ENGINE_V2_8_0 = '2.8.0';
+
+/**
+ * Same-colour stroke width (canvas px) applied to stroke-less tessellate tiles so
+ * neighbouring fills cover the shared anti-aliased edge. Not run through stroke-fit.
+ */
+export const TESSELLATE_SEAM_HAIRLINE_PX = 0.5;
+const SCENE_V2_8_0 = 1;
+
+type PlacementSample = 'centroid' | 'vertices' | 'all';
+
+type Canvas = Recipe['canvas'];
+type Rotation = number | 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW';
+
+/** Rectangle in canvas pixels that one layer's layout fills. */
+interface LayoutFrame {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+interface BaseLockContext {
+  bySlot: Map<string, SceneItem>;
+  lock: ReadonlySet<LockTrait>;
+  ids: ReadonlySet<string> | undefined;
+}
+
+const compassDegrees: Record<Exclude<Rotation, number>, number> = {
+  N: 0,
+  NE: 45,
+  E: 90,
+  SE: 135,
+  S: 180,
+  SW: 225,
+  W: 270,
+  NW: 315
+};
+
+/** How far a miter corner of an equilateral triangle sticks out past the path, per unit of line width. */
+const miterOverhangPerLineWidth = 0.5 / Math.cos(Math.PI / 6);
+
+/**
+ * Placement sample points for an equilateral triangle (same geometry as the SVG renderer:
+ * circumradius = size/√3, vertex 0 at rotation). `centroid` is the centre only;
+ * `vertices` the three corners; `all` centre plus corners.
+ */
+function placementSamplePoints(
+  x: number,
+  y: number,
+  size: number,
+  rotation: number,
+  mode: PlacementSample
+): Array<{ x: number; y: number }> {
+  if (mode === 'centroid') return [{ x, y }];
+  const radius = size / Math.sqrt(3);
+  const vertices: Array<{ x: number; y: number }> = [];
+  for (let vertex = 0; vertex < 3; vertex += 1) {
+    const angle = ((rotation + vertex * 120) * Math.PI) / 180;
+    vertices.push({
+      x: x + radius * Math.sin(angle),
+      y: y - radius * Math.cos(angle)
+    });
+  }
+  if (mode === 'vertices') return vertices;
+  return [{ x, y }, ...vertices];
+}
+
+/** True when any sample point matches `when` (pixels to avoid). */
+function placementConditionMatches(
+  sampleRgba: (x: number, y: number) => RgbaPixel | null,
+  when: NonNullable<RecipeDesigns['placement']>['when'],
+  points: Array<{ x: number; y: number }>
+): boolean {
+  return points.some((point) => pixelConditionMatches(sampleRgba(point.x, point.y), when));
+}
+
+function layerOpacity(layer: RecipeLayer): number {
+  return layer.opacity ?? 1;
+}
+
+function layerBlend(layer: RecipeLayer): SceneLayer['blend'] {
+  return layer.blend ?? 'normal';
+}
+
+function isDefaultStyle(layer: RecipeLayer): boolean {
+  return layerOpacity(layer) === 1 && layerBlend(layer) === 'normal';
+}
+
+/** Framed tessellate needs a scene layer so SVG can attach a clipPath (PAT-122). */
+function tessellateFrameClip(canvas: Canvas, layer: RecipeLayer): SceneLayer['clip'] | undefined {
+  if (layer.designs.layout.style !== 'tessellate' || layer.frame === undefined) return undefined;
+  return resolveLayerLayoutFrame(canvas, layer);
+}
+
+function sceneLayers(recipe: Recipe): SceneLayer[] | undefined {
+  const clips = recipe.layers.map((layer) => tessellateFrameClip(recipe.canvas, layer));
+  const anyClip = clips.some((clip) => clip !== undefined);
+  if (recipe.layers.length === 1 && recipe.layers.every(isDefaultStyle) && !anyClip) {
+    return undefined;
+  }
+  return recipe.layers.map((layer, index) => ({
+    index,
+    ...(layer.name === undefined ? {} : { name: layer.name }),
+    opacity: layerOpacity(layer),
+    blend: layerBlend(layer),
+    ...(clips[index] === undefined ? {} : { clip: clips[index] })
+  }));
+}
+
+function buildBaseLock(base: Recipe['base']): BaseLockContext | undefined {
+  if (base === undefined) return undefined;
+  const bySlot = new Map<string, SceneItem>();
+  for (const item of base.scene.items) {
+    const parsed = parseSceneItemId(item.id);
+    const slot = parsed?.slotKey ?? sceneItemSlotKey(item.layer, bySlot.size);
+    bySlot.set(slot, item);
+  }
+  return {
+    bySlot,
+    lock: new Set(base.lock),
+    ids: base.ids === undefined ? undefined : new Set(base.ids)
+  };
+}
+
+function resolveBaseItem(
+  base: BaseLockContext | undefined,
+  layerIndex: number,
+  index: number
+): { item: SceneItem; traits: ReadonlySet<LockTrait> } | undefined {
+  if (base === undefined) return undefined;
+  const item = base.bySlot.get(sceneItemSlotKey(layerIndex, index));
+  if (item === undefined) return undefined;
+  if (base.ids !== undefined && !base.ids.has(item.id ?? '')) return undefined;
+  return { item, traits: base.lock };
+}
+
+export function generateV2_8_0(recipe: Recipe, seed: string): Scene {
+  const layers = sceneLayers(recipe);
+  const base = buildBaseLock(recipe.base);
+  return {
+    sceneVersion: SCENE_V2_8_0,
+    engineVersion: ENGINE_V2_8_0,
+    schemaVersion: recipe.schemaVersion,
+    seed,
+    canvas: { ...recipe.canvas },
+    ...(layers === undefined ? {} : { layers }),
+    items: recipe.layers.flatMap((layer, layerIndex) =>
+      generateLayer(recipe.canvas, layer, layerIndex, seed, base)
+    )
+  };
+}
+
+/**
+ * Maps a layer onto the canvas. An omitted `frame` fills the canvas at (0, 0),
+ * the same path as engine 1.3.0. Image fit still maps over the full canvas, not
+ * the layout frame.
+ */
+function resolveLayerLayoutFrame(canvas: Canvas, layer: RecipeLayer): LayoutFrame {
+  const frame = layer.frame;
+  if (frame === undefined) {
+    return { x: 0, y: 0, width: canvas.width, height: canvas.height };
+  }
+  if (frame.format === 'pixel') {
+    return { x: frame.x, y: frame.y, width: frame.width, height: frame.height };
+  }
+  return {
+    x: (frame.x / 100) * canvas.width,
+    y: (frame.y / 100) * canvas.height,
+    width: (frame.width / 100) * canvas.width,
+    height: (frame.height / 100) * canvas.height
+  };
+}
+
+function needsPixel(designs: RecipeDesigns): boolean {
+  return designs.fill.basis === 'pixel' || designs.stroke.basis === 'pixel';
+}
+
+function needsImage(designs: RecipeDesigns): boolean {
+  return needsPixel(designs) || designs.placement !== undefined || designs.tone !== undefined;
+}
+
+/**
+ * One evaluator seed per field, drawn from `seed:layerN:field` at layer start.
+ * Only noise reads it; geometric fields ignore the seed but still take part so
+ * every field has an independent lattice if it becomes noise. Returns undefined
+ * when the layer has no fields, so no field stream is ever created without them.
+ * The same stream then supplies one density draw per slot (only when a density
+ * field exists); other transforms never advance it further.
+ */
+interface FieldContext {
+  seeds: string[];
+  random: RandomStream;
+}
+
+function resolveFieldSeeds(
+  designs: RecipeDesigns,
+  layerIndex: number,
+  seed: string
+): FieldContext | undefined {
+  if (designs.fields === undefined) return undefined;
+  const random = createStream(seed, layerIndex, 'field');
+  return {
+    seeds: designs.fields.map((_field, index) => `${seed}:${index}:${random.float()}`),
+    random
+  };
+}
+
+/** The single field for one target and its evaluator seed, if the layer has one. */
+function targetField(
+  designs: RecipeDesigns,
+  fieldContext: FieldContext | undefined,
+  target: FieldDesign['target']
+): { field: FieldDesign; seed: string } | undefined {
+  const fields = designs.fields;
+  if (fields === undefined || fieldContext === undefined) return undefined;
+  const index = fields.findIndex((field) => field.target === target);
+  if (index < 0) return undefined;
+  const field = fields[index];
+  const seed = fieldContext.seeds[index];
+  return field === undefined || seed === undefined ? undefined : { field, seed };
+}
+
+/** Recipe size units (percent or pixels) → canvas pixels, exactly as `resolveSize` does. */
+function sizeToCanvasPixels(value: number, size: RecipeDesigns['size'], canvas: Canvas): number {
+  if (size.format === 'pixel') return value;
+  return (value / 100) * (size.basis === 'canvas-width' ? canvas.width : canvas.height);
+}
+
+/**
+ * A size field's output is already in `designs.size` units. Clamp it to the
+ * existing min/max so a field can never draw outside the declared size range,
+ * then use the shared format/basis conversion. No size-stream draw is made.
+ */
+function resolveFieldSize(
+  field: FieldDesign,
+  seed: string,
+  size: RecipeDesigns['size'],
+  canvas: Canvas,
+  x: number,
+  y: number
+): number {
+  const sampled = evaluateFieldV2_8_0(field, x / canvas.width, y / canvas.height, seed);
+  const clamped = Math.min(size.max, Math.max(size.min, sampled));
+  return sizeToCanvasPixels(clamped, size, canvas);
+}
+
+/**
+ * A rotation field's output is already degrees clockwise from up, the same units
+ * as `designs.rotate`, so it sets the angle absolutely. It replaces the rotate
+ * draw (no draw from `seed:layerN:rotate`); the field output is used as-is, so a
+ * range like -180..180 points as written. A locked rotation wins.
+ */
+function resolveFieldRotation(
+  field: FieldDesign,
+  seed: string,
+  canvas: Canvas,
+  x: number,
+  y: number
+): number {
+  return evaluateFieldV2_8_0(field, x / canvas.width, y / canvas.height, seed);
+}
+
+/**
+ * A colour field's output is an OKLCH lightness offset in the same units as
+ * `designs.tone.amount`: the sampled value is added to L by tone's `shift`
+ * mapping and clamped to [0, 1], keeping C and h. Range is used as written, so
+ * `{ min: -0.3, max: 0.3 }` is a ±0.3 L ramp. Hue is untouched because tone's
+ * mapping is lightness-only; colour fields reuse it rather than adding a second
+ * colour path. It applies to the fill, tone's default target.
+ */
+function resolveFieldColour(field: FieldDesign, seed: string, canvas: Canvas, x: number, y: number): number {
+  return evaluateFieldV2_8_0(field, x / canvas.width, y / canvas.height, seed);
+}
+
+/** Null colours stay null, exactly as tone does. */
+function applyFieldColour(fill: string | null, lightnessOffset: number): string | null {
+  return fill === null ? null : applyToneHex(fill, 'shift', lightnessOffset, 0);
+}
+
+/**
+ * A density field's output is a keep probability, clamped to [0, 1]: values at or
+ * below 0 keep nothing and values at or above 1 keep everything. Each slot has
+ * one uniform draw from `seed:layerN:field`; it is culled when the draw is below
+ * `1 - keep`. This runs after placement resolves, so culling never moves a
+ * surviving triangle and never changes placement retry accounting.
+ */
+function densitySkips(
+  field: FieldDesign,
+  seed: string,
+  canvas: Canvas,
+  x: number,
+  y: number,
+  draw: number
+): boolean {
+  const sampled = evaluateFieldV2_8_0(field, x / canvas.width, y / canvas.height, seed);
+  const keep = Math.min(1, Math.max(0, sampled));
+  return draw < 1 - keep;
+}
+
+/** True when the layer declares a field for `target`, without creating a stream. */
+function hasFieldTarget(designs: RecipeDesigns, target: FieldDesign['target']): boolean {
+  return designs.fields?.some((field) => field.target === target) === true;
+}
+
+function generateLayer(
+  canvas: Canvas,
+  layer: RecipeLayer,
+  layerIndex: number,
+  seed: string,
+  base: BaseLockContext | undefined
+): SceneItem[] {
+  const designs = layer.designs;
+  const frame = resolveLayerLayoutFrame(canvas, layer);
+  const streams = {
+    position: createStream(seed, layerIndex, 'position'),
+    size: createStream(seed, layerIndex, 'size'),
+    fill: createStream(seed, layerIndex, 'fill'),
+    stroke: createStream(seed, layerIndex, 'stroke'),
+    rotate: createStream(seed, layerIndex, 'rotate'),
+    line: createStream(seed, layerIndex, 'line')
+  };
+  const placementRandom =
+    designs.placement === undefined ? undefined : createStream(seed, layerIndex, 'placement');
+  let image: RgbaBuffer | undefined;
+  let fit: ImageFit = 'cover';
+  if (needsImage(designs)) {
+    if (designs.image === undefined) {
+      throw new RecipeError(
+        designs.placement !== undefined
+          ? 'placement requires designs.image'
+          : designs.tone !== undefined
+            ? 'tone requires designs.image'
+            : 'fill or stroke basis "pixel" requires designs.image'
+      );
+    }
+    try {
+      image = decodePngDataUri(designs.image.source.uri);
+    } catch (error) {
+      throw new RecipeError((error as Error).message);
+    }
+    fit = designs.image.fit;
+  }
+  const sample = (x: number, y: number) =>
+    image === undefined ? null : samplePixelColor(image, canvas, fit, x, y);
+  const sampleRgba = (x: number, y: number) =>
+    image === undefined ? null : samplePixelRgba(image, canvas, fit, x, y);
+
+  if (designs.layout.style === 'tessellate') {
+    return tessellateLayer(
+      canvas,
+      designs,
+      designs.layout.columns,
+      designs.layout.jitter ?? 0,
+      frame,
+      layerIndex,
+      seed,
+      streams,
+      sample,
+      sampleRgba,
+      base
+    );
+  }
+  const count =
+    designs.layout.style === 'grid' ? designs.layout.rows * designs.layout.columns : designs.layout.count;
+
+  // Created only for layers with fields; each field takes one `field`-stream salt.
+  const fieldContext = resolveFieldSeeds(designs, layerIndex, seed);
+  const sizeTarget = targetField(designs, fieldContext, 'size');
+  const rotationTarget = targetField(designs, fieldContext, 'rotation');
+  const colourTarget = targetField(designs, fieldContext, 'colour');
+  const densityTarget = targetField(designs, fieldContext, 'density');
+
+  const items: SceneItem[] = [];
+  const placement = designs.placement;
+
+  for (let index = 0; index < count; index += 1) {
+    // One density draw per slot, whether or not it survives placement or is culled.
+    // The field value itself is sampled later at the final (possibly relocated) centre.
+    const densityDraw = densityTarget === undefined ? undefined : fieldContext?.random.float();
+    const id = sceneItemId(seed, layerIndex, index);
+    const pinned = resolveBaseItem(base, layerIndex, index);
+    const traits = pinned?.traits;
+    const lockPosition = traits?.has('position') === true;
+    const lockSize = traits?.has('size') === true;
+    const lockRotation = traits?.has('rotation') === true;
+    const lockFill = traits?.has('fill') === true;
+    const lockStroke = traits?.has('stroke') === true;
+    const lockLine = traits?.has('line') === true;
+
+    let x: number;
+    let y: number;
+    if (lockPosition && pinned) {
+      x = pinned.item.x;
+      y = pinned.item.y;
+    } else {
+      const position = resolvePosition(designs.layout, frame, index, streams.position);
+      x = position.x;
+      y = position.y;
+    }
+
+    const sampled = sample(x, y);
+    // A locked size wins over a field. A size field replaces the random size draw
+    // (so `seed:layerN:size` is untouched); otherwise the usual draw applies.
+    const rawSize =
+      lockSize && pinned
+        ? pinned.item.size
+        : sizeTarget !== undefined
+          ? resolveFieldSize(sizeTarget.field, sizeTarget.seed, designs.size, canvas, x, y)
+          : resolveSize(designs.size, canvas, streams.size);
+
+    let stroke: string | null;
+    if (lockStroke && pinned) {
+      stroke = pinned.item.stroke;
+    } else {
+      stroke = resolveColor(designs.stroke, designs.palette, index, streams.stroke, sampled);
+    }
+
+    let sampledLine: number;
+    if (lockLine && pinned) {
+      sampledLine = pinned.item.lineWidth;
+    } else {
+      sampledLine = resolveLineWidth(designs.line, rawSize, canvas, streams.line);
+    }
+    let lineWidth = stroke === null ? 0 : sampledLine;
+
+    let size: number;
+    if (lockSize && pinned) {
+      size = pinned.item.size;
+    } else {
+      size = Math.max(0, rawSize - (lineWidth / 2 + 2 * lineWidth * miterOverhangPerLineWidth));
+    }
+
+    // A locked rotation wins over a field. A rotation field sets the angle in
+    // degrees and replaces the random rotate draw (`seed:layerN:rotate` is untouched).
+    const rotation =
+      lockRotation && pinned
+        ? pinned.item.rotation
+        : rotationTarget !== undefined
+          ? resolveFieldRotation(rotationTarget.field, rotationTarget.seed, canvas, x, y)
+          : resolveRotation(designs.rotate, index, streams.rotate);
+
+    let fill: string | null;
+    if (lockFill && pinned) {
+      fill = pinned.item.fill;
+    } else {
+      fill = resolveFill(designs.fill, designs.palette, index, streams.fill, designs.stroke, stroke, sampled);
+    }
+
+    // Sampled at the same pre-placement centre as size and rotation, then applied
+    // to the final fill below (placement may re-sample a pixel fill).
+    const fieldLightness =
+      colourTarget === undefined || lockFill
+        ? undefined
+        : resolveFieldColour(colourTarget.field, colourTarget.seed, canvas, x, y);
+
+    // Locked position skips placement skip/retry (and its placement-stream draws).
+    if (!lockPosition && placement !== undefined && placementRandom !== undefined) {
+      const sampleMode: PlacementSample = placement.sample ?? 'centroid';
+      let matched = placementConditionMatches(
+        sampleRgba,
+        placement.when,
+        placementSamplePoints(x, y, size, rotation, sampleMode)
+      );
+      let relocated = false;
+      if (matched && placement.action === 'retry') {
+        const attempts = placement.maxAttempts ?? 4;
+        for (let attempt = 0; attempt < attempts; attempt += 1) {
+          const nextX = frame.x + placementRandom.range(0, frame.width);
+          const nextY = frame.y + placementRandom.range(0, frame.height);
+          if (
+            !placementConditionMatches(
+              sampleRgba,
+              placement.when,
+              placementSamplePoints(nextX, nextY, size, rotation, sampleMode)
+            )
+          ) {
+            x = nextX;
+            y = nextY;
+            matched = false;
+            relocated = true;
+            break;
+          }
+        }
+      }
+      if (matched) continue;
+      if (relocated && (designs.fill.basis === 'pixel' || designs.stroke.basis === 'pixel')) {
+        const resampled = sample(x, y);
+        if (designs.stroke.basis === 'pixel' && !lockStroke) {
+          stroke = resampled;
+          lineWidth = stroke === null ? 0 : sampledLine;
+        }
+        if (designs.fill.basis === 'pixel' && !lockFill) fill = resampled;
+      }
+    }
+
+    // Density is a post-placement cull at the final centre. A pinned item with a
+    // locked position is the presence hook, so density never removes it.
+    if (
+      densityTarget !== undefined &&
+      densityDraw !== undefined &&
+      !(lockPosition && pinned) &&
+      densitySkips(densityTarget.field, densityTarget.seed, canvas, x, y, densityDraw)
+    ) {
+      continue;
+    }
+
+    // A locked fill wins over a colour field, like locked size and rotation.
+    if (fieldLightness !== undefined) {
+      fill = applyFieldColour(fill, fieldLightness);
+    }
+
+    const toned = applyTone(designs, fill, stroke, sampleRgba(x, y));
+    items.push({
+      shape: designs.template.shape,
+      layer: layerIndex,
+      id,
+      x,
+      y,
+      size,
+      rotation,
+      fill: toned.fill,
+      stroke: toned.stroke,
+      lineWidth
+    });
+  }
+
+  return items;
+}
+
+/**
+ * Edge-to-edge lattice over the layout frame: side s = 2·frame.width/columns, row height h = s·√3/2,
+ * rows = ceil(frame.height/h), centres at x = k·s/2 for k in [0, columns]. (k + r) even points up
+ * (centroid 2h/3 below the row top), odd points down (h/3). Row-major; no position, size, or rotate
+ * draws unless `jitter` is greater than 0, which blends the centre toward seeded random points.
+ */
+function tessellateLayer(
+  canvas: Canvas,
+  designs: RecipeDesigns,
+  columns: number,
+  jitter: number,
+  frame: LayoutFrame,
+  layerIndex: number,
+  seed: string,
+  streams: { position: RandomStream; fill: RandomStream; stroke: RandomStream; line: RandomStream },
+  sample: (x: number, y: number) => string | null,
+  sampleRgba: (x: number, y: number) => RgbaPixel | null,
+  base: BaseLockContext | undefined
+): SceneItem[] {
+  const side = (2 * frame.width) / columns;
+  const rowHeight = (side * Math.sqrt(3)) / 2;
+  const rows = Math.ceil(frame.height / rowHeight);
+  const items: SceneItem[] = [];
+
+  // Tessellate fixes size and rotation, so only colour and density fields apply
+  // here. Salts are drawn only when one of those exists; size/rotation-only
+  // tessellate recipes keep the exact field-free path.
+  const fieldContext =
+    hasFieldTarget(designs, 'colour') || hasFieldTarget(designs, 'density')
+      ? resolveFieldSeeds(designs, layerIndex, seed)
+      : undefined;
+  const colourTarget = fieldContext === undefined ? undefined : targetField(designs, fieldContext, 'colour');
+  const densityTarget =
+    fieldContext === undefined ? undefined : targetField(designs, fieldContext, 'density');
+
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column <= columns; column += 1) {
+      // One density draw per slot, even when placement skips the slot or the cull drops it.
+      const densityDraw = densityTarget === undefined ? undefined : fieldContext?.random.float();
+      const index = row * (columns + 1) + column;
+      const id = sceneItemId(seed, layerIndex, index);
+      const pinned = resolveBaseItem(base, layerIndex, index);
+      const traits = pinned?.traits;
+      const lockPosition = traits?.has('position') === true;
+      const lockSize = traits?.has('size') === true;
+      const lockRotation = traits?.has('rotation') === true;
+      const lockFill = traits?.has('fill') === true;
+      const lockStroke = traits?.has('stroke') === true;
+      const lockLine = traits?.has('line') === true;
+
+      const up = (column + row) % 2 === 0;
+      const cellX = frame.x + (column * side) / 2;
+      const cellY = frame.y + row * rowHeight + (up ? (2 * rowHeight) / 3 : rowHeight / 3);
+      let x = cellX;
+      let y = cellY;
+      if (lockPosition && pinned) {
+        x = pinned.item.x;
+        y = pinned.item.y;
+      } else if (jitter > 0) {
+        // Blend the stable cell centre toward a seeded random point in the frame.
+        // The cell index (and therefore scene item id) does not change.
+        const randomX = frame.x + streams.position.range(0, frame.width);
+        const randomY = frame.y + streams.position.range(0, frame.height);
+        if (jitter === 1) {
+          x = randomX;
+          y = randomY;
+        } else {
+          x = cellX + jitter * (randomX - cellX);
+          y = cellY + jitter * (randomY - cellY);
+        }
+      }
+
+      const sampled = sample(x, y);
+      const stroke =
+        lockStroke && pinned
+          ? pinned.item.stroke
+          : resolveColor(designs.stroke, designs.palette, index, streams.stroke, sampled);
+      const sampledLine =
+        lockLine && pinned
+          ? pinned.item.lineWidth
+          : resolveLineWidth(designs.line, side, canvas, streams.line);
+      const lineWidth = stroke === null ? 0 : sampledLine;
+      const size =
+        lockSize && pinned
+          ? pinned.item.size
+          : Math.max(0, side - (lineWidth / 2 + 2 * lineWidth * miterOverhangPerLineWidth));
+      let fill =
+        lockFill && pinned
+          ? pinned.item.fill
+          : resolveFill(designs.fill, designs.palette, index, streams.fill, designs.stroke, stroke, sampled);
+      const rotation = lockRotation && pinned ? pinned.item.rotation : up ? 0 : 180;
+
+      const placement = designs.placement;
+      if (
+        !lockPosition &&
+        placement !== undefined &&
+        placementConditionMatches(
+          sampleRgba,
+          placement.when,
+          placementSamplePoints(x, y, size, rotation, placement.sample ?? 'centroid')
+        )
+      ) {
+        continue;
+      }
+
+      // Density is a post-placement cull at the final centre. A pinned item with
+      // a locked position is the presence hook, so density never removes it.
+      if (
+        densityTarget !== undefined &&
+        densityDraw !== undefined &&
+        !(lockPosition && pinned) &&
+        densitySkips(densityTarget.field, densityTarget.seed, canvas, x, y, densityDraw)
+      ) {
+        continue;
+      }
+
+      // A locked fill wins over a colour field, like locked size and rotation.
+      if (!lockFill && colourTarget !== undefined) {
+        fill = applyFieldColour(
+          fill,
+          resolveFieldColour(colourTarget.field, colourTarget.seed, canvas, x, y)
+        );
+      }
+
+      const toned = applyTone(designs, fill, stroke, sampleRgba(x, y));
+      // PAT-121: cover shared edges with a same-colour hairline. Size was already
+      // computed with no stroke-fit (stroke was null), so the tile still fills its
+      // cell; the stroke only overlaps neighbours. A user-set stroke keeps lineWidth.
+      const seamHairline = toned.stroke === null && toned.fill !== null;
+      items.push({
+        shape: designs.template.shape,
+        layer: layerIndex,
+        id,
+        x,
+        y,
+        size,
+        rotation,
+        fill: toned.fill,
+        stroke: seamHairline ? toned.fill : toned.stroke,
+        lineWidth: seamHairline ? TESSELLATE_SEAM_HAIRLINE_PX : lineWidth
+      });
+    }
+  }
+
+  return items;
+}
+
+/**
+ * After colours resolve (and after placement), sample the centre. Condition false or
+ * no-sample → unchanged. True → shift targeted non-null colours in OKLCH L only.
+ * match-stroke already bound against the untoned stroke.
+ */
+function applyTone(
+  designs: RecipeDesigns,
+  fill: string | null,
+  stroke: string | null,
+  pixel: RgbaPixel | null
+): { fill: string | null; stroke: string | null } {
+  const tone = designs.tone;
+  if (tone === undefined || !pixelConditionMatches(pixel, tone.when) || pixel === null) {
+    return { fill, stroke };
+  }
+  const pixelL = srgb8ToOklab(pixel).l;
+  let nextFill = fill;
+  let nextStroke = stroke;
+  for (const target of tone.targets) {
+    if (target === 'fill' && nextFill !== null) {
+      nextFill = applyToneHex(nextFill, tone.mode, tone.amount, pixelL);
+    }
+    if (target === 'stroke' && nextStroke !== null) {
+      nextStroke = applyToneHex(nextStroke, tone.mode, tone.amount, pixelL);
+    }
+  }
+  return { fill: nextFill, stroke: nextStroke };
+}
+
+function resolvePosition(
+  layout: RecipeDesigns['layout'],
+  frame: LayoutFrame,
+  index: number,
+  random: RandomStream
+): { x: number; y: number } {
+  if (layout.style === 'grid') {
+    const stepX = frame.width / (layout.columns - 1);
+    const stepY = frame.height / (layout.rows - 1);
+    const cellX = frame.x + (index % layout.columns) * stepX;
+    const cellY = frame.y + Math.floor(index / layout.columns) * stepY;
+    const jitter = layout.jitter ?? 0;
+    if (jitter === 0) return { x: cellX, y: cellY };
+    // Blend the stable cell centre toward a seeded random point in the frame.
+    const randomX = frame.x + random.range(0, frame.width);
+    const randomY = frame.y + random.range(0, frame.height);
+    if (jitter === 1) return { x: randomX, y: randomY };
+    return {
+      x: cellX + jitter * (randomX - cellX),
+      y: cellY + jitter * (randomY - cellY)
+    };
+  }
+  return {
+    x: frame.x + random.range(0, frame.width),
+    y: frame.y + random.range(0, frame.height)
+  };
+}
+
+function resolveSize(size: RecipeDesigns['size'], canvas: Canvas, random: RandomStream): number {
+  return sizeToCanvasPixels(random.range(size.min, size.max), size, canvas);
+}
+
+/**
+ * Recipe-unit width before format and basis. A fixed number draws nothing.
+ * A `{ min, max }` range draws one uniform sample from `seed:layerN:line` ([min, max), same as size).
+ * Position and field modulators replace this sampler; format, basis, and stroke-fit stay in `resolveLineWidth`.
+ */
+interface LineWidthSampler {
+  uniform(min: number, max: number): number;
+}
+
+function sampleLineWidth(line: RecipeDesigns['line'], sampler: LineWidthSampler): number {
+  if (typeof line.width === 'number') return line.width;
+  return sampler.uniform(line.width.min, line.width.max);
+}
+
+function resolveLineWidth(
+  line: RecipeDesigns['line'],
+  size: number,
+  canvas: Canvas,
+  random: RandomStream
+): number {
+  const width = sampleLineWidth(line, { uniform: (min, max) => random.range(min, max) });
+  if (line.format === 'pixel') return width;
+  const basisLength = { size, 'canvas-width': canvas.width, 'canvas-height': canvas.height }[line.basis];
+  return (width / 100) * basisLength;
+}
+
+function resolveColor(
+  design: ColorDesign,
+  palette: string[],
+  index: number,
+  random: RandomStream,
+  sampled: string | null
+): string | null {
+  if (design.basis === 'pixel') return sampled;
+  // One draw from this design's stream (fill or stroke), and only for this basis.
+  if (design.basis === 'range') return interpolateRangeHex(design.from, design.to, random.float());
+  switch (design.basis) {
+    case 'none':
+      return null;
+    case 'defined':
+      return design.color;
+    case 'random':
+      return `#${random.int(0, 0xffffff).toString(16).padStart(6, '0')}`;
+    case 'palette-selected':
+      return palette[0]!;
+    case 'palette-random':
+      return random.pick(palette);
+    case 'palette-loop':
+      return palette[index % palette.length]!;
+    case 'palette-loop-reverse':
+      return palette[palette.length - 1 - (index % palette.length)]!;
+  }
+}
+
+function normalizeHex(color: string): string {
+  return color.toLowerCase();
+}
+
+function resolveFill(
+  design: FillDesign,
+  palette: string[],
+  index: number,
+  random: RandomStream,
+  strokeDesign: ColorDesign,
+  stroke: string | null,
+  sampled: string | null
+): string | null {
+  if (design.basis === 'match-stroke') {
+    if (stroke === null) return null;
+    // A range stroke is a new hex almost every triangle. Membership in `colors`
+    // never hits it, which is why 1.7.0 painted hollow outlines. Copy the sample.
+    // Discrete bases still fill only when the hex is listed. No fill-stream draw.
+    if (strokeDesign.basis === 'range') return stroke;
+    const allowed = new Set(design.colors.map(normalizeHex));
+    return allowed.has(normalizeHex(stroke)) ? stroke : null;
+  }
+  return resolveColor(design, palette, index, random, sampled);
+}
+
+function toDegrees(value: Rotation): number {
+  return typeof value === 'number' ? value : compassDegrees[value];
+}
+
+function resolveRotation(rotate: RecipeDesigns['rotate'], index: number, random: RandomStream): number {
+  switch (rotate.basis) {
+    case 'defined':
+      return toDegrees(rotate.value);
+    case 'random':
+      return random.range(rotate.min, rotate.max);
+    case 'values-random':
+      return toDegrees(random.pick(rotate.values));
+    case 'values-loop':
+      return toDegrees(rotate.values[index % rotate.values.length]!);
+    case 'values-loop-reverse':
+      return toDegrees(rotate.values[rotate.values.length - 1 - (index % rotate.values.length)]!);
+  }
+}

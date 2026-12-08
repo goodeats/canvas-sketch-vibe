@@ -140,7 +140,7 @@ describe('match-stroke fill goldens', () => {
       expect(scene.engineVersion).toBe('2.0.0');
       const current = generate(recipe, goldenSeed);
       expect(current.engineVersion).toBe(ENGINE_VERSION);
-      expect(ENGINE_VERSION).toBe('2.7.0');
+      expect(ENGINE_VERSION).toBe('2.8.0');
       expect(scene.items.every((item) => item.fill === item.stroke && item.fill !== null)).toBe(true);
       expect(artwork(current)).toEqual(artwork(scene));
       expect(renderSvg(current)).toBe(renderSvg(scene));
