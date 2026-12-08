@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "name": "tessellate-framed",
+  "description": "Framed tessellate lattice (engine 2.8.0 clips tiles to the layer frame). 14 columns in a 15/30/70/40% frame on a portrait canvas.",
+  "canvas": { "width": 1440, "height": 3120, "background": "#101014" },
+  "layers": [
+    {
+      "name": "tiles",
+      "frame": { "x": 15, "y": 30, "width": 70, "height": 40 },
+      "designs": {
+        "layout": { "style": "tessellate", "columns": 14 },
+        "size": { "min": 1, "max": 1 },
+        "palette": ["#f2c14e", "#f78154", "#4d9078", "#5fad56", "#b4436c", "#2e4057"],
+        "fill": { "basis": "palette-random" },
+        "stroke": { "basis": "none" },
+        "rotate": { "basis": "defined", "value": "N" }
+      }
+    }
+  ]
+}

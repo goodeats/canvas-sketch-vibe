@@ -23,7 +23,9 @@ const goldenSeed = 'golden';
 const CURRENT_ENGINE_SVG_SUFFIX: Record<string, string> = {
   'tessellate-palette-random': '.2-7-0',
   'tessellate-palette-loop': '.2-7-0',
-  'tessellate-jitter': '.2-7-0'
+  'tessellate-jitter': '.2-7-0',
+  // New framed fixture only exists on 2.8.0+ (clipPath); older engines are untested here.
+  'tessellate-framed': '.2-8-0'
 };
 
 describe('recipe fixtures (every schema version, forever)', () => {

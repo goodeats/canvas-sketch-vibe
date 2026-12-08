@@ -62,12 +62,14 @@ export const designs = z
         });
       }
     }
-    const fixedRotation = value.rotate.basis === 'defined' && value.rotate.value === 0;
+    const fixedRotation =
+      value.rotate.basis === 'defined' && (value.rotate.value === 0 || value.rotate.value === 'N');
     if (value.layout.style === 'tessellate' && !fixedRotation) {
       ctx.addIssue({
         code: 'custom',
         path: ['rotate'],
-        message: 'layout "tessellate" fixes rotation; omit rotate or use {basis:"defined", value:0}'
+        message:
+          'layout "tessellate" fixes rotation; omit rotate or use {basis:"defined", value:0} or {basis:"defined", value:"N"}'
       });
     }
   });

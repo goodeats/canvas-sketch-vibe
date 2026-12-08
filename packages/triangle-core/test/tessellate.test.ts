@@ -187,7 +187,7 @@ describe('tessellate layout geometry (engine 1.5.0)', () => {
 });
 
 describe('tessellate validation', () => {
-  it('accepts omitted rotate and {basis:"defined", value:0}', () => {
+  it('accepts omitted rotate, {basis:"defined", value:0}, and compass N', () => {
     expect(() => parseRecipe(tessellate({ width: 100, height: 100, columns: 4 }))).not.toThrow();
     expect(() =>
       parseRecipe(
@@ -199,12 +199,22 @@ describe('tessellate validation', () => {
         })
       )
     ).not.toThrow();
+    expect(() =>
+      parseRecipe(
+        tessellate({
+          width: 100,
+          height: 100,
+          columns: 4,
+          designs: { rotate: { basis: 'defined', value: 'N' } }
+        })
+      )
+    ).not.toThrow();
   });
 
   it('rejects every other rotate design at layers[0].designs.rotate', () => {
     for (const rotate of [
       { basis: 'defined', value: 90 },
-      { basis: 'defined', value: 'N' },
+      { basis: 'defined', value: 'NE' },
       { basis: 'random' },
       { basis: 'random', min: 0, max: 0 },
       { basis: 'values-random', values: [0] },
@@ -257,7 +267,7 @@ describe('tessellate validation', () => {
   it('describes the ignored size and fixed rotation in the advertised JSON Schema', () => {
     const schema = JSON.stringify(z.toJSONSchema(recipeV1, { io: 'input' }));
     expect(schema).toContain('ignored under layout \\"tessellate\\"');
-    expect(schema).toContain('size is ignored and rotate must be omitted or {basis:\\"defined\\", value:0}');
+    expect(schema).toContain('compass \\"N\\" is accepted as 0');
   });
 });
 
@@ -347,8 +357,8 @@ describe('tessellate engine pinning', () => {
       );
     }
     expect(generate(recipe, goldenSeed, '1.5.0').engineVersion).toBe('1.5.0');
-    expect(generate(recipe, goldenSeed).engineVersion).toBe('2.7.0');
-    expect(ENGINE_VERSION).toBe('2.7.0');
+    expect(generate(recipe, goldenSeed).engineVersion).toBe('2.8.0');
+    expect(ENGINE_VERSION).toBe('2.8.0');
   });
 });
 
