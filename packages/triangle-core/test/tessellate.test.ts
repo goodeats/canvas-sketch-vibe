@@ -347,21 +347,17 @@ describe('tessellate engine pinning', () => {
       );
     }
     expect(generate(recipe, goldenSeed, '1.5.0').engineVersion).toBe('1.5.0');
-    expect(generate(recipe, goldenSeed).engineVersion).toBe('2.6.0');
-    expect(ENGINE_VERSION).toBe('2.6.0');
+    expect(generate(recipe, goldenSeed).engineVersion).toBe('2.7.0');
+    expect(ENGINE_VERSION).toBe('2.7.0');
   });
 });
 
 describe('tessellate fixture goldens', () => {
   for (const name of fixtureNames) {
-    it(`${name}: scene JSON and SVG goldens for seed golden`, async () => {
+    it(`${name}: scene JSON and SVG goldens for seed golden on engine 1.5.0`, async () => {
       const recipe = parseRecipe(JSON.parse(readFileSync(join(recipesRoot, `${name}.json`), 'utf8')));
       const scene = generate(recipe, goldenSeed, '1.5.0');
       expect(scene.engineVersion).toBe('1.5.0');
-      const current = generate(recipe, goldenSeed);
-      expect(current.engineVersion).toBe(ENGINE_VERSION);
-      expect(artwork(current)).toEqual(artwork(scene));
-      expect(renderSvg(current)).toBe(renderSvg(scene));
       await expect(`${JSON.stringify(scene, null, 2)}\n`).toMatchFileSnapshot(
         join('__goldens__', 'v1', `${name}.scene.json`)
       );
@@ -369,7 +365,24 @@ describe('tessellate fixture goldens', () => {
     });
   }
 
-  it('the grout fixture leaves a gap between tiles; the others tile gap-free', () => {
+  it('grout stays byte-identical on the current engine; stroke-less tiles gain the 2.7.0 hairline', () => {
+    for (const name of fixtureNames) {
+      const recipe = parseRecipe(JSON.parse(readFileSync(join(recipesRoot, `${name}.json`), 'utf8')));
+      const historical = generate(recipe, goldenSeed, '1.5.0');
+      const current = generate(recipe, goldenSeed);
+      expect(current.engineVersion).toBe(ENGINE_VERSION);
+      if (name === 'tessellate-grout') {
+        expect(artwork(current)).toEqual(artwork(historical));
+        expect(renderSvg(current)).toBe(renderSvg(historical));
+      } else {
+        expect(artwork(current)).not.toEqual(artwork(historical));
+        expect(current.items.every((item) => item.stroke === item.fill && item.lineWidth === 0.5)).toBe(true);
+        expect(current.items.map((item) => item.size)).toEqual(historical.items.map((item) => item.size));
+      }
+    }
+  });
+
+  it('the grout fixture leaves a gap between tiles; the others tile gap-free with a seam hairline', () => {
     for (const name of fixtureNames) {
       const recipe = parseRecipe(JSON.parse(readFileSync(join(recipesRoot, `${name}.json`), 'utf8')));
       const side =
@@ -378,7 +391,9 @@ describe('tessellate fixture goldens', () => {
       if (name === 'tessellate-grout') {
         expect(items.every((item) => item.stroke === '#1b1b1f' && item.size < side)).toBe(true);
       } else {
-        expect(items.every((item) => item.stroke === null && item.size === side)).toBe(true);
+        expect(
+          items.every((item) => item.stroke === item.fill && item.lineWidth === 0.5 && item.size === side)
+        ).toBe(true);
       }
     }
   });
