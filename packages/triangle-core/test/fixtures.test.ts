@@ -25,7 +25,11 @@ const CURRENT_ENGINE_SVG_SUFFIX: Record<string, string> = {
   'tessellate-palette-loop': '.2-7-0',
   'tessellate-jitter': '.2-7-0',
   // New framed fixture only exists on 2.8.0+ (clipPath); older engines are untested here.
-  'tessellate-framed': '.2-8-0'
+  'tessellate-framed': '.2-8-0',
+  // Rotatable tessellate (PAT-124) is 2.9.0-only.
+  'tessellate-angle-0': '.2-9-0',
+  'tessellate-angle-ne': '.2-9-0',
+  'tessellate-angle-17': '.2-9-0'
 };
 
 describe('recipe fixtures (every schema version, forever)', () => {

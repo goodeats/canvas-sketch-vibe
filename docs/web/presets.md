@@ -78,6 +78,11 @@ it to modulate size, rotation, fill lightness, or density (engine 2.5.0).
   grout lines (1.5.0).
 - **tessellate-framed** — a 14-column tessellation inside a 15/30/70/40% frame on
   a portrait canvas; engine 2.8.0 clips tiles to that frame
+- **tessellate-angle-0** — explicit `layout.angle` 0 on an unframed lattice
+  (2.9.0; matches omitted-angle output)
+- **tessellate-angle-ne** — framed lattice rotated NE / 45° about the frame
+  centre (2.9.0)
+- **tessellate-angle-17** — framed lattice at an arbitrary 17° (2.9.0)
 - **tessellate-jitter** — an edge-sharing tessellation whose mesh cells keep
   their indices but drift on a small seeded jitter (2.6.0, layout `jitter`).
 - **plot-tessellate** — a one-ink tessellation with line width 0, built for

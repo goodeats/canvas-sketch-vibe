@@ -35,11 +35,42 @@ function layerFrameSize(canvas: Recipe['canvas'], layer: RecipeLayer): { width: 
   return { width: (frame.width / 100) * canvas.width, height: (frame.height / 100) * canvas.height };
 }
 
-/** `(columns + 1) × rows` with the same arithmetic as the tessellate engine, so validation and output agree. */
-export function tessellateItemCount(frame: { width: number; height: number }, columns: number): number {
+/**
+ * Axis-aligned coverage size for a tessellate lattice at `angleDegrees`.
+ * Angle 0 is the layer frame; a non-zero angle uses the AABB of the frame
+ * rotated about its centre (same arithmetic as engine 2.9.0).
+ */
+export function tessellateCoverageSize(
+  frame: { width: number; height: number },
+  angleDegrees = 0
+): { width: number; height: number } {
+  const angle = ((angleDegrees % 360) + 360) % 360;
+  if (angle === 0) return { width: frame.width, height: frame.height };
+  const rad = (angle * Math.PI) / 180;
+  const cos = Math.abs(Math.cos(rad));
+  const sin = Math.abs(Math.sin(rad));
+  return {
+    width: frame.width * cos + frame.height * sin,
+    height: frame.width * sin + frame.height * cos
+  };
+}
+
+/** `(colSteps + 1) × rows` with the same arithmetic as the tessellate engine, so validation and output agree. */
+export function tessellateItemCount(
+  frame: { width: number; height: number },
+  columns: number,
+  angleDegrees = 0
+): number {
   const side = (2 * frame.width) / columns;
   const rowHeight = (side * Math.sqrt(3)) / 2;
-  return (columns + 1) * Math.ceil(frame.height / rowHeight);
+  const angle = ((angleDegrees % 360) + 360) % 360;
+  if (angle === 0) {
+    return (columns + 1) * Math.ceil(frame.height / rowHeight);
+  }
+  const coverage = tessellateCoverageSize(frame, angle);
+  const colSteps = Math.ceil(coverage.width / (side / 2) - 1e-12);
+  const rows = Math.ceil(coverage.height / rowHeight - 1e-12);
+  return (colSteps + 1) * rows;
 }
 
 export function layerItemCount(canvas: Recipe['canvas'], layer: RecipeLayer): number {
@@ -50,7 +81,11 @@ export function layerItemCount(canvas: Recipe['canvas'], layer: RecipeLayer): nu
     case 'random':
       return layout.count;
     case 'tessellate':
-      return tessellateItemCount(layerFrameSize(canvas, layer), layout.columns);
+      return tessellateItemCount(
+        layerFrameSize(canvas, layer),
+        layout.columns,
+        tessellateAngleDegrees(layout.angle)
+      );
   }
 }
 
@@ -71,6 +106,27 @@ export const FIELDS_ENGINE_VERSION = '2.5.0';
 
 /** First engine pin that understands structured-layout `jitter` (PAT-194). */
 export const STRUCTURED_LAYOUT_ENGINE_VERSION = '2.6.0';
+
+/** First engine pin that understands tessellate `layout.angle` (PAT-124). */
+export const TESSELLATE_ANGLE_ENGINE_VERSION = '2.9.0';
+
+const compassAngleDegrees: Record<string, number> = {
+  N: 0,
+  NE: 45,
+  E: 90,
+  SE: 135,
+  S: 180,
+  SW: 225,
+  W: 270,
+  NW: 315
+};
+
+/** Degrees clockwise from up for a tessellate `angle` (number or compass). */
+export function tessellateAngleDegrees(angle: number | string | undefined): number {
+  if (angle === undefined) return 0;
+  if (typeof angle === 'number') return angle;
+  return compassAngleDegrees[angle] ?? 0;
+}
 
 function parseEngineSemver(value: string): [number, number, number] | undefined {
   const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(value);
@@ -101,6 +157,11 @@ export function engineSupportsFields(engineVersion: string): boolean {
 /** True for 2.6.0 and later. Older pins reject structured-layout jitter. */
 export function engineSupportsStructuredLayouts(engineVersion: string): boolean {
   return engineVersionAtLeast(engineVersion, STRUCTURED_LAYOUT_ENGINE_VERSION);
+}
+
+/** True for 2.9.0 and later. Older pins reject tessellate `layout.angle`. */
+export function engineSupportsTessellateAngle(engineVersion: string): boolean {
+  return engineVersionAtLeast(engineVersion, TESSELLATE_ANGLE_ENGINE_VERSION);
 }
 
 export function assertItemBudget(recipe: Recipe): void {
@@ -158,6 +219,17 @@ function checkLayoutJitter(recipe: Recipe, engineVersion: string): void {
   }
 }
 
+/** Reject tessellate `layout.angle` on a pin that predates engine 2.9.0. */
+function checkTessellateAngle(recipe: Recipe, engineVersion: string): void {
+  for (const [index, layer] of recipe.layers.entries()) {
+    const layout = layer.designs.layout;
+    if (layout.style !== 'tessellate' || layout.angle === undefined) continue;
+    const path = ['layers', index, 'designs', 'layout', 'angle'] as const;
+    const message = `layers[${index}].designs.layout.angle requires engine 2.9.0 or later; engine ${engineVersion} does not support tessellate angle`;
+    throw new RecipeError(message, [{ code: 'custom', path: [...path], message } as z.core.$ZodIssue]);
+  }
+}
+
 /**
  * One pin-policy row: feature id → minimum SemVer → whether the check runs → checker.
  * Add a future capability as a new row; do not teach frozen engines about later features.
@@ -200,6 +272,12 @@ export const ENGINE_FEATURE_GATES: readonly EngineFeatureGate[] = [
     minimum: STRUCTURED_LAYOUT_ENGINE_VERSION,
     applies: (engineVersion) => !engineSupportsStructuredLayouts(engineVersion),
     check: checkLayoutJitter
+  },
+  {
+    id: 'tessellate-angle',
+    minimum: TESSELLATE_ANGLE_ENGINE_VERSION,
+    applies: (engineVersion) => !engineSupportsTessellateAngle(engineVersion),
+    check: checkTessellateAngle
   }
 ];
 

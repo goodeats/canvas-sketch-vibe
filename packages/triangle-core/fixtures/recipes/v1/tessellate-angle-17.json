@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "name": "tessellate-angle-17",
+  "description": "Tessellate lattice at an arbitrary 17° angle (engine 2.9.0). Framed; clipPath culls overhang after generating over the rotated AABB.",
+  "canvas": { "width": 600, "height": 400, "background": "#101014" },
+  "layers": [
+    {
+      "name": "tiles",
+      "frame": { "x": 5, "y": 10, "width": 90, "height": 80 },
+      "designs": {
+        "layout": { "style": "tessellate", "columns": 12, "angle": 17 },
+        "size": { "min": 1, "max": 1 },
+        "palette": ["#264653", "#2a9d8f", "#e9c46a", "#f4a261", "#e76f51"],
+        "fill": { "basis": "palette-random" },
+        "stroke": { "basis": "none" }
+      }
+    }
+  ]
+}

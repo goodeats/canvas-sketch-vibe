@@ -85,7 +85,12 @@ export interface DesignsDraft {
   layout:
     | { style: 'random'; count: number | string }
     | { style: 'grid'; rows: number | string; columns: number | string }
-    | { style: 'tessellate'; columns: number | string };
+    | {
+        style: 'tessellate';
+        columns: number | string;
+        /** Lattice angle in degrees or compass (engine 2.9.0). */
+        angle?: number | string;
+      };
   size: {
     min: number | string;
     max: number | string;

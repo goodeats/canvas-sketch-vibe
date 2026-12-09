@@ -29,6 +29,7 @@ export {
   engineAppliesItemBudget,
   engineSupportsFields,
   engineSupportsStructuredLayouts,
+  engineSupportsTessellateAngle,
   engineUsesDecodedPngLimit,
   engineVersionAtLeast,
   FIELDS_ENGINE_VERSION,
@@ -40,7 +41,10 @@ export {
   type RecipeDesigns,
   RecipeError,
   type RecipeLayer,
-  STRUCTURED_LAYOUT_ENGINE_VERSION
+  STRUCTURED_LAYOUT_ENGINE_VERSION,
+  TESSELLATE_ANGLE_ENGINE_VERSION,
+  tessellateAngleDegrees,
+  tessellateCoverageSize
 } from './recipe/parse-recipe.js';
 export { type BaseSceneLookup, resolveRecipeBase } from './recipe/resolve-base.js';
 export {

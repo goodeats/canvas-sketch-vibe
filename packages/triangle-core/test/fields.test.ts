@@ -201,7 +201,7 @@ describe('designs.fields engine pin gate', () => {
   });
 
   it('lets the current engine pin accept fields', () => {
-    expect(ENGINE_VERSION).toBe('2.8.0');
+    expect(ENGINE_VERSION).toBe('2.9.0');
     expect(engineSupportsFields(ENGINE_VERSION)).toBe(true);
     expect(() => generate(parseRecipe(fieldsRecipe), 'golden')).not.toThrow();
   });
