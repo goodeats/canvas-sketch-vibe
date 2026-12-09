@@ -27,7 +27,7 @@ sheet.
 ### 2026-11-21 — Release #94 (`67d7f87`)
 
 GitHub login fix for production (same-origin form posts with a null Origin),
-engine **2.8.0** pixel-conditional placement, `triangle sequence` for
+engine **2.9.0** pixel-conditional placement, `triangle sequence` for
 rotoscoping frames, `triangle encode` for GIF/MP4 from those frames, and a
 stricter automerge gate when PR checks cannot be read.
 
@@ -54,9 +54,16 @@ public site.
 
 `triangle-core` versions are independent of app deploys. A roll stores the
 exact engine that made it; older pins stay frozen. Current engine:
-**2.8.0**. See [Engine pins](/docs/lab/engines) for why pins matter.
+**2.9.0**. See [Engine pins](/docs/lab/engines) for why pins matter.
 
 Newest first. Filenames in the repo use kebab SemVer (`v2-6-0.ts`).
+
+### 2.9.0 — Rotatable tessellate lattice
+
+Optional `layout.angle` on tessellate (degrees or compass, N=0) rotates the
+whole lattice about the layer frame centre so tiles stay edge-to-edge. Tiles
+generate over the rotated frame AABB; framed layers keep the 2.8.0 `clipPath`.
+Omitted / 0 / N angle stays byte-identical to 2.8.0, including the seam hairline.
 
 ### 2.8.0 — Framed tessellate clip
 

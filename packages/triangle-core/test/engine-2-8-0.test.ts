@@ -112,9 +112,9 @@ function scanNonBackgroundBounds(png: Buffer, backgroundHex: string) {
 }
 
 describe('engine 2.8.0 framed tessellate clip (PAT-122)', () => {
-  it('is the current released engine', () => {
-    expect(ENGINE_VERSION).toBe('2.8.0');
+  it('remains a released historical engine', () => {
     expect(isReleasedEngine('2.8.0')).toBe(true);
+    expect(ENGINE_VERSION).toBe('2.9.0');
   });
 
   it('keeps unframed tessellate byte-identical to 2.7.0 including the seam hairline', () => {
@@ -162,6 +162,14 @@ describe('engine 2.8.0 framed tessellate clip (PAT-122)', () => {
         (layer) => layer.designs.layout.style === 'tessellate' && layer.frame !== undefined
       );
       if (hasFramedTessellate) continue;
+      // PAT-124 angle fixtures require engine 2.9.0.
+      const hasTessellateAngle = recipe.layers.some(
+        (layer) =>
+          layer.designs.layout.style === 'tessellate' &&
+          'angle' in layer.designs.layout &&
+          layer.designs.layout.angle !== undefined
+      );
+      if (hasTessellateAngle) continue;
       const previous = generate(recipe, goldenSeed, '2.7.0');
       const current = generate(recipe, goldenSeed, '2.8.0');
       expect(artwork(current), file).toEqual(artwork(previous));

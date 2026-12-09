@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { rotation } from './schema-primitives.js';
 
 export const templateDesign = z.strictObject({
   shape: z.literal('triangle')
@@ -15,6 +16,14 @@ const layoutJitter = z
   .describe(
     'Optional seeded position jitter for a structured layout (engine 2.6.0). 0 (or omitted) is exactly the stable cell centre; 1 blends fully toward a random position inside the layer frame. Values between blend linearly. The cell index stays the same for triangle N. Jitter draws from seed:layerN:position only when it is greater than 0. Older pins reject jitter.'
   );
+
+// Additive optional tessellate lattice angle (engine 2.9.0). Absence keeps every
+// earlier engine's axis-aligned mesh. Degrees clockwise from up, or compass
+// (N=0), matching designs.rotate. The whole lattice and every tile rotate about
+// the layer frame centre by the same angle so shared edges stay seamless.
+const tessellateAngle = rotation.describe(
+  'Optional lattice angle for tessellate (engine 2.9.0). Degrees clockwise from up, or a compass direction (N=0, NE=45, …). The mesh and every tile rotate together about the layer frame centre; omitted or 0 matches the axis-aligned lattice. Older pins reject angle.'
+);
 
 export const layoutDesign = z.discriminatedUnion('style', [
   z.strictObject({
@@ -35,13 +44,13 @@ export const layoutDesign = z.discriminatedUnion('style', [
     .strictObject({
       style: z.literal('tessellate'),
       columns: z.int().min(2).max(1000),
-      jitter: layoutJitter.optional()
+      jitter: layoutJitter.optional(),
+      angle: tessellateAngle.optional()
     })
     .describe(
-      'Edge-to-edge tessellation: an edge-sharing mesh of alternating up/down equilateral triangles filling the layer frame (engine 1.5.0+). Side s = 2 × frame width / columns; rows = ceil(frame height / (s·√3/2)); (columns + 1) × rows items, at most 200000. Triangle index N maps to a stable mesh cell across frames and, at jitter 0, across seeds. Fixes side and rotation: size is ignored and rotate must be omitted or {basis:"defined", value:0} (compass "N" is accepted as 0). Optional jitter (engine 2.6.0) moves the centre, not the cell index. Engine 2.8.0 clips framed tessellate layers to the layer frame so overhanging edge tiles do not spill past it; unframed tessellate and other layouts stay unclipped.'
+      'Edge-to-edge tessellation: an edge-sharing mesh of alternating up/down equilateral triangles filling the layer frame (engine 1.5.0+). Side s = 2 × frame width / columns; rows = ceil(frame height / (s·√3/2)); (columns + 1) × rows items, at most 200000. Triangle index N maps to a stable mesh cell across frames and, at jitter 0, across seeds. Fixes side and rotation: size is ignored and rotate must be omitted or {basis:"defined", value:0} (compass "N" is accepted as 0). Optional jitter (engine 2.6.0) moves the centre, not the cell index. Engine 2.8.0 clips framed tessellate layers to the layer frame so overhanging edge tiles do not spill past it; unframed tessellate and other layouts stay unclipped. Engine 2.9.0 optional angle (degrees or compass, N=0) rotates the whole lattice about the frame centre; tiles are generated over the rotated frame AABB then clipped.'
     )
 ]);
-
 export const sizeDesign = z
   .strictObject({
     min: z.number().positive(),

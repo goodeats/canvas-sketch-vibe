@@ -18,6 +18,7 @@ import { createStream as createStreamV2_5_0, hashSeed as hashSeedV2_5_0 } from '
 import { createStream as createStreamV2_6_0, hashSeed as hashSeedV2_6_0 } from '../src/engines/rng-v2-6-0.js';
 import { createStream as createStreamV2_7_0, hashSeed as hashSeedV2_7_0 } from '../src/engines/rng-v2-7-0.js';
 import { createStream as createStreamV2_8_0, hashSeed as hashSeedV2_8_0 } from '../src/engines/rng-v2-8-0.js';
+import { createStream as createStreamV2_9_0, hashSeed as hashSeedV2_9_0 } from '../src/engines/rng-v2-9-0.js';
 import { renderSvgV1_0_0 } from '../src/engines/svg-v1-0-0.js';
 import { renderSvgV1_1_0 } from '../src/engines/svg-v1-1-0.js';
 import { renderSvgV1_2_0 } from '../src/engines/svg-v1-2-0.js';
@@ -80,7 +81,8 @@ describe('frozen RNG, SVG, and schema defaults', () => {
       '2.5.0',
       '2.6.0',
       '2.7.0',
-      '2.8.0'
+      '2.8.0',
+      '2.9.0'
     ]) {
       const frozen = readVectors(engineVersion);
       expect(frozen.engineVersion).toBe(engineVersion);
@@ -158,6 +160,10 @@ describe('frozen RNG, SVG, and schema defaults', () => {
     sample(hashSeedV2_8_0, createStreamV2_8_0, readVectors('2.8.0'));
   });
 
+  it('keeps 2.9.0 hashSeed and stream floats unchanged', () => {
+    sample(hashSeedV2_9_0, createStreamV2_9_0, readVectors('2.9.0'));
+  });
+
   it('does not let live generate/random/render modules feed historical engines', () => {
     const forbidden = ['../random.js', '../render/render-svg.js', '../render/render-png.js'];
     for (const file of [
@@ -178,6 +184,7 @@ describe('frozen RNG, SVG, and schema defaults', () => {
       'v2-6-0.ts',
       'v2-7-0.ts',
       'v2-8-0.ts',
+      'v2-9-0.ts',
       'color-v1-7-0.ts',
       'color-v2-3-0.ts',
       'color-v2-4-0.ts',
@@ -196,16 +203,19 @@ describe('frozen RNG, SVG, and schema defaults', () => {
       'rng-v2-6-0.ts',
       'rng-v2-7-0.ts',
       'rng-v2-8-0.ts',
+      'rng-v2-9-0.ts',
       'svg-v2-3-0.ts',
       'svg-v2-4-0.ts',
       'svg-v2-5-0.ts',
       'svg-v2-6-0.ts',
       'svg-v2-7-0.ts',
       'svg-v2-8-0.ts',
+      'svg-v2-9-0.ts',
       'field-v2-5-0.ts',
       'field-v2-6-0.ts',
       'field-v2-7-0.ts',
-      'field-v2-8-0.ts'
+      'field-v2-8-0.ts',
+      'field-v2-9-0.ts'
     ]) {
       const source = readFileSync(join(enginesDir, file), 'utf8');
       for (const spec of forbidden) {

@@ -58,17 +58,35 @@ export function LayerLayoutFields({ prefix, layer, issues, edit }: LayerGroupPro
         </div>
       ) : null}
       {layout.style === 'tessellate' ? (
-        <NumberField
-          label="Columns"
-          path={`${prefix}.designs.layout.columns`}
-          value={layout.columns}
-          issues={issues}
-          onChange={(value) =>
-            edit((next) => {
-              if (next.designs.layout.style === 'tessellate') next.designs.layout.columns = value;
-            })
-          }
-        />
+        <>
+          <NumberField
+            label="Columns"
+            path={`${prefix}.designs.layout.columns`}
+            value={layout.columns}
+            issues={issues}
+            onChange={(value) =>
+              edit((next) => {
+                if (next.designs.layout.style === 'tessellate') next.designs.layout.columns = value;
+              })
+            }
+          />
+          <NumberField
+            label="Angle (°)"
+            path={`${prefix}.designs.layout.angle`}
+            value={typeof layout.angle === 'number' ? layout.angle : 0}
+            issues={issues}
+            onChange={(value) =>
+              edit((next) => {
+                if (next.designs.layout.style !== 'tessellate') return;
+                if (value === 0) {
+                  delete next.designs.layout.angle;
+                } else {
+                  next.designs.layout.angle = value;
+                }
+              })
+            }
+          />
+        </>
       ) : null}
     </>
   );
