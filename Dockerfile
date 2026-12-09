@@ -11,7 +11,7 @@ FROM base AS deps
 COPY package.json package-lock.json ./
 COPY packages/triangle-core/package.json packages/triangle-core/
 COPY packages/triangle-mcp/package.json packages/triangle-mcp/
-COPY scripts/patch-radix-ui-exports.mjs scripts/
+COPY scripts/patch-radix-ui-exports.ts scripts/
 # Full install for the build stage (Vite, React Router, types). Runtime prunes most of this (see prod-deps).
 # As root, npm runs install scripts that `allowScripts` blocks elsewhere (better-sqlite3's node-gyp
 # fallback); skip them so the image matches CI and native modules load their bundled prebuilds.
