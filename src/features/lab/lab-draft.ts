@@ -66,6 +66,8 @@ export interface LayerDraft {
   opacity?: number | string;
   blend?: 'normal' | 'multiply' | 'screen';
   frame?: unknown;
+  /** Optional content transform (engine 2.10.0). */
+  transform?: { rotate?: number | string };
   designs: DesignsDraft;
 }
 

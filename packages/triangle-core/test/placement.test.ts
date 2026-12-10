@@ -465,7 +465,7 @@ describe('placement generation (engine 2.1.0)', () => {
     expect(full.items).toHaveLength(4);
     expect(full.items.map((item) => item.fill)).toEqual(['#ff0000', '#00ff00', '#0000ff', '#ffffff']);
     expect(placed.items).toEqual(full.items.filter((item) => item.fill !== '#ffffff'));
-    expect(placed.engineVersion).toBe('2.9.0');
+    expect(placed.engineVersion).toBe('2.10.0');
     expect(generate(withPlacement, goldenSeed)).toEqual(placed);
   });
 
@@ -668,7 +668,7 @@ describe('placement generation (engine 2.1.0)', () => {
         new RegExp(`engine ${pin.replaceAll('.', '\\.')} does not support placement`)
       );
     }
-    expect(ENGINE_VERSION).toBe('2.9.0');
+    expect(ENGINE_VERSION).toBe('2.10.0');
     expect(placed.engineVersion).toBe(ENGINE_VERSION);
   });
 

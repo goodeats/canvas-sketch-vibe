@@ -29,7 +29,17 @@ const CURRENT_ENGINE_SVG_SUFFIX: Record<string, string> = {
   // Rotatable tessellate (PAT-124) is 2.9.0-only.
   'tessellate-angle-0': '.2-9-0',
   'tessellate-angle-ne': '.2-9-0',
-  'tessellate-angle-17': '.2-9-0'
+  'tessellate-angle-17': '.2-9-0',
+  // Per-layer transform.rotate (PAT-251) is 2.10.0-only.
+  'layer-rotate-grid-0': '.2-10-0',
+  'layer-rotate-grid-45': '.2-10-0',
+  'layer-rotate-grid-17': '.2-10-0',
+  'layer-rotate-tessellate-0': '.2-10-0',
+  'layer-rotate-tessellate-45': '.2-10-0',
+  'layer-rotate-tessellate-17': '.2-10-0',
+  'layer-rotate-scatter-0': '.2-10-0',
+  'layer-rotate-scatter-45': '.2-10-0',
+  'layer-rotate-scatter-17': '.2-10-0'
 };
 
 describe('recipe fixtures (every schema version, forever)', () => {

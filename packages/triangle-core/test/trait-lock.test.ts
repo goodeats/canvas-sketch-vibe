@@ -101,13 +101,13 @@ function withBase(
 
 describe('trait locking from base scene (engine 2.2.0)', () => {
   it('pins ENGINE_VERSION at 2.2.0', () => {
-    expect(ENGINE_VERSION).toBe('2.9.0');
+    expect(ENGINE_VERSION).toBe('2.10.0');
   });
 
   it('stamps deterministic ids from seed + layer + index', () => {
     const recipe = parseRecipe(scatterRecipe({ count: 3 }));
     const scene = generate(recipe, goldenSeed);
-    expect(scene.engineVersion).toBe('2.9.0');
+    expect(scene.engineVersion).toBe('2.10.0');
     expect(scene.items.map((item) => item.id)).toEqual([
       sceneItemId(goldenSeed, 0, 0),
       sceneItemId(goldenSeed, 0, 1),
