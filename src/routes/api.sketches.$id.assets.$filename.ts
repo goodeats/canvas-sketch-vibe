@@ -1,9 +1,5 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
-import {
-  sketchBinaryResponse,
-  sketchEmptyResponse,
-  sketchMethodNotAllowed
-} from './sketch-http.server';
+import { sketchBinaryResponse, sketchEmptyResponse, sketchMethodNotAllowed } from './sketch-http.server';
 
 export function loader({ params, context }: LoaderFunctionArgs) {
   return sketchBinaryResponse(

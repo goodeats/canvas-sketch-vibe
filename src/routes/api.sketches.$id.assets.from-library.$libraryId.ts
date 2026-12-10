@@ -10,11 +10,7 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
     return sketchMethodNotAllowed('POST');
   }
   return sketchJsonResponse(
-    () =>
-      context.imageGenerationService.importLibraryItemToSketch(
-        params.libraryId ?? '',
-        params.id ?? ''
-      ),
+    () => context.imageGenerationService.importLibraryItemToSketch(params.libraryId ?? '', params.id ?? ''),
     {
       okStatus: 201,
       errorFallbackStatus: 400,
