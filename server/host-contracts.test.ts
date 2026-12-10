@@ -206,7 +206,9 @@ describe('host contracts (PAT-106)', () => {
       '/api/does-not-exist',
       '/api/rolls/does-not-exist/x',
       '/api/recipes/nope',
-      '/api/rolls/a/b/c'
+      '/api/rolls/a/b/c',
+      '/api/generation/nope',
+      '/api/generation/library/assets/a/b'
     ]) {
       const missing = await fetch(`${base}${path}`, { headers: { accept: 'text/html' } });
       assert.equal(missing.status, 404, path);
@@ -223,7 +225,13 @@ describe('host contracts (PAT-106)', () => {
       '/api/rolls/abc.svg',
       '/api/rolls/abc/star',
       '/api/rolls/abc/thread',
-      '/api/rolls/abc/reroll'
+      '/api/rolls/abc/reroll',
+      '/api/generation/models',
+      '/api/generation/credits',
+      '/api/generation/library',
+      '/api/generation/library/assets/sample.png',
+      '/api/generation/library/item-1',
+      '/api/generation/images'
     ]) {
       const forwarded = await fetch(`${base}${path}`);
       assert.equal(forwarded.status, 200, path);
@@ -233,6 +241,6 @@ describe('host contracts (PAT-106)', () => {
     const page = await fetch(`${base}/new`);
     assert.equal(page.status, 200);
     assert.equal(await page.text(), '<html><body>rr</body></html>');
-    assert.equal(routerHits, 9);
+    assert.equal(routerHits, 15);
   });
 });
