@@ -34,7 +34,7 @@ import { fetchSketches, createSketch, updateSketch } from '@/api/sketch-api';
 // re-exports @features/sketches/api/sketchClient
 ```
 
-The UI loads sketches in route `loader`s and saves via route `action`s (`src/routes/`, `getLoadContext`). `/api/sketches` remains for uploads and other JSON clients (PAT-108). Hooks: `useSketchDraft`, `useSketchActions` in `src/features/sketches/hooks/`.
+The UI loads sketches in route `loader`s and saves via route `action`s (`src/routes/`, `getLoadContext`). `/api/sketches` remains on Express for CRUD + uploads (next PAT-108 slice). Hooks: `useSketchDraft`, `useSketchActions` in `src/features/sketches/hooks/`.
 
 ## Error handling
 
@@ -77,7 +77,7 @@ Resource routes (React Router loaders, session + the existing origin check, no H
 | POST | `/api/lab/export` | Lab preview body (`recipe`, `seed`, `engineVersion`, format/scale/print options) | In-memory export without creating a roll. Used by Lab Export Sheet and Cmd/Ctrl+S |
 | GET | `/api/recipes` | — | `{ recipes }` for the filter control |
 
-Filenames follow `shared/rolls/export.ts` (`buildRollDownloadName`). Express `isReactRouterApi` must allow `/api/lab/export` and the new roll extensions or they 404 before React Router. A missing pinned engine returns JSON 409 and leaves the width-less PNG download working. `/api` paths that are not a resource route stay JSON 404.
+Filenames follow `shared/rolls/export.ts` (`buildRollDownloadName`). Express `isReactRouterApi` must allow `/api/lab/export`, `/api/generation/*`, and the roll extensions or they 404 before React Router. A missing pinned engine returns JSON 409 and leaves the width-less PNG download working. `/api` paths that are not a resource route stay JSON 404.
 
 ## Saved designs API
 
@@ -114,30 +114,25 @@ Shared funnel property builders live in `shared/posthog/funnel.ts`. Destination 
 
 ## Generation API
 
-Base paths under `/api/generation`. Types in `@shared/generation`.
+Resource routes under `/api/generation` (React Router loaders/actions; Express forwards these paths and JSON-404s anything else). Types in `@shared/generation`. Route modules: `src/routes/api.generation.*.ts`.
 
 | Method | Path | Body | Response |
 |--------|------|------|----------|
-| GET | `/generation/models` | — | `{ models[], providers[] }` — catalog + configured flags |
-| GET | `/generation/credits` | — | `GenerationCreditsResponse` — HF monthly credits (needs `billing.read` on token) |
-| POST | `/generation/images` | `{ prompt, modelId? }` | 201 `{ image: { data, mimeType, width, height }, meta }` |
+| GET | `/api/generation/models` | — | `{ models[], providers[] }` — catalog + configured flags |
+| GET | `/api/generation/credits` | — | `GenerationCreditsResponse` — HF monthly credits (needs `billing.read` on token) |
+| POST | `/api/generation/images` | `{ prompt, modelId? }` | 201 `{ image: { data, mimeType, width, height }, meta }` |
+| GET | `/api/generation/library` | — | `{ items: PromptLibraryItem[] }` |
+| PATCH | `/api/generation/library/:id` | `{ name?, starred? }` | `PromptLibraryItem` |
+| DELETE | `/api/generation/library/:id` | — | 204 |
+| GET | `/api/generation/library/assets/:filename` | — | image bytes |
+| POST | `/api/sketches/:id/assets/from-library/:libraryId` | — | 201 `SketchAssetUploadResult` (still Express sketch router) |
 
 - `image.data` is base64; client converts to blob URL for preview/download.
 - Server proxies Hugging Face via `HF_TOKEN` (see `.env.example`).
 - **HF_TOKEN permissions:** `inference.serverless.write` (generate) + `billing.read` (credits). Token-minting steps are kept privately, not in this repo.
 - Provider errors map to 400/502/503/504 with `{ message }`.
 
-Client: `src/features/generation/api/generation-client.ts`, hooks in `use-generation.ts`. Workspace: `/prompts` (`/generate` redirects).
-
-| Method | Path | Body | Response |
-|--------|------|------|----------|
-| GET | `/generation/library` | — | `{ items: PromptLibraryItem[] }` |
-| PATCH | `/generation/library/:id` | `{ name?, starred? }` | `PromptLibraryItem` |
-| DELETE | `/generation/library/:id` | — | 204 |
-| GET | `/generation/library/assets/:filename` | — | image bytes |
-| POST | `/sketches/:id/assets/from-library/:libraryId` | — | 201 `SketchAssetUploadResult` |
-
-Generated images auto-save under `prompts/` on disk. Names and filenames use hyphenated slugs.
+Client: `src/features/generation/api/generation-client.ts`, hooks in `use-generation.ts`. Workspace: `/prompts` (`/generate` redirects). Generated images auto-save under `prompts/` on disk. Names and filenames use hyphenated slugs.
 
 ## Hosted auth (GitHub OAuth)
 

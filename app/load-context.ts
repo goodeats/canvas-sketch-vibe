@@ -1,4 +1,6 @@
 import type {
+  GenerateImageResponse,
+  GenerationCreditsResponse,
   ImageGenerationCatalogResponse,
   PromptLibraryItem,
   PromptLibraryListResponse
@@ -35,9 +37,12 @@ export type HostServices = {
   };
   imageGenerationService: {
     getCatalog(): ImageGenerationCatalogResponse;
+    getCredits(): Promise<GenerationCreditsResponse>;
     listLibrary(): Promise<PromptLibraryListResponse>;
+    getLibraryAsset(filename: string): Promise<{ buffer: Buffer; mimeType: string }>;
     updateLibraryItem(id: string, input: unknown): Promise<PromptLibraryItem>;
     deleteLibraryItem(id: string): Promise<void>;
+    generateImage(input: unknown): Promise<GenerateImageResponse>;
   };
   rollFeed: RollFeedApi;
   artworks: ArtworksApi;

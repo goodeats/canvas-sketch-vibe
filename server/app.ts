@@ -8,7 +8,6 @@ import { authGate } from './middleware/auth-gate.js';
 import { originGuard } from './middleware/origin-guard.js';
 import { type AppStore, openAppStore } from './persistence/index.js';
 import { mountRegistry } from './registry-route.js';
-import { generationRoutes } from './routes/generation-routes.js';
 import { mountGoRoutes } from './routes/go-routes.js';
 import { mountSentryHookRoutes } from './routes/sentry-hook-routes.js';
 import { sketchRoutes } from './routes/sketch-routes.js';
@@ -28,14 +27,20 @@ function isReactRouterApi(pathname: string): boolean {
     pathname === '/api/recipes' ||
     pathname === '/api/rolls' ||
     pathname === '/api/saved-designs' ||
-    pathname === '/api/lab/export'
+    pathname === '/api/lab/export' ||
+    pathname === '/api/generation/models' ||
+    pathname === '/api/generation/credits' ||
+    pathname === '/api/generation/library' ||
+    pathname === '/api/generation/images'
   ) {
     return true;
   }
   if (/^\/api\/rolls\/[^/]+(\.(png|svg|webp|jpg|json))?$/.test(pathname)) return true;
   if (/^\/api\/rolls\/[^/]+\/(star|thread|reroll|share)$/.test(pathname)) return true;
   if (/^\/api\/saved-designs\/[^/]+$/.test(pathname)) return true;
-  return /^\/api\/saved-designs\/[^/]+\/apply$/.test(pathname);
+  if (/^\/api\/saved-designs\/[^/]+\/apply$/.test(pathname)) return true;
+  if (/^\/api\/generation\/library\/assets\/[^/]+$/.test(pathname)) return true;
+  return /^\/api\/generation\/library\/[^/]+$/.test(pathname);
 }
 
 function fullPath(request: { baseUrl: string; path: string }): string {
@@ -113,7 +118,6 @@ export function createApp(options: CreateAppOptions = {}): App {
     express.json()(request, response, next);
   });
   app.use('/api', sketchRoutes);
-  app.use('/api', generationRoutes);
   app.use('/api', (request, response, next) => {
     if (isReactRouterApi(fullPath(request))) {
       next();

@@ -21,9 +21,12 @@ function args(intent: string, payload?: unknown, sketchId?: string) {
     },
     imageGenerationService: {
       getCatalog: () => ({ models: [], providers: [] }),
+      getCredits: async () => ({}) as never,
       listLibrary: async () => ({ items: [] }),
+      getLibraryAsset: async () => ({ buffer: Buffer.alloc(0), mimeType: 'image/png' }),
       updateLibraryItem: async (id) => ({ id }) as never,
-      deleteLibraryItem: async () => undefined
+      deleteLibraryItem: async () => undefined,
+      generateImage: async () => ({}) as never
     },
     rollFeed: {} as HostServices['rollFeed'],
     artworks: {} as HostServices['artworks'],

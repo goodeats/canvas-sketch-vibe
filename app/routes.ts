@@ -89,7 +89,14 @@ export default [
       route('lab/export', `${pages}/api.lab.export.ts`),
       route('saved-designs', `${pages}/api.saved-designs.ts`),
       route('saved-designs/:id/apply', `${pages}/api.saved-designs.$id.apply.ts`),
-      route('saved-designs/:id', `${pages}/api.saved-designs.$id.ts`)
+      route('saved-designs/:id', `${pages}/api.saved-designs.$id.ts`),
+      // Generation (PAT-108). Static `library/assets/:filename` before `library/:id`.
+      route('generation/models', `${pages}/api.generation.models.ts`),
+      route('generation/credits', `${pages}/api.generation.credits.ts`),
+      route('generation/library', `${pages}/api.generation.library.ts`),
+      route('generation/library/assets/:filename', `${pages}/api.generation.library.assets.$filename.ts`),
+      route('generation/library/:id', `${pages}/api.generation.library.$id.ts`),
+      route('generation/images', `${pages}/api.generation.images.ts`)
     ]),
     route('new', `${pages}/new.tsx`),
     route('sketches/:sketchId', `${pages}/sketches.$sketchId.tsx`),
