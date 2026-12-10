@@ -53,7 +53,7 @@ Deep dive: [architecture.md](architecture.md). API details: [api.md](api.md).
 1. User edits draft in inspector → `SketchDocument` in React state.
 2. Preview calls `resolveSketch()` → merges script results when `editorMode === 'script'`.
 3. `mountSketch()` in `triangle-scene.ts` builds Three.js meshes from params or explicit `triangles[]` (`src/features/preview/runtime/triangle-scene.ts`).
-4. Save → route `action` (`intent=save`) → `sketchService.updateSketch` → `sketches/{id}.json`. `/api/sketches` remains for uploads until PAT-108.
+4. Save → route `action` (`intent=save`) → `sketchService.updateSketch` → `sketches/{id}.json`. Uploads use the `/api/sketches` React Router resource routes.
 
 ## File naming
 

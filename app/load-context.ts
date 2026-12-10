@@ -8,7 +8,7 @@ import type {
 import type { RollFeedApi } from '@shared/rolls/feed';
 import type { SharesApi } from '@shared/rolls/shares';
 import type { SavedDesignsApi } from '@shared/saved-designs';
-import type { SketchListItem } from '@shared/sketch';
+import type { SketchAssetUploadResult, SketchListItem } from '@shared/sketch';
 import type { ArtworksApi } from '@shared/studio/artworks';
 import type { CampaignsApi } from '@shared/studio/campaigns';
 import type { CollectionsApi } from '@shared/studio/collections';
@@ -35,6 +35,11 @@ export type HostServices = {
     duplicateSketch(id: string, input: unknown): Promise<SketchListItem>;
     renameSketch(id: string, input: unknown): Promise<SketchListItem>;
   };
+  sketchAssetService: {
+    uploadAsset(sketchId: string, request: Request): Promise<SketchAssetUploadResult>;
+    getAsset(sketchId: string, filename: string): Promise<{ buffer: Buffer; mimeType: string }>;
+    deleteAsset(sketchId: string, filename: string): Promise<void>;
+  };
   imageGenerationService: {
     getCatalog(): ImageGenerationCatalogResponse;
     getCredits(): Promise<GenerationCreditsResponse>;
@@ -43,6 +48,7 @@ export type HostServices = {
     updateLibraryItem(id: string, input: unknown): Promise<PromptLibraryItem>;
     deleteLibraryItem(id: string): Promise<void>;
     generateImage(input: unknown): Promise<GenerateImageResponse>;
+    importLibraryItemToSketch(libraryId: string, sketchId: string): Promise<SketchAssetUploadResult>;
   };
   rollFeed: RollFeedApi;
   artworks: ArtworksApi;

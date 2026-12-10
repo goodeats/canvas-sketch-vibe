@@ -50,10 +50,10 @@ A signed-in page load and a Lab save share the first four steps.
 6. **The response.** React Router revalidates the loader, and the feed shows the
    new roll. The PNG and SVG endpoints read the stored image and scene.
 
-`/api/rolls`, `/api/recipes`, `/api/saved-designs`, `/api/lab/export`, and
-`/api/generation/*` are React Router resource routes. Express forwards those
-prefixes and returns a JSON 404 for every other `/api/*` path. Sketch CRUD and
-asset uploads remain on the Express `/api/sketches` router for now.
+`/api/rolls`, `/api/recipes`, `/api/saved-designs`, `/api/lab/export`,
+`/api/generation/*`, and `/api/sketches` are React Router resource routes.
+Express forwards those prefixes and returns a JSON 404 for every other `/api/*`
+path.
 `/login`, POST `/auth/github`, `/auth/github/callback`, and `/logout` are React
 Router routes under `_auth`. Express still owns the session cookie, require-auth
 gate, and GET `/auth/github` misdirect redirects.

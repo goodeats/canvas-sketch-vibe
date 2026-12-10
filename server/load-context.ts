@@ -13,6 +13,7 @@ import { createPublications } from './services/publication-service.js';
 import { createRollFeed } from './services/roll-feed-service.js';
 import { createSavedDesigns } from './services/saved-design-service.js';
 import { createShares } from './services/share-service.js';
+import { sketchAssetService } from './services/sketch-asset-service.js';
 import { sketchService } from './services/sketch-service.js';
 
 /**
@@ -44,6 +45,7 @@ export function createHostServices(app: App, request: Request) {
         }
       : undefined,
     sketchService,
+    sketchAssetService,
     imageGenerationService,
     rollFeed: createRollFeed(app.store),
     artworks: createArtworks(app.store),

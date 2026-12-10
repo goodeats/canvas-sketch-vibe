@@ -1,20 +1,24 @@
 # Sketch API reference
 
-Base URL in dev: `http://localhost:5173/api` (Express hosts the UI and the API on one origin). Hosted auth (`/login`, `/auth/github`, `/logout`) is on the same origin, not under `/api`. Unknown `/api/*` paths return JSON 404, never HTML.
+Base URL in dev: `http://localhost:5173/api` (Express hosts the UI; all `/api` resources are React Router loaders/actions on one origin). Hosted auth (`/login`, `/auth/github`, `/logout`) is on the same origin, not under `/api`. Unknown `/api/*` paths return JSON 404, never HTML.
 
-All request/response bodies use `SketchDocument` or input types from `@shared/sketch`. Validation runs server-side via Zod parsers in `shared/sketch/schemas.ts`.
+All request/response bodies use `SketchDocument` or input types from `@shared/sketch`. Validation runs server-side via Zod parsers in `shared/sketch/schemas.ts`. Route modules: `src/routes/api.sketches*.ts`.
 
 ## Endpoints
 
 | Method | Path | Body | Response |
 |--------|------|------|----------|
-| GET | `/sketches` | — | `SketchDocument[]` |
-| GET | `/sketches/:id` | — | `SketchDocument` or 404 |
-| POST | `/sketches` | `CreateSketchInput` | 201 `SketchDocument` |
-| PUT | `/sketches/:id` | `UpdateSketchInput` | `SketchDocument` |
-| POST | `/sketches/:id/duplicate` | `{ name }` | 201 `SketchDocument` |
-| POST | `/sketches/:id/rename` | `{ name }` | `SketchDocument` |
-| DELETE | `/sketches/:id` | — | 204 |
+| GET | `/api/sketches` | — | `SketchDocument[]` |
+| GET | `/api/sketches/:id` | — | `SketchDocument` or 404 |
+| POST | `/api/sketches` | `CreateSketchInput` | 201 `SketchDocument` |
+| PUT | `/api/sketches/:id` | `UpdateSketchInput` | `SketchDocument` |
+| POST | `/api/sketches/:id/duplicate` | `{ name }` | 201 `SketchDocument` |
+| POST | `/api/sketches/:id/rename` | `{ name }` | `SketchDocument` |
+| DELETE | `/api/sketches/:id` | — | 204 |
+| POST | `/api/sketches/:id/assets` | multipart `file` | 201 `SketchAssetUploadResult` |
+| GET | `/api/sketches/:id/assets/:filename` | — | image bytes |
+| DELETE | `/api/sketches/:id/assets/:filename` | — | 204 |
+| POST | `/api/sketches/:id/assets/from-library/:libraryId` | — | 201 `SketchAssetUploadResult` |
 
 ## Input shapes (summary)
 
@@ -34,7 +38,7 @@ import { fetchSketches, createSketch, updateSketch } from '@/api/sketch-api';
 // re-exports @features/sketches/api/sketchClient
 ```
 
-The UI loads sketches in route `loader`s and saves via route `action`s (`src/routes/`, `getLoadContext`). `/api/sketches` remains on Express for CRUD + uploads (next PAT-108 slice). Hooks: `useSketchDraft`, `useSketchActions` in `src/features/sketches/hooks/`.
+The UI loads sketches in route `loader`s and saves via route `action`s (`src/routes/`, `getLoadContext`). `/api/sketches` is a React Router resource route (CRUD + uploads). Hooks: `useSketchDraft`, `useSketchActions` in `src/features/sketches/hooks/`.
 
 ## Error handling
 
@@ -77,7 +81,7 @@ Resource routes (React Router loaders, session + the existing origin check, no H
 | POST | `/api/lab/export` | Lab preview body (`recipe`, `seed`, `engineVersion`, format/scale/print options) | In-memory export without creating a roll. Used by Lab Export Sheet and Cmd/Ctrl+S |
 | GET | `/api/recipes` | — | `{ recipes }` for the filter control |
 
-Filenames follow `shared/rolls/export.ts` (`buildRollDownloadName`). Express `isReactRouterApi` must allow `/api/lab/export`, `/api/generation/*`, and the roll extensions or they 404 before React Router. A missing pinned engine returns JSON 409 and leaves the width-less PNG download working. `/api` paths that are not a resource route stay JSON 404.
+Filenames follow `shared/rolls/export.ts` (`buildRollDownloadName`). Express `isReactRouterApi` must allow `/api/lab/export`, `/api/generation/*`, `/api/sketches/*`, and the roll extensions or they 404 before React Router. A missing pinned engine returns JSON 409 and leaves the width-less PNG download working. `/api` paths that are not a resource route stay JSON 404.
 
 ## Saved designs API
 
@@ -125,7 +129,7 @@ Resource routes under `/api/generation` (React Router loaders/actions; Express f
 | PATCH | `/api/generation/library/:id` | `{ name?, starred? }` | `PromptLibraryItem` |
 | DELETE | `/api/generation/library/:id` | — | 204 |
 | GET | `/api/generation/library/assets/:filename` | — | image bytes |
-| POST | `/api/sketches/:id/assets/from-library/:libraryId` | — | 201 `SketchAssetUploadResult` (still Express sketch router) |
+| POST | `/api/sketches/:id/assets/from-library/:libraryId` | — | 201 `SketchAssetUploadResult` (sketch resource route) |
 
 - `image.data` is base64; client converts to blob URL for preview/download.
 - Server proxies Hugging Face via `HF_TOKEN` (see `.env.example`).
