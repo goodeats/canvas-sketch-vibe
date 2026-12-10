@@ -204,6 +204,16 @@ function updateVersionTs(source: string, to: string): string {
   );
 }
 
+function updateCurrentEngine(source: string, to: string): string {
+  // Target the "Current engine:" line by name. Replacing the first bold SemVer
+  // would rewrite a historical production-release note instead.
+  const pattern = /(Current engine:\s*\*\*)\d+\.\d+\.\d+(\*\*)/;
+  if (!pattern.test(source)) {
+    throw new ScaffoldEngineError('releases.md is missing the "Current engine: **x.y.z**" line');
+  }
+  return source.replace(pattern, `$1${to}$2`);
+}
+
 function stubReleasesDoc(source: string, to: string): string {
   if (source.includes(`### ${to} —`)) {
     throw new ScaffoldEngineError(`releases.md already has a heading for ${to}`);
@@ -218,9 +228,8 @@ function stubReleasesDoc(source: string, to: string): string {
     throw new ScaffoldEngineError('releases.md marker line is malformed');
   }
   const stub = `\n### ${to} — TODO\n\nDescribe this engine minor before merging.\n`;
-  let next = `${source.slice(0, afterMarkerNewline + 1)}${stub}${source.slice(afterMarkerNewline + 1)}`;
-  next = next.replace(/\*\*\d+\.\d+\.\d+\*\*/, `**${to}**`);
-  return next;
+  const next = `${source.slice(0, afterMarkerNewline + 1)}${stub}${source.slice(afterMarkerNewline + 1)}`;
+  return updateCurrentEngine(next, to);
 }
 
 function planEngineCopies(input: { enginesDir: string; from: string; to: string }): PlannedWrite[] {
