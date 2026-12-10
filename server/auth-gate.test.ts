@@ -689,7 +689,9 @@ describe('hosted GitHub OAuth gate', () => {
 
   it('stays open locally when GitHub auth is not configured', async () => {
     setEnv({});
-    const created = createApp();
+    let created!: App;
+    const afterRoutes = await reactRouterAfterRoutes(() => created);
+    created = createApp({ afterRoutes });
     app = created;
     server = await new Promise<Server>((resolve) => {
       const listening = created.listen(0, () => resolve(listening));

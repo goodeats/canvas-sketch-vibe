@@ -210,7 +210,7 @@ describe('host contracts (PAT-106)', () => {
       '/api/generation/nope',
       '/api/generation/library/assets/a/b',
       '/api/sketches/nope/extra',
-      '/api/sketches/a/assets/from-library'
+      '/api/sketches/a/assets/from-library/x/y'
     ]) {
       const missing = await fetch(`${base}${path}`, { headers: { accept: 'text/html' } });
       assert.equal(missing.status, 404, path);
