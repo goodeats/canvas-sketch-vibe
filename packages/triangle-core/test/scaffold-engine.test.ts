@@ -81,9 +81,10 @@ function stripVersionFromReleases(source: string, version: string, previous: str
   const rest = source.slice(start + heading.length);
   const nextHeading = rest.search(/\n### /);
   const end = nextHeading < 0 ? source.length : start + heading.length + nextHeading;
-  let next = `${source.slice(0, start)}${source.slice(end)}`;
-  next = next.replace(`**${version}**`, `**${previous}**`);
-  return next;
+  const next = `${source.slice(0, start)}${source.slice(end)}`;
+  // The current-engine pointer is the line to move back; production-release
+  // history may legitimately mention the newer version.
+  return next.replace(/(Current engine:\s*\*\*)\d+\.\d+\.\d+(\*\*)/, `$1${previous}$2`);
 }
 
 describe('scaffold-engine', () => {
@@ -209,8 +210,11 @@ describe('scaffold-engine', () => {
     expect(readFileSync(join(tempPackage, 'src', 'version.ts'), 'utf8')).toContain(
       "export const ENGINE_VERSION = '2.10.0'"
     );
-    expect(readFileSync(join(tempDocs, 'releases.md'), 'utf8')).toContain('### 2.10.0 — TODO');
-    expect(readFileSync(join(tempDocs, 'releases.md'), 'utf8')).toContain('**2.10.0**');
+    const releasesAfter = readFileSync(join(tempDocs, 'releases.md'), 'utf8');
+    expect(releasesAfter).toContain('### 2.10.0 — TODO');
+    // The current-engine pointer moves; historical production-release notes stay put.
+    expect(releasesAfter).toMatch(/Current engine:\s*\*\*2\.10\.0\*\*/);
+    expect(releasesAfter).toContain('engine **2.10.0** pixel-conditional placement');
 
     // Source 2.9.0 files in the temp tree stay bit-identical to the repo copies.
     for (const name of ['v2-9-0.ts', 'rng-v2-9-0.ts', 'svg-v2-9-0.ts', 'field-v2-9-0.ts']) {
