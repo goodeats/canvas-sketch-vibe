@@ -3,9 +3,25 @@ import { fieldDesign } from './schema-fields.js';
 import { imageDesign } from './schema-image.js';
 import { layoutDesign, sizeDesign, templateDesign } from './schema-layout.js';
 import { placementDesign } from './schema-placement.js';
-import { hexColor } from './schema-primitives.js';
+import { hexColor, rotation } from './schema-primitives.js';
 import { colorDesign, fillDesign, lineDesign, rotateDesign } from './schema-style.js';
 import { toneDesign } from './schema-tone.js';
+
+/**
+ * Optional per-layer content transform (engine 2.10.0). Absence keeps every earlier
+ * engine's unrotated layout. `rotate` turns the whole layer about the frame centre
+ * (degrees clockwise from up, or compass with N=0). It adds to tessellate
+ * `layout.angle` and to per-item `designs.rotate` / field rotation.
+ */
+export const layerTransform = z
+  .strictObject({
+    rotate: rotation.describe(
+      'Layer content rotation (engine 2.10.0). Degrees clockwise from up, or a compass direction (N=0, NE=45, …). Rotates every item about the layer frame centre; layouts that fill the frame generate over the rotated frame AABB then clip. Adds to tessellate layout.angle and to per-item designs.rotate. 0 or compass N matches the unrotated layout. Older pins reject transform.rotate.'
+    )
+  })
+  .describe(
+    'Optional per-layer transform (engine 2.10.0). rotate turns the layer content about the frame centre for any layout.'
+  );
 
 export const designs = z
   .strictObject({
@@ -122,5 +138,6 @@ export const layer = z.strictObject({
   opacity: z.number().finite().min(0).max(1).optional(),
   blend: layerBlend.optional(),
   frame: layoutFrame.optional(),
+  transform: layerTransform.optional(),
   designs
 });

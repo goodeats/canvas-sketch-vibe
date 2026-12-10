@@ -88,6 +88,21 @@ export function LayerLayoutFields({ prefix, layer, issues, edit }: LayerGroupPro
           />
         </>
       ) : null}
+      <NumberField
+        label="Layer rotate (°)"
+        path={`${prefix}.transform.rotate`}
+        value={typeof layer.transform?.rotate === 'number' ? layer.transform.rotate : 0}
+        issues={issues}
+        onChange={(value) =>
+          edit((next) => {
+            if (value === 0) {
+              delete next.transform;
+            } else {
+              next.transform = { rotate: value };
+            }
+          })
+        }
+      />
     </>
   );
 }

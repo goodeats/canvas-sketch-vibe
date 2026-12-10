@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "name": "layer-rotate-scatter-0",
+  "description": "Scatter (random layout) with explicit layer.transform.rotate 0 (engine 2.10.0). Matches the omitted-transform scatter.",
+  "canvas": { "width": 400, "height": 400, "background": "#101014" },
+  "layers": [
+    {
+      "name": "scatter",
+      "frame": { "x": 10, "y": 10, "width": 80, "height": 80 },
+      "transform": { "rotate": 0 },
+      "designs": {
+        "layout": { "style": "random", "count": 48 },
+        "size": { "min": 4, "max": 10, "format": "percent", "basis": "canvas-width" },
+        "palette": ["#06d6a0", "#ffd166", "#ef476f", "#118ab2"],
+        "fill": { "basis": "palette-random" },
+        "stroke": { "basis": "none" },
+        "rotate": { "basis": "random", "min": 0, "max": 360 }
+      }
+    }
+  ]
+}

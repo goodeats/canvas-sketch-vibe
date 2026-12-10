@@ -60,7 +60,7 @@ function slotIndexes(scene: Scene): number[] {
 describe('engine 2.6.0 structured layouts and stable cell indices', () => {
   it('is a released pin (superseded as current by later minors)', () => {
     expect(isReleasedEngine('2.6.0')).toBe(true);
-    expect(ENGINE_VERSION).toBe('2.9.0');
+    expect(ENGINE_VERSION).toBe('2.10.0');
     expect(engineSupportsStructuredLayouts('2.6.0')).toBe(true);
     expect(engineSupportsStructuredLayouts('2.5.0')).toBe(false);
   });
@@ -186,7 +186,7 @@ describe('engine 2.6.0 structured layouts and stable cell indices', () => {
       })
     );
     const scene = generate(recipe, goldenSeed);
-    expect(scene.engineVersion).toBe('2.9.0');
+    expect(scene.engineVersion).toBe('2.10.0');
     expect(scene.items).toHaveLength(12);
     expect(positions(scene).every(({ y }) => y >= 0 && y <= 200)).toBe(true);
   });
@@ -244,6 +244,8 @@ describe('engine 2.6.0 without jitter is byte-identical to 2.5.0', () => {
           layer.designs.layout.angle !== undefined
       );
       if (hasTessellateAngle) continue;
+      // PAT-251 layer transform.rotate fixtures require engine 2.10.0.
+      if (recipe.layers.some((layer) => layer.transform?.rotate !== undefined)) continue;
       const oldScene = generate(recipe, goldenSeed, '2.5.0');
       const newScene = generate(recipe, goldenSeed, '2.6.0');
       expect({ ...newScene, engineVersion: '2.5.0' }, file).toEqual(oldScene);

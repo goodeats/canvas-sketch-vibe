@@ -84,7 +84,7 @@ export function layerItemCount(canvas: Recipe['canvas'], layer: RecipeLayer): nu
       return tessellateItemCount(
         layerFrameSize(canvas, layer),
         layout.columns,
-        tessellateAngleDegrees(layout.angle)
+        tessellateAngleDegrees(layout.angle) + layerTransformRotateDegrees(layer.transform?.rotate)
       );
   }
 }
@@ -110,6 +110,9 @@ export const STRUCTURED_LAYOUT_ENGINE_VERSION = '2.6.0';
 /** First engine pin that understands tessellate `layout.angle` (PAT-124). */
 export const TESSELLATE_ANGLE_ENGINE_VERSION = '2.9.0';
 
+/** First engine pin that understands `layers[].transform.rotate` (PAT-251). */
+export const LAYER_TRANSFORM_ROTATE_ENGINE_VERSION = '2.10.0';
+
 const compassAngleDegrees: Record<string, number> = {
   N: 0,
   NE: 45,
@@ -126,6 +129,13 @@ export function tessellateAngleDegrees(angle: number | string | undefined): numb
   if (angle === undefined) return 0;
   if (typeof angle === 'number') return angle;
   return compassAngleDegrees[angle] ?? 0;
+}
+
+/** Degrees clockwise from up for `layers[].transform.rotate` (number or compass). */
+export function layerTransformRotateDegrees(rotate: number | string | undefined): number {
+  if (rotate === undefined) return 0;
+  if (typeof rotate === 'number') return rotate;
+  return compassAngleDegrees[rotate] ?? 0;
 }
 
 function parseEngineSemver(value: string): [number, number, number] | undefined {
@@ -162,6 +172,11 @@ export function engineSupportsStructuredLayouts(engineVersion: string): boolean 
 /** True for 2.9.0 and later. Older pins reject tessellate `layout.angle`. */
 export function engineSupportsTessellateAngle(engineVersion: string): boolean {
   return engineVersionAtLeast(engineVersion, TESSELLATE_ANGLE_ENGINE_VERSION);
+}
+
+/** True for 2.10.0 and later. Older pins reject `layers[].transform.rotate`. */
+export function engineSupportsLayerTransformRotate(engineVersion: string): boolean {
+  return engineVersionAtLeast(engineVersion, LAYER_TRANSFORM_ROTATE_ENGINE_VERSION);
 }
 
 export function assertItemBudget(recipe: Recipe): void {
@@ -230,6 +245,16 @@ function checkTessellateAngle(recipe: Recipe, engineVersion: string): void {
   }
 }
 
+/** Reject `layers[].transform.rotate` on a pin that predates engine 2.10.0. */
+function checkLayerTransformRotate(recipe: Recipe, engineVersion: string): void {
+  for (const [index, layer] of recipe.layers.entries()) {
+    if (layer.transform?.rotate === undefined) continue;
+    const path = ['layers', index, 'transform', 'rotate'] as const;
+    const message = `layers[${index}].transform.rotate requires engine 2.10.0 or later; engine ${engineVersion} does not support layer transform rotate`;
+    throw new RecipeError(message, [{ code: 'custom', path: [...path], message } as z.core.$ZodIssue]);
+  }
+}
+
 /**
  * One pin-policy row: feature id → minimum SemVer → whether the check runs → checker.
  * Add a future capability as a new row; do not teach frozen engines about later features.
@@ -278,6 +303,12 @@ export const ENGINE_FEATURE_GATES: readonly EngineFeatureGate[] = [
     minimum: TESSELLATE_ANGLE_ENGINE_VERSION,
     applies: (engineVersion) => !engineSupportsTessellateAngle(engineVersion),
     check: checkTessellateAngle
+  },
+  {
+    id: 'layer-transform-rotate',
+    minimum: LAYER_TRANSFORM_ROTATE_ENGINE_VERSION,
+    applies: (engineVersion) => !engineSupportsLayerTransformRotate(engineVersion),
+    check: checkLayerTransformRotate
   }
 ];
 
