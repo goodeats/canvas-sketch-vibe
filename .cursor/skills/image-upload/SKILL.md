@@ -79,7 +79,7 @@ Helpers: `shared/sketch/source-images.ts`, `shared/sketch/sketch-asset-filename.
 | Inspector UI | `src/features/editor/components/panels/layer-image-panel.tsx` |
 | Tone panel | `src/features/editor/components/panels/layer-tone-panel.tsx` (order 0.55, only with a visible image) |
 | Image rows | `layer-source-image-row.tsx`, `layer-source-image-metadata-details.tsx` |
-| Server route | `server/routes/sketch-routes.ts` → `POST /api/sketches/:id/assets` |
+| Server route | `src/routes/api.sketches.$id.assets.ts` → `POST /api/sketches/:id/assets` |
 | Server service | `server/services/sketch-asset-service.ts` |
 | Disk I/O | `server/repositories/file-sketch-asset-repository.ts` |
 | URL helper | `shared/sketch/assets.ts` → `sketchAssetUrl` |

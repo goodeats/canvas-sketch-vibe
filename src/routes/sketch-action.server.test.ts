@@ -19,6 +19,11 @@ function args(intent: string, payload?: unknown, sketchId?: string) {
       duplicateSketch: async () => ({ id: 'copy' }) as never,
       renameSketch: async () => ({ id: 'renamed' }) as never
     },
+    sketchAssetService: {
+      uploadAsset: async () => ({}) as never,
+      getAsset: async () => ({ buffer: Buffer.alloc(0), mimeType: 'image/png' }),
+      deleteAsset: async () => undefined
+    },
     imageGenerationService: {
       getCatalog: () => ({ models: [], providers: [] }),
       getCredits: async () => ({}) as never,
@@ -26,7 +31,8 @@ function args(intent: string, payload?: unknown, sketchId?: string) {
       getLibraryAsset: async () => ({ buffer: Buffer.alloc(0), mimeType: 'image/png' }),
       updateLibraryItem: async (id) => ({ id }) as never,
       deleteLibraryItem: async () => undefined,
-      generateImage: async () => ({}) as never
+      generateImage: async () => ({}) as never,
+      importLibraryItemToSketch: async () => ({}) as never
     },
     rollFeed: {} as HostServices['rollFeed'],
     artworks: {} as HostServices['artworks'],

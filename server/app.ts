@@ -10,7 +10,6 @@ import { type AppStore, openAppStore } from './persistence/index.js';
 import { mountRegistry } from './registry-route.js';
 import { mountGoRoutes } from './routes/go-routes.js';
 import { mountSentryHookRoutes } from './routes/sentry-hook-routes.js';
-import { sketchRoutes } from './routes/sketch-routes.js';
 import { mountSentryPublicRoutes } from './sentry.js';
 
 export type App = express.Express & {
@@ -31,7 +30,8 @@ function isReactRouterApi(pathname: string): boolean {
     pathname === '/api/generation/models' ||
     pathname === '/api/generation/credits' ||
     pathname === '/api/generation/library' ||
-    pathname === '/api/generation/images'
+    pathname === '/api/generation/images' ||
+    pathname === '/api/sketches'
   ) {
     return true;
   }
@@ -40,7 +40,13 @@ function isReactRouterApi(pathname: string): boolean {
   if (/^\/api\/saved-designs\/[^/]+$/.test(pathname)) return true;
   if (/^\/api\/saved-designs\/[^/]+\/apply$/.test(pathname)) return true;
   if (/^\/api\/generation\/library\/assets\/[^/]+$/.test(pathname)) return true;
-  return /^\/api\/generation\/library\/[^/]+$/.test(pathname);
+  if (/^\/api\/generation\/library\/[^/]+$/.test(pathname)) return true;
+  if (/^\/api\/sketches\/[^/]+\/duplicate$/.test(pathname)) return true;
+  if (/^\/api\/sketches\/[^/]+\/rename$/.test(pathname)) return true;
+  if (/^\/api\/sketches\/[^/]+\/assets\/from-library\/[^/]+$/.test(pathname)) return true;
+  if (/^\/api\/sketches\/[^/]+\/assets\/[^/]+$/.test(pathname)) return true;
+  if (/^\/api\/sketches\/[^/]+\/assets$/.test(pathname)) return true;
+  return /^\/api\/sketches\/[^/]+$/.test(pathname);
 }
 
 function fullPath(request: { baseUrl: string; path: string }): string {
@@ -109,7 +115,7 @@ export function createApp(options: CreateAppOptions = {}): App {
   }
 
   // Leave React Router resource routes unread by express.json() so their POST bodies stay readable.
-  // Every other /api path, including unknown /api/rolls/*, is a JSON 404 before the SPA handler.
+  // Every other /api path is a JSON 404 before the SPA handler. All /api resources are RR now.
   app.use((request, response, next) => {
     if (isReactRouterApi(fullPath(request))) {
       next();
@@ -117,7 +123,6 @@ export function createApp(options: CreateAppOptions = {}): App {
     }
     express.json()(request, response, next);
   });
-  app.use('/api', sketchRoutes);
   app.use('/api', (request, response, next) => {
     if (isReactRouterApi(fullPath(request))) {
       next();

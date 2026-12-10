@@ -1,4 +1,5 @@
-import type { IncomingMessage } from 'node:http';
+import { Readable } from 'node:stream';
+import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web';
 import Busboy from 'busboy';
 import {
   MAX_SKETCH_ASSET_BYTES,
@@ -23,10 +24,16 @@ interface ParsedUpload {
   mimeType: string;
 }
 
-function parseMultipartUpload(request: IncomingMessage): Promise<ParsedUpload> {
+function parseMultipartUpload(request: Request): Promise<ParsedUpload> {
   return new Promise((resolve, reject) => {
+    const contentType = request.headers.get('content-type');
+    if (!contentType || !request.body) {
+      reject(new ValidationError('Missing file upload.'));
+      return;
+    }
+
     const busboy = Busboy({
-      headers: request.headers,
+      headers: { 'content-type': contentType },
       limits: {
         files: 1,
         fileSize: MAX_SKETCH_ASSET_BYTES
@@ -80,7 +87,7 @@ function parseMultipartUpload(request: IncomingMessage): Promise<ParsedUpload> {
       resolve({ buffer, filename, mimeType });
     });
 
-    request.pipe(busboy);
+    Readable.fromWeb(request.body as NodeWebReadableStream).pipe(busboy);
   });
 }
 
@@ -91,7 +98,7 @@ function validateMimeType(mimeType: string): asserts mimeType is SketchAssetUplo
 }
 
 export const sketchAssetService = {
-  async uploadAsset(sketchId: string, request: IncomingMessage): Promise<SketchAssetUploadResult> {
+  async uploadAsset(sketchId: string, request: Request): Promise<SketchAssetUploadResult> {
     const sketch = await sketchService.getSketch(sketchId);
 
     if (!sketch) {

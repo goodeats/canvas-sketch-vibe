@@ -33,7 +33,7 @@ Use this when extending the app beyond the sketch workspace — especially when 
 ## Checklist — server (Express)
 
 1. **Service** — `server/services/{feature}-service.ts` orchestrates validation → provider/repo → response.
-2. **Routes** — prefer React Router resource routes under `prefix('api', [...])` in `app/routes.ts` (loader/action, no default export; see `src/routes/api.generation.*.ts`). Add the path to `isReactRouterApi` in `server/app.ts` so Express leaves the body unread and does not JSON-404 it. Legacy sketch CRUD/uploads still use `server/routes/sketch-routes.ts` mounted under `/api` until the next PAT-108 slice.
+2. **Routes** — React Router resource routes under `prefix('api', [...])` in `app/routes.ts` (loader/action, no default export; see `src/routes/api.generation.*.ts` / `api.sketches.*.ts`). Add the path to `isReactRouterApi` in `server/app.ts` so Express leaves the body unread and does not JSON-404 it. All `/api` resources are RR; Express only JSON-404s unknown `/api/*`.
 3. **Errors** — use `ValidationError` (400), `NotFoundError` (404), `ProviderError` (502/503/504) from `server/errors.ts`.
 4. **Route handler pattern** — try/catch (or `generationJsonResponse`-style helpers), `getErrorStatus` + `getErrorMessage`, JSON `{ message }` on failure.
 5. **Secrets** — read from `process.env` only on server; document in `.env.example`; load via `dotenv` in `server/index.ts`.

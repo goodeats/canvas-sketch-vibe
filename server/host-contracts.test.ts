@@ -208,7 +208,9 @@ describe('host contracts (PAT-106)', () => {
       '/api/recipes/nope',
       '/api/rolls/a/b/c',
       '/api/generation/nope',
-      '/api/generation/library/assets/a/b'
+      '/api/generation/library/assets/a/b',
+      '/api/sketches/nope/extra',
+      '/api/sketches/a/assets/from-library'
     ]) {
       const missing = await fetch(`${base}${path}`, { headers: { accept: 'text/html' } });
       assert.equal(missing.status, 404, path);
@@ -231,7 +233,14 @@ describe('host contracts (PAT-106)', () => {
       '/api/generation/library',
       '/api/generation/library/assets/sample.png',
       '/api/generation/library/item-1',
-      '/api/generation/images'
+      '/api/generation/images',
+      '/api/sketches',
+      '/api/sketches/abc',
+      '/api/sketches/abc/duplicate',
+      '/api/sketches/abc/rename',
+      '/api/sketches/abc/assets',
+      '/api/sketches/abc/assets/file.png',
+      '/api/sketches/abc/assets/from-library/lib-1'
     ]) {
       const forwarded = await fetch(`${base}${path}`);
       assert.equal(forwarded.status, 200, path);
@@ -241,6 +250,6 @@ describe('host contracts (PAT-106)', () => {
     const page = await fetch(`${base}/new`);
     assert.equal(page.status, 200);
     assert.equal(await page.text(), '<html><body>rr</body></html>');
-    assert.equal(routerHits, 15);
+    assert.equal(routerHits, 22);
   });
 });

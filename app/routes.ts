@@ -96,7 +96,18 @@ export default [
       route('generation/library', `${pages}/api.generation.library.ts`),
       route('generation/library/assets/:filename', `${pages}/api.generation.library.assets.$filename.ts`),
       route('generation/library/:id', `${pages}/api.generation.library.$id.ts`),
-      route('generation/images', `${pages}/api.generation.images.ts`)
+      route('generation/images', `${pages}/api.generation.images.ts`),
+      // Sketches (PAT-108 final). More specific asset/from-library paths before `:id`.
+      route('sketches', `${pages}/api.sketches.ts`),
+      route('sketches/:id/duplicate', `${pages}/api.sketches.$id.duplicate.ts`),
+      route('sketches/:id/rename', `${pages}/api.sketches.$id.rename.ts`),
+      route(
+        'sketches/:id/assets/from-library/:libraryId',
+        `${pages}/api.sketches.$id.assets.from-library.$libraryId.ts`
+      ),
+      route('sketches/:id/assets/:filename', `${pages}/api.sketches.$id.assets.$filename.ts`),
+      route('sketches/:id/assets', `${pages}/api.sketches.$id.assets.ts`),
+      route('sketches/:id', `${pages}/api.sketches.$id.ts`)
     ]),
     route('new', `${pages}/new.tsx`),
     route('sketches/:sketchId', `${pages}/sketches.$sketchId.tsx`),
