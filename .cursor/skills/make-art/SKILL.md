@@ -37,5 +37,6 @@ If your MCP client shows prompts, the server's **`make-art`** prompt (`idea`, `p
 - Never edit stored revisions or fixtures; save a new revision. Schema questions → `versioning` skill.
 - Tool errors name the exact recipe path (`layers[0].designs.fill.color`). Fix that path and retry.
 - To tune one knob without changing the composition, run `npm run triangle -- sweep <recipe|stored-name> --seed <seed> --param <dot.path> --values <v1,v2,…>` (CLI only). It writes one PNG per value plus a labeled `contact-sheet.png` and never saves rolls. See `docs/recipes.md`.
+- For an ambient animation, walk one periodic numeric value with `npm run triangle -- loop <recipe> --engine <exact-pin> --param layers.0.designs.fields.0.phase --frames 120 --fps 24 --seed <seed> -o loop`, then `npm run triangle -- encode loop --gif`. The default end-exclusive walk closes a wave phase 0→1 seamlessly back onto frame 0; `--no-loop` reaches the end for a finite ramp. Starter recipes and their exact pins live in `packages/triangle-core/fixtures/loops/`. See `docs/recipes.md`.
 - If the tools aren't available, use the CLI equivalents in `docs/recipes.md` and open the PNGs.
 - Hosted Cursor chats can use the same tools over Streamable HTTP at `POST /mcp` with `Authorization: Bearer` (`docs/recipes.md`). Rolls then land in the Fly `art.sqlite`, not the local file.

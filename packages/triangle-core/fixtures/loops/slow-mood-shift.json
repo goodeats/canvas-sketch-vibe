@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "name": "slow-mood-shift",
+  "description": "A calm grid whose palette colours drift lighter and darker on one slow wave. Walk the wave phase 0 to 1 for a seamless mood loop (engine 2.5.0).",
+  "canvas": {
+    "width": 1920,
+    "height": 1080,
+    "background": "#12100e"
+  },
+  "layers": [
+    {
+      "name": "moods",
+      "designs": {
+        "layout": {
+          "style": "grid",
+          "rows": 18,
+          "columns": 32
+        },
+        "size": {
+          "min": 24,
+          "max": 34,
+          "format": "pixel"
+        },
+        "palette": ["#e76f51", "#f4a261", "#2a9d8f", "#264653"],
+        "fill": {
+          "basis": "palette-loop"
+        },
+        "stroke": {
+          "basis": "none"
+        },
+        "rotate": {
+          "basis": "values-loop",
+          "values": [0, 60, 120]
+        },
+        "fields": [
+          {
+            "type": "wave",
+            "target": "colour",
+            "range": {
+              "min": -0.38,
+              "max": 0.3
+            },
+            "angle": 30,
+            "frequency": 1,
+            "phase": 0
+          }
+        ]
+      }
+    }
+  ]
+}
