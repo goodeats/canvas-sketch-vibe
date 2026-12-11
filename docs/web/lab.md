@@ -57,6 +57,12 @@ thread, you see only the adjacent still, even with playback looping. Onion skin
 starts off and is available for threads with at least two frames. Saves and
 exports use the recipe at its original resolution and exclude the overlays.
 
+In the flipbook, **Ping-pong** plays forward then backward so the loop has no
+hard jump back to the first frame. A six-frame thread plays
+0,1,2,3,4,5,4,3,2,1 and repeats. The endpoints are not repeated. Manual step and
+scrub still move through the real thread frames, and the option is disabled for
+threads with two or fewer stills.
+
 ## Preview, seed, and engine
 
 The preview draws the current recipe with the current seed and engine pin. The

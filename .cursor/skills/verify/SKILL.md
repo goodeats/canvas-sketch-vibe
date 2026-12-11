@@ -102,7 +102,7 @@ Record new checks in the table below.
 | Unified roll export (`exportRoll`): stored-PNG omit-width, width resize via pin, print, plot; shared `parseExportPixelWidth` (64–4096); `sizeSvg` replaces the old adjacent-attribute regex; CLI/HTTP/MCP call the same helper | `export-roll.test.ts`; CLI/MCP resize E2E; `shared/rolls/feed.test.ts` |
 | Frame sequence (`triangle sequence`): PNG directory or optional ffmpeg video/GIF, one seed, exact `--engine` pin, no DB writes, retry refused, image downscale | `sequence.test.ts` |
 | Parameter sweep (`triangle sweep`): one seed, one JSON path, one PNG per value + labeled contact sheet, invalid path/value fails before writing, no store writes, deterministic contact-sheet hash | `sweep.test.ts` |
-| Sequence encode (`triangle encode`): GIF (pure JS, deterministic golden hash, optional dither) and/or MP4 (optional ffmpeg, even-dimension pad, no partial file on miss); no DB writes; no re-render | `encode.test.ts` |
+| Sequence encode (`triangle encode`): GIF (pure JS, deterministic golden hash, optional dither) and/or MP4 (optional ffmpeg, even-dimension pad, no partial file on miss); optional `--ping-pong` reorders encoder input only; no DB writes; no re-render | `encode.test.ts` |
 | PNG decode resource bounds (single valid IHDR before inflate, no interlaced, bounded inflate); parseRecipe/validate path | `png-data-uri.test.ts` |
 | Frozen RNG/SVG per engine; schema v1 omitted defaults | `engine-freeze.test.ts`; `check:structure` (v*/rng-v*/svg-v* must not import live random/render; each engine has matching rng/svg files) |
 | Pre-pinning backfill uses roll/JSON evidence; unresolved is not guessed | `store.e2e.test.ts` + `fixtures/migrations/pre-pinning/` |

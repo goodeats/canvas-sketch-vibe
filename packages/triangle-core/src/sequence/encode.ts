@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import gifenc from 'gifenc';
 import { PNG } from 'pngjs';
+import { pingPongFrames } from './ping-pong.js';
 import type { SequenceFrameRecord, SequenceManifest } from './run-sequence.js';
 
 const { GIFEncoder, quantize, applyPalette } = gifenc;
@@ -37,6 +38,8 @@ export interface EncodeSequenceInput {
   fps?: number;
   /** Floyd–Steinberg dither when mapping pixels onto the GIF palette. Off by default. */
   dither?: boolean;
+  /** Play frames forward then backward (endpoints not repeated) for a seamless loop. */
+  pingPong?: boolean;
 }
 
 export interface EncodeSequenceResult {
@@ -78,7 +81,10 @@ export function encodeSequence(input: EncodeSequenceInput): EncodeSequenceResult
   }
 
   const manifest = readManifest(join(sequenceDir, 'sequence.json'));
-  const framePaths = resolveFramePaths(sequenceDir, manifest);
+  const sourcePaths = resolveFramePaths(sequenceDir, manifest);
+  // Ping-pong only reorders the paths handed to the encoder. sequence.json and
+  // the PNG files are never rewritten.
+  const framePaths = input.pingPong ? pingPongFrames(sourcePaths) : sourcePaths;
   const fps = resolveFps(input.fps, manifest.fps);
   const outDir = resolve(input.outDir ?? sequenceDir);
   mkdirSync(outDir, { recursive: true });

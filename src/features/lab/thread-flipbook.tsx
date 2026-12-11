@@ -1,6 +1,7 @@
+import { pingPongOrder } from '@canvas-sketch-vibe/triangle-core';
 import type { LabThreadFrame } from '@shared/rolls/lab';
 import { ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { OnionSkin } from './onion-skin';
 import { frameImageSrc, frameNeighbours } from './thread-frames';
@@ -38,9 +39,22 @@ export function ThreadFlipbook({
   const [playing, setPlaying] = useState(false);
   const [fps, setFps] = useState<number>(DEFAULT_FPS);
   const [loop, setLoop] = useState(true);
+  const [pingPong, setPingPong] = useState(false);
+  // Playback cursor into `order`; only meaningful while ping-pong is on.
+  const [position, setPosition] = useState(0);
+  const order = useMemo(() => (pingPong ? pingPongOrder(count) : null), [pingPong, count]);
 
   const currentIndex = Math.min(index, count - 1);
   const frame = frames[currentIndex];
+
+  // Manual Previous/Next, the scrubber, and Play-after-end work on the real
+  // frame index. Resume playback from the first order position for that frame.
+  function showFrame(nextIndex: number) {
+    setIndex(nextIndex);
+    if (!order) return;
+    const nextPosition = order.indexOf(nextIndex);
+    setPosition(Math.max(nextPosition, 0));
+  }
 
   useEffect(() => {
     if (autoPlay && canPlay) setPlaying(true);
@@ -55,13 +69,29 @@ export function ThreadFlipbook({
 
   useEffect(() => {
     if (index < count) return;
-    setIndex(Math.max(0, count - 1));
-  }, [count, index]);
+    const lastIndex = Math.max(0, count - 1);
+    setIndex(lastIndex);
+    if (order) setPosition(Math.max(0, order.indexOf(lastIndex)));
+  }, [count, index, order]);
 
   useEffect(() => {
     if (!playing || !canPlay || !frame) return;
     const timer = window.setTimeout(
       () => {
+        if (order) {
+          const nextPosition = position + 1;
+          const nextIndex = order[nextPosition];
+          if (nextPosition < order.length && nextIndex !== undefined) {
+            setPosition(nextPosition);
+            setIndex(nextIndex);
+          } else if (loop) {
+            setPosition(0);
+            setIndex(order[0] ?? 0);
+          } else {
+            setPlaying(false);
+          }
+          return;
+        }
         if (index + 1 < count) {
           setIndex(index + 1);
         } else if (loop) {
@@ -73,7 +103,7 @@ export function ThreadFlipbook({
       Math.max(16, Math.round(1000 / fps))
     );
     return () => window.clearTimeout(timer);
-  }, [canPlay, count, fps, frame, index, loop, playing]);
+  }, [canPlay, count, fps, frame, index, loop, order, playing, position]);
 
   if (!frame) {
     return (
@@ -109,8 +139,8 @@ export function ThreadFlipbook({
           <img
             data-thread-frame
             data-frame-id={frame.id}
-            data-frame-index={index}
-            alt={`${title}, seed ${frame.seed}, frame ${index + 1} of ${count}`}
+            data-frame-index={currentIndex}
+            alt={`${title}, seed ${frame.seed}, frame ${currentIndex + 1} of ${count}`}
             src={imageSrc(frame)}
             width={frame.canvasWidth}
             height={frame.canvasHeight}
@@ -135,7 +165,7 @@ export function ThreadFlipbook({
             disabled={!canPlay}
             onClick={() => {
               setPlaying(false);
-              setIndex((current) => (current - 1 + count) % count);
+              showFrame((currentIndex - 1 + count) % count);
             }}
           >
             <ChevronLeft />
@@ -147,7 +177,16 @@ export function ThreadFlipbook({
             disabled={!canPlay}
             onClick={() => {
               // With loop off, Play after the last frame starts the thread again.
-              if (!playing && !loop && index >= count - 1) setIndex(0);
+              if (!playing && !loop) {
+                if (order) {
+                  if (position >= order.length - 1) {
+                    setPosition(0);
+                    setIndex(order[0] ?? 0);
+                  }
+                } else if (currentIndex >= count - 1) {
+                  setIndex(0);
+                }
+              }
               setPlaying((value) => !value);
             }}
           >
@@ -162,7 +201,7 @@ export function ThreadFlipbook({
             disabled={!canPlay}
             onClick={() => {
               setPlaying(false);
-              setIndex((current) => (current + 1) % count);
+              showFrame((currentIndex + 1) % count);
             }}
           >
             <ChevronRight />
@@ -175,14 +214,14 @@ export function ThreadFlipbook({
             min={0}
             max={Math.max(0, count - 1)}
             step={1}
-            value={Math.min(index, count - 1)}
+            value={currentIndex}
             disabled={!canPlay}
             aria-label="Frame"
-            aria-valuetext={`Frame ${index + 1} of ${count}, seed ${frame.seed}`}
+            aria-valuetext={`Frame ${currentIndex + 1} of ${count}, seed ${frame.seed}`}
             className="h-11 min-w-0 flex-1 accent-foreground"
             onChange={(event) => {
               setPlaying(false);
-              setIndex(event.target.valueAsNumber);
+              showFrame(event.target.valueAsNumber);
             }}
           />
         </label>
@@ -213,12 +252,30 @@ export function ThreadFlipbook({
             />
             Loop
           </label>
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="size-5 rounded border border-input"
+              checked={pingPong}
+              disabled={count <= 2}
+              onChange={(event) => {
+                const checked = event.target.checked;
+                setPingPong(checked);
+                if (checked) {
+                  const nextOrder = pingPongOrder(count);
+                  const nextPosition = nextOrder.indexOf(currentIndex);
+                  setPosition(Math.max(nextPosition, 0));
+                }
+              }}
+            />
+            Ping-pong
+          </label>
           {canPlay ? onionSkinToggle : null}
           <p
             data-frame-counter
             className="text-muted-foreground min-w-0 font-mono text-xs break-all tabular-nums"
           >
-            {index + 1} / {count} · {frame.seed}
+            {currentIndex + 1} / {count} · {frame.seed}
           </p>
         </div>
         {!canPlay ? (
