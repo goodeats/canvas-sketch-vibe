@@ -8,7 +8,7 @@ Parent roadmap: [PAT-140](https://linear.app/patndev/issue/PAT-140). This stage:
 
 ## Codex Cloud
 
-Use OpenAI Codex Cloud as the backup build lane when Grok Bot or Cursor Cloud is down or has run out of usage, or when a heavier ticket needs a dedicated environment.
+Use OpenAI Codex Cloud for heavier UX, feature, and refactor work routed to `builder:codex`. When Pat asks Codex to pick up its next ticket, follow [Codex ticket pickup](../AGENTS.md#codex-ticket-pickup). For an explicit GitHub handoff, use the steps below.
 
 1. Start a task in the `canvas-sketch-vibe` environment. Use Node 24 and branch from the latest `dev`.
 2. Read the Linear ticket through the Barndoor MCP gateway. Each Barndoor tool call needs an access policy for that tool. A tool-level **denied** response means the policy is missing. Record the denied tool in the PR body and use the ticket link from the GitHub handoff as a fallback.
@@ -16,27 +16,18 @@ Use OpenAI Codex Cloud as the backup build lane when Grok Bot or Cursor Cloud is
 
 ## Load-based routing
 
-Split work across the build lanes by expected load and risk so the shared Cursor/Grok weekly pool does not run out mid-week. Well-scoped, low-risk tickets default to `agent-build`; Cursor Auto / Cloud Agent is reserved for work that actually needs it. Codex is a candidate lane, added 2026-12-10.
+Split work across the build lanes by expected load and risk. Assign one Linear Builder label per ticket. The GitHub `agent-build` label still triggers the DeepSeek workflow.
 
-| Lane | Use it when | Budget |
-| ---- | ----------- | ------ |
-| `agent-build` (DeepSeek) | Docs, tests, small bugs with a clear repro, mechanical or bounded edits, and well-specified tickets that fit the [caps](#caps) (8 iterations / $2 per run). | Its own DeepSeek budget; does not spend the Cursor/Grok pool. |
-| Cursor Auto / Cloud Agent | New engine versions, auth or security changes, ambiguous or cross-cutting architecture work, and escalations after `agent-build` stopped twice on the same check (see [Escalation](#escalation)). | Shared Cursor/Grok weekly pool. |
-| Codex Cloud | The backup lane in [Codex Cloud](#codex-cloud) above: Grok Bot or Cursor Cloud is down or out of usage, or a heavier ticket needs a dedicated environment. | Pat's ChatGPT Pro allowance. |
-| Codex via Linear | A ticket that is already delegated to Codex, mentioned with `@Codex`, or picked up by a Linear triage rule. See [Codex via Linear](#codex-via-linear). | Pat's ChatGPT Pro allowance. |
+| Builder label | Use it when |
+| ------------- | ----------- |
+| `builder:deepseek` | A small, well-scoped, low-risk bug, docs change, test, or bounded edit fits the [agent-build caps](#caps) and involves no infrastructure, auth, or new dependency. |
+| `builder:codex` | Heavier or multi-file UX or feature work, refactors, and other work that benefits from stronger reasoning without infrastructure or auth changes. Prefer Codex when both Codex and Cursor fit. |
+| `builder:cursor` | Auth, security, infrastructure, complex new engine versions, or work specifically requiring Cursor. Includes escalations from [agent-build](#escalation). |
+| `builder:local` | A truly tiny, self-contained chore or docs edit. |
 
 **One lane per ticket.** Never put `agent-build` and Codex on the same ticket.
 
-### Decision rule
-
-Pat and PM Bot apply this in order:
-
-1. **Risk gate → Cursor Auto / Cloud Agent.** New engine version, auth or security change, or ambiguous/cross-cutting architecture. Do not send these to `agent-build`.
-2. **Escalation gate → Cursor Auto / Cloud Agent.** `agent-build` already stopped on two consecutive failures on the same check, or hit a hard cap.
-3. **Size gate → `agent-build`.** Docs, tests, a small bug with a clear repro, a mechanical or bounded edit, or a well-specified ticket that fits the 8-iteration / $2 cap.
-4. **Availability gate → Codex Cloud.** Cursor Cloud or Grok Bot is down or out of usage, or the ticket is heavy enough to need a dedicated environment.
-5. **Already queued in Linear → Codex via Linear.** Keep it there; do not mirror it to another lane.
-6. Otherwise ask Pat; don't guess between lanes.
+Keep work already delegated through [Codex via Linear](#codex-via-linear) in that lane.
 
 ### Codex via Linear
 
