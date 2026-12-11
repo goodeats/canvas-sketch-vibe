@@ -6,6 +6,14 @@ Cold-start overview (services, six-step loop, flowchart): in-app [`/docs/tech-st
 
 Parent roadmap: [PAT-140](https://linear.app/patndev/issue/PAT-140). This stage: [PAT-141](https://linear.app/patndev/issue/PAT-141).
 
+## Codex Cloud
+
+Use OpenAI Codex Cloud as the backup build lane when Grok Bot or Cursor Cloud is down or has run out of usage, or when a heavier ticket needs a dedicated environment.
+
+1. Start a task in the `canvas-sketch-vibe` environment. Use Node 24 and branch from the latest `dev`.
+2. Read the Linear ticket through the Barndoor MCP gateway. Each Barndoor tool call needs an access policy for that tool. A tool-level **denied** response means the policy is missing. Record the denied tool in the PR body and use the ticket link from the GitHub handoff as a fallback.
+3. Open the PR against `dev` and follow the same [shipping rules](shipping.md) as the other lanes. Start the PR body with a plain-English **What this does** summary, followed by a Markdown link to the Linear ticket and the line `Fixes PAT-XXX` with the actual ticket ID.
+
 ## How to trigger
 
 1. Open a well-specified GitHub issue (or same-repo PR) whose title preferably includes a Linear id like `PAT-139`.
