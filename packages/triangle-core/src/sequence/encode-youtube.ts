@@ -198,7 +198,7 @@ export function buildYoutubeMp4Args(input: YoutubeMp4ArgsInput): string[] {
     '-sc_threshold',
     '0',
     '-x264-params',
-    'open-gop=0:scenecut=0',
+    'open-gop=0:scenecut=0:colorprim=bt709:transfer=bt709:colormatrix=bt709',
     '-movflags',
     '+faststart'
   );
