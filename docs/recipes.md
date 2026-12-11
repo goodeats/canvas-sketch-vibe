@@ -181,10 +181,11 @@ npm run triangle -- encode sequence/ --gif --mp4 -o out/
 | `--gif` | off | Write `sequence.gif` with the pure-JS encoder (`gifenc`). No ffmpeg. |
 | `--mp4` | off | Write `sequence.mp4` via ffmpeg (`yuv420p`, `+faststart`). Odd width/height are padded by 1 px (not scaled). |
 | `--dither` | off | Floyd–Steinberg dither when mapping GIF pixels onto the palette. |
+| `--ping-pong` | off | Play frames forward then backward (endpoints not repeated) for a seamless loop. Only reorders the encoder input; `sequence.json` and the PNGs are unchanged. |
 | `--fps` | manifest `fps` | Encoder timing only. Does not rewrite `sequence.json`. |
 | `-o` / `--out` | the sequence directory | Where `sequence.gif` / `sequence.mp4` are written. |
 
-At least one of `--gif` or `--mp4` is required. GIFs loop forever. The same frames + fps + dither flag produce a byte-identical GIF. ffmpeg is optional: missing ffmpeg fails `--mp4` with a clear error and leaves no partial file; `--gif` still works.
+At least one of `--gif` or `--mp4` is required. GIFs loop forever. The same frames + fps + dither flag produce a byte-identical GIF. `--ping-pong` removes the hard jump from the last frame back to the first: a 4-frame sequence plays 0,1,2,3,2,1. Without it, output is unchanged. ffmpeg is optional: missing ffmpeg fails `--mp4` with a clear error and leaves no partial file; `--gif` still works.
 
 WebM is deferred.
 

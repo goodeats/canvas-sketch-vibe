@@ -12,6 +12,7 @@ export function registerEncodeCommand(program: Command): void {
     .option('--gif', 'write sequence.gif (pure JS; no ffmpeg)')
     .option('--mp4', 'write sequence.mp4 (requires ffmpeg on PATH)')
     .option('--dither', 'Floyd–Steinberg dither when building the GIF palette (off by default)')
+    .option('--ping-pong', 'play frames forward then backward (endpoints not repeated) for a seamless loop')
     .option(
       '--fps <fps>',
       'override sequence.json fps for encoder timing only; does not rewrite the manifest',
@@ -21,13 +22,21 @@ export function registerEncodeCommand(program: Command): void {
     .action(
       (
         sequenceDir: string,
-        options: { gif?: boolean; mp4?: boolean; dither?: boolean; fps?: number; out?: string }
+        options: {
+          gif?: boolean;
+          mp4?: boolean;
+          dither?: boolean;
+          pingPong?: boolean;
+          fps?: number;
+          out?: string;
+        }
       ) => {
         const result = encodeSequence({
           sequenceDir,
           gif: options.gif,
           mp4: options.mp4,
           dither: options.dither,
+          pingPong: options.pingPong,
           fps: options.fps,
           outDir: options.out
         });

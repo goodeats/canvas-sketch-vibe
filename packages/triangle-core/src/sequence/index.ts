@@ -11,6 +11,7 @@ export {
 } from './encode.js';
 export { fitPngBytes, pngBytesToDataUri } from './fit-png.js';
 export { FFMPEG_MISSING_MESSAGE, type FrameList, listFrames } from './frame-source.js';
+export { pingPongFrames, pingPongOrder } from './ping-pong.js';
 export {
   assertSequenceFps,
   assertSequenceOutputBudget,
