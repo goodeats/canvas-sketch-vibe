@@ -105,7 +105,7 @@ export function LabControls({
             </Button>
           )}
           <div className="flex min-w-0 gap-2">
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1" data-lab-path="seed">
               <Label htmlFor={seedId} className="sr-only">
                 Seed
               </Label>
@@ -166,7 +166,7 @@ export function LabControls({
       <div className="flex min-w-0 flex-col gap-4 p-3 pb-8">
         {editing && recipe ? (
           <>
-            <section className="flex min-w-0 flex-col gap-3" aria-label="Canvas">
+            <section className="flex min-w-0 flex-col gap-3" aria-label="Canvas" data-lab-path="canvas">
               <h2 className="font-medium text-sm">Canvas</h2>
               <AspectPresets
                 width={recipe.canvas.width}

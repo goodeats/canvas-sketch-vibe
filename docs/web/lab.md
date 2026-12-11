@@ -84,6 +84,22 @@ accepts up to 200,000 items.
 The same recipe, seed, and pinned engine always draw the same piece, so a seed
 is worth keeping.
 
+## Find a control as you type
+
+The input pinned at the bottom of the centre column finds the controls you
+already have. Type a word such as `palette`, `line`, `seed`, or `recipe json`;
+press **Enter** or tap a suggestion to jump to that control, focus it, and ring
+it briefly. Nothing in the recipe changes.
+
+A bare design word finds the first layer. Add a layer number to reach another
+one: `layer 2 fill`, `2 fill`, and `l2 fill` all work. `layer 2` on its own opens
+that layer row. Suggestions rank an exact word above a prefix above a partial
+match and show at most six.
+
+On a phone the controls live in the **Details** sheet, so choosing a suggestion
+opens the sheet first. **Esc** clears the input, and text with no match says
+**No control matches** without changing anything.
+
 ## Save and re-roll
 
 - **Save as roll** stores the current recipe, seed, pinned engine, and a

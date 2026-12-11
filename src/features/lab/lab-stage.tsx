@@ -40,7 +40,7 @@ export function LabStage({
       <div className="relative flex min-h-0 min-w-0 flex-1 p-4 md:p-6">
         {svg && !allHidden ? (
           <PanZoomCanvas
-            className="max-h-[calc(100svh-var(--app-topbar)-var(--app-tabbar)-4rem)] min-h-0 w-full flex-1 rounded-2xl border border-border/70 bg-muted/20 bg-[radial-gradient(circle,var(--color-border)_1px,transparent_1px)] [background-size:20px_20px]"
+            className="max-h-[calc(100svh-var(--app-topbar)-var(--app-tabbar)-7.5rem)] min-h-0 w-full flex-1 rounded-2xl border border-border/70 bg-muted/20 bg-[radial-gradient(circle,var(--color-border)_1px,transparent_1px)] [background-size:20px_20px]"
             contentPadding={96}
             label="Lab preview canvas"
             controlsLabel="Lab zoom controls"

@@ -69,7 +69,7 @@ export function Field({
   const id = useId();
   const messages = messagesFor(issues, path, includeChildren);
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-1.5" data-lab-path={path}>
       <Label htmlFor={id}>{label}</Label>
       {children(id, messages.length > 0)}
       {messages.map((message) => (
@@ -203,7 +203,7 @@ export function Swatches({
 }) {
   const keys = useRowKeys(colors.length);
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    <div className="flex min-w-0 flex-col gap-2" data-lab-path={path}>
       <span className="font-medium text-sm">{label}</span>
       <ul className="flex flex-col gap-2">
         {colors.map((color, index) => (
