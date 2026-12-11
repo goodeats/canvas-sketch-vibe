@@ -581,3 +581,51 @@ test('lab overwrite asks for confirmation before replacing a named palette', asy
   expect(overwritten?.colors[0]?.toLowerCase()).toBe('#010203');
   await assertNoOverflow(page);
 });
+
+test('Lab layer reorder shows an insertion line and moves a layer on desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/lab?preset=layered-stroke');
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  const layers = shown(page).getByRole('region', { name: 'Layers', exact: true });
+  const first = layers.getByRole('region', { name: 'Layer 1', exact: true });
+  const second = layers.getByRole('region', { name: 'Layer 2', exact: true });
+  const handle = second.locator('[data-layer-drag-handle]');
+  await expect(first.getByRole('button', { name: /^fill / })).toHaveAttribute('aria-expanded', 'true');
+  await handle.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  const source = await handle.boundingBox();
+  const target = await first.boundingBox();
+  if (!source || !target) throw new Error('Both layer rows must be available to drag');
+  expect(source.y - target.y).toBeLessThan(70);
+
+  await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(source.x + source.width / 2, target.y + 8, { steps: 8 });
+  await expect(first.locator('[data-layer-drop="before"]')).toBeVisible();
+  await page.mouse.up();
+
+  await expect(first.getByRole('button', { name: /^stroke / })).toBeVisible();
+  await expect(second.getByRole('button', { name: /^fill / })).toHaveAttribute('aria-expanded', 'true');
+  await expect(layers.getByRole('status')).toHaveText('stroke moved to position 1.');
+});
+
+test('Lab layer reorder keeps the moved row visible and announces phone menu moves', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/lab?preset=layered-stroke');
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  const layers = shown(page).getByRole('region', { name: 'Layers', exact: true });
+  const first = layers.getByRole('region', { name: 'Layer 1', exact: true });
+  const second = layers.getByRole('region', { name: 'Layer 2', exact: true });
+
+  await first.getByRole('button', { name: 'Layer 1 actions' }).click();
+  await page.getByRole('menuitem', { name: 'Move down' }).click();
+  await expect(first.getByRole('button', { name: /^stroke / })).toBeVisible();
+  await expect(second.getByRole('button', { name: /^fill / })).toBeInViewport({ ratio: 1 });
+  await expect(layers.getByRole('status')).toHaveText('fill moved to position 2.');
+
+  await second.getByRole('button', { name: 'Layer 2 actions' }).click();
+  await page.getByRole('menuitem', { name: 'Move up' }).click();
+  await expect(first.getByRole('button', { name: /^fill / })).toBeInViewport({ ratio: 1 });
+  await expect(layers.getByRole('status')).toHaveText('fill moved to position 1.');
+});
