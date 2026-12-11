@@ -286,7 +286,7 @@ At least one of `--gif`, `--mp4`, or `--youtube` is required. GIFs loop forever.
 
 ### YouTube preset and closed GOP
 
-`--youtube` is opt-in, so `--mp4` stays exactly as it was. The YouTube path writes `sequence-youtube.mp4` with `libx264`, `-profile:v high -level 5.1`, `-pix_fmt yuv420p`, BT.709 tags (`-colorspace`, `-color_primaries`, `-color_trc`), and `scale=out_color_matrix=bt709` so the RGB frames are converted with the BT.709 matrix rather than the sRGB default. It uses `-movflags +faststart`, two B-frames, CRF 18 capped at `-maxrate 45M -bufsize 90M`, and a closed GOP (`-g K -keyint_min K -sc_threshold 0`, `x264-params open-gop=0:scenecut=0`).
+`--youtube` is opt-in, so `--mp4` stays exactly as it was. The YouTube path writes `sequence-youtube.mp4` with `libx264`, `-profile:v high -level 5.1`, `-pix_fmt yuv420p`, BT.709 tags (`-colorspace`, `-color_primaries`, `-color_trc`) with matching `colorprim=bt709:transfer=bt709:colormatrix=bt709` x264 params so the H.264 stream itself is tagged, and `scale=out_color_matrix=bt709` so the RGB frames are converted with the BT.709 matrix rather than the sRGB default. It uses `-movflags +faststart`, two B-frames, CRF 18 capped at `-maxrate 45M -bufsize 90M`, and a closed GOP (`-g K -keyint_min K -sc_threshold 0`, `x264-params open-gop=0:scenecut=0`).
 
 `K` is the keyframe interval. `chooseKeyint(frameCount, fps)` picks the largest divisor of the **output** frame count that is at most `round(fps / 2)` — 15 at 30 fps, 12 at 24 fps. A divisor means the keyframe grid closes exactly at the loop seam. If a loop is too short or prime to give `K >= 4`, encoding still runs but the result warns that keyframes are dense and bitrate will rise.
 

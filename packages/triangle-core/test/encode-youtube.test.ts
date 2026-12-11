@@ -280,6 +280,9 @@ describe('buildYoutubeMp4Args', () => {
     expect(args[args.indexOf('-sc_threshold') + 1]).toBe('0');
     expect(joined).toContain('open-gop=0');
     expect(joined).toContain('scenecut=0');
+    expect(joined).toContain('colorprim=bt709');
+    expect(joined).toContain('transfer=bt709');
+    expect(joined).toContain('colormatrix=bt709');
     expect(joined).toContain('scale=out_color_matrix=bt709');
     expect(joined).toContain('pad=ceil(iw/2)*2:ceil(ih/2)*2');
   });
