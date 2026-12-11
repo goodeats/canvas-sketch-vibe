@@ -13,6 +13,20 @@ export { fitPngBytes, pngBytesToDataUri } from './fit-png.js';
 export { FFMPEG_MISSING_MESSAGE, type FrameList, listFrames } from './frame-source.js';
 export { pingPongFrames, pingPongOrder } from './ping-pong.js';
 export {
+  DEFAULT_LOOP_FPS,
+  DEFAULT_LOOP_FRAMES,
+  LOOP_FRAME_CAP,
+  LOOP_WARN_FRAMES,
+  LOOP_WARN_PIXELS,
+  type LoopFrameRecord,
+  type LoopManifest,
+  loopValues,
+  loopWarnings,
+  type RunLoopInput,
+  type RunLoopResult,
+  runLoop
+} from './run-loop.js';
+export {
   assertSequenceFps,
   assertSequenceOutputBudget,
   assertSequenceRecipe,

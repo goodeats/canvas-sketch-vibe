@@ -219,6 +219,40 @@ npm run triangle -- sweep my-recipe --seed tune --param layers.0.designs.palette
 
 One parameter at a time (1D). An invalid path or value fails before the output directory is created. The command prints one JSON line with the seed, engine, contact-sheet path, and each frame's value and path.
 
+## Parameter loops (ambient animation)
+
+`loop` holds one recipe, one seed, and one exact engine pin, then walks one numeric recipe path through evenly spaced values. It writes `frame-NNNN.png` files plus a `sequence.json` that `encode` already understands, so a loop is just a sequence with a computed value per frame.
+
+By default the walk is **end-exclusive**: `value_i = from + (to - from) * i / frames` for `i` in `0..frames-1`. For a periodic value such as a `wave` field's `phase` (0..1), that makes the next step (`to`, the same phase as `from`) equal frame 0, so the GIF closes seamlessly: the last frame is at `(frames-1)/frames` and the cycle wraps. `--no-loop` includes the end instead (`... * i / (frames - 1)`) for a finite ramp that should reach `to`.
+
+```bash
+npm run triangle -- loop packages/triangle-core/fixtures/loops/breathing-tessellation.json \
+  --engine 2.5.0 --param layers.0.designs.fields.0.phase \
+  --frames 120 --fps 24 --seed ambient -o loop
+npm run triangle -- encode loop --gif
+
+npm run triangle -- loop my-piece.json --engine 2.5.0 --param layers.0.designs.fields.0.phase \
+  --from 0 --to 1 --frames 240 --width 3840 -o loop-4k        # 4K PNGs, aspect preserved
+npm run triangle -- loop my-piece.json --engine 2.5.0 --param layers.0.designs.size.max \
+  --from 2 --to 8 --frames 60 --no-loop -o ramp               # finite walk that reaches 8
+```
+
+| Flag | Default | Meaning |
+| ---- | ------- | ------- |
+| `<recipe>` | | Recipe JSON file. |
+| `--engine` | required | Exact retained engine SemVer. There is no latest-engine fallback (same rule as `sequence`). |
+| `--param` | required | Dot-separated path to a **number**, for example `layers.0.designs.fields.0.phase`. |
+| `--from` | `0` | First value. |
+| `--to` | `1` | Value to walk toward. Excluded by default; included with `--no-loop`. |
+| `--frames` | `120` | Number of frames, integers 1–3600 (`loop`'s own cap). |
+| `--fps` | `24` | Stored on every frame and the manifest for `encode`. |
+| `--seed` | one fresh seed | Held for every frame, so only the walked value changes. |
+| `--width` | recipe canvas width | Render each PNG at this pixel width; height follows the aspect ratio. `--width 3840` gives 4K from the 1920×1080 starter recipes. |
+| `--no-loop` | off | Include the end value and render a finite walk instead of closing the cycle. |
+| `--out` | `loop` | `frame-0000.png` … plus `sequence.json`. |
+
+Starter recipes live in [`packages/triangle-core/fixtures/loops/`](../packages/triangle-core/fixtures/loops/README.md) with their exact `--engine` and `--param`. They are separate from `fixtures/recipes/v1/` so they do not appear as presets or change fixture goldens. A loop over 240 frames or over 3840×2160 (about 8.3 MP) still runs, but prints a time/memory warning to stderr and includes it in the JSON `warnings` array. Output is deterministic: the same recipe, seed, engine, param, range, and flags produce byte-identical frames and `sequence.json`.
+
 ## Encode a sequence (GIF / MP4)
 
 `encode` turns a directory already written by `sequence` (`frame-NNNN.png` plus `sequence.json`) into a loopable GIF and/or an MP4. It does not re-render frames and does not touch the database.

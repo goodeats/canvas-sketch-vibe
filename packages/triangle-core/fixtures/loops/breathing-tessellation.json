@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "name": "breathing-tessellation",
+  "description": "A triangular tiling whose fill lightness breathes in slow bands. Walk the wave phase 0 to 1 for a seamless ambient loop (engine 2.5.0).",
+  "canvas": {
+    "width": 1920,
+    "height": 1080,
+    "background": "#0b1020"
+  },
+  "layers": [
+    {
+      "name": "tiles",
+      "designs": {
+        "layout": {
+          "style": "tessellate",
+          "columns": 48
+        },
+        "size": {
+          "min": 1,
+          "max": 1
+        },
+        "palette": ["#ff9f68", "#f6d365", "#5ec5b6", "#3a6ea5"],
+        "fill": {
+          "basis": "palette-loop"
+        },
+        "stroke": {
+          "basis": "none"
+        },
+        "fields": [
+          {
+            "type": "wave",
+            "target": "colour",
+            "range": {
+              "min": -0.3,
+              "max": 0.22
+            },
+            "angle": 90,
+            "frequency": 2,
+            "phase": 0
+          }
+        ]
+      }
+    }
+  ]
+}
