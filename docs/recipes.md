@@ -93,6 +93,48 @@ Named palettes are saved designs (`kind: "palette"`) in SQLite. Apply always sna
 
 In the rolls UI, open **Size & print…** on a roll (phone or desktop), pick a preset, and toggle bleed/crop marks. The API query is `?size=18x24&dpi=300&bleed=1&crop=1` on `/api/rolls/:id.png` and `.svg`; `width` and `size` are mutually exclusive.
 
+## Importing legacy sketches
+
+`triangle import` converts a saved legacy editor sketch (`sketches/*.json`) into a recipe so old work can be rolled, starred, and viewed in Lab. It is also a pure function, `sketchDocumentToRecipe(doc)`, exported from `packages/triangle-core/src/index.ts`.
+
+```bash
+npm run triangle -- import sketches/examples/triangle-field-v1.json          # print one recipe
+npm run triangle -- import sketches/examples --out-dir imported             # report + one <name>.recipe.json per sketch
+npm run triangle -- import sketches/my --save                               # store revisions in art.sqlite
+```
+
+`<path>` is one sketch file or a directory (walked recursively, `*.json` only, sorted). A single file prints `{ file, ok, name, recipe, warnings }`. A directory prints `{ total, imported, skipped, failed, sketches, warningSummary }`; `warningSummary` counts every warning code so you can see what did not map. Nothing is written to the database unless `--save` is passed, and `--out-dir` writes recipes to disk without touching the DB. `--name` overrides the stored/printed name for a single file only. A skipped sketch (for example an unknown `type`) is reported, not an error; the command exits non-zero only when the path is unreadable or a directory has no JSON files.
+
+Known legacy triangle generators (`triangleField`, `layeredTriangleField`, `burstTriangleField`, `bandsTriangleField`, `imageTriangleMosaic`) all import. Each layer becomes a recipe layer (up to the schema cap of 8). The document's `designRows` win over flat `params` when a visible row exists, and a layer's `overrides` select its own params for that row.
+
+| Legacy | Recipe | Notes |
+| ------ | ------ | ----- |
+| `canvasWidth` / `canvasHeight` | `canvas.width` / `canvas.height` | Clamped to 1–20,000; invalid values warn and fall back to 1080×1920. |
+| `backgroundTop` / `backgroundBottom` | `canvas.background` | A recipe background is flat. `backgroundTop` wins; a differing bottom warns `gradient-background-flattened`. |
+| `layoutStyle: random` + `triangleCount` | `layout: { style: "random", count }` | `triangleCount` clamps at the 200,000 item budget or what the earlier layers leave (`clamped-triangle-count`). |
+| `layoutStyle: grid` + `layoutRows` / `layoutColumns` | `layout: { style: "grid", rows, columns }` | The grid count is rows × columns; a differing `triangleCount` warns `unmapped-param`. Other styles warn `unsupported-layout-style` and fall back to `random`. |
+| `sizeMin` / `sizeMax` | `size.min` / `size.max` | |
+| `sizeFormat` | `size.format` | Missing `sizeFormat` on pre-format sketches means `pixel`, matching the editor. |
+| `sizeBasis: canvasWidth` / `canvasHeight` | `canvas-width` / `canvas-height` | Layer `width` / `height` bases warn `unmapped-basis` and map to the closest canvas basis. |
+| `palette` (hex strings or `{ id, color, visible }`) | `palette` | Only `visible !== false` entries survive. No valid color warns `empty-palette` and falls back to `#ffffff`. |
+| `fillBasis` / `fillColor` | `fill` | `paletteSelected` → `palette-selected`, `paletteRandom` → `palette-random`, `paletteLoop` → `palette-loop`, `paletteLoopReverse` → `palette-loop-reverse`. |
+| `strokeBasis` / `strokeColor` | `stroke` | Same basis names as fill. `pixel` warns `pixel-basis-not-embedded` and falls back. |
+| `lineWidth` / `lineFormat` / `lineBasis` | `line` | `width` / `height` bases warn `unmapped-basis`. |
+| `rotateBasis: defined` / compass | `rotate: { basis: "defined", value }` | |
+| `rotateBasis: random` + `rotationRange` | `rotate: { basis: "random", min: 0, max }` | |
+| `visibleRandom` / `visibleLoop` / `visibleLoopReverse` + `rotations` | `values-random` / `values-loop` / `values-loop-reverse` | Recipe names use `values-*`; the glossary notes the rename. |
+| `frameX` / `frameY` / `frameWidth` / `frameHeight` | `layer.frame` (`percent`) | Preserved when a layer has a frame. |
+| `depthMin`, `opacityMin`, lighting, fog, `driftSpeed`, … | — | 3D preview only; one `dropped-3d-param` per key. |
+| `spread`, `placementMode` (non-scatter), `bandCount` (bands) | — | Warn `dropped-param`; the recipe scatters inside the layout. |
+| `editorMode: script` / `json` | form `params` only | Warns `dropped-script`. A form-mode sketch's generated script is ignored silently. |
+| `layers[].sourceImage` / `sourceImages` / `tone` | plain triangle layer | Warns `image-layer-not-embedded` (and `dropped-image-tone` for tone). Pixel import is PAT-76. |
+| More than 8 layers | first 8 | One `dropped-layer` warning per layer over the cap. |
+| Unsupported `type`, non-object, missing `params` | — | `ok: false` with a reason; never throws. |
+
+Warning codes are stable: `mapped-sketch-type`, `dropped-script`, `dropped-3d-param`, `dropped-param`, `dropped-layer`, `dropped-image-tone`, `image-layer-not-embedded`, `pixel-basis-not-embedded`, `gradient-background-flattened`, `clamped-triangle-count`, `unsupported-layout-style`, `unsupported-basis`, `unmapped-param`, `unmapped-basis`, `empty-palette`, `invalid-value`, `no-visible-layers`.
+
+Every imported recipe is validated before it is returned, so it passes `triangle validate` and renders. The import never pins an engine: `--save` pins this host's current engine like `triangle save` does.
+
 ## Plotter / print separation (SVG)
 
 `--plot` writes an outlines-only SVG for pen plotters and print separation instead of a screenshot. `renderPlotSvg(scene, options)` is the library entry point; the CLI exposes it from a stored roll (`export-roll --plot`) or a recipe + seed (`roll --plot`, including `--format none`). `--plot` is mutually exclusive with `--size` / `--width`.

@@ -17,6 +17,11 @@ export {
   valueNoise2D
 } from './fields/index.js';
 export { generate, generatePinned } from './generate.js';
+export {
+  type SketchImportResult,
+  type SketchImportWarning,
+  sketchDocumentToRecipe
+} from './import/sketch-document-to-recipe.js';
 export { newSeed } from './random.js';
 export {
   assertEngineFeatureGates,

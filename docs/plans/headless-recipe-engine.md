@@ -194,7 +194,7 @@ Follow `.cursor/rules/file-naming.mdc` (kebab-case) and run `npm run typecheck`.
 - Hosted `assets` table / upload / MCP upload for images (engine 1.4.0 embeds a PNG data URI; photo mosaic look is in `poster-mosaic-*`)
 - Hex and isometric lattices, mirror/kaleidoscope symmetry, and seeded per-cell subdivision for `tessellate` (PAT-96 follow-ups)
 - Nested/inset repeats, chevron/path shapes (`ig-grid-layered-stroke.jpg`, `ig-grid-patterns.jpg`); per-layer clip/mask, more blend modes, frame-relative size/line bases (`frame-width` / `frame-height`)
-- Importer from existing `sketches/*.json` (`sketch-document-to-recipe.ts`)
+- ~~Importer from existing `sketches/*.json` (`sketch-document-to-recipe.ts`)~~ — shipped (PAT-78): pure `sketchDocumentToRecipe(doc)` plus `triangle import <file-or-dir>` (`--save`, `--out-dir`), with named warnings for legacy-only features. Pixel/image embedding stays in PAT-76.
 - Three.js renderer + `depth` design (D6)
 
 ## Open questions
