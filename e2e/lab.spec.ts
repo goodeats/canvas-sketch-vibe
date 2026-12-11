@@ -1,7 +1,9 @@
 import { expect, type APIRequestContext, type Page, test } from '@playwright/test';
 import Database from 'better-sqlite3';
+import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { EXPORT_PRESET_STORAGE_KEY } from '../shared/rolls/export.js';
 
 const dbPath = join(tmpdir(), 'canvas-sketch-vibe-playwright', 'art.sqlite');
 const created: string[] = [];
@@ -352,7 +354,7 @@ test('a roll thread plays as a looping flipbook of its stored stills', async ({ 
 test('onion skin follows the focused roll and scrubbed frame without changing export', async ({
   page,
   request
-}, testInfo) => {
+}) => {
   const before = await listRolls(request);
   const thread = Array.from({ length: 6 }, (_, index) => {
     const roll = before.find((item) => item.seed === `thread-${index}`);
@@ -360,6 +362,10 @@ test('onion skin follows the focused roll and scrubbed frame without changing ex
     return roll.id;
   });
   await page.setViewportSize({ width: 1440, height: 900 });
+  // Omit timestamped metadata so the two downloads can be compared byte for byte.
+  await page.addInitScript((key) => {
+    localStorage.setItem(key, JSON.stringify({ includeMetadata: false }));
+  }, EXPORT_PRESET_STORAGE_KEY);
   await page.goto(`/lab?rollId=${thread[2]}`);
 
   const toggle = page.getByRole('button', { name: 'Onion skin' });
@@ -371,13 +377,11 @@ test('onion skin follows the focused roll and scrubbed frame without changing ex
   await expect(ghost('previous')).toHaveCount(0);
 
   async function exportPng() {
-    const responsePromise = page.waitForResponse(
-      (response) => response.url().endsWith('/api/lab/export') && response.request().method() === 'POST'
-    );
+    const downloadPromise = page.waitForEvent('download');
     await page.keyboard.press('Control+s');
-    const response = await responsePromise;
-    expect(response.ok()).toBe(true);
-    return response.body();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/\.png$/);
+    return readFile(await download.path());
   }
 
   const cleanPng = await exportPng();
@@ -402,7 +406,6 @@ test('onion skin follows the focused roll and scrubbed frame without changing ex
   const overlaidPng = await exportPng();
   expect(overlaidPng.equals(cleanPng)).toBe(true);
   expect([overlaidPng.readUInt32BE(16), overlaidPng.readUInt32BE(20)]).toEqual([120, 80]);
-  await page.screenshot({ path: testInfo.outputPath('lab-onion-skin.png') });
 
   await page.getByRole('button', { name: 'Play thread' }).click();
   await page.getByRole('button', { name: 'Pause' }).click();
