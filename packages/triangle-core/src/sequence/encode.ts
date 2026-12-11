@@ -1,34 +1,32 @@
 /// <reference path="../types/gifenc.d.ts" />
 import { spawnSync } from 'node:child_process';
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  statSync,
-  symlinkSync,
-  writeFileSync
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import gifenc from 'gifenc';
 import { PNG } from 'pngjs';
+import {
+  assertFfmpegOnPath,
+  encodeYoutubeLongLoop,
+  encodeYoutubeMp4,
+  FFMPEG_ENCODE_MISSING_MESSAGE,
+  fileBytes,
+  LONG_LOOP_WARN_BYTES,
+  planLongLoop,
+  stageFrameSymlinks
+} from './encode-youtube.js';
 import { pingPongFrames } from './ping-pong.js';
 import type { SequenceFrameRecord, SequenceManifest } from './run-sequence.js';
 
 const { GIFEncoder, quantize, applyPalette } = gifenc;
 
-export const FFMPEG_ENCODE_MISSING_MESSAGE =
-  'triangle encode: ffmpeg is not on PATH. GIF encoding works without ffmpeg. Install ffmpeg to write MP4.';
+export { FFMPEG_ENCODE_MISSING_MESSAGE };
 
 const QUANTIZE_FORMAT = 'rgb565' as const;
 const MAX_GIF_COLORS = 256;
 
 export interface EncodeSequenceInput {
   sequenceDir: string;
-  /** Write GIF when true. At least one of gif/mp4 must be true. */
+  /** Write GIF when true. At least one of gif/mp4/youtube must be true. */
   gif?: boolean;
   /** Write MP4 when true. Requires ffmpeg on PATH. */
   mp4?: boolean;
@@ -40,11 +38,30 @@ export interface EncodeSequenceInput {
   dither?: boolean;
   /** Play frames forward then backward (endpoints not repeated) for a seamless loop. */
   pingPong?: boolean;
+  /** Write a YouTube-ready `sequence-youtube.mp4`. Implied by the long-loop flags. */
+  youtube?: boolean;
+  /** Expand the base YouTube MP4 to at least this many hours by stream-copying. */
+  loopHours?: number;
+  /** Expand the base YouTube MP4 by this many repeats by stream-copying. */
+  loopRepeats?: number;
+  /** Add a silent AAC-LC stereo 48 kHz track to the YouTube MP4. */
+  silentAudio?: boolean;
+}
+
+export interface EncodeLongLoopResult {
+  path: string;
+  repeats: number;
+  loopSeconds: number;
+  durationSeconds: number;
+  estimatedBytes: number;
 }
 
 export interface EncodeSequenceResult {
   gif?: string;
   mp4?: string;
+  youtube?: string;
+  longLoop?: EncodeLongLoopResult;
+  warnings?: string[];
   fps: number;
   frameCount: number;
   format: Array<'gif' | 'mp4'>;
@@ -71,8 +88,13 @@ export interface EncodeGifBytesInput {
 export function encodeSequence(input: EncodeSequenceInput): EncodeSequenceResult {
   const wantGif = Boolean(input.gif);
   const wantMp4 = Boolean(input.mp4);
-  if (!wantGif && !wantMp4) {
-    throw new Error('triangle encode: pass --gif and/or --mp4');
+  const wantYoutube =
+    Boolean(input.youtube) || input.loopHours !== undefined || input.loopRepeats !== undefined;
+  if (input.loopHours !== undefined && input.loopRepeats !== undefined) {
+    throw new Error('triangle encode: --loop-hours and --loop-repeats are mutually exclusive');
+  }
+  if (!wantGif && !wantMp4 && !wantYoutube) {
+    throw new Error('triangle encode: pass --gif, --mp4, and/or --youtube');
   }
 
   const sequenceDir = resolve(input.sequenceDir);
@@ -109,6 +131,54 @@ export function encodeSequence(input: EncodeSequenceInput): EncodeSequenceResult
     encodeMp4({ framePaths, fps, outPath: mp4Path });
     result.mp4 = mp4Path;
     format.push('mp4');
+  }
+
+  if (wantYoutube) {
+    const youtubePath = join(outDir, 'sequence-youtube.mp4');
+    const encoded = encodeYoutubeMp4({
+      framePaths,
+      fps,
+      outPath: youtubePath,
+      silentAudio: Boolean(input.silentAudio)
+    });
+    result.youtube = youtubePath;
+    format.push('mp4');
+    const warnings = [...encoded.warnings];
+
+    const wantsLongLoop = input.loopHours !== undefined || input.loopRepeats !== undefined;
+    if (wantsLongLoop) {
+      const loopSeconds = encoded.outputFrameCount / encoded.outputFps;
+      const plan = planLongLoop({
+        ...(input.loopHours !== undefined ? { hours: input.loopHours } : {}),
+        ...(input.loopRepeats !== undefined ? { repeats: input.loopRepeats } : {}),
+        loopSeconds
+      });
+      const longLoopName =
+        input.loopHours !== undefined
+          ? `sequence-youtube-${input.loopHours}h.mp4`
+          : `sequence-youtube-${plan.repeats}repeats.mp4`;
+      const longLoopPath = join(outDir, longLoopName);
+      encodeYoutubeLongLoop({
+        basePath: youtubePath,
+        outPath: longLoopPath,
+        repeats: plan.repeats
+      });
+      const estimatedBytes = fileBytes(youtubePath) * plan.repeats;
+      if (estimatedBytes > LONG_LOOP_WARN_BYTES) {
+        warnings.push(
+          `triangle encode: the long loop is about ${(estimatedBytes / 1024 ** 3).toFixed(1)} GB; uploading or storing a file over 50 GB may take a very long time.`
+        );
+      }
+      result.longLoop = {
+        path: longLoopPath,
+        repeats: plan.repeats,
+        loopSeconds: plan.loopSeconds,
+        durationSeconds: plan.durationSeconds,
+        estimatedBytes
+      };
+    }
+
+    if (warnings.length > 0) result.warnings = warnings;
   }
 
   return result;
@@ -196,11 +266,8 @@ function encodeMp4(input: { framePaths: string[]; fps: number; outPath: string }
   rmSync(outPath, { force: true });
 
   // Stage contiguous frame-%04d.png links so ffmpeg can use the same pattern as the ticket.
-  const staging = mkdtempSync(join(tmpdir(), 'triangle-encode-'));
+  const staging = stageFrameSymlinks(input.framePaths);
   try {
-    for (const [index, framePath] of input.framePaths.entries()) {
-      symlinkSync(resolve(framePath), join(staging, `frame-${String(index).padStart(4, '0')}.png`));
-    }
     const result = spawnSync(
       'ffmpeg',
       [
@@ -301,13 +368,6 @@ function resolveFps(override: number | undefined, manifestFps: number): number {
     throw new Error('triangle encode: --fps must be a positive number');
   }
   return override;
-}
-
-function assertFfmpegOnPath(): void {
-  const probe = spawnSync('ffmpeg', ['-version'], { encoding: 'utf8' });
-  if (probe.error && (probe.error as NodeJS.ErrnoException).code === 'ENOENT') {
-    throw new Error(FFMPEG_ENCODE_MISSING_MESSAGE);
-  }
 }
 
 /**

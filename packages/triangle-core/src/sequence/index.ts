@@ -2,6 +2,7 @@
 export {
   type EncodeGifBytesInput,
   type EncodeGifInput,
+  type EncodeLongLoopResult,
   type EncodeSequenceInput,
   type EncodeSequenceResult,
   encodeGif,
@@ -9,6 +10,27 @@ export {
   encodeSequence,
   FFMPEG_ENCODE_MISSING_MESSAGE
 } from './encode.js';
+export {
+  buildConcatArgs,
+  buildYoutubeMp4Args,
+  type ConcatArgsInput,
+  chooseKeyint,
+  type EncodeYoutubeLongLoopInput,
+  type EncodeYoutubeLongLoopResult,
+  type EncodeYoutubeMp4Input,
+  type EncodeYoutubeMp4Result,
+  LONG_LOOP_WARN_BYTES,
+  type LongLoopPlan,
+  MAX_LOOP_HOURS,
+  MAX_LOOP_REPEATS,
+  planLongLoop,
+  planLoopRepeats,
+  planYoutubeFps,
+  RENDER_BUDGET_PIXELS,
+  renderBudgetWarnings,
+  type YoutubeFpsPlan,
+  type YoutubeMp4ArgsInput
+} from './encode-youtube.js';
 export { fitPngBytes, pngBytesToDataUri } from './fit-png.js';
 export { FFMPEG_MISSING_MESSAGE, type FrameList, listFrames } from './frame-source.js';
 export { pingPongFrames, pingPongOrder } from './ping-pong.js';
