@@ -40,7 +40,7 @@ export function RecipeJsonPane({
   }
 
   return (
-    <details className="flex min-w-0 flex-col gap-2 border-t pt-4">
+    <details className="flex min-w-0 flex-col gap-2 border-t pt-4" data-lab-path="recipe-json">
       <summary className="min-h-11 cursor-pointer py-3 font-medium text-sm">Recipe JSON</summary>
       <div className="flex min-w-0 flex-col gap-2">
         <Label htmlFor={textareaId} className="text-muted-foreground text-sm">

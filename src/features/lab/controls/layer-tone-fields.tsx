@@ -35,7 +35,11 @@ export function LayerToneFields({
   const amount = Number(tone?.amount);
 
   return (
-    <section className="flex min-w-0 flex-col gap-3 rounded-lg border p-3" aria-label="Tone">
+    <section
+      className="flex min-w-0 flex-col gap-3 rounded-lg border p-3"
+      aria-label="Tone"
+      data-lab-path={`${prefix}.designs.tone`}
+    >
       <div className="flex min-w-0 items-center justify-between gap-2">
         <h4 className="font-medium text-sm">Tone</h4>
         <label className="flex min-h-11 items-center gap-2 text-sm">

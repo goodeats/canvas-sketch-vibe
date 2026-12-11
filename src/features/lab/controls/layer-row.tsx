@@ -10,7 +10,7 @@ import {
   GripVertical,
   Trash2
 } from 'lucide-react';
-import { type DragEvent, useId, useState } from 'react';
+import { type DragEvent, useEffect, useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import type { LayerDraft } from '../lab-draft';
+import { LAB_EXPAND_LAYER_EVENT } from '../lab-focus';
 import { MAX_LAYERS, MIN_LAYERS } from '../lab-layers';
 import { LayerFields } from './layer-fields';
 
@@ -71,6 +72,15 @@ export function LayerRow({
   const bodyId = useId();
   const title = layer.name?.trim() || `Layer ${index + 1}`;
 
+  useEffect(() => {
+    function onExpand(event: Event) {
+      const detail = (event as CustomEvent<{ index?: number }>).detail;
+      if (detail?.index === index) setExpanded(true);
+    }
+    window.addEventListener(LAB_EXPAND_LAYER_EVENT, onExpand);
+    return () => window.removeEventListener(LAB_EXPAND_LAYER_EVENT, onExpand);
+  }, [index]);
+
   function handleDragStart(event: DragEvent<HTMLButtonElement>) {
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('text/plain', String(index));
@@ -96,6 +106,7 @@ export function LayerRow({
         dragging && 'opacity-40',
         dropTarget && 'ring-2 ring-ring'
       )}
+      data-lab-path={`layers.${index}`}
       aria-label={`Layer ${index + 1}`}
       onDragOver={dragActive ? handleDragOver : undefined}
       onDrop={dragActive ? handleDrop : undefined}

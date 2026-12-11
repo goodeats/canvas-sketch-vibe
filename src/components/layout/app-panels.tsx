@@ -31,6 +31,9 @@ export type AppPanelTab = {
 
 export type AppPanelsLayout = 'auto' | 'phone' | 'desktop';
 
+/** A page (the Lab composer) asks AppPanels to reveal the right controls edge. */
+export const APP_PANELS_OPEN_DETAILS_EVENT = 'app-panels:open-details';
+
 type AppHeaderPortalContextValue = {
   titleEl: HTMLElement | null;
   actionsEl: HTMLElement | null;
@@ -312,6 +315,24 @@ function AppPanelsFrame({
       return next;
     });
   }
+
+  // The Lab composer asks for the controls before focusing a field inside them.
+  useEffect(() => {
+    function onOpenDetails() {
+      if (!hasRight) return;
+      if (overlay) {
+        setRightOverlay(true);
+        return;
+      }
+      setRightOpen((open) => {
+        if (open) return open;
+        writeRightCookie(true);
+        return true;
+      });
+    }
+    window.addEventListener(APP_PANELS_OPEN_DETAILS_EVENT, onOpenDetails);
+    return () => window.removeEventListener(APP_PANELS_OPEN_DETAILS_EVENT, onOpenDetails);
+  }, [hasRight, overlay]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {

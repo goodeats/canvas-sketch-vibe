@@ -612,6 +612,33 @@ a {
   font-size: 16px;
 }
 
+/* The composer sits above the phone tab bar (or the home indicator when it hides). */
+.lab-composer {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+}
+
+/* Brief ring after the composer jumps to a control. */
+.lab-focus-highlight {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: var(--radius);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lab-focus-highlight {
+    animation: lab-focus-pulse 1.5s var(--ease-out);
+  }
+}
+
+@keyframes lab-focus-pulse {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in oklch, var(--ring) 45%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 10px transparent;
+  }
+}
+
 /* App shell. Display is owned here so a phone never paints the docked sidebars. */
 :root {
   --app-tabbar: calc(3.25rem + env(safe-area-inset-bottom, 0px));

@@ -15,8 +15,10 @@ import { Button } from '@/components/ui/button';
 import { downloadExport, toastExportSuccess } from '@/features/export/download-export';
 import { loadExportPreset } from '@/features/export/use-export-preset';
 import { RollsShell } from '@/features/rolls/components/rolls-shell';
+import { LabComposer } from './lab-composer';
 import { LabControls } from './lab-controls';
 import { asDraft, blankRecipe, editRecipe, type LayerDraft, type RecipeDraft } from './lab-draft';
+import { focusLabTarget } from './lab-focus';
 import { LAB_LIVE_PREVIEW_ITEM_CEILING, recipeItemCount } from './lab-item-estimate';
 import {
   addLayer,
@@ -346,24 +348,32 @@ function LabSession({
             onionSkinToggle={onionSkinToggle}
           />
         ) : (
-          <LabStage
-            title={title}
-            svg={recipe ? preview.svg : null}
-            error={error}
-            width={width}
-            height={height}
-            allHidden={allHidden}
-            onionSkin={onionSkin ? neighbours : undefined}
-            onionSkinToggle={neighbours.previous || neighbours.next ? onionSkinToggle : undefined}
-            action={
-              threadFrames.length > 0 ? (
-                <Button type="button" variant="outline" className="min-h-11 shrink-0" onClick={openFlipbook}>
-                  <Play />
-                  Play thread
-                </Button>
-              ) : undefined
-            }
-          />
+          <>
+            <LabStage
+              title={title}
+              svg={recipe ? preview.svg : null}
+              error={error}
+              width={width}
+              height={height}
+              allHidden={allHidden}
+              onionSkin={onionSkin ? neighbours : undefined}
+              onionSkinToggle={neighbours.previous || neighbours.next ? onionSkinToggle : undefined}
+              action={
+                threadFrames.length > 0 ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-11 shrink-0"
+                    onClick={openFlipbook}
+                  >
+                    <Play />
+                    Play thread
+                  </Button>
+                ) : undefined
+              }
+            />
+            <LabComposer layerCount={recipe?.layers.length ?? 0} onFocusTarget={focusLabTarget} />
+          </>
         )}
         {panel === 'flow' ? <div className="min-w-0 border-t">{controls}</div> : null}
       </div>
