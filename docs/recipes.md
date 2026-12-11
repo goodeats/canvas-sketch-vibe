@@ -253,29 +253,57 @@ npm run triangle -- loop my-piece.json --engine 2.5.0 --param layers.0.designs.s
 
 Starter recipes live in [`packages/triangle-core/fixtures/loops/`](../packages/triangle-core/fixtures/loops/README.md) with their exact `--engine` and `--param`. They are separate from `fixtures/recipes/v1/` so they do not appear as presets or change fixture goldens. A loop over 240 frames or over 3840×2160 (about 8.3 MP) still runs, but prints a time/memory warning to stderr and includes it in the JSON `warnings` array. Output is deterministic: the same recipe, seed, engine, param, range, and flags produce byte-identical frames and `sequence.json`.
 
-## Encode a sequence (GIF / MP4)
+## Encode a sequence (GIF / MP4 / YouTube)
 
-`encode` turns a directory already written by `sequence` (`frame-NNNN.png` plus `sequence.json`) into a loopable GIF and/or an MP4. It does not re-render frames and does not touch the database.
+`encode` turns a directory already written by `sequence` or `loop` (`frame-NNNN.png` plus `sequence.json`) into a loopable GIF, a plain MP4, and/or a YouTube-ready MP4. It does not re-render frames and does not touch the database.
 
 ```bash
 npm run triangle -- encode sequence/ --gif
 npm run triangle -- encode sequence/ --mp4
 npm run triangle -- encode sequence/ --gif --mp4 -o out/
+
+# YouTube-ready 4K upload: a short loop, or a multi-hour stream-copy of it
+npm run triangle -- encode loop-4k/ --youtube
+npm run triangle -- encode loop-4k/ --youtube --loop-hours 8
+npm run triangle -- encode loop-4k/ --youtube --loop-repeats 1000 --silent-audio
 ```
 
 | Flag | Default | Meaning |
 | ---- | ------- | ------- |
 | `<sequence-dir>` | | Directory with `sequence.json` and the PNG files it lists. |
 | `--gif` | off | Write `sequence.gif` with the pure-JS encoder (`gifenc`). No ffmpeg. |
-| `--mp4` | off | Write `sequence.mp4` via ffmpeg (`yuv420p`, `+faststart`). Odd width/height are padded by 1 px (not scaled). |
+| `--mp4` | off | Write `sequence.mp4` via ffmpeg (`yuv420p`, `+faststart`). Odd width/height are padded by 1 px (not scaled). Unchanged by `--youtube`. |
+| `--youtube` | off | Write `sequence-youtube.mp4` with H.264 High profile, level 5.1, `yuv420p`, BT.709 tags, a closed GOP, and `+faststart`. Requires ffmpeg with `libx264`. |
+| `--loop-hours <h>` | off | Stream-copy the YouTube MP4 until it is at least `h` hours long (`0 < h <= 12`). Implies `--youtube`. |
+| `--loop-repeats <n>` | off | Stream-copy the YouTube MP4 exactly `n` times (`1..100000`). Implies `--youtube`. Mutually exclusive with `--loop-hours`. |
+| `--silent-audio` | off | Add a silent AAC-LC stereo 48 kHz track to the YouTube MP4 (and its long loop). |
 | `--dither` | off | Floyd–Steinberg dither when mapping GIF pixels onto the palette. |
 | `--ping-pong` | off | Play frames forward then backward (endpoints not repeated) for a seamless loop. Only reorders the encoder input; `sequence.json` and the PNGs are unchanged. |
 | `--fps` | manifest `fps` | Encoder timing only. Does not rewrite `sequence.json`. |
-| `-o` / `--out` | the sequence directory | Where `sequence.gif` / `sequence.mp4` are written. |
+| `-o` / `--out` | the sequence directory | Where outputs are written. |
 
-At least one of `--gif` or `--mp4` is required. GIFs loop forever. The same frames + fps + dither flag produce a byte-identical GIF. `--ping-pong` removes the hard jump from the last frame back to the first: a 4-frame sequence plays 0,1,2,3,2,1. Without it, output is unchanged. ffmpeg is optional: missing ffmpeg fails `--mp4` with a clear error and leaves no partial file; `--gif` still works.
+At least one of `--gif`, `--mp4`, or `--youtube` is required. GIFs loop forever. The same frames + fps + dither flag produce a byte-identical GIF. `--ping-pong` removes the hard jump from the last frame back to the first: a 4-frame sequence plays 0,1,2,3,2,1. Without it, output is unchanged. ffmpeg is optional: missing ffmpeg fails `--mp4` / `--youtube` with a clear error and leaves no partial file; `--gif` still works.
+
+### YouTube preset and closed GOP
+
+`--youtube` is opt-in, so `--mp4` stays exactly as it was. The YouTube path writes `sequence-youtube.mp4` with `libx264`, `-profile:v high -level 5.1`, `-pix_fmt yuv420p`, BT.709 tags (`-colorspace`, `-color_primaries`, `-color_trc`), and `scale=out_color_matrix=bt709` so the RGB frames are converted with the BT.709 matrix rather than the sRGB default. It uses `-movflags +faststart`, two B-frames, CRF 18 capped at `-maxrate 45M -bufsize 90M`, and a closed GOP (`-g K -keyint_min K -sc_threshold 0`, `x264-params open-gop=0:scenecut=0`).
+
+`K` is the keyframe interval. `chooseKeyint(frameCount, fps)` picks the largest divisor of the **output** frame count that is at most `round(fps / 2)` — 15 at 30 fps, 12 at 24 fps. A divisor means the keyframe grid closes exactly at the loop seam. If a loop is too short or prime to give `K >= 4`, encoding still runs but the result warns that keyframes are dense and bitrate will rise.
+
+### fps handling
+
+24–60 fps pass straight through. Below 24 fps, frames are held to 24 fps when `24 % fps === 0` (for example 12 fps becomes 24 fps with each frame twice) and keyint/loop duration are computed from the 24 fps output count. Any other low rate (10, 16, 18, …) is an error that asks for `--fps 24` or a re-authored loop. Above 30 fps is only a warning: YouTube's 4K level 5.1 limit is 30 fps.
+
+### Long loops without re-encoding
+
+`--loop-hours` and `--loop-repeats` first build the base YouTube MP4, then write `sequence-youtube-<h>h.mp4` (or `sequence-youtube-<n>repeats.mp4`) with ffmpeg's concat demuxer: a temp list repeats the base file, `-f concat -safe 0 -c copy -movflags +faststart` joins it, and `.partial` is renamed into place. There is no re-encode, so the short loop becomes a multi-hour upload in seconds and keeps the same GOP and optional audio. `repeats = ceil(hours × 3600 / loopSeconds)`, where `loopSeconds = outputFrameCount / outputFps`; `--loop-repeats` uses the count directly. The CLI result adds `longLoop: { path, repeats, loopSeconds, durationSeconds, estimatedBytes }`; `estimatedBytes` is base file size × repeats, and a result warning appears above about 50 GB.
+
+### 4K
+
+A recipe canvas up to 20,000 px on a side is valid, so `canvas: { width: 3840, height: 2160 }` is a legal recipe. From the 1920×1080 starter recipes, the CLI-only way to render 4K frames is `triangle loop <recipe> --width 3840` (PAT-225), then `triangle encode loop-4k/ --youtube --loop-hours 8`. Rendering and encoding 4K frames is slow and memory hungry; `encode --youtube` adds a heads-up warning when `width × height × frames` is over about 2 billion pixels (roughly 240 frames at 4K). It is a warning, not a cap.
 
 WebM is deferred.
+
 
 ## Recipe reference (schemaVersion 1)
 
