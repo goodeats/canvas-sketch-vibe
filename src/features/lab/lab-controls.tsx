@@ -1,7 +1,7 @@
 import { RELEASED_ENGINE_VERSIONS } from '@canvas-sketch-vibe/triangle-core';
 import type { StoredRecipeOption } from '@shared/rolls/feed';
 import type { LabIssue, LabPresetOption } from '@shared/rolls/lab';
-import { Copy, Dices, Plus } from 'lucide-react';
+import { Copy, Dices } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,11 +9,11 @@ import { Label } from '@/components/ui/label';
 import type { ExportTarget } from '@/features/export/build-export-request';
 import { ExportSheetTrigger } from '@/features/export/export-sheet';
 import { AspectPresets } from './controls/aspect-presets';
-import { ColorField, Field, NumberField, SelectField, useRowKeys } from './controls/field-helpers';
-import { LayerFields } from './controls/layer-fields';
+import { ColorField, Field, NumberField, SelectField } from './controls/field-helpers';
+import { LayerList } from './controls/layer-list';
 import { OpenList } from './controls/open-list';
 import { RecipeJsonPane } from './controls/recipe-json-pane';
-import { blankLayer, blankRecipe, editRecipe, type RecipeDraft } from './lab-draft';
+import { blankRecipe, editRecipe, type LayerDraft, type RecipeDraft } from './lab-draft';
 import type { LivePreviewCeiling } from './lab-item-estimate';
 
 const formatCount = new Intl.NumberFormat('en-US');
@@ -32,7 +32,15 @@ export function LabControls({
   exportTarget,
   presets,
   recipes,
+  layerKeys,
+  hidden,
   onRecipe,
+  onLayerChange,
+  onToggleLayerHidden,
+  onDuplicateLayer,
+  onMoveLayer,
+  onDeleteLayer,
+  onAddLayer,
   onSeed,
   onEngine,
   onDice,
@@ -52,7 +60,15 @@ export function LabControls({
   exportTarget: Extract<ExportTarget, { kind: 'lab' }> | null;
   presets: LabPresetOption[];
   recipes: StoredRecipeOption[];
+  layerKeys: string[];
+  hidden: boolean[];
   onRecipe: (recipe: RecipeDraft) => void;
+  onLayerChange: (index: number, layer: LayerDraft) => void;
+  onToggleLayerHidden: (index: number) => void;
+  onDuplicateLayer: (index: number) => void;
+  onMoveLayer: (from: number, to: number) => void;
+  onDeleteLayer: (index: number) => void;
+  onAddLayer: () => void;
   onSeed: (seed: string) => void;
   onEngine: (engineVersion: string) => void;
   onDice: () => void;
@@ -62,7 +78,6 @@ export function LabControls({
   const [copied, setCopied] = useState(false);
   const seedId = useId();
   const editing = recipe !== null;
-  const layerKeys = useRowKeys(recipe?.layers.length ?? 0);
 
   return (
     <div className="lab-controls flex min-w-0 flex-col">
@@ -234,47 +249,20 @@ export function LabControls({
               options={RELEASED_ENGINE_VERSIONS.map((version) => ({ value: version, label: version }))}
               onChange={onEngine}
             />
-            {recipe.layers.map((layer, index) => (
-              <LayerFields
-                key={layerKeys[index]}
-                layer={layer}
-                index={index}
-                count={recipe.layers.length}
-                engineVersion={engineVersion}
-                recipeName={typeof recipe.name === 'string' ? recipe.name : null}
-                issues={issues}
-                onChange={(next) =>
-                  onRecipe(
-                    editRecipe(recipe, (draft) => {
-                      draft.layers[index] = next;
-                    })
-                  )
-                }
-                onRemove={() =>
-                  onRecipe(
-                    editRecipe(recipe, (draft) => {
-                      draft.layers.splice(index, 1);
-                    })
-                  )
-                }
-              />
-            ))}
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11"
-              disabled={recipe.layers.length >= 8}
-              onClick={() =>
-                onRecipe(
-                  editRecipe(recipe, (draft) => {
-                    draft.layers.push(blankLayer());
-                  })
-                )
-              }
-            >
-              <Plus />
-              Add layer
-            </Button>
+            <LayerList
+              recipe={recipe}
+              layerKeys={layerKeys}
+              hidden={hidden}
+              engineVersion={engineVersion}
+              recipeName={typeof recipe.name === 'string' ? recipe.name : null}
+              issues={issues}
+              onLayerChange={onLayerChange}
+              onToggleHidden={onToggleLayerHidden}
+              onDuplicate={onDuplicateLayer}
+              onMove={onMoveLayer}
+              onDelete={onDeleteLayer}
+              onAdd={onAddLayer}
+            />
             <RecipeJsonPane recipe={recipe} issues={issues} onRecipe={onRecipe} />
           </>
         ) : null}

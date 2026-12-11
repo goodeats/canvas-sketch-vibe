@@ -1,5 +1,4 @@
 import type { LabIssue } from '@shared/rolls/lab';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { LayerDraft } from '../lab-draft';
 import { Field, NumberField, SelectField } from './field-helpers';
@@ -18,21 +17,17 @@ import { LayerToneFields } from './layer-tone-fields';
 export function LayerFields({
   layer,
   index,
-  count,
   engineVersion,
   recipeName,
   issues,
-  onChange,
-  onRemove
+  onChange
 }: {
   layer: LayerDraft;
   index: number;
-  count: number;
   engineVersion: string;
   recipeName: string | null;
   issues: LabIssue[];
   onChange: (layer: LayerDraft) => void;
-  onRemove: () => void;
 }) {
   const prefix = `layers.${index}`;
   const edit: EditLayer = (change) => {
@@ -43,13 +38,7 @@ export function LayerFields({
   const group = { prefix, layer, issues, edit };
 
   return (
-    <section className="flex min-w-0 flex-col gap-3 border-t pt-4" aria-label={`Layer ${index + 1}`}>
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="font-medium text-sm">Layer {index + 1}</h3>
-        <Button type="button" variant="outline" className="min-h-11" disabled={count <= 1} onClick={onRemove}>
-          Remove layer
-        </Button>
-      </div>
+    <div className="flex min-w-0 flex-col gap-3">
       <Field label="Layer name" path={`${prefix}.name`} issues={issues}>
         {(id, invalid) => (
           <Input
@@ -107,6 +96,6 @@ export function LayerFields({
       <LayerFillFields {...group} />
       <LayerStrokeFields {...group} />
       <LayerLineFields {...group} />
-    </section>
+    </div>
   );
 }

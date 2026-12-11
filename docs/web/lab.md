@@ -94,9 +94,25 @@ is worth keeping.
 Re-roll from a saved roll also offers **Use latest engine** when that roll's pin
 is older than the app's engine. The original roll is not changed.
 
+## Layers
+
+Each layer is a collapsible row with a drag handle, an eye toggle, the layer
+name (or **Layer N**), and a **•••** menu.
+
+- Drag the handle to reorder layers. On a phone, use **Move up** and **Move
+  down** from the menu; they are also the keyboard path.
+- **Duplicate** inserts a copy right after the layer, starting visible.
+- **Delete** removes the layer. It is disabled when only one layer remains.
+  **Add layer** is disabled at eight layers.
+- The eye hides that layer from the live preview only. Hidden layers stay in
+  the recipe: **Save as roll**, **Export**, and **Recipe JSON** still use every
+  layer. A hidden layer still counts toward the eight-layer limit.
+- If every layer is hidden, the preview shows **All layers hidden** instead of
+  the last drawing. Turn an eye back on to preview again.
+
 ## Shape the piece
 
-Each layer has its own controls for layout, size, palette, fill, stroke, line,
+Open a layer row for its controls: layout, size, palette, fill, stroke, line,
 rotation, and an optional **Frame**.
 
 ### Layer frame
