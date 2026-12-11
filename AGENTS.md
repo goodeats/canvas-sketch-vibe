@@ -74,7 +74,7 @@ Skills live in `.cursor/skills/<name>/SKILL.md`. Read the ones that match. Don't
 | Sentry exceptions (hosted) | `docs/ops-sentry.md` |
 | Sentry, Grafana, incident-fix / self-heal PRs | `docs/plans/self-healing.md` |
 | Merging PRs, watching deploys, agent secrets | `docs/agent-access.md` |
-| Labeled DeepSeek / OpenCode Ralph builds | `docs/agent-build.md` |
+| Choosing a build lane (agent-build, Cursor, Codex) or running a labeled DeepSeek build | `docs/agent-build.md` (load-based routing rubric) |
 | Stress-testing a plan with the user | `grilling` |
 
 ## Subagents

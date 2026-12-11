@@ -14,6 +14,57 @@ Use OpenAI Codex Cloud as the backup build lane when Grok Bot or Cursor Cloud is
 2. Read the Linear ticket through the Barndoor MCP gateway. Each Barndoor tool call needs an access policy for that tool. A tool-level **denied** response means the policy is missing. Record the denied tool in the PR body and use the ticket link from the GitHub handoff as a fallback.
 3. Open the PR against `dev` and follow the same [shipping rules](shipping.md) as the other lanes. Start the PR body with a plain-English **What this does** summary, followed by a Markdown link to the Linear ticket and the line `Fixes PAT-XXX` with the actual ticket ID.
 
+## Load-based routing
+
+Split work across the build lanes by expected load and risk so the shared Cursor/Grok weekly pool does not run out mid-week. Well-scoped, low-risk tickets default to `agent-build`; Cursor Auto / Cloud Agent is reserved for work that actually needs it. Codex is a candidate lane, added 2026-12-10.
+
+| Lane | Use it when | Budget |
+| ---- | ----------- | ------ |
+| `agent-build` (DeepSeek) | Docs, tests, small bugs with a clear repro, mechanical or bounded edits, and well-specified tickets that fit the [caps](#caps) (8 iterations / $2 per run). | Its own DeepSeek budget; does not spend the Cursor/Grok pool. |
+| Cursor Auto / Cloud Agent | New engine versions, auth or security changes, ambiguous or cross-cutting architecture work, and escalations after `agent-build` stopped twice on the same check (see [Escalation](#escalation)). | Shared Cursor/Grok weekly pool. |
+| Codex Cloud | The backup lane in [Codex Cloud](#codex-cloud) above: Grok Bot or Cursor Cloud is down or out of usage, or a heavier ticket needs a dedicated environment. | Pat's ChatGPT Pro allowance. |
+| Codex via Linear | A ticket that is already delegated to Codex, mentioned with `@Codex`, or picked up by a Linear triage rule. See [Codex via Linear](#codex-via-linear). | Pat's ChatGPT Pro allowance. |
+
+**One lane per ticket.** Never put `agent-build` and Codex on the same ticket.
+
+### Decision rule
+
+Pat and PM Bot apply this in order:
+
+1. **Risk gate → Cursor Auto / Cloud Agent.** New engine version, auth or security change, or ambiguous/cross-cutting architecture. Do not send these to `agent-build`.
+2. **Escalation gate → Cursor Auto / Cloud Agent.** `agent-build` already stopped on two consecutive failures on the same check, or hit a hard cap.
+3. **Size gate → `agent-build`.** Docs, tests, a small bug with a clear repro, a mechanical or bounded edit, or a well-specified ticket that fits the 8-iteration / $2 cap.
+4. **Availability gate → Codex Cloud.** Cursor Cloud or Grok Bot is down or out of usage, or the ticket is heavy enough to need a dedicated environment.
+5. **Already queued in Linear → Codex via Linear.** Keep it there; do not mirror it to another lane.
+6. Otherwise ask Pat; don't guess between lanes.
+
+### Codex via Linear
+
+A task starts by delegating the issue to Codex, mentioning `@Codex` in a comment, or a triage rule (**Delegate → Codex**).
+
+- Pin the repo by writing `canvas-sketch-vibe` in the issue or comment.
+- Under triage rules, Codex runs as the issue creator's account, so that creator must be linked to Pat's ChatGPT.
+- When it finishes, Codex posts a task link, not a PR. Someone still creates the PR.
+- Linear Code, which is billed from prepaid Linear credits, is a separate paid option. It isn't needed while Codex is covered by Pro.
+- Docs: https://developers.openai.com/codex/integrations/linear/
+
+### Pacing guardrails for Cursor Auto
+
+- One Cursor run at a time per repo.
+- Timebox each run to 30–45 minutes.
+- No second long Auto run on the same day as an hour-plus session.
+- No overlapping Cursor and Grok Bot specialist work on the same PR or task.
+
+### Handoffs
+
+- **`agent-build` → Cursor:** after the loop stops itself (two consecutive same-check failures or a hard cap), move the ticket to Cursor Auto / Cloud Agent. Re-label `agent-build` only after the stuck check is understood.
+- **Cursor → `agent-build`:** bounded follow-up work found during a Cursor run becomes a new ticket with the `agent-build` label. Do not run both lanes on the same ticket.
+- **Into a PR:** every lane still follows [shipping.md](shipping.md). Codex via Linear posts a task link, so a person (or another lane) still opens the PR.
+
+### Keeping the rubric current
+
+This is a starting policy. Once the stage 2 scoreboard is live ([PAT-142](https://linear.app/patndev/issue/PAT-142/stage-2-agent-loop-scoreboard-and-fixed-benchmark-ticket-set)), use its per-lane success and cost data to set the thresholds here. [PAT-143](https://linear.app/patndev/issue/PAT-143/stage-3-tighter-leash-and-faster-generate-verify-small-diffs-ci-as) should tighten the leash further with faster generate → verify and smaller diffs. Neither ticket is implemented here; this rubric only records the rule to align with them once the scoreboard is live.
+
 ## How to trigger
 
 1. Open a well-specified GitHub issue (or same-repo PR) whose title preferably includes a Linear id like `PAT-139`.
