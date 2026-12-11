@@ -17,6 +17,7 @@ import { loadExportPreset } from '@/features/export/use-export-preset';
 import { RollsShell } from '@/features/rolls/components/rolls-shell';
 import { LabControls } from './lab-controls';
 import { asDraft, blankRecipe, type RecipeDraft } from './lab-draft';
+import { LAB_LIVE_PREVIEW_ITEM_CEILING, recipeItemCount } from './lab-item-estimate';
 import { LabStage } from './lab-stage';
 import { OnionSkinToggle } from './onion-skin';
 import { ThreadFlipbook } from './thread-flipbook';
@@ -89,7 +90,10 @@ function LabSession({
     setSaveError(null);
     try {
       const parsed = parseRecipe(recipe);
-      generate(parsed, nextSeed, engineVersion);
+      // Over the live-preview ceiling the client render is too large; the server re-validates and renders.
+      if (recipeItemCount(parsed) <= LAB_LIVE_PREVIEW_ITEM_CEILING) {
+        generate(parsed, nextSeed, engineVersion);
+      }
       clearForced();
       const response = await fetch('/api/rolls', {
         method: 'POST',
@@ -161,6 +165,7 @@ function LabSession({
       pending={pending}
       canSave={Boolean(recipe) && preview.ready && !pending}
       canExport={Boolean(labExportTarget) && !pending}
+      overCeiling={preview.overCeiling}
       exportTarget={labExportTarget}
       presets={open.presets}
       recipes={open.recipes}

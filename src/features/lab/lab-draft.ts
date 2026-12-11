@@ -61,11 +61,24 @@ export interface RecipeDraft {
   layers: LayerDraft[];
 }
 
+/** recipeV1 `layers[].frame`: the layout rectangle. Numbers may be strings while mid-edit. */
+export type FrameFormat = 'percent' | 'pixel';
+
+export interface FrameDraft {
+  x: number | string;
+  y: number | string;
+  width: number | string;
+  height: number | string;
+  format: FrameFormat;
+}
+
+export type FrameMode = 'full' | 'custom';
+
 export interface LayerDraft {
   name?: string;
   opacity?: number | string;
   blend?: 'normal' | 'multiply' | 'screen';
-  frame?: unknown;
+  frame?: FrameDraft;
   /** Optional content transform (engine 2.10.0). */
   transform?: { rotate?: number | string };
   designs: DesignsDraft;
@@ -188,6 +201,38 @@ export function setStrokeBasis(layer: LayerDraft, basis: string) {
   else layer.designs.stroke = { basis };
 }
 
+/** recipeV1 frame defaults: the full canvas at (0, 0), in percent. */
+export function blankFrame(): FrameDraft {
+  return { x: 0, y: 0, width: 100, height: 100, format: 'percent' };
+}
+
+/** "Full canvas" omits `frame`; "Custom" keeps an existing rectangle or writes the defaults. */
+export function frameMode(layer: LayerDraft): FrameMode {
+  return layer.frame ? 'custom' : 'full';
+}
+
+/** The frame as edited, with the schema defaults filled in for a partial imported rectangle. */
+export function frameDraft(layer: LayerDraft): FrameDraft | null {
+  return layer.frame ? { ...blankFrame(), ...layer.frame } : null;
+}
+
+export function setFrameMode(layer: LayerDraft, mode: FrameMode) {
+  if (mode === 'full') delete layer.frame;
+  else layer.frame = frameDraft(layer) ?? blankFrame();
+}
+
+export function setFrameNumber(
+  layer: LayerDraft,
+  field: 'x' | 'y' | 'width' | 'height',
+  value: number | string
+) {
+  if (layer.frame) layer.frame[field] = value;
+}
+
+export function setFrameFormat(layer: LayerDraft, format: FrameFormat) {
+  if (layer.frame) layer.frame.format = format;
+}
+
 export function setImage(layer: LayerDraft, uri: string, fit: ImageFit = 'cover') {
   layer.designs.image = { source: { type: 'data-uri', uri }, fit };
 }
@@ -261,4 +306,44 @@ export function parseNumeric(raw: string): number | string {
   if (raw.trim() === '') return '';
   const value = Number(raw);
   return Number.isFinite(value) ? value : raw;
+}
+
+export type RecipeJsonResult = { ok: true; draft: RecipeDraft } | { ok: false; message: string };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** The grouped controls read these objects directly; other schema errors can still flow to Zod. */
+function isEditableLayerDraft(value: unknown): value is LayerDraft {
+  if (!isRecord(value) || !isRecord(value.designs)) return false;
+  const designs = value.designs;
+  return (
+    isRecord(designs.layout) &&
+    isRecord(designs.size) &&
+    Array.isArray(designs.palette) &&
+    isRecord(designs.fill)
+  );
+}
+
+/** Parse the Recipe JSON pane. Invalid JSON or a shape `asDraft` rejects leaves the recipe alone. */
+export function parseRecipeJson(text: string): RecipeJsonResult {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch (caught) {
+    return { ok: false, message: caught instanceof Error ? caught.message : 'Invalid JSON.' };
+  }
+  try {
+    const draft = asDraft(value);
+    if (!draft.layers.every(isEditableLayerDraft)) {
+      return {
+        ok: false,
+        message: 'Each layer needs designs with layout, size, palette, and fill.'
+      };
+    }
+    return { ok: true, draft };
+  } catch (caught) {
+    return { ok: false, message: caught instanceof Error ? caught.message : 'Invalid recipe.' };
+  }
 }

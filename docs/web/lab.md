@@ -70,6 +70,13 @@ The preview draws the current recipe with the current seed and engine pin. The
 the next save. A recipe that uses a newer field fails on an older pin; switch
 the pin or open the roll that already uses it. See [Engine pins](/docs/lab/engines).
 
+The preview renders in this browser tab, so Lab stops drawing above **20,000
+items** (triangles summed across layers). The piece still saves and exports:
+**Save as roll** sends the recipe to the server, and **Export** renders the
+full-size PNG on the server. A status line in the controls says when the recipe
+is over the limit and leaves the last preview on screen. The engine itself still
+accepts up to 200,000 items.
+
 - Type a **seed** to return to an arrangement you know.
 - Choose the dice button (**New seed**) for a fresh one.
 - **Copy seed** puts the current seed on the clipboard.
@@ -89,8 +96,17 @@ is older than the app's engine. The original roll is not changed.
 
 ## Shape the piece
 
-Each layer has its own controls for layout, size, palette, fill, stroke, and
-line. Rotation is a recipe field today; Lab has no control for it yet.
+Each layer has its own controls for layout, size, palette, fill, stroke, line,
+rotation, and an optional **Frame**.
+
+### Layer frame
+
+**Frame** is **Full canvas** by default (the recipe omits `frame`). Choose
+**Custom** to edit `x`, `y`, `width`, and `height` in **percent** of the canvas
+or in **pixel** units. The frame is the layer's layout rectangle: grid points
+land on its edges and random triangles fill it. Negative and oversized values
+are allowed; the outer canvas still clips. Framed tessellate on engine 2.8.0+
+also clips to the frame. Percent bases for size and line still use the canvas.
 
 ### Saved palettes
 
@@ -120,6 +136,16 @@ Optional attachments add more:
   are still coming.
 - [Fields](/docs/lab/fields) — stub; seeded fields are in engine 2.5.0 and Lab
   controls are still coming.
+
+## Edit the recipe JSON
+
+At the bottom of the controls, open **Recipe JSON** to edit the working recipe
+directly. Valid JSON replaces the draft, so the preview and the grouped controls
+follow. Invalid JSON shows the parse error and leaves the recipe unchanged.
+Schema errors list under the textarea as `path: message` and still point at the
+matching field. Seed and engine are not in this JSON; they keep their own
+controls. Control edits refresh the textarea, except while it is focused with
+uncommitted typing.
 
 The exact recipe keys and ranges are in the [Recipe reference](/docs/recipes).
 Terms are defined in the [Glossary](/docs/glossary).

@@ -1,6 +1,7 @@
 import { generate, parseRecipe, RecipeError, renderSvg } from '@canvas-sketch-vibe/triangle-core';
 import type { LabIssue } from '@shared/rolls/lab';
 import { useEffect, useState } from 'react';
+import { type LivePreviewCeiling, livePreviewOverCeiling, recipeItemCount } from './lab-item-estimate';
 
 const PREVIEW_DEBOUNCE_MS = 160;
 
@@ -10,6 +11,8 @@ export interface LabPreview {
   error: string | null;
   /** True once the preview matches the current recipe, seed, and engine. */
   ready: boolean;
+  /** Set when the recipe parses but is too large for a live SVG; the last SVG stays. */
+  overCeiling: LivePreviewCeiling | null;
 }
 
 function issuesOf(error: unknown): { issues: LabIssue[]; message: string } {
@@ -32,17 +35,27 @@ export function useLabPreview(recipe: unknown, seed: string, engineVersion: stri
   const [svg, setSvg] = useState<string | null>(null);
   const [issues, setIssues] = useState<LabIssue[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [overCeiling, setOverCeiling] = useState<LivePreviewCeiling | null>(null);
   const [previewKey, setPreviewKey] = useState<string | null>(null);
 
   useEffect(() => {
     const handle = window.setTimeout(() => {
       try {
         const parsed = parseRecipe(JSON.parse(recipeKey) as unknown);
-        const next = renderSvg(generate(parsed, seed, engineVersion));
-        setSvg(next);
-        setIssues([]);
-        setError(null);
+        const over = livePreviewOverCeiling(recipeItemCount(parsed));
+        if (over) {
+          setOverCeiling(over);
+          setIssues([]);
+          setError(null);
+        } else {
+          setOverCeiling(null);
+          const next = renderSvg(generate(parsed, seed, engineVersion));
+          setSvg(next);
+          setIssues([]);
+          setError(null);
+        }
       } catch (caught) {
+        setOverCeiling(null);
         const failed = issuesOf(caught);
         setIssues(failed.issues);
         setError(failed.message);
@@ -52,5 +65,11 @@ export function useLabPreview(recipe: unknown, seed: string, engineVersion: stri
     return () => window.clearTimeout(handle);
   }, [recipeKey, requestKey, seed, engineVersion]);
 
-  return { svg, issues, error, ready: previewKey === requestKey && error === null && svg !== null };
+  return {
+    svg,
+    issues,
+    error,
+    ready: previewKey === requestKey && error === null && (svg !== null || overCeiling !== null),
+    overCeiling
+  };
 }

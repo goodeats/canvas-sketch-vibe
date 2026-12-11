@@ -4,6 +4,7 @@ import { Input } from '@/components/ui/input';
 import type { LayerDraft } from '../lab-draft';
 import { Field, NumberField, SelectField } from './field-helpers';
 import { LayerFillFields } from './layer-fill-fields';
+import { LayerFrameFields } from './layer-frame-fields';
 import type { EditLayer } from './layer-group-props';
 import { LayerImageFields } from './layer-image-fields';
 import { LayerLayoutFields } from './layer-layout-fields';
@@ -96,6 +97,7 @@ export function LayerFields({
           })
         }
       />
+      <LayerFrameFields {...group} />
       <LayerLayoutFields {...group} />
       <LayerRotateMessages prefix={prefix} issues={issues} />
       <LayerSizeFields {...group} />
