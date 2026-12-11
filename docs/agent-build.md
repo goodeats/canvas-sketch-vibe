@@ -6,6 +6,8 @@ Cold-start overview (services, six-step loop, flowchart): in-app [`/docs/tech-st
 
 Parent roadmap: [PAT-140](https://linear.app/patndev/issue/PAT-140). This stage: [PAT-141](https://linear.app/patndev/issue/PAT-141).
 
+**Stage 2 scoreboard:** fixed bench tickets + JSONL results live in [`docs/agent-bench.md`](agent-bench.md) (`evals/agent-bench/`, label `eval-bench`). Use that yardstick to tell whether a harness change is actually better.
+
 ## Codex Cloud
 
 Use OpenAI Codex Cloud as the backup build lane when Grok Bot or Cursor Cloud is down or has run out of usage, or when a heavier ticket needs a dedicated environment.

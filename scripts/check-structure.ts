@@ -30,6 +30,7 @@ const ALLOWED_EXTENSIONS = new Set([
   'md',
   'mdc',
   'json',
+  'jsonl',
   'yml',
   'yaml',
   'svg',
@@ -61,6 +62,7 @@ const PATH_ALLOWLIST = new Map([
   ['public/sw.js', 'browser service worker must be served as JavaScript'],
   // Thin bash wrappers for Actions / Fly entrypoints (invoke the TypeScript scripts).
   ['scripts/agent-loop.sh', 'GitHub Actions entrypoint wrapping agent-loop.ts'],
+  ['scripts/agent-bench.sh', 'GitHub Actions entrypoint wrapping agent-bench.ts'],
   ['scripts/dependabot-automerge.sh', 'Actions shell for Dependabot gate + gh merge'],
   ['scripts/dev-automerge.sh', 'Actions shell for labeled squash-merge into dev'],
   ['scripts/staging-smoke.sh', 'curl-based staging contract checks after deploy'],

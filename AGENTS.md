@@ -34,6 +34,7 @@ npm run triangle -- rolls --starred                  # also: save, recipes, star
 npm run triangle -- sequence <frames-dir> <recipe.json> --engine <semver> --seed <seed>
 npm run triangle -- encode <sequence-dir> --gif/--mp4 [-o dir]   # GIF/MP4 from sequence frames
 npm run mcp              # triangle MCP server on stdio (Cursor: .cursor/mcp.json); test:mcp = its E2E
+npm run agent-bench -- --dry-run  # frozen BENCH-0N scoreboard harness (docs/agent-bench.md)
 npm run guide:render -- <guide>   # re-render a docs/guides/<guide> article's images from its manifest
 npm run backup           # snapshot art.sqlite + legacy sketches/assets to $ART_BACKUP_DIR (default data/backups)
 npm run stack:report     # dependency versions, latest, downloads
@@ -75,6 +76,7 @@ Skills live in `.cursor/skills/<name>/SKILL.md`. Read the ones that match. Don't
 | Sentry, Grafana, incident-fix / self-heal PRs | `docs/plans/self-healing.md` |
 | Merging PRs, watching deploys, agent secrets | `docs/agent-access.md` |
 | Labeled DeepSeek / OpenCode Ralph builds | `docs/agent-build.md` |
+| Agent-loop scoreboard / `eval-bench` | `docs/agent-bench.md` |
 | Stress-testing a plan with the user | `grilling` |
 
 ## Subagents

@@ -1,0 +1,16 @@
+{
+  "id": "BENCH-01",
+  "slug": "bench-01-hello-message",
+  "title": "Fix helloMessage greeting",
+  "subject": "evals/agent-bench/subjects/hello-message.ts",
+  "broken": "evals/agent-bench/tickets/bench-01-hello-message/subject.broken.ts",
+  "passCommand": [
+    "npx",
+    "vitest",
+    "run",
+    "--project",
+    "unit",
+    "evals/agent-bench/subjects/hello-message.test.ts"
+  ],
+  "notes": "Pure string helper. Does not touch triangle engines or production hosts."
+}

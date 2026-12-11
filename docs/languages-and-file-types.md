@@ -17,7 +17,7 @@ canonical lists live in that file (`ALLOWED_EXTENSIONS`, `PATH_ALLOWLIST`,
 | Styles | `.css` | Tailwind / app styles |
 | Docs, skills, guides | `.md` | Operator docs under `docs/`; in-app docs under `docs/web/` |
 | Cursor rules | `.mdc` | `.cursor/rules/` |
-| Config | `.json`, `.yml`, `.yaml`, `.toml` | Includes Actions workflows and Fly |
+| Config | `.json`, `.jsonl`, `.yml`, `.yaml`, `.toml` | Includes Actions workflows, Fly, and agent-bench scoreboard rows |
 | Env examples | `.example` | e.g. `.env.example` |
 | SQL migrations | `.sql` | Drizzle migrations only |
 | Assets / goldens | `.svg`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.ico` | Fixtures and guide images |
@@ -35,6 +35,7 @@ adding a new allowlist entry and a reason.
 | ---- | --- |
 | `public/sw.js` | Browsers load the service worker as a static JavaScript URL; `public/` has no TypeScript build step |
 | `scripts/agent-loop.sh` | Actions entrypoint that wraps `agent-loop.ts` |
+| `scripts/agent-bench.sh` | Actions entrypoint that wraps `agent-bench.ts` |
 | `scripts/dependabot-automerge.sh` | Actions shell for the Dependabot merge gate |
 | `scripts/dev-automerge.sh` | Actions shell for labeled squash-merge into `dev` |
 | `scripts/staging-smoke.sh` | curl-based staging contract checks after deploy |

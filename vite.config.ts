@@ -90,7 +90,8 @@ export default defineConfig({
             'src/**/*.test.{ts,tsx}',
             'shared/**/*.test.ts',
             'server/**/*.test.ts',
-            'scripts/**/*.test.ts'
+            'scripts/**/*.test.ts',
+            'evals/agent-bench/subjects/**/*.test.ts'
           ]
         }
       },

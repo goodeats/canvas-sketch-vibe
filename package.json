@@ -19,6 +19,7 @@
     "triangle": "tsx packages/triangle-core/src/cli.ts",
     "scaffold:engine": "npm run scaffold:engine --workspace packages/triangle-core --",
     "check:structure": "tsx scripts/check-structure.ts",
+    "agent-bench": "tsx scripts/agent-bench.ts",
     "stack:report": "tsx scripts/stack-report.ts",
     "verify": "npm run check:structure && npm run lint && npm run typecheck && npm run test:unit && npm run test:core && npm run test:mcp",
     "sync:default-new-sketch": "tsx scripts/sync-default-new-sketch.ts",
