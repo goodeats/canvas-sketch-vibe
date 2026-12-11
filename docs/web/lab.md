@@ -45,6 +45,18 @@ Zoom and pan only change what you see. Save, re-roll, and export still use the
 recipe's canvas size — 1080×1920 for the default 9:16 — not the zoomed size on
 screen.
 
+## Compare frames in a thread
+
+Open a roll from a thread and turn on **Onion skin** in the preview to see the
+stored still before and after that roll. Choose **Play thread** to step or scrub
+through the stills. The toggle carries over between the preview and flipbook,
+where the overlays follow the frame on screen.
+
+The previous still is slightly stronger than the next. At either end of the
+thread, you see only the adjacent still, even with playback looping. Onion skin
+starts off and is available for threads with at least two frames. Saves and
+exports use the recipe at its original resolution and exclude the overlays.
+
 ## Preview, seed, and engine
 
 The preview draws the current recipe with the current seed and engine pin. The
