@@ -42,6 +42,7 @@ export {
   ITEM_BUDGET,
   LAYER_TRANSFORM_ROTATE_ENGINE_VERSION,
   LEGACY_MAX_PNG_BASE64_CHARS,
+  layerItemCount,
   layerTransformRotateDegrees,
   PNG_DECODED_LIMIT_ENGINE,
   parseRecipe,

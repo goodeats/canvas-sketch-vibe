@@ -12,7 +12,11 @@ import { AspectPresets } from './controls/aspect-presets';
 import { ColorField, Field, NumberField, SelectField, useRowKeys } from './controls/field-helpers';
 import { LayerFields } from './controls/layer-fields';
 import { OpenList } from './controls/open-list';
+import { RecipeJsonPane } from './controls/recipe-json-pane';
 import { blankLayer, blankRecipe, editRecipe, type RecipeDraft } from './lab-draft';
+import type { LivePreviewCeiling } from './lab-item-estimate';
+
+const formatCount = new Intl.NumberFormat('en-US');
 
 export function LabControls({
   recipe,
@@ -24,6 +28,7 @@ export function LabControls({
   pending,
   canSave,
   canExport,
+  overCeiling,
   exportTarget,
   presets,
   recipes,
@@ -43,6 +48,7 @@ export function LabControls({
   pending: boolean;
   canSave: boolean;
   canExport: boolean;
+  overCeiling: LivePreviewCeiling | null;
   exportTarget: Extract<ExportTarget, { kind: 'lab' }> | null;
   presets: LabPresetOption[];
   recipes: StoredRecipeOption[];
@@ -132,6 +138,12 @@ export function LabControls({
           {error ? (
             <p role="alert" className="max-h-24 overflow-auto whitespace-pre-wrap text-destructive text-sm">
               {error}
+            </p>
+          ) : null}
+          {overCeiling ? (
+            <p role="status" className="text-muted-foreground text-sm">
+              This recipe has about {formatCount.format(overCeiling.items)} items, which is above the live
+              preview limit of {formatCount.format(overCeiling.ceiling)}. Use Export (server PNG) to see it.
             </p>
           ) : null}
         </div>
@@ -263,6 +275,7 @@ export function LabControls({
               <Plus />
               Add layer
             </Button>
+            <RecipeJsonPane recipe={recipe} issues={issues} onRecipe={onRecipe} />
           </>
         ) : null}
         <OpenList presets={presets} recipes={recipes} onBlank={() => onRecipe(blankRecipe())} />

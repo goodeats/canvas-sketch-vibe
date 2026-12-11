@@ -22,8 +22,8 @@ Lab does not show a fields panel yet. To try one, open a fields preset in
 [MCP](/docs/mcp) and preview it. The exact keys and ranges are under `fields` in
 the [Recipe reference](/docs/recipes).
 
-Until Lab has controls, keep using the layout, size, palette, fill, stroke, line,
-and rotate controls in [Lab](/docs/lab).
+Until Lab has controls, keep using the layout, frame, size, palette, fill,
+stroke, line, and rotate controls in [Lab](/docs/lab).
 
 ## Related
 
