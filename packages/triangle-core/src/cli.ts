@@ -3,6 +3,7 @@ import { type AppStore, openAppStore } from '../../../server/persistence/index.j
 import { registerEncodeCommand } from './cli/encode.js';
 import { registerExportCommand } from './cli/export.js';
 import { registerExportRollCommand } from './cli/export-roll.js';
+import { registerImportCommand } from './cli/import.js';
 import { registerPaletteCommands } from './cli/palette.js';
 import { registerRecipesCommand } from './cli/recipes.js';
 import { registerRollCommand } from './cli/roll.js';
@@ -34,6 +35,7 @@ const db: GetStore = () => {
 };
 
 registerValidateCommand(program);
+registerImportCommand(program, db);
 registerSaveCommand(program, db);
 registerRollCommand(program, db);
 registerSequenceCommand(program);
