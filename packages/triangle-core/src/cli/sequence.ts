@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { type Command, InvalidArgumentError } from 'commander';
 import { newSeed, parseRecipe } from '../index.js';
 import { DEFAULT_SEQUENCE_FPS, runSequence, SEQUENCE_FRAME_CAP } from '../sequence/run-sequence.js';
+import type { SeedMode } from '../sequence/seed-mode.js';
 import {
   chainBaseMode,
   LOCK_TRAITS,
@@ -10,7 +11,8 @@ import {
   parseLockList,
   positiveFps,
   print,
-  readJson
+  readJson,
+  seedModeArg
 } from './helpers.js';
 
 export function registerSequenceCommand(program: Command): void {
@@ -25,7 +27,13 @@ export function registerSequenceCommand(program: Command): void {
       '--engine <semver>',
       'exact retained engine SemVer. Recipe files have no pin; this command does not fall back to the latest engine'
     )
-    .option('-s, --seed <seed>', 'seed locked across every frame (default: one fresh seed)')
+    .option('-s, --seed <seed>', 'base seed (default: one fresh seed)')
+    .option(
+      '--seed-mode <mode>',
+      'stable: one seed for every frame (default). boil: a deterministic new seed per frame so geometry re-rolls each frame',
+      seedModeArg,
+      'stable'
+    )
     .option('--layer <index>', 'layer whose designs.image receives each frame', layerIndex, 0)
     .option(
       '--fps <fps>',
@@ -53,6 +61,7 @@ export function registerSequenceCommand(program: Command): void {
         options: {
           engine: string;
           seed?: string;
+          seedMode: SeedMode;
           layer: number;
           fps: number;
           maxFrames: number;
@@ -61,6 +70,11 @@ export function registerSequenceCommand(program: Command): void {
           lock?: string;
         }
       ) => {
+        if (options.seedMode === 'boil' && (options.chainBase !== undefined || options.lock !== undefined)) {
+          throw new InvalidArgumentError(
+            'triangle sequence: --seed-mode boil cannot be combined with --chain-base/--lock'
+          );
+        }
         if (options.chainBase !== undefined && options.lock === undefined) {
           throw new InvalidArgumentError('--chain-base requires --lock');
         }
@@ -78,12 +92,14 @@ export function registerSequenceCommand(program: Command): void {
           fps: options.fps,
           maxFrames: options.maxFrames,
           outDir: resolve(options.out),
+          seedMode: options.seedMode,
           ...(options.chainBase !== undefined && options.lock !== undefined
             ? { chainBase: options.chainBase, lock: parseLockList(options.lock) }
             : {})
         });
         print({
           seed: result.manifest.seed,
+          seedMode: result.manifest.seedMode ?? options.seedMode,
           engineVersion: result.manifest.engineVersion,
           fps: result.manifest.fps,
           layer: result.manifest.layer,

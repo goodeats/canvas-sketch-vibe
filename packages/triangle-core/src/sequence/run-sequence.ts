@@ -9,6 +9,7 @@ import { renderSvg } from '../render/render-svg.js';
 import type { LockTrait, Scene } from '../scene.js';
 import { fitPngBytes, pngBytesToDataUri } from './fit-png.js';
 import { listFrames } from './frame-source.js';
+import { frameSeed, type SeedMode } from './seed-mode.js';
 
 export const SEQUENCE_FRAME_CAP = 240;
 export const DEFAULT_SEQUENCE_FPS = 12;
@@ -45,6 +46,8 @@ export interface SequenceFrameRecord {
 
 export interface SequenceManifest {
   seed: string;
+  /** Present only when `boil`; omitted for the default `stable` output. */
+  seedMode?: SeedMode;
   engineVersion: string;
   fps: number;
   layer: number;
@@ -78,6 +81,8 @@ export interface RunSequenceInput {
   /** Frame 0 rolls normally; later frames lock traits from first or previous scene (engine 2.2.0). */
   chainBase?: 'first' | 'previous';
   lock?: LockTrait[];
+  /** One seed for every frame (`stable`, default) or a deterministic seed per frame (`boil`). */
+  seedMode?: SeedMode;
 }
 
 export interface SequenceSourceFrame {
@@ -107,6 +112,8 @@ export interface RunSequenceFromFramesInput {
   /** Frame 0 rolls normally; later frames lock traits from first or previous scene (engine 2.2.0). */
   chainBase?: 'first' | 'previous';
   lock?: LockTrait[];
+  /** One seed for every frame (`stable`, default) or a deterministic seed per frame (`boil`). */
+  seedMode?: SeedMode;
   /**
    * Hosted output budget in bytes. Omit for CLI/local calls. Frames stop rendering as soon
    * as the collected PNG bytes exceed this, so an oversized request fails instead of hanging.
@@ -149,6 +156,10 @@ export function runSequenceFromFrames(input: RunSequenceFromFramesInput): RunSeq
   assertSequenceRecipe(input.recipe, input.layer);
   if (input.frames.length === 0) {
     throw new Error('triangle sequence: no frames to render');
+  }
+  const seedMode = input.seedMode ?? 'stable';
+  if (seedMode === 'boil' && (input.chainBase !== undefined || input.lock !== undefined)) {
+    throw new Error('triangle sequence: --seed-mode boil cannot be combined with --chain-base/--lock');
   }
 
   if (input.outDir !== undefined) {
@@ -205,7 +216,8 @@ export function runSequenceFromFrames(input: RunSequenceFromFramesInput): RunSeq
       }
       throw error;
     }
-    const scene = generate(recipe, input.seed, input.engineVersion);
+    const seed = frameSeed(input.seed, index, seedMode);
+    const scene = generate(recipe, seed, input.engineVersion);
     if (scene.engineVersion !== input.engineVersion) {
       throw new Error(
         `triangle sequence: frame ${index} rendered with engine ${scene.engineVersion}, not the pinned ${input.engineVersion}`
@@ -226,7 +238,7 @@ export function runSequenceFromFrames(input: RunSequenceFromFramesInput): RunSeq
     scenes.push(scene);
     frames.push({
       index,
-      seed: input.seed,
+      seed,
       engineVersion: scene.engineVersion,
       fps: input.fps,
       sourceFrameHash,
@@ -236,6 +248,7 @@ export function runSequenceFromFrames(input: RunSequenceFromFramesInput): RunSeq
 
   const manifest: SequenceManifest = {
     seed: input.seed,
+    ...(seedMode === 'boil' ? { seedMode } : {}),
     engineVersion: input.engineVersion,
     fps: input.fps,
     layer: input.layer,
@@ -281,7 +294,8 @@ export function runSequence(input: RunSequenceInput): RunSequenceResult {
       truncated: listed.truncated,
       outDir: input.outDir,
       chainBase: input.chainBase,
-      lock: input.lock
+      lock: input.lock,
+      seedMode: input.seedMode
     });
   } finally {
     listed.cleanup();

@@ -98,5 +98,6 @@ export { SizeSvgError, sizeSvg, svgAtPixelWidth } from './render/size-svg.js';
 export type { LockTrait, Scene, SceneBlend, SceneItem, SceneLayer } from './scene.js';
 export { parseSceneItemId, sceneItemId, sceneItemSlotKey } from './scene.js';
 export { pingPongFrames, pingPongOrder } from './sequence/ping-pong.js';
+export { frameSeed, SEED_MODES, type SeedMode } from './sequence/seed-mode.js';
 export { applyToneHex, pixelConditionMatches, srgb8ToOklab } from './tone.js';
 export { CURRENT_SCHEMA_VERSION, ENGINE_VERSION, SCENE_VERSION } from './version.js';

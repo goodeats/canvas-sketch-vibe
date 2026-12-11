@@ -31,3 +31,4 @@ export {
   type SequenceManifest,
   type SequenceSourceFrame
 } from './run-sequence.js';
+export { frameSeed, SEED_MODES, type SeedMode } from './seed-mode.js';

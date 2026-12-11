@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { InvalidArgumentError } from 'commander';
 import { RecipeError } from '../index.js';
 import { SEQUENCE_FRAME_CAP } from '../sequence/run-sequence.js';
+import type { SeedMode } from '../sequence/seed-mode.js';
 
 export function readJson(file: string): unknown {
   try {
@@ -62,6 +63,11 @@ export function parseLockList(value: string): Array<(typeof LOCK_TRAITS)[number]
     }
   }
   return parts as Array<(typeof LOCK_TRAITS)[number]>;
+}
+
+export function seedModeArg(value: string): SeedMode {
+  if (value === 'stable' || value === 'boil') return value;
+  throw new InvalidArgumentError('expected stable or boil');
 }
 
 export function chainBaseMode(value: string): 'first' | 'previous' {

@@ -114,7 +114,7 @@ How the output is built:
 
 ## Frame sequence (rotoscope)
 
-`sequence` draws one frame after another through a single layer, at one seed and one exact engine pin. Positions stay put (each stream is `seed:layerN:<attr>`, read by triangle index) and only the sampled image changes. The CLI writes local PNG files plus `sequence.json`. The hosted MCP `sequence` tool returns the same manifest shape plus frame PNGs (or one GIF) in the tool result and does not save rolls. Neither path opens the database for frames.
+`sequence` draws one frame after another through a single layer, at one exact engine pin. With the default `--seed-mode stable`, every frame shares one seed (each stream is `seed:layerN:<attr>`, read by triangle index), so positions stay put and only the sampled image changes. `--seed-mode boil` derives a deterministic new seed per frame, so the triangles re-roll position, size, and rotation every frame for the classic line-boil look. The CLI writes local PNG files plus `sequence.json`. The hosted MCP `sequence` tool returns the same manifest shape plus frame PNGs (or one GIF) in the tool result and does not save rolls. Neither path opens the database for frames.
 
 ```bash
 npm run triangle -- sequence frames/ my-piece.json --engine 2.2.0 --seed lock --fps 12 --out sequence
@@ -122,12 +122,24 @@ npm run triangle -- sequence clip.mp4 my-piece.json --engine 2.2.0 --seed lock -
 npm run triangle -- sequence frames/ my-piece.json --engine 2.2.0 --seed lock --chain-base first --lock position,size
 ```
 
+Compare stable and boil from the same source frames, then encode each one:
+
+```bash
+npm run triangle -- sequence frames/ my-piece.json --engine 2.2.0 --seed lock --seed-mode stable --out sequence-stable
+npm run triangle -- sequence frames/ my-piece.json --engine 2.2.0 --seed lock --seed-mode boil --out sequence-boil
+npm run triangle -- encode sequence-stable --gif
+npm run triangle -- encode sequence-boil --gif
+```
+
+Both runs use the same base `--seed` and the same engine pin. Stable holds the geometry still; boil re-rolls it every frame. Running the same boil command twice produces identical frames and `sequence.json`.
+
 | Flag | Default | Meaning |
 | ---- | ------- | ------- |
 | `<frames>` | | A directory of PNG files (non-PNG names are ignored; order is numeric filename order, `en`), or a `.gif` / `.mp4` / `.webm` / `.mov` / `.mkv` / `.avi` / `.m4v` file. |
 | `<recipe>` | | Base recipe JSON. `fill` or `stroke` `pixel` is what makes each frame change color. The command replaces `--layer`'s `designs.image` and keeps that layer's `fit` (`cover` when the layer had no image). |
 | `--engine` | required | Exact retained engine SemVer, passed to `generate` as-is. Portable recipe JSON has no pin, and this command does not read the store, so it will not use the latest engine when the flag is omitted or the version is not retained. |
-| `--seed` | one fresh seed, locked for every frame | Same seed on every frame. |
+| `--seed` | one fresh seed | Base seed for the sequence. Stable uses it unchanged on every frame; boil derives each frame's seed from it. |
+| `--seed-mode` | `stable` | `stable`: one seed for every frame, so geometry holds still. `boil`: a deterministic new seed per frame, so position, size, and rotation re-roll each frame. Cannot be combined with `--chain-base` / `--lock`. |
 | `--layer` | `0` | The only layer that receives the frame image. |
 | `--fps` | `12` | Stored on every manifest row. ffmpeg samples video and GIF input at this rate. A PNG directory is not resampled; the number is for a later encoder. |
 | `--max-frames` | `240` | How many frames to render. Integers 1–240 only. A longer PNG directory keeps the first N in filename order and sets `truncated` on the manifest. Video input stops at this count via ffmpeg. |
@@ -135,7 +147,7 @@ npm run triangle -- sequence frames/ my-piece.json --engine 2.2.0 --seed lock --
 | `--lock` | | Comma-separated traits for `--chain-base`: `position`, `size`, `rotation`, `fill`, `stroke`, `line`. |
 | `--out` | `sequence` | `frame-0000.png` … and `sequence.json`. |
 
-`sequence.json` records `seed`, `engineVersion`, `fps`, `layer`, and one row per frame: `index`, `seed`, `engineVersion`, `fps`, and `sourceFrameHash` (sha256 hex of the source file bytes, before downscale).
+`sequence.json` records the base `seed`, `engineVersion`, `fps`, `layer`, and one row per frame: `index`, `seed` (the seed actually used for that frame), `engineVersion`, `fps`, and `sourceFrameHash` (sha256 hex of the source file bytes, before downscale). A boil manifest also records `seedMode: "boil"`; stable output omits the field so it stays byte-identical to earlier versions.
 
 Each frame is fitted to the embedded-image limits before it is injected: at most 1024 px on the long edge, and at most 512 KiB **decoded** PNG bytes (engine 2.3.0+ / PAT-118). A frame that already fits is left byte-for-byte.
 
