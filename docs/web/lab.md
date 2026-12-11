@@ -112,11 +112,13 @@ is older than the app's engine. The original roll is not changed.
 
 ## Layers
 
-Each layer is a collapsible row with a drag handle, an eye toggle, the layer
-name (or **Layer N**), and a **•••** menu.
+Each layer has a compact row with a drag handle, an eye toggle, the layer
+name (or **Layer N**), a design summary, and a **•••** menu.
 
-- Drag the handle to reorder layers. On a phone, use **Move up** and **Move
-  down** from the menu; they are also the keyboard path.
+- Drag the handle to an insertion line to reorder layers. On a phone, you can
+  also use **Move up** and **Move down** from the menu, which works by keyboard
+  too. The moved row stays in view. Reordering can change the generated pattern
+  because each position has its own random seed stream.
 - **Duplicate** inserts a copy right after the layer, starting visible.
 - **Delete** removes the layer. It is disabled when only one layer remains.
   **Add layer** is disabled at eight layers.
@@ -128,8 +130,8 @@ name (or **Layer N**), and a **•••** menu.
 
 ## Shape the piece
 
-Open a layer row for its controls: layout, size, palette, fill, stroke, line,
-rotation, and an optional **Frame**.
+Select a layer row to show its controls below the list: layout, size, palette,
+fill, stroke, line, rotation, and an optional **Frame**.
 
 ### Layer frame
 
