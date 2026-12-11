@@ -144,6 +144,7 @@ test('lab preview fits, pans, zooms, and keeps the recipe pixel size', async ({ 
   const image = page.locator('[data-lab-preview] img');
   const artboard = page.locator('[data-lab-preview]');
   const stage = page.locator('[data-pan-zoom-canvas]');
+  await expect(page.getByRole('button', { name: 'Onion skin' })).toHaveCount(0);
   const scale = page.locator('[data-zoom-scale]');
   await expect(image).toBeVisible();
 
@@ -348,6 +349,86 @@ test('a roll thread plays as a looping flipbook of its stored stills', async ({ 
   await expect(page.locator('[data-lab-preview] img')).toBeVisible();
 });
 
+test('onion skin follows the focused roll and scrubbed frame without changing export', async ({
+  page,
+  request
+}, testInfo) => {
+  const before = await listRolls(request);
+  const thread = Array.from({ length: 6 }, (_, index) => {
+    const roll = before.find((item) => item.seed === `thread-${index}`);
+    if (!roll) throw new Error(`thread-${index} was not listed`);
+    return roll.id;
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/lab?rollId=${thread[2]}`);
+
+  const toggle = page.getByRole('button', { name: 'Onion skin' });
+  const stage = page.locator('[data-lab-preview]');
+  const preview = stage.getByRole('img');
+  const ghost = (direction: 'previous' | 'next') => page.locator(`[data-onion-skin="${direction}"]`);
+  await expect(preview).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(ghost('previous')).toHaveCount(0);
+
+  async function exportPng() {
+    const responsePromise = page.waitForResponse(
+      (response) => response.url().endsWith('/api/lab/export') && response.request().method() === 'POST'
+    );
+    await page.keyboard.press('Control+s');
+    const response = await responsePromise;
+    expect(response.ok()).toBe(true);
+    return response.body();
+  }
+
+  const cleanPng = await exportPng();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(stage.locator('[data-onion-skin="previous"]')).toHaveAttribute('src', `/api/rolls/${thread[1]}.png`);
+  await expect(stage.locator('[data-onion-skin="next"]')).toHaveAttribute('src', `/api/rolls/${thread[3]}.png`);
+  for (const direction of ['previous', 'next'] as const) {
+    await expect(ghost(direction)).toBeVisible();
+    await expect(ghost(direction)).toHaveCSS('pointer-events', 'none');
+    await expect.poll(() => ghost(direction).evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  }
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await expect.poll(async () => {
+    const [overlay, artboard] = await Promise.all([ghost('previous').boundingBox(), stage.boundingBox()]);
+    if (!overlay || !artboard) return false;
+    return (['x', 'y', 'width', 'height'] as const).every(
+      (dimension) => Math.abs(overlay[dimension] - artboard[dimension]) < 1
+    );
+  }).toBe(true);
+  await page.getByRole('button', { name: 'Fit to view' }).click();
+  const overlaidPng = await exportPng();
+  expect(overlaidPng.equals(cleanPng)).toBe(true);
+  expect([overlaidPng.readUInt32BE(16), overlaidPng.readUInt32BE(20)]).toEqual([120, 80]);
+  await page.screenshot({ path: testInfo.outputPath('lab-onion-skin.png') });
+
+  await page.getByRole('button', { name: 'Play thread' }).click();
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('slider', { name: 'Frame' }).focus();
+  await page.keyboard.press('Home');
+  await expect(ghost('previous')).toHaveCount(0);
+  await expect(ghost('next')).toHaveAttribute('src', `/api/rolls/${thread[1]}.png`);
+  await page.getByRole('button', { name: 'Next frame' }).click();
+  await expect(ghost('previous')).toHaveAttribute('src', `/api/rolls/${thread[0]}.png`);
+  await expect(ghost('next')).toHaveAttribute('src', `/api/rolls/${thread[2]}.png`);
+  await page.getByRole('slider', { name: 'Frame' }).focus();
+  await page.keyboard.press('End');
+  await expect(ghost('previous')).toHaveAttribute('src', `/api/rolls/${thread[4]}.png`);
+  await expect(ghost('next')).toHaveCount(0);
+
+  await page.setViewportSize({ width: 360, height: 844 });
+  await assertNoOverflow(page);
+  expect((await toggle.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await toggle.click();
+  await expect(ghost('previous')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back to preview' }).click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  expect(await listRolls(request)).toEqual(before);
+});
+
 test('a one-roll thread shows a still and disables playback', async ({ page, request }) => {
   const roll = (await listRolls(request)).find((item) => item.seed === 'epsilon-seed');
   if (!roll) throw new Error('seeded roll was not listed');
@@ -361,6 +442,7 @@ test('a one-roll thread shows a still and disables playback', async ({ page, req
   await expect(player.getByRole('button', { name: 'Next frame' })).toBeDisabled();
   await expect(player.getByText(/Re-roll it to add a second frame/)).toBeVisible();
   await expect(player.locator('[data-frame-counter]')).toContainText('1 / 1');
+  await expect(page.getByRole('button', { name: 'Onion skin' })).toHaveCount(0);
 });
 
 test('lab saves a named palette from the current layer colors', async ({ page, request }) => {

@@ -18,7 +18,9 @@ import { RollsShell } from '@/features/rolls/components/rolls-shell';
 import { LabControls } from './lab-controls';
 import { asDraft, blankRecipe, type RecipeDraft } from './lab-draft';
 import { LabStage } from './lab-stage';
+import { OnionSkinToggle } from './onion-skin';
 import { ThreadFlipbook } from './thread-flipbook';
+import { frameNeighbours } from './thread-frames';
 import { useLabPreview } from './use-lab-preview';
 
 function issuesOf(error: unknown): { issues: LabIssue[]; message: string } {
@@ -59,6 +61,7 @@ function LabSession({
   const [engineVersion, setEngineVersion] = useState(source?.engineVersion ?? ENGINE_VERSION);
   const [parentRollId, setParentRollId] = useState<string | null>(source?.parentRollId ?? null);
   const flipbook = searchParams.get('flipbook') === '1' && threadFrames.length > 0;
+  const [onionSkin, setOnionSkin] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [forcedIssues, setForcedIssues] = useState<LabIssue[] | null>(null);
@@ -189,6 +192,11 @@ function LabSession({
   );
 
   const title = recipe?.name || source?.name || 'Lab';
+  const focusedIndex = threadFrames.findIndex((frame) => frame.id === source?.parentRollId);
+  const neighbours = frameNeighbours(threadFrames, focusedIndex);
+  const onionSkinToggle = (
+    <OnionSkinToggle pressed={onionSkin} onToggle={() => setOnionSkin((value) => !value)} />
+  );
 
   function openFlipbook() {
     const next = new URLSearchParams(searchParams);
@@ -215,7 +223,13 @@ function LabSession({
     >
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {flipbook && threadFrames.length > 0 ? (
-          <ThreadFlipbook frames={threadFrames} title={title} onClose={closeFlipbook} />
+          <ThreadFlipbook
+            frames={threadFrames}
+            title={title}
+            onClose={closeFlipbook}
+            onionSkin={onionSkin}
+            onionSkinToggle={onionSkinToggle}
+          />
         ) : (
           <LabStage
             title={title}
@@ -223,6 +237,8 @@ function LabSession({
             error={error}
             width={width}
             height={height}
+            onionSkin={onionSkin ? neighbours : undefined}
+            onionSkinToggle={neighbours.previous || neighbours.next ? onionSkinToggle : undefined}
             action={
               threadFrames.length > 0 ? (
                 <Button type="button" variant="outline" className="min-h-11 shrink-0" onClick={openFlipbook}>

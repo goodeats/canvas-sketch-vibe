@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { PanZoomCanvas } from '@/components/canvas/pan-zoom-canvas';
 import { AppHeaderActions, AppHeaderTitle } from '@/components/layout/app-panels';
+import { OnionSkin } from './onion-skin';
+import type { FrameNeighbours } from './thread-frames';
 
 export function LabStage({
   title,
@@ -8,7 +10,9 @@ export function LabStage({
   error,
   width,
   height,
-  action
+  action,
+  onionSkin,
+  onionSkinToggle
 }: {
   title: string;
   svg: string | null;
@@ -17,6 +21,8 @@ export function LabStage({
   height: number;
   /** Optional thread-playback entry, placed beside the title. */
   action?: ReactNode;
+  onionSkin?: FrameNeighbours;
+  onionSkinToggle?: ReactNode;
 }) {
   const previewWidth = Number.isFinite(width) && width > 0 ? width : 1;
   const previewHeight = Number.isFinite(height) && height > 0 ? height : 1;
@@ -27,7 +33,7 @@ export function LabStage({
         <h1 className="min-w-0 truncate font-semibold text-lg tracking-tight">{title}</h1>
       </AppHeaderTitle>
       {action ? <AppHeaderActions>{action}</AppHeaderActions> : null}
-      <div className="flex min-h-0 min-w-0 flex-1 p-4 md:p-6">
+      <div className="relative flex min-h-0 min-w-0 flex-1 p-4 md:p-6">
         {svg ? (
           <PanZoomCanvas
             className="max-h-[calc(100svh-var(--app-topbar)-var(--app-tabbar)-4rem)] min-h-0 w-full flex-1 rounded-2xl border border-border/70 bg-muted/20 bg-[radial-gradient(circle,var(--color-border)_1px,transparent_1px)] [background-size:20px_20px]"
@@ -51,6 +57,7 @@ export function LabStage({
                 height={previewHeight}
                 className="block size-full"
               />
+              {onionSkin ? <OnionSkin neighbours={onionSkin} /> : null}
             </div>
           </PanZoomCanvas>
         ) : (
@@ -60,6 +67,9 @@ export function LabStage({
             </p>
           </div>
         )}
+        {svg && onionSkinToggle ? (
+          <div className="absolute top-7 left-7 md:top-9 md:left-9">{onionSkinToggle}</div>
+        ) : null}
       </div>
     </main>
   );

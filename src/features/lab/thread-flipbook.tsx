@@ -1,14 +1,12 @@
 import type { LabThreadFrame } from '@shared/rolls/lab';
 import { ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { OnionSkin } from './onion-skin';
+import { frameImageSrc, frameNeighbours } from './thread-frames';
 
 const FPS_OPTIONS = [4, 8, 12, 24] as const;
 const DEFAULT_FPS = 8;
-
-export function frameImageSrc(frame: LabThreadFrame): string {
-  return `/api/rolls/${frame.id}.png`;
-}
 
 /**
  * Loops the stored PNGs on a roll lineage in thread order. It only reads the
@@ -19,12 +17,16 @@ export function ThreadFlipbook({
   title,
   onClose,
   autoPlay = true,
+  onionSkin = false,
+  onionSkinToggle,
   imageSrc = frameImageSrc
 }: {
   frames: LabThreadFrame[];
   title: string;
   onClose: () => void;
   autoPlay?: boolean;
+  onionSkin?: boolean;
+  onionSkinToggle?: ReactNode;
   /** Tests can swap in a data URI; the real app reads the stored roll PNG. */
   imageSrc?: (frame: LabThreadFrame) => string;
 }) {
@@ -37,7 +39,8 @@ export function ThreadFlipbook({
   const [fps, setFps] = useState<number>(DEFAULT_FPS);
   const [loop, setLoop] = useState(true);
 
-  const frame = frames[Math.min(index, count - 1)];
+  const currentIndex = Math.min(index, count - 1);
+  const frame = frames[currentIndex];
 
   useEffect(() => {
     if (autoPlay && canPlay) setPlaying(true);
@@ -102,17 +105,22 @@ export function ThreadFlipbook({
         </Button>
       </div>
       <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden p-4 md:p-6">
-        <img
-          data-thread-frame
-          data-frame-id={frame.id}
-          data-frame-index={index}
-          alt={`${title}, seed ${frame.seed}, frame ${index + 1} of ${count}`}
-          src={imageSrc(frame)}
-          width={frame.canvasWidth}
-          height={frame.canvasHeight}
-          className="h-auto max-h-[calc(100svh-var(--app-topbar)-var(--app-tabbar)-16rem)] w-auto max-w-full object-contain lg:max-h-[calc(100svh-var(--app-topbar)-14rem)]"
-          style={{ aspectRatio: `${frame.canvasWidth} / ${frame.canvasHeight}` }}
-        />
+        <div className="relative max-w-full">
+          <img
+            data-thread-frame
+            data-frame-id={frame.id}
+            data-frame-index={index}
+            alt={`${title}, seed ${frame.seed}, frame ${index + 1} of ${count}`}
+            src={imageSrc(frame)}
+            width={frame.canvasWidth}
+            height={frame.canvasHeight}
+            className="h-auto max-h-[calc(100svh-var(--app-topbar)-var(--app-tabbar)-16rem)] w-auto max-w-full object-contain lg:max-h-[calc(100svh-var(--app-topbar)-14rem)]"
+            style={{ aspectRatio: `${frame.canvasWidth} / ${frame.canvasHeight}` }}
+          />
+          {onionSkin && canPlay ? (
+            <OnionSkin neighbours={frameNeighbours(frames, currentIndex)} imageSrc={imageSrc} />
+          ) : null}
+        </div>
       </div>
       <div
         data-thread-controls
@@ -205,6 +213,7 @@ export function ThreadFlipbook({
             />
             Loop
           </label>
+          {canPlay ? onionSkinToggle : null}
           <p
             data-frame-counter
             className="text-muted-foreground min-w-0 font-mono text-xs break-all tabular-nums"
