@@ -98,6 +98,75 @@ function tagValue(tags: unknown, key: string): string | undefined {
   return undefined;
 }
 
+/** Environment values are labels, never Sentry's numeric project ids or placeholders. */
+function environmentValue(value: unknown): string | undefined {
+  const label = meaningfulText(value);
+  if (!label || /^\d+$/.test(label)) return undefined;
+  return label;
+}
+
+function firstEnvironment(...values: unknown[]): string | undefined {
+  for (const value of values) {
+    const next = environmentValue(value);
+    if (next) return next;
+  }
+  return undefined;
+}
+
+/** `contexts` can hold `environment` directly or inside a named context (e.g. runtime). */
+function environmentFromContexts(contexts: unknown): string | undefined {
+  const root = record(contexts);
+  if (!root) return undefined;
+  const direct = environmentValue(root.environment);
+  if (direct) return direct;
+  for (const value of Object.values(root)) {
+    const label = environmentValue(record(value)?.environment);
+    if (label) return label;
+  }
+  return undefined;
+}
+
+function environmentFromMetadata(metadata: unknown): string | undefined {
+  const meta = record(metadata);
+  return environmentValue(meta?.environment) ?? environmentValue(meta?.environment_name);
+}
+
+/**
+ * The two Sentry projects map to the app environments in `server/instrument.ts`:
+ * `canvas-sketch-vibe-staging` runs staging, the plain project runs production.
+ */
+export function environmentFromProjectSlug(slug: string | undefined): string | undefined {
+  const value = meaningfulText(slug);
+  if (!value) return undefined;
+  if (/-staging$/i.test(value)) return 'staging';
+  if (value === 'canvas-sketch-vibe') return 'production';
+  return undefined;
+}
+
+/**
+ * Alert rule names carry the environment because `issue.created` payloads usually
+ * have no environment field: "Relay new staging issues to #alerts-traingles".
+ */
+export function environmentFromRuleName(ruleName: string | undefined): string | undefined {
+  const value = meaningfulText(ruleName);
+  if (!value) return undefined;
+  if (/\bstaging\b/i.test(value)) return 'staging';
+  if (/\bprod(?:uction)?\b/i.test(value)) return 'production';
+  return undefined;
+}
+
+/** Sentry test notifications only carry a rule name, so map it back to its project. */
+export function projectFromRuleName(ruleName: string | undefined): string | undefined {
+  const environment = environmentFromRuleName(ruleName);
+  if (environment === 'staging') return 'canvas-sketch-vibe-staging';
+  if (environment === 'production') return 'canvas-sketch-vibe';
+  return undefined;
+}
+
+function ruleName(data: Json | undefined): string | undefined {
+  return meaningfulText(data?.triggered_rule) ?? meaningfulText(record(data?.issue_alert)?.title);
+}
+
 function metadataTitle(metadata: Json | undefined): string | undefined {
   if (!metadata) return undefined;
   const titled = meaningfulText(metadata.title);
@@ -108,19 +177,57 @@ function metadataTitle(metadata: Json | undefined): string | undefined {
   return type ?? value;
 }
 
+function exceptionTitle(exception: unknown): string | undefined {
+  const values = record(exception)?.values;
+  if (!Array.isArray(values) || values.length === 0) return undefined;
+  const first = record(values[0]);
+  const type = meaningfulText(first?.type);
+  const value = meaningfulText(first?.value);
+  if (type && value) return `${type}: ${value}`;
+  return type ?? value;
+}
+
+function eventTitleFallbacks(event: Json | undefined): (string | undefined)[] {
+  return [meaningfulText(record(event?.logentry)?.formatted), exceptionTitle(event?.exception)];
+}
+
 function issueAlert(payload: Json): Selected | undefined {
   const data = record(payload.data);
   const issue = record(data?.issue) ?? record(payload.issue);
   if (!issue) return undefined;
+  const event = record(data?.event);
+  const rule = ruleName(data);
+  const project =
+    projectName(issue.project) ??
+    projectName(issue.project_slug) ??
+    projectSlugFromUrl(issue.permalink) ??
+    projectSlugFromUrl(issue.web_url) ??
+    projectSlugFromUrl(issue.url) ??
+    projectFromRuleName(rule) ??
+    'unknown project';
   return {
     issueId: text(issue.id),
     alert: {
       title:
-        firstMeaningful(issue.title, issue.culprit, issue.shortId, metadataTitle(record(issue.metadata))) ??
-        'Sentry issue',
-      project: projectName(issue.project) ?? 'unknown project',
+        firstMeaningful(
+          issue.title,
+          issue.culprit,
+          issue.shortId,
+          metadataTitle(record(issue.metadata)),
+          ...eventTitleFallbacks(event)
+        ) ?? 'Sentry issue',
+      project,
       environment:
-        firstMeaningful(issue.environment, data?.environment, payload.environment) ?? 'unknown environment',
+        firstEnvironment(
+          issue.environment,
+          data?.environment,
+          payload.environment,
+          tagValue(issue.tags, 'environment'),
+          environmentFromMetadata(issue.metadata),
+          environmentFromContexts(event?.contexts),
+          environmentFromProjectSlug(project),
+          environmentFromRuleName(rule)
+        ) ?? 'unknown environment',
       level: firstMeaningful(issue.level) ?? 'unknown level',
       url: firstMeaningful(issue.permalink, issue.web_url, issue.url)
     }
@@ -132,7 +239,17 @@ function eventAlert(payload: Json): Selected | undefined {
   const event = record(data?.event);
   if (!event) return undefined;
   const metadata = record(event.metadata);
-  const issueAlertMeta = record(data?.issue_alert);
+  const issue = record(data?.issue);
+  const rule = ruleName(data);
+  const project =
+    projectName(event.project) ??
+    projectName(data?.project) ??
+    projectSlugFromUrl(event.url) ??
+    projectSlugFromUrl(event.web_url) ??
+    projectSlugFromUrl(data?.url) ??
+    tagValue(event.tags, 'project') ??
+    projectFromRuleName(rule) ??
+    'unknown project';
   return {
     issueId: text(event.issue_id),
     alert: {
@@ -140,22 +257,25 @@ function eventAlert(payload: Json): Selected | undefined {
         firstMeaningful(
           event.title,
           metadataTitle(metadata),
+          ...eventTitleFallbacks(event),
           event.message,
           event.culprit,
-          data?.triggered_rule,
-          issueAlertMeta?.title
+          metadataTitle(record(issue?.metadata)),
+          rule
         ) ?? 'Sentry event',
-      project:
-        projectName(event.project) ??
-        projectName(data?.project) ??
-        projectSlugFromUrl(event.url) ??
-        projectSlugFromUrl(event.web_url) ??
-        projectSlugFromUrl(data?.url) ??
-        tagValue(event.tags, 'project') ??
-        'unknown project',
+      project,
       environment:
-        firstMeaningful(event.environment, tagValue(event.tags, 'environment'), data?.environment) ??
-        'unknown environment',
+        firstEnvironment(
+          event.environment,
+          tagValue(event.tags, 'environment'),
+          data?.environment,
+          payload.environment,
+          environmentFromContexts(event.contexts),
+          tagValue(issue?.tags, 'environment'),
+          environmentFromMetadata(issue?.metadata),
+          environmentFromProjectSlug(project),
+          environmentFromRuleName(rule)
+        ) ?? 'unknown environment',
       level: firstMeaningful(event.level, tagValue(event.tags, 'level')) ?? 'unknown level',
       url: firstMeaningful(
         event.web_url,
@@ -175,6 +295,26 @@ function selectAlert(resource: string | undefined, payload: Json): Selected | un
   }
   if (resource === 'event_alert') return eventAlert(payload);
   return undefined;
+}
+
+/**
+ * Payload shape for the next unknown label, without values: top-level keys plus
+ * `data.*`, `data.event.*`, and `data.issue.*`. Key names only, so tags, titles,
+ * URLs, and secrets never reach the log.
+ */
+export function payloadKeyNames(payload: Record<string, unknown>): string[] {
+  const keys = new Set<string>(Object.keys(payload));
+  const data = record(payload.data);
+  if (data) {
+    for (const key of Object.keys(data)) keys.add(`data.${key}`);
+    for (const name of ['event', 'issue'] as const) {
+      const nested = record(data[name]);
+      if (nested) {
+        for (const key of Object.keys(nested)) keys.add(`data.${name}.${key}`);
+      }
+    }
+  }
+  return [...keys].sort();
 }
 
 function validSignature(rawBody: Buffer, secret: string, header: string | undefined): boolean {
@@ -273,10 +413,22 @@ export function mountSentryHookRoutes(app: Express, options: SentryHookOptions =
         return;
       }
 
-      const selected = selectAlert(request.get('sentry-hook-resource'), payload);
+      const resource = request.get('sentry-hook-resource') ?? 'unknown';
+      const selected = selectAlert(resource, payload);
       if (!selected) {
         response.status(200).json({ ok: true, relayed: false });
         return;
+      }
+
+      const missing: Array<'project' | 'environment'> = [];
+      if (selected.alert.project === 'unknown project') missing.push('project');
+      if (selected.alert.environment === 'unknown environment') missing.push('environment');
+      if (missing.length > 0) {
+        log(logger, 'unknown_labels', {
+          resource,
+          missing,
+          payloadKeys: payloadKeyNames(payload)
+        });
       }
 
       if (!dedupe.claim(selected.issueId)) {
