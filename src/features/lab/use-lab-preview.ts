@@ -28,9 +28,9 @@ function issuesOf(error: unknown): { issues: LabIssue[]; message: string } {
   return { issues: [], message: error instanceof Error ? error.message : 'Could not preview.' };
 }
 
-/** Debounced client preview. An invalid recipe keeps the last SVG. */
-export function useLabPreview(recipe: unknown, seed: string, engineVersion: string): LabPreview {
-  const recipeKey = JSON.stringify(recipe);
+/** Debounced client preview. An invalid recipe keeps the last SVG. A null recipe skips drawing. */
+export function useLabPreview(recipe: unknown | null, seed: string, engineVersion: string): LabPreview {
+  const recipeKey = recipe === null ? 'null' : JSON.stringify(recipe);
   const requestKey = `${recipeKey}\0${seed}\0${engineVersion}`;
   const [svg, setSvg] = useState<string | null>(null);
   const [issues, setIssues] = useState<LabIssue[]>([]);
@@ -40,6 +40,13 @@ export function useLabPreview(recipe: unknown, seed: string, engineVersion: stri
 
   useEffect(() => {
     const handle = window.setTimeout(() => {
+      if (recipeKey === 'null') {
+        setIssues([]);
+        setError(null);
+        setOverCeiling(null);
+        setPreviewKey(requestKey);
+        return;
+      }
       try {
         const parsed = parseRecipe(JSON.parse(recipeKey) as unknown);
         const over = livePreviewOverCeiling(recipeItemCount(parsed));
@@ -69,7 +76,10 @@ export function useLabPreview(recipe: unknown, seed: string, engineVersion: stri
     svg,
     issues,
     error,
-    ready: previewKey === requestKey && error === null && (svg !== null || overCeiling !== null),
+    ready:
+      previewKey === requestKey &&
+      error === null &&
+      (recipeKey === 'null' || svg !== null || overCeiling !== null),
     overCeiling
   };
 }

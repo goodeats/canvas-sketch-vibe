@@ -7,7 +7,7 @@ import {
 } from '@canvas-sketch-vibe/triangle-core';
 import type { LabIssue, LabOpen } from '@shared/rolls/lab';
 import { Play } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import type { AppPanelsLayout } from '@/components/layout/app-panels';
@@ -16,8 +16,21 @@ import { downloadExport, toastExportSuccess } from '@/features/export/download-e
 import { loadExportPreset } from '@/features/export/use-export-preset';
 import { RollsShell } from '@/features/rolls/components/rolls-shell';
 import { LabControls } from './lab-controls';
-import { asDraft, blankRecipe, type RecipeDraft } from './lab-draft';
+import { asDraft, blankRecipe, editRecipe, type LayerDraft, type RecipeDraft } from './lab-draft';
 import { LAB_LIVE_PREVIEW_ITEM_CEILING, recipeItemCount } from './lab-item-estimate';
+import {
+  addLayer,
+  deleteLayer,
+  duplicateLayer,
+  insertAt,
+  mapLayerIssues,
+  moveAt,
+  moveLayer,
+  removeAt,
+  resizeHidden,
+  toggleHidden,
+  visibleRecipe
+} from './lab-layers';
 import { LabStage } from './lab-stage';
 import { OnionSkinToggle } from './onion-skin';
 import { ThreadFlipbook } from './thread-flipbook';
@@ -35,6 +48,16 @@ function issuesOf(error: unknown): { issues: LabIssue[]; message: string } {
     };
   }
   return { issues: [], message: error instanceof Error ? error.message : 'Could not preview.' };
+}
+
+function createLayerKeys(count: number): string[] {
+  return Array.from({ length: count }, () => crypto.randomUUID());
+}
+
+function resizeKeys(keys: string[], count: number): string[] {
+  if (keys.length === count) return keys;
+  if (keys.length > count) return keys.slice(0, count);
+  return [...keys, ...createLayerKeys(count - keys.length)];
 }
 
 function LabSession({
@@ -58,6 +81,10 @@ function LabSession({
   const [recipe, setRecipe] = useState<RecipeDraft | null>(() =>
     source ? asDraft(source.recipe) : blankRecipe()
   );
+  const [layerKeys, setLayerKeys] = useState<string[]>(() => createLayerKeys(recipe?.layers.length ?? 0));
+  const [hidden, setHidden] = useState<boolean[]>(() =>
+    Array.from({ length: recipe?.layers.length ?? 0 }, () => false)
+  );
   const [seed, setSeed] = useState(source?.seed ?? '');
   const [engineVersion, setEngineVersion] = useState(source?.engineVersion ?? ENGINE_VERSION);
   const [parentRollId, setParentRollId] = useState<string | null>(source?.parentRollId ?? null);
@@ -67,9 +94,23 @@ function LabSession({
   const [pending, setPending] = useState(false);
   const [forcedIssues, setForcedIssues] = useState<LabIssue[] | null>(null);
   const [forcedError, setForcedError] = useState<string | null>(null);
-  const preview = useLabPreview(recipe ?? { schemaVersion: 1 }, seed, engineVersion);
-  const issues = forcedIssues ?? preview.issues;
-  const error = forcedError ?? preview.error ?? open.error;
+  const visible = useMemo(() => (recipe ? visibleRecipe(recipe, hidden) : null), [recipe, hidden]);
+  const allHidden = Boolean(recipe) && (visible?.recipe.layers.length ?? 0) === 0;
+  const preview = useLabPreview(allHidden ? null : (visible?.recipe ?? null), seed, engineVersion);
+  const fullIssues = useMemo(() => {
+    if (!recipe) return null;
+    try {
+      parseRecipe(recipe);
+      return null;
+    } catch (caught) {
+      return issuesOf(caught);
+    }
+  }, [recipe]);
+  const fullValid = Boolean(recipe) && fullIssues === null;
+  const issues =
+    forcedIssues ??
+    (fullIssues ? fullIssues.issues : mapLayerIssues(preview.issues, visible?.indexMap ?? []));
+  const error = forcedError ?? (fullIssues ? fullIssues.message : preview.error) ?? open.error;
   const width = typeof recipe?.canvas.width === 'number' ? recipe.canvas.width : 1;
   const height = typeof recipe?.canvas.height === 'number' ? recipe.canvas.height : 1;
 
@@ -82,6 +123,70 @@ function LabSession({
   function clearForced() {
     setForcedIssues(null);
     setForcedError(null);
+  }
+
+  /** Keep the perpendicular key/hidden arrays the same length as the edited recipe. */
+  function applyRecipe(next: RecipeDraft) {
+    clearForced();
+    setRecipe(next);
+    setLayerKeys((keys) => resizeKeys(keys, next.layers.length));
+    setHidden((values) => resizeHidden(values, next.layers.length));
+  }
+
+  function setLayerAt(index: number, layer: LayerDraft) {
+    if (!recipe) return;
+    clearForced();
+    setRecipe(
+      editRecipe(recipe, (draft) => {
+        draft.layers[index] = layer;
+      })
+    );
+  }
+
+  function moveLayerTo(from: number, to: number) {
+    if (!recipe) return;
+    const next = moveLayer(recipe, from, to);
+    if (next === recipe) return;
+    clearForced();
+    setRecipe(next);
+    setLayerKeys((keys) => moveAt(keys, from, to));
+    setHidden((values) => moveAt(values, from, to));
+  }
+
+  function duplicateLayerAt(index: number) {
+    if (!recipe) return;
+    const next = duplicateLayer(recipe, index);
+    if (next === recipe) return;
+    clearForced();
+    setRecipe(next);
+    setLayerKeys((keys) => insertAt(keys, index + 1, crypto.randomUUID()));
+    // A duplicate starts visible even when the original is hidden.
+    setHidden((values) => insertAt(values, index + 1, false));
+  }
+
+  function deleteLayerAt(index: number) {
+    if (!recipe) return;
+    const next = deleteLayer(recipe, index);
+    if (next === recipe) return;
+    clearForced();
+    setRecipe(next);
+    setLayerKeys((keys) => removeAt(keys, index));
+    setHidden((values) => removeAt(values, index));
+  }
+
+  function addNewLayer() {
+    if (!recipe) return;
+    const next = addLayer(recipe);
+    if (next === recipe) return;
+    clearForced();
+    setRecipe(next);
+    setLayerKeys((keys) => [...keys, crypto.randomUUID()]);
+    setHidden((values) => [...values, false]);
+  }
+
+  function toggleLayerHidden(index: number) {
+    clearForced();
+    setHidden((values) => toggleHidden(values, index));
   }
 
   async function persist(nextSeed: string) {
@@ -126,7 +231,7 @@ function LabSession({
   }
 
   const labExportTarget =
-    recipe && preview.ready
+    recipe && fullValid
       ? {
           kind: 'lab' as const,
           recipe,
@@ -163,16 +268,21 @@ function LabSession({
       error={error}
       saveError={saveError}
       pending={pending}
-      canSave={Boolean(recipe) && preview.ready && !pending}
+      canSave={fullValid && !pending}
       canExport={Boolean(labExportTarget) && !pending}
       overCeiling={preview.overCeiling}
       exportTarget={labExportTarget}
       presets={open.presets}
       recipes={open.recipes}
-      onRecipe={(next) => {
-        clearForced();
-        setRecipe(next);
-      }}
+      layerKeys={layerKeys}
+      hidden={hidden}
+      onRecipe={applyRecipe}
+      onLayerChange={setLayerAt}
+      onToggleLayerHidden={toggleLayerHidden}
+      onDuplicateLayer={duplicateLayerAt}
+      onMoveLayer={moveLayerTo}
+      onDeleteLayer={deleteLayerAt}
+      onAddLayer={addNewLayer}
       onSeed={(next) => {
         clearForced();
         setSeed(next);
@@ -242,6 +352,7 @@ function LabSession({
             error={error}
             width={width}
             height={height}
+            allHidden={allHidden}
             onionSkin={onionSkin ? neighbours : undefined}
             onionSkinToggle={neighbours.previous || neighbours.next ? onionSkinToggle : undefined}
             action={
