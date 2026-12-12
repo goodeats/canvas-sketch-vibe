@@ -1,6 +1,7 @@
 import { setLayoutStyle } from '../lab-draft';
 import { NumberField, SelectField } from './field-helpers';
 import type { LayerGroupProps } from './layer-group-props';
+import { PairedField } from './paired-field';
 
 export function LayerLayoutFields({ prefix, layer, issues, edit }: LayerGroupProps) {
   const layout = layer.designs.layout;
@@ -32,7 +33,7 @@ export function LayerLayoutFields({ prefix, layer, issues, edit }: LayerGroupPro
         />
       ) : null}
       {layout.style === 'grid' ? (
-        <div className="grid min-w-0 grid-cols-2 gap-2">
+        <PairedField>
           <NumberField
             label="Rows"
             path={`${prefix}.designs.layout.rows`}
@@ -55,10 +56,10 @@ export function LayerLayoutFields({ prefix, layer, issues, edit }: LayerGroupPro
               })
             }
           />
-        </div>
+        </PairedField>
       ) : null}
       {layout.style === 'tessellate' ? (
-        <>
+        <PairedField>
           <NumberField
             label="Columns"
             path={`${prefix}.designs.layout.columns`}
@@ -86,23 +87,8 @@ export function LayerLayoutFields({ prefix, layer, issues, edit }: LayerGroupPro
               })
             }
           />
-        </>
+        </PairedField>
       ) : null}
-      <NumberField
-        label="Layer rotate (°)"
-        path={`${prefix}.transform.rotate`}
-        value={typeof layer.transform?.rotate === 'number' ? layer.transform.rotate : 0}
-        issues={issues}
-        onChange={(value) =>
-          edit((next) => {
-            if (value === 0) {
-              delete next.transform;
-            } else {
-              next.transform = { rotate: value };
-            }
-          })
-        }
-      />
     </>
   );
 }

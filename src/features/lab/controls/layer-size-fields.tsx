@@ -1,10 +1,11 @@
 import { NumberField, SelectField } from './field-helpers';
 import type { LayerGroupProps } from './layer-group-props';
+import { PairedField } from './paired-field';
 
 export function LayerSizeFields({ prefix, layer, issues, edit }: LayerGroupProps) {
   return (
     <>
-      <div className="grid min-w-0 grid-cols-2 gap-2">
+      <PairedField>
         <NumberField
           label="Size min"
           path={`${prefix}.designs.size.min`}
@@ -27,7 +28,7 @@ export function LayerSizeFields({ prefix, layer, issues, edit }: LayerGroupProps
             })
           }
         />
-      </div>
+      </PairedField>
       <SelectField
         label="Size format"
         path={`${prefix}.designs.size.format`}

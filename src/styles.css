@@ -612,6 +612,33 @@ a {
   font-size: 16px;
 }
 
+/* Keep touch targets and mobile input text full size in the Details sheet. */
+@media (min-width: 1024px) and (pointer: fine) {
+  .app-panels:not([data-layout="phone"]) .lab-inspector-summary {
+    min-height: 2rem;
+  }
+
+  .app-panels:not([data-layout="phone"])
+    .lab-inspector-fields
+    :is([data-slot="input"], select, input[type="color"]) {
+    height: 2rem;
+    min-height: 2rem;
+    font-size: 0.875rem;
+  }
+
+  .app-panels:not([data-layout="phone"]) .lab-inspector-fields input[type="color"] {
+    width: 2rem;
+  }
+
+  .app-panels:not([data-layout="phone"]) .lab-inspector-action {
+    flex: none;
+  }
+
+  .app-panels:not([data-layout="phone"]) .lab-inspector-action-label {
+    display: none;
+  }
+}
+
 /* The composer sits above the phone tab bar (or the home indicator when it hides). */
 .lab-composer {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));

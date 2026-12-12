@@ -1,5 +1,7 @@
 import type { LabOpen } from '@shared/rolls/lab';
 import type { Meta, StoryObj } from '@storybook/react';
+import { expect, userEvent, within } from 'storybook/test';
+import layeredStroke from '../../../packages/triangle-core/fixtures/recipes/v1/layered-stroke.json';
 import { StoryDataRouter } from '../rolls/stories/story-data-router';
 import { defaultTone } from './lab-draft';
 import { LabEditor } from './lab-editor';
@@ -58,26 +60,29 @@ const toneRecipe = {
   }))
 };
 
-function openFor(engineVersion: string, withTone: boolean): LabOpen {
+function openFor(engineVersion: string, withTone: boolean, inspector: boolean): LabOpen {
   if (!open.source) return open;
+  const base = inspector ? layeredStroke : storyRecipe;
   return {
     ...open,
-    source: { ...open.source, recipe: withTone ? toneRecipe : storyRecipe, engineVersion }
+    source: { ...open.source, recipe: withTone ? toneRecipe : base, engineVersion }
   };
 }
 
 function LabStory({
   layout,
   engineVersion = '2.0.0',
-  tone = false
+  tone = false,
+  inspector = false
 }: {
   layout: 'phone' | 'desktop';
   engineVersion?: string;
   tone?: boolean;
+  inspector?: boolean;
 }) {
   return (
     <LabEditor
-      open={openFor(engineVersion, tone)}
+      open={openFor(engineVersion, tone, inspector)}
       staging={false}
       layout={layout}
       panel={layout === 'phone' ? 'flow' : 'dock'}
@@ -106,6 +111,36 @@ export const DesktopLight: Story = { args: { layout: 'desktop' }, globals: { the
 export const DesktopDark: Story = { args: { layout: 'desktop' }, globals: { theme: 'dark' } };
 export const PhoneLight: Story = { args: { layout: 'phone' }, globals: { theme: 'light' } };
 export const PhoneDark: Story = { args: { layout: 'phone' }, globals: { theme: 'dark' } };
+
+export const DesktopInspector: Story = {
+  args: { layout: 'desktop', inspector: true },
+  globals: { theme: 'light' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const inspector = within(canvas.getByRole('region', { name: 'Selected layer inspector' }));
+    await expect(inspector.getByRole('heading', { name: 'fill' })).toBeInTheDocument();
+    await userEvent.click(inspector.getByText('Frame', { selector: 'summary' }));
+    await userEvent.selectOptions(inspector.getByLabelText('Frame', { selector: 'select' }), 'custom');
+    const x = inspector.getByLabelText('Frame x').getBoundingClientRect();
+    const y = inspector.getByLabelText('Frame y').getBoundingClientRect();
+    await expect(x.top).toBe(y.top);
+    await expect(x.left).toBeLessThan(y.left);
+  }
+};
+
+export const PhoneInspector: Story = {
+  args: { layout: 'phone', inspector: true },
+  globals: { theme: 'dark' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: /^stroke / }));
+    const inspector = within(canvas.getByRole('region', { name: 'Selected layer inspector' }));
+    await expect(inspector.getByRole('heading', { name: 'stroke' })).toBeInTheDocument();
+    await expect(inspector.getByLabelText('Opacity').getBoundingClientRect().height).toBeGreaterThanOrEqual(
+      44
+    );
+  }
+};
 
 /** Engine 2.3.0 with an image layer and tone enabled: all controls are live. */
 export const DesktopToneEnabled: Story = {

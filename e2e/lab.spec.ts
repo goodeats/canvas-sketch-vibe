@@ -535,9 +535,10 @@ test('lab saves a named palette from the current layer colors', async ({ page, r
   await openControls(page);
 
   const panel = shown(page);
+  await panel.locator('summary').filter({ hasText: /^Palette$/ }).click();
   await panel.getByLabel('Palette 1', { exact: true }).fill('#aa1122');
   await panel.getByRole('button', { name: 'Save palette' }).click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('dialog', { name: 'Save palette' });
   await expect(dialog.getByRole('heading', { name: 'Save palette' })).toBeVisible();
   await dialog.getByLabel('Name', { exact: true }).fill(name);
   await dialog.getByRole('button', { name: 'Save palette' }).click();
@@ -563,6 +564,7 @@ test('lab apply defaults to unlinked copy and can link live', async ({ page, req
   await openControls(page);
   const panel = shown(page);
 
+  await panel.locator('summary').filter({ hasText: /^Palette$/ }).click();
   await panel.getByRole('button', { name: 'Apply palette' }).click();
   const sheet = applySheet(page);
   await expect(sheet.getByRole('heading', { name: 'Apply palette' })).toBeVisible();
@@ -591,9 +593,10 @@ test('lab overwrite asks for confirmation before replacing a named palette', asy
   await openControls(page);
   const panel = shown(page);
 
+  await panel.locator('summary').filter({ hasText: /^Palette$/ }).click();
   await panel.getByLabel('Palette 1', { exact: true }).fill('#abcdef');
   await panel.getByRole('button', { name: 'Save palette' }).click();
-  const saveDialog = page.getByRole('dialog');
+  const saveDialog = page.getByRole('dialog', { name: 'Save palette' });
   await saveDialog.getByLabel('Name', { exact: true }).fill(paletteName);
   await saveDialog.getByRole('button', { name: 'Save palette' }).click();
   await expect(panel.getByText(`From “${paletteName}” (unlinked).`)).toBeVisible();
@@ -720,6 +723,7 @@ test('Lab starts a pixel-fill draft from a valid PNG at phone width', async ({ p
   expect((await preview).ok()).toBe(true);
   await expect(page.locator('[data-lab-preview] img')).toBeVisible();
   await openControls(page);
+  await shown(page).locator('summary').filter({ hasText: /^Image$/ }).click();
   await expect(shown(page).getByAltText('Layer 1 attachment thumbnail')).toBeVisible();
   await expect(shown(page).locator('[data-lab-path="layers.0.designs.fill.basis"] select')).toHaveValue('pixel');
   expect(idsOf(await listRolls(request))).toEqual(idsOf(before));
@@ -797,4 +801,68 @@ test('Lab shows engine release metadata, compatibility, and the matching release
   await release.click();
   await expect(page).toHaveURL(/\/docs\/releases#2-10-0$/, { timeout: 15_000 });
   await expect(page.getByRole('heading', { name: '2.10.0', exact: true })).toHaveAttribute('id', '2-10-0');
+});
+
+test('Lab inspector fits two layers and pairs frame and size fields on desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/lab?preset=layered-stroke');
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  const panel = shown(page);
+  const inspector = panel.getByRole('region', { name: 'Selected layer inspector' });
+  await expect(inspector.getByRole('heading', { name: 'fill', exact: true })).toBeVisible();
+  await expect(inspector.locator('summary')).toHaveText([
+    'Layer', 'Frame', 'Layout', 'Size', 'Rotate', 'Fill', 'Stroke', 'Line', 'Palette', 'Image', 'Tone'
+  ]);
+  const panelHeight = await panel.locator('.lab-controls').evaluate((element) => element.scrollHeight);
+  expect(panelHeight).toBeLessThanOrEqual(1800);
+
+  await inspector.locator('summary').filter({ hasText: /^Frame$/ }).click();
+  await inspector.getByLabel('Frame', { exact: true }).selectOption('custom');
+  await inspector.locator('summary').filter({ hasText: /^Size$/ }).click();
+  for (const [left, right] of [['Frame x', 'Frame y'], ['Frame width', 'Frame height'], ['Size min', 'Size max']]) {
+    const first = await inspector.getByLabel(left, { exact: true }).boundingBox();
+    const second = await inspector.getByLabel(right, { exact: true }).boundingBox();
+    if (!first || !second) throw new Error(`The ${left} and ${right} controls must be present`);
+    expect(first.y).toBe(second.y);
+    expect(first.x).toBeLessThan(second.x);
+    expect(first.height).toBe(32);
+  }
+  await panel.getByLabel('Canvas height').scrollIntoViewIfNeeded();
+  await expect(panel.getByRole('button', { name: 'Save as roll' })).toBeInViewport({ ratio: 1 });
+  await panel.getByRole('button', { name: 'Export', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Export' })).toBeVisible();
+});
+
+test('Lab composer opens the right inspector section and remembers it on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/lab?preset=layered-stroke');
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  const composer = page.getByRole('combobox', { name: 'Find a control' });
+  await composer.fill('layer 2 size max');
+  await expect(page.getByRole('option', { name: 'Layer 2 size max' })).toBeVisible();
+  await composer.press('Enter');
+
+  const panel = shown(page);
+  const inspector = panel.getByRole('region', { name: 'Selected layer inspector' });
+  await expect(inspector.getByRole('heading', { name: 'stroke', exact: true })).toBeVisible();
+  await expect(inspector.getByLabel('Size max')).toBeFocused();
+  expect((await inspector.getByLabel('Size max').boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await expect(panel.getByRole('button', { name: 'Save as roll' }).getByText('Save', { exact: true })).toBeVisible();
+  await assertNoOverflow(page);
+
+  await panel.getByRole('button', { name: 'Close details' }).click();
+  await expect(panel).toHaveCount(0);
+  await openControls(page);
+  await expect(inspector.getByRole('heading', { name: 'stroke', exact: true })).toBeVisible();
+  await expect(inspector.getByLabel('Size max')).toBeVisible();
+  await panel.getByRole('button', { name: /^fill / }).click();
+  await expect(inspector.getByRole('heading', { name: 'fill', exact: true })).toBeVisible();
+  await expect(inspector.getByLabel('Size max')).toBeVisible();
+
+  await panel.getByRole('button', { name: 'Close details' }).click();
+  await expect(panel).toHaveCount(0);
+  await composer.fill('layer 2 frame x');
+  await composer.press('Enter');
+  await expect(inspector.getByLabel('Frame', { exact: true })).toBeFocused();
 });

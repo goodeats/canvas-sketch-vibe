@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import type { LayerDraft, RecipeDraft } from '../lab-draft';
 import { LAB_EXPAND_LAYER_EVENT } from '../lab-focus';
 import { MAX_LAYERS } from '../lab-layers';
-import { LayerFields } from './layer-fields';
+import { type LabInspectorState, LayerFields, type LayerSection } from './layer-fields';
 import { LayerRow, layerTitle } from './layer-row';
 
 type LayerDrag = {
@@ -27,6 +27,9 @@ export function LayerList({
   recipe,
   layerKeys,
   hidden,
+  inspector: { selectedKey, openSections },
+  onSelectLayer,
+  onSectionToggle,
   engineVersion,
   recipeName,
   issues,
@@ -40,6 +43,9 @@ export function LayerList({
   recipe: RecipeDraft;
   layerKeys: string[];
   hidden: boolean[];
+  inspector: LabInspectorState;
+  onSelectLayer: (key: string | null) => void;
+  onSectionToggle: (section: LayerSection, open: boolean) => void;
   engineVersion: string;
   recipeName: string | null;
   issues: LabIssue[];
@@ -50,7 +56,6 @@ export function LayerList({
   onDelete: (index: number) => void;
   onAdd: () => void;
 }) {
-  const [selectedKey, setSelectedKey] = useState<string | null>(() => layerKeys[0] ?? 'layer-0');
   const [drop, setDrop] = useState<{ from: number; to: number } | null>(null);
   const [moved, setMoved] = useState<{ key: string; to: number; message: string } | null>(null);
   const rows = useRef<HTMLDivElement>(null);
@@ -58,17 +63,17 @@ export function LayerList({
   const frame = useRef(0);
   const bodyId = useId();
   const keys = recipe.layers.map((_, index) => layerKeys[index] ?? `layer-${index}`);
-  const selectedIndex = selectedKey === null ? -1 : Math.max(0, keys.indexOf(selectedKey));
+  const selectedIndex = selectedKey === null ? -1 : keys.indexOf(selectedKey);
   const selected = recipe.layers[selectedIndex];
 
   useEffect(() => {
     function onExpand(event: Event) {
       const index = (event as CustomEvent<{ index?: number }>).detail?.index;
-      if (index !== undefined) setSelectedKey(layerKeys[index] ?? `layer-${index}`);
+      if (index !== undefined) onSelectLayer(layerKeys[index] ?? `layer-${index}`);
     }
     window.addEventListener(LAB_EXPAND_LAYER_EVENT, onExpand);
     return () => window.removeEventListener(LAB_EXPAND_LAYER_EVENT, onExpand);
-  }, [layerKeys]);
+  }, [layerKeys, onSelectLayer]);
 
   useLayoutEffect(() => {
     if (!moved) return;
@@ -167,7 +172,7 @@ export function LayerList({
                 drop?.to === index && drop.from !== index ? (drop.from < index ? 'after' : 'before') : null
               }
               moved={moved?.key === key}
-              onToggleExpanded={() => setSelectedKey(index === selectedIndex ? null : key)}
+              onToggleExpanded={() => onSelectLayer(index === selectedIndex ? null : key)}
               onToggleHidden={() => onToggleHidden(index)}
               onDuplicate={() => onDuplicate(index)}
               onMoveUp={() => move(index, index - 1)}
@@ -192,21 +197,24 @@ export function LayerList({
         {moved?.message}
       </div>
       {selected ? (
-        <div
+        <section
           id={bodyId}
           key={keys[selectedIndex]}
-          className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card/40 p-3 pt-4"
+          aria-label="Selected layer inspector"
+          className="flex min-w-0 flex-col rounded-xl border bg-card/40"
         >
-          <h3 className="font-medium text-sm">{layerTitle(selected, selectedIndex)}</h3>
+          <h2 className="px-3 py-2 font-medium text-sm">{layerTitle(selected, selectedIndex)}</h2>
           <LayerFields
             layer={selected}
             index={selectedIndex}
             engineVersion={engineVersion}
             recipeName={recipeName}
             issues={issues}
+            openSections={openSections}
+            onSectionToggle={onSectionToggle}
             onChange={(next) => onLayerChange(selectedIndex, next)}
           />
-        </div>
+        </section>
       ) : null}
     </section>
   );

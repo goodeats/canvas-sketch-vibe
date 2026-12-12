@@ -129,3 +129,25 @@ test.describe('gallery screenshots', () => {
     }
   }
 });
+
+for (const [size, viewport] of [['desktop', desktop], ['phone', phone]] as const) {
+  test(`/lab selected layer inspector ${size}`, async ({ page }) => {
+    await openThemed(page, 'http://localhost:5173/lab?preset=layered-stroke', 'light', viewport);
+    const preview = page.locator('[data-lab-preview] img');
+    await expect(preview).toBeVisible();
+    const originalPreview = await preview.getAttribute('src');
+    if (size === 'phone') await page.getByRole('button', { name: 'Open details' }).click();
+    const details = page.locator('#app-details-docked:visible, #app-details-panel:visible');
+    await details.getByLabel('Seed', { exact: true }).fill('inspectr');
+    await expect(preview).not.toHaveAttribute('src', originalPreview ?? '');
+    await settle(page);
+    const layers = details.getByRole('region', { name: 'Layers', exact: true });
+    await layers.getByRole('button', { name: /^stroke / }).click();
+    const inspector = layers.getByRole('region', { name: 'Selected layer inspector' });
+    if (size === 'phone') await inspector.locator('summary').filter({ hasText: /^Layout$/ }).click();
+    await inspector.locator('summary').filter({ hasText: /^Size$/ }).click();
+    await expect(inspector.getByLabel('Size max')).toHaveValue('11');
+    await page.mouse.move(0, 0);
+    await expect(page).toHaveScreenshot(`lab-inspector-${size}.png`, { animations: 'disabled' });
+  });
+}

@@ -31,8 +31,7 @@ export function LayerImageFields({
   }
 
   return (
-    <section className="flex min-w-0 flex-col gap-2 rounded-lg border p-3" aria-label="Image">
-      <h4 className="font-medium text-sm">Image</h4>
+    <>
       <Field label="PNG" path={`${prefix}.designs.image`} issues={issues} includeChildren>
         {(id) => (
           <div className="flex min-w-0 flex-col gap-2">
@@ -98,6 +97,6 @@ export function LayerImageFields({
           onChange={(value) => edit((next) => setImageFit(next, value as ImageFit))}
         />
       ) : null}
-    </section>
+    </>
   );
 }
