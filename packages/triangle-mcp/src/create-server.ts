@@ -16,6 +16,7 @@ import {
 import { z } from 'zod';
 import { type AppStore, openAppStore } from '../../../server/persistence/index.js';
 import { buildRollDownloadName } from '../../../shared/rolls/export.js';
+import { DOCS_RESOURCES, docResourceUri, readDocMarkdown } from './docs-resources.js';
 import {
   canonicalBaseUrl,
   inlineStoreName,
@@ -100,6 +101,30 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
       mimeType: format === 'png' ? 'image/png' : 'image/svg+xml'
     };
   };
+
+  /**
+   * How-it-works Markdown is a small, stable set, so it is registered as static
+   * resources ahead of the roll template. `resources/list` emits static resources
+   * before template resources, which keeps the docs first even when the roll
+   * library is full.
+   */
+  for (const doc of DOCS_RESOURCES) {
+    server.registerResource(
+      doc.slug,
+      docResourceUri(doc.slug),
+      {
+        title: doc.title,
+        description: `How-it-works Markdown for ${doc.route}, same as the app. Read it as text/markdown.`,
+        mimeType: 'text/markdown'
+      },
+      (uri) => {
+        const text = readDocMarkdown(doc.slug);
+        if (text === undefined)
+          throw new ResourceNotFoundError(uri.href, `Unknown docs resource ${doc.slug}`);
+        return { contents: [{ uri: uri.href, mimeType: 'text/markdown' as const, text }] };
+      }
+    );
+  }
 
   /**
    * Hosted app routes own the bytes (`/api/rolls/:id.png` and `.svg`, same as `/lab` and the
@@ -233,7 +258,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     {
       title: 'Make triangle art',
       description:
-        'The make-art loop: start from a preset, edit the fewest recipe fields, roll 3–4 previews, look at them, keep and star a keeper, then export. Mirrors docs/guides/first-mvp-image.',
+        'The make-art loop: start from a preset, edit the fewest recipe fields, roll 3–4 previews, look at them, keep and star a keeper, then export. Mirrors the first-image guide resource triangle://docs/first-image.',
       argsSchema: z.object({
         idea: z
           .string()
@@ -266,7 +291,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
               '5. Keep the recipe and rolls (save defaults to true). Star the keeper with star_roll; list_rolls with starred true is the portfolio.',
               '6. Export with get_roll_image (omit width for the stored PNG, or pass a width for print size). A seed only reproduces with the same recipe revision and its pinned engine, so quote the roll id and seed.',
               '',
-              'Rules: never edit stored revisions or fixtures; save a new revision. Tool errors name the exact recipe path to fix. Read docs/recipes.md for fields and docs/guides/first-mvp-image for the worked example.'
+              'Rules: never edit stored revisions or fixtures; save a new revision. Tool errors name the exact recipe path to fix. Read triangle://docs/recipes for fields and triangle://docs/first-image for the worked example (resources/list lists every allowlisted how-it-works doc).'
             ].join('\n')
           }
         }

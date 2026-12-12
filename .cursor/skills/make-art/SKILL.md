@@ -12,6 +12,8 @@ The owner thinks in looks ("fewer, bigger, pinker"); you translate that into rec
 
 If your MCP client shows prompts, the server's **`make-art`** prompt (`idea`, `preset`) returns this same loop as a starting message. It is guidance only; the tools still do the work.
 
+The server also exposes the allowlisted how-it-works docs as MCP resources at `triangle://docs/<slug>` (`resources/list` lists them ahead of rolls). Read `triangle://docs/recipes` for the field reference and `triangle://docs/first-image` for the worked loop instead of assuming a local `docs/` checkout.
+
 ## Loop
 
 1. **Start** from `list_presets` or `get_recipe` (stored). Don't invent a recipe from nothing when a preset is close.
