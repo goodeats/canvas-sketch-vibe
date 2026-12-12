@@ -36,6 +36,7 @@ import {
   toggleHidden,
   visibleRecipe
 } from './lab-layers';
+import { LabPresetDialog } from './lab-preset-gallery';
 import { LabStage } from './lab-stage';
 import { LabStart } from './lab-start';
 import { OnionSkinToggle } from './onion-skin';
@@ -412,6 +413,7 @@ function LabSession({
                         New
                       </Button>
                     )}
+                    <LabPresetDialog presets={open.presets} />
                     <Button asChild variant="ghost" className="min-h-11">
                       <Link to="/guides">Help</Link>
                     </Button>
@@ -419,11 +421,11 @@ function LabSession({
                       <Button
                         type="button"
                         variant="outline"
-                        className="min-h-11 shrink-0"
+                        className="min-h-11 min-w-11 shrink-0"
                         onClick={openFlipbook}
                       >
                         <Play />
-                        Play thread
+                        <span className="sr-only sm:not-sr-only">Play thread</span>
                       </Button>
                     ) : null}
                   </>

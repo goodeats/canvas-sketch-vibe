@@ -10,8 +10,8 @@ preview. Lab changes nothing in the library until you choose **Save as roll** or
 Open [Lab](/lab) and choose how to start:
 
 - **Blank canvas** opens a 1080×1920 canvas in the default 9:16 aspect ratio.
-- **From a preset** opens a starting recipe such as `green-field`. See
-  [Presets](/docs/presets) for what each one is for.
+- **From a preset** opens the searchable gallery. Use **Presets** to open it
+  from the editor. See [Presets](/docs/presets) for what each one is for.
 - **From an image** opens a PNG up to 512 KiB and 1024×1024 pixels in a new
   canvas. The first layer samples its colors using pixel fill and the latest engine.
 - **Animation** opens the [MCP sequence walkthrough](/docs/mcp#sequences-over-mcp).

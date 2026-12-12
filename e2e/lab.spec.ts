@@ -114,10 +114,34 @@ test('a preset opens from the picker without reading the filesystem in the brows
   await page.goto('/lab');
   await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
   await page.getByRole('button', { name: /^From a preset/ }).click();
-  await page.getByRole('link', { name: 'Preset grid-minimal' }).click();
+  const gallery = page.getByRole('region', { name: 'Presets', exact: true });
+  await expect(gallery.getByRole('link')).toHaveCount(6);
+  const preset = gallery.getByRole('link', { name: 'Minimal Grid' });
+  await preset.scrollIntoViewIfNeeded();
+  await expect(preset.locator('img')).toBeVisible();
+  await preset.click();
   await expect(page).toHaveURL(/preset=grid-minimal/);
   await expect(page.locator('[data-lab-preview] img')).toBeVisible();
   await expect(shown(page).getByLabel('Name', { exact: true })).toHaveValue('grid-minimal');
+});
+
+test('the editor preset gallery filters and finds uncurated fixtures at phone width', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/lab?preset=green-field');
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await page.getByRole('button', { name: 'Presets', exact: true }).click();
+  const gallery = page.getByRole('dialog', { name: 'Presets' });
+  await expect(gallery).toBeVisible();
+  await assertNoOverflow(page);
+  const search = gallery.getByRole('searchbox', { name: 'Search presets' });
+  await gallery.getByRole('button', { name: 'Color', exact: true }).click();
+  await expect(gallery.getByRole('link', { name: 'Cyan Outlines' })).toBeVisible();
+  await search.fill('layer rotate grid 17');
+  const other = gallery.getByRole('region', { name: 'More', exact: true });
+  await other.getByRole('link', { name: 'Layer Rotate Grid 17', exact: true }).click();
+  await expect(page).toHaveURL(/\/lab\?preset=layer-rotate-grid-17$/);
+  await expect(gallery).toHaveCount(0);
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
 });
 
 test('lab opens blank at 1080×1920 and aspect chips write width and height only', async ({
