@@ -10,7 +10,6 @@ import {
   Trash2
 } from 'lucide-react';
 import type { PointerEvent } from 'react';
-import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,6 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
+import { ControlTooltip, IconButton } from '@/components/ui/icon-button';
 import { cn } from '@/lib/utils';
 import type { LayerDraft } from '../lab-draft';
 import { MAX_LAYERS, MIN_LAYERS } from '../lab-layers';
@@ -63,6 +63,19 @@ export function LayerRow({
 }) {
   const title = layerTitle(layer, index);
   const subtitle = `${layer.designs.layout.style} · ${layer.designs.fill.basis}`;
+  const grip = (
+    <span
+      className={cn(
+        'grid min-h-11 min-w-11 shrink-0 place-items-center text-muted-foreground',
+        count > 1 && 'touch-none cursor-grab select-none active:cursor-grabbing'
+      )}
+      data-layer-drag-handle
+      aria-hidden="true"
+      onPointerDown={onDragStart}
+    >
+      <GripVertical className="size-4" />
+    </span>
+  );
 
   return (
     <section
@@ -86,28 +99,18 @@ export function LayerRow({
           )}
         />
       ) : null}
-      <span
-        className={cn(
-          'grid min-h-11 min-w-11 shrink-0 place-items-center text-muted-foreground',
-          count > 1 && 'touch-none cursor-grab select-none active:cursor-grabbing'
-        )}
-        data-layer-drag-handle
-        aria-hidden="true"
-        title={count > 1 ? 'Drag to reorder' : undefined}
-        onPointerDown={onDragStart}
-      >
-        <GripVertical className="size-4" />
-      </span>
-      <Button
+      {count > 1 ? <ControlTooltip label="Drag to reorder">{grip}</ControlTooltip> : grip}
+      <IconButton
         type="button"
         variant="ghost"
-        className="min-h-11 min-w-11"
+        className="max-sm:px-1.5"
         aria-pressed={!hidden}
-        aria-label={hidden ? `Show layer ${index + 1}` : `Hide layer ${index + 1}`}
+        label={hidden ? `Show layer ${index + 1}` : `Hide layer ${index + 1}`}
         onClick={onToggleHidden}
       >
         {hidden ? <EyeOff /> : <Eye />}
-      </Button>
+        <span className="sm:hidden">{hidden ? 'Show' : 'Hide'}</span>
+      </IconButton>
       <button
         type="button"
         className="flex min-h-11 min-w-0 flex-1 items-center gap-1 rounded-lg px-1.5 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
@@ -125,14 +128,15 @@ export function LayerRow({
       </button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button
+          <IconButton
             type="button"
             variant="ghost"
-            className="min-h-11 min-w-11"
-            aria-label={`Layer ${index + 1} actions`}
+            className="max-sm:px-1.5"
+            label={`Layer ${index + 1} actions`}
           >
             <Ellipsis />
-          </Button>
+            <span className="sm:hidden">Actions</span>
+          </IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem className="min-h-11" disabled={count >= MAX_LAYERS} onSelect={onDuplicate}>

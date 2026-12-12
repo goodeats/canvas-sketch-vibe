@@ -2,6 +2,7 @@ import type { LabIssue } from '@shared/rolls/lab';
 import { Plus, Trash2 } from 'lucide-react';
 import { type ReactNode, useId, useRef } from 'react';
 import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { parseNumeric } from '../lab-draft';
@@ -116,6 +117,7 @@ export function SelectField({
   path,
   value,
   options,
+  description,
   issues,
   onChange
 }: {
@@ -123,25 +125,34 @@ export function SelectField({
   path: string;
   value: string;
   options: { value: string; label: string }[];
+  description?: string;
   issues: LabIssue[];
   onChange: (value: string) => void;
 }) {
   return (
     <Field label={label} path={path} issues={issues}>
       {(id, invalid) => (
-        <select
-          id={id}
-          className={controlClass}
-          value={value}
-          aria-invalid={invalid || undefined}
-          onChange={(event) => onChange(event.target.value)}
-        >
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
+        <>
+          <select
+            id={id}
+            className={controlClass}
+            value={value}
+            aria-describedby={description ? `${id}-description` : undefined}
+            aria-invalid={invalid || undefined}
+            onChange={(event) => onChange(event.target.value)}
+          >
+            {options.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          {description ? (
+            <p id={`${id}-description`} className="text-muted-foreground text-xs">
+              {description}
+            </p>
+          ) : null}
+        </>
       )}
     </Field>
   );
@@ -217,16 +228,16 @@ export function Swatches({
                 onChange(colors.map((item, itemIndex) => (itemIndex === index ? next : item)))
               }
             />
-            <Button
+            <IconButton
               type="button"
               variant="outline"
               className="size-11 shrink-0"
-              aria-label={`Remove ${label} ${index + 1}`}
+              label={`Remove ${label} ${index + 1}`}
               disabled={colors.length <= 1}
               onClick={() => onChange(colors.filter((_, itemIndex) => itemIndex !== index))}
             >
               <Trash2 />
-            </Button>
+            </IconButton>
           </li>
         ))}
       </ul>

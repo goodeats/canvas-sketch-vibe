@@ -5,7 +5,6 @@ import { TabbedSidebar, TabbedSidebarPanel } from '@/components/layout/tabbed-si
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { SidebarMenu } from '@/components/ui/sidebar';
-import { TooltipProvider } from '@/components/ui/tooltip';
 import { SketchSidebarItem } from './sketch-sidebar-item';
 
 interface SketchSidebarProps {
@@ -41,13 +40,11 @@ function SketchList({
   }
 
   return (
-    <TooltipProvider delayDuration={500}>
-      <SidebarMenu>
-        {sketches.map((sketch) => (
-          <SketchSidebarItem key={sketch.id} sketch={sketch} isActive={sketch.id === selectedSketchId} />
-        ))}
-      </SidebarMenu>
-    </TooltipProvider>
+    <SidebarMenu>
+      {sketches.map((sketch) => (
+        <SketchSidebarItem key={sketch.id} sketch={sketch} isActive={sketch.id === selectedSketchId} />
+      ))}
+    </SidebarMenu>
   );
 }
 

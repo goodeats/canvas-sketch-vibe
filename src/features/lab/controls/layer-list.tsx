@@ -114,7 +114,6 @@ export function LayerList({
 
   function startDrag(index: number, event: PointerEvent<HTMLSpanElement>) {
     if (keys.length < 2 || !event.isPrimary || event.button !== 0 || drag.current) return;
-    event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = {
       from: index,

@@ -75,3 +75,16 @@ In `*.stories.tsx`, render both themes at a phone frame and a desktop frame. Pin
 Add a case next to the gallery shots in `e2e/visual.spec.ts`: 390×844 and 1440×900, light and dark. Name the files `<page>-<theme>-<size>.png`. Update with `npm run test:e2e -- e2e/visual.spec.ts --update-snapshots` only when the change is intentional.
 
 Overflow and panel toggles live in `e2e/responsive-shell.spec.ts`. Extend the URL list when the new page is signed in. Docs chrome (contents, TOC, Docs menu, On this page) is covered in `e2e/docs-shell.spec.ts`.
+
+## Tooltips for controls
+
+Use `IconButton` for icon controls. Its label supplies the accessible name and
+the visible hint. Use `ControlTooltip` for a control with its own markup,
+such as a drag handle. Keep a visible text label on touch layouts when it fits.
+Use shortcut text only for an existing action.
+
+The root tooltip provider uses 300 ms on hover, immediate keyboard focus,
+and a 250 ms grace period when moving between neighboring controls. Radix
+dismisses hints on Escape, press, or scroll. The portaled content stays within
+the viewport, above sheets, and lets pointer events through. Keep tooltips short
+and use the shared wrapper in place of native `title` attributes on controls.

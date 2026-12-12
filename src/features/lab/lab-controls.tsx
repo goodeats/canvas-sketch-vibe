@@ -3,6 +3,7 @@ import type { LabIssue } from '@shared/rolls/lab';
 import { Copy, Dices } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { ExportTarget } from '@/features/export/build-export-request';
@@ -71,6 +72,7 @@ export function LabControls({
 }) {
   const [copied, setCopied] = useState(false);
   const seedId = useId();
+  const saveHelpId = useId();
   const editing = recipe !== null;
 
   return (
@@ -78,19 +80,29 @@ export function LabControls({
       {editing ? (
         <div className="sticky top-0 z-10 flex flex-col gap-3 border-b bg-background/95 p-3 backdrop-blur">
           <div className="flex gap-2">
-            <Button type="button" className="min-h-11 flex-1" disabled={!canSave || pending} onClick={onSave}>
+            <Button
+              type="button"
+              className="min-h-11 flex-1"
+              aria-describedby={saveHelpId}
+              disabled={!canSave || pending}
+              onClick={onSave}
+            >
               Save as roll
             </Button>
             <Button
               type="button"
               variant="outline"
               className="min-h-11 flex-1"
+              aria-describedby={saveHelpId}
               disabled={!canSave || pending}
               onClick={onReroll}
             >
               Re-roll
             </Button>
           </div>
+          <p id={saveHelpId} className="text-muted-foreground text-xs">
+            Save keeps this seed. Re-roll saves with a new seed.
+          </p>
           {exportTarget && canExport ? (
             <ExportSheetTrigger className="min-h-11 w-full" target={exportTarget} label="Export" />
           ) : (
@@ -98,43 +110,43 @@ export function LabControls({
               Export
             </Button>
           )}
-          <div className="flex min-w-0 gap-2">
-            <div className="min-w-0 flex-1" data-lab-path="seed">
-              <Label htmlFor={seedId} className="sr-only">
-                Seed
-              </Label>
+          <div className="flex flex-col gap-1.5" data-lab-path="seed">
+            <Label htmlFor={seedId}>Seed</Label>
+            <div className="flex min-w-0 gap-2">
               <Input
                 id={seedId}
                 autoComplete="off"
                 spellCheck={false}
-                className="min-h-11 font-mono text-base tabular-nums"
+                className="min-h-11 min-w-0 flex-1 font-mono text-base tabular-nums"
                 value={seed}
                 onChange={(event) => onSeed(event.target.value)}
               />
+              <IconButton
+                type="button"
+                variant="outline"
+                className="shrink-0"
+                label="New seed"
+                onClick={onDice}
+              >
+                <Dices />
+                <span className="sm:hidden">New seed</span>
+              </IconButton>
+              <IconButton
+                type="button"
+                variant="outline"
+                className="shrink-0"
+                label="Copy seed"
+                onClick={() => {
+                  void navigator.clipboard.writeText(seed).then(() => {
+                    setCopied(true);
+                    window.setTimeout(() => setCopied(false), 1200);
+                  });
+                }}
+              >
+                <Copy />
+                <span className="sm:hidden">Copy seed</span>
+              </IconButton>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              className="size-11"
-              aria-label="New seed"
-              onClick={onDice}
-            >
-              <Dices />
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className="size-11"
-              aria-label="Copy seed"
-              onClick={() => {
-                void navigator.clipboard.writeText(seed).then(() => {
-                  setCopied(true);
-                  window.setTimeout(() => setCopied(false), 1200);
-                });
-              }}
-            >
-              <Copy />
-            </Button>
           </div>
           <p role="status" className="text-muted-foreground text-sm">
             {pending ? 'Saving…' : copied ? 'Seed copied.' : ''}
@@ -238,6 +250,7 @@ export function LabControls({
             <SelectField
               label="Engine"
               path="engineVersion"
+              description="Sets the rendering version for this preview and saved roll."
               value={engineVersion}
               issues={issues}
               options={RELEASED_ENGINE_VERSIONS.map((version) => ({ value: version, label: version }))}

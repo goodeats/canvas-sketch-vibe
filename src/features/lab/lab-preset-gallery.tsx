@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
 import type { RecipeDraft } from './lab-draft';
 import { type GalleryPreset, galleryPreset, matchesPreset, presetGroups } from './lab-preset-catalog';
@@ -177,10 +178,10 @@ export function LabPresetDialog({ presets }: { presets: LabPresetOption[] }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button type="button" variant="outline" className="min-h-11 min-w-11" aria-label="Presets">
+        <IconButton type="button" variant="outline" className="min-h-11 min-w-11" label="Presets">
           <LayoutGrid aria-hidden="true" />
           <span className="hidden sm:inline">Presets</span>
-        </Button>
+        </IconButton>
       </DialogTrigger>
       <DialogContent
         className="max-h-[85svh] overflow-y-auto sm:max-w-3xl"
@@ -190,15 +191,15 @@ export function LabPresetDialog({ presets }: { presets: LabPresetOption[] }) {
         <DialogTitle className="pr-10">Presets</DialogTitle>
         <LabPresetGallery presets={presets} onChoose={() => setOpen(false)} />
         <DialogClose asChild>
-          <Button
+          <IconButton
             type="button"
             variant="ghost"
             size="icon"
             className="absolute top-1 right-1 size-11"
-            aria-label="Close presets"
+            label="Close presets"
           >
             <X aria-hidden="true" />
-          </Button>
+          </IconButton>
         </DialogClose>
       </DialogContent>
     </Dialog>

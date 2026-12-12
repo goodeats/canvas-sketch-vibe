@@ -15,10 +15,9 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router';
-import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { SidebarProvider, useSidebar } from '@/components/ui/sidebar';
-import { TooltipProvider } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
 export type AppPanelTab = {
@@ -156,6 +155,14 @@ function returnFocus(opener: RefObject<HTMLElement | null>) {
   };
 }
 
+function focusSheet(event: Event) {
+  // Start inside the sheet without opening the close button's tooltip.
+  if (event.target instanceof HTMLElement) {
+    event.preventDefault();
+    event.target.focus();
+  }
+}
+
 function writeRightCookie(open: boolean) {
   // biome-ignore lint/suspicious/noDocumentCookie: same document.cookie write as sidebar_state, which the root loader reads
   document.cookie = `${PANEL_RIGHT_COOKIE}=${open}; path=/; max-age=${PANEL_COOKIE_MAX_AGE_SECONDS}`;
@@ -195,20 +202,18 @@ export function AppPanels({
       className={cn('app-panels max-w-full bg-background', className)}
       style={{ '--sidebar-width-icon': '4.75rem' } as CSSProperties}
     >
-      <TooltipProvider delayDuration={300}>
-        <AppPanelsFrame
-          left={left}
-          right={right}
-          tabs={tabs}
-          brand={brand}
-          headerTitle={headerTitle}
-          headerActions={headerActions}
-          defaultRightOpen={defaultRightOpen}
-          layout={layout}
-        >
-          {children}
-        </AppPanelsFrame>
-      </TooltipProvider>
+      <AppPanelsFrame
+        left={left}
+        right={right}
+        tabs={tabs}
+        brand={brand}
+        headerTitle={headerTitle}
+        headerActions={headerActions}
+        defaultRightOpen={defaultRightOpen}
+        layout={layout}
+      >
+        {children}
+      </AppPanelsFrame>
     </SidebarProvider>
   );
 }
@@ -398,18 +403,18 @@ function AppPanelsFrame({
           className="app-topbar sticky top-0 z-30 flex shrink-0 flex-col justify-end border-b bg-background/90 backdrop-blur"
         >
           <div className="flex h-12 items-center gap-1 px-1">
-            <Button
+            <IconButton
               type="button"
               variant="ghost"
               data-panel-toggle="left"
               className="size-11 shrink-0"
-              aria-label={leftLabel}
+              label={leftLabel}
               aria-expanded={leftExpanded}
               aria-controls={overlay ? 'app-nav-sheet' : 'app-nav-docked'}
               onClick={(event) => toggleLeft(event.currentTarget)}
             >
               <PanelLeft />
-            </Button>
+            </IconButton>
             <div className="app-top-mark min-w-0 items-center gap-2">{brand}</div>
             <div
               ref={setTitleEl}
@@ -423,12 +428,12 @@ function AppPanelsFrame({
                 {headerActions}
               </div>
               {hasRight ? (
-                <Button
+                <IconButton
                   type="button"
                   variant="ghost"
                   data-panel-toggle="right"
                   className="size-11"
-                  aria-label={rightLabel}
+                  label={rightLabel}
                   aria-expanded={rightExpanded}
                   aria-controls={
                     phone
@@ -442,7 +447,7 @@ function AppPanelsFrame({
                   onClick={(event) => toggleRight(event.currentTarget)}
                 >
                   <PanelRight />
-                </Button>
+                </IconButton>
               ) : null}
             </div>
           </div>
@@ -472,6 +477,7 @@ function AppPanelsFrame({
           showCloseButton={false}
           data-presentation="sheet"
           className="w-[min(100%,20rem)] gap-0 bg-sidebar p-0 text-sidebar-foreground"
+          onOpenAutoFocus={focusSheet}
           onCloseAutoFocus={returnFocus(leftOpener)}
           {...closeLeftSwipe}
           aria-describedby={navTitleId}
@@ -481,15 +487,15 @@ function AppPanelsFrame({
             <SheetDescription id={navTitleId}>Pages, theme, and sign out.</SheetDescription>
           </SheetHeader>
           <div className="flex justify-end p-2">
-            <Button
+            <IconButton
               type="button"
               variant="ghost"
               className="size-11"
-              aria-label="Close navigation"
+              label="Close navigation"
               onClick={() => setLeftOverlay(false)}
             >
               <X />
-            </Button>
+            </IconButton>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom,0px)]">{left}</div>
         </SheetContent>
@@ -508,21 +514,22 @@ function AppPanelsFrame({
                 ? { height: `${viewport.height}px`, top: `${viewport.offsetTop}px` }
                 : { height: '100dvh' }
             }
+            onOpenAutoFocus={focusSheet}
             onCloseAutoFocus={returnFocus(rightOpener)}
             aria-describedby={detailsTitleId}
           >
             <div className="flex h-full min-h-0 flex-col pt-[env(safe-area-inset-top,0px)]">
               <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b px-2">
                 <SheetTitle className="px-2">Details</SheetTitle>
-                <Button
+                <IconButton
                   type="button"
                   variant="ghost"
                   className="size-11"
-                  aria-label="Close details"
+                  label="Close details"
                   onClick={() => setRightOverlay(false)}
                 >
                   <X />
-                </Button>
+                </IconButton>
               </div>
               <p id={detailsTitleId} className="sr-only">
                 Context for this page.
@@ -542,6 +549,7 @@ function AppPanelsFrame({
             showCloseButton={false}
             data-presentation="sheet"
             className="w-[min(100%,24rem)]"
+            onOpenAutoFocus={focusSheet}
             onCloseAutoFocus={returnFocus(rightOpener)}
             aria-describedby={detailsTitleId}
           >
@@ -550,15 +558,15 @@ function AppPanelsFrame({
               <SheetDescription id={detailsTitleId}>Context for this page.</SheetDescription>
             </SheetHeader>
             <div className="flex justify-end p-2">
-              <Button
+              <IconButton
                 type="button"
                 variant="ghost"
                 className="size-11"
-                aria-label="Close details"
+                label="Close details"
                 onClick={() => setRightOverlay(false)}
               >
                 <X />
-              </Button>
+              </IconButton>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto">{right}</div>
           </SheetContent>
