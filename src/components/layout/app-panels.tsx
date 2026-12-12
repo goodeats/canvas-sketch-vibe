@@ -1,18 +1,22 @@
 import { PANEL_COOKIE_MAX_AGE_SECONDS, PANEL_RIGHT_COOKIE } from '@shared/theme';
-import { Menu, PanelLeft, PanelRight, X } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import {
   type CSSProperties,
+  createContext,
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
+  useContext,
   useEffect,
   useId,
   useRef,
   useState,
   useSyncExternalStore
 } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router';
-import { Button } from '@/components/ui/button';
+import { AppHeader } from '@/components/layout/app-header';
+import { IconButton } from '@/components/ui/icon-button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { SidebarProvider, useSidebar } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
@@ -26,6 +30,33 @@ export type AppPanelTab = {
 };
 
 export type AppPanelsLayout = 'auto' | 'phone' | 'desktop';
+
+/** A page (the Lab composer) asks AppPanels to reveal the right controls edge. */
+export const APP_PANELS_OPEN_DETAILS_EVENT = 'app-panels:open-details';
+
+type AppHeaderPortalContextValue = {
+  titleEl: HTMLElement | null;
+  actionsEl: HTMLElement | null;
+};
+
+const AppHeaderPortalContext = createContext<AppHeaderPortalContextValue>({
+  titleEl: null,
+  actionsEl: null
+});
+
+/** Portal a route title into the unified AppPanels header row. */
+export function AppHeaderTitle({ children }: { children: ReactNode }) {
+  const { titleEl } = useContext(AppHeaderPortalContext);
+  if (!titleEl) return null;
+  return createPortal(children, titleEl);
+}
+
+/** Portal route actions into the unified AppPanels header row. */
+export function AppHeaderActions({ children }: { children: ReactNode }) {
+  const { actionsEl } = useContext(AppHeaderPortalContext);
+  if (!actionsEl) return null;
+  return createPortal(children, actionsEl);
+}
 
 function useMediaQuery(query: string) {
   return useSyncExternalStore(
@@ -125,6 +156,14 @@ function returnFocus(opener: RefObject<HTMLElement | null>) {
   };
 }
 
+function focusSheet(event: Event) {
+  // Start inside the sheet without opening the close button's tooltip.
+  if (event.target instanceof HTMLElement) {
+    event.preventDefault();
+    event.target.focus();
+  }
+}
+
 function writeRightCookie(open: boolean) {
   // biome-ignore lint/suspicious/noDocumentCookie: same document.cookie write as sidebar_state, which the root loader reads
   document.cookie = `${PANEL_RIGHT_COOKIE}=${open}; path=/; max-age=${PANEL_COOKIE_MAX_AGE_SECONDS}`;
@@ -136,6 +175,8 @@ export function AppPanels({
   children,
   tabs,
   brand,
+  headerTitle,
+  headerActions,
   defaultLeftOpen = true,
   defaultRightOpen = false,
   layout = 'auto',
@@ -146,6 +187,8 @@ export function AppPanels({
   children: ReactNode;
   tabs: AppPanelTab[];
   brand?: ReactNode;
+  headerTitle?: ReactNode;
+  headerActions?: ReactNode;
   defaultLeftOpen?: boolean;
   defaultRightOpen?: boolean;
   /** Stories pin a width. Production follows the viewport. */
@@ -165,6 +208,8 @@ export function AppPanels({
         right={right}
         tabs={tabs}
         brand={brand}
+        headerTitle={headerTitle}
+        headerActions={headerActions}
         defaultRightOpen={defaultRightOpen}
         layout={layout}
       >
@@ -180,6 +225,8 @@ function AppPanelsFrame({
   children,
   tabs,
   brand,
+  headerTitle,
+  headerActions,
   defaultRightOpen,
   layout
 }: {
@@ -188,12 +235,17 @@ function AppPanelsFrame({
   children: ReactNode;
   tabs: AppPanelTab[];
   brand?: ReactNode;
+  headerTitle?: ReactNode;
+  headerActions?: ReactNode;
   defaultRightOpen: boolean;
   layout: AppPanelsLayout;
 }) {
   const { open: leftOpen, setOpen: setLeftOpen } = useSidebar();
   const location = useLocation();
+  const hasRight = right != null;
   const [rightOpen, setRightOpen] = useState(defaultRightOpen);
+  const [titleEl, setTitleEl] = useState<HTMLElement | null>(null);
+  const [actionsEl, setActionsEl] = useState<HTMLElement | null>(null);
   const [leftOverlay, setLeftOverlay] = useState(false);
   const [rightOverlay, setRightOverlay] = useState(false);
   const leftOpener = useRef<HTMLElement | null>(null);
@@ -210,10 +262,18 @@ function AppPanelsFrame({
   const overlay = layout === 'phone' ? true : layout === 'desktop' ? false : belowLg;
   const phone = layout === 'phone' ? true : layout === 'desktop' ? false : belowMd;
   const hideTabbar = textEntryFocused || viewport.keyboardOpen;
+  const headerPortals = { titleEl, actionsEl };
 
   useEffect(() => {
     setReady(true);
   }, []);
+
+  useEffect(() => {
+    // The same page can temporarily hide its controls, so keep the dock preference.
+    if (!hasRight) {
+      setRightOverlay(false);
+    }
+  }, [hasRight]);
 
   useEffect(() => {
     if (!overlay) {
@@ -249,6 +309,7 @@ function AppPanelsFrame({
   }
 
   function toggleRight(opener: HTMLElement) {
+    if (!hasRight) return;
     rightOpener.current = opener;
     if (overlay) {
       setRightOverlay((open) => !open);
@@ -260,6 +321,24 @@ function AppPanelsFrame({
       return next;
     });
   }
+
+  // The Lab composer asks for the controls before focusing a field inside them.
+  useEffect(() => {
+    function onOpenDetails() {
+      if (!hasRight) return;
+      if (overlay) {
+        setRightOverlay(true);
+        return;
+      }
+      setRightOpen((open) => {
+        if (open) return open;
+        writeRightCookie(true);
+        return true;
+      });
+    }
+    window.addEventListener(APP_PANELS_OPEN_DETAILS_EVENT, onOpenDetails);
+    return () => window.removeEventListener(APP_PANELS_OPEN_DETAILS_EVENT, onOpenDetails);
+  }, [hasRight, overlay]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -295,9 +374,10 @@ function AppPanelsFrame({
   const leftLabel = leftExpanded ? 'Close navigation' : 'Open navigation';
   const rightLabel = rightExpanded ? 'Close details' : 'Open details';
   const closeLeftSwipe = useSwipeClose('x', () => setLeftOverlay(false));
+  const showDockedRight = hasRight && !overlay && rightOpen;
 
   return (
-    <>
+    <AppHeaderPortalContext.Provider value={headerPortals}>
       <a
         href="#rolls-content"
         className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded-md focus:bg-background focus:px-3 focus:py-2"
@@ -318,75 +398,51 @@ function AppPanelsFrame({
         <div className="flex h-full min-h-0 flex-col overflow-hidden">{left}</div>
       </aside>
       <div className="app-main flex min-h-svh min-w-0 flex-1 flex-col bg-background pb-[var(--app-tabbar)]">
-        <header
-          data-panels-ready={ready ? 'true' : 'false'}
-          className="app-topbar sticky top-0 z-30 flex shrink-0 flex-col justify-end border-b bg-background/90 backdrop-blur"
-        >
-          <div className="flex h-12 items-center gap-1 px-1">
-            <Button
-              type="button"
-              variant="ghost"
-              data-panel-toggle="left"
-              className="size-11"
-              aria-label={leftLabel}
-              aria-expanded={leftExpanded}
-              aria-controls={overlay ? 'app-nav-sheet' : 'app-nav-docked'}
-              onClick={(event) => toggleLeft(event.currentTarget)}
-            >
-              <PanelLeft />
-            </Button>
-            <div className="app-top-mark min-w-0 items-center gap-2">{brand}</div>
-            <div className="ml-auto">
-              <Button
-                type="button"
-                variant="ghost"
-                data-panel-toggle="right"
-                className="size-11"
-                aria-label={rightLabel}
-                aria-expanded={rightExpanded}
-                aria-controls={
-                  phone ? 'app-details-panel' : overlay ? 'app-details-sheet' : 'app-details-docked'
-                }
-                onClick={(event) => toggleRight(event.currentTarget)}
-              >
-                <PanelRight />
-              </Button>
-            </div>
-          </div>
-        </header>
+        <AppHeader
+          ready={ready}
+          brand={brand}
+          title={headerTitle}
+          actions={headerActions}
+          titleRef={setTitleEl}
+          actionsRef={setActionsEl}
+          leftLabel={leftLabel}
+          leftExpanded={leftExpanded}
+          leftControls={overlay ? 'app-nav-sheet' : 'app-nav-docked'}
+          onToggleLeft={toggleLeft}
+          hasRight={hasRight}
+          rightLabel={rightLabel}
+          rightExpanded={rightExpanded}
+          rightControls={
+            hasRight
+              ? phone
+                ? 'app-details-panel'
+                : overlay
+                  ? 'app-details-sheet'
+                  : rightOpen
+                    ? 'app-details-docked'
+                    : undefined
+              : undefined
+          }
+          onToggleRight={toggleRight}
+        />
         <div id="rolls-content" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
           {children}
         </div>
       </div>
-      <aside
-        id="app-details-docked"
-        aria-label="Details"
-        data-panel="right"
-        data-state={rightOpen ? 'expanded' : 'collapsed'}
-        data-collapsible={rightOpen ? '' : 'icon'}
-        className={cn(
-          'app-docked sticky top-0 h-svh shrink-0 p-2',
-          rightOpen ? 'w-[23.5rem]' : 'w-[4.75rem]'
-        )}
-      >
-        <div className="app-panel-card flex h-full min-h-0 flex-col overflow-y-auto border bg-background">
-          {rightOpen ? (
-            right
-          ) : (
-            <div className="flex justify-center pt-2">
-              <Button
-                type="button"
-                variant="ghost"
-                className="size-11"
-                aria-label="Expand details"
-                onClick={(event) => toggleRight(event.currentTarget)}
-              >
-                <PanelRight />
-              </Button>
-            </div>
-          )}
-        </div>
-      </aside>
+      {showDockedRight ? (
+        <aside
+          id="app-details-docked"
+          aria-label="Details"
+          data-panel="right"
+          data-state="expanded"
+          data-collapsible=""
+          className="app-docked sticky top-0 h-svh w-[23.5rem] shrink-0 p-2"
+        >
+          <div className="app-panel-card flex h-full min-h-0 flex-col overflow-y-auto border border-hairline bg-surface-raised">
+            {right}
+          </div>
+        </aside>
+      ) : null}
       <Sheet open={overlay && leftOverlay} onOpenChange={setLeftOverlay}>
         <SheetContent
           id="app-nav-sheet"
@@ -394,6 +450,7 @@ function AppPanelsFrame({
           showCloseButton={false}
           data-presentation="sheet"
           className="w-[min(100%,20rem)] gap-0 bg-sidebar p-0 text-sidebar-foreground"
+          onOpenAutoFocus={focusSheet}
           onCloseAutoFocus={returnFocus(leftOpener)}
           {...closeLeftSwipe}
           aria-describedby={navTitleId}
@@ -403,20 +460,20 @@ function AppPanelsFrame({
             <SheetDescription id={navTitleId}>Pages, theme, and sign out.</SheetDescription>
           </SheetHeader>
           <div className="flex justify-end p-2">
-            <Button
+            <IconButton
               type="button"
               variant="ghost"
               className="size-11"
-              aria-label="Close navigation"
+              label="Close navigation"
               onClick={() => setLeftOverlay(false)}
             >
               <X />
-            </Button>
+            </IconButton>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom,0px)]">{left}</div>
         </SheetContent>
       </Sheet>
-      {phone ? (
+      {hasRight && phone ? (
         <Sheet open={rightOverlay} onOpenChange={setRightOverlay}>
           <SheetContent
             ref={panelRef}
@@ -430,21 +487,22 @@ function AppPanelsFrame({
                 ? { height: `${viewport.height}px`, top: `${viewport.offsetTop}px` }
                 : { height: '100dvh' }
             }
+            onOpenAutoFocus={focusSheet}
             onCloseAutoFocus={returnFocus(rightOpener)}
             aria-describedby={detailsTitleId}
           >
             <div className="flex h-full min-h-0 flex-col pt-[env(safe-area-inset-top,0px)]">
               <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b px-2">
                 <SheetTitle className="px-2">Details</SheetTitle>
-                <Button
+                <IconButton
                   type="button"
                   variant="ghost"
                   className="size-11"
-                  aria-label="Close details"
+                  label="Close details"
                   onClick={() => setRightOverlay(false)}
                 >
                   <X />
-                </Button>
+                </IconButton>
               </div>
               <p id={detailsTitleId} className="sr-only">
                 Context for this page.
@@ -455,7 +513,8 @@ function AppPanelsFrame({
             </div>
           </SheetContent>
         </Sheet>
-      ) : (
+      ) : null}
+      {hasRight && !phone ? (
         <Sheet open={overlay && rightOverlay} onOpenChange={setRightOverlay}>
           <SheetContent
             id="app-details-sheet"
@@ -463,6 +522,7 @@ function AppPanelsFrame({
             showCloseButton={false}
             data-presentation="sheet"
             className="w-[min(100%,24rem)]"
+            onOpenAutoFocus={focusSheet}
             onCloseAutoFocus={returnFocus(rightOpener)}
             aria-describedby={detailsTitleId}
           >
@@ -471,22 +531,22 @@ function AppPanelsFrame({
               <SheetDescription id={detailsTitleId}>Context for this page.</SheetDescription>
             </SheetHeader>
             <div className="flex justify-end p-2">
-              <Button
+              <IconButton
                 type="button"
                 variant="ghost"
                 className="size-11"
-                aria-label="Close details"
+                label="Close details"
                 onClick={() => setRightOverlay(false)}
               >
                 <X />
-              </Button>
+              </IconButton>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto">{right}</div>
           </SheetContent>
         </Sheet>
-      )}
+      ) : null}
       <nav
-        className="app-tabbar inset-x-0 bottom-0 z-40 border-t bg-background/95"
+        className="app-tabbar inset-x-0 bottom-0 z-40 border-t border-hairline bg-surface-raised/95"
         aria-label="Primary"
         data-keyboard-open={hideTabbar ? 'true' : 'false'}
       >
@@ -519,6 +579,6 @@ function AppPanelsFrame({
           <span>More</span>
         </button>
       </nav>
-    </>
+    </AppHeaderPortalContext.Provider>
   );
 }

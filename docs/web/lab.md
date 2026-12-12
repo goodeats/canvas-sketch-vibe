@@ -7,18 +7,20 @@ preview. Lab changes nothing in the library until you choose **Save as roll** or
 
 ## Open a starting point
 
-With no roll, recipe, or preset in the URL, Lab starts from a **blank
-1080×1920** canvas — 9:16 iPhone portrait, the same default as **New Sketch**.
-Nothing is saved until you choose **Save as roll**.
+Open [Lab](/lab) and choose how to start:
 
-The controls panel lists two more ways in:
+- **Blank canvas** opens a 1080×1920 canvas in the default 9:16 aspect ratio.
+- **From a preset** opens the searchable gallery. Use **Presets** to open it
+  from the editor. See [Presets](/docs/presets) for what each one is for.
+- **From an image** opens a PNG up to 512 KiB and 1024×1024 pixels in a new
+  canvas. The first layer samples its colors using pixel fill and the latest engine.
+- **Animation** opens the [MCP sequence walkthrough](/docs/mcp#sequences-over-mcp).
+  To play saved stills in Lab, open a roll from a thread and choose **Play thread**.
+- **Open a saved recipe** lets you continue from a recipe in your library.
 
-- **Presets** — ready-made recipes such as `iphone-portrait`, `green-field`, or
-  `grid-minimal`. See [Presets](/docs/presets) for what each one is for.
-- **Stored recipes** — recipes you or an agent already saved.
-
-**Start blank** resets the document to the same 1080×1920 canvas at any time.
-Opening a preset or stored recipe keeps that document's own canvas size.
+Choose **New** in the editor to return to the start screen. If you started
+with a blank canvas or PNG, **Resume canvas** returns to that draft in the
+same session. **Help** opens the [Guides](/guides).
 
 From a saved roll, choose **Open in Lab** on the roll page. On a phone it is
 under **More actions**. Lab loads that roll's recipe, seed, and pinned engine;
@@ -45,6 +47,24 @@ Zoom and pan only change what you see. Save, re-roll, and export still use the
 recipe's canvas size — 1080×1920 for the default 9:16 — not the zoomed size on
 screen.
 
+## Compare frames in a thread
+
+Open a roll from a thread and turn on **Onion skin** in the preview to see the
+stored still before and after that roll. Choose **Play thread** to step or scrub
+through the stills. The toggle carries over between the preview and flipbook,
+where the overlays follow the frame on screen.
+
+The previous still is slightly stronger than the next. At either end of the
+thread, you see only the adjacent still, even with playback looping. Onion skin
+starts off and is available for threads with at least two frames. Saves and
+exports use the recipe at its original resolution and exclude the overlays.
+
+In the flipbook, **Ping-pong** plays forward then backward so the loop has no
+hard jump back to the first frame. A six-frame thread plays
+0,1,2,3,4,5,4,3,2,1 and repeats. The endpoints are not repeated. Manual step and
+scrub still move through the real thread frames, and the option is disabled for
+threads with two or fewer stills.
+
 ## Preview, seed, and engine
 
 The preview draws the current recipe with the current seed and engine pin. The
@@ -52,12 +72,38 @@ The preview draws the current recipe with the current seed and engine pin. The
 the next save. A recipe that uses a newer field fails on an older pin; switch
 the pin or open the roll that already uses it. See [Engine pins](/docs/lab/engines).
 
+The browser renders recipes without an image. For recipes with an embedded
+PNG, Lab requests an SVG from the server. Lab stops previewing above **20,000
+items** (triangles summed across layers). The piece still saves and exports:
+**Save as roll** sends the recipe to the server, and **Export** renders the
+full-size PNG on the server. A status line in the controls says when the recipe
+is over the limit and leaves the last preview on screen. The engine itself still
+accepts up to 200,000 items.
+
 - Type a **seed** to return to an arrangement you know.
 - Choose the dice button (**New seed**) for a fresh one.
 - **Copy seed** puts the current seed on the clipboard.
 
 The same recipe, seed, and pinned engine always draw the same piece, so a seed
 is worth keeping.
+
+## Find a control as you type
+
+The input pinned at the bottom of the centre column finds the controls you
+already have. Type a word such as `palette`, `line`, `seed`, or `recipe json`;
+press **Enter** or tap a suggestion to jump to that control, focus it, and ring
+it briefly. Nothing in the recipe changes.
+
+A bare design word finds the first layer. Add a layer number to reach another
+one: `layer 2 fill`, `2 fill`, and `l2 fill` all work. `layer 2` on its own selects
+the second layer. You can also jump to a specific field with a search like
+`layer 2 size max`. The inspector opens its section and focuses the field. If
+the field depends on a setting, such as a custom frame, Lab jumps to the setting
+that makes the field available.
+
+On a phone the controls live in the **Details** sheet, so choosing a suggestion
+opens the sheet first. **Esc** clears the input, and text with no match says
+**No control matches** without changing anything.
 
 ## Save and re-roll
 
@@ -69,10 +115,41 @@ is worth keeping.
 Re-roll from a saved roll also offers **Use latest engine** when that roll's pin
 is older than the app's engine. The original roll is not changed.
 
+## Layers
+
+Each layer has a compact row with a drag handle, an eye toggle, the layer
+name (or **Layer N**), a design summary, and a **•••** menu.
+
+- Drag the handle to an insertion line to reorder layers. On a phone, you can
+  also use **Move up** and **Move down** from the menu, which works by keyboard
+  too. The moved row stays in view. Reordering can change the generated pattern
+  because each position has its own random seed stream.
+- **Duplicate** inserts a copy right after the layer, starting visible.
+- **Delete** removes the layer. It is disabled when only one layer remains.
+  **Add layer** is disabled at eight layers.
+- The eye hides that layer from the live preview only. Hidden layers stay in
+  the recipe: **Save as roll**, **Export**, and **Recipe JSON** still use every
+  layer. A hidden layer still counts toward the eight-layer limit.
+- If every layer is hidden, the preview shows **All layers hidden** instead of
+  the last drawing. Turn an eye back on to preview again.
+
 ## Shape the piece
 
-Each layer has its own controls for layout, size, palette, fill, stroke, and
-line. Rotation is a recipe field today; Lab has no control for it yet.
+Select a layer row to show its inspector below the list. Layer and Layout are
+open to start. Open a section to see its fields. Sections stay open or closed
+as you switch layers or close and reopen Details in the same editor session.
+On wide screens, related fields such as minimum and maximum size share a row.
+**Save as roll**, **Re-roll**, **Export**, and **Seed** stay at the top as you
+scroll.
+
+### Layer frame
+
+**Frame** is **Full canvas** by default (the recipe omits `frame`). Choose
+**Custom** to edit `x`, `y`, `width`, and `height` in **percent** of the canvas
+or in **pixel** units. The frame is the layer's layout rectangle: grid points
+land on its edges and random triangles fill it. Negative and oversized values
+are allowed; the outer canvas still clips. Framed tessellate on engine 2.8.0+
+also clips to the frame. Percent bases for size and line still use the canvas.
 
 ### Saved palettes
 
@@ -102,6 +179,16 @@ Optional attachments add more:
   are still coming.
 - [Fields](/docs/lab/fields) — stub; seeded fields are in engine 2.5.0 and Lab
   controls are still coming.
+
+## Edit the recipe JSON
+
+At the bottom of the controls, open **Recipe JSON** to edit the working recipe
+directly. Valid JSON replaces the draft, so the preview and the grouped controls
+follow. Invalid JSON shows the parse error and leaves the recipe unchanged.
+Schema errors list under the textarea as `path: message` and still point at the
+matching field. Seed and engine are not in this JSON; they keep their own
+controls. Control edits refresh the textarea, except while it is focused with
+uncommitted typing.
 
 The exact recipe keys and ranges are in the [Recipe reference](/docs/recipes).
 Terms are defined in the [Glossary](/docs/glossary).

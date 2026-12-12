@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+<rect width="400" height="400" fill="#101014"/>
+<g stroke-linejoin="miter">
+<polygon points="40,21.52 56,49.24 24,49.24" fill="#f2c14e"/>
+<polygon points="120,21.52 136,49.24 104,49.24" fill="#f78154"/>
+<polygon points="200,21.52 216,49.24 184,49.24" fill="#4d9078"/>
+<polygon points="280,21.52 296,49.24 264,49.24" fill="#b4436c"/>
+<polygon points="360,21.52 376,49.24 344,49.24" fill="#f2c14e"/>
+<polygon points="40,101.52 56,129.24 24,129.24" fill="#f78154"/>
+<polygon points="120,101.52 136,129.24 104,129.24" fill="#4d9078"/>
+<polygon points="200,101.52 216,129.24 184,129.24" fill="#b4436c"/>
+<polygon points="280,101.52 296,129.24 264,129.24" fill="#f2c14e"/>
+<polygon points="360,101.52 376,129.24 344,129.24" fill="#f78154"/>
+<polygon points="40,181.52 56,209.24 24,209.24" fill="#4d9078"/>
+<polygon points="120,181.52 136,209.24 104,209.24" fill="#b4436c"/>
+<polygon points="200,181.52 216,209.24 184,209.24" fill="#f2c14e"/>
+<polygon points="280,181.52 296,209.24 264,209.24" fill="#f78154"/>
+<polygon points="360,181.52 376,209.24 344,209.24" fill="#4d9078"/>
+<polygon points="40,261.52 56,289.24 24,289.24" fill="#b4436c"/>
+<polygon points="120,261.52 136,289.24 104,289.24" fill="#f2c14e"/>
+<polygon points="200,261.52 216,289.24 184,289.24" fill="#f78154"/>
+<polygon points="280,261.52 296,289.24 264,289.24" fill="#4d9078"/>
+<polygon points="360,261.52 376,289.24 344,289.24" fill="#b4436c"/>
+<polygon points="40,341.52 56,369.24 24,369.24" fill="#f2c14e"/>
+<polygon points="120,341.52 136,369.24 104,369.24" fill="#f78154"/>
+<polygon points="200,341.52 216,369.24 184,369.24" fill="#4d9078"/>
+<polygon points="280,341.52 296,369.24 264,369.24" fill="#b4436c"/>
+<polygon points="360,341.52 376,369.24 344,369.24" fill="#f2c14e"/>
+</g>
+</svg>

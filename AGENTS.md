@@ -26,7 +26,7 @@ npm run verify           # required before done: check:structure + lint + typech
 npm run lint:fix         # Biome format + safe fixes (lint = `biome ci .`)
 npm run test:e2e         # Playwright (UI changes)
 npm run test:stories     # Storybook stories in Chromium (component changes)
-npm run check:structure  # kebab-case filenames + headless import boundary + Vitest-only tests
+npm run check:structure  # kebab-case + headless boundary + Vitest-only tests + languages/file-types allowlist
 npm run test:core        # recipe engine: CLI E2E + fixture goldens (Vitest)
 npm run triangle -- roll packages/triangle-core/fixtures/recipes/v1/green-field.json -n 3 -o rolls
 npm run triangle -- roll <file|stored-name> --save   # store rolls in data/art.sqlite (--db / ART_DB_PATH)
@@ -63,7 +63,8 @@ Skills live in `.cursor/skills/<name>/SKILL.md`. Read the ones that match. Don't
 | Recipe/scene shape, generation randomness, SQLite tables, MCP/CLI contracts | `versioning` + the plan doc |
 | New sketch type (legacy editor) | `add-sketch-type` |
 | New route, page, API endpoint, external service | `add-route-page-api` |
-| New signed-in page, phone layout, panels, or PWA chrome | `responsive-route` |
+| New signed-in page, phone layout, or panels | `responsive-route` |
+| PWA, Home Screen install, manifest, service worker, Apple icon | `pwa` |
 | Image upload, assets, pixel sampling | `image-upload` |
 | Porting controls from the original project | `port-pppaaattt-design-controls` |
 | Opening a PR / after merge / releasing to `main` | `create-pr` / `post-merge-cleanup` + `docs/shipping.md` |
@@ -73,7 +74,7 @@ Skills live in `.cursor/skills/<name>/SKILL.md`. Read the ones that match. Don't
 | Sentry exceptions (hosted) | `docs/ops-sentry.md` |
 | Sentry, Grafana, incident-fix / self-heal PRs | `docs/plans/self-healing.md` |
 | Merging PRs, watching deploys, agent secrets | `docs/agent-access.md` |
-| Labeled DeepSeek / OpenCode Ralph builds | `docs/agent-build.md` |
+| Choosing a build lane (agent-build, Cursor, Codex) or running a labeled DeepSeek build | `docs/agent-build.md` (load-based routing rubric) |
 | Stress-testing a plan with the user | `grilling` |
 
 ## Subagents
@@ -96,6 +97,7 @@ When delegating:
 
 ## Hard rules
 
+- **TypeScript only** for hand-written code: no new `.js` / `.mjs` / `.cjs`, and no other languages (`.py`, new `.sh`, …) outside the explicit allowlist. See [`docs/languages-and-file-types.md`](docs/languages-and-file-types.md); enforced by `check:structure`.
 - Kebab-case filenames under `src/`, `shared/`, `server/`, `packages/`, `app/` (enforced by `check:structure`).
 - `shared/`, `server/`, `packages/` are headless: no `three`, React, or `@/`/`@features/` imports (enforced).
 - Never edit a frozen recipe schema, an applied DB migration, old fixtures, or a frozen engine file. Version instead (`versioning` skill). `pr-guard` enforces that on PRs into `dev`.

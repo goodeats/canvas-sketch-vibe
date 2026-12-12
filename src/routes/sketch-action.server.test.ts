@@ -19,11 +19,20 @@ function args(intent: string, payload?: unknown, sketchId?: string) {
       duplicateSketch: async () => ({ id: 'copy' }) as never,
       renameSketch: async () => ({ id: 'renamed' }) as never
     },
+    sketchAssetService: {
+      uploadAsset: async () => ({}) as never,
+      getAsset: async () => ({ buffer: Buffer.alloc(0), mimeType: 'image/png' }),
+      deleteAsset: async () => undefined
+    },
     imageGenerationService: {
       getCatalog: () => ({ models: [], providers: [] }),
+      getCredits: async () => ({}) as never,
       listLibrary: async () => ({ items: [] }),
+      getLibraryAsset: async () => ({ buffer: Buffer.alloc(0), mimeType: 'image/png' }),
       updateLibraryItem: async (id) => ({ id }) as never,
-      deleteLibraryItem: async () => undefined
+      deleteLibraryItem: async () => undefined,
+      generateImage: async () => ({}) as never,
+      importLibraryItemToSketch: async () => ({}) as never
     },
     rollFeed: {} as HostServices['rollFeed'],
     artworks: {} as HostServices['artworks'],
@@ -31,6 +40,8 @@ function args(intent: string, payload?: unknown, sketchId?: string) {
     collections: {} as HostServices['collections'],
     offers: {} as HostServices['offers'],
     publications: {} as HostServices['publications'],
+    campaigns: {} as HostServices['campaigns'],
+    landings: {} as HostServices['landings'],
     savedDesigns: {} as HostServices['savedDesigns']
   };
 

@@ -24,18 +24,23 @@ Never hardcode a DSN. Never commit one. Fly already has `SENTRY_DSN` as a secret
 | `SENTRY_WEBHOOK_SECRET` | Fly secret, set by the owner later | HMAC key for `POST /hooks/sentry`. Unset → the route answers `503` and the app still boots. Never commit it. |
 | `SLACK_ALERTS_WEBHOOK_URL` | Fly secret, set by the owner later | Slack incoming webhook for `#alerts-traingles`. Unset → `503`. Never commit it. |
 
-## Sentry → Slack webhook (PAT-154)
+## Sentry → Slack webhook (PAT-154, PAT-247)
 
 Free-plan replacement for Sentry's Slack integration: Sentry calls our endpoint, and we post a short message to Slack.
 
 - **Webhook URL:** `https://staging.traingles.com/hooks/sentry` (the same path on production when it is enabled).
-- **Internal Integration:** `traingles-alerts` in org `patn-dev`, subscribed to **Issue** webhooks. Add **Alert** webhooks if you also want `event_alert` relays.
+- **Internal Integration:** `traingles-alerts` in org `patn-dev`, subscribed to **Issue** webhooks (and used as the Alert Rule action).
+- **Issue Alert rules:** `Relay new staging issues to #alerts-traingles` (`#6437474`) and `Relay new prod issues to #alerts-traingles` (`#6437583`) fire `event_alert.triggered` into the same hook.
 - **Route:** `POST /hooks/sentry` is public and stateless: it runs before the GitHub auth gate (PAT-99 removed the old PIN guard) and before the origin guard, and it never reads the session.
 - **Verification:** the raw body is hashed with HMAC-SHA256 keyed by `SENTRY_WEBHOOK_SECRET` and compared in constant time to `Sentry-Hook-Signature`. Missing or mismatched → `401`. Missing either env var → `503` (logged per request, no boot failure).
-- **Relay:** `Sentry-Hook-Resource: issue` with `action=created`, and `event_alert`. The Slack message carries the issue title, project, environment, level, and web URL (issue webhooks carry no environment field, so that line reads `unknown environment`). Slack is called fire-and-forget after the `200`; a Slack failure is logged, never returned to Sentry.
-- **Ignored:** every other resource and other `issue` actions (`resolved`, `assigned`, …) → `200` with no Slack call.
+- **Relay:** `Sentry-Hook-Resource: issue` with `action=created`, and `event_alert`. The Slack message carries the issue/event title, project, environment, level, and web URL.
+- **Project labels:** `issue`/`event.project` name or slug, `project_slug`, the slug in a Sentry API/web URL (numeric `?project=<id>` is ignored), project tags, and — for rule-only test notifications that carry no project — the alert rule name. Rule names containing `staging` map to `canvas-sketch-vibe-staging`; `prod`/`production` maps to `canvas-sketch-vibe`.
+- **Environment labels:** explicit `environment` fields, `environment` tags (as `[key, value]` pairs or `{key, value}` objects), event contexts, and issue tags/metadata. Issue webhooks usually omit environment entirely, so when none is present it is inferred from the resolved project slug (`…-staging` → `staging`, plain `canvas-sketch-vibe` → `production`), then from the alert rule name (`staging`, `prod`/`production`), then `unknown environment`. Titles fall through `<untitled>`/empty to `logentry.formatted`, the first exception (`type: value`), issue metadata, and the rule name.
+- **Diagnostic:** if a label is still `unknown project` or `unknown environment`, one `warn` line with event `unknown_labels` records `{ resource, missing, payloadKeys }`. `payloadKeys` is only the sorted key **names** (top-level plus `data.*`, `data.event.*`, `data.issue.*` at two levels) — never values, titles, URLs, tags values, or secrets. The next real alert then reveals the missing payload shape safely.
+- **Dedupe:** the same new issue typically arrives twice (`issue.created` from the Internal Integration plus `event_alert.triggered` from the alert rule). The handler posts once per Sentry issue id within a 10-minute in-memory TTL (first delivery wins; response `{ ok: true, relayed: false, deduped: true }`). Test notifications still post when they carry a fresh issue id. Restarting the process clears the cache.
+- **Ignored:** every other resource and other `issue` actions (`resolved`, `assigned`, …) → `200` with no Slack call. Slack is called fire-and-forget after the `200`; a Slack failure is logged, never returned to Sentry.
 
-Tests: `server/sentry-hook-routes.test.ts` mocks Slack `fetch` and covers a valid signature, bad/missing signature, missing env, and an ignored resource.
+Tests: `server/sentry-hook-routes.test.ts` mocks Slack `fetch` and covers real `issue.created`, real `event_alert.triggered`, cross-type dedupe, Sentry test-alert formatting, slug/rule-name project and environment inference (staging and production), the `unknown_labels` diagnostic, the pure label helpers, bad/missing signature, missing env, and an ignored resource.
 
 ## Scrubbing
 

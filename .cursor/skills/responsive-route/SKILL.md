@@ -25,16 +25,17 @@ Reuse `AppPanels` / `RollsShell`. Do not copy a fixed left-rail width or docked-
 
 | Kind | Routes | Nav edge | Controls edge |
 | ---- | ------ | -------- | ------------- |
-| **Library** | `/rolls`, `/rolls/starred`, `/saved-designs`, `/saved-designs/:id` | Desktop: Slack-style left nav (real routes). Phone: bottom tabs **Rolls**, **Lab**, **Studio** (`/dashboard`), **More**. Docs and Guides stay in the More sheet and in the desktop **Learn** group (PAT-186). Saved designs sits in the Library group on desktop and under **More** on phones (PAT-213). PAT-217 adds **Home** to the desktop left nav without a phone Home tab unless requested. | Page tools only when needed (e.g. roll detail metadata in the right panel; `/rolls` search/filters stay behind the quiet sticky bar — popover on desktop, bottom sheet on phones). |
-| **Lab** | `/lab` | Desktop nav collapses to an **icon rail**. | Right-side Figma-style layers + design panel (layer rows). On phones: canvas on top, that panel as a **bottom sheet** (planned UI: PAT-219). |
-| **Lab composer** | `/lab` (same route) | — | Type-to-focus composer pinned at the bottom on desktop and above phone tabs. One shared composer, later shared with PAT-111 chat (planned UI: PAT-220). |
+| **Library** | `/` (Home), `/rolls`, `/rolls/starred`, `/saved-designs`, `/saved-designs/:id` | Desktop: Slack-style left nav (real routes), with **Home** first in Library linking to `/` (PAT-217). Phone: bottom tabs **Rolls**, **Lab**, **Studio** (`/dashboard`), **More** — no phone Home tab unless requested. Docs and Guides stay in the More sheet and in the desktop **Learn** group (PAT-186). Studio destinations (Artworks, Collections, Offers, Publications, Campaigns) sit in the desktop Studio group and under **More** on phones — never a fifth phone tab (PAT-228). Saved designs sits in the Library group on desktop and under **More** on phones (PAT-213). The wordmark also links to `/` (PAT-232). | Page tools only when needed (e.g. roll detail metadata in the right panel on `/rolls/:rollId`). `/`, `/rolls`, and `/rolls/starred` omit the right inspector. Feed title + Search live in the unified `app-topbar` (PAT-232). |
+| **Lab** | `/lab` | Desktop nav collapses to an **icon rail**. | Right-side Figma-style layers + design panel (layer rows: drag handle, eye, menu — PAT-219). On phones: canvas on top, that panel as a **bottom sheet**. |
+| **Lab composer** | `/lab` (same route) | — | Type-to-focus composer pinned at the bottom on desktop and above phone tabs. One shared composer, later shared with PAT-111 chat (`lab-composer.tsx`, `lab-focus-targets.ts`; shipped PAT-220). Choosing a suggestion opens Details on a phone, selects its layer and opens its inspector section before focusing the field. |
 | **Docs / Guides** | `/docs/*`, `/guides/*` | Same shared app nav. Desktop also shows a **left contents** list (`DocsSectionNav`) in the reading well. Phone uses the top **"Docs menu"** drawer for section browsing — not a second bottom bar. | Sticky right **"On this page"** TOC on wide screens (`xl`, `DocsPageToc`). Phone uses the top **"On this page"** dropdown (`DocsOnThisPageMenu`). Shipped with PAT-189 part B. |
+| **Public landing** | `/o/:slug` | **Not** `RollsShell`. Wordmark-only top nav (`trAIngles`). Register outside `_app` in `app/routes.ts`. | Single CTA (`min-h-11`) through `/go/:publicationId`. No phone tab bar, no Studio links. Pattern: PAT-231 / T-49. |
 
 ## Add the page
 
 1. Copy `template-route.tsx` to `src/routes/<name>.tsx` (kebab-case). Export the page as `default`.
 2. Register it in `app/routes.ts` under the pathless `_app` layout: `route('your-path', '../src/routes/<name>.tsx')`. Use a real path segment, not a query view.
-3. Wrap the page in `AppPanels` (the template) or `RollsShell` (the library nav, tabs, and wordmark already wired through `AppPanels`). Pass `right` only when this page's **controls edge** belongs in the shared right panel (roll detail metadata/thread is the worked example). Do not add a second nav list beside the shared left nav.
+3. Wrap a library page in `LibraryLayout` (`/`, `/rolls`, `/rolls/starred`, `/dashboard`) and the editor in `EditorLayout` (`/lab`). Both sit on `RollsShell` → `AppShell` (`AppPanels`). `lab-sidebar` is the older registry name for that shell; do not add a third one. Pass `right` only when this page's **controls edge** belongs in the shared right panel (roll detail metadata/thread and Lab controls are the worked examples). Omit `right` when there is no inspector — `AppPanels` then skips `#app-details-docked`, the collapsed right rail, and the header right-toggle so the main column uses full width (`/`, `/rolls`, `/rolls/starred`). Put the route title and actions in the unified header (`AppHeader`) via `title` / `actions` or `AppHeaderTitle` / `AppHeaderActions` portals — `PageTitle` is the header `h1`. Do not stack a second sticky title bar under `app-topbar`. Page padding is `.library-page`. Section titles are `SectionHeader`, label/control pairs are `FieldRow`, joined inputs are `ControlGroup`. Page actions use `Button` `size="comfortable"`; inspector rows use `compact`. Tokens and the rest of the variants live in [`docs/design-system.md`](../../../docs/design-system.md). Do not add a second nav list beside the shared left nav.
 4. Add a bottom-tab and/or sidebar entry in `src/features/rolls/components/rolls-shell.tsx` (`tabs`) and `src/features/rolls/components/roll-sidebar.tsx` when the page is a primary destination. Both lists must use the same href and label. Prefer an existing group (Library, Create, Studio, Learn, More) over a new chrome pattern. Follow the per-page model: Library destinations do not get their own phone tab unless Pat asks.
 5. Read cookies in the root loader if the page has docked panel state. `sidebar_state` and `panel_right_state` are already on the root loader so the first paint matches. Do not read `localStorage` for layout.
 
@@ -74,3 +75,16 @@ In `*.stories.tsx`, render both themes at a phone frame and a desktop frame. Pin
 Add a case next to the gallery shots in `e2e/visual.spec.ts`: 390×844 and 1440×900, light and dark. Name the files `<page>-<theme>-<size>.png`. Update with `npm run test:e2e -- e2e/visual.spec.ts --update-snapshots` only when the change is intentional.
 
 Overflow and panel toggles live in `e2e/responsive-shell.spec.ts`. Extend the URL list when the new page is signed in. Docs chrome (contents, TOC, Docs menu, On this page) is covered in `e2e/docs-shell.spec.ts`.
+
+## Tooltips for controls
+
+Use `IconButton` for icon controls. Its label supplies the accessible name and
+the visible hint. Use `ControlTooltip` for a control with its own markup,
+such as a drag handle. Keep a visible text label on touch layouts when it fits.
+Use shortcut text only for an existing action.
+
+The root tooltip provider uses 300 ms on hover, immediate keyboard focus,
+and a 250 ms grace period when moving between neighboring controls. Radix
+dismisses hints on Escape, press, or scroll. The portaled content stays within
+the viewport, above sheets, and lets pointer events through. Keep tooltips short
+and use the shared wrapper in place of native `title` attributes on controls.

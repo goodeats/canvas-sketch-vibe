@@ -40,6 +40,7 @@ If anything fails, fix boot/type errors before feature work.
 | Templates | `src/features/templates/` | `TemplateWorkspace`, draw-step preview |
 | Routes | `app/routes.ts` + `src/routes/` | Explicit React Router v7 config (`route`/`layout`/`index`/`prefix`); pathless `_app`/`_auth`; loaders/actions; Express hosts the handler |
 | Editor | `src/features/editor/` | Form + script inspector |
+| Lab | `src/features/lab/` | `/lab` canvas editor; `lab-controls.tsx` shell + `controls/` design groups. Use `InspectorSection` and `PairedField` for selected-layer fields, and keep `data-lab-path` targets so the composer can reach them. |
 | Preview | `src/features/preview/` | Three.js scene, script eval, Focus/Board views |
 | Docs | `src/features/docs/` | In-app `/docs/*` + `/guides/*`: allowlist, nav manifest, section sidebar, prev/next, sticky/wide TOC + phone "On this page", Markdown (one-nav / one-controls: `responsive-route`) |
 | UI shell | `src/registry/radix-nova/blocks/sketch-workspace/` | Workspace layout blocks |
@@ -52,7 +53,7 @@ Deep dive: [architecture.md](architecture.md). API details: [api.md](api.md).
 1. User edits draft in inspector → `SketchDocument` in React state.
 2. Preview calls `resolveSketch()` → merges script results when `editorMode === 'script'`.
 3. `mountSketch()` in `triangle-scene.ts` builds Three.js meshes from params or explicit `triangles[]` (`src/features/preview/runtime/triangle-scene.ts`).
-4. Save → route `action` (`intent=save`) → `sketchService.updateSketch` → `sketches/{id}.json`. `/api/sketches` remains for uploads until PAT-108.
+4. Save → route `action` (`intent=save`) → `sketchService.updateSketch` → `sketches/{id}.json`. Uploads use the `/api/sketches` React Router resource routes.
 
 ## File naming
 
@@ -64,6 +65,7 @@ Deep dive: [architecture.md](architecture.md). API details: [api.md](api.md).
 ## shadcn / UI conventions
 
 - Style: **radix-nova** (`components.json`). Add primitives via shadcn CLI, not hand-rolled copies.
+- Tokens, density (`comfortable` / `compact` / `touch`), and grouping (`SectionHeader`, `FieldRow`, `ControlGroup`, `Card` hairline) are in [`docs/design-system.md`](../../../docs/design-system.md). Signed-in pages use `LibraryLayout` or `EditorLayout` (see `responsive-route`). Do not invent a new shell; `lab-sidebar` is the older name for `app-shell`.
 - Import paths: `@/components/ui/*`, `@/lib/utils`, `@/hooks/*`.
 - Workspace-specific UI lives in `src/registry/radix-nova/blocks/sketch-workspace/components/`.
 - Sketch composition: route modules (`src/routes/new.tsx`, etc.) load sketches in a `loader`, save via `action`s, and pass mode + loader data into `SketchWorkspace`; keep business logic in `src/features/`.
@@ -103,12 +105,15 @@ When making non-trivial changes, ask: **what else should move with this?**
 | API route/shape | `server/routes/`, Zod schemas, client in `src/features/*/api/`, [api.md](api.md) |
 | New page / external API | `.cursor/skills/add-route-page-api/SKILL.md` |
 | New signed-in page, phone shell, panels | `.cursor/skills/responsive-route/SKILL.md` |
+| PWA, Home Screen install, manifest, service worker | `.cursor/skills/pwa/SKILL.md` |
 | Post-merge branch cleanup | `.cursor/skills/post-merge-cleanup/SKILL.md` |
 | Preview behavior | `docs/user-guide.md`, e2e in `e2e/` if stable |
 | Image upload / assets / compression | `.cursor/skills/image-upload/SKILL.md` |
 | Inspector / design controls from pppaaattt | `.cursor/skills/port-pppaaattt-design-controls/SKILL.md` |
 | Architecture shift | [architecture.md](architecture.md), README stack section |
 | Hosted Sentry / exception capture | [`docs/ops-sentry.md`](../../../docs/ops-sentry.md) |
+| Hosted PostHog / product analytics | [`docs/plans/deployment.md`](../../../docs/plans/deployment.md) (build-args + Fly `POSTHOG_API_KEY`; `shared/posthog/environment.ts`); Studio funnel: `shared/posthog/funnel.ts`, public `GET /go/:publicationId`, `server/posthog.ts` (`storefront_click_out` / `order_logged`) |
+| Public offer landings | `/o/:slug` + `/o/:slug/image.png` (`src/routes/o.$slug.tsx`); types in `shared/studio/landings.ts`; auth-gate GET/HEAD `/o`; CTA via `/go` |
 | Hosted monitoring / incident-fix PRs | [`docs/plans/self-healing.md`](../../../docs/plans/self-healing.md) |
 | Repeated agent mistakes | Relevant `.cursor/skills/*/SKILL.md` |
 

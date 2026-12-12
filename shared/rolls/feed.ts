@@ -1,11 +1,44 @@
+import {
+  EXPORT_WIDTH_MAX as CORE_EXPORT_WIDTH_MAX,
+  EXPORT_WIDTH_MIN as CORE_EXPORT_WIDTH_MIN,
+  ExportWidthError,
+  parseExportPixelWidth
+} from '@canvas-sketch-vibe/triangle-core';
+import type { ExportFileExtension } from './export.js';
 import type { LabOpen } from './lab.js';
 
 /** Query contract for the hosted rolls feed. Shared by the page, the API, and tests. */
+export {
+  buildRollDownloadName,
+  contentDispositionHeader,
+  createExportMetadata,
+  DEFAULT_EXPORT_SHEET_PRESET,
+  EXPORT_BRAND_SLUG,
+  EXPORT_FILENAME_MAX,
+  EXPORT_PRESET_STORAGE_KEY,
+  EXPORT_QUALITY_DEFAULT,
+  type ExportFileExtension,
+  type ExportMetadataPayload,
+  type ExportScaleFactor,
+  type ExportSheetPreset,
+  embedSvgMetadata,
+  exportPresetLabel,
+  exportSidecarJson,
+  parseBooleanQueryFlag,
+  parseExportQuality,
+  parseMetadataFlag,
+  type RollDownloadNameInput,
+  readStoredExportPreset,
+  sanitizeExportToken,
+  scaleExportWidth,
+  wantsAttachmentDownload
+} from './export.js';
 
 export const ROLL_FEED_DEFAULT_LIMIT = 24;
 export const ROLL_FEED_MAX_LIMIT = 60;
-export const EXPORT_WIDTH_MIN = 64;
-export const EXPORT_WIDTH_MAX = 4096;
+/** Shared with CLI and MCP via triangle-core `parseExportPixelWidth`. */
+export const EXPORT_WIDTH_MIN = CORE_EXPORT_WIDTH_MIN;
+export const EXPORT_WIDTH_MAX = CORE_EXPORT_WIDTH_MAX;
 
 export const ROLLS_PATH = '/rolls';
 export const STARRED_ROLLS_PATH = '/rolls/starred';
@@ -47,10 +80,13 @@ export interface StoredRecipeOption {
 
 /**
  * Raw print-export query values from `/api/rolls/:id.png` / `.svg`. `size` is a
- * print preset id; `dpi`, `bleed`, and `crop` are validated by the print module.
+ * print preset id or custom `WxH` value; `units`, `orientation`, `dpi`, `bleed`,
+ * and `crop` are validated by the print module.
  */
 export interface PrintExportQuery {
   size: string | null;
+  units?: string | null;
+  orientation?: string | null;
   dpi: string | null;
   bleed: string | null;
   crop: string | null;
@@ -71,6 +107,49 @@ export class RollFeedInputError extends Error {
     super(message);
     this.name = 'RollFeedInputError';
   }
+}
+
+export type RollHttpResult =
+  | { kind: 'json'; status: number; body: unknown; allow?: string }
+  | {
+      kind: 'file';
+      body: Uint8Array | string;
+      contentType: string;
+      filename: string;
+      /** Defaults to inline so `<img>` and public shares keep displaying. */
+      disposition?: 'inline' | 'attachment';
+    };
+
+/** Options for `/api/rolls/:id.{png|svg|webp|jpg|json}` and `POST /api/lab/export`. */
+export interface RollExportOptions {
+  format: ExportFileExtension;
+  width?: string | null;
+  print?: PrintExportQuery | null;
+  plot?: boolean;
+  includeMetadata?: boolean;
+  quality?: number;
+  prefix?: string | null;
+  disposition?: 'inline' | 'attachment';
+}
+
+export interface LabExportBody {
+  recipe: unknown;
+  seed: string;
+  engineVersion: string;
+  name?: string | null;
+  format?: ExportFileExtension;
+  width?: number | null;
+  scale?: number | null;
+  size?: string | null;
+  dpi?: number | null;
+  bleed?: boolean;
+  cropMarks?: boolean;
+  plot?: boolean;
+  includeMetadata?: boolean;
+  quality?: number;
+  prefix?: string | null;
+  /** When true, return the JSON sidecar instead of the image. */
+  sidecar?: boolean;
 }
 
 /** True when a feed URL (path or full URL) points at the Starred route. */
@@ -130,17 +209,13 @@ export function rollsReturnPath(value: string | null): string {
 }
 
 export function parseExportWidth(value: string | null): number | undefined {
-  if (value === null || value.trim() === '') return undefined;
-  const width = Number(value);
-  if (!Number.isInteger(width) || width < EXPORT_WIDTH_MIN || width > EXPORT_WIDTH_MAX) {
-    throw new RollFeedInputError(`width must be an integer from ${EXPORT_WIDTH_MIN} to ${EXPORT_WIDTH_MAX}.`);
+  try {
+    return parseExportPixelWidth(value);
+  } catch (error) {
+    if (error instanceof ExportWidthError) throw new RollFeedInputError(error.message);
+    throw error;
   }
-  return width;
 }
-
-export type RollHttpResult =
-  | { kind: 'json'; status: number; body: unknown; allow?: string }
-  | { kind: 'file'; body: Uint8Array | string; contentType: string; filename: string };
 
 export interface RollFeedApi {
   /** This build's engine SemVer. Re-roll can pin a child to it without rewriting the parent. */
@@ -157,8 +232,11 @@ export interface RollFeedApi {
   starJson(rollId: string, body: unknown): RollHttpResult;
   png(rollId: string, width: string | null, print?: PrintExportQuery | null): RollHttpResult;
   svg(rollId: string, width: string | null, print?: PrintExportQuery | null): RollHttpResult;
+  exportRoll(rollId: string, options: RollExportOptions): Promise<RollHttpResult>;
+  exportLab(body: unknown): Promise<RollHttpResult>;
 }
 
+/** @deprecated Prefer `buildRollDownloadName` when width and height are known. */
 export function rollDownloadName(
   recipe: string,
   seed: string,

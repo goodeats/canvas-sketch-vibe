@@ -34,4 +34,4 @@ All new and renamed modules under `src/`, `shared/`, `server/`, and `app/` use *
 2. Update imports to the kebab path (`@/`, `@features/`, `@shared/`, relative).
 3. Run `npm run typecheck`.
 
-Enforced by `npm run check:structure` (`scripts/check-structure.mjs`), which also allows the route-module names in `src/routes/` and `app/routes/` (`$.tsx`, `_index.tsx`, `prompts.$promptId.tsx`).
+Enforced by `npm run check:structure` (`scripts/check-structure.ts`), which also allows the route-module names in `src/routes/` and `app/routes/` (`$.tsx`, `_index.tsx`, `prompts.$promptId.tsx`).

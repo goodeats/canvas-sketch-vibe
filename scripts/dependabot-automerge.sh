@@ -5,7 +5,7 @@
 #   GH_REPO=owner/name PR_NUMBER=44 HEAD_SHA=<tested sha> [DRY_RUN=1] scripts/dependabot-automerge.sh
 #
 # Eligible: opened by Dependabot into dev, every commit signed and by Dependabot, only the root
-# package.json / package-lock.json changed, no breaking version bump (classify-lockfile-update.mjs),
+# package.json / package-lock.json changed, no breaking version bump (classify-lockfile-update.ts),
 # every check green, and the last staging deploy not red. Everything else exits 0 with a notice;
 # only a real failure (API error, failed merge) exits non-zero.
 
@@ -42,7 +42,8 @@ trap 'rm -rf "$work"' EXIT
 raw='Accept: application/vnd.github.raw+json'
 gh api -H "$raw" "repos/${GH_REPO}/contents/package-lock.json?ref=$(field .base.sha)" >"$work/base.json"
 gh api -H "$raw" "repos/${GH_REPO}/contents/package-lock.json?ref=${HEAD_SHA}" >"$work/head.json"
-if ! node "$here/classify-lockfile-update.mjs" "$work/base.json" "$work/head.json" | tee "$work/classify.txt"; then
+# setup-node only (no npm ci); Node strip-types runs the TypeScript classifier.
+if ! node --experimental-strip-types "$here/classify-lockfile-update.ts" "$work/base.json" "$work/head.json" | tee "$work/classify.txt"; then
   skip "breaking version bump, review it and the changelog"
 fi
 

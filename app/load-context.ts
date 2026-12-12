@@ -1,4 +1,6 @@
 import type {
+  GenerateImageResponse,
+  GenerationCreditsResponse,
   ImageGenerationCatalogResponse,
   PromptLibraryItem,
   PromptLibraryListResponse
@@ -6,9 +8,11 @@ import type {
 import type { RollFeedApi } from '@shared/rolls/feed';
 import type { SharesApi } from '@shared/rolls/shares';
 import type { SavedDesignsApi } from '@shared/saved-designs';
-import type { SketchListItem } from '@shared/sketch';
+import type { SketchAssetUploadResult, SketchListItem } from '@shared/sketch';
 import type { ArtworksApi } from '@shared/studio/artworks';
+import type { CampaignsApi } from '@shared/studio/campaigns';
 import type { CollectionsApi } from '@shared/studio/collections';
+import type { LandingsApi } from '@shared/studio/landings';
 import type { OffersApi } from '@shared/studio/offers';
 import type { PublicationsApi } from '@shared/studio/publications';
 import type { AuthApi } from '../server/auth/create-auth-api.js';
@@ -31,11 +35,20 @@ export type HostServices = {
     duplicateSketch(id: string, input: unknown): Promise<SketchListItem>;
     renameSketch(id: string, input: unknown): Promise<SketchListItem>;
   };
+  sketchAssetService: {
+    uploadAsset(sketchId: string, request: Request): Promise<SketchAssetUploadResult>;
+    getAsset(sketchId: string, filename: string): Promise<{ buffer: Buffer; mimeType: string }>;
+    deleteAsset(sketchId: string, filename: string): Promise<void>;
+  };
   imageGenerationService: {
     getCatalog(): ImageGenerationCatalogResponse;
+    getCredits(): Promise<GenerationCreditsResponse>;
     listLibrary(): Promise<PromptLibraryListResponse>;
+    getLibraryAsset(filename: string): Promise<{ buffer: Buffer; mimeType: string }>;
     updateLibraryItem(id: string, input: unknown): Promise<PromptLibraryItem>;
     deleteLibraryItem(id: string): Promise<void>;
+    generateImage(input: unknown): Promise<GenerateImageResponse>;
+    importLibraryItemToSketch(libraryId: string, sketchId: string): Promise<SketchAssetUploadResult>;
   };
   rollFeed: RollFeedApi;
   artworks: ArtworksApi;
@@ -43,6 +56,8 @@ export type HostServices = {
   collections: CollectionsApi;
   offers: OffersApi;
   publications: PublicationsApi;
+  campaigns: CampaignsApi;
+  landings: LandingsApi;
   savedDesigns: SavedDesignsApi;
   /** Present when GitHub OAuth env is configured (always in production). */
   auth?: AuthApi;

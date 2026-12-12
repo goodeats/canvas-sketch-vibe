@@ -1,0 +1,11 @@
+/** Product name used in browser titles, the manifest, and the Home Screen label. */
+export const APP_BRAND = 'trAIngles';
+
+/** Default page description; matches `public/manifest.webmanifest`. */
+export const APP_DESCRIPTION = 'Generative triangle rolls.';
+
+/** `Lab — trAIngles`, or just `trAIngles` for the root document. */
+export function pageTitle(page?: string): string {
+  const trimmed = page?.trim();
+  return trimmed ? `${trimmed} — ${APP_BRAND}` : APP_BRAND;
+}

@@ -15,6 +15,35 @@ const fixtures = readdirSync(fixturesRoot)
 
 const goldenSeed = 'golden';
 
+/**
+ * PAT-121: stroke-less tessellate SVGs changed on engine 2.7.0. Existing
+ * `__goldens__/v1/<name>.svg` files stay frozen (pinned tests cover them);
+ * current-engine snapshots use a new `.2-7-0.svg` suffix so pr-guard stays green.
+ */
+const CURRENT_ENGINE_SVG_SUFFIX: Record<string, string> = {
+  'tessellate-palette-random': '.2-7-0',
+  'tessellate-palette-loop': '.2-7-0',
+  'tessellate-jitter': '.2-7-0',
+  // New framed fixture only exists on 2.8.0+ (clipPath); older engines are untested here.
+  'tessellate-framed': '.2-8-0',
+  // Rotatable tessellate (PAT-124) is 2.9.0-only.
+  'tessellate-angle-0': '.2-9-0',
+  'tessellate-angle-ne': '.2-9-0',
+  'tessellate-angle-17': '.2-9-0',
+  // Per-layer transform.rotate (PAT-251) is 2.10.0-only.
+  'layer-rotate-grid-0': '.2-10-0',
+  'layer-rotate-grid-45': '.2-10-0',
+  'layer-rotate-grid-17': '.2-10-0',
+  'layer-rotate-tessellate-0': '.2-10-0',
+  'layer-rotate-tessellate-45': '.2-10-0',
+  'layer-rotate-tessellate-17': '.2-10-0',
+  'layer-rotate-scatter-0': '.2-10-0',
+  'layer-rotate-scatter-45': '.2-10-0',
+  'layer-rotate-scatter-17': '.2-10-0',
+  // Stackable fills and strokes (PAT-262) are 2.11.0-only.
+  'paint-stack': '.2-11-0'
+};
+
 describe('recipe fixtures (every schema version, forever)', () => {
   it('has fixtures to check', () => {
     expect(fixtures.length).toBeGreaterThan(0);
@@ -26,7 +55,10 @@ describe('recipe fixtures (every schema version, forever)', () => {
 
       it('renders the golden SVG for a fixed seed', async () => {
         const svg = renderSvg(generate(recipe, goldenSeed));
-        await expect(svg).toMatchFileSnapshot(join('__goldens__', fixture.version, `${fixture.name}.svg`));
+        const suffix = CURRENT_ENGINE_SVG_SUFFIX[fixture.name] ?? '';
+        await expect(svg).toMatchFileSnapshot(
+          join('__goldens__', fixture.version, `${fixture.name}${suffix}.svg`)
+        );
       });
 
       it('reproduces the same roll for the same seed and a new arrangement for a new seed', () => {

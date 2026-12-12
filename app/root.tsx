@@ -1,3 +1,4 @@
+import { triangleFaviconDataUri } from '@shared/favicon';
 import { isInstallableHost } from '@shared/pwa/install-host';
 import { pwaThemeColors } from '@shared/pwa/theme-colors';
 import {
@@ -20,9 +21,11 @@ import {
   useRouteLoaderData
 } from 'react-router';
 import { GeneralErrorBoundary } from '@/components/error-boundary';
+import { PostHogPageviewAttribution } from '@/components/posthog-pageview-attribution';
 import { ThemeProvider } from '@/components/theme-provider';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { pageMeta } from '@/lib/page-meta';
 import { RegisterPwa } from '@/pwa/register-pwa';
 import '@/styles.css';
 import './load-context';
@@ -32,6 +35,7 @@ export type RootData = {
   sidebarOpen: boolean;
   panelRightOpen: boolean | null;
   pwa: boolean;
+  faviconHref: string;
   currentUser: {
     id: string;
     username: string;
@@ -47,12 +51,22 @@ export function loader({ request, context }: LoaderFunctionArgs) {
     sidebarOpen: readSidebarOpen(cookie),
     panelRightOpen: readPanelRightOpen(cookie),
     pwa: isInstallableHost(new URL(request.url).hostname),
+    faviconHref: triangleFaviconDataUri(),
     currentUser: context.currentUser ?? null
   } satisfies RootData;
 }
 
 export function meta() {
-  return [{ title: 'Canvas Sketch Vibe' }];
+  return pageMeta();
+}
+
+/**
+ * A generated icon per document load. Loader data can refresh on client-side
+ * navigation, so keep the first href for the lifetime of this layout.
+ */
+function GeneratedFavicon({ href }: { href: string }) {
+  const [documentHref] = useState(href);
+  return <link rel="icon" type="image/svg+xml" href={documentHref} />;
 }
 
 export function Layout({ children }: { children: ReactNode }) {
@@ -69,6 +83,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <meta name="color-scheme" content="light dark" />
         <meta name="theme-color" media="(prefers-color-scheme: light)" content={pwaThemeColors.light} />
         <meta name="theme-color" media="(prefers-color-scheme: dark)" content={pwaThemeColors.dark} />
+        {data?.faviconHref ? <GeneratedFavicon href={data.faviconHref} /> : null}
         {data?.pwa ? (
           <>
             <link rel="manifest" href="/manifest.webmanifest" />
@@ -99,6 +114,7 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider theme={data?.theme ?? 'system'}>
         <TooltipProvider>
+          <PostHogPageviewAttribution />
           <Outlet />
           <RegisterPwa enabled={data?.pwa ?? false} />
           <Toaster

@@ -65,7 +65,8 @@ jq '[.[][]] | map({filename, status, previous_filename, patch})' "$work/pages.js
 labels="$(jq -r '[.labels[].name] | join(",")' <<<"$pr")"
 author="$(field .user.login)"
 set +e
-node "$here/pr-guard.mjs" --files-json "$work/files.json" --mode merge-gate \
+# No npm ci in this workflow; Node strip-types runs the TypeScript gate.
+node --experimental-strip-types "$here/pr-guard.ts" --files-json "$work/files.json" --mode merge-gate \
   --labels "$labels" --author "$author" --version-file "$work/version.ts"
 guard_rc=$?
 set -e
@@ -131,7 +132,7 @@ read_checks() {
       continue
     fi
     printf '%s' "$body" >"$work/status.json"
-    if ! line="$(node "$here/required-checks.mjs" --check-runs "$work/check-runs.json" --status "$work/status.json" 2>"$err")"; then
+    if ! line="$(node --experimental-strip-types "$here/required-checks.ts" --check-runs "$work/check-runs.json" --status "$work/status.json" 2>"$err")"; then
       echo "::warning::could not classify checks (attempt ${attempt}): $(tr '\n' ' ' <"$err")" >&2
       continue
     fi

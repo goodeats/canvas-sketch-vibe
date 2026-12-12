@@ -1,0 +1,17 @@
+import type { ActionFunctionArgs } from 'react-router';
+import { readJsonBody, sketchJsonResponse, sketchMethodNotAllowed } from './sketch-http.server';
+
+export function loader() {
+  return sketchMethodNotAllowed('POST');
+}
+
+export async function action({ request, params, context }: ActionFunctionArgs) {
+  if (request.method !== 'POST') {
+    return sketchMethodNotAllowed('POST');
+  }
+  const body = await readJsonBody(request);
+  return sketchJsonResponse(() => context.sketchService.renameSketch(params.id ?? '', body), {
+    errorFallbackStatus: 400,
+    errorFallbackMessage: 'Could not rename sketch.'
+  });
+}

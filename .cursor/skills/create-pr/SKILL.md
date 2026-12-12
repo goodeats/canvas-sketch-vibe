@@ -70,11 +70,11 @@ Fixes PAT-xxx
 
 `Fixes PAT-xxx` is the line Linear's GitHub integration reads. On merge it moves that issue to Done. Omit it only when the PR has no Linear issue. Keep the id exact (`Fixes PAT-128`).
 
-Keep file paths and inline code exactly as written. Do not cut a sentence at a period inside a path like `scripts/agent-loop.mjs`.
+Keep file paths and inline code exactly as written. Do not cut a sentence at a period inside a path like `scripts/agent-loop.ts`.
 
 ## Auto-merge into dev
 
-Routine PRs into `dev` opt in. They are not hand-merged.
+Routine PRs into `dev` opt in. They are not hand-merged. The `automerge` label wakes `.github/workflows/dev-automerge.yml` via same-repo `pull_request` (GitHub blocks `pull_request_target` on public repos by default).
 
 ```bash
 GH_TOKEN="$GITHUB_MERGE_TOKEN" gh pr edit <n> --add-label automerge
@@ -83,6 +83,8 @@ GH_TOKEN="$GITHUB_MERGE_TOKEN" gh pr merge <n> --auto --squash
 ```
 
 Do not opt in when the diff touches a lockfile, `Dockerfile`, `fly.toml`, `.github/workflows/`, or `reference/` unless Pat has already added `infra-reviewed`. Do not add `infra-reviewed` yourself. Never opt in for a PR into `main` (release PRs stay a merge commit, Pat-only). Details: [`docs/shipping.md`](../../../docs/shipping.md).
+
+The labeled `agent-build` loop (OpenCode / DeepSeek) merges latest `origin/dev` into the PR branch **before** it adds `automerge`; a conflict skips the label and comments on the PR instead. Runbook: [`docs/agent-build.md`](../../../docs/agent-build.md).
 
 Tailor test plan to the diff. Drop bullets that do not apply. Add e2e only when the branch touched Playwright specs or fragile UI chrome.
 

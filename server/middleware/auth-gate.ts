@@ -1,4 +1,3 @@
-import type { RecipeStore } from '@canvas-sketch-vibe/triangle-core/store';
 import cookieSession from 'cookie-session';
 import type { Request, Response } from 'express';
 import { Router } from 'express';
@@ -8,6 +7,7 @@ import { SESSION_MS } from '../auth/constants.js';
 import { misdirectedGithubCallbackParams, signedIn } from '../auth/flow.js';
 import { logAuth } from '../auth/log.js';
 import { sanitizeLoggedOrigin } from '../auth/origins.js';
+import type { AppStore } from '../persistence/index.js';
 
 const pwaAsset =
   /^\/(?:sw\.js|manifest\.webmanifest|offline\.html|pwa-precache\.json|icons\/[A-Za-z0-9._-]+\.png)$/;
@@ -15,6 +15,11 @@ const pwaAsset =
 const clientAsset = /^\/assets(?:\/|$)/;
 /** Opt-in share links are read-only and signed out. A malformed slug 404s in the route, not at the login page. */
 const publicShare = /^\/s(?:\/|$)/;
+/**
+ * Public marketing landings (PAT-231). GET/HEAD only. Unlike `/s`, these stay after the
+ * session cookie so a signed-in owner can preview draft landings at the same `/o/:slug`.
+ */
+const publicLanding = /^\/o(?:\/|$)/;
 const authPublic = /^\/(?:login|logout|logout-everywhere|auth)(?:\/|$)/;
 
 function isPwaAsset(pathname: string): boolean {
@@ -27,6 +32,10 @@ function isClientAsset(method: string, pathname: string): boolean {
 
 function isPublicShare(method: string, pathname: string): boolean {
   return (method === 'GET' || method === 'HEAD') && publicShare.test(pathname);
+}
+
+function isPublicLanding(method: string, pathname: string): boolean {
+  return (method === 'GET' || method === 'HEAD') && publicLanding.test(pathname);
 }
 
 function isAuthPublic(pathname: string): boolean {
@@ -56,17 +65,14 @@ function authMeta(request: Request) {
  * React Router `_auth` route modules (PAT-109). This middleware still owns the
  * session cookie and redirects unsigned-in HTML to `/login`.
  */
-export function authGate(options: {
-  store: RecipeStore;
-  config: AuthConfig;
-  secureCookies: boolean;
-}): Router {
+export function authGate(options: { store: AppStore; config: AuthConfig; secureCookies: boolean }): Router {
   const { store, config, secureCookies } = options;
   const router = Router();
 
   // Manifest, worker, icons, and `/assets/*` stay public so install, offline, and the
   // signed-out login document can load CSS/JS without a session cookie.
-  // `/s/<slug>` is the other signed-out surface: read-only and unlisted.
+  // `/s/<slug>` is the other signed-out surface: read-only and unlisted (no session needed).
+  // `/o/<slug>` is allowed after the session cookie so draft previews can detect sign-in.
   // Auth paths fall through to React Router (session cookie still applied above).
   router.use((request, _response, next) => {
     if (
@@ -139,7 +145,7 @@ export function authGate(options: {
   });
 
   router.use((request, _response, next) => {
-    if (isAuthPublic(request.path)) {
+    if (isAuthPublic(request.path) || isPublicLanding(request.method, request.path)) {
       next('router');
       return;
     }

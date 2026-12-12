@@ -49,10 +49,18 @@ your starred rolls; copy the id you want.
 npm run triangle -- rolls --starred
 npm run triangle -- export-roll <rollId> -o out
 npm run triangle -- export-roll <rollId> -w 4000 -o out
+npm run triangle -- export-roll <rollId> --size 18x24 -o out
+npm run triangle -- export-roll <rollId> --size 8.5x11 --orientation landscape -o out
+npm run triangle -- export-roll <rollId> --size 210x297 --units mm -o out
 ```
 
-- With no `-w`, `export-roll` writes the stored PNG.
+- With no `-w`, `export-roll` writes the stored PNG (same `exportRoll` path as HTTP and MCP).
+- Generic `-w` / `?width=` / MCP `width` share the 64–4096 bounds; paper sizes use `--size` / `size` instead.
 - With `-w 4000`, it re-renders at that width using the roll's pinned engine.
+- With `--size`, it writes a print PNG and a real-unit SVG. `--size` takes a
+  preset (`8x10`, `11x14`, `12x18`, `16x20`, `18x24`, `a4`, `a3`) or custom
+  `WxH`; `--units in|mm` and `--orientation portrait|landscape` refine a custom
+  size, and `--dpi`, `--bleed`, `--crop-marks` work as in the app.
 - Files land in `out/`, named with the recipe, revision, seed, and width.
 
 ## If a resize fails

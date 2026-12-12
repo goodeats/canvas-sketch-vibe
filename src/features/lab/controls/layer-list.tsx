@@ -1,0 +1,221 @@
+import type { LabIssue } from '@shared/rolls/lab';
+import { Plus } from 'lucide-react';
+import { type PointerEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import type { LayerDraft, RecipeDraft } from '../lab-draft';
+import { LAB_EXPAND_LAYER_EVENT } from '../lab-focus';
+import { MAX_LAYERS } from '../lab-layers';
+import { type LabInspectorState, LayerFields, type LayerSection } from './layer-fields';
+import { LayerRow, layerTitle } from './layer-row';
+
+type LayerDrag = {
+  from: number;
+  pointer: number;
+  startY: number;
+  y: number;
+  scroller: HTMLElement | null;
+};
+
+function scrollContainer(list: HTMLElement | null) {
+  for (let element = list?.parentElement; element; element = element.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(element).overflowY)) return element;
+  }
+  return null;
+}
+
+export function LayerList({
+  recipe,
+  layerKeys,
+  hidden,
+  inspector: { selectedKey, openSections },
+  onSelectLayer,
+  onSectionToggle,
+  engineVersion,
+  recipeName,
+  issues,
+  onLayerChange,
+  onToggleHidden,
+  onDuplicate,
+  onMove,
+  onDelete,
+  onAdd
+}: {
+  recipe: RecipeDraft;
+  layerKeys: string[];
+  hidden: boolean[];
+  inspector: LabInspectorState;
+  onSelectLayer: (key: string | null) => void;
+  onSectionToggle: (section: LayerSection, open: boolean) => void;
+  engineVersion: string;
+  recipeName: string | null;
+  issues: LabIssue[];
+  onLayerChange: (index: number, layer: LayerDraft) => void;
+  onToggleHidden: (index: number) => void;
+  onDuplicate: (index: number) => void;
+  onMove: (from: number, to: number) => void;
+  onDelete: (index: number) => void;
+  onAdd: () => void;
+}) {
+  const [drop, setDrop] = useState<{ from: number; to: number } | null>(null);
+  const [moved, setMoved] = useState<{ key: string; to: number; message: string } | null>(null);
+  const rows = useRef<HTMLDivElement>(null);
+  const drag = useRef<LayerDrag | null>(null);
+  const frame = useRef(0);
+  const bodyId = useId();
+  const keys = recipe.layers.map((_, index) => layerKeys[index] ?? `layer-${index}`);
+  const selectedIndex = selectedKey === null ? -1 : keys.indexOf(selectedKey);
+  const selected = recipe.layers[selectedIndex];
+
+  useEffect(() => {
+    function onExpand(event: Event) {
+      const index = (event as CustomEvent<{ index?: number }>).detail?.index;
+      if (index !== undefined) onSelectLayer(layerKeys[index] ?? `layer-${index}`);
+    }
+    window.addEventListener(LAB_EXPAND_LAYER_EVENT, onExpand);
+    return () => window.removeEventListener(LAB_EXPAND_LAYER_EVENT, onExpand);
+  }, [layerKeys, onSelectLayer]);
+
+  useLayoutEffect(() => {
+    if (!moved) return;
+    rows.current?.children[moved.to]?.scrollIntoView({ block: 'nearest' });
+    const timer = window.setTimeout(() => setMoved(null), 1800);
+    return () => window.clearTimeout(timer);
+  }, [moved]);
+
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+
+  function move(from: number, to: number) {
+    const layer = recipe.layers[from];
+    const key = keys[from];
+    if (!layer || !key || from === to || to < 0 || to >= keys.length) return;
+    setMoved({ key, to, message: `${layerTitle(layer, from)} moved to position ${to + 1}.` });
+    onMove(from, to);
+  }
+
+  function destination({ from, y }: LayerDrag) {
+    return Array.from(rows.current?.children ?? []).filter((element, index) => {
+      if (index === from) return false;
+      const rect = element.getBoundingClientRect();
+      return y >= rect.top + rect.height / 2;
+    }).length;
+  }
+
+  function updateDrag() {
+    const active = drag.current;
+    if (!active) return;
+    const bounds = active.scroller?.getBoundingClientRect();
+    if (bounds && active.scroller) {
+      const top = Math.max(bounds.top, 0);
+      const bottom = Math.min(bounds.bottom, window.innerHeight);
+      if (active.y < top + 32) active.scroller.scrollTop -= 10;
+      else if (active.y > bottom - 32) active.scroller.scrollTop += 10;
+    }
+    const to = destination(active);
+    setDrop((current) =>
+      current?.from === active.from && current.to === to ? current : { from: active.from, to }
+    );
+    frame.current = requestAnimationFrame(updateDrag);
+  }
+
+  function startDrag(index: number, event: PointerEvent<HTMLSpanElement>) {
+    if (keys.length < 2 || !event.isPrimary || event.button !== 0 || drag.current) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = {
+      from: index,
+      pointer: event.pointerId,
+      startY: event.clientY,
+      y: event.clientY,
+      scroller: scrollContainer(rows.current)
+    };
+  }
+
+  function trackDrag(event: PointerEvent<HTMLDivElement>) {
+    const active = drag.current;
+    if (!active || event.pointerId !== active.pointer) return;
+    active.y = event.clientY;
+    if (!frame.current && Math.abs(active.startY - active.y) >= 4) updateDrag();
+  }
+
+  function endDrag(event: PointerEvent<HTMLDivElement>, apply: boolean) {
+    const active = drag.current;
+    if (!active || event.pointerId !== active.pointer) return;
+    if (apply && frame.current) move(active.from, destination({ ...active, y: event.clientY }));
+    cancelAnimationFrame(frame.current);
+    frame.current = 0;
+    drag.current = null;
+    setDrop(null);
+  }
+
+  return (
+    <section className="flex min-w-0 flex-col gap-3" aria-label="Layers">
+      <div
+        ref={rows}
+        className="flex flex-col gap-1.5"
+        onPointerMove={trackDrag}
+        onPointerUp={(event) => endDrag(event, true)}
+        onPointerCancel={(event) => endDrag(event, false)}
+        onLostPointerCapture={(event) => endDrag(event, false)}
+      >
+        {recipe.layers.map((layer, index) => {
+          const key = keys[index];
+          return (
+            <LayerRow
+              key={key}
+              layer={layer}
+              index={index}
+              count={recipe.layers.length}
+              hidden={hidden[index] === true}
+              expanded={index === selectedIndex}
+              bodyId={bodyId}
+              dragging={drop?.from === index}
+              dropSide={
+                drop?.to === index && drop.from !== index ? (drop.from < index ? 'after' : 'before') : null
+              }
+              moved={moved?.key === key}
+              onToggleExpanded={() => onSelectLayer(index === selectedIndex ? null : key)}
+              onToggleHidden={() => onToggleHidden(index)}
+              onDuplicate={() => onDuplicate(index)}
+              onMoveUp={() => move(index, index - 1)}
+              onMoveDown={() => move(index, index + 1)}
+              onDelete={() => onDelete(index)}
+              onDragStart={(event) => startDrag(index, event)}
+            />
+          );
+        })}
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-11"
+        disabled={recipe.layers.length >= MAX_LAYERS}
+        onClick={onAdd}
+      >
+        <Plus />
+        Add layer
+      </Button>
+      <div role="status" className="sr-only">
+        {moved?.message}
+      </div>
+      {selected ? (
+        <section
+          id={bodyId}
+          key={keys[selectedIndex]}
+          aria-label="Selected layer inspector"
+          className="flex min-w-0 flex-col rounded-xl border bg-card/40"
+        >
+          <h2 className="px-3 py-2 font-medium text-sm">{layerTitle(selected, selectedIndex)}</h2>
+          <LayerFields
+            layer={selected}
+            index={selectedIndex}
+            engineVersion={engineVersion}
+            recipeName={recipeName}
+            issues={issues}
+            openSections={openSections}
+            onSectionToggle={onSectionToggle}
+            onChange={(next) => onLayerChange(selectedIndex, next)}
+          />
+        </section>
+      ) : null}
+    </section>
+  );
+}

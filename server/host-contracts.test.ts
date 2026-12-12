@@ -116,6 +116,37 @@ describe('host contracts (PAT-106)', () => {
     assert.equal(post.status, 401);
   });
 
+  it('lets a signed-out GET of a landing page through to the React Router handler (PAT-231)', async () => {
+    const base = await serve(githubEnv, {
+      afterRoutes: [
+        (request, response) => {
+          response.status(200).type('html').send(`public ${request.path}`);
+        }
+      ]
+    });
+
+    const landing = await fetch(`${base}/o/calm-nursery`, {
+      redirect: 'manual',
+      headers: { accept: 'text/html' }
+    });
+    assert.equal(landing.status, 200);
+    assert.match(await landing.text(), /public \/o\/calm-nursery/);
+
+    const image = await fetch(`${base}/o/calm-nursery/image.png`);
+    assert.equal(image.status, 200);
+
+    const post = await fetch(`${base}/o/calm-nursery`, {
+      method: 'POST',
+      headers: {
+        origin: new URL(base).origin,
+        'sec-fetch-site': 'same-origin',
+        'content-type': 'application/json'
+      },
+      body: '{}'
+    });
+    assert.equal(post.status, 401);
+  });
+
   it('GET /r/registry.json without a Bearer token is 401 JSON, not a login redirect', async () => {
     const base = await serve({ ...githubEnv, REGISTRY_TOKEN: 'registry-test-token' });
     const response = await fetch(`${base}/r/registry.json`, { redirect: 'manual' });
@@ -175,7 +206,11 @@ describe('host contracts (PAT-106)', () => {
       '/api/does-not-exist',
       '/api/rolls/does-not-exist/x',
       '/api/recipes/nope',
-      '/api/rolls/a/b/c'
+      '/api/rolls/a/b/c',
+      '/api/generation/nope',
+      '/api/generation/library/assets/a/b',
+      '/api/sketches/nope/extra',
+      '/api/sketches/a/assets/from-library/x/y'
     ]) {
       const missing = await fetch(`${base}${path}`, { headers: { accept: 'text/html' } });
       assert.equal(missing.status, 404, path);
@@ -192,7 +227,20 @@ describe('host contracts (PAT-106)', () => {
       '/api/rolls/abc.svg',
       '/api/rolls/abc/star',
       '/api/rolls/abc/thread',
-      '/api/rolls/abc/reroll'
+      '/api/rolls/abc/reroll',
+      '/api/generation/models',
+      '/api/generation/credits',
+      '/api/generation/library',
+      '/api/generation/library/assets/sample.png',
+      '/api/generation/library/item-1',
+      '/api/generation/images',
+      '/api/sketches',
+      '/api/sketches/abc',
+      '/api/sketches/abc/duplicate',
+      '/api/sketches/abc/rename',
+      '/api/sketches/abc/assets',
+      '/api/sketches/abc/assets/file.png',
+      '/api/sketches/abc/assets/from-library/lib-1'
     ]) {
       const forwarded = await fetch(`${base}${path}`);
       assert.equal(forwarded.status, 200, path);
@@ -202,6 +250,6 @@ describe('host contracts (PAT-106)', () => {
     const page = await fetch(`${base}/new`);
     assert.equal(page.status, 200);
     assert.equal(await page.text(), '<html><body>rr</body></html>');
-    assert.equal(routerHits, 9);
+    assert.equal(routerHits, 22);
   });
 });

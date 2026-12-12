@@ -637,9 +637,61 @@ describe('hosted GitHub OAuth gate', () => {
     assert.deepEqual(await health.json(), { ok: true, commit: 'dev' });
   });
 
+  it('emits PWA install tags on /login only for installable hosts', async () => {
+    const base = await serve();
+    const installable = await rawRequest(`${base}/login`, {
+      headers: { accept: 'text/html' }
+    });
+    assert.equal(installable.status, 200);
+    for (const tag of [
+      'rel="manifest" href="/manifest.webmanifest"',
+      'rel="apple-touch-icon" href="/icons/apple-touch-icon.png"',
+      'name="mobile-web-app-capable" content="yes"',
+      'name="apple-mobile-web-app-capable" content="yes"',
+      'name="apple-mobile-web-app-status-bar-style" content="black-translucent"',
+      'name="apple-mobile-web-app-title" content="trAIngles"',
+      'name="theme-color"'
+    ]) {
+      assert.ok(installable.body.includes(tag), `installable /login is missing ${tag}`);
+    }
+
+    const fly = await rawRequest(`${base}/login`, {
+      headers: { host: 'agent-build.fly.dev', accept: 'text/html' }
+    });
+    assert.equal(fly.status, 200);
+    assert.doesNotMatch(fly.body, /rel="manifest"/);
+    assert.doesNotMatch(fly.body, /rel="apple-touch-icon"/);
+    assert.doesNotMatch(fly.body, /apple-mobile-web-app/);
+    assert.doesNotMatch(fly.body, /mobile-web-app-capable/);
+  });
+
+  it('lets GET/HEAD /o past the gate without a login redirect (PAT-231)', async () => {
+    const base = await serve();
+    for (const path of ['/o/calm-nursery', '/o/calm-nursery/image.png', '/o/does-not-exist']) {
+      const get = await fetch(`${base}${path}`, {
+        redirect: 'manual',
+        headers: { accept: 'text/html,application/xhtml+xml' }
+      });
+      assert.notEqual(get.status, 303, `GET ${path}`);
+      assert.equal(get.headers.get('location'), null, `GET ${path}`);
+      // Unknown/unpublished landings 404 in the route — never bounce to /login.
+      assert.equal(get.status, 404, `GET ${path}`);
+
+      const head = await fetch(`${base}${path}`, {
+        method: 'HEAD',
+        redirect: 'manual',
+        headers: { accept: 'text/html,application/xhtml+xml' }
+      });
+      assert.notEqual(head.status, 303, `HEAD ${path}`);
+      assert.equal(head.headers.get('location'), null, `HEAD ${path}`);
+    }
+  });
+
   it('stays open locally when GitHub auth is not configured', async () => {
     setEnv({});
-    const created = createApp();
+    let created!: App;
+    const afterRoutes = await reactRouterAfterRoutes(() => created);
+    created = createApp({ afterRoutes });
     app = created;
     server = await new Promise<Server>((resolve) => {
       const listening = created.listen(0, () => resolve(listening));

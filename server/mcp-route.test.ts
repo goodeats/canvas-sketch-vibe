@@ -187,13 +187,14 @@ describe('hosted Streamable HTTP MCP', () => {
     assert.ok(!rolled.isError);
     const roll = (rolled.structuredContent as { rolls: { rollId: string }[] }).rolls[0];
     assert.ok(roll);
-    const links = (rolled.content as unknown as { type: string; uri?: string; mimeType?: string }[]).filter(
-      (block) => block.type === 'resource_link'
-    );
+    const links = (
+      rolled.content as unknown as { type: string; uri?: string; mimeType?: string; name?: string }[]
+    ).filter((block) => block.type === 'resource_link');
     const png = links.find((block) => block.mimeType === 'image/png');
     const svg = links.find((block) => block.mimeType === 'image/svg+xml');
-    assert.equal(png?.uri, `${base}/api/rolls/${roll.rollId}.png`);
-    assert.equal(svg?.uri, `${base}/api/rolls/${roll.rollId}.svg`);
+    assert.equal(png?.uri, `${base}/api/rolls/${roll.rollId}.png?download=1`);
+    assert.equal(svg?.uri, `${base}/api/rolls/${roll.rollId}.svg?download=1`);
+    assert.match(png?.name ?? '', /^traingles-/);
 
     const listed = await client.listResources();
     assert.ok(listed.resources.some((resource) => resource.uri === png?.uri));

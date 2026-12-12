@@ -1,5 +1,6 @@
 import { formatCreated } from '@features/rolls/components/roll-time';
 import { type ArtworkSummary, artworkPath } from '@shared/studio/artworks';
+import { CAMPAIGN_STATUS_LABELS, campaignPath, campaignVariantCount } from '@shared/studio/campaigns';
 import {
   formatOfferPriceInput,
   OFFER_COMPLIANCE_LABELS,
@@ -329,6 +330,49 @@ export function OfferDetailView({
                 <p className="text-muted-foreground text-xs">
                   {publication.type} · {PUBLICATION_STATUS_LABELS[publication.status]}
                   {publication.targetOfferId === offer.id ? ' · promo target' : ''}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section
+        aria-labelledby="offer-campaigns-heading"
+        className="flex min-w-0 flex-col gap-3 border-t pt-6"
+      >
+        <div className="flex flex-col gap-1">
+          <h2 id="offer-campaigns-heading" className="text-sm font-medium">
+            Campaigns
+          </h2>
+          <p className="text-muted-foreground text-sm leading-6">
+            Angle tests that package this offer with different copy, crop, or channel.
+          </p>
+        </div>
+        {offer.campaigns.length === 0 ? (
+          <p className="text-muted-foreground text-sm leading-6">
+            Not in any campaign yet. Start one in{' '}
+            <Link
+              to="/campaigns"
+              className="underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              Campaigns
+            </Link>
+            .
+          </p>
+        ) : (
+          <ul className="grid min-w-0 list-none grid-cols-1 gap-2 md:grid-cols-2">
+            {offer.campaigns.map((campaign) => (
+              <li key={campaign.id} className="bg-card flex min-w-0 flex-col gap-1 rounded-lg border p-2.5">
+                <Link
+                  to={campaignPath(campaign.id)}
+                  className="min-w-0 truncate text-sm font-medium underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  {campaign.name}
+                </Link>
+                <p className="text-muted-foreground text-xs">
+                  {CAMPAIGN_STATUS_LABELS[campaign.status]} · {campaignVariantCount(campaign.variantCount)} ·{' '}
+                  {campaign.metricLabel}
                 </p>
               </li>
             ))}

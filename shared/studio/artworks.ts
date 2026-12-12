@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { CampaignIncomingLink } from './campaigns.js';
 
 /** Sell-side artwork catalog (PAT-182). A roll is the artwork; nothing here copies its identity. */
 
@@ -72,6 +73,8 @@ export interface ArtworkDetail extends ArtworkSummary {
   collections: ArtworkCollection[];
   offers: ArtworkOffer[];
   publications: ArtworkPublication[];
+  /** Campaign variants that feature this roll (PAT-228). */
+  campaigns: CampaignIncomingLink[];
 }
 
 export interface ArtworkVariantInput {

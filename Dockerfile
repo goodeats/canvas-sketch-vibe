@@ -11,7 +11,7 @@ FROM base AS deps
 COPY package.json package-lock.json ./
 COPY packages/triangle-core/package.json packages/triangle-core/
 COPY packages/triangle-mcp/package.json packages/triangle-mcp/
-COPY scripts/patch-radix-ui-exports.mjs scripts/
+COPY scripts/patch-radix-ui-exports.ts scripts/
 # Full install for the build stage (Vite, React Router, types). Runtime prunes most of this (see prod-deps).
 # As root, npm runs install scripts that `allowScripts` blocks elsewhere (better-sqlite3's node-gyp
 # fallback); skip them so the image matches CI and native modules load their bundled prebuilds.
@@ -19,10 +19,23 @@ RUN --mount=type=cache,target=/root/.npm \
   npm ci --ignore-scripts && npm run postinstall
 
 FROM deps AS build
+# Vite inlines VITE_* at `npm run build`. Pass these as --build-arg from deploy.yml
+# (GitHub Actions secrets). Accept POSTHOG_API_KEY as an alias for the project token
+# (already set on Fly). Host defaults to US Cloud. Do not bake
+# VITE_PUBLIC_POSTHOG_ENVIRONMENT — the client derives `environment` from hostname.
+ARG VITE_PUBLIC_POSTHOG_PROJECT_TOKEN
+ARG POSTHOG_API_KEY
+ARG VITE_PUBLIC_POSTHOG_HOST=https://us.i.posthog.com
 COPY . .
 # react-router build → build/client (assets) + build/server (request handler)
 # In-app docs/guides Markdown + guide PNGs are imported here (docs/web, docs/guides); keep them in context.
-RUN npm run build
+# Coalesce token aliases into the Vite public name before the client bundle is built.
+RUN TOKEN="${VITE_PUBLIC_POSTHOG_PROJECT_TOKEN:-$POSTHOG_API_KEY}"; \
+  HOST="${VITE_PUBLIC_POSTHOG_HOST:-https://us.i.posthog.com}"; \
+  export VITE_PUBLIC_POSTHOG_PROJECT_TOKEN="$TOKEN" \
+    VITE_PUBLIC_POSTHOG_HOST="$HOST" \
+    POSTHOG_API_KEY="${POSTHOG_API_KEY:-$TOKEN}"; \
+  npm run build
 
 # Drop Playwright, Storybook, Vitest, Biome, Vite, etc. Keep tsx so Express / MCP / CLI run TypeScript (T-02).
 FROM deps AS prod-deps
@@ -70,11 +83,19 @@ RUN mv sketches/assets sketches/assets-seed \
   && ln -s /data/prompts prompts
 
 ARG COMMIT_SHA=unknown
+# PostHog vars for server OTEL lifecycle logs (server/instrument.ts). Prefer Fly
+# secret POSTHOG_API_KEY at runtime; VITE_PUBLIC_* from build-args is the fallback.
+ARG VITE_PUBLIC_POSTHOG_PROJECT_TOKEN
+ARG POSTHOG_API_KEY
+ARG VITE_PUBLIC_POSTHOG_HOST=https://us.i.posthog.com
 ENV NODE_ENV=production \
   PORT=8080 \
   DATA_DIR=/data \
   ART_DB_PATH=/data/art.sqlite \
-  COMMIT_SHA=${COMMIT_SHA}
+  COMMIT_SHA=${COMMIT_SHA} \
+  VITE_PUBLIC_POSTHOG_PROJECT_TOKEN=${VITE_PUBLIC_POSTHOG_PROJECT_TOKEN} \
+  POSTHOG_API_KEY=${POSTHOG_API_KEY} \
+  VITE_PUBLIC_POSTHOG_HOST=${VITE_PUBLIC_POSTHOG_HOST}
 
 EXPOSE 8080
 CMD ["/app/scripts/start-fly.sh"]

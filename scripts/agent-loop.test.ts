@@ -1,0 +1,911 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  agentBuildRunUrl,
+  buildAgentPrBody,
+  buildAgentPrompt,
+  buildGhPrAddLabelArgs,
+  buildGhPrCreateArgs,
+  buildGhPrEditArgs,
+  buildGitPushArgs,
+  buildMergeDevConflictComment,
+  buildPrBodyPrompt,
+  classifyFailingCheck,
+  DEFAULT_PR_TEMPLATE,
+  decideLoopAction,
+  decidePushAndPrAction,
+  estimateUsdFromTokens,
+  firstIssueParagraph,
+  formatAgentPrTitle,
+  formatJobSummaryMarkdown,
+  mergeLatestDevIntoBranch,
+  parseFilledPrSections,
+  parseOpenCodeJsonl,
+  pickAgentPublishBranch,
+  plainSummaryFromModelText,
+  planAgentPublish,
+  readPrTemplate,
+  readTitleFile,
+  summarizeAgentPrChange,
+  ticketSlugFrom,
+  updateBranchFromDevThenAutomerge
+} from './agent-loop.js';
+
+describe('estimateUsdFromTokens', () => {
+  it('prices peak Flash cache-miss input and output conservatively', () => {
+    // 1M input miss + 1M output → $0.30 + $1.20 = $1.50
+    expect(
+      estimateUsdFromTokens({
+        input: 1_000_000,
+        output: 1_000_000,
+        reasoning: 0,
+        cache: { read: 0, write: 0 }
+      })
+    ).toBe(1.5);
+  });
+
+  it('bills reasoning at the output rate and cache reads at the hit rate', () => {
+    const usd = estimateUsdFromTokens({
+      input: 0,
+      output: 500_000,
+      reasoning: 500_000,
+      cache: { read: 1_000_000, write: 0 }
+    });
+    // output+reasoning = 1M * 1.20; cache read = 1M * 0.006
+    expect(usd).toBe(1.206);
+  });
+});
+
+describe('parseOpenCodeJsonl', () => {
+  it('sums step_finish tokens and prefers reported cost', () => {
+    const jsonl = [
+      JSON.stringify({
+        type: 'step_finish',
+        part: {
+          tokens: { input: 100, output: 20, reasoning: 5, cache: { read: 10, write: 0 } },
+          cost: 0.01
+        }
+      }),
+      JSON.stringify({
+        type: 'step-finish',
+        tokens: { input: 50, output: 10, reasoning: 0, cache: { read: 0, write: 2 } },
+        cost: 0.02
+      }),
+      JSON.stringify({ type: 'text', part: { text: 'done' } })
+    ].join('\n');
+    const parsed = parseOpenCodeJsonl(jsonl);
+    expect(parsed.tokens).toEqual({
+      input: 150,
+      output: 30,
+      reasoning: 5,
+      cache: { read: 10, write: 2 }
+    });
+    expect(parsed.estimatedUsd).toBe(0.03);
+    expect(parsed.reportedCost).toBe(0.03);
+    expect(parsed.lastText).toBe('done');
+  });
+
+  it('falls back to the peak rate card when cost is absent', () => {
+    const jsonl = JSON.stringify({
+      type: 'step_finish',
+      part: { tokens: { input: 1_000_000, output: 0, reasoning: 0, cache: { read: 0, write: 0 } } }
+    });
+    expect(parseOpenCodeJsonl(jsonl).estimatedUsd).toBe(0.3);
+  });
+});
+
+describe('classifyFailingCheck', () => {
+  it('detects common verify stages', () => {
+    expect(classifyFailingCheck('npm run typecheck\nerror TS2304')).toBe('typecheck');
+    expect(classifyFailingCheck('biome ci .\nlint failed')).toBe('lint');
+    expect(classifyFailingCheck('react-router build failed')).toBe('build');
+  });
+});
+
+describe('decideLoopAction', () => {
+  it('continues while under caps', () => {
+    expect(
+      decideLoopAction({
+        iteration: 1,
+        estimatedUsd: 0.5,
+        consecutiveSameCheck: 1,
+        lastResult: 'fail'
+      }).action
+    ).toBe('continue');
+  });
+
+  it('escalates after two consecutive same-check failures', () => {
+    expect(
+      decideLoopAction({
+        iteration: 3,
+        estimatedUsd: 0.5,
+        consecutiveSameCheck: 2,
+        lastResult: 'fail'
+      }).action
+    ).toBe('escalate');
+  });
+
+  it('stops on iteration and USD caps', () => {
+    expect(
+      decideLoopAction({
+        iteration: 8,
+        estimatedUsd: 0.1,
+        consecutiveSameCheck: 1,
+        lastResult: 'fail'
+      }).action
+    ).toBe('stop_cap');
+    expect(
+      decideLoopAction({
+        iteration: 2,
+        estimatedUsd: 2,
+        consecutiveSameCheck: 1,
+        lastResult: 'fail'
+      }).action
+    ).toBe('stop_cap');
+  });
+
+  it('reports success when checks passed', () => {
+    expect(
+      decideLoopAction({
+        iteration: 1,
+        estimatedUsd: 0.2,
+        consecutiveSameCheck: 0,
+        lastResult: 'pass'
+      }).action
+    ).toBe('success');
+  });
+});
+
+describe('ticketSlugFrom', () => {
+  it('prefers PAT- ids from the title', () => {
+    expect(ticketSlugFrom('Fix PAT-139 hosted base.rollId', 12)).toBe('PAT-139');
+    expect(ticketSlugFrom('no id here', 42)).toBe('issue-42');
+  });
+});
+
+describe('buildAgentPrompt', () => {
+  it('includes ticket text, AGENTS.md, and failure feedback', () => {
+    const prompt = buildAgentPrompt({
+      ticket: 'PAT-139',
+      title: 'Hosted base.rollId',
+      body: 'Resolve roll ids on the host.',
+      agentsMd: 'Never loosen a failing check.',
+      failureFeedback: 'typecheck failed',
+      iteration: 2,
+      maxIterations: 8
+    });
+    expect(prompt).toContain('PAT-139');
+    expect(prompt).toContain('Never loosen a failing check.');
+    expect(prompt).toContain('typecheck failed');
+    expect(prompt).toContain('iteration 2 of 8');
+  });
+});
+
+describe('formatJobSummaryMarkdown', () => {
+  it('renders the fields the workflow posts to the job summary', () => {
+    const md = formatJobSummaryMarkdown({
+      ticket: 'PAT-139',
+      result: 'success',
+      iterations: 2,
+      tokens: { input: 10, output: 4, reasoning: 1 },
+      estimatedUsd: 0.0123,
+      branch: 'agent/PAT-139',
+      prUrl: 'https://github.com/goodeats/canvas-sketch-vibe/pull/1'
+    });
+    expect(md).toContain('PAT-139');
+    expect(md).toContain('$0.0123');
+    expect(md).toContain('Tokens out:** 5');
+  });
+});
+
+describe('formatAgentPrTitle', () => {
+  it('prefixes the ticket when the issue title has no key', () => {
+    expect(formatAgentPrTitle('PAT-150', 'Set openWorldHint false')).toBe('PAT-150: Set openWorldHint false');
+  });
+
+  it('does not duplicate a leading KEY: already in the issue title', () => {
+    expect(formatAgentPrTitle('PAT-150', 'PAT-150: Foo')).toBe('PAT-150: Foo');
+    expect(formatAgentPrTitle('PAT-150', 'pat-150: Foo')).toBe('pat-150: Foo');
+  });
+
+  it('keeps backticks and inline code in the title intact', () => {
+    const issueTitle = 'Docs: placement `when` describes pixels to avoid (`invert: true` flips it)';
+    expect(formatAgentPrTitle('PAT-148', issueTitle)).toBe(`PAT-148: ${issueTitle}`);
+    expect(formatAgentPrTitle('PAT-148', `PAT-148: ${issueTitle}`)).toBe(`PAT-148: ${issueTitle}`);
+  });
+});
+
+describe('readTitleFile', () => {
+  it('reads the first line without stripping backticks', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'agent-loop-title-'));
+    const file = join(dir, 'title.txt');
+    writeFileSync(
+      file,
+      'PAT-148: Docs: placement `when` describes pixels to avoid (`invert: true` flips it)\n'
+    );
+    expect(readTitleFile(file)).toBe(
+      'PAT-148: Docs: placement `when` describes pixels to avoid (`invert: true` flips it)'
+    );
+  });
+});
+
+describe('buildGhPrCreateArgs / buildGhPrEditArgs', () => {
+  it('uses --body-file so the body never goes through a shell word', () => {
+    expect(
+      buildGhPrCreateArgs({
+        base: 'dev',
+        head: 'agent/PAT-157',
+        title: 'PAT-157: keep `scripts/agent-loop.ts` intact',
+        bodyFile: '/tmp/pr-body.md'
+      })
+    ).toEqual([
+      'pr',
+      'create',
+      '--base',
+      'dev',
+      '--head',
+      'agent/PAT-157',
+      '--title',
+      'PAT-157: keep `scripts/agent-loop.ts` intact',
+      '--body-file',
+      '/tmp/pr-body.md'
+    ]);
+  });
+
+  it('edits with --body-file and optional automerge label', () => {
+    expect(
+      buildGhPrEditArgs({
+        prUrl: 'https://github.com/goodeats/canvas-sketch-vibe/pull/99',
+        title: 'PAT-157: `npm run verify` stays backticked',
+        bodyFile: '/tmp/pr-body.md',
+        addLabels: ['automerge']
+      })
+    ).toEqual([
+      'pr',
+      'edit',
+      'https://github.com/goodeats/canvas-sketch-vibe/pull/99',
+      '--title',
+      'PAT-157: `npm run verify` stays backticked',
+      '--body-file',
+      '/tmp/pr-body.md',
+      '--add-label',
+      'automerge'
+    ]);
+  });
+});
+
+describe('firstIssueParagraph', () => {
+  it('skips headings and returns the first prose block', () => {
+    expect(firstIssueParagraph('## Goal\n\nShip the PR format fix.\n\n## Details\n\nMore later.')).toBe(
+      'Ship the PR format fix.'
+    );
+  });
+});
+
+describe('plainSummaryFromModelText', () => {
+  it('keeps sentences and drops fenced code', () => {
+    const text =
+      'Sets openWorldHint false on closed tools.\n\n```ts\nconst x = 1\n```\nLeaves sequence open-world.';
+    expect(plainSummaryFromModelText(text)).toBe(
+      'Sets openWorldHint false on closed tools. Leaves sequence open-world.'
+    );
+  });
+
+  it('does not cut at a period inside a path or inline code', () => {
+    const text =
+      'Updates `buildAgentPrBody` in scripts/agent-loop.ts so the body keeps `npm run verify` intact. The diff is small and the checks passed.';
+    expect(plainSummaryFromModelText(text)).toBe(text);
+  });
+
+  it('returns empty for tiny or blank text', () => {
+    expect(plainSummaryFromModelText('ok')).toBe('');
+    expect(plainSummaryFromModelText('')).toBe('');
+  });
+});
+
+describe('summarizeAgentPrChange', () => {
+  it('falls back to the issue first paragraph plus diff stat', () => {
+    expect(
+      summarizeAgentPrChange({
+        issueBody: '## Problem\n\nTools never set openWorldHint.\n\n## Fix\n\nSet it false.',
+        diffStat: ' create-server.ts | 10 +++\n 1 file changed, 10 insertions(+)',
+        ticket: 'PAT-150'
+      })
+    ).toBe('Tools never set openWorldHint. (1 file changed, 10 insertions(+))');
+  });
+
+  it('completes a paragraph that has no final period', () => {
+    expect(
+      summarizeAgentPrChange({
+        issueBody: 'Loop PR summaries are cut at the first period',
+        diffStat: ' 1 file changed, 2 insertions(+), 1 deletion(-)',
+        ticket: 'PAT-157'
+      })
+    ).toBe('Loop PR summaries are cut at the first period. (1 file changed, 2 insertions(+), 1 deletion(-))');
+  });
+
+  it('never returns empty', () => {
+    expect(summarizeAgentPrChange({ ticket: 'PAT-0' })).toBe('Agent-build completed for PAT-0.');
+  });
+});
+
+describe('parseFilledPrSections', () => {
+  it('reads the template headings and keeps inline code plus dotted paths', () => {
+    const sections = parseFilledPrSections(`## What this does
+
+Fill the shared PR template from \`scripts/agent-loop.ts\` so paths like \`package.json\` survive.
+
+## Why
+
+Loop PRs were garbled.
+
+## Linear
+
+[PAT-157](https://linear.app/patndev/issue/PAT-157)
+
+Fixes PAT-157
+
+## How it was tested
+
+- [x] \`npm run verify\``);
+
+    expect(sections.whatThisDoes).toBe(
+      'Fill the shared PR template from `scripts/agent-loop.ts` so paths like `package.json` survive.'
+    );
+    expect(sections.why).toBe('Loop PRs were garbled.');
+    expect(sections.linear).toContain('https://linear.app/patndev/issue/PAT-157');
+    expect(sections.howTested).toBe('- [x] `npm run verify`');
+  });
+
+  it('treats heading-free prose as What this does', () => {
+    expect(parseFilledPrSections('A plain summary in scripts/agent-loop.ts.').whatThisDoes).toBe(
+      'A plain summary in scripts/agent-loop.ts.'
+    );
+  });
+
+  it('returns empty sections for empty input', () => {
+    expect(parseFilledPrSections('')).toEqual({
+      whatThisDoes: '',
+      why: '',
+      linear: '',
+      howTested: ''
+    });
+  });
+});
+
+describe('readPrTemplate', () => {
+  it('reads the shared template from the repo', () => {
+    const template = readPrTemplate(process.cwd());
+    expect(template).toContain('## What this does');
+    expect(template).toContain('## Why');
+    expect(template).toContain('## Linear');
+    expect(template).toContain('## How it was tested');
+  });
+
+  it('falls back to the built-in template when the file is missing', () => {
+    expect(readPrTemplate('/tmp/definitely-not-this-repo')).toBe(DEFAULT_PR_TEMPLATE);
+  });
+});
+
+describe('buildPrBodyPrompt', () => {
+  it('asks for the template sections and includes the diff', () => {
+    const prompt = buildPrBodyPrompt({
+      template: DEFAULT_PR_TEMPLATE,
+      ticket: 'PAT-157',
+      title: 'Shared PR template',
+      issueBody: 'Loop PR summaries are garbled.',
+      diff: 'diff --git a/scripts/agent-loop.ts b/scripts/agent-loop.ts',
+      diffStat: ' scripts/agent-loop.ts | 40 +++--',
+      iterations: 2
+    });
+    expect(prompt).toContain('PAT-157');
+    expect(prompt).toContain('## What this does');
+    expect(prompt).toContain('scripts/agent-loop.ts');
+    expect(prompt).toContain('Keep file paths');
+    expect(prompt).toContain('Do not modify files or run tools');
+  });
+});
+
+describe('buildAgentPrBody', () => {
+  it('renders the template sections, Linear link, Fixes line, and collapsed stats', () => {
+    const body = buildAgentPrBody({
+      ticket: 'PAT-150',
+      sections: {
+        whatThisDoes: 'Advertise closed-world MCP tools except sequence.',
+        why: 'Cursors leaked open-world hints.',
+        linear: '[PAT-150](https://linear.app/patndev/issue/PAT-150)',
+        howTested: '- [x] `npm run test:mcp`'
+      },
+      issueNumber: 84,
+      iterations: 2,
+      tokens: { input: 100, output: 20, reasoning: 5 },
+      estimatedUsd: 0.0123,
+      runUrl: 'https://github.com/goodeats/canvas-sketch-vibe/actions/runs/1'
+    });
+    expect(body.startsWith('## What this does\n\nAdvertise closed-world MCP tools except sequence.')).toBe(
+      true
+    );
+    expect(body).toContain('## Why\n\nCursors leaked open-world hints.');
+    expect(body).toContain('## Linear\n\n[PAT-150](https://linear.app/patndev/issue/PAT-150)');
+    expect(body).toContain('Source issue: #84');
+    expect(body).toContain('Fixes PAT-150');
+    expect(body).toContain('## How it was tested\n\n- [x] `npm run test:mcp`');
+    expect(body).toContain('<summary>Agent-build details</summary>');
+    expect(body).toContain('Iterations: 2');
+    expect(body).toContain('Tokens in/out: 100 / 25');
+    expect(body).toContain('$0.0123');
+    expect(body).toContain('Run: https://github.com/goodeats/canvas-sketch-vibe/actions/runs/1');
+    expect(body.indexOf('## What this does')).toBeLessThan(body.indexOf('<details>'));
+    expect(body.indexOf('Fixes PAT-150')).toBeLessThan(body.indexOf('<details>'));
+  });
+
+  it('keeps a dotted path and inline code intact with no mid-sentence cut', () => {
+    const summary =
+      'Updates `buildAgentPrBody` in scripts/agent-loop.ts and package.json so `npm run verify` keeps inline code intact. It also fills the shared template.';
+    const body = buildAgentPrBody({
+      ticket: 'PAT-157',
+      sections: { whatThisDoes: summary },
+      iterations: 1,
+      tokens: {},
+      estimatedUsd: 0
+    });
+    expect(body).toContain(summary);
+    expect(body).toContain('scripts/agent-loop.ts');
+    expect(body).toContain('`npm run verify`');
+    expect(body).not.toContain('scripts.agent-loop');
+  });
+
+  it('falls back to the issue first paragraph plus diffstat when sections are empty', () => {
+    const body = buildAgentPrBody({
+      ticket: 'PAT-157',
+      sections: { whatThisDoes: '', why: '', linear: '', howTested: '' },
+      issueBody:
+        '## Problem\n\nLoop PR summaries are cut at the first period, even one inside scripts/agent-loop.ts.\n\n## Fix\n\nUse a template.',
+      diffStat:
+        ' .github/pull_request_template.md | 14 +++++\n scripts/agent-loop.ts | 40 ++++++----\n 2 files changed, 45 insertions(+), 9 deletions(-)',
+      iterations: 3,
+      tokens: { input: 10, output: 5 },
+      estimatedUsd: 0
+    });
+    expect(body).toContain(
+      'Loop PR summaries are cut at the first period, even one inside scripts/agent-loop.ts. (2 files changed, 45 insertions(+), 9 deletions(-))'
+    );
+    expect(body).toContain('- [x] `npm run verify` (agent-build iteration 3)');
+    expect(body).toContain('## Why');
+    expect(body).toContain('## Linear');
+    expect(body).not.toContain('undefined');
+  });
+});
+
+describe('agentBuildRunUrl', () => {
+  it('builds the Actions run URL when repo and run id are present', () => {
+    expect(
+      agentBuildRunUrl({
+        serverUrl: 'https://github.com',
+        repository: 'goodeats/canvas-sketch-vibe',
+        runId: '123'
+      })
+    ).toBe('https://github.com/goodeats/canvas-sketch-vibe/actions/runs/123');
+  });
+
+  it('returns null without a run id', () => {
+    expect(
+      agentBuildRunUrl({
+        repository: 'goodeats/canvas-sketch-vibe',
+        runId: null
+      })
+    ).toBeNull();
+  });
+});
+
+describe('pickAgentPublishBranch', () => {
+  it('keeps the stable ticket branch by default', () => {
+    expect(
+      pickAgentPublishBranch({
+        ticketBranch: 'agent/PAT-119',
+        runId: '45047181346'
+      })
+    ).toEqual({
+      branch: 'agent/PAT-119',
+      reason: 'use stable ticket branch'
+    });
+  });
+
+  it('reuses the ticket branch when an open PR already exists', () => {
+    const picked = pickAgentPublishBranch({
+      ticketBranch: 'agent/PAT-119',
+      runId: '1',
+      openPrUrl: 'https://github.com/goodeats/canvas-sketch-vibe/pull/99',
+      hasMergedPr: false
+    });
+    expect(picked.branch).toBe('agent/PAT-119');
+    expect(picked.reason).toMatch(/open PR/i);
+  });
+
+  it('switches to a per-run branch when the ticket head was already merged', () => {
+    expect(
+      pickAgentPublishBranch({
+        ticketBranch: 'agent/PAT-119',
+        runId: '45047181346',
+        hasMergedPr: true
+      })
+    ).toEqual({
+      branch: 'agent/PAT-119-45047181346',
+      reason: 'ticket branch already has a merged PR; use a per-run branch'
+    });
+  });
+
+  it('refuses a merged head when run id is missing', () => {
+    const picked = pickAgentPublishBranch({
+      ticketBranch: 'agent/PAT-119',
+      hasMergedPr: true
+    });
+    expect(picked.branch).toBeNull();
+    expect(picked.reason).toMatch(/run id/i);
+  });
+});
+
+describe('decidePushAndPrAction', () => {
+  it('creates on a fresh remote', () => {
+    expect(decidePushAndPrAction({ remoteBranchExists: false })).toEqual({
+      pushMode: 'create',
+      expectedRemoteSha: null,
+      prAction: 'create',
+      existingPrUrl: null,
+      reason: 'fresh remote branch; push and create PR'
+    });
+  });
+
+  it('uses force-with-lease on a stale remote then creates the PR', () => {
+    const decision = decidePushAndPrAction({
+      remoteBranchExists: true,
+      remoteBranchSha: 'abc1234deadbeef'
+    });
+    expect(decision.pushMode).toBe('force-with-lease');
+    expect(decision.expectedRemoteSha).toBe('abc1234deadbeef');
+    expect(decision.prAction).toBe('create');
+    expect(decision.existingPrUrl).toBeNull();
+  });
+
+  it('updates an existing open PR instead of creating a duplicate', () => {
+    const decision = decidePushAndPrAction({
+      remoteBranchExists: true,
+      remoteBranchSha: 'abc1234deadbeef',
+      openPrUrl: 'https://github.com/goodeats/canvas-sketch-vibe/pull/99'
+    });
+    expect(decision.pushMode).toBe('force-with-lease');
+    expect(decision.prAction).toBe('update');
+    expect(decision.existingPrUrl).toBe('https://github.com/goodeats/canvas-sketch-vibe/pull/99');
+  });
+});
+
+describe('buildGitPushArgs', () => {
+  it('emits a normal push for create mode', () => {
+    expect(buildGitPushArgs({ branch: 'agent/PAT-119', pushMode: 'create' })).toEqual([
+      'push',
+      '-u',
+      'origin',
+      'HEAD:refs/heads/agent/PAT-119'
+    ]);
+  });
+
+  it('pins force-with-lease to the fetched remote SHA', () => {
+    expect(
+      buildGitPushArgs({
+        branch: 'agent/PAT-119',
+        pushMode: 'force-with-lease',
+        expectedRemoteSha: 'abc1234deadbeef'
+      })
+    ).toEqual([
+      'push',
+      '--force-with-lease=refs/heads/agent/PAT-119:abc1234deadbeef',
+      '-u',
+      'origin',
+      'HEAD:refs/heads/agent/PAT-119'
+    ]);
+  });
+});
+
+describe('planAgentPublish', () => {
+  it('matches the PAT-119 re-run failure: stale remote, no open PR → force-with-lease + create', () => {
+    const plan = planAgentPublish({
+      ticketBranch: 'agent/PAT-119',
+      runId: '45047181346',
+      ticketRemoteExists: true,
+      ticketRemoteSha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      ticketOpenPrUrl: null,
+      ticketHasMergedPr: false
+    });
+    expect(plan.ok).toBe(true);
+    expect(plan.branch).toBe('agent/PAT-119');
+    expect(plan.pushMode).toBe('force-with-lease');
+    expect(plan.prAction).toBe('create');
+    expect(plan.pushArgs?.[1]).toBe(
+      '--force-with-lease=refs/heads/agent/PAT-119:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+    );
+  });
+
+  it('updates an open PR on the stable ticket branch', () => {
+    const plan = planAgentPublish({
+      ticketBranch: 'agent/PAT-119',
+      runId: '9',
+      ticketRemoteExists: true,
+      ticketRemoteSha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      ticketOpenPrUrl: 'https://github.com/goodeats/canvas-sketch-vibe/pull/99',
+      ticketHasMergedPr: false
+    });
+    expect(plan.branch).toBe('agent/PAT-119');
+    expect(plan.prAction).toBe('update');
+    expect(plan.existingPrUrl).toContain('/pull/99');
+    expect(plan.pushMode).toBe('force-with-lease');
+  });
+
+  it('uses a per-run branch after the ticket head was merged, and can force-with-lease that too', () => {
+    const plan = planAgentPublish({
+      ticketBranch: 'agent/PAT-119',
+      runId: '45047181346',
+      ticketRemoteExists: true,
+      ticketRemoteSha: 'cccccccccccccccccccccccccccccccccccccccc',
+      ticketOpenPrUrl: null,
+      ticketHasMergedPr: true,
+      perRunRemoteExists: true,
+      perRunRemoteSha: 'dddddddddddddddddddddddddddddddddddddddd',
+      perRunOpenPrUrl: null
+    });
+    expect(plan.ok).toBe(true);
+    expect(plan.branch).toBe('agent/PAT-119-45047181346');
+    expect(plan.pushMode).toBe('force-with-lease');
+    expect(plan.prAction).toBe('create');
+    expect(plan.pushArgs?.[1]).toBe(
+      '--force-with-lease=refs/heads/agent/PAT-119-45047181346:dddddddddddddddddddddddddddddddddddddddd'
+    );
+  });
+
+  it('creates a fresh per-run branch when the merged ticket head has no leftover remote tip', () => {
+    const plan = planAgentPublish({
+      ticketBranch: 'agent/PAT-119',
+      runId: '45047181346',
+      ticketRemoteExists: false,
+      ticketOpenPrUrl: null,
+      ticketHasMergedPr: true,
+      perRunRemoteExists: false
+    });
+    expect(plan.branch).toBe('agent/PAT-119-45047181346');
+    expect(plan.pushMode).toBe('create');
+    expect(plan.prAction).toBe('create');
+  });
+});
+
+describe('mergeLatestDevIntoBranch', () => {
+  it('reports already up to date when HEAD contains origin/dev', () => {
+    /** @type {string[][]} */
+    const calls = [];
+    const runGit = (cmd, args) => {
+      calls.push([cmd, ...args]);
+      const key = args.join(' ');
+      if (key === 'fetch origin dev') return { status: 0, stdout: '', stderr: '' };
+      if (key === 'rev-parse origin/dev') {
+        return { status: 0, stdout: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n', stderr: '' };
+      }
+      if (key === 'merge-base HEAD origin/dev') {
+        return { status: 0, stdout: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n', stderr: '' };
+      }
+      throw new Error(`unexpected git ${key}`);
+    };
+    const result = mergeLatestDevIntoBranch({ repoRoot: '/tmp/repo', runGit });
+    expect(result.ok).toBe(true);
+    expect(result.alreadyUpToDate).toBe(true);
+    expect(result.conflict).toBe(false);
+    expect(calls.some((c) => c.includes('merge'))).toBe(false);
+  });
+
+  it('merges origin/dev when the tip moved', () => {
+    /** @type {string[][]} */
+    const calls = [];
+    const runGit = (_cmd, args) => {
+      calls.push(args);
+      const key = args.join(' ');
+      if (key === 'fetch origin dev') return { status: 0, stdout: '', stderr: '' };
+      if (key === 'rev-parse origin/dev') {
+        return { status: 0, stdout: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n', stderr: '' };
+      }
+      if (key === 'merge-base HEAD origin/dev') {
+        return { status: 0, stdout: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n', stderr: '' };
+      }
+      if (key === 'merge --no-edit origin/dev') {
+        return { status: 0, stdout: 'Merge made by the ort strategy.\n', stderr: '' };
+      }
+      throw new Error(`unexpected git ${key}`);
+    };
+    const result = mergeLatestDevIntoBranch({ repoRoot: '/tmp/repo', runGit });
+    expect(result.ok).toBe(true);
+    expect(result.alreadyUpToDate).toBe(false);
+    expect(result.reason).toMatch(/merged origin\/dev/);
+    expect(calls.some((c) => c.join(' ') === 'merge --no-edit origin/dev')).toBe(true);
+  });
+
+  it('aborts and flags conflict when the merge fails', () => {
+    /** @type {string[][]} */
+    const calls = [];
+    const runGit = (_cmd, args) => {
+      calls.push(args);
+      const key = args.join(' ');
+      if (key === 'fetch origin dev') return { status: 0, stdout: '', stderr: '' };
+      if (key === 'rev-parse origin/dev') {
+        return { status: 0, stdout: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n', stderr: '' };
+      }
+      if (key === 'merge-base HEAD origin/dev') {
+        return { status: 0, stdout: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n', stderr: '' };
+      }
+      if (key === 'merge --no-edit origin/dev') {
+        return {
+          status: 1,
+          stdout:
+            'Auto-merging scripts/agent-loop.ts\nCONFLICT (content): Merge conflict in scripts/agent-loop.ts\n',
+          stderr: 'Automatic merge failed; fix conflicts and then commit the result.\n'
+        };
+      }
+      if (key === 'merge --abort') return { status: 0, stdout: '', stderr: '' };
+      throw new Error(`unexpected git ${key}`);
+    };
+    const result = mergeLatestDevIntoBranch({ repoRoot: '/tmp/repo', runGit });
+    expect(result.ok).toBe(false);
+    expect(result.conflict).toBe(true);
+    expect(result.reason).toMatch(/merge conflict/i);
+    expect(calls.some((c) => c.join(' ') === 'merge --abort')).toBe(true);
+  });
+});
+
+describe('buildMergeDevConflictComment / buildGhPrAddLabelArgs', () => {
+  it('mentions that automerge was not applied', () => {
+    const body = buildMergeDevConflictComment({
+      mergeOutput: 'CONFLICT (content): Merge conflict in scripts/agent-loop.ts'
+    });
+    expect(body).toContain('Automerge was **not** applied');
+    expect(body).toContain('conflict');
+    expect(body).toContain('CONFLICT (content)');
+  });
+
+  it('builds a single-label edit argv', () => {
+    expect(
+      buildGhPrAddLabelArgs({
+        prUrl: 'https://github.com/goodeats/canvas-sketch-vibe/pull/99',
+        label: 'automerge'
+      })
+    ).toEqual([
+      'pr',
+      'edit',
+      'https://github.com/goodeats/canvas-sketch-vibe/pull/99',
+      '--add-label',
+      'automerge'
+    ]);
+  });
+});
+
+describe('updateBranchFromDevThenAutomerge', () => {
+  it('skips the label and comments when merging latest dev conflicts', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'agent-loop-merge-'));
+    /** @type {string[][]} */
+    const ghCalls = [];
+    const runGit = (_cmd, args) => {
+      const key = args.join(' ');
+      if (key === 'fetch origin dev') return { status: 0, stdout: '', stderr: '' };
+      if (key === 'rev-parse origin/dev') {
+        return { status: 0, stdout: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n', stderr: '' };
+      }
+      if (key === 'merge-base HEAD origin/dev') {
+        return { status: 0, stdout: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n', stderr: '' };
+      }
+      if (key === 'merge --no-edit origin/dev') {
+        return {
+          status: 1,
+          stdout: 'CONFLICT (content): Merge conflict in README.md\n',
+          stderr: 'Automatic merge failed; fix conflicts and then commit the result.\n'
+        };
+      }
+      if (key === 'merge --abort') return { status: 0, stdout: '', stderr: '' };
+      throw new Error(`unexpected git ${key}`);
+    };
+    const runGh = (args) => {
+      ghCalls.push(args);
+      return { status: 0, stdout: '', stderr: '' };
+    };
+    const result = updateBranchFromDevThenAutomerge({
+      repoRoot: tmp,
+      branch: 'agent/PAT-210',
+      prUrl: 'https://github.com/goodeats/canvas-sketch-vibe/pull/210',
+      runGit,
+      runGh
+    });
+    expect(result.ok).toBe(false);
+    expect(result.labeled).toBe(false);
+    expect(result.conflict).toBe(true);
+    expect(ghCalls[0]?.[0]).toBe('pr');
+    expect(ghCalls[0]?.[1]).toBe('comment');
+    expect(ghCalls.some((c) => c.includes('automerge'))).toBe(false);
+  });
+
+  it('pushes a merge commit then adds automerge when the tip moved', () => {
+    /** @type {string[][]} */
+    const gitCalls = [];
+    /** @type {string[][]} */
+    const ghCalls = [];
+    const runGit = (_cmd, args) => {
+      gitCalls.push(args);
+      const key = args.join(' ');
+      if (key === 'fetch origin dev') return { status: 0, stdout: '', stderr: '' };
+      if (key === 'rev-parse origin/dev') {
+        return { status: 0, stdout: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n', stderr: '' };
+      }
+      if (key === 'merge-base HEAD origin/dev') {
+        return { status: 0, stdout: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n', stderr: '' };
+      }
+      if (key === 'merge --no-edit origin/dev') {
+        return { status: 0, stdout: 'Merge made by the ort strategy.\n', stderr: '' };
+      }
+      if (key === 'push origin HEAD:refs/heads/agent/PAT-210') {
+        return { status: 0, stdout: '', stderr: '' };
+      }
+      throw new Error(`unexpected git ${key}`);
+    };
+    const runGh = (args) => {
+      ghCalls.push(args);
+      return { status: 0, stdout: '', stderr: '' };
+    };
+    const result = updateBranchFromDevThenAutomerge({
+      repoRoot: '/tmp/repo',
+      branch: 'agent/PAT-210',
+      prUrl: 'https://github.com/goodeats/canvas-sketch-vibe/pull/210',
+      runGit,
+      runGh
+    });
+    expect(result.ok).toBe(true);
+    expect(result.labeled).toBe(true);
+    expect(result.alreadyUpToDate).toBe(false);
+    expect(gitCalls.some((c) => c.join(' ') === 'push origin HEAD:refs/heads/agent/PAT-210')).toBe(true);
+    expect(ghCalls[0]).toEqual([
+      'pr',
+      'edit',
+      'https://github.com/goodeats/canvas-sketch-vibe/pull/210',
+      '--add-label',
+      'automerge'
+    ]);
+  });
+
+  it('adds automerge without pushing when already up to date', () => {
+    /** @type {string[][]} */
+    const gitCalls = [];
+    /** @type {string[][]} */
+    const ghCalls = [];
+    const runGit = (_cmd, args) => {
+      gitCalls.push(args);
+      const key = args.join(' ');
+      if (key === 'fetch origin dev') return { status: 0, stdout: '', stderr: '' };
+      if (key === 'rev-parse origin/dev') {
+        return { status: 0, stdout: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n', stderr: '' };
+      }
+      if (key === 'merge-base HEAD origin/dev') {
+        return { status: 0, stdout: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n', stderr: '' };
+      }
+      throw new Error(`unexpected git ${key}`);
+    };
+    const runGh = (args) => {
+      ghCalls.push(args);
+      return { status: 0, stdout: '', stderr: '' };
+    };
+    const result = updateBranchFromDevThenAutomerge({
+      repoRoot: '/tmp/repo',
+      branch: 'agent/PAT-210',
+      prUrl: 'https://github.com/goodeats/canvas-sketch-vibe/pull/210',
+      runGit,
+      runGh
+    });
+    expect(result.ok).toBe(true);
+    expect(result.labeled).toBe(true);
+    expect(result.alreadyUpToDate).toBe(true);
+    expect(gitCalls.some((c) => c[0] === 'push')).toBe(false);
+    expect(ghCalls).toHaveLength(1);
+  });
+});

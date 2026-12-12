@@ -3,7 +3,9 @@ import { ROLLS_PATH, STARRED_ROLLS_PATH } from '@shared/rolls/feed';
 import { SAVED_DESIGNS_PATH } from '@shared/saved-designs';
 import {
   BookOpen,
+  FlaskConical,
   GraduationCap,
+  Home,
   Images,
   Layers,
   LayoutDashboard,
@@ -37,6 +39,7 @@ import {
 import { TriangleMark, Wordmark } from './wordmark';
 
 export type RollsSection =
+  | 'home'
   | 'feed'
   | 'detail'
   | 'lab'
@@ -48,10 +51,11 @@ export type RollsSection =
   | 'collections'
   | 'offers'
   | 'publications'
+  | 'campaigns'
   | 'saved-designs';
 
 const itemClass =
-  'min-h-11 min-w-11 data-active:bg-sidebar-accent data-active:shadow-[inset_2px_0_0_0_var(--brand)]';
+  'min-h-11 min-w-11 group-data-[collapsible=icon]:[&>span]:sr-only data-active:bg-sidebar-accent data-active:shadow-[inset_2px_0_0_0_var(--brand)]';
 
 export function RollSidebar({
   section,
@@ -90,8 +94,14 @@ export function RollSidebarBody({
     <>
       <SidebarHeader>
         <div className="flex items-center gap-2 px-1 py-1">
-          <TriangleMark />
-          <Wordmark className="group-data-[collapsible=icon]:hidden" />
+          <Link
+            to="/"
+            className="flex min-w-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          >
+            <TriangleMark />
+            <Wordmark className="group-data-[collapsible=icon]:hidden" />
+            <span className="sr-only"> home</span>
+          </Link>
           {staging ? (
             <Badge variant="secondary" className="group-data-[collapsible=icon]:hidden">
               Staging
@@ -104,6 +114,14 @@ export function RollSidebarBody({
           <SidebarGroupLabel>Library</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={section === 'home'} tooltip="Home" className={itemClass}>
+                  <Link to="/" aria-current={section === 'home' ? 'page' : undefined}>
+                    <Home />
+                    <span>Home</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={recent} tooltip="Recent" className={itemClass}>
                   <Link to={ROLLS_PATH} aria-current={recent ? 'page' : undefined}>
@@ -236,6 +254,19 @@ export function RollSidebarBody({
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'campaigns'}
+                  tooltip="Campaigns"
+                  className={itemClass}
+                >
+                  <Link to="/campaigns" aria-current={section === 'campaigns' ? 'page' : undefined}>
+                    <FlaskConical />
+                    <span>Campaigns</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -328,6 +359,14 @@ export function RollSidebarBody({
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Campaigns" className={itemClass}>
+                  <Link to="/campaigns">
+                    <FlaskConical />
+                    <span>Campaigns</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
                 <SidebarMenuButton asChild tooltip="Saved designs" className={itemClass}>
                   <Link to={SAVED_DESIGNS_PATH}>
                     <SwatchBook />
@@ -348,7 +387,11 @@ export function RollSidebarBody({
           </SidebarMenuItem>
           <SidebarMenuItem>
             <form method="post" action="/logout" onSubmit={() => posthog.reset()}>
-              <SidebarMenuButton type="submit" tooltip="Sign out" className="min-h-11">
+              <SidebarMenuButton
+                type="submit"
+                tooltip="Sign out"
+                className="min-h-11 group-data-[collapsible=icon]:[&>span]:sr-only"
+              >
                 <LogOut />
                 <span>Sign out</span>
               </SidebarMenuButton>

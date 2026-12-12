@@ -9,6 +9,7 @@ import {
   renderSvg,
   type Scene
 } from '@canvas-sketch-vibe/triangle-core';
+import { ENGINE_RELEASE_CATALOG } from '@canvas-sketch-vibe/triangle-core/engine-info';
 import { renderPng } from '@canvas-sketch-vibe/triangle-core/png';
 import { HOSTED_SEQUENCE_OUTPUT_MAX_BYTES } from '@canvas-sketch-vibe/triangle-core/sequence';
 import { Client } from '@modelcontextprotocol/client';
@@ -16,6 +17,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import Database from 'better-sqlite3';
 import { PNG } from 'pngjs';
 import { afterEach, describe, expect, it } from 'vitest';
+import { IN_APP_DOC_FILES } from '../../../shared/docs/in-app-doc-files.js';
 import {
   LOCAL_PUBLIC_BASE_URL,
   MCP_HTTP_MAX_REQUEST_BODY_BYTES,
@@ -133,6 +135,10 @@ describe('triangle MCP server over stdio', () => {
       expect(tool.annotations?.openWorldHint, tool.name).toBe(tool.name === 'sequence');
     }
     const roll = tools.find((tool) => tool.name === 'roll');
+    expect(tools.find((tool) => tool.name === 'list_presets')?.description).toContain('triangle://docs/');
+    expect(tools.find((tool) => tool.name === 'validate_recipe')?.description).toContain(
+      'triangle://docs/recipes'
+    );
     const properties = roll?.inputSchema.properties as
       | Record<string, { properties?: object; default?: unknown }>
       | undefined;
@@ -194,8 +200,9 @@ describe('triangle MCP server over stdio', () => {
     const links = rolled.content.filter((block) => block.type === 'resource_link') as Content[];
     const pngLink = links.find((block) => block.mimeType === 'image/png');
     const svgLink = links.find((block) => block.mimeType === 'image/svg+xml');
-    expect(pngLink?.uri).toBe(`${LOCAL_PUBLIC_BASE_URL}/api/rolls/${roll?.rollId}.png`);
-    expect(svgLink?.uri).toBe(`${LOCAL_PUBLIC_BASE_URL}/api/rolls/${roll?.rollId}.svg`);
+    expect(pngLink?.uri).toBe(`${LOCAL_PUBLIC_BASE_URL}/api/rolls/${roll?.rollId}.png?download=1`);
+    expect(svgLink?.uri).toBe(`${LOCAL_PUBLIC_BASE_URL}/api/rolls/${roll?.rollId}.svg?download=1`);
+    expect(pngLink?.name).toMatch(/^traingles-/);
 
     const listed = await client.listResources();
     expect(listed.resources.map((resource) => resource.uri)).toEqual(
@@ -220,10 +227,66 @@ describe('triangle MCP server over stdio', () => {
 
     const { prompts } = await client.listPrompts();
     expect(prompts.map((prompt) => prompt.name)).toContain('make-art');
+    expect(prompts.find((prompt) => prompt.name === 'make-art')?.description).toContain(
+      'triangle://docs/first-image'
+    );
     const prompt = await client.getPrompt({ name: 'make-art', arguments: { idea: 'navy with two pinks' } });
     const promptText = (prompt.messages[0]?.content as { text?: string } | undefined)?.text ?? '';
     expect(promptText).toContain('navy with two pinks');
     expect(promptText).toContain('green-field');
+    expect(promptText).toContain('triangle://docs/recipes');
+    expect(promptText).toContain('triangle://docs/first-image');
+    expect(promptText).not.toContain('first-mvp-image');
+  });
+
+  it('lists every how-it-works doc ahead of the newest rolls and reads the app Markdown', async () => {
+    const { client, call } = await connect('modern');
+    const docUris = Object.values(IN_APP_DOC_FILES).map((doc) => `triangle://docs/${doc.slug}`);
+    const catalogUri = 'triangle://engines';
+    const staticUris = [...docUris, catalogUri];
+
+    const empty = await client.listResources();
+    expect(empty.resources.map((resource) => resource.uri)).toEqual(staticUris);
+    expect(empty.resources[0]).toMatchObject({
+      uri: docUris[0],
+      name: 'index',
+      title: 'Docs',
+      mimeType: 'text/markdown'
+    });
+
+    const recipes = await client.readResource({ uri: 'triangle://docs/recipes' });
+    expect(recipes.contents[0]).toMatchObject({
+      uri: 'triangle://docs/recipes',
+      mimeType: 'text/markdown'
+    });
+    expect((recipes.contents[0] as { text?: string }).text).toBe(
+      readFileSync(join(packageRoot, '..', '..', 'docs', 'web', 'recipes.md'), 'utf8')
+    );
+
+    const firstImage = await client.readResource({ uri: 'triangle://docs/first-image' });
+    expect((firstImage.contents[0] as { text?: string }).text).toBe(
+      readFileSync(join(packageRoot, '..', '..', 'docs', 'guides', 'first-image', 'README.md'), 'utf8')
+    );
+    const engineCatalog = await client.readResource({ uri: catalogUri });
+    expect(engineCatalog.contents[0]).toMatchObject({
+      uri: catalogUri,
+      mimeType: 'application/json',
+      text: JSON.stringify(ENGINE_RELEASE_CATALOG)
+    });
+
+    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const rolled = await call('roll', {
+      recipe: presets.find((preset) => preset.name === 'green-field')?.recipe,
+      count: 1,
+      width: 64
+    });
+    expect(rolled.isError).toBeFalsy();
+    const listed = await client.listResources();
+    expect(listed.resources.slice(0, staticUris.length).map((resource) => resource.uri)).toEqual(staticUris);
+    const firstRoll = listed.resources.findIndex((resource) => resource.uri.includes('/api/rolls/'));
+    expect(firstRoll).toBe(staticUris.length);
+
+    await expect(client.readResource({ uri: 'triangle://docs/not-a-doc' })).rejects.toThrow();
   });
 
   it('saves a roll by default and skips the store when save is false', async () => {
@@ -345,6 +408,61 @@ describe('triangle MCP server over stdio', () => {
       revision: 1,
       created: false
     });
+  });
+
+  it('prints a stored roll at a custom physical size with the shared normalizer', async () => {
+    const { call } = await connect('modern');
+    const recipe = {
+      schemaVersion: 1,
+      name: 'mcp-print-size',
+      canvas: { width: 64, height: 64, background: '#000000' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'random', count: 1 },
+            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ffffff'],
+            fill: { basis: 'defined', color: '#ffffff' }
+          }
+        }
+      ]
+    };
+    const rolled = await call('roll', { recipe, seed: 'print-size', save: true, width: 64 });
+    expect(rolled.isError).toBeFalsy();
+    const [roll] = structured<{ rolls: Roll[] }>(rolled).rolls;
+    if (!roll?.rollId) throw new Error('roll returned no rollId');
+
+    const printed = await call('get_roll_image', {
+      rollId: roll.rollId,
+      size: '2x3',
+      units: 'in',
+      bleed: false
+    });
+    expect(printed.isError).toBeFalsy();
+    const printPng = printed.content.find((block) => block.type === 'image') as Content;
+    expect(pngWidth(printPng)).toBe(600);
+    expect(pngHeight(printPng)).toBe(900);
+
+    const landscape = await call('get_roll_image', {
+      rollId: roll.rollId,
+      size: '2x3',
+      orientation: 'landscape',
+      dpi: 100
+    });
+    expect(landscape.isError).toBeFalsy();
+    const landscapePng = landscape.content.find((block) => block.type === 'image') as Content;
+    expect(pngWidth(landscapePng)).toBe(300);
+    expect(pngHeight(landscapePng)).toBe(200);
+
+    const stored = await call('get_roll_image', { rollId: roll.rollId });
+    expect(pngWidth(stored.content.find((block) => block.type === 'image') as Content)).toBe(64);
+
+    const rejected = await call('get_roll_image', {
+      rollId: roll.rollId,
+      size: 'poster'
+    });
+    expect(rejected.isError).toBe(true);
+    expect(rejected.content[0]?.text).toContain('unknown print size');
   });
 
   it('validates, saves, and rolls match-stroke recipes with CLI/MCP same-seed parity', async () => {
@@ -695,7 +813,7 @@ describe('triangle MCP server over stdio', () => {
     const rolled = await call('roll', { recipe, seed: 'golden', width: 200, save: false });
     expect(rolled.isError).toBeFalsy();
     expect(structured<{ rolls: Roll[] }>(rolled).rolls[0]).toMatchObject({
-      engineVersion: '2.6.0',
+      engineVersion: '2.11.0',
       items: 12
     });
 

@@ -1,0 +1,33 @@
+---
+description: TypeScript-only sources; allowed file extensions and explicit exceptions
+alwaysApply: true
+---
+
+# Languages and file types
+
+Hand-written code in this repo is **TypeScript only** (`.ts` / `.tsx`). Do not
+add new vanilla JS (`.js` / `.mjs` / `.cjs`), shell, or other languages unless
+the path is already on the allowlist in `scripts/check-structure.ts` with a
+documented reason.
+
+## Do
+
+- Write scripts, tests, app, server, shared, and packages as TypeScript
+- Run scripts with `tsx` or `node --import tsx` (already in the repo)
+- Follow [`docs/languages-and-file-types.md`](../../docs/languages-and-file-types.md)
+
+## Don't
+
+- Add `.js` / `.mjs` / `.cjs` sources "just for a script"
+- Add `.py` / `.go` / `.rs` / new `.sh` without an allowlist entry + doc update
+- Bypass `check:structure` or delete its language rules to get green
+
+## Exceptions
+
+Only the paths listed in `PATH_ALLOWLIST` / `EXTENSIONLESS_ALLOWLIST` in
+`scripts/check-structure.ts` (mirrored in the doc) may stay non-TypeScript.
+`public/sw.js` is the sole hand-written JS file (browser service worker).
+Shell wrappers under `scripts/*.sh` stay bash because GitHub Actions / Fly
+invoke them as entrypoints; they must only call TypeScript.
+
+Enforced by `npm run check:structure`.

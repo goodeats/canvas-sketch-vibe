@@ -1,8 +1,9 @@
 import { ROLLS_PATH } from '@shared/rolls/feed';
 import { Images, LayoutDashboard, PenTool } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useRouteLoaderData } from 'react-router';
-import { AppPanels, type AppPanelsLayout, type AppPanelTab } from '@/components/layout/app-panels';
+import { Link, useRouteLoaderData } from 'react-router';
+import type { AppPanelsLayout, AppPanelTab } from '@/components/layout/app-panels';
+import { AppShell } from '@/components/layout/app-shell';
 import { RollSidebarBody, type RollsSection } from './roll-sidebar';
 import { Wordmark } from './wordmark';
 
@@ -11,7 +12,8 @@ const STUDIO_SECTIONS = new Set<RollsSection>([
   'artworks',
   'collections',
   'offers',
-  'publications'
+  'publications',
+  'campaigns'
 ]);
 
 export function RollsShell({
@@ -21,6 +23,8 @@ export function RollsShell({
   defaultOpen,
   defaultRightOpen = false,
   layout = 'auto',
+  headerTitle,
+  headerActions,
   right,
   children,
   className
@@ -31,6 +35,8 @@ export function RollsShell({
   defaultOpen?: boolean;
   defaultRightOpen?: boolean;
   layout?: AppPanelsLayout;
+  headerTitle?: ReactNode;
+  headerActions?: ReactNode;
   right?: ReactNode;
   children: ReactNode;
   className?: string;
@@ -67,17 +73,23 @@ export function RollsShell({
   ];
 
   return (
-    <AppPanels
+    <AppShell
       layout={layout}
       className={className}
       defaultLeftOpen={leftOpen}
       defaultRightOpen={rightOpen}
       tabs={tabs}
+      headerTitle={headerTitle}
+      headerActions={headerActions}
       brand={
-        <>
+        <Link
+          to="/"
+          className="flex min-w-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
           <Wordmark className="text-foreground" />
+          <span className="sr-only"> home</span>
           {staging ? <span className="text-muted-foreground text-xs">Staging</span> : null}
-        </>
+        </Link>
       }
       left={
         <RollSidebarBody
@@ -87,9 +99,9 @@ export function RollsShell({
           staging={staging}
         />
       }
-      right={right ?? <p className="text-muted-foreground p-4 text-sm">Open a roll to see its details.</p>}
+      right={right}
     >
       {children}
-    </AppPanels>
+    </AppShell>
   );
 }

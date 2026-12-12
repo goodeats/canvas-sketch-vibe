@@ -33,9 +33,9 @@ Use this when extending the app beyond the sketch workspace — especially when 
 ## Checklist — server (Express)
 
 1. **Service** — `server/services/{feature}-service.ts` orchestrates validation → provider/repo → response.
-2. **Routes** — `server/routes/{feature}-routes.ts`; mount in `server/app.ts` under `/api`.
+2. **Routes** — React Router resource routes under `prefix('api', [...])` in `app/routes.ts` (loader/action, no default export; see `src/routes/api.generation.*.ts` / `api.sketches.*.ts`). Add the path to `isReactRouterApi` in `server/app.ts` so Express leaves the body unread and does not JSON-404 it. All `/api` resources are RR; Express only JSON-404s unknown `/api/*`.
 3. **Errors** — use `ValidationError` (400), `NotFoundError` (404), `ProviderError` (502/503/504) from `server/errors.ts`.
-4. **Route handler pattern** — try/catch, `getErrorStatus` + `getErrorMessage`, JSON `{ message }` on failure.
+4. **Route handler pattern** — try/catch (or `generationJsonResponse`-style helpers), `getErrorStatus` + `getErrorMessage`, JSON `{ message }` on failure.
 5. **Secrets** — read from `process.env` only on server; document in `.env.example`; load via `dotenv` in `server/index.ts`.
 6. **Never commit** `.env`, `.env.*` overrides, `*.pem`, or `*.key` — listed in `.gitignore`. Keep `.env.example` tracked (`!.env.example`).
 7. **No mutating GET.** Browser POST/PUT/PATCH/DELETE are origin-checked by `server/middleware/origin-guard.ts` (skip `/mcp` and `/healthz`). Don't add a CSRF token; don't switch cookies off `SameSite=Lax`.
@@ -110,7 +110,7 @@ Add a vendor = new provider file + register in `index.ts` + add models to `share
 | Shared types/schemas | `shared/generation/` |
 | Provider | `server/generation/providers/huggingface-provider.ts` |
 | Service | `server/services/image-generation-service.ts` |
-| Routes | `server/routes/generation-routes.ts` |
+| Routes | `src/routes/api.generation.*.ts` (+ `isReactRouterApi` in `server/app.ts`) |
 | Client API | `src/features/generation/api/generation-client.ts` |
 | Hooks | `src/features/generation/hooks/use-generation.ts` |
 | View + stories | `src/features/generation/components/image-generation-view.tsx` |

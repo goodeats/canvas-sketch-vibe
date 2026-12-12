@@ -1,5 +1,11 @@
 import { formatCreated } from '@features/rolls/components/roll-time';
 import { type ArtworkSummary, artworkPath } from '@shared/studio/artworks';
+import {
+  CAMPAIGN_STATUS_LABELS,
+  CAMPAIGN_VARIANT_RESULT_LABELS,
+  campaignPath,
+  formatMetricValue
+} from '@shared/studio/campaigns';
 import { type OfferSummary, offerPath } from '@shared/studio/offers';
 import {
   formatPublicationDateInput,
@@ -350,6 +356,53 @@ export function PublicationDetailView({
             </Button>
           </div>
         </Form>
+      </section>
+
+      <section
+        aria-labelledby="publication-campaigns-heading"
+        className="flex min-w-0 flex-col gap-3 border-t pt-6"
+      >
+        <div className="flex flex-col gap-1">
+          <h2 id="publication-campaigns-heading" className="text-sm font-medium">
+            Campaigns
+          </h2>
+          <p className="text-muted-foreground text-sm leading-6">
+            Creative variants that link this publication for reference numbers only.
+          </p>
+        </div>
+        {publication.campaigns.length === 0 ? (
+          <p className="text-muted-foreground text-sm leading-6">
+            Not linked to any campaign variant. Open{' '}
+            <Link
+              to="/campaigns"
+              className="underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              Campaigns
+            </Link>{' '}
+            to attach it.
+          </p>
+        ) : (
+          <ul className="grid min-w-0 list-none grid-cols-1 gap-2 md:grid-cols-2">
+            {publication.campaigns.map((link) => (
+              <li
+                key={link.variantId}
+                className="bg-card flex min-w-0 flex-col gap-1 rounded-lg border p-2.5"
+              >
+                <Link
+                  to={campaignPath(link.campaignId)}
+                  className="min-w-0 truncate text-sm font-medium underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  {link.campaignName}
+                </Link>
+                <p className="text-muted-foreground text-xs">
+                  {link.angleName} · {CAMPAIGN_STATUS_LABELS[link.campaignStatus]} ·{' '}
+                  {CAMPAIGN_VARIANT_RESULT_LABELS[link.result]} · {link.metricLabel}{' '}
+                  {formatMetricValue(link.metricValue)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section

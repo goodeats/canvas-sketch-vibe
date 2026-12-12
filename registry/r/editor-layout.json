@@ -1,0 +1,24 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "editor-layout",
+  "title": "Editor Layout",
+  "description": "Editor page (/lab): icon-rail nav, canvas in the main stage, one right controls edge on desktop and the details sheet on a phone.",
+  "dependencies": [
+    "react-router"
+  ],
+  "registryDependencies": [
+    "@traingles/app-shell"
+  ],
+  "files": [
+    {
+      "path": "src/components/layout/editor-layout.tsx",
+      "content": "import type { ReactNode } from 'react';\n\nimport type { AppPanelsLayout } from '@/components/layout/app-panels';\nimport { RollsShell } from '@/features/rolls/components/rolls-shell';\n\n/**\n * Editor page (`/lab`): nav collapses to an icon rail, canvas in the main stage,\n * one controls edge on the right (desktop) or in the details sheet (phone).\n */\nexport function EditorLayout({\n  staging,\n  layout,\n  className,\n  title,\n  actions,\n  right,\n  defaultOpen,\n  defaultRightOpen = true,\n  children\n}: {\n  staging: boolean;\n  layout?: AppPanelsLayout;\n  className?: string;\n  title?: ReactNode;\n  actions?: ReactNode;\n  right?: ReactNode;\n  defaultOpen?: boolean;\n  defaultRightOpen?: boolean;\n  children: ReactNode;\n}) {\n  return (\n    <RollsShell\n      section=\"lab\"\n      starred={false}\n      staging={staging}\n      layout={layout}\n      className={className}\n      headerTitle={title}\n      headerActions={actions}\n      right={right}\n      defaultOpen={defaultOpen}\n      defaultRightOpen={defaultRightOpen}\n    >\n      <div data-layout-kind=\"editor\" className=\"flex min-h-0 min-w-0 flex-1 flex-col\">\n        {children}\n      </div>\n    </RollsShell>\n  );\n}\n",
+      "type": "registry:component"
+    }
+  ],
+  "categories": [
+    "application",
+    "layout"
+  ],
+  "type": "registry:block"
+}

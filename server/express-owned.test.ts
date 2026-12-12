@@ -15,6 +15,11 @@ describe('expressOwned (Vite combined-server skip list)', () => {
     '/s',
     '/s/abcdefghijklmnopqrstuv',
     '/s/abcdefghijklmnopqrstuv/image.png',
+    '/o',
+    '/o/calm-nursery',
+    '/o/calm-nursery/image.png',
+    '/go',
+    '/go/pub_abc',
     '/api/sketches',
     '/sketches/assets/x.png'
   ])('skips %s', (path) => {

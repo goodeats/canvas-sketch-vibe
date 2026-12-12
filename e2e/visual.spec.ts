@@ -53,6 +53,12 @@ test.describe('gallery screenshots', () => {
       ['desktop', desktop],
       ['phone', phone]
     ] as const) {
+      test(`/ home ${theme} ${size}`, async ({ page }) => {
+        await openThemed(page, 'http://localhost:5173/', theme, viewport);
+        await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
+        await expect(page).toHaveScreenshot(`home-${theme}-${size}.png`, { animations: 'disabled' });
+      });
+
       test(`/rolls ${theme} ${size}`, async ({ page }) => {
         await openThemed(page, 'http://localhost:5173/rolls', theme, viewport);
         await expect(page.getByRole('heading', { name: 'Recent' })).toBeVisible();
@@ -74,13 +80,9 @@ test.describe('gallery screenshots', () => {
 
       test(`/lab ${theme} ${size}`, async ({ page }) => {
         await openThemed(page, 'http://localhost:5173/lab', theme, viewport);
-        await expect(page.getByRole('heading', { name: 'Lab' })).toBeVisible();
-        if (size === 'phone') {
-          await page.getByRole('button', { name: 'Open details' }).click();
-          await expect(page.getByRole('link', { name: 'Preset grid-minimal' })).toBeVisible();
-        } else {
-          await expect(page.getByRole('heading', { name: 'Presets' })).toBeVisible();
-        }
+        await expect(page.getByRole('heading', { name: 'Start a piece' })).toBeVisible();
+        await expect(page.getByRole('button', { name: /^Blank canvas/ })).toBeVisible();
+        await expect(page.getByRole('button', { name: /^From a preset/ })).toBeVisible();
         await expect(page).toHaveScreenshot(`lab-${theme}-${size}.png`, { animations: 'disabled' });
       });
 
@@ -127,3 +129,25 @@ test.describe('gallery screenshots', () => {
     }
   }
 });
+
+for (const [size, viewport] of [['desktop', desktop], ['phone', phone]] as const) {
+  test(`/lab selected layer inspector ${size}`, async ({ page }) => {
+    await openThemed(page, 'http://localhost:5173/lab?preset=layered-stroke', 'light', viewport);
+    const preview = page.locator('[data-lab-preview] img');
+    await expect(preview).toBeVisible();
+    const originalPreview = await preview.getAttribute('src');
+    if (size === 'phone') await page.getByRole('button', { name: 'Open details' }).click();
+    const details = page.locator('#app-details-docked:visible, #app-details-panel:visible');
+    await details.getByLabel('Seed', { exact: true }).fill('inspectr');
+    await expect(preview).not.toHaveAttribute('src', originalPreview ?? '');
+    await settle(page);
+    const layers = details.getByRole('region', { name: 'Layers', exact: true });
+    await layers.getByRole('button', { name: /^stroke / }).click();
+    const inspector = layers.getByRole('region', { name: 'Selected layer inspector' });
+    if (size === 'phone') await inspector.locator('summary').filter({ hasText: /^Layout$/ }).click();
+    await inspector.locator('summary').filter({ hasText: /^Size$/ }).click();
+    await expect(inspector.getByLabel('Size max')).toHaveValue('11');
+    await page.mouse.move(0, 0);
+    await expect(page).toHaveScreenshot(`lab-inspector-${size}.png`, { animations: 'disabled' });
+  });
+}

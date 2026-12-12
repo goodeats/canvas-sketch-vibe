@@ -1,5 +1,10 @@
 name: CI
 
+# Operator-docs-only PRs skip the expensive verify+build steps but still report the
+# required check as success (lightweight pass-through). Workflow-level paths-ignore
+# is not used: parked rulesets and dev-automerge treat a missing/skipped
+# "verify + build" as not passed (PAT-206). In-app docs (docs/web, docs/guides)
+# and glossary/recipes still run the full job.
 on:
   pull_request:
   merge_group:
@@ -19,10 +24,35 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Detect operator-docs-only change
+        id: docs
+        env:
+          BASE_REF: origin/${{ github.base_ref }}
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::non-PR event; running full verify + build"
+            exit 0
+          fi
+          git fetch --no-tags origin "${{ github.base_ref }}"
+          # Before npm ci: use Node's strip-types (tsx is not installed yet).
+          out=$(node --experimental-strip-types scripts/ci-docs-only.ts)
+          echo "$out"
+          docs_only=$(printf '%s\n' "$out" | sed -n 's/^docs_only=//p' | head -n1)
+          echo "docs_only=${docs_only:-false}" >> "$GITHUB_OUTPUT"
+          if [ "${docs_only:-false}" = true ]; then
+            echo "::notice::operator-docs-only PR; skipping full verify + build (check still reports success)"
+          fi
       - uses: actions/setup-node@v7
+        if: steps.docs.outputs.docs_only != 'true'
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
-      - run: npm run verify
-      - run: npm run build
+      - if: steps.docs.outputs.docs_only != 'true'
+        run: npm ci
+      - if: steps.docs.outputs.docs_only != 'true'
+        run: npm run verify
+      - if: steps.docs.outputs.docs_only != 'true'
+        run: npm run build

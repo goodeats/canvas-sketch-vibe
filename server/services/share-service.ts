@@ -1,4 +1,3 @@
-import type { RecipeStore, RollShareDetail } from '@canvas-sketch-vibe/triangle-core/store';
 import { StoreError } from '@canvas-sketch-vibe/triangle-core/store';
 import type { RollHttpResult } from '../../shared/rolls/feed.js';
 import { rollDownloadName } from '../../shared/rolls/feed.js';
@@ -10,6 +9,7 @@ import {
   type SharesApi,
   shareImagePath
 } from '../../shared/rolls/shares.js';
+import type { AppStore, RollShareDetail } from '../persistence/index.js';
 
 function toListItem(row: RollShareDetail): ShareListItem {
   return {
@@ -63,7 +63,7 @@ export function shareFailure(error: unknown, fallback: string): RollHttpResult {
 }
 
 /** Publish, revoke, and read opt-in share links. The roll row is never written. */
-export function createShares(store: RecipeStore): SharesApi {
+export function createShares(store: AppStore): SharesApi {
   return {
     list() {
       return store.shares.list().map(toListItem);

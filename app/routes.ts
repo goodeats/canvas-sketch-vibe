@@ -6,6 +6,9 @@ export default [
   // Signed-out, unlisted share links. The auth gate lets GET/HEAD through for this prefix only.
   route('s/:slug/image.png', `${pages}/s.$slug.image.png.ts`),
   route('s/:slug', `${pages}/s.$slug.tsx`),
+  // Public offer-angle landings (PAT-231). Outside `_app`; auth gate allows GET/HEAD under `/o`.
+  route('o/:slug/image.png', `${pages}/o.$slug.image.png.ts`),
+  route('o/:slug', `${pages}/o.$slug.tsx`),
   layout(`${pages}/_auth.tsx`, { id: 'auth' }, [
     route('login', `${pages}/login.tsx`),
     route('auth/github', `${pages}/auth.github.tsx`),
@@ -62,6 +65,10 @@ export default [
       index(`${pages}/publications._index.tsx`),
       route(':publicationId', `${pages}/publications.$publicationId.tsx`)
     ]),
+    ...prefix('campaigns', [
+      index(`${pages}/campaigns._index.tsx`),
+      route(':campaignId', `${pages}/campaigns.$campaignId.tsx`)
+    ]),
     ...prefix('saved-designs', [
       index(`${pages}/saved-designs._index.tsx`),
       route(':id', `${pages}/saved-designs.$id.tsx`)
@@ -75,10 +82,32 @@ export default [
       route('rolls/:rollId/reroll', `${pages}/api.rolls.$rollId.reroll.ts`),
       route('rolls/:rollId.png', `${pages}/api.rolls.$rollId.png.ts`),
       route('rolls/:rollId.svg', `${pages}/api.rolls.$rollId.svg.ts`),
+      route('rolls/:rollId.webp', `${pages}/api.rolls.$rollId.webp.ts`),
+      route('rolls/:rollId.jpg', `${pages}/api.rolls.$rollId.jpg.ts`),
+      route('rolls/:rollId.json', `${pages}/api.rolls.$rollId.json.ts`),
       route('rolls/:rollId', `${pages}/api.rolls.$rollId.ts`),
+      route('lab/export', `${pages}/api.lab.export.ts`),
       route('saved-designs', `${pages}/api.saved-designs.ts`),
       route('saved-designs/:id/apply', `${pages}/api.saved-designs.$id.apply.ts`),
-      route('saved-designs/:id', `${pages}/api.saved-designs.$id.ts`)
+      route('saved-designs/:id', `${pages}/api.saved-designs.$id.ts`),
+      // Generation (PAT-108). Static `library/assets/:filename` before `library/:id`.
+      route('generation/models', `${pages}/api.generation.models.ts`),
+      route('generation/credits', `${pages}/api.generation.credits.ts`),
+      route('generation/library', `${pages}/api.generation.library.ts`),
+      route('generation/library/assets/:filename', `${pages}/api.generation.library.assets.$filename.ts`),
+      route('generation/library/:id', `${pages}/api.generation.library.$id.ts`),
+      route('generation/images', `${pages}/api.generation.images.ts`),
+      // Sketches (PAT-108 final). More specific asset/from-library paths before `:id`.
+      route('sketches', `${pages}/api.sketches.ts`),
+      route('sketches/:id/duplicate', `${pages}/api.sketches.$id.duplicate.ts`),
+      route('sketches/:id/rename', `${pages}/api.sketches.$id.rename.ts`),
+      route(
+        'sketches/:id/assets/from-library/:libraryId',
+        `${pages}/api.sketches.$id.assets.from-library.$libraryId.ts`
+      ),
+      route('sketches/:id/assets/:filename', `${pages}/api.sketches.$id.assets.$filename.ts`),
+      route('sketches/:id/assets', `${pages}/api.sketches.$id.assets.ts`),
+      route('sketches/:id', `${pages}/api.sketches.$id.ts`)
     ]),
     route('new', `${pages}/new.tsx`),
     route('sketches/:sketchId', `${pages}/sketches.$sketchId.tsx`),

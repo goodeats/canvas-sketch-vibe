@@ -9,6 +9,7 @@ import {
 import { SearchIcon } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useNavigation, useRevalidator } from 'react-router';
+import { AppHeaderActions, AppHeaderTitle } from '@/components/layout/app-panels';
 import { Button } from '@/components/ui/button';
 import {
   Drawer,
@@ -18,8 +19,8 @@ import {
   DrawerTitle,
   DrawerTrigger
 } from '@/components/ui/drawer';
+import { FieldRow } from '@/components/ui/field-row';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
   Popover,
   PopoverContent,
@@ -28,6 +29,7 @@ import {
   PopoverTitle,
   PopoverTrigger
 } from '@/components/ui/popover';
+import { PageTitle } from '@/components/ui/section-header';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -254,11 +256,11 @@ export function RollFeed({
 
   const filterFields = (
     <div className="grid gap-3">
-      <div className="grid gap-1.5">
-        <Label htmlFor="roll-search">Search</Label>
+      <FieldRow label="Search" htmlFor="roll-search">
         <Input
           ref={searchRef}
           id="roll-search"
+          density="touch"
           value={searchValue}
           onChange={(event) => setSearchValue(event.target.value)}
           onKeyDown={(event) => {
@@ -267,11 +269,9 @@ export function RollFeed({
             applyFilters();
           }}
           placeholder="Name, seed, or id"
-          className="h-11 text-base"
         />
-      </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor="roll-recipe-filter">Recipe</Label>
+      </FieldRow>
+      <FieldRow label="Recipe" htmlFor="roll-recipe-filter">
         <Select
           value={recipeValue || 'all'}
           onValueChange={(value) => setRecipeValue(value === 'all' ? '' : value)}
@@ -280,7 +280,8 @@ export function RollFeed({
             type="button"
             id="roll-recipe-filter"
             aria-label="Recipe"
-            className="h-11! w-full text-base"
+            size="touch"
+            className="w-full text-base"
           >
             <SelectValue placeholder="All recipes" />
           </SelectTrigger>
@@ -293,9 +294,8 @@ export function RollFeed({
             ))}
           </SelectContent>
         </Select>
-      </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor="roll-engine-filter">Engine</Label>
+      </FieldRow>
+      <FieldRow label="Engine" htmlFor="roll-engine-filter">
         <Select
           value={engineValue || 'all'}
           onValueChange={(value) => setEngineValue(value === 'all' ? '' : value)}
@@ -304,7 +304,8 @@ export function RollFeed({
             type="button"
             id="roll-engine-filter"
             aria-label="Engine"
-            className="h-11! w-full text-base"
+            size="touch"
+            className="w-full text-base"
           >
             <SelectValue placeholder="All engines" />
           </SelectTrigger>
@@ -317,28 +318,70 @@ export function RollFeed({
             ))}
           </SelectContent>
         </Select>
-      </div>
+      </FieldRow>
       <div className="flex items-center justify-between gap-2 pt-0.5">
         <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
           <Link to={rollFeedHref({ starred: filters.starred })} onClick={() => setFiltersOpen(false)}>
             Clear
           </Link>
         </Button>
-        <Button type="button" onClick={() => formRef.current?.requestSubmit()} className="min-h-10">
+        <Button type="button" size="comfortable" onClick={() => formRef.current?.requestSubmit()}>
           Apply
         </Button>
       </div>
     </div>
   );
 
+  const searchControls = phoneSheet ? (
+    <Drawer open={filtersOpen} onOpenChange={setFiltersOpen}>
+      <DrawerTrigger asChild>{searchTrigger}</DrawerTrigger>
+      <DrawerContent className="max-h-[85dvh]">
+        <DrawerHeader>
+          <DrawerTitle>Find rolls</DrawerTitle>
+          <DrawerDescription>Search by name, seed, or id, then narrow by recipe or engine.</DrawerDescription>
+        </DrawerHeader>
+        <div
+          data-scroll-region="search"
+          className="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]"
+        >
+          {filterFields}
+        </div>
+      </DrawerContent>
+    </Drawer>
+  ) : (
+    <Popover open={filtersOpen} onOpenChange={setFiltersOpen}>
+      <PopoverTrigger asChild>{searchTrigger}</PopoverTrigger>
+      <PopoverContent
+        align="end"
+        aria-label="Find rolls"
+        className="w-[min(20rem,calc(100vw-1.5rem))]"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          searchRef.current?.focus();
+        }}
+      >
+        <PopoverHeader>
+          <PopoverTitle>Find rolls</PopoverTitle>
+          <PopoverDescription>
+            Search by name, seed, or id, then narrow by recipe or engine.
+          </PopoverDescription>
+        </PopoverHeader>
+        {filterFields}
+      </PopoverContent>
+    </Popover>
+  );
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className="library-page gap-4">
+      <AppHeaderTitle>
+        <PageTitle>{filters.starred ? 'Starred' : 'Recent'}</PageTitle>
+      </AppHeaderTitle>
+      <AppHeaderActions>{searchControls}</AppHeaderActions>
       <form
         ref={formRef}
         method="get"
         action={filters.starred ? STARRED_ROLLS_PATH : ROLLS_PATH}
         onSubmit={applyFilters}
-        className="sticky top-[var(--app-topbar,0px)] z-20"
       >
         <noscript>
           <div className="flex flex-wrap items-end gap-2 px-4 py-2">
@@ -379,62 +422,15 @@ export function RollFeed({
         </noscript>
         <input type="hidden" name="recipe" defaultValue={filters.recipe} />
         <input type="hidden" name="engine" defaultValue={filters.engine} />
-        <div className="border-border/60 bg-background/80 flex min-h-12 items-center gap-2 border-b px-3 py-1 backdrop-blur sm:px-4">
-          <h1 className="min-w-0 truncate text-lg font-medium tracking-tight">
-            {filters.starred ? 'Starred' : 'Recent'}
-          </h1>
-          <div className="ml-auto flex shrink-0 items-center gap-1">
-            {phoneSheet ? (
-              <Drawer open={filtersOpen} onOpenChange={setFiltersOpen}>
-                <DrawerTrigger asChild>{searchTrigger}</DrawerTrigger>
-                <DrawerContent className="max-h-[85dvh]">
-                  <DrawerHeader>
-                    <DrawerTitle>Find rolls</DrawerTitle>
-                    <DrawerDescription>
-                      Search by name, seed, or id, then narrow by recipe or engine.
-                    </DrawerDescription>
-                  </DrawerHeader>
-                  <div
-                    data-scroll-region="search"
-                    className="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]"
-                  >
-                    {filterFields}
-                  </div>
-                </DrawerContent>
-              </Drawer>
-            ) : (
-              <Popover open={filtersOpen} onOpenChange={setFiltersOpen}>
-                <PopoverTrigger asChild>{searchTrigger}</PopoverTrigger>
-                <PopoverContent
-                  align="end"
-                  aria-label="Find rolls"
-                  className="w-[min(20rem,calc(100vw-1.5rem))]"
-                  onOpenAutoFocus={(event) => {
-                    event.preventDefault();
-                    searchRef.current?.focus();
-                  }}
-                >
-                  <PopoverHeader>
-                    <PopoverTitle>Find rolls</PopoverTitle>
-                    <PopoverDescription>
-                      Search by name, seed, or id, then narrow by recipe or engine.
-                    </PopoverDescription>
-                  </PopoverHeader>
-                  {filterFields}
-                </PopoverContent>
-              </Popover>
-            )}
-          </div>
-        </div>
       </form>
       {chips.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-1.5 px-3 sm:px-4">
+        <div className="flex flex-wrap items-center gap-1.5">
           {chips.map((chip) => (
             <Link
               key={chip.key}
               to={chip.href}
               aria-label={`Remove ${chip.label} ${chip.key} filter`}
-              className="border-border/70 text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-xs"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-hairline bg-surface-sunken px-3 text-xs text-label hover:text-foreground"
             >
               {chip.label}
               <span aria-hidden="true">×</span>
@@ -448,7 +444,7 @@ export function RollFeed({
           </Link>
         </div>
       ) : null}
-      <div className="flex min-w-0 flex-col gap-4 px-3 pb-6 sm:px-4">
+      <div className="flex min-w-0 flex-col gap-4">
         <p role="status" className="sr-only">
           {status}
         </p>

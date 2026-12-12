@@ -1,14 +1,10 @@
-import { readPrintExportQuery } from '@shared/rolls/print';
+import { defaultInlinePngOptions } from '@shared/rolls/export-query';
 import type { LoaderFunctionArgs } from 'react-router';
 import { rollHttpResponse } from './roll-http.server';
 
-export function loader({ request, params, context }: LoaderFunctionArgs) {
+export async function loader({ request, params, context }: LoaderFunctionArgs) {
   const url = new URL(request.url);
   return rollHttpResponse(
-    context.rollFeed.png(
-      params.rollId ?? '',
-      url.searchParams.get('width'),
-      readPrintExportQuery(url.searchParams)
-    )
+    await context.rollFeed.exportRoll(params.rollId ?? '', defaultInlinePngOptions(url.searchParams))
   );
 }

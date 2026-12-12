@@ -1,4 +1,3 @@
-import type { ArtworkDetailRow, ArtworkRow, RecipeStore } from '@canvas-sketch-vibe/triangle-core/store';
 import { StoreError } from '@canvas-sketch-vibe/triangle-core/store';
 import {
   type ArtworkDetail,
@@ -7,6 +6,7 @@ import {
   parseArtworkVariantInput,
   parseCurationNotes
 } from '../../shared/studio/artworks.js';
+import type { AppStore, ArtworkDetailRow, ArtworkRow } from '../persistence/index.js';
 
 function toSummary(row: ArtworkRow): ArtworkSummary {
   return {
@@ -31,12 +31,13 @@ function toDetail(row: ArtworkDetailRow): ArtworkDetail {
     recipeJson: row.recipeJson,
     collections: row.collections,
     offers: row.offers,
-    publications: row.publications
+    publications: row.publications,
+    campaigns: row.campaigns
   };
 }
 
 /** CRUD entry points the artwork routes call. Validation happens here, not in the page. */
-export function createArtworks(store: RecipeStore): ArtworksApi {
+export function createArtworks(store: AppStore): ArtworksApi {
   return {
     list() {
       return store.artwork.listArtworks().map(toSummary);

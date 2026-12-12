@@ -1,0 +1,152 @@
+import type { Scene, SceneItem, SceneLayer, ScenePaint } from '../scene.js';
+
+/**
+ * Frozen SVG renderer for engine 2.11.0. When an item carries `paints`, each
+ * paint is its own polygon, bottom to top, with fill-opacity or stroke-opacity
+ * when that paint's opacity is not 1. Items without `paints` keep the 2.10.0
+ * draw string (tessellate seam hairline with round joins, plus a per-layer
+ * `clipPath` when a scene layer carries `clip`).
+ * Do not edit; a draw-string change is a new engine file.
+ */
+
+/** Must match `TESSELLATE_SEAM_HAIRLINE_PX` in `v2-11-0.ts` (avoid importing generate). */
+const TESSELLATE_SEAM_HAIRLINE_PX = 0.5;
+
+function num(value: number): string {
+  const rounded = Math.round(value * 100) / 100;
+  return Object.is(rounded, -0) ? '0' : String(rounded);
+}
+
+function trianglePoints(item: SceneItem): string {
+  const radius = item.size / Math.sqrt(3);
+  const points: string[] = [];
+  for (let vertex = 0; vertex < 3; vertex += 1) {
+    const angle = ((item.rotation + vertex * 120) * Math.PI) / 180;
+    points.push(`${num(item.x + radius * Math.sin(angle))},${num(item.y - radius * Math.cos(angle))}`);
+  }
+  return points.join(' ');
+}
+
+function isSeamHairline(item: SceneItem): boolean {
+  return (
+    item.stroke !== null &&
+    item.fill !== null &&
+    item.stroke === item.fill &&
+    item.lineWidth === TESSELLATE_SEAM_HAIRLINE_PX
+  );
+}
+
+function renderPolygon(
+  item: SceneItem,
+  fill: string | null,
+  stroke: string | null,
+  lineWidth: number,
+  opacity?: number
+): string {
+  const fillAttr = fill ?? 'none';
+  const fillOpacity =
+    fill !== null && opacity !== undefined && opacity !== 1 ? ` fill-opacity="${num(opacity)}"` : '';
+  if (stroke === null) {
+    return `<polygon points="${trianglePoints(item)}" fill="${fillAttr}"${fillOpacity}/>`;
+  }
+  const strokeOpacity = opacity !== undefined && opacity !== 1 ? ` stroke-opacity="${num(opacity)}"` : '';
+  const hairline =
+    stroke !== null && fill !== null && stroke === fill && lineWidth === TESSELLATE_SEAM_HAIRLINE_PX;
+  const join = hairline ? ' stroke-linejoin="round"' : '';
+  return `<polygon points="${trianglePoints(item)}" fill="${fillAttr}"${fillOpacity} stroke="${stroke}"${strokeOpacity} stroke-width="${num(lineWidth)}"${join}/>`;
+}
+
+function renderPaint(item: SceneItem, paint: ScenePaint): string {
+  return renderPolygon(item, paint.fill, paint.stroke, paint.lineWidth, paint.opacity);
+}
+
+function renderItem(item: SceneItem): string {
+  if (item.paints !== undefined) {
+    return item.paints.map((paint) => renderPaint(item, paint)).join('\n');
+  }
+  const fill = item.fill ?? 'none';
+  if (item.stroke === null) {
+    return `<polygon points="${trianglePoints(item)}" fill="${fill}"/>`;
+  }
+  const join = isSeamHairline(item) ? ' stroke-linejoin="round"' : '';
+  return `<polygon points="${trianglePoints(item)}" fill="${fill}" stroke="${item.stroke}" stroke-width="${num(item.lineWidth)}"${join}/>`;
+}
+
+function isDefaultLayer(layer: SceneLayer): boolean {
+  return layer.opacity === 1 && layer.blend === 'normal';
+}
+
+function clipPathId(layerIndex: number): string {
+  return `layer-${layerIndex}-frame`;
+}
+
+function pushItems(lines: string[], items: readonly SceneItem[]): void {
+  for (const item of items) {
+    const rendered = renderItem(item);
+    if (rendered !== '') lines.push(rendered);
+  }
+}
+
+function pushClipDefs(lines: string[], layers: readonly SceneLayer[]): void {
+  const clipped = layers.filter((layer) => layer.clip !== undefined);
+  if (clipped.length === 0) return;
+  lines.push('<defs>');
+  for (const layer of clipped) {
+    const clip = layer.clip;
+    if (clip === undefined) continue;
+    lines.push(
+      `<clipPath id="${clipPathId(layer.index)}"><rect x="${num(clip.x)}" y="${num(clip.y)}" width="${num(clip.width)}" height="${num(clip.height)}"/></clipPath>`
+    );
+  }
+  lines.push('</defs>');
+}
+
+function openLayerGroup(layer: SceneLayer): string {
+  const attrs: string[] = [];
+  if (!isDefaultLayer(layer)) {
+    attrs.push(`opacity="${layer.opacity}"`);
+    attrs.push(`style="mix-blend-mode:${layer.blend}"`);
+  }
+  if (layer.clip !== undefined) {
+    attrs.push(`clip-path="url(#${clipPathId(layer.index)})"`);
+  }
+  return `<g ${attrs.join(' ')}>`;
+}
+
+function renderLayerItems(scene: Scene, lines: string[]): void {
+  if (!scene.layers) {
+    pushItems(lines, scene.items);
+    return;
+  }
+
+  const byLayer: string[][] = scene.layers.map(() => []);
+  for (const item of scene.items) {
+    const bucket = byLayer[item.layer];
+    if (bucket) bucket.push(renderItem(item));
+  }
+
+  for (const layer of scene.layers) {
+    const polygons = byLayer[layer.index];
+    if (!polygons || polygons.length === 0) continue;
+    if (isDefaultLayer(layer) && layer.clip === undefined) {
+      for (const polygon of polygons) lines.push(polygon);
+      continue;
+    }
+    lines.push(openLayerGroup(layer));
+    for (const polygon of polygons) lines.push(polygon);
+    lines.push('</g>');
+  }
+}
+
+export function renderSvgV2_11_0(scene: Scene): string {
+  const { width, height, background } = scene.canvas;
+  const lines = [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
+    `<rect width="${width}" height="${height}" fill="${background}"/>`
+  ];
+  if (scene.layers) pushClipDefs(lines, scene.layers);
+  lines.push(`<g stroke-linejoin="miter">`);
+  renderLayerItems(scene, lines);
+  lines.push(`</g>`, `</svg>`, '');
+  return lines.join('\n');
+}

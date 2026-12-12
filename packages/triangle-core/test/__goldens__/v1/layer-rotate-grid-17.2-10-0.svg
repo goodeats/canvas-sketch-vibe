@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+<rect width="400" height="400" fill="#101014"/>
+<defs>
+<clipPath id="layer-0-frame"><rect x="40" y="40" width="320" height="320"/></clipPath>
+</defs>
+<g stroke-linejoin="miter">
+<g clip-path="url(#layer-0-frame)">
+<polygon points="72.76,-67.14 79.95,-35.96 49.35,-45.31" fill="#f2c14e"/>
+<polygon points="168.28,-37.93 175.48,-6.75 144.88,-16.11" fill="#f78154"/>
+<polygon points="263.81,-8.73 271.01,22.45 240.41,13.1" fill="#4d9078"/>
+<polygon points="359.34,20.48 366.54,51.66 335.94,42.3" fill="#b4436c"/>
+<polygon points="454.87,49.69 462.07,80.87 431.47,71.51" fill="#f2c14e"/>
+<polygon points="43.55,28.39 50.75,59.57 20.15,50.21" fill="#f78154"/>
+<polygon points="139.08,57.6 146.28,88.78 115.68,79.42" fill="#4d9078"/>
+<polygon points="234.61,86.8 241.81,117.98 211.2,108.63" fill="#b4436c"/>
+<polygon points="330.14,116.01 337.34,147.19 306.73,137.83" fill="#f2c14e"/>
+<polygon points="425.67,145.22 432.86,176.4 402.26,167.04" fill="#f78154"/>
+<polygon points="14.34,123.92 21.54,155.1 -9.06,145.74" fill="#4d9078"/>
+<polygon points="109.87,153.13 117.07,184.31 86.47,174.95" fill="#b4436c"/>
+<polygon points="205.4,182.33 212.6,213.51 182,204.16" fill="#f2c14e"/>
+<polygon points="300.93,211.54 308.13,242.72 277.53,233.36" fill="#f78154"/>
+<polygon points="396.46,240.74 403.66,271.92 373.06,262.57" fill="#4d9078"/>
+<polygon points="-14.86,219.45 -7.66,250.63 -38.27,241.27" fill="#b4436c"/>
+<polygon points="80.67,248.66 87.86,279.83 57.26,270.48" fill="#f2c14e"/>
+<polygon points="176.2,277.86 183.39,309.04 152.79,299.69" fill="#f78154"/>
+<polygon points="271.72,307.07 278.92,338.25 248.32,328.89" fill="#4d9078"/>
+<polygon points="367.25,336.27 374.45,367.45 343.85,358.1" fill="#b4436c"/>
+<polygon points="-44.07,314.98 -36.87,346.16 -67.47,336.8" fill="#f2c14e"/>
+<polygon points="51.46,344.18 58.66,375.36 28.06,366.01" fill="#f78154"/>
+<polygon points="146.99,373.39 154.19,404.57 123.59,395.21" fill="#4d9078"/>
+<polygon points="242.52,402.6 249.72,433.78 219.12,424.42" fill="#b4436c"/>
+<polygon points="338.05,431.8 345.25,462.98 314.64,453.63" fill="#f2c14e"/>
+</g>
+</g>
+</svg>

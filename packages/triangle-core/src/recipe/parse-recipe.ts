@@ -35,11 +35,42 @@ function layerFrameSize(canvas: Recipe['canvas'], layer: RecipeLayer): { width: 
   return { width: (frame.width / 100) * canvas.width, height: (frame.height / 100) * canvas.height };
 }
 
-/** `(columns + 1) × rows` with the same arithmetic as the tessellate engine, so validation and output agree. */
-export function tessellateItemCount(frame: { width: number; height: number }, columns: number): number {
+/**
+ * Axis-aligned coverage size for a tessellate lattice at `angleDegrees`.
+ * Angle 0 is the layer frame; a non-zero angle uses the AABB of the frame
+ * rotated about its centre (same arithmetic as engine 2.9.0).
+ */
+export function tessellateCoverageSize(
+  frame: { width: number; height: number },
+  angleDegrees = 0
+): { width: number; height: number } {
+  const angle = ((angleDegrees % 360) + 360) % 360;
+  if (angle === 0) return { width: frame.width, height: frame.height };
+  const rad = (angle * Math.PI) / 180;
+  const cos = Math.abs(Math.cos(rad));
+  const sin = Math.abs(Math.sin(rad));
+  return {
+    width: frame.width * cos + frame.height * sin,
+    height: frame.width * sin + frame.height * cos
+  };
+}
+
+/** `(colSteps + 1) × rows` with the same arithmetic as the tessellate engine, so validation and output agree. */
+export function tessellateItemCount(
+  frame: { width: number; height: number },
+  columns: number,
+  angleDegrees = 0
+): number {
   const side = (2 * frame.width) / columns;
   const rowHeight = (side * Math.sqrt(3)) / 2;
-  return (columns + 1) * Math.ceil(frame.height / rowHeight);
+  const angle = ((angleDegrees % 360) + 360) % 360;
+  if (angle === 0) {
+    return (columns + 1) * Math.ceil(frame.height / rowHeight);
+  }
+  const coverage = tessellateCoverageSize(frame, angle);
+  const colSteps = Math.ceil(coverage.width / (side / 2) - 1e-12);
+  const rows = Math.ceil(coverage.height / rowHeight - 1e-12);
+  return (colSteps + 1) * rows;
 }
 
 export function layerItemCount(canvas: Recipe['canvas'], layer: RecipeLayer): number {
@@ -50,7 +81,11 @@ export function layerItemCount(canvas: Recipe['canvas'], layer: RecipeLayer): nu
     case 'random':
       return layout.count;
     case 'tessellate':
-      return tessellateItemCount(layerFrameSize(canvas, layer), layout.columns);
+      return tessellateItemCount(
+        layerFrameSize(canvas, layer),
+        layout.columns,
+        tessellateAngleDegrees(layout.angle) + layerTransformRotateDegrees(layer.transform?.rotate)
+      );
   }
 }
 
@@ -71,6 +106,71 @@ export const FIELDS_ENGINE_VERSION = '2.5.0';
 
 /** First engine pin that understands structured-layout `jitter` (PAT-194). */
 export const STRUCTURED_LAYOUT_ENGINE_VERSION = '2.6.0';
+
+/** First engine pin that understands tessellate `layout.angle` (PAT-124). */
+export const TESSELLATE_ANGLE_ENGINE_VERSION = '2.9.0';
+
+/** First engine pin that understands `layers[].transform.rotate` (PAT-251). */
+export const LAYER_TRANSFORM_ROTATE_ENGINE_VERSION = '2.10.0';
+
+/** First engine pin that understands `designs.fills` / `designs.strokes` (PAT-262). */
+export const PAINT_LIST_ENGINE_VERSION = '2.11.0';
+
+/** True when the layer opts into stackable fills and/or strokes. */
+export function layerUsesPaintLists(layer: RecipeLayer): boolean {
+  return layer.designs.fills !== undefined || layer.designs.strokes !== undefined;
+}
+
+function paintDraws(paint: { hidden?: boolean; basis: string }): boolean {
+  return paint.hidden !== true && paint.basis !== 'none';
+}
+
+/**
+ * SVG polygons one triangle will emit. A layer that still uses the singular
+ * fill and stroke slots stays at 1 (one polygon carries both). Each visible
+ * list paint adds a polygon; hidden paints and `basis: "none"` do not.
+ * All-hidden lists still count 1 so a layout cannot dodge the triangle cap.
+ */
+export function layerPaintPolygonsPerItem(layer: RecipeLayer): number {
+  if (!layerUsesPaintLists(layer)) return 1;
+  const { fill, fills, stroke, strokes } = layer.designs;
+  let count = 0;
+  if (fills !== undefined) count += fills.filter(paintDraws).length;
+  else if (fill.basis !== 'none') count += 1;
+  if (strokes !== undefined) count += strokes.filter(paintDraws).length;
+  else if (stroke.basis !== 'none') count += 1;
+  return Math.max(count, 1);
+}
+
+/** Triangle slots times visible paint polygons. Singular layers match {@link layerItemCount}. */
+export function layerPaintedItemCount(canvas: Recipe['canvas'], layer: RecipeLayer): number {
+  return layerItemCount(canvas, layer) * layerPaintPolygonsPerItem(layer);
+}
+
+const compassAngleDegrees: Record<string, number> = {
+  N: 0,
+  NE: 45,
+  E: 90,
+  SE: 135,
+  S: 180,
+  SW: 225,
+  W: 270,
+  NW: 315
+};
+
+/** Degrees clockwise from up for a tessellate `angle` (number or compass). */
+export function tessellateAngleDegrees(angle: number | string | undefined): number {
+  if (angle === undefined) return 0;
+  if (typeof angle === 'number') return angle;
+  return compassAngleDegrees[angle] ?? 0;
+}
+
+/** Degrees clockwise from up for `layers[].transform.rotate` (number or compass). */
+export function layerTransformRotateDegrees(rotate: number | string | undefined): number {
+  if (rotate === undefined) return 0;
+  if (typeof rotate === 'number') return rotate;
+  return compassAngleDegrees[rotate] ?? 0;
+}
 
 function parseEngineSemver(value: string): [number, number, number] | undefined {
   const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(value);
@@ -98,47 +198,48 @@ export function engineSupportsFields(engineVersion: string): boolean {
   return engineVersionAtLeast(engineVersion, FIELDS_ENGINE_VERSION);
 }
 
-/**
- * Reject `designs.fields` on a pin that predates engine 2.5.0. Kept here, in shared
- * recipe/pin validation, so frozen engine files never learn about a later feature.
- */
-export function assertFieldsForEngine(recipe: Recipe, engineVersion: string): void {
-  if (engineSupportsFields(engineVersion)) return;
-  for (const [index, layer] of recipe.layers.entries()) {
-    if (layer.designs.fields === undefined) continue;
-    const path = ['layers', index, 'designs', 'fields'] as const;
-    const message = `layers[${index}].designs.fields requires engine 2.5.0 or later; engine ${engineVersion} does not support fields`;
-    throw new RecipeError(message, [{ code: 'custom', path: [...path], message } as z.core.$ZodIssue]);
-  }
-}
-
 /** True for 2.6.0 and later. Older pins reject structured-layout jitter. */
 export function engineSupportsStructuredLayouts(engineVersion: string): boolean {
   return engineVersionAtLeast(engineVersion, STRUCTURED_LAYOUT_ENGINE_VERSION);
 }
 
-/**
- * Reject the 2.6.0 structured-layout jitter on an older pin. Shared, like the
- * fields gate, so frozen engine files never learn about a later feature.
- */
-export function assertLayoutForEngine(recipe: Recipe, engineVersion: string): void {
-  if (engineSupportsStructuredLayouts(engineVersion)) return;
+/** True for 2.9.0 and later. Older pins reject tessellate `layout.angle`. */
+export function engineSupportsTessellateAngle(engineVersion: string): boolean {
+  return engineVersionAtLeast(engineVersion, TESSELLATE_ANGLE_ENGINE_VERSION);
+}
+
+/** True for 2.10.0 and later. Older pins reject `layers[].transform.rotate`. */
+export function engineSupportsLayerTransformRotate(engineVersion: string): boolean {
+  return engineVersionAtLeast(engineVersion, LAYER_TRANSFORM_ROTATE_ENGINE_VERSION);
+}
+
+/** True for 2.11.0 and later. Older pins reject `designs.fills` and `designs.strokes`. */
+export function engineSupportsPaintLists(engineVersion: string): boolean {
+  return engineVersionAtLeast(engineVersion, PAINT_LIST_ENGINE_VERSION);
+}
+
+export function assertItemBudget(recipe: Recipe): void {
+  let total = 0;
   for (const [index, layer] of recipe.layers.entries()) {
-    const layout = layer.designs.layout;
-    if ('jitter' in layout && layout.jitter !== undefined) {
-      const path = ['layers', index, 'designs', 'layout', 'jitter'] as const;
-      const message = `layers[${index}].designs.layout.jitter requires engine 2.6.0 or later; engine ${engineVersion} does not support layout jitter`;
-      throw new RecipeError(message, [{ code: 'custom', path: [...path], message } as z.core.$ZodIssue]);
+    total += layerPaintedItemCount(recipe.canvas, layer);
+    if (total > ITEM_BUDGET) {
+      const message = `item count across layers exceeds ${ITEM_BUDGET} at layer ${index}`;
+      throw new RecipeError(message, [
+        { code: 'custom', path: ['layers', index], message } as z.core.$ZodIssue
+      ]);
     }
   }
+}
+
+function checkItemBudget(recipe: Recipe, _engineVersion: string): void {
+  assertItemBudget(recipe);
 }
 
 /**
  * When a revision is pinned below {@link PNG_DECODED_LIMIT_ENGINE}, reject PNGs that
  * exceed the frozen base64-character cap with an upgrade hint. Never silently re-pins.
  */
-export function assertPngLimitsForEngine(recipe: Recipe, engineVersion: string): void {
-  if (engineUsesDecodedPngLimit(engineVersion)) return;
+function checkPngLegacyLimits(recipe: Recipe, engineVersion: string): void {
   for (const [index, layer] of recipe.layers.entries()) {
     const uri = layer.designs.image?.source.uri;
     if (uri === undefined || !uri.startsWith(PNG_DATA_URI_PREFIX)) continue;
@@ -150,17 +251,165 @@ export function assertPngLimitsForEngine(recipe: Recipe, engineVersion: string):
   }
 }
 
-export function assertItemBudget(recipe: Recipe): void {
-  let total = 0;
+/** Reject `designs.fields` on a pin that predates engine 2.5.0. */
+function checkFields(recipe: Recipe, engineVersion: string): void {
   for (const [index, layer] of recipe.layers.entries()) {
-    total += layerItemCount(recipe.canvas, layer);
-    if (total > ITEM_BUDGET) {
-      const message = `item count across layers exceeds ${ITEM_BUDGET} at layer ${index}`;
-      throw new RecipeError(message, [
-        { code: 'custom', path: ['layers', index], message } as z.core.$ZodIssue
-      ]);
+    if (layer.designs.fields === undefined) continue;
+    const path = ['layers', index, 'designs', 'fields'] as const;
+    const message = `layers[${index}].designs.fields requires engine 2.5.0 or later; engine ${engineVersion} does not support fields`;
+    throw new RecipeError(message, [{ code: 'custom', path: [...path], message } as z.core.$ZodIssue]);
+  }
+}
+
+/** Reject the 2.6.0 structured-layout jitter on an older pin. */
+function checkLayoutJitter(recipe: Recipe, engineVersion: string): void {
+  for (const [index, layer] of recipe.layers.entries()) {
+    const layout = layer.designs.layout;
+    if ('jitter' in layout && layout.jitter !== undefined) {
+      const path = ['layers', index, 'designs', 'layout', 'jitter'] as const;
+      const message = `layers[${index}].designs.layout.jitter requires engine 2.6.0 or later; engine ${engineVersion} does not support layout jitter`;
+      throw new RecipeError(message, [{ code: 'custom', path: [...path], message } as z.core.$ZodIssue]);
     }
   }
+}
+
+/** Reject tessellate `layout.angle` on a pin that predates engine 2.9.0. */
+function checkTessellateAngle(recipe: Recipe, engineVersion: string): void {
+  for (const [index, layer] of recipe.layers.entries()) {
+    const layout = layer.designs.layout;
+    if (layout.style !== 'tessellate' || layout.angle === undefined) continue;
+    const path = ['layers', index, 'designs', 'layout', 'angle'] as const;
+    const message = `layers[${index}].designs.layout.angle requires engine 2.9.0 or later; engine ${engineVersion} does not support tessellate angle`;
+    throw new RecipeError(message, [{ code: 'custom', path: [...path], message } as z.core.$ZodIssue]);
+  }
+}
+
+/** Reject stackable fills/strokes on a pin that predates engine 2.11.0. */
+function checkPaintLists(recipe: Recipe, engineVersion: string): void {
+  for (const [index, layer] of recipe.layers.entries()) {
+    const which =
+      layer.designs.fills !== undefined
+        ? 'fills'
+        : layer.designs.strokes !== undefined
+          ? 'strokes'
+          : undefined;
+    if (which === undefined) continue;
+    const path = ['layers', index, 'designs', which] as const;
+    const message = `layers[${index}].designs.${which} requires engine 2.11.0 or later; engine ${engineVersion} does not support paint lists`;
+    throw new RecipeError(message, [{ code: 'custom', path: [...path], message } as z.core.$ZodIssue]);
+  }
+}
+
+/** Reject `layers[].transform.rotate` on a pin that predates engine 2.10.0. */
+function checkLayerTransformRotate(recipe: Recipe, engineVersion: string): void {
+  for (const [index, layer] of recipe.layers.entries()) {
+    if (layer.transform?.rotate === undefined) continue;
+    const path = ['layers', index, 'transform', 'rotate'] as const;
+    const message = `layers[${index}].transform.rotate requires engine 2.10.0 or later; engine ${engineVersion} does not support layer transform rotate`;
+    throw new RecipeError(message, [{ code: 'custom', path: [...path], message } as z.core.$ZodIssue]);
+  }
+}
+
+/**
+ * One pin-policy row: feature id → minimum SemVer → whether the check runs → checker.
+ * Add a future capability as a new row; do not teach frozen engines about later features.
+ */
+export interface EngineFeatureGate {
+  /** Stable id for docs and debugging. */
+  id: string;
+  /** First pin that understands or enforces this feature. */
+  minimum: string;
+  /** True when {@link check} should run for this pin. */
+  applies: (engineVersion: string) => boolean;
+  check: (recipe: Recipe, engineVersion: string) => void;
+}
+
+/**
+ * Shared engine feature gates for generate, store save/upgrade, and any other pin boundary.
+ * Order matches the historical assert*ForEngine call order (budget → PNG → fields → layout).
+ */
+export const ENGINE_FEATURE_GATES: readonly EngineFeatureGate[] = [
+  {
+    id: 'item-budget',
+    minimum: '1.2.0',
+    applies: engineAppliesItemBudget,
+    check: checkItemBudget
+  },
+  {
+    id: 'png-legacy-base64',
+    minimum: PNG_DECODED_LIMIT_ENGINE,
+    applies: (engineVersion) => !engineUsesDecodedPngLimit(engineVersion),
+    check: checkPngLegacyLimits
+  },
+  {
+    id: 'fields',
+    minimum: FIELDS_ENGINE_VERSION,
+    applies: (engineVersion) => !engineSupportsFields(engineVersion),
+    check: checkFields
+  },
+  {
+    id: 'layout-jitter',
+    minimum: STRUCTURED_LAYOUT_ENGINE_VERSION,
+    applies: (engineVersion) => !engineSupportsStructuredLayouts(engineVersion),
+    check: checkLayoutJitter
+  },
+  {
+    id: 'tessellate-angle',
+    minimum: TESSELLATE_ANGLE_ENGINE_VERSION,
+    applies: (engineVersion) => !engineSupportsTessellateAngle(engineVersion),
+    check: checkTessellateAngle
+  },
+  {
+    id: 'layer-transform-rotate',
+    minimum: LAYER_TRANSFORM_ROTATE_ENGINE_VERSION,
+    applies: (engineVersion) => !engineSupportsLayerTransformRotate(engineVersion),
+    check: checkLayerTransformRotate
+  },
+  {
+    id: 'paint-lists',
+    minimum: PAINT_LIST_ENGINE_VERSION,
+    applies: (engineVersion) => !engineSupportsPaintLists(engineVersion),
+    check: checkPaintLists
+  }
+];
+
+function runFeatureGate(id: string, recipe: Recipe, engineVersion: string): void {
+  const gate = ENGINE_FEATURE_GATES.find((entry) => entry.id === id);
+  if (gate === undefined) throw new Error(`unknown engine feature gate "${id}"`);
+  if (!gate.applies(engineVersion)) return;
+  gate.check(recipe, engineVersion);
+}
+
+/** Run every pin gate for this recipe. Same messages and paths as the former assert*ForEngine helpers. */
+export function assertEngineFeatureGates(recipe: Recipe, engineVersion: string): void {
+  for (const gate of ENGINE_FEATURE_GATES) {
+    if (!gate.applies(engineVersion)) continue;
+    gate.check(recipe, engineVersion);
+  }
+}
+
+/**
+ * Reject `designs.fields` on a pin that predates engine 2.5.0. Thin wrapper over the
+ * feature-gate table so existing callers and tests keep the same export.
+ */
+export function assertFieldsForEngine(recipe: Recipe, engineVersion: string): void {
+  runFeatureGate('fields', recipe, engineVersion);
+}
+
+/**
+ * Reject the 2.6.0 structured-layout jitter on an older pin. Thin wrapper over the
+ * feature-gate table so existing callers and tests keep the same export.
+ */
+export function assertLayoutForEngine(recipe: Recipe, engineVersion: string): void {
+  runFeatureGate('layout-jitter', recipe, engineVersion);
+}
+
+/**
+ * When a revision is pinned below {@link PNG_DECODED_LIMIT_ENGINE}, reject PNGs that
+ * exceed the frozen base64-character cap with an upgrade hint. Never silently re-pins.
+ */
+export function assertPngLimitsForEngine(recipe: Recipe, engineVersion: string): void {
+  runFeatureGate('png-legacy-base64', recipe, engineVersion);
 }
 
 /** Migrations from version n to n + 1, applied in order before validating against the current schema. */
@@ -202,8 +451,13 @@ export function parseRecipe(input: unknown): Recipe {
   for (const [index, layer] of result.data.layers.entries()) {
     if (layer.designs.layout.style !== 'tessellate') continue;
     const count = layerItemCount(result.data.canvas, layer);
-    if (count > ITEM_BUDGET) {
-      const message = `tessellate item count (columns + 1) × rows = ${count} exceeds ${ITEM_BUDGET}; use fewer columns or a wider, shorter frame`;
+    const polygons = count * layerPaintPolygonsPerItem(layer);
+    if (polygons > ITEM_BUDGET) {
+      const paints = layerPaintPolygonsPerItem(layer);
+      const message =
+        paints === 1
+          ? `tessellate item count (columns + 1) × rows = ${count} exceeds ${ITEM_BUDGET}; use fewer columns or a wider, shorter frame`
+          : `tessellate paint count ${polygons} (${count} triangles × ${paints} visible paints) exceeds ${ITEM_BUDGET}; use fewer columns or fewer paints`;
       throw new RecipeError(message, [
         {
           code: 'custom',

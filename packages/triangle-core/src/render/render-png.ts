@@ -1,7 +1,8 @@
 import { Resvg } from '@resvg/resvg-js';
 
 /**
- * Node-only rasterizer (`@resvg/resvg-js`); import from `@canvas-sketch-vibe/triangle-core/png`.
+ * Node-only rasterizer (`@resvg/resvg-js`); import from `@canvas-sketch-vibe/triangle-core/png`
+ * (barrel also re-exports `exportRoll`).
  *
  * Fidelity scope: historical identity is scene JSON + SVG text. PNG bytes are this rasterizer
  * applied to that SVG (locked in package-lock). Bumping resvg may change PNG bytes without an

@@ -1,4 +1,4 @@
-import type { RecipeStore } from '@canvas-sketch-vibe/triangle-core/store';
+import type { AppStore } from '../persistence/index.js';
 import type { AuthConfig } from './config.js';
 import { safeNext } from './config.js';
 import {
@@ -29,7 +29,7 @@ export type AuthApi = {
 };
 
 export function createAuthApi(options: {
-  store: RecipeStore;
+  store: AppStore;
   config: AuthConfig;
   fetchImpl: typeof fetch;
   getSession: () => CookieSessionBag | undefined;

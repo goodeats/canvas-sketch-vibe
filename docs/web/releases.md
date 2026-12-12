@@ -14,6 +14,13 @@ Promotions of `dev` → `main` that deploy to `traingles.com`. Each entry is a
 date, a short id (release PR or merge commit), and plain-English notes. No
 secrets, no operator runbooks.
 
+### 2026-12-01 — Release #221 (`127a290`)
+
+Studio added offers, publication tracking, and a dashboard that rolls up
+revenue, orders, and listings. Lab added named palettes and a saved-designs
+library. The phone tab bar and in-app docs navigation were updated. Engine
+**2.6.0** stayed current for this promotion.
+
 ### 2026-11-28 — Release #196 (`714afe0`)
 
 Engine **2.1.0 → 2.6.0**. Stable grid and tessellate layouts with optional
@@ -54,88 +61,208 @@ public site.
 
 `triangle-core` versions are independent of app deploys. A roll stores the
 exact engine that made it; older pins stay frozen. Current engine:
-**2.6.0**. See [Engine pins](/docs/lab/engines) for why pins matter.
+**2.11.0**. See [Engine pins](/docs/lab/engines) for why pins matter.
 
 Newest first. Filenames in the repo use kebab SemVer (`v2-6-0.ts`).
+Dates use UTC and record when each retained implementation first landed on
+`dev`. The initial two implementations were retained together.
 
-### 2.6.0 — Stable layouts with jitter
+### 2.11.0
+
+**Stackable fills and strokes** · 2026-12-12
+
+Lets a layer stack multiple fills and strokes with per-paint opacity and visibility.
+
+Optional `designs.fills` and `designs.strokes` (1–8 paints each, index 0 on the
+bottom) replace that side's singular slot. Visible paints draw bottom to top
+(fills, then strokes), each as its own polygon on one triangle inset by the
+widest visible stroke. Per-paint `opacity`, `hidden`, and optional `id` keep
+streams stable (`seed:layerN:fill:<id|index>`). Absent lists stay byte-identical
+to 2.10.0. The 200,000 item budget and Lab's live-preview ceiling count visible
+paint polygons. Older pins reject the lists.
+
+### 2.10.0
+
+**Per-layer rotate** · 2026-12-10
+
+Rotates any layout around its layer frame center.
+
+Optional `layers[].transform.rotate` (degrees or compass, N=0) rotates any
+layout about the layer frame centre. Filling layouts generate over the rotated
+frame AABB and clip to the frame. Layer rotate adds to tessellate `layout.angle`;
+per-item `designs.rotate` is local in the rotated frame. Omitted / 0 / N stays
+byte-identical to 2.9.0.
+
+### 2.9.0
+
+**Rotatable tessellate lattice** · 2026-12-09
+
+Rotates the whole tessellate lattice while keeping the frame filled.
+
+Optional `layout.angle` on tessellate (degrees or compass, N=0) rotates the
+whole lattice about the layer frame centre so tiles stay edge-to-edge. Tiles
+generate over the rotated frame AABB; framed layers keep the 2.8.0 `clipPath`.
+Omitted / 0 / N angle stays byte-identical to 2.8.0, including the seam hairline.
+
+### 2.8.0
+
+**Framed tessellate clip** · 2026-12-08
+
+Clips fitted tessellations to the layer frame and accepts compass N.
+
+Framed tessellate layers clip to their layer frame via an SVG `clipPath`, so
+the lattice fills the frame without spilling past it. Compass `N` is accepted
+under tessellate as rotation 0. Unframed tessellate and other layouts stay
+byte-identical to 2.7.0, including the seam hairline.
+
+### 2.7.0
+
+**Tessellate seam hairline** · 2026-12-08
+
+Covers anti-aliasing seams between tiles that have no stroke.
+
+Stroke-less tessellate tiles get a same-colour 0.5px hairline stroke (no
+stroke-fit shrink) so neighbouring fills cover the anti-aliased shared edge.
+User strokes and non-tessellate layouts stay byte-identical to 2.6.0.
+
+### 2.6.0
+
+**Stable layouts with jitter** · 2026-11-28
+
+Keeps grid and tessellate cell indices stable while allowing seeded offsets.
 
 Optional `layout.jitter` (0..1) on grid and tessellate. Triangle N keeps a
 stable cell across frames; at jitter 0 the centres match 2.5.0. A positive
 value blends toward a seeded random point. Lab's default layout stays
 `random`.
 
-### 2.5.0 — Seeded fields
+### 2.5.0
+
+**Seeded fields** · 2026-11-28
+
+Varies size, rotation, lightness, and density across the canvas.
 
 Optional `designs.fields` drive size, rotation, fill lightness (OKLCH L
 offset), and density (keep probability) from noise, radial, linear, or wave
 evaluators. Locked traits from a base scene still win. See
 [Fields](/docs/lab/fields).
 
-### 2.4.0 — Placement sample points
+### 2.4.0
+
+**Placement sample points** · 2026-11-28
+
+Checks triangle centers, vertices, or both for pixel-conditional placement.
 
 `placement.sample` can check the centroid, the vertices, or all of those.
 Contain-fit letterbox samples read as transparent. See
 [Placement](/docs/lab/placement).
 
-### 2.3.0 — Tone and tighter PNG limits
+### 2.3.0
+
+**Tone and PNG limits** · 2026-11-28
+
+Changes lightness where a pixel condition matches and caps decoded PNGs at 512 KiB.
 
 Optional `designs.tone` shifts fill or stroke lightness when a pixel condition
 matches. Decoded PNG payloads cap at 512 KiB. See [Tone](/docs/lab/tone).
 
-### 2.2.0 — Trait lock from a base scene
+### 2.2.0
+
+**Trait lock from a base scene** · 2026-11-22
+
+Keeps selected triangle traits from an earlier scene.
 
 `recipe.base` locks position, size, rotation, fill, stroke, or line from an
 inline scene (or a stored roll id at the API/MCP boundary). Rolls store
 `scene_json` so threads and re-rolls can chain.
 
-### 2.1.0 — Pixel-conditional placement
+### 2.1.0
+
+**Pixel-conditional placement** · 2026-11-14
+
+Skips or retries triangle placement based on pixels in a layer image.
 
 Optional `designs.placement` skips or retries triangles when a pixel condition
 matches (needs a layer image). `skip` drops the item; `retry` redraws positions
 up to `maxAttempts`.
 
-### 2.0.0 — Match-stroke fills range strokes
+### 2.0.0
+
+**Match-stroke for color ranges** · 2026-11-13
+
+Fills each triangle with the color sampled for its range-based stroke.
 
 Fill `match-stroke` copies a `range` stroke sample onto every triangle so
 interpolated outlines get a solid interior. Discrete strokes still honor the
 palette list.
 
-### 1.7.0 — OKLCH color ranges
+### 1.7.0
+
+**OKLCH color ranges** · 2026-11-13
+
+Samples fill and stroke colors between two endpoints.
 
 Per-triangle fill and stroke can use `{ basis: "range", from, to }` on the
 existing color streams.
 
-### 1.6.0 — Line width ranges
+### 1.6.0
+
+**Line width ranges** · 2026-11-13
+
+Gives each triangle a seeded line width within a range.
 
 Per-triangle stroke width `{ min, max }` draws from `seed:layerN:line`.
 
-### 1.5.0 — Tessellate layout
+### 1.5.0
+
+**Tessellate layout** · 2026-11-10
+
+Tiles the canvas with triangles that share edges.
 
 Edge-sharing triangle mesh layout (`columns`). Size is ignored; shared edges
 line up for grout / plotter work.
 
-### 1.4.0 — Pixel fill and stroke from a PNG
+### 1.4.0
+
+**Pixel fill and stroke** · 2026-11-10
+
+Samples an embedded PNG to color triangle fills and outlines.
 
 Sample an embedded PNG for fill or stroke (`cover` / `contain` / `fill`). See
 [Images and pixel fill](/docs/lab/images).
 
-### 1.3.0 — Per-layer layout frames
+### 1.3.0
+
+**Per-layer layout frames** · 2026-11-07
+
+Positions and sizes each layer inside its own rectangle.
 
 Optional `layers[].frame` places a layer in a sub-rectangle of the canvas
 (percent or pixel).
 
-### 1.2.0 — Multi-layer recipes
+### 1.2.0
+
+**Multi-layer recipes** · 2026-11-07
+
+Composites up to eight layers with per-layer opacity and blend.
 
 One to eight layers with optional opacity and blend. Item budget is the sum
 across layers.
 
-### 1.1.0 — Match-stroke fill
+### 1.1.0
+
+**Match-stroke fill** · 2026-11-07
+
+Lets a triangle use its outline color as its fill.
 
 Fill can copy the stroke color (`match-stroke`). Exact engine pinning for
 revisions and rolls lands with this line of work.
 
-### 1.0.0 — First frozen engine
+### 1.0.0
+
+**First frozen engine** · 2026-11-07
+
+Draws seeded triangle layouts from recipe JSON.
 
 Initial headless generator: recipe JSON in, scene JSON and SVG/PNG out, with
 seeded streams per design.

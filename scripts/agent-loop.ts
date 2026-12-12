@@ -1,0 +1,1624 @@
+#!/usr/bin/env node
+/**
+ * Capped Ralph loop for the `agent-build` GitHub Actions workflow.
+ *
+ * Each iteration: OpenCode (DeepSeek Flash) → `npm run verify` + `npm run build`.
+ * Hard caps: iterations, estimated USD, consecutive same-check failures.
+ *
+ *   tsx scripts/agent-loop.ts \
+ *     --ticket PAT-139 \
+ *     --title-file /tmp/ticket-title.txt \
+ *     --body-file /tmp/ticket.md \
+ *     --summary-out /tmp/agent-build-summary.json \
+ *     --branch agent/PAT-139 \
+ *     --run-id 123456789
+ *
+ * Prefer --title-file / --body-file so backticks in the issue title never pass through
+ * bash command substitution. `gh pr create|edit` also uses --body-file.
+ *
+ * On success the loop opens/updates the PR, merges latest `origin/dev` into the
+ * branch (no rebase / force-push for that step), then adds `automerge`. A merge
+ * conflict leaves the label off and comments on the PR (PAT-210).
+ *
+ * Env: DEEPSEEK_API_KEY (required unless --dry-run), GH_TOKEN / GITHUB_TOKEN for PR,
+ *      GH_REPO (owner/name), GITHUB_RUN_ID (fallback for --run-id). Never print secrets.
+ */
+
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const OPENCODE_CLI_VERSION = '2.3.2';
+export const OPENCODE_MODEL = 'deepseek/deepseek-flash';
+export const MAX_ITERATIONS = 8;
+export const MAX_USD = 2;
+export const MAX_CONSECUTIVE_SAME_CHECK = 2;
+export const DEFAULT_CHECKS = ['verify', 'build'];
+
+/**
+ * Mirrors `.github/pull_request_template.md` so a missing template still gives the
+ * loop a complete set of sections to fill. Keep the headings in sync.
+ */
+export const DEFAULT_PR_TEMPLATE = `## What this does
+
+<!-- 2-4 complete sentences in plain English. -->
+
+## Why
+
+<!-- The problem or motivation. -->
+
+## Linear
+
+<!-- [PAT-123](https://linear.app/patndev/issue/PAT-123) -->
+
+Fixes PAT-xxx
+
+## How it was tested
+
+- [ ] \`npm run verify\`
+- [ ] \`npm run build\`
+`;
+
+export const PR_TEMPLATE_PATHS = ['.github/pull_request_template.md', '.github/PULL_REQUEST_TEMPLATE.md'];
+
+/** Peak DeepSeek Flash rates ($ / 1M tokens). Conservative for the $2 cap. */
+export const PEAK_RATES_PER_MILLION = Object.freeze({
+  inputCacheMiss: 0.3,
+  inputCacheHit: 0.006,
+  output: 1.2
+});
+
+const CHECK_PATTERNS = [
+  { name: 'check:structure', re: /check:structure|npm run check:structure/i },
+  { name: 'lint', re: /\blint\b|biome/i },
+  { name: 'typecheck', re: /typecheck|error TS\d+/i },
+  { name: 'test:unit', re: /test:unit|FAIL\s+.*unit/i },
+  { name: 'test:core', re: /test:core|triangle-core/i },
+  { name: 'test:mcp', re: /test:mcp|triangle-mcp/i },
+  { name: 'build', re: /\bbuild\b|react-router build/i }
+];
+
+/**
+ * @param {{ input?: number, output?: number, reasoning?: number, cache?: { read?: number, write?: number } }} tokens
+ * @param {typeof PEAK_RATES_PER_MILLION} [rates]
+ */
+export function estimateUsdFromTokens(tokens, rates = PEAK_RATES_PER_MILLION) {
+  const input = Number(tokens?.input) || 0;
+  const output = (Number(tokens?.output) || 0) + (Number(tokens?.reasoning) || 0);
+  const cacheRead = Number(tokens?.cache?.read) || 0;
+  const cacheWrite = Number(tokens?.cache?.write) || 0;
+  const usd =
+    (input / 1e6) * rates.inputCacheMiss +
+    (cacheRead / 1e6) * rates.inputCacheHit +
+    (cacheWrite / 1e6) * rates.inputCacheMiss +
+    (output / 1e6) * rates.output;
+  return Math.round(usd * 1e6) / 1e6;
+}
+
+/**
+ * Parse OpenCode `--format json` newline-delimited events for token usage and cost.
+ * Prefers provider `cost` on step_finish when present; otherwise rate-card estimate.
+ *
+ * @param {string} jsonl
+ */
+export function parseOpenCodeJsonl(jsonl) {
+  const tokens = { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } };
+  let reportedCost = 0;
+  let sawCost = false;
+  let lastText = '';
+  for (const line of String(jsonl ?? '').split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('{')) continue;
+    let event;
+    try {
+      event = JSON.parse(trimmed);
+    } catch {
+      continue;
+    }
+    const type = event?.type ?? event?.part?.type;
+    const part = event?.part ?? event;
+    if (type === 'text' && typeof part?.text === 'string') {
+      lastText = part.text;
+    }
+    if (type === 'step_finish' || type === 'step-finish') {
+      const t = part?.tokens ?? event?.tokens;
+      if (t && typeof t === 'object') {
+        tokens.input += Number(t.input) || 0;
+        tokens.output += Number(t.output) || 0;
+        tokens.reasoning += Number(t.reasoning) || 0;
+        tokens.cache.read += Number(t.cache?.read) || 0;
+        tokens.cache.write += Number(t.cache?.write) || 0;
+      }
+      if (typeof part?.cost === 'number' || typeof event?.cost === 'number') {
+        sawCost = true;
+        reportedCost += Number(part?.cost ?? event?.cost) || 0;
+      }
+    }
+  }
+  const estimatedUsd = sawCost ? reportedCost : estimateUsdFromTokens(tokens);
+  return { tokens, estimatedUsd, reportedCost: sawCost ? reportedCost : null, lastText };
+}
+
+/**
+ * @param {string} output
+ * @returns {string}
+ */
+export function classifyFailingCheck(output) {
+  const text = String(output ?? '');
+  for (const { name, re } of CHECK_PATTERNS) {
+    if (re.test(text)) return name;
+  }
+  return 'unknown';
+}
+
+/**
+ * @param {{
+ *   iteration: number,
+ *   maxIterations?: number,
+ *   estimatedUsd: number,
+ *   maxUsd?: number,
+ *   consecutiveSameCheck: number,
+ *   maxConsecutiveSameCheck?: number,
+ *   lastResult?: 'pass' | 'fail' | null
+ * }} state
+ */
+export function decideLoopAction(state) {
+  const maxIterations = state.maxIterations ?? MAX_ITERATIONS;
+  const maxUsd = state.maxUsd ?? MAX_USD;
+  const maxConsecutive = state.maxConsecutiveSameCheck ?? MAX_CONSECUTIVE_SAME_CHECK;
+
+  if (state.lastResult === 'pass') {
+    return { action: 'success', reason: 'checks passed' };
+  }
+  if (state.consecutiveSameCheck >= maxConsecutive) {
+    return {
+      action: 'escalate',
+      reason: `${maxConsecutive} consecutive failures on the same check`
+    };
+  }
+  if (state.iteration >= maxIterations) {
+    return { action: 'stop_cap', reason: `hit iteration cap (${maxIterations})` };
+  }
+  if (state.estimatedUsd >= maxUsd) {
+    return { action: 'stop_cap', reason: `hit estimated USD cap ($${maxUsd})` };
+  }
+  return { action: 'continue', reason: 'within caps' };
+}
+
+/**
+ * @param {string} title
+ * @param {number | string | null | undefined} issueNumber
+ */
+export function ticketSlugFrom(title, issueNumber) {
+  const fromTitle = String(title ?? '').match(/\bPAT-\d+\b/i);
+  if (fromTitle) return fromTitle[0].toUpperCase();
+  if (issueNumber != null && String(issueNumber).trim() !== '') {
+    return `issue-${issueNumber}`;
+  }
+  return 'unticketed';
+}
+
+/**
+ * @param {{
+ *   ticket: string,
+ *   title: string,
+ *   body: string,
+ *   agentsMd: string,
+ *   failureFeedback?: string | null,
+ *   iteration: number,
+ *   maxIterations: number
+ * }} args
+ */
+export function buildAgentPrompt(args) {
+  const feedback = args.failureFeedback?.trim()
+    ? `\n\n## Previous check failures (fix these)\n\n${args.failureFeedback.trim()}\n`
+    : '';
+  return `You are the agent-build worker for canvas-sketch-vibe (iteration ${args.iteration} of ${args.maxIterations}).
+
+## Ticket ${args.ticket}: ${args.title}
+
+${args.body.trim() || '(no body)'}
+
+## Repository rules (AGENTS.md)
+
+${args.agentsMd.trim()}
+
+## Your job this iteration
+
+1. Implement the ticket with the smallest change that satisfies it.
+2. Follow kebab-case filenames, headless boundaries, and frozen-engine rules.
+3. Do not print or commit secrets. Do not deploy. Do not touch production hosts (only traingles.com / staging.traingles.com if a URL is needed).
+4. Commit logical changes with clear messages. Do not push and do not open a pull request (the harness does that).
+5. When you believe the work is done, stop. The harness runs \`npm run verify\` and \`npm run build\` as the eval.
+${feedback}`;
+}
+
+/**
+ * @param {object} summary
+ */
+export function formatJobSummaryMarkdown(summary) {
+  const lines = [
+    `## agent-build summary`,
+    '',
+    `- **Ticket:** ${summary.ticket}`,
+    `- **Result:** ${summary.result}`,
+    `- **Iterations:** ${summary.iterations}`,
+    `- **Tokens in:** ${summary.tokens?.input ?? 0}`,
+    `- **Tokens out:** ${(summary.tokens?.output ?? 0) + (summary.tokens?.reasoning ?? 0)}`,
+    `- **Estimated USD:** $${Number(summary.estimatedUsd ?? 0).toFixed(4)}`,
+    `- **Branch:** ${summary.branch ?? '(none)'}`,
+    `- **PR:** ${summary.prUrl ?? '(none)'}`,
+    `- **Model:** ${summary.model ?? OPENCODE_MODEL}`,
+    `- **Pricing basis:** ${summary.pricingBasis ?? 'DeepSeek Flash peak rates (cache-miss input $0.30 / output $1.20 per 1M)'}`
+  ];
+  if (summary.escalateReason) {
+    lines.push(`- **Escalation:** ${summary.escalateReason}`);
+  }
+  if (summary.stopReason) {
+    lines.push(`- **Stop reason:** ${summary.stopReason}`);
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+/**
+ * Build the PR title without duplicating a leading `<KEY>:` already present in the issue title.
+ *
+ * @param {string} ticket
+ * @param {string} title
+ * @param {number} [maxLen=120]
+ */
+export function formatAgentPrTitle(ticket, title, maxLen = 120) {
+  const key = String(ticket || '').trim();
+  // Keep backticks / inline code exactly; never strip or shell-evaluate them.
+  const raw = String(title || '').trim() || key;
+  if (!key) return raw.slice(0, maxLen);
+  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const alreadyPrefixed = new RegExp(`^${escaped}\\s*:`, 'i').test(raw);
+  const formatted = alreadyPrefixed ? raw : `${key}: ${raw}`;
+  return formatted.slice(0, maxLen);
+}
+
+/**
+ * Read a one-line (or first-line) title from a file so the workflow never pastes
+ * the title into a bash double-quoted string (which would run backticks).
+ *
+ * @param {string} filePath
+ */
+export function readTitleFile(filePath) {
+  const text = readFileSync(String(filePath), 'utf8').replace(/^\uFEFF/, '');
+  const firstLine = text.split(/\r?\n/)[0] ?? '';
+  return firstLine.trimEnd();
+}
+
+/**
+ * Args for `gh pr create` that pass the body via `--body-file` so backticks,
+ * quotes, and newlines in the body never go through a shell word.
+ *
+ * @param {{ base: string, head: string, title: string, bodyFile: string }} input
+ */
+export function buildGhPrCreateArgs(input) {
+  return [
+    'pr',
+    'create',
+    '--base',
+    String(input.base || 'dev'),
+    '--head',
+    String(input.head || ''),
+    '--title',
+    String(input.title || ''),
+    '--body-file',
+    String(input.bodyFile || '')
+  ];
+}
+
+/**
+ * Args for `gh pr edit` with `--body-file` (same quoting rationale as create).
+ *
+ * @param {{ prUrl: string, title: string, bodyFile: string, addLabels?: string[] }} input
+ */
+export function buildGhPrEditArgs(input) {
+  const args = [
+    'pr',
+    'edit',
+    String(input.prUrl || ''),
+    '--title',
+    String(input.title || ''),
+    '--body-file',
+    String(input.bodyFile || '')
+  ];
+  for (const label of input.addLabels ?? []) {
+    if (label) args.push('--add-label', String(label));
+  }
+  return args;
+}
+
+/**
+ * First non-empty paragraph of an issue body (skips markdown headings and blank lines).
+ *
+ * @param {string} body
+ */
+export function firstIssueParagraph(body) {
+  const text = String(body ?? '')
+    .replace(/\r\n/g, '\n')
+    .trim();
+  if (!text) return '';
+  const blocks = text.split(/\n\s*\n/);
+  for (const block of blocks) {
+    const lines = block
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line && !/^#{1,6}\s/.test(line) && !/^[-*]\s*$/.test(line));
+    if (lines.length === 0) continue;
+    const paragraph = lines.join(' ').replace(/\s+/g, ' ').trim();
+    if (paragraph) return paragraph;
+  }
+  return '';
+}
+
+/**
+ * Read the shared PR template so the loop and human PRs describe changes the same way.
+ *
+ * @param {string} repoRoot
+ */
+export function readPrTemplate(repoRoot) {
+  for (const rel of PR_TEMPLATE_PATHS) {
+    const file = resolve(String(repoRoot), rel);
+    if (existsSync(file)) return readFileSync(file, 'utf8');
+  }
+  return DEFAULT_PR_TEMPLATE;
+}
+
+const PR_SECTION_ALIASES = [
+  { key: 'whatThisDoes', re: /^what this does$/i },
+  { key: 'why', re: /^why$/i },
+  { key: 'linear', re: /^linear$/i },
+  { key: 'howTested', re: /^how (?:it|this) was tested$/i }
+];
+
+function sectionKeyForHeading(heading) {
+  const clean = String(heading ?? '')
+    .replace(/[#*_`]/g, '')
+    .replace(/[:：]\s*$/, '')
+    .trim();
+  return PR_SECTION_ALIASES.find(({ re }) => re.test(clean))?.key ?? null;
+}
+
+function cleanSectionText(lines) {
+  const text = lines
+    .join('\n')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/\r/g, '');
+  return text
+    .split('\n')
+    .map((line) => line.replace(/\s+$/g, ''))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/**
+ * Parse a model-filled PR template into named sections.
+ * A model that returns prose without headings is treated as `What this does`.
+ *
+ * @param {string} markdown
+ * @returns {{ whatThisDoes: string, why: string, linear: string, howTested: string }}
+ */
+export function parseFilledPrSections(markdown) {
+  const sections = { whatThisDoes: '', why: '', linear: '', howTested: '' };
+  const text = String(markdown ?? '')
+    .replace(/\r\n/g, '\n')
+    .trim();
+  if (!text) return sections;
+
+  // Some models still wrap the whole answer in a fence; unwrap one layer.
+  const unfenced = text.replace(/^```(?:markdown|md)?\s*\n([\s\S]*?)\n```$/i, '$1').trim();
+  const buckets = { whatThisDoes: [], why: [], linear: [], howTested: [] };
+  let current = null;
+  let sawKnownHeading = false;
+
+  for (const line of unfenced.split('\n')) {
+    const heading = line.match(/^#{1,6}\s+(.+?)\s*$/);
+    if (heading) {
+      const key = sectionKeyForHeading(heading[1]);
+      if (key) {
+        current = key;
+        sawKnownHeading = true;
+      } else {
+        current = null;
+      }
+      continue;
+    }
+    if (current) buckets[current].push(line);
+  }
+
+  if (!sawKnownHeading) {
+    sections.whatThisDoes = cleanSectionText(unfenced.split('\n'));
+    return sections;
+  }
+  for (const [key, lines] of Object.entries(buckets)) {
+    sections[key] = cleanSectionText(lines);
+  }
+  return sections;
+}
+
+/**
+ * Clean a model's final message without cutting it at a period.
+ * Periods inside paths (`scripts/agent-loop.ts`) and inline code stay intact.
+ *
+ * @param {string} text
+ */
+export function plainSummaryFromModelText(text) {
+  const cleaned = String(text ?? '')
+    .replace(/\r\n/g, '\n')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/^\s*#{1,6}\s+.+$/gm, ' ')
+    .replace(/^\s*[-*+]\s+/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned.length >= 12 ? cleaned : '';
+}
+
+function ensureSentence(text) {
+  const value = String(text ?? '').trim();
+  if (!value) return '';
+  return /[.!?]$/.test(value) ? value : `${value}.`;
+}
+
+function lastDiffStatLine(diffStat) {
+  return (
+    String(diffStat ?? '')
+      .trim()
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .at(-1) ?? ''
+  );
+}
+
+/**
+ * Fallback description: issue first paragraph (+ optional diff stat); never empty.
+ * This is used only when the model-filled template is empty, never the model's
+ * final "done" message.
+ *
+ * @param {{
+ *   issueBody?: string | null,
+ *   issueTitle?: string | null,
+ *   diffStat?: string | null,
+ *   ticket?: string | null
+ * }} input
+ */
+export function summarizeAgentPrChange(input) {
+  const paragraph = firstIssueParagraph(input.issueBody ?? '');
+  const statLine = lastDiffStatLine(input.diffStat);
+  if (paragraph) {
+    const sentence = ensureSentence(paragraph);
+    return statLine ? `${sentence} (${statLine})` : sentence;
+  }
+
+  const title = String(input.issueTitle ?? '').trim();
+  if (title) return ensureSentence(title);
+
+  const ticket = String(input.ticket ?? '').trim();
+  return ticket ? `Agent-build completed for ${ticket}.` : 'Agent-build completed.';
+}
+
+function truncateForPrompt(text, maxChars) {
+  const value = String(text ?? '');
+  if (value.length <= maxChars) return value;
+  return `${value.slice(0, maxChars)}\n... (diff truncated; see the branch for the rest)`;
+}
+
+/**
+ * One extra model call per run: fill the shared template from the diff and issue.
+ *
+ * @param {{
+ *   template?: string | null,
+ *   ticket: string,
+ *   title: string,
+ *   issueBody?: string | null,
+ *   diff?: string | null,
+ *   diffStat?: string | null,
+ *   iterations?: number
+ * }} input
+ */
+export function buildPrBodyPrompt(input) {
+  const template = String(input.template || DEFAULT_PR_TEMPLATE).trim();
+  const ticket = String(input.ticket ?? '').trim();
+  const title = String(input.title ?? '').trim();
+  const issueBody = String(input.issueBody ?? '').trim() || '(no body)';
+  const diffStat = String(input.diffStat ?? '').trim() || '(no diffstat)';
+  const diff = truncateForPrompt(input.diff, 12000) || '(no diff)';
+  const iterations = Number(input.iterations) || 1;
+
+  return `You are writing the pull request description for the canvas-sketch-vibe change on ${ticket}: ${title}.
+
+## Ticket
+
+${issueBody}
+
+## PR template to fill in
+
+${template}
+
+## What changed
+
+The loop passed \`npm run verify\` and \`npm run build\` after ${iterations} iteration(s).
+
+Diffstat:
+
+${diffStat}
+
+Diff:
+
+${diff}
+
+## Rules
+
+1. Reply with the filled markdown template only. No preamble, no explanation, and no wrapping code fence.
+2. "What this does": 2-4 complete sentences in plain English, understandable without reading the diff. Do not cut a sentence at a period inside a file path.
+3. "Why": 1-3 sentences explaining the problem or motivation.
+4. "Linear": keep a single link to ${ticket} and leave the "Fixes ${ticket}" line in place.
+5. "How it was tested": state the checks that actually passed (the loop ran \`npm run verify\` and \`npm run build\`). Add manual checks only if the diff makes them obvious.
+6. Keep file paths (e.g. \`scripts/agent-loop.ts\`) and inline code exactly as written, including backticks.
+7. Do not modify files or run tools. This call only writes the PR description.`;
+}
+
+/**
+ * Structured agent-build PR body: template sections first, loop stats collapsed.
+ * Missing sections fall back to the issue's first paragraph plus diffstat, then
+ * the issue title, so the body is never empty.
+ *
+ * @param {{
+ *   ticket: string,
+ *   sections?: { whatThisDoes?: string, why?: string, linear?: string, howTested?: string } | null,
+ *   issueBody?: string | null,
+ *   issueTitle?: string | null,
+ *   diffStat?: string | null,
+ *   issueNumber?: string | number | null,
+ *   iterations: number,
+ *   tokens: { input?: number, output?: number, reasoning?: number },
+ *   estimatedUsd: number,
+ *   runUrl?: string | null
+ * }} input
+ */
+export function buildAgentPrBody(input) {
+  const ticket = String(input.ticket || '').trim();
+  const sections = input.sections ?? {};
+  const tokensIn = Number(input.tokens?.input) || 0;
+  const tokensOut = (Number(input.tokens?.output) || 0) + (Number(input.tokens?.reasoning) || 0);
+  const usd = Number(input.estimatedUsd) || 0;
+  const issueNumber =
+    input.issueNumber != null && String(input.issueNumber).trim() !== ''
+      ? String(input.issueNumber).trim()
+      : null;
+  const runUrl = input.runUrl ? String(input.runUrl).trim() : '';
+
+  const issueParagraph = firstIssueParagraph(input.issueBody ?? '');
+  const fallback = summarizeAgentPrChange({
+    issueBody: input.issueBody,
+    issueTitle: input.issueTitle,
+    diffStat: input.diffStat,
+    ticket
+  });
+  const whatThisDoes = ensureSentence(String(sections.whatThisDoes ?? '').trim()) || fallback;
+  const why =
+    String(sections.why ?? '').trim() ||
+    (issueParagraph
+      ? 'Addresses the problem described in the linked issue.'
+      : `Addresses the ${ticket || 'linked'} work described below.`);
+  const linearFromModel = String(sections.linear ?? '')
+    .split('\n')
+    .filter((line) => !/^fixes\s+/i.test(line.trim()))
+    .join('\n')
+    .trim();
+  const howTested =
+    String(sections.howTested ?? '').trim() ||
+    [
+      `- [x] \`npm run verify\` (agent-build iteration ${input.iterations})`,
+      `- [x] \`npm run build\``,
+      `- [ ] Review the agent-build summary artifact on the workflow run`
+    ].join('\n');
+
+  const linearLines = [];
+  if (/^PAT-\d+$/i.test(ticket)) {
+    const key = ticket.toUpperCase();
+    linearLines.push(`[${key}](https://linear.app/patndev/issue/${key})`);
+  } else if (linearFromModel) {
+    linearLines.push(linearFromModel);
+  }
+  if (issueNumber) {
+    linearLines.push(`Source issue: #${issueNumber}`);
+  }
+  if (linearLines.length === 0) {
+    linearLines.push('No linked ticket.');
+  }
+
+  const lines = [
+    '## What this does',
+    '',
+    whatThisDoes,
+    '',
+    '## Why',
+    '',
+    why,
+    '',
+    '## Linear',
+    '',
+    ...linearLines,
+    ''
+  ];
+  if (ticket) {
+    lines.push(`Fixes ${ticket}`, '');
+  }
+  lines.push('## How it was tested', '', howTested, '');
+
+  const detailLines = [
+    '<details>',
+    '<summary>Agent-build details</summary>',
+    '',
+    `- Iterations: ${input.iterations}`,
+    `- Tokens in/out: ${tokensIn} / ${tokensOut}`,
+    `- Estimated USD: $${usd.toFixed(4)} (DeepSeek Flash peak rate card; see run artifact)`
+  ];
+  if (runUrl) {
+    detailLines.push(`- Run: ${runUrl}`);
+  }
+  detailLines.push('', '</details>', '');
+
+  return `${lines.join('\n').trimEnd()}\n\n${detailLines.join('\n')}`;
+}
+
+/**
+ * Actions run URL when GitHub env is present.
+ *
+ * @param {{
+ *   serverUrl?: string | null,
+ *   repository?: string | null,
+ *   runId?: string | number | null
+ * }} [env]
+ */
+export function agentBuildRunUrl(
+  env: { serverUrl?: string | null; repository?: string | null; runId?: string | number | null } = {}
+) {
+  const server = String(env.serverUrl || process.env.GITHUB_SERVER_URL || 'https://github.com').replace(
+    /\/$/,
+    ''
+  );
+  const repo = String(env.repository || process.env.GITHUB_REPOSITORY || '').trim();
+  const runId = env.runId != null && String(env.runId).trim() !== '' ? String(env.runId).trim() : '';
+  if (!repo || !runId) return null;
+  return `${server}/${repo}/actions/runs/${runId}`;
+}
+
+/**
+ * Pick the publish branch for a successful agent-build run.
+ * Prefer a stable `agent/<ticket>` so there is at most one open PR per ticket.
+ * Only move to `agent/<ticket>-<runId>` when that head already has a merged PR.
+ *
+ * @param {{
+ *   ticketBranch: string,
+ *   runId?: string | null,
+ *   openPrUrl?: string | null,
+ *   hasMergedPr?: boolean
+ * }} input
+ * @returns {{ branch: string | null, reason: string }}
+ */
+export function pickAgentPublishBranch(input) {
+  const ticketBranch = String(input.ticketBranch || '').trim();
+  if (!ticketBranch) {
+    return { branch: null, reason: 'ticket branch is empty' };
+  }
+  if (input.openPrUrl) {
+    return {
+      branch: ticketBranch,
+      reason: 'open PR exists for ticket branch; reuse it (one PR per ticket)'
+    };
+  }
+  if (input.hasMergedPr) {
+    const runId = input.runId != null ? String(input.runId).trim() : '';
+    if (!runId) {
+      return {
+        branch: null,
+        reason: 'ticket branch has a merged PR but run id is missing'
+      };
+    }
+    return {
+      branch: `${ticketBranch}-${runId}`,
+      reason: 'ticket branch already has a merged PR; use a per-run branch'
+    };
+  }
+  return { branch: ticketBranch, reason: 'use stable ticket branch' };
+}
+
+/**
+ * Decide push mode and PR create vs update for a chosen head branch.
+ * Stale remote heads (no open PR) are overwritten with --force-with-lease against
+ * the fetched SHA so a re-run after a failed `gh pr create` does not non-fast-forward.
+ *
+ * @param {{
+ *   remoteBranchExists?: boolean,
+ *   remoteBranchSha?: string | null,
+ *   openPrUrl?: string | null
+ * }} input
+ * @returns {{
+ *   pushMode: 'create' | 'force-with-lease' | 'none',
+ *   expectedRemoteSha: string | null,
+ *   prAction: 'create' | 'update' | 'none',
+ *   existingPrUrl: string | null,
+ *   reason: string
+ * }}
+ */
+export function decidePushAndPrAction(input) {
+  const openPrUrl = input.openPrUrl || null;
+  const remoteBranchExists = Boolean(input.remoteBranchExists);
+  const remoteBranchSha = remoteBranchExists && input.remoteBranchSha ? String(input.remoteBranchSha) : null;
+
+  if (openPrUrl) {
+    return {
+      pushMode: remoteBranchExists ? 'force-with-lease' : 'create',
+      expectedRemoteSha: remoteBranchSha,
+      prAction: 'update',
+      existingPrUrl: openPrUrl,
+      reason: 'open PR exists; update head and skip gh pr create'
+    };
+  }
+
+  if (remoteBranchExists) {
+    return {
+      pushMode: 'force-with-lease',
+      expectedRemoteSha: remoteBranchSha,
+      prAction: 'create',
+      existingPrUrl: null,
+      reason: 'remote branch exists without an open PR; force-with-lease then create PR'
+    };
+  }
+
+  return {
+    pushMode: 'create',
+    expectedRemoteSha: null,
+    prAction: 'create',
+    existingPrUrl: null,
+    reason: 'fresh remote branch; push and create PR'
+  };
+}
+
+/**
+ * Full publish plan for the ticket branch (and optional per-run remote state).
+ *
+ * @param {{
+ *   ticketBranch: string,
+ *   runId?: string | null,
+ *   ticketRemoteExists?: boolean,
+ *   ticketRemoteSha?: string | null,
+ *   ticketOpenPrUrl?: string | null,
+ *   ticketHasMergedPr?: boolean,
+ *   perRunRemoteExists?: boolean,
+ *   perRunRemoteSha?: string | null,
+ *   perRunOpenPrUrl?: string | null
+ * }} input
+ */
+export function planAgentPublish(input) {
+  const picked = pickAgentPublishBranch({
+    ticketBranch: input.ticketBranch,
+    runId: input.runId,
+    openPrUrl: input.ticketOpenPrUrl,
+    hasMergedPr: input.ticketHasMergedPr
+  });
+  if (!picked.branch) {
+    return {
+      ok: false,
+      branch: null,
+      pushMode: 'none',
+      expectedRemoteSha: null,
+      prAction: 'none',
+      existingPrUrl: null,
+      reason: picked.reason,
+      pushArgs: null
+    };
+  }
+
+  const isPerRun = picked.branch !== String(input.ticketBranch || '').trim();
+  const pushDecision = decidePushAndPrAction({
+    remoteBranchExists: isPerRun ? input.perRunRemoteExists : input.ticketRemoteExists,
+    remoteBranchSha: isPerRun ? input.perRunRemoteSha : input.ticketRemoteSha,
+    openPrUrl: isPerRun ? input.perRunOpenPrUrl : input.ticketOpenPrUrl
+  });
+
+  const pushArgs = buildGitPushArgs({
+    branch: picked.branch,
+    pushMode: pushDecision.pushMode,
+    expectedRemoteSha: pushDecision.expectedRemoteSha
+  });
+
+  return {
+    ok: true,
+    branch: picked.branch,
+    pushMode: pushDecision.pushMode,
+    expectedRemoteSha: pushDecision.expectedRemoteSha,
+    prAction: pushDecision.prAction,
+    existingPrUrl: pushDecision.existingPrUrl,
+    reason: `${picked.reason}; ${pushDecision.reason}`,
+    pushArgs
+  };
+}
+
+/**
+ * @param {{
+ *   branch: string,
+ *   pushMode: 'create' | 'force-with-lease' | 'none',
+ *   expectedRemoteSha?: string | null
+ * }} input
+ * @returns {string[] | null}
+ */
+export function buildGitPushArgs(input) {
+  const branch = String(input.branch || '').trim();
+  if (!branch || input.pushMode === 'none') return null;
+  const refspec = `HEAD:refs/heads/${branch}`;
+  if (input.pushMode === 'force-with-lease') {
+    if (input.expectedRemoteSha) {
+      return [
+        'push',
+        `--force-with-lease=refs/heads/${branch}:${input.expectedRemoteSha}`,
+        '-u',
+        'origin',
+        refspec
+      ];
+    }
+    return ['push', '--force-with-lease', '-u', 'origin', refspec];
+  }
+  return ['push', '-u', 'origin', refspec];
+}
+
+/**
+ * Read remote branch SHA and open/merged PRs for a head branch name.
+ *
+ * @param {{
+ *   repoRoot: string,
+ *   headBranch: string,
+ *   runGit?: typeof run,
+ *   runGh?: typeof gh
+ * }} opts
+ */
+export function inspectRemotePublishState(opts) {
+  const runGit = opts.runGit || run;
+  const runGh = opts.runGh || gh;
+  const { repoRoot, headBranch } = opts;
+
+  const ls = runGit('git', ['ls-remote', '--heads', 'origin', headBranch], { cwd: repoRoot });
+  const line = String(ls.stdout || '')
+    .trim()
+    .split('\n')
+    .map((l) => l.trim())
+    .find(Boolean);
+  let remoteBranchSha = null;
+  if (line) {
+    const sha = line.split(/\s+/)[0];
+    if (sha && /^[0-9a-f]{7,40}$/i.test(sha)) remoteBranchSha = sha;
+  }
+  const remoteBranchExists = Boolean(remoteBranchSha);
+
+  const open = runGh(
+    ['pr', 'list', '--head', headBranch, '--state', 'open', '--json', 'url', '--limit', '1'],
+    { cwd: repoRoot }
+  );
+  let openPrUrl = null;
+  try {
+    const arr = JSON.parse(open.stdout || '[]');
+    if (Array.isArray(arr) && arr[0]?.url) openPrUrl = String(arr[0].url);
+  } catch {
+    openPrUrl = null;
+  }
+
+  const merged = runGh(
+    ['pr', 'list', '--head', headBranch, '--state', 'merged', '--json', 'url', '--limit', '1'],
+    { cwd: repoRoot }
+  );
+  let hasMergedPr = false;
+  try {
+    const arr = JSON.parse(merged.stdout || '[]');
+    hasMergedPr = Array.isArray(arr) && arr.length > 0;
+  } catch {
+    hasMergedPr = false;
+  }
+
+  return { remoteBranchExists, remoteBranchSha, openPrUrl, hasMergedPr };
+}
+
+/**
+ * Fetch `origin/<base>` and merge it into HEAD with a normal merge commit.
+ * Prefer merge over rebase so the publish path never force-pushes just to absorb
+ * concurrent `dev` landings (PAT-210). Call this after the PR exists and before
+ * adding the `automerge` label.
+ *
+ * @param {{
+ *   repoRoot: string,
+ *   baseBranch?: string,
+ *   runGit?: typeof run
+ * }} opts
+ * @returns {{
+ *   ok: boolean,
+ *   conflict: boolean,
+ *   alreadyUpToDate: boolean,
+ *   reason: string,
+ *   output: string
+ * }}
+ */
+export function mergeLatestDevIntoBranch(opts) {
+  const runGit = opts.runGit || run;
+  const repoRoot = opts.repoRoot;
+  const baseBranch = String(opts.baseBranch || 'dev').trim() || 'dev';
+  const remoteRef = `origin/${baseBranch}`;
+
+  const fetch = runGit('git', ['fetch', 'origin', baseBranch], { cwd: repoRoot });
+  if (fetch.status !== 0) {
+    const output = `${fetch.stdout}\n${fetch.stderr}`.trim();
+    return {
+      ok: false,
+      conflict: false,
+      alreadyUpToDate: false,
+      reason: `git fetch origin ${baseBranch} failed: ${output || 'unknown error'}`,
+      output
+    };
+  }
+
+  const tip = runGit('git', ['rev-parse', remoteRef], { cwd: repoRoot });
+  const base = runGit('git', ['merge-base', 'HEAD', remoteRef], { cwd: repoRoot });
+  if (
+    tip.status === 0 &&
+    base.status === 0 &&
+    tip.stdout.trim() &&
+    tip.stdout.trim() === base.stdout.trim()
+  ) {
+    return {
+      ok: true,
+      conflict: false,
+      alreadyUpToDate: true,
+      reason: `already up to date with ${remoteRef}`,
+      output: ''
+    };
+  }
+
+  const merge = runGit('git', ['merge', '--no-edit', remoteRef], { cwd: repoRoot });
+  const output = `${merge.stdout}\n${merge.stderr}`.trim();
+  if (merge.status !== 0) {
+    runGit('git', ['merge', '--abort'], { cwd: repoRoot });
+    const conflict = /CONFLICT|Automatic merge failed|fix conflicts/i.test(output);
+    return {
+      ok: false,
+      conflict,
+      alreadyUpToDate: false,
+      reason: conflict
+        ? `merge conflict while merging ${remoteRef} into the PR branch`
+        : `git merge ${remoteRef} failed: ${output || 'unknown error'}`,
+      output
+    };
+  }
+
+  return {
+    ok: true,
+    conflict: false,
+    alreadyUpToDate: false,
+    reason: `merged ${remoteRef} into the PR branch`,
+    output
+  };
+}
+
+/**
+ * PR comment when merging latest `dev` fails before the automerge label.
+ *
+ * @param {{ baseBranch?: string, mergeOutput?: string }} [input]
+ */
+export function buildMergeDevConflictComment(input: { baseBranch?: string; mergeOutput?: string } = {}) {
+  const baseBranch = String(input.baseBranch || 'dev').trim() || 'dev';
+  const snippet = String(input.mergeOutput || '')
+    .trim()
+    .slice(-4000);
+  return [
+    '## agent-build: could not merge latest `dev`',
+    '',
+    `Automerge was **not** applied because merging \`origin/${baseBranch}\` into this branch failed` +
+      (snippet && /CONFLICT|Automatic merge failed|fix conflicts/i.test(snippet) ? ' with a conflict.' : '.'),
+    'Resolve the conflict (or re-run `agent-build` after updating the branch), then add the `automerge` label yourself if the PR is ready.',
+    '',
+    '<details><summary>Merge output</summary>',
+    '',
+    '```',
+    snippet || '(no merge output)',
+    '```',
+    '',
+    '</details>',
+    ''
+  ].join('\n');
+}
+
+/**
+ * Args for adding a single label after the pre-automerge merge step.
+ *
+ * @param {{ prUrl: string, label?: string }} input
+ */
+export function buildGhPrAddLabelArgs(input) {
+  return ['pr', 'edit', String(input.prUrl || ''), '--add-label', String(input.label || 'automerge')];
+}
+
+/**
+ * After the PR is open/updated: merge latest `dev`, push if needed, then add `automerge`.
+ * On conflict or merge failure, leave the label off, comment on the PR, and fail.
+ *
+ * @param {{
+ *   repoRoot: string,
+ *   branch: string,
+ *   prUrl: string,
+ *   baseBranch?: string,
+ *   runGit?: typeof run,
+ *   runGh?: typeof gh
+ * }} opts
+ * @returns {{
+ *   ok: boolean,
+ *   labeled: boolean,
+ *   alreadyUpToDate: boolean,
+ *   conflict: boolean,
+ *   reason: string,
+ *   output: string
+ * }}
+ */
+export function updateBranchFromDevThenAutomerge(opts) {
+  const runGit = opts.runGit || run;
+  const runGh = opts.runGh || gh;
+  const repoRoot = opts.repoRoot;
+  const branch = String(opts.branch || '').trim();
+  const prUrl = String(opts.prUrl || '').trim();
+  const baseBranch = String(opts.baseBranch || 'dev').trim() || 'dev';
+
+  if (!prUrl) {
+    return {
+      ok: false,
+      labeled: false,
+      alreadyUpToDate: false,
+      conflict: false,
+      reason: 'PR URL is missing; cannot merge latest dev or add automerge',
+      output: ''
+    };
+  }
+
+  const merged = mergeLatestDevIntoBranch({
+    repoRoot,
+    baseBranch,
+    runGit
+  });
+
+  if (!merged.ok) {
+    const commentBody = buildMergeDevConflictComment({
+      baseBranch,
+      mergeOutput: merged.output
+    });
+    const commentPath = resolve(repoRoot, '.git', 'agent-build-merge-conflict-comment.md');
+    mkdirSync(dirname(commentPath), { recursive: true });
+    writeFileSync(commentPath, commentBody);
+    runGh(['pr', 'comment', prUrl, '--body-file', commentPath], { cwd: repoRoot });
+    process.stderr.write(`::error::${merged.reason}\n`);
+    if (merged.output) {
+      process.stderr.write(`${merged.output}\n`);
+    }
+    return {
+      ok: false,
+      labeled: false,
+      alreadyUpToDate: false,
+      conflict: merged.conflict,
+      reason: merged.reason,
+      output: merged.output
+    };
+  }
+
+  if (!merged.alreadyUpToDate) {
+    if (!branch) {
+      return {
+        ok: false,
+        labeled: false,
+        alreadyUpToDate: false,
+        conflict: false,
+        reason: 'branch name is missing; cannot push merge of latest dev',
+        output: merged.output
+      };
+    }
+    const push = runGit('git', ['push', 'origin', `HEAD:refs/heads/${branch}`], {
+      cwd: repoRoot
+    });
+    if (push.status !== 0) {
+      const output = `${push.stdout}\n${push.stderr}`.trim();
+      const reason = `git push after merging origin/${baseBranch} failed: ${output || 'unknown error'}`;
+      process.stderr.write(`::error::${reason}\n`);
+      return {
+        ok: false,
+        labeled: false,
+        alreadyUpToDate: false,
+        conflict: false,
+        reason,
+        output
+      };
+    }
+  }
+
+  const labeled = runGh(buildGhPrAddLabelArgs({ prUrl, label: 'automerge' }), {
+    cwd: repoRoot
+  });
+  if (labeled.status !== 0) {
+    const output = `${labeled.stdout}\n${labeled.stderr}`.trim();
+    const reason = `gh pr edit --add-label automerge failed: ${output || 'unknown error'}`;
+    process.stderr.write(`::error::${reason}\n`);
+    return {
+      ok: false,
+      labeled: false,
+      alreadyUpToDate: merged.alreadyUpToDate,
+      conflict: false,
+      reason,
+      output
+    };
+  }
+
+  process.stdout.write(
+    merged.alreadyUpToDate
+      ? `PR branch already includes origin/${baseBranch}; added automerge.\n`
+      : `Merged origin/${baseBranch} into ${branch} and added automerge.\n`
+  );
+  return {
+    ok: true,
+    labeled: true,
+    alreadyUpToDate: merged.alreadyUpToDate,
+    conflict: false,
+    reason: merged.reason,
+    output: merged.output
+  };
+}
+
+function parseArgs(argv) {
+  /** @type {Record<string, string | boolean>} */
+  const out = {};
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (!a.startsWith('--')) continue;
+    const key = a.slice(2);
+    const next = argv[i + 1];
+    if (next == null || next.startsWith('--')) {
+      out[key] = true;
+    } else {
+      out[key] = next;
+      i++;
+    }
+  }
+  return out;
+}
+
+function run(cmd, args, opts = {}) {
+  const result = spawnSync(cmd, args, {
+    encoding: 'utf8',
+    maxBuffer: 20 * 1024 * 1024,
+    ...opts
+  });
+  return {
+    status: result.status ?? 1,
+    stdout: result.stdout ?? '',
+    stderr: result.stderr ?? '',
+    error: result.error
+  };
+}
+
+function gh(args, opts = {}) {
+  const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || '';
+  return run('gh', args, {
+    ...opts,
+    env: { ...process.env, ...(token ? { GH_TOKEN: token, GITHUB_TOKEN: token } : {}) }
+  });
+}
+
+function opencodeArgs(prompt) {
+  return [
+    'run',
+    '--standalone',
+    '--auto',
+    '--archived',
+    '--format',
+    'json',
+    '--model',
+    OPENCODE_MODEL,
+    prompt
+  ];
+}
+
+function mergeTokenUsage(total, parsed) {
+  return {
+    input: total.input + parsed.tokens.input,
+    output: total.output + parsed.tokens.output,
+    reasoning: total.reasoning + parsed.tokens.reasoning,
+    cache: {
+      read: total.cache.read + parsed.tokens.cache.read,
+      write: total.cache.write + parsed.tokens.cache.write
+    }
+  };
+}
+
+function appendFailure(history, iteration, check, log) {
+  const snippet = String(log).slice(-4000);
+  return `${history}\n\n### Iteration ${iteration} failed on \`${check}\`\n\`\`\`\n${snippet}\n\`\`\`\n`;
+}
+
+/**
+ * @param {ReturnType<typeof parseArgs>} args
+ */
+export async function runAgentLoop(args) {
+  const ticket = String(args.ticket || '');
+  if (!ticket) throw new Error('--ticket is required');
+  const titleFile = args['title-file'] ? resolve(String(args['title-file'])) : null;
+  const title = titleFile ? readTitleFile(titleFile) : String(args.title || ticket);
+  const bodyFile = args['body-file'] ? resolve(String(args['body-file'])) : null;
+  const body = bodyFile ? readFileSync(bodyFile, 'utf8') : String(args.body || '');
+  const repoRoot = resolve(String(args.cwd || process.cwd()));
+  const agentsPath = args['agents-file']
+    ? resolve(String(args['agents-file']))
+    : resolve(repoRoot, 'AGENTS.md');
+  const agentsMd = existsSync(agentsPath) ? readFileSync(agentsPath, 'utf8') : '';
+  const summaryOut = resolve(String(args['summary-out'] || 'agent-build-summary.json'));
+  let branch = String(args.branch || `agent/${ticket}`);
+  const ticketBranch = branch;
+  const runId =
+    args['run-id'] != null && String(args['run-id']).trim() !== ''
+      ? String(args['run-id']).trim()
+      : process.env.GITHUB_RUN_ID || null;
+  const dryRun = Boolean(args['dry-run']);
+  const skipPr = Boolean(args['skip-pr']) || dryRun;
+  const maxIterations = Number(args['max-iterations'] || MAX_ITERATIONS);
+  const maxUsd = Number(args['max-usd'] || MAX_USD);
+  const issueNumber = args['issue-number'] != null ? String(args['issue-number']) : null;
+  const commentTarget = args['comment-target'] ? String(args['comment-target']) : issueNumber;
+
+  mkdirSync(dirname(summaryOut), { recursive: true });
+
+  /** @type {import('node:child_process').SpawnSyncReturns<string> | ReturnType<typeof run>} */
+  let lastCheck = { status: 1, stdout: '', stderr: '' };
+  let failureFeedback = '';
+  let consecutiveSameCheck = 0;
+  let lastFailingCheck = null;
+  let tokens = { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } };
+  let estimatedUsd = 0;
+  let result = 'failed';
+  let stopReason = '';
+  let escalateReason = '';
+  let prUrl = null;
+  let iterationsRun = 0;
+
+  const writeSummary = () => {
+    const summary = {
+      ticket,
+      title,
+      result,
+      iterations: iterationsRun,
+      tokens,
+      estimatedUsd,
+      branch,
+      prUrl,
+      model: OPENCODE_MODEL,
+      opencodeCli: OPENCODE_CLI_VERSION,
+      pricingBasis:
+        'DeepSeek Flash peak rates (cache-miss input $0.30 / cache-hit $0.006 / output $1.20 per 1M); prefers OpenCode step_finish.cost when present',
+      stopReason: stopReason || null,
+      escalateReason: escalateReason || null,
+      dryRun
+    };
+    writeFileSync(summaryOut, `${JSON.stringify(summary, null, 2)}\n`);
+    const md = formatJobSummaryMarkdown(summary);
+    const githubSummary = process.env.GITHUB_STEP_SUMMARY;
+    if (githubSummary) {
+      writeFileSync(githubSummary, md, { flag: 'a' });
+    }
+    return summary;
+  };
+
+  if (!dryRun && !process.env.DEEPSEEK_API_KEY) {
+    result = 'error';
+    stopReason = 'DEEPSEEK_API_KEY is not set';
+    writeSummary();
+    throw new Error(stopReason);
+  }
+
+  // Ensure we are on the agent branch from current HEAD (workflow checks out/creates it).
+  if (!dryRun) {
+    run('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: repoRoot });
+  }
+
+  for (let iteration = 1; iteration <= maxIterations; iteration++) {
+    const pre = decideLoopAction({
+      iteration: iteration - 1,
+      maxIterations,
+      estimatedUsd,
+      maxUsd,
+      consecutiveSameCheck,
+      lastResult: null
+    });
+    if (pre.action === 'stop_cap') {
+      result = 'capped';
+      stopReason = pre.reason;
+      break;
+    }
+
+    iterationsRun = iteration;
+    const prompt = buildAgentPrompt({
+      ticket,
+      title,
+      body,
+      agentsMd,
+      failureFeedback,
+      iteration,
+      maxIterations
+    });
+
+    if (dryRun) {
+      // Simulate one failing then one passing iteration for harness smoke without API calls.
+      if (iteration === 1) {
+        lastCheck = {
+          status: 1,
+          stdout: '',
+          stderr: 'error TS2304: dry-run simulated typecheck failure'
+        };
+      } else {
+        lastCheck = { status: 0, stdout: 'ok', stderr: '' };
+      }
+    } else {
+      const oc = run('opencode', opencodeArgs(prompt), {
+        cwd: repoRoot,
+        env: {
+          ...process.env,
+          DEEPSEEK_API_KEY: process.env.DEEPSEEK_API_KEY
+        }
+      });
+      const parsed = parseOpenCodeJsonl(`${oc.stdout}\n${oc.stderr}`);
+      tokens = mergeTokenUsage(tokens, parsed);
+      estimatedUsd = Math.round((estimatedUsd + parsed.estimatedUsd) * 1e6) / 1e6;
+
+      lastCheck = run('npm', ['run', 'verify'], { cwd: repoRoot, shell: false });
+      if (lastCheck.status === 0) {
+        const build = run('npm', ['run', 'build'], { cwd: repoRoot, shell: false });
+        lastCheck = {
+          status: build.status,
+          stdout: `${lastCheck.stdout}\n${build.stdout}`,
+          stderr: `${lastCheck.stderr}\n${build.stderr}`
+        };
+      }
+    }
+
+    if (estimatedUsd >= maxUsd && lastCheck.status !== 0) {
+      result = 'capped';
+      stopReason = `hit estimated USD cap ($${maxUsd})`;
+      break;
+    }
+
+    if (lastCheck.status === 0) {
+      result = 'success';
+      stopReason = 'checks passed';
+      break;
+    }
+
+    const failingCheck = classifyFailingCheck(`${lastCheck.stdout}\n${lastCheck.stderr}`);
+    if (failingCheck === lastFailingCheck) {
+      consecutiveSameCheck += 1;
+    } else {
+      consecutiveSameCheck = 1;
+      lastFailingCheck = failingCheck;
+    }
+    failureFeedback = appendFailure(
+      failureFeedback,
+      iteration,
+      failingCheck,
+      `${lastCheck.stdout}\n${lastCheck.stderr}`
+    );
+
+    const decision = decideLoopAction({
+      iteration,
+      maxIterations,
+      estimatedUsd,
+      maxUsd,
+      consecutiveSameCheck,
+      lastResult: 'fail'
+    });
+    if (decision.action === 'escalate') {
+      result = 'escalated';
+      escalateReason = `${decision.reason}: ${failingCheck}`;
+      stopReason = escalateReason;
+      if (!dryRun && commentTarget) {
+        const bodyMd = [
+          `## agent-build escalation`,
+          '',
+          `Stopped after ${consecutiveSameCheck} consecutive failures on \`${failingCheck}\`.`,
+          '',
+          `- Ticket: \`${ticket}\``,
+          `- Iterations: ${iterationsRun}`,
+          `- Estimated USD: $${estimatedUsd.toFixed(4)}`,
+          `- Branch: \`${branch}\``,
+          '',
+          `Pat: take over (Cursor Auto is fine), or re-label after fixing the stuck check.`,
+          '',
+          '```',
+          String(`${lastCheck.stdout}\n${lastCheck.stderr}`).slice(-2500),
+          '```'
+        ].join('\n');
+        gh(['issue', 'comment', commentTarget, '--body', bodyMd], { cwd: repoRoot });
+      }
+      break;
+    }
+    if (decision.action === 'stop_cap') {
+      result = 'capped';
+      stopReason = decision.reason;
+      break;
+    }
+  }
+
+  if (result === 'success' && !skipPr) {
+    const hasDiff = run('git', ['diff', '--quiet', 'origin/dev...HEAD'], { cwd: repoRoot });
+    // diff --quiet exits 1 when there is a diff
+    const unpushed = run('git', ['log', '--oneline', 'origin/dev..HEAD'], { cwd: repoRoot });
+    if (hasDiff.status === 0 && !unpushed.stdout.trim()) {
+      result = 'failed';
+      stopReason = 'checks passed but there is no commit difference from origin/dev';
+    } else {
+      const ticketState = inspectRemotePublishState({ repoRoot, headBranch: ticketBranch });
+      /** @type {ReturnType<typeof inspectRemotePublishState> | null} */
+      let perRunState = null;
+      const picked = pickAgentPublishBranch({
+        ticketBranch,
+        runId,
+        openPrUrl: ticketState.openPrUrl,
+        hasMergedPr: ticketState.hasMergedPr
+      });
+      if (picked.branch && picked.branch !== ticketBranch) {
+        perRunState = inspectRemotePublishState({ repoRoot, headBranch: picked.branch });
+      }
+      const plan = planAgentPublish({
+        ticketBranch,
+        runId,
+        ticketRemoteExists: ticketState.remoteBranchExists,
+        ticketRemoteSha: ticketState.remoteBranchSha,
+        ticketOpenPrUrl: ticketState.openPrUrl,
+        ticketHasMergedPr: ticketState.hasMergedPr,
+        perRunRemoteExists: perRunState?.remoteBranchExists,
+        perRunRemoteSha: perRunState?.remoteBranchSha,
+        perRunOpenPrUrl: perRunState?.openPrUrl
+      });
+
+      if (!plan.ok || !plan.pushArgs || !plan.branch) {
+        result = 'error';
+        stopReason = `publish plan failed: ${plan.reason}`;
+      } else {
+        branch = plan.branch;
+        const push = run('git', plan.pushArgs, { cwd: repoRoot });
+        if (push.status !== 0) {
+          result = 'error';
+          stopReason = `git push failed: ${push.stderr || push.stdout}`;
+        } else {
+          const diffStat = run('git', ['diff', '--stat', 'origin/dev...HEAD'], {
+            cwd: repoRoot
+          });
+          const diff = run('git', ['diff', 'origin/dev...HEAD'], { cwd: repoRoot });
+          const prTemplate = readPrTemplate(repoRoot);
+          // At most one extra model call per run: fill the shared template.
+          const fill = run(
+            'opencode',
+            opencodeArgs(
+              buildPrBodyPrompt({
+                template: prTemplate,
+                ticket,
+                title,
+                issueBody: body,
+                diff: diff.stdout,
+                diffStat: diffStat.stdout,
+                iterations: iterationsRun
+              })
+            ),
+            {
+              cwd: repoRoot,
+              env: {
+                ...process.env,
+                DEEPSEEK_API_KEY: process.env.DEEPSEEK_API_KEY
+              }
+            }
+          );
+          const fillParsed = parseOpenCodeJsonl(`${fill.stdout}\n${fill.stderr}`);
+          tokens = mergeTokenUsage(tokens, fillParsed);
+          estimatedUsd = Math.round((estimatedUsd + fillParsed.estimatedUsd) * 1e6) / 1e6;
+          // Failed fill → empty sections → issue paragraph + diffstat fallback.
+          const sections =
+            fill.status === 0
+              ? parseFilledPrSections(fillParsed.lastText)
+              : { whatThisDoes: '', why: '', linear: '', howTested: '' };
+          const prTitle = formatAgentPrTitle(ticket, title);
+          const prBody = buildAgentPrBody({
+            ticket,
+            sections,
+            issueBody: body,
+            issueTitle: title,
+            diffStat: diffStat.stdout,
+            issueNumber,
+            iterations: iterationsRun,
+            tokens,
+            estimatedUsd,
+            runUrl: agentBuildRunUrl({ runId })
+          });
+          const prBodyPath = resolve(repoRoot, '.git', 'agent-build-pr-body.md');
+          mkdirSync(dirname(prBodyPath), { recursive: true });
+          writeFileSync(prBodyPath, prBody);
+          if (plan.prAction === 'update' && plan.existingPrUrl) {
+            prUrl = plan.existingPrUrl;
+            const edited = gh(
+              buildGhPrEditArgs({
+                prUrl,
+                title: prTitle,
+                bodyFile: prBodyPath
+              }),
+              { cwd: repoRoot }
+            );
+            if (edited.status !== 0) {
+              result = 'error';
+              stopReason = `gh pr edit failed: ${edited.stderr || edited.stdout}`;
+            }
+          } else {
+            const created = gh(
+              buildGhPrCreateArgs({
+                base: 'dev',
+                head: branch,
+                title: prTitle,
+                bodyFile: prBodyPath
+              }),
+              { cwd: repoRoot }
+            );
+            const urlMatch = `${created.stdout}\n${created.stderr}`.match(
+              /https:\/\/github\.com\/[^\s]+\/pull\/\d+/
+            );
+            prUrl = urlMatch ? urlMatch[0] : null;
+            if (created.status !== 0 || !prUrl) {
+              result = 'error';
+              stopReason = `gh pr create failed: ${created.stderr || created.stdout}`;
+            }
+          }
+          // PAT-210: absorb the latest `dev` with a merge commit, then label.
+          // Conflict → comment + no automerge (concurrent landings no longer race the label).
+          if (result === 'success' && prUrl) {
+            const preLabel = updateBranchFromDevThenAutomerge({
+              repoRoot,
+              branch,
+              prUrl,
+              baseBranch: 'dev'
+            });
+            if (!preLabel.ok) {
+              result = preLabel.conflict ? 'failed' : 'error';
+              stopReason = preLabel.reason;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const summary = writeSummary();
+  if (result !== 'success') {
+    const code = result === 'escalated' || result === 'capped' ? 2 : 1;
+    const err = new Error(stopReason || result) as Error & { summary?: unknown; exitCode?: number };
+    err.summary = summary;
+    err.exitCode = code;
+    throw err;
+  }
+  return summary;
+}
+
+const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isMain) {
+  const args = parseArgs(process.argv.slice(2));
+  runAgentLoop(args)
+    .then((summary) => {
+      process.stdout.write(`${JSON.stringify(summary)}\n`);
+      process.exit(0);
+    })
+    .catch((err) => {
+      const message = err instanceof Error ? err.message : String(err);
+      process.stderr.write(`${message}\n`);
+      process.exit(err?.exitCode ?? 1);
+    });
+}

@@ -1,4 +1,3 @@
-import { RollsShell } from '@features/rolls/components/rolls-shell';
 import { collectionPath } from '@shared/studio/collections';
 import {
   type DashboardMetrics,
@@ -8,15 +7,19 @@ import {
 } from '@shared/studio/dashboard-metrics';
 import { offerPath } from '@shared/studio/offers';
 import { Link } from 'react-router';
+import { LibraryLayout } from '@/components/layout/library-layout';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { FieldRow } from '@/components/ui/field-row';
+import { PageTitle, SectionHeader } from '@/components/ui/section-header';
 
 function MetricCard({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="bg-card flex min-w-0 flex-col gap-1 rounded-xl p-4 ring-1 ring-foreground/10">
-      <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">{label}</p>
+    <Card size="sm" className="min-w-0 gap-1 px-4">
+      <p className="eyebrow">{label}</p>
       <p className="font-mono text-2xl font-semibold tracking-tight tabular-nums">{value}</p>
-      {hint ? <p className="text-muted-foreground text-xs leading-5">{hint}</p> : null}
-    </div>
+      {hint ? <p className="text-xs leading-5 text-muted-foreground">{hint}</p> : null}
+    </Card>
   );
 }
 
@@ -37,43 +40,43 @@ function RateCell({ value, kind }: { value: number | null; kind: 'conversion' | 
 
 export function DashboardView({ staging, metrics }: { staging: boolean; metrics: DashboardMetrics }) {
   return (
-    <RollsShell
+    <LibraryLayout
       section="studio"
-      starred={false}
       staging={staging}
+      title={<PageTitle>Studio</PageTitle>}
       right={
-        <section className="flex flex-col gap-2 p-4">
-          <h2 className="text-sm font-medium">Studio dashboard</h2>
-          <p className="text-muted-foreground text-sm leading-6">
-            Totals come from the numbers you type on each publication. Nothing is charged or synced from a
-            storefront.
-          </p>
-          <dl className="mt-2 grid grid-cols-2 gap-2 text-sm">
-            <dt className="text-muted-foreground">Live</dt>
-            <dd className="text-right font-mono tabular-nums">{metrics.livePublicationCount}</dd>
-            <dt className="text-muted-foreground">Paid orders</dt>
-            <dd className="text-right font-mono tabular-nums">{metrics.paidOrders}</dd>
-          </dl>
+        <section className="flex flex-col gap-3 p-4">
+          <SectionHeader
+            title="Studio dashboard"
+            description="Totals come from the numbers you type on each publication. Nothing is charged or synced from a storefront."
+          />
+          <div className="flex flex-col gap-2">
+            <FieldRow label="Live" layout="split">
+              <span className="block text-right font-mono text-sm tabular-nums">
+                {metrics.livePublicationCount}
+              </span>
+            </FieldRow>
+            <FieldRow label="Paid orders" layout="split">
+              <span className="block text-right font-mono text-sm tabular-nums">{metrics.paidOrders}</span>
+            </FieldRow>
+          </div>
         </section>
       }
     >
-      <main className="flex min-w-0 flex-col gap-6 p-4 md:p-6">
-        <div className="flex min-w-0 flex-col gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">Studio</h1>
-          <p className="text-muted-foreground max-w-xl text-sm leading-6">
-            Hand-entered publication metrics for the selling side of your art. Open a publication to update
-            visits, orders, fees, and net — the dashboard only adds those up.
-          </p>
-        </div>
+      <main className="library-page">
+        <p className="max-w-xl text-sm leading-6 text-muted-foreground">
+          Hand-entered publication metrics for the selling side of your art. Open a publication to update
+          visits, orders, fees, and net — the dashboard only adds those up.
+        </p>
 
         {metrics.empty ? (
-          <section className="rounded-xl border border-dashed p-4 md:p-6">
-            <h2 className="text-sm font-medium">No publications yet</h2>
+          <section className="empty-state">
+            <SectionHeader title="No publications yet" />
             <EmptyBlock>
               When you track a Gumroad, Etsy, or promo listing under Publications, net revenue, orders, and
               conversion show up here. Until then every total stays blank — nothing is invented.
             </EmptyBlock>
-            <Button asChild variant="outline" className="mt-3 min-h-11">
+            <Button asChild variant="outline" size="comfortable" className="mt-1 w-fit">
               <Link to="/publications">Open Publications</Link>
             </Button>
           </section>
@@ -103,13 +106,11 @@ export function DashboardView({ staging, metrics }: { staging: boolean; metrics:
             </section>
 
             <section className="flex min-w-0 flex-col gap-3">
-              <div>
-                <h2 className="text-sm font-medium">Conversion per publication</h2>
-                <p className="text-muted-foreground text-sm leading-6">
-                  Orders ÷ visits. Empty when visits are 0.
-                </p>
-              </div>
-              <ul className="divide-border divide-y rounded-xl ring-1 ring-foreground/10">
+              <SectionHeader
+                title="Conversion per publication"
+                description="Orders ÷ visits. Empty when visits are 0."
+              />
+              <ul className="surface-group divide-y divide-hairline">
                 {metrics.publicationConversions.map((row) => (
                   <li
                     key={row.publicationId}
@@ -136,17 +137,14 @@ export function DashboardView({ staging, metrics }: { staging: boolean; metrics:
             </section>
 
             <section className="flex min-w-0 flex-col gap-3">
-              <div>
-                <h2 className="text-sm font-medium">By offer</h2>
-                <p className="text-muted-foreground text-sm leading-6">
-                  Net revenue and orders per visit for publications linked to an offer (or a promo’s target
-                  offer).
-                </p>
-              </div>
+              <SectionHeader
+                title="By offer"
+                description="Net revenue and orders per visit for publications linked to an offer (or a promo’s target offer)."
+              />
               {metrics.byOffer.length === 0 ? (
                 <EmptyBlock>No publications are linked to an offer yet.</EmptyBlock>
               ) : (
-                <ul className="divide-border divide-y rounded-xl ring-1 ring-foreground/10">
+                <ul className="surface-group divide-y divide-hairline">
                   {metrics.byOffer.map((row) => (
                     <li
                       key={row.offerId}
@@ -170,16 +168,14 @@ export function DashboardView({ staging, metrics }: { staging: boolean; metrics:
             </section>
 
             <section className="flex min-w-0 flex-col gap-3">
-              <div>
-                <h2 className="text-sm font-medium">By collection</h2>
-                <p className="text-muted-foreground text-sm leading-6">
-                  Revenue and conversion for publications whose artwork sits in the collection.
-                </p>
-              </div>
+              <SectionHeader
+                title="By collection"
+                description="Revenue and conversion for publications whose artwork sits in the collection."
+              />
               {metrics.byCollection.length === 0 ? (
                 <EmptyBlock>No collections yet. Create one to attribute publication metrics.</EmptyBlock>
               ) : (
-                <ul className="divide-border divide-y rounded-xl ring-1 ring-foreground/10">
+                <ul className="surface-group divide-y divide-hairline">
                   {metrics.byCollection.map((row) => (
                     <li
                       key={row.collectionId}
@@ -202,16 +198,14 @@ export function DashboardView({ staging, metrics }: { staging: boolean; metrics:
             </section>
 
             <section className="flex min-w-0 flex-col gap-3">
-              <div>
-                <h2 className="text-sm font-medium">Orders by referral tag</h2>
-                <p className="text-muted-foreground text-sm leading-6">
-                  From sale and promo publications that carry a referral or UTM tag.
-                </p>
-              </div>
+              <SectionHeader
+                title="Orders by referral tag"
+                description="From sale and promo publications that carry a referral or UTM tag."
+              />
               {metrics.byReferral.length === 0 ? (
                 <EmptyBlock>No referral tags entered on publications yet.</EmptyBlock>
               ) : (
-                <ul className="divide-border divide-y rounded-xl ring-1 ring-foreground/10">
+                <ul className="surface-group divide-y divide-hairline">
                   {metrics.byReferral.map((row) => (
                     <li key={row.tag} className="flex min-w-0 items-center justify-between gap-4 px-4 py-3">
                       <p className="min-w-0 truncate font-mono text-sm">{row.tag}</p>
@@ -228,20 +222,23 @@ export function DashboardView({ staging, metrics }: { staging: boolean; metrics:
         )}
 
         <section className="flex min-w-0 flex-wrap gap-2">
-          <Button asChild variant="outline" className="min-h-11">
+          <Button asChild variant="outline" size="comfortable">
             <Link to="/artworks">Artworks</Link>
           </Button>
-          <Button asChild variant="outline" className="min-h-11">
+          <Button asChild variant="outline" size="comfortable">
             <Link to="/collections">Collections</Link>
           </Button>
-          <Button asChild variant="outline" className="min-h-11">
+          <Button asChild variant="outline" size="comfortable">
             <Link to="/offers">Offers</Link>
           </Button>
-          <Button asChild variant="outline" className="min-h-11">
+          <Button asChild variant="outline" size="comfortable">
             <Link to="/publications">Publications</Link>
+          </Button>
+          <Button asChild variant="outline" size="comfortable">
+            <Link to="/campaigns">Campaigns</Link>
           </Button>
         </section>
       </main>
-    </RollsShell>
+    </LibraryLayout>
   );
 }

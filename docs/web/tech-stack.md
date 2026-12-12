@@ -50,8 +50,10 @@ A signed-in page load and a Lab save share the first four steps.
 6. **The response.** React Router revalidates the loader, and the feed shows the
    new roll. The PNG and SVG endpoints read the stored image and scene.
 
-`/api/rolls` and `/api/recipes` are React Router resource routes. Express
-forwards those prefixes and returns a JSON 404 for every other `/api/*` path.
+`/api/rolls`, `/api/recipes`, `/api/saved-designs`, `/api/lab/export`,
+`/api/generation/*`, and `/api/sketches` are React Router resource routes.
+Express forwards those prefixes and returns a JSON 404 for every other `/api/*`
+path.
 `/login`, POST `/auth/github`, `/auth/github/callback`, and `/logout` are React
 Router routes under `_auth`. Express still owns the session cookie, require-auth
 gate, and GET `/auth/github` misdirect redirects.
@@ -71,8 +73,9 @@ handler.
 - Root route and error boundary: `src/routes/root.tsx`
 - Shared chrome: `src/components/layout/app-panels.tsx`
 
-Signed-in pages sit under the pathless `_app` layout. Authenticated `/` redirects
-to `/rolls`. Each page keeps at most one navigation edge and one controls edge
+Signed-in pages sit under the pathless `_app` layout. Authenticated `/` is the
+Home dashboard (counts and links into existing routes; PAT-217). Studio stays at
+`/dashboard`. Each page keeps at most one navigation edge and one controls edge
 (shared left nav / phone tabs, plus the page's task chrome) — see T-45 in
 `docs/tech-decisions.md` and the `responsive-route` skill.
 
@@ -90,7 +93,7 @@ instead of editing an old one.
 - Engine registry: `packages/triangle-core/src/engines.ts`
 - Browser-safe version list: `packages/triangle-core/src/engine-info.ts`
 - Current version and schema version: `packages/triangle-core/src/version.ts`
-- Store and migrations: `packages/triangle-core/src/store/recipe-store.ts`
+- Store and migrations: `packages/triangle-core/src/store/` (`recipe-store.ts` facade, `recipe-revision-store.ts`, `roll-store.ts`, `schema.ts`)
 
 `RELEASED_ENGINE_VERSIONS` in `engine-info.ts` must match `releasedEngines` in
 `engines.ts`; `test/engine-info.test.ts` fails when they drift.
@@ -111,10 +114,13 @@ See [MCP server](/docs/mcp) for the client side.
 ### Data and migrations
 
 The store is one SQLite file: `data/art.sqlite` by default, overridable when the
-process starts. `openStore()` in `packages/triangle-core/src/store/recipe-store.ts`
-copies an existing file to a timestamped `.bak-*` backup, turns foreign keys on,
-sets `busy_timeout` to 5000 for Litestream checkpoints, and applies pending
-Drizzle migrations from `packages/triangle-core/migrations/`.
+process starts. Hosted code opens it with `openAppStore()` in
+`server/persistence/app-store.ts` (recipe/roll facade plus Studio/auth/share/saved-design
+stores). That path calls triangle-core `openMigratedSqlite()`, which copies an existing
+file to a timestamped `.bak-*` backup, turns foreign keys on, sets `busy_timeout` to
+5000 for Litestream checkpoints, and applies pending Drizzle migrations from
+`packages/triangle-core/migrations/`. Recipe-only `openStore()` remains for engine tests
+that do not need app tables.
 
 `0005_roll-scene-json.sql` adds `rolls.scene_json` so a roll can be re-rendered
 or used as a base. List and CLI row queries leave that column out so JSON lines
@@ -122,7 +128,7 @@ stay small.
 
 On Fly, `fly.toml` mounts the volume at `/data`. `scripts/start-fly.sh` wraps the
 server with Litestream when an object-storage bucket is configured. There is no
-`release_command` in `fly.toml`: migrations run inside `openStore()` when the
+`release_command` in `fly.toml`: migrations run inside `openMigratedSqlite()` when the
 process starts.
 
 ### Hosting and CI
@@ -133,8 +139,10 @@ smoke-checks only those two hosts.
 
 Four checks are required on `dev`: `verify + build`, `branch flow`, `pr-guard`,
 and `GitGuardian Security Checks`. `verify + build` runs `npm run verify` and
-then `npm run build` from `.github/workflows/ci.yml`. `npm run verify` is
-structure checks, lint, typecheck, unit tests, core tests, and MCP tests. The
+then `npm run build` from `.github/workflows/ci.yml` (operator-docs-only PRs
+skip those steps but still report the check green). `npm run verify` is
+structure checks, lint, typecheck, unit tests, core tests, and MCP tests. Deploy
+skips a duplicate verify when the same git tree already passed. The
 labeled agent-build loop that opens those PRs is covered below.
 
 ### Sentry and Slack alerts
@@ -146,9 +154,10 @@ scrubbed in `shared/sentry/scrub.ts` before they leave the process.
 
 `POST /hooks/sentry` in `server/routes/sentry-hook-routes.ts` is mounted before
 auth and before `express.json()` so it can verify the raw signed body. It relays
-new issue and event alerts to a Slack incoming webhook. An unconfigured webhook
-returns 503 and a bad signature returns 401. If Slack itself fails, the error is
-logged and the webhook response is unchanged.
+new issue and event alerts to a Slack incoming webhook, deduping the common
+`issue.created` + `event_alert.triggered` pair for the same Sentry issue id.
+An unconfigured webhook returns 503 and a bad signature returns 401. If Slack
+itself fails, the error is logged and the webhook response is unchanged.
 
 ## Services and settings
 
@@ -180,8 +189,9 @@ has to pass the same gates as every other PR.
    label. The body holds the spec, a Markdown link to the Linear issue, and the
    line the PR summary should keep (`Fixes PAT-NNN`).
 2. **DeepSeek writes the code in GitHub Actions** (OpenCode Ralph loop) on a
-   fresh `agent/PAT-NNN` branch cut from `dev`, then opens or updates a PR with
-   the `automerge` label.
+   fresh `agent/PAT-NNN` branch cut from `dev`, opens or updates a PR, merges
+   the latest `origin/dev` into that branch, then adds the `automerge` label
+   (skipped with a PR comment if that merge conflicts).
 3. **Four gates must pass:** `verify + build`, `branch flow`, `pr-guard`, and
    `GitGuardian Security Checks`. Skipped or neutral on those four does not
    count.
@@ -204,7 +214,7 @@ These are real gaps in the code today, not a roadmap.
 - **MCP auth is a static Bearer token.** Full OAuth 2.1 with RFC 9728 is tracked
   in [PAT-82](https://linear.app/patndev/issue/PAT-82).
 - **Migrations are not a Fly release step.** `fly.toml` has no
-  `release_command`, so `openStore()` migrates when the process starts rather
+  `release_command`, so `openMigratedSqlite()` migrates when the process starts rather
   than before traffic reaches the new machine.
 - **No coverage gate.** `@vitest/coverage-v8` is a devDependency, but
   `npm run verify` does not fail on low coverage.
@@ -229,3 +239,6 @@ These are real gaps in the code today, not a roadmap.
 - [MCP server](/docs/mcp) — the agent surface.
 - [Engine pins](/docs/lab/engines) — why rolls keep their engine version.
 - [Glossary](/docs/glossary) — recipe, roll, revision, and pin.
+- Operator note: hand-written code is TypeScript only. Allowed extensions and
+  exceptions live in the repo at `docs/languages-and-file-types.md` (enforced by
+  `check:structure`, T-51).

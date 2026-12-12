@@ -1,35 +1,52 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openStore, type RecipeStore } from '@canvas-sketch-vibe/triangle-core/store';
 import express, { type RequestHandler } from 'express';
 import { type AuthConfig, readAuthConfig } from './auth/config.js';
 import { readOriginConfig } from './auth/origins.js';
 import { mountMcp } from './mcp-route.js';
 import { authGate } from './middleware/auth-gate.js';
 import { originGuard } from './middleware/origin-guard.js';
+import { type AppStore, openAppStore } from './persistence/index.js';
 import { mountRegistry } from './registry-route.js';
-import { generationRoutes } from './routes/generation-routes.js';
+import { mountGoRoutes } from './routes/go-routes.js';
 import { mountSentryHookRoutes } from './routes/sentry-hook-routes.js';
-import { sketchRoutes } from './routes/sketch-routes.js';
 import { mountSentryPublicRoutes } from './sentry.js';
 
 export type App = express.Express & {
   closeMcp: () => Promise<void>;
   closeStore: () => void;
-  store: RecipeStore;
+  store: AppStore;
   authConfig: AuthConfig | undefined;
   fetchImpl: typeof fetch;
 };
 
 /** Resource routes in app/routes.ts. Keep this list in step with that file. */
 function isReactRouterApi(pathname: string): boolean {
-  if (pathname === '/api/recipes' || pathname === '/api/rolls' || pathname === '/api/saved-designs') {
+  if (
+    pathname === '/api/recipes' ||
+    pathname === '/api/rolls' ||
+    pathname === '/api/saved-designs' ||
+    pathname === '/api/lab/export' ||
+    pathname === '/api/generation/models' ||
+    pathname === '/api/generation/credits' ||
+    pathname === '/api/generation/library' ||
+    pathname === '/api/generation/images' ||
+    pathname === '/api/sketches'
+  ) {
     return true;
   }
-  if (/^\/api\/rolls\/[^/]+(\.(png|svg))?$/.test(pathname)) return true;
+  if (/^\/api\/rolls\/[^/]+(\.(png|svg|webp|jpg|json))?$/.test(pathname)) return true;
   if (/^\/api\/rolls\/[^/]+\/(star|thread|reroll|share)$/.test(pathname)) return true;
   if (/^\/api\/saved-designs\/[^/]+$/.test(pathname)) return true;
-  return /^\/api\/saved-designs\/[^/]+\/apply$/.test(pathname);
+  if (/^\/api\/saved-designs\/[^/]+\/apply$/.test(pathname)) return true;
+  if (/^\/api\/generation\/library\/assets\/[^/]+$/.test(pathname)) return true;
+  if (/^\/api\/generation\/library\/[^/]+$/.test(pathname)) return true;
+  if (/^\/api\/sketches\/[^/]+\/duplicate$/.test(pathname)) return true;
+  if (/^\/api\/sketches\/[^/]+\/rename$/.test(pathname)) return true;
+  if (/^\/api\/sketches\/[^/]+\/assets\/from-library\/[^/]+$/.test(pathname)) return true;
+  if (/^\/api\/sketches\/[^/]+\/assets\/[^/]+$/.test(pathname)) return true;
+  if (/^\/api\/sketches\/[^/]+\/assets$/.test(pathname)) return true;
+  return /^\/api\/sketches\/[^/]+$/.test(pathname);
 }
 
 function fullPath(request: { baseUrl: string; path: string }): string {
@@ -82,7 +99,11 @@ export function createApp(options: CreateAppOptions = {}): App {
 
   const fetchImpl = options.fetch ?? fetch;
   const auth = readAuthConfig(process.env, isProduction);
-  const store = openStore();
+  const store = openAppStore();
+
+  // Public storefront click-out. Needs the store; stays before the GitHub gate so ads can hit it signed-out.
+  mountGoRoutes(app, store);
+
   if (auth) {
     app.use(
       authGate({
@@ -94,7 +115,7 @@ export function createApp(options: CreateAppOptions = {}): App {
   }
 
   // Leave React Router resource routes unread by express.json() so their POST bodies stay readable.
-  // Every other /api path, including unknown /api/rolls/*, is a JSON 404 before the SPA handler.
+  // Every other /api path is a JSON 404 before the SPA handler. All /api resources are RR now.
   app.use((request, response, next) => {
     if (isReactRouterApi(fullPath(request))) {
       next();
@@ -102,8 +123,6 @@ export function createApp(options: CreateAppOptions = {}): App {
     }
     express.json()(request, response, next);
   });
-  app.use('/api', sketchRoutes);
-  app.use('/api', generationRoutes);
   app.use('/api', (request, response, next) => {
     if (isReactRouterApi(fullPath(request))) {
       next();

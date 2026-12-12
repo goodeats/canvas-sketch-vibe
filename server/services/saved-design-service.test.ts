@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { openStore, type RecipeStore } from '@canvas-sketch-vibe/triangle-core/store';
 import { afterEach, describe, it } from 'vitest';
+import { type AppStore, openAppStore } from '../persistence/index.js';
 import { createSavedDesigns } from './saved-design-service.js';
 
 const greenField = join(
@@ -18,7 +18,7 @@ const greenField = join(
 );
 
 describe('saved-design service', () => {
-  let store: RecipeStore | undefined;
+  let store: AppStore | undefined;
 
   afterEach(() => {
     store?.close();
@@ -26,7 +26,7 @@ describe('saved-design service', () => {
   });
 
   it('lists, creates, applies, patches, and deletes through the JSON API shape', () => {
-    store = openStore(':memory:');
+    store = openAppStore(':memory:');
     store.saveRecipe(JSON.parse(readFileSync(greenField, 'utf8')));
     const api = createSavedDesigns(store);
 
@@ -60,7 +60,7 @@ describe('saved-design service', () => {
   });
 
   it('lists, finds, renames, and deletes through the page helpers', () => {
-    store = openStore(':memory:');
+    store = openAppStore(':memory:');
     const api = createSavedDesigns(store);
     assert.deepEqual(api.list(), []);
 

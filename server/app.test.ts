@@ -3,6 +3,7 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, it } from 'vitest';
 import { type App, createApp } from './app.js';
+import { reactRouterAfterRoutes } from './test/react-router-handler.js';
 
 const envKeys = [
   'NODE_ENV',
@@ -36,19 +37,18 @@ function setEnv(env: Partial<Record<(typeof envKeys)[number], string>>) {
   Object.assign(process.env, env);
 }
 
-async function serve(env: Partial<Record<(typeof envKeys)[number], string>> = {}): Promise<string> {
-  setEnv(env);
-  const created = createApp();
-  app = created;
-  server = await new Promise<Server>((resolve) => {
-    const listening = created.listen(0, () => resolve(listening));
-  });
-  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-}
-
 describe('sketch asset upload', () => {
   it('rejects a file part without a filename as a missing upload', async () => {
-    const base = await serve({});
+    setEnv({});
+    let created!: App;
+    const afterRoutes = await reactRouterAfterRoutes(() => created);
+    created = createApp({ afterRoutes });
+    app = created;
+    server = await new Promise<Server>((resolve) => {
+      const listening = created.listen(0, () => resolve(listening));
+    });
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
     const boundary = 'test-boundary';
     // busboy treats an octet-stream part as a file even without a filename, and reports filename as undefined.
     const body = [

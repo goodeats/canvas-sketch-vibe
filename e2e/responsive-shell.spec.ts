@@ -44,6 +44,7 @@ test.describe('responsive shell', () => {
     for (const width of [360, 390]) {
       await page.setViewportSize({ width, height: 800 });
       for (const url of [
+        '/',
         '/rolls',
         `/rolls/${rollId}`,
         '/artworks',
@@ -54,6 +55,7 @@ test.describe('responsive shell', () => {
         offerHref,
         '/publications',
         publicationHref,
+        '/campaigns',
         '/saved-designs',
         savedDesignHref,
         '/lab',
@@ -81,7 +83,8 @@ test.describe('responsive shell', () => {
   for (const width of [360, 390, 768, 1024, 1440]) {
     test(`panels toggle at ${width}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto('/rolls');
+      // /lab has a real inspector; /rolls does not mount #app-details-docked.
+      await page.goto('/lab?preset=grid-minimal');
       await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
       const left = page.locator('[data-panel-toggle="left"]');
       const right = page.locator('[data-panel-toggle="right"]');
@@ -106,17 +109,18 @@ test.describe('responsive shell', () => {
       }
 
       const dockedLeft = page.locator('[data-panel="left"]');
-      const dockedRight = page.locator('[data-panel="right"]');
+      const dockedRight = page.locator('#app-details-docked');
       await expect(dockedLeft).toHaveAttribute('data-state', 'expanded');
       await left.click();
       await expect(dockedLeft).toHaveAttribute('data-state', 'collapsed');
       await left.click();
       await expect(dockedLeft).toHaveAttribute('data-state', 'expanded');
-      await expect(dockedRight).toHaveAttribute('data-state', 'collapsed');
-      await right.click();
+      await expect(dockedRight).toBeVisible();
       await expect(dockedRight).toHaveAttribute('data-state', 'expanded');
       await right.click();
-      await expect(dockedRight).toHaveAttribute('data-state', 'collapsed');
+      await expect(dockedRight).toHaveCount(0);
+      await right.click();
+      await expect(page.locator('#app-details-docked')).toBeVisible();
     });
   }
 
@@ -169,7 +173,7 @@ test.describe('responsive shell', () => {
   });
 
   test('docked panel cookies are in the first HTML paint', async ({ page }) => {
-    const collapsed = await page.request.get('/rolls', {
+    const collapsed = await page.request.get('/lab?preset=grid-minimal', {
       headers: { cookie: 'sidebar_state=false; panel_right_state=true' }
     });
     const html = await collapsed.text();
@@ -180,7 +184,7 @@ test.describe('responsive shell', () => {
 
   test('keyboard shortcuts toggle the overlays', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
-    await page.goto('/rolls');
+    await page.goto('/lab?preset=grid-minimal');
     await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
     await page.keyboard.press('Control+b');
     await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeVisible();
@@ -188,5 +192,64 @@ test.describe('responsive shell', () => {
     await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeHidden();
     await page.keyboard.press('Control+Period');
     await expect(page.getByRole('dialog', { name: 'Details' })).toBeVisible();
+  });
+
+  test('desktop shell polish: logo home, icon-rail labels, no empty details, unified header', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    await page.goto('/rolls');
+    await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+    await expect(page.locator('#app-details-docked')).toHaveCount(0);
+    await expect(page.locator('[data-panel-toggle="right"]')).toHaveCount(0);
+    await expect(page.getByText('Open a roll to see')).toHaveCount(0);
+    await expect(page.locator('[data-app-header="unified"]')).toHaveCount(1);
+    await expect(page.getByRole('heading', { name: 'Recent', exact: true })).toBeVisible();
+    // One chrome row: shell topbar only (no stacked feed title bar).
+    await expect(page.locator('.app-topbar')).toHaveCount(1);
+
+    const home = page.locator('#app-nav-docked').getByRole('link', { name: 'trAIngles home' });
+    await expect(home).toHaveAttribute('href', '/');
+    await home.click();
+    await expect(page).toHaveURL('/');
+    await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
+    await expect(page.locator('#app-nav-docked').getByRole('link', { name: 'Home', exact: true })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+
+    await page.goto('/rolls');
+    await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+    const left = page.locator('[data-panel-toggle="left"]');
+    await left.click();
+    const nav = page.locator('#app-nav-docked');
+    await expect(nav).toHaveAttribute('data-collapsible', 'icon');
+
+    const recent = nav.getByRole('link', { name: 'Recent' });
+    await expect(recent).toBeVisible();
+    const labelVisible = await recent.evaluate((el) => {
+      const span = el.querySelector('span');
+      if (!span) return false;
+      const style = window.getComputedStyle(span);
+      return style.position === 'absolute' || style.width === '1px' || style.clipPath !== 'none'
+        ? false
+        : span.getClientRects().length > 0 && span.getBoundingClientRect().width > 4;
+    });
+    expect(labelVisible).toBe(false);
+
+    await recent.focus();
+    await expect(page.getByRole('tooltip', { name: 'Recent' })).toBeVisible();
+
+    await page.goto('/lab?preset=grid-minimal');
+    await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+    await expect(page.locator('[data-panel-toggle="right"]')).toHaveCount(1);
+    await expect(page.locator('#app-details-docked')).toBeVisible();
+    await expect(page.locator('[data-app-header="unified"]')).toHaveCount(1);
+    await expect(page.locator('.app-topbar')).toHaveCount(1);
+    // Closing the inspector removes the dock; no empty collapsed rail / Expand button.
+    await page.locator('[data-panel-toggle="right"]').click();
+    await expect(page.locator('#app-details-docked')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Expand details' })).toHaveCount(0);
   });
 });

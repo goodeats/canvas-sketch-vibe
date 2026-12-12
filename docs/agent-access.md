@@ -36,7 +36,7 @@ Token-minting steps for `FLY_API_TOKEN` are kept privately, not in this repo. An
 - **Into `dev` (staging): agents opt into squash auto-merge** when all of these are true:
   - the PR is the agent's own, or the task names it;
   - its base is `dev`;
-  - `verify + build`, `branch flow`, `pr-guard`, and `GitGuardian Security Checks` are success (skipped or neutral on those four does not count; other checks, including the automerge job, are ignored);
+  - `verify + build`, `branch flow`, `pr-guard`, and `GitGuardian Security Checks` are success (skipped or neutral on those four does not count; a cancelled duplicate of a required check is ignored when a later non-cancelled run exists; other checks, including the automerge job, are ignored);
   - the task's definition of done is met;
   - the diff does not touch a lockfile, `Dockerfile`, `fly.toml`, `.github/workflows/`, or `reference/`, unless Pat has already added `infra-reviewed`. Agents never add `infra-reviewed`.
   - it is **not** an incident-fix / `self-heal` PR (Sentry-triggered). Those merge only on the owner's word, even when green. Plan: [`plans/self-healing.md`](plans/self-healing.md).
