@@ -79,9 +79,10 @@ Resource routes (React Router loaders, session + the existing origin check, no H
 | GET | `/api/rolls/:rollId.webp` / `.jpg` | — | Rasterized from PNG via sharp (quality default 90; JPG flattens on canvas background). Defaults to attachment |
 | GET | `/api/rolls/:rollId.json` | — | Recipe sidecar JSON (`{ recipe, seed, engineVersion, rollId, exportedAt }`), always attachment |
 | POST | `/api/lab/export` | Lab preview body (`recipe`, `seed`, `engineVersion`, format/scale/print options) | In-memory export without creating a roll. Used by Lab Export Sheet and Cmd/Ctrl+S |
+| POST | `/api/lab/normalize-image` | multipart photo (`file`, optional `maxBytes` / `maxEdge`) | Desktop HEIC fallback for Lab/sketch: returns `{ uri, width, height, … }` PNG data URI within recipe or sketch limits (raw upload up to 15 MB) |
 | GET | `/api/recipes` | — | `{ recipes }` for the filter control |
 
-Filenames follow `shared/rolls/export.ts` (`buildRollDownloadName`). Express `isReactRouterApi` must allow `/api/lab/export`, `/api/generation/*`, `/api/sketches/*`, and the roll extensions or they 404 before React Router. A missing pinned engine returns JSON 409 and leaves the width-less PNG download working. `/api` paths that are not a resource route stay JSON 404.
+Filenames follow `shared/rolls/export.ts` (`buildRollDownloadName`). Express `isReactRouterApi` must allow `/api/lab/export`, `/api/lab/normalize-image`, `/api/generation/*`, `/api/sketches/*`, and the roll extensions or they 404 before React Router. A missing pinned engine returns JSON 409 and leaves the width-less PNG download working. `/api` paths that are not a resource route stay JSON 404.
 
 ## Saved designs API
 

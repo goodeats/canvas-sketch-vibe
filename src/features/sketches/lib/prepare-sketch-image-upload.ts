@@ -1,3 +1,4 @@
+import { isHeicLikePhoto, isSupportedPhotoFile, unsupportedPhotoMessage } from '@shared/photo';
 import type { SketchSourceImage } from '@shared/sketch';
 import {
   buildSketchAssetFilename,
@@ -6,6 +7,7 @@ import {
   MAX_SKETCH_ASSET_MB
 } from '@shared/sketch';
 import imageCompression from 'browser-image-compression';
+import { normalizePhotoToPngFile } from '@/lib/normalize-photo';
 
 export interface PrepareSketchImageUploadResult {
   file: File;
@@ -46,20 +48,35 @@ export function withUploadFileName(source: File, originalFile: File): File {
 
 /**
  * Compress oversized images in the browser before upload (same approach as epic-web profile photo).
+ * HEIC/HEIF is converted to PNG first via the shared photo pipeline.
  * Preserves the original filename stem and records upload metadata for the layer entry.
  */
 export async function prepareSketchImageForUpload(
   file: File,
   signal?: AbortSignal
 ): Promise<PrepareSketchImageUploadResult> {
+  if (!isSupportedPhotoFile(file)) {
+    throw new Error(unsupportedPhotoMessage());
+  }
+
   const originalFileName = normalizeOriginalFileName(file.name);
   const originalBytes = file.size;
+  let working = file;
+  let converted = false;
 
-  if (!shouldCompressSketchImage(originalBytes)) {
-    const uploadFile = withUploadFileName(file, file);
+  if (isHeicLikePhoto(file)) {
+    working = await normalizePhotoToPngFile(file, {
+      maxBytes: MAX_SKETCH_ASSET_BYTES,
+      maxEdge: MAX_SKETCH_ASSET_COMPRESS_DIMENSION
+    });
+    converted = true;
+  }
+
+  if (!shouldCompressSketchImage(working.size)) {
+    const uploadFile = withUploadFileName(working, file);
     return {
       file: uploadFile,
-      compressed: false,
+      compressed: converted,
       originalBytes,
       finalBytes: uploadFile.size,
       originalFileName,
@@ -67,7 +84,7 @@ export async function prepareSketchImageForUpload(
     };
   }
 
-  const compressedFile = await imageCompression(file, {
+  const compressedFile = await imageCompression(working, {
     maxSizeMB: MAX_SKETCH_ASSET_MB,
     maxWidthOrHeight: MAX_SKETCH_ASSET_COMPRESS_DIMENSION,
     useWebWorker: true,

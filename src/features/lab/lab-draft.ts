@@ -2,6 +2,13 @@
 
 import { parseRecipe, RecipeError, recipeV1 } from '@canvas-sketch-vibe/triangle-core';
 import {
+  isSupportedPhotoFile,
+  PHOTO_UPLOAD_MAX_BYTES,
+  PHOTO_UPLOAD_MAX_MB,
+  RECIPE_PNG_MAX_BYTES,
+  unsupportedPhotoMessage
+} from '@shared/photo';
+import {
   DEFAULT_CANVAS_HEIGHT,
   DEFAULT_CANVAS_WIDTH,
   defaultTone,
@@ -107,7 +114,7 @@ export interface ImageDraft {
 }
 
 /** Decoded PNG byte cap enforced by recipeV1 (engine 2.3.0+). */
-export const MAX_IMAGE_DECODED_BYTES = 512 * 1024;
+export const MAX_IMAGE_DECODED_BYTES = RECIPE_PNG_MAX_BYTES;
 
 export interface DesignsDraft {
   template?: { shape: 'triangle' };
@@ -305,11 +312,16 @@ export function removeImage(layer: LayerDraft) {
   if (layer.designs.stroke?.basis === 'pixel') layer.designs.stroke = { basis: 'palette-random' };
 }
 
-/** Null when the file is a PNG within the decoded cap, otherwise a short UI message. */
+/**
+ * Pre-check before the shared normalize pipeline. Oversized photos are allowed —
+ * conversion downscales them to the recipe PNG cap. Rejects unsupported types and
+ * uploads above the raw phone-photo budget.
+ */
 export function pngFileError(file: { type: string; name: string; size: number }): string | null {
-  const isPng = file.type === 'image/png' || (file.type === '' && file.name.toLowerCase().endsWith('.png'));
-  if (!isPng) return 'Only PNG images are supported.';
-  if (file.size > MAX_IMAGE_DECODED_BYTES) return 'PNG must be 512 KiB or smaller when decoded.';
+  if (!isSupportedPhotoFile(file)) return unsupportedPhotoMessage();
+  if (file.size > PHOTO_UPLOAD_MAX_BYTES) {
+    return `Photo must be ${PHOTO_UPLOAD_MAX_MB}MB or smaller before conversion.`;
+  }
   return null;
 }
 

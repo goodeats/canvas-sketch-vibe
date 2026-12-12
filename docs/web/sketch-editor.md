@@ -103,8 +103,8 @@ or poster. Each layer can have its own source image.
 
 1. **Save the sketch first.** Uploads require a saved sketch id.
 2. Select the layer in **Layers**.
-3. Open the **Image** panel below Frame. Upload a PNG, JPEG, or WebP up to about
-   3 MB.
+3. Open the **Image** panel below Frame. Upload a PNG, JPEG, WebP, or HEIC
+   photo (HEIC is converted first; stored assets stay at most about 3 MB).
 4. The thumbnail shows the image size. Pick **Fit** (cover, contain, fill, and
    so on) inline or in the gear popover.
 5. In the gear popover, adjust the **layer frame** (X, Y, width, height as % of
