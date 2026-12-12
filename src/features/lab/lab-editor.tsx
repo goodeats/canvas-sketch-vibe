@@ -6,6 +6,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import type { AppPanelsLayout } from '@/components/layout/app-panels';
 import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
 import { downloadExport, toastExportSuccess } from '@/features/export/download-export';
 import { loadExportPreset } from '@/features/export/use-export-preset';
 import { RollsShell } from '@/features/rolls/components/rolls-shell';
@@ -418,15 +419,16 @@ function LabSession({
                       <Link to="/guides">Help</Link>
                     </Button>
                     {threadFrames.length > 0 ? (
-                      <Button
+                      <IconButton
                         type="button"
                         variant="outline"
                         className="min-h-11 min-w-11 shrink-0"
+                        label="Play thread"
                         onClick={openFlipbook}
                       >
                         <Play />
                         <span className="sr-only sm:not-sr-only">Play thread</span>
-                      </Button>
+                      </IconButton>
                     ) : null}
                   </>
                 }

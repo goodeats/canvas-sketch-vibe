@@ -724,3 +724,60 @@ test('Lab starts a pixel-fill draft from a valid PNG at phone width', async ({ p
   await expect(shown(page).locator('[data-lab-path="layers.0.designs.fill.basis"] select')).toHaveValue('pixel');
   expect(idsOf(await listRolls(request))).toEqual(idsOf(before));
 });
+
+test('Lab icon tooltips share delayed hover, keyboard focus, and dismissal', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/lab?preset=layered-stroke');
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  const tooltip = (text: string) => page.locator('[data-slot="tooltip-content"]').filter({ hasText: text });
+
+  await page.getByRole('button', { name: 'Close details', exact: true }).hover();
+  const headerHint = tooltip('Close details');
+  await expect(headerHint).toHaveAttribute('data-state', 'delayed-open');
+  await expect(headerHint).toHaveCSS('pointer-events', 'none');
+  await expect(headerHint).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Escape');
+  await expect(headerHint).toHaveCount(0);
+
+  const panel = shown(page);
+  await panel.getByRole('button', { name: 'New seed' }).focus();
+  const seedHint = tooltip('New seed');
+  await expect(seedHint).toBeVisible();
+  await panel.locator('.app-panel-card').evaluate((element) => { element.scrollTop = 160; });
+  await expect(seedHint).toHaveCount(0);
+
+  const layer = panel.getByRole('button', { name: 'Layer 1 actions' });
+  await layer.scrollIntoViewIfNeeded();
+  await layer.focus();
+  await expect(tooltip('Layer 1 actions')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menu')).toBeVisible();
+  await expect(tooltip('Layer 1 actions')).toHaveCount(0);
+});
+
+test('Lab phone controls have visible labels and tooltips can appear above Details', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/lab?preset=layered-stroke');
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  const fit = page.getByRole('button', { name: 'Fit to view' });
+  await expect(fit.getByText('Fit', { exact: true })).toBeVisible();
+  await openControls(page);
+
+  const panel = shown(page);
+  await expect(page.locator('[data-slot="tooltip-content"]')).toHaveCount(0);
+  await expect(panel.getByText('Seed', { exact: true })).toBeVisible();
+  const copy = panel.getByRole('button', { name: 'Copy seed' });
+  await expect(copy.getByText('Copy seed', { exact: true })).toBeVisible();
+  await copy.focus();
+  const hint = page.locator('[data-slot="tooltip-content"]').filter({ hasText: 'Copy seed' });
+  await expect(hint).toBeInViewport({ ratio: 1 });
+  const stacking = await hint.evaluate((element) => Number(getComputedStyle(element).zIndex));
+  expect(stacking).toBeGreaterThan(await panel.evaluate((element) => Number(getComputedStyle(element).zIndex)));
+  await page.keyboard.press('Escape');
+  await expect(hint).toHaveCount(0);
+  await expect(panel).toBeVisible();
+  const layer = panel.getByRole('button', { name: 'Layer 1 actions' });
+  await expect(layer.getByText('Actions', { exact: true })).toBeVisible();
+  await assertNoOverflow(page);
+});
