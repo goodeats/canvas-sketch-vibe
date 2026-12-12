@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { OpenList } from './controls/open-list';
 import { readLabPng } from './lab-png';
+import { LabPresetGallery } from './lab-preset-gallery';
 
 const tileClass =
   'flex min-h-24 min-w-0 flex-col items-start justify-center gap-1 rounded-xl border bg-card p-3 text-left shadow-xs outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring sm:min-h-32 sm:p-4';
@@ -145,10 +146,7 @@ export function LabStart({
           <h2 id="lab-start-list-title" className="mb-2 font-semibold text-base">
             {list === 'presets' ? 'Presets' : 'Saved recipes'}
           </h2>
-          <OpenList
-            presets={list === 'presets' ? presets : undefined}
-            recipes={list === 'recipes' ? recipes : undefined}
-          />
+          {list === 'presets' ? <LabPresetGallery presets={presets} /> : <OpenList recipes={recipes} />}
         </section>
       ) : null}
     </main>
