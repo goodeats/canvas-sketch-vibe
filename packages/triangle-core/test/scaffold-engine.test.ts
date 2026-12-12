@@ -71,11 +71,14 @@ function stripVersionFromEnginesTs(source: string, version: string, previous: st
 }
 
 function stripVersionFromEngineInfo(source: string, version: string): string {
-  return source.replace(`,\n  '${version}'\n] as const`, '\n] as const').replace(`\n  '${version}',`, '');
+  const start = source.indexOf(`,\n  {\n    version: '${version}',`);
+  if (start < 0) throw new Error(`Cannot remove engine metadata for ${version}`);
+  const end = source.indexOf('\n  }', start) + '\n  }'.length;
+  return source.slice(0, start) + source.slice(end);
 }
 
 function stripVersionFromReleases(source: string, version: string, previous: string): string {
-  const heading = `### ${version} —`;
+  const heading = `### ${version}\n`;
   const start = source.indexOf(heading);
   if (start < 0) return source;
   const rest = source.slice(start + heading.length);
@@ -204,17 +207,21 @@ describe('scaffold-engine', () => {
     expect(readFileSync(join(tempPackage, 'src', 'engines.ts'), 'utf8')).toBe(
       readFileSync(join(packageRoot, 'src', 'engines.ts'), 'utf8')
     );
-    expect(readFileSync(join(tempPackage, 'src', 'engine-info.ts'), 'utf8')).toBe(
-      readFileSync(join(packageRoot, 'src', 'engine-info.ts'), 'utf8')
+    const engineInfoAfter = readFileSync(join(tempPackage, 'src', 'engine-info.ts'), 'utf8');
+    expect(engineInfoAfter).toMatch(
+      /version: '2\.10\.0',\n {4}title: 'TODO',[\s\S]*?date: '\d{4}-\d{2}-\d{2}'/
+    );
+    expect(stripVersionFromEngineInfo(engineInfoAfter, '2.10.0')).toBe(
+      stripVersionFromEngineInfo(readFileSync(join(packageRoot, 'src', 'engine-info.ts'), 'utf8'), '2.10.0')
     );
     expect(readFileSync(join(tempPackage, 'src', 'version.ts'), 'utf8')).toContain(
       "export const ENGINE_VERSION = '2.10.0'"
     );
     const releasesAfter = readFileSync(join(tempDocs, 'releases.md'), 'utf8');
-    expect(releasesAfter).toContain('### 2.10.0 — TODO');
+    expect(releasesAfter).toMatch(/### 2\.10\.0\n\n\*\*TODO\*\* · \d{4}-\d{2}-\d{2}/);
     // The current-engine pointer moves; historical production-release notes stay put.
     expect(releasesAfter).toMatch(/Current engine:\s*\*\*2\.10\.0\*\*/);
-    expect(releasesAfter).toContain('engine **2.10.0** pixel-conditional placement');
+    expect(releasesAfter).toContain('engine **2.1.0** pixel-conditional placement');
 
     // Source 2.9.0 files in the temp tree stay bit-identical to the repo copies.
     for (const name of ['v2-9-0.ts', 'rng-v2-9-0.ts', 'svg-v2-9-0.ts', 'field-v2-9-0.ts']) {

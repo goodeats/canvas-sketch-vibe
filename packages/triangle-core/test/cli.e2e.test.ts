@@ -1,9 +1,10 @@
 import { execFile } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { ENGINE_RELEASE_CATALOG } from '../src/engine-info.js';
 import { ENGINE_VERSION, generate, parseRecipe, renderSvg, type Scene } from '../src/index.js';
 import { artwork } from './artwork.js';
 
@@ -47,6 +48,14 @@ describe('triangle CLI', () => {
   let out: string;
   beforeEach(() => {
     out = mkdtempSync(join(tmpdir(), 'triangle-e2e-'));
+  });
+
+  it('lists the typed release catalog without opening a store', async () => {
+    const db = join(out, 'missing', 'data.sqlite');
+    const result = await triangle('--db', db, 'engines', '--json');
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual(ENGINE_RELEASE_CATALOG);
+    expect(existsSync(db)).toBe(false);
   });
 
   it('rolls a recipe into SVG + PNG files at the canvas size', async () => {

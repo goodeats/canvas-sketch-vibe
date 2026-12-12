@@ -6,6 +6,7 @@ import {
   renderSvg,
   resolveRecipeBase
 } from '@canvas-sketch-vibe/triangle-core';
+import { ENGINE_RELEASE_CATALOG } from '@canvas-sketch-vibe/triangle-core/engine-info';
 import { StoreError } from '@canvas-sketch-vibe/triangle-core/store';
 import {
   McpServer,
@@ -125,6 +126,20 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
       }
     );
   }
+  server.registerResource(
+    'engines',
+    'triangle://engines',
+    {
+      title: 'Engine releases',
+      description: 'Released engine pins, UTC landing dates, and feature gates as JSON.',
+      mimeType: 'application/json'
+    },
+    (uri) => ({
+      contents: [
+        { uri: uri.href, mimeType: 'application/json' as const, text: JSON.stringify(ENGINE_RELEASE_CATALOG) }
+      ]
+    })
+  );
 
   /**
    * Hosted app routes own the bytes (`/api/rolls/:id.png` and `.svg`, same as `/lab` and the

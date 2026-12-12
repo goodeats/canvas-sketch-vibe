@@ -9,6 +9,7 @@ import {
   renderSvg,
   type Scene
 } from '@canvas-sketch-vibe/triangle-core';
+import { ENGINE_RELEASE_CATALOG } from '@canvas-sketch-vibe/triangle-core/engine-info';
 import { renderPng } from '@canvas-sketch-vibe/triangle-core/png';
 import { HOSTED_SEQUENCE_OUTPUT_MAX_BYTES } from '@canvas-sketch-vibe/triangle-core/sequence';
 import { Client } from '@modelcontextprotocol/client';
@@ -241,9 +242,11 @@ describe('triangle MCP server over stdio', () => {
   it('lists every how-it-works doc ahead of the newest rolls and reads the app Markdown', async () => {
     const { client, call } = await connect('modern');
     const docUris = Object.values(IN_APP_DOC_FILES).map((doc) => `triangle://docs/${doc.slug}`);
+    const catalogUri = 'triangle://engines';
+    const staticUris = [...docUris, catalogUri];
 
     const empty = await client.listResources();
-    expect(empty.resources.map((resource) => resource.uri)).toEqual(docUris);
+    expect(empty.resources.map((resource) => resource.uri)).toEqual(staticUris);
     expect(empty.resources[0]).toMatchObject({
       uri: docUris[0],
       name: 'index',
@@ -264,6 +267,12 @@ describe('triangle MCP server over stdio', () => {
     expect((firstImage.contents[0] as { text?: string }).text).toBe(
       readFileSync(join(packageRoot, '..', '..', 'docs', 'guides', 'first-image', 'README.md'), 'utf8')
     );
+    const engineCatalog = await client.readResource({ uri: catalogUri });
+    expect(engineCatalog.contents[0]).toMatchObject({
+      uri: catalogUri,
+      mimeType: 'application/json',
+      text: JSON.stringify(ENGINE_RELEASE_CATALOG)
+    });
 
     const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
     const rolled = await call('roll', {
@@ -273,9 +282,9 @@ describe('triangle MCP server over stdio', () => {
     });
     expect(rolled.isError).toBeFalsy();
     const listed = await client.listResources();
-    expect(listed.resources.slice(0, docUris.length).map((resource) => resource.uri)).toEqual(docUris);
+    expect(listed.resources.slice(0, staticUris.length).map((resource) => resource.uri)).toEqual(staticUris);
     const firstRoll = listed.resources.findIndex((resource) => resource.uri.includes('/api/rolls/'));
-    expect(firstRoll).toBe(docUris.length);
+    expect(firstRoll).toBe(staticUris.length);
 
     await expect(client.readResource({ uri: 'triangle://docs/not-a-doc' })).rejects.toThrow();
   });
