@@ -781,3 +781,20 @@ test('Lab phone controls have visible labels and tooltips can appear above Detai
   await expect(layer.getByText('Actions', { exact: true })).toBeVisible();
   await assertNoOverflow(page);
 });
+
+test('Lab shows engine release metadata, compatibility, and the matching release anchor', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/lab?preset=layer-rotate-grid-17');
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  const engine = shown(page).getByLabel('Engine', { exact: true });
+  await expect(engine.getByRole('option', { name: /2\.9\.0.*Incompatible/ })).toBeEnabled();
+  await expect(engine.getByRole('option', { name: /2\.10\.0 · Per-layer rotate · Dec 10, 2026/ })).toHaveCount(1);
+  await engine.selectOption('2.10.0');
+  await expect(shown(page).getByText('Rotates any layout around its layer frame center.')).toBeVisible();
+  const release = shown(page).getByRole('link', { name: 'Read release notes for 2.10.0' });
+  await expect(release).toHaveAttribute('href', '/docs/releases#2-10-0');
+  await release.click();
+  await expect(page).toHaveURL(/\/docs\/releases#2-10-0$/, { timeout: 15_000 });
+  await expect(page.getByRole('heading', { name: '2.10.0', exact: true })).toHaveAttribute('id', '2-10-0');
+});

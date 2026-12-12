@@ -1,4 +1,3 @@
-import { RELEASED_ENGINE_VERSIONS } from '@canvas-sketch-vibe/triangle-core';
 import type { LabIssue } from '@shared/rolls/lab';
 import { Copy, Dices } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -9,7 +8,8 @@ import { Label } from '@/components/ui/label';
 import type { ExportTarget } from '@/features/export/build-export-request';
 import { ExportSheetTrigger } from '@/features/export/export-sheet';
 import { AspectPresets } from './controls/aspect-presets';
-import { ColorField, Field, NumberField, SelectField } from './controls/field-helpers';
+import { ColorField, Field, NumberField } from './controls/field-helpers';
+import { LabEnginePicker } from './controls/lab-engine-picker';
 import { LayerList } from './controls/layer-list';
 import { RecipeJsonPane } from './controls/recipe-json-pane';
 import { editRecipe, type LayerDraft, type RecipeDraft } from './lab-draft';
@@ -247,14 +247,11 @@ export function LabControls({
                 }
               />
             </section>
-            <SelectField
-              label="Engine"
-              path="engineVersion"
-              description="Sets the rendering version for this preview and saved roll."
-              value={engineVersion}
+            <LabEnginePicker
+              engineVersion={engineVersion}
+              recipe={recipe}
               issues={issues}
-              options={RELEASED_ENGINE_VERSIONS.map((version) => ({ value: version, label: version }))}
-              onChange={onEngine}
+              onEngine={onEngine}
             />
             <LayerList
               recipe={recipe}

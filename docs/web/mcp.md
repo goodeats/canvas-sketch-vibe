@@ -177,6 +177,9 @@ you.
 
 ## Resources
 
+Read `triangle://engines` for the JSON engine catalog with version pins, titles,
+UTC dates, and feature gates. It matches `npm run triangle -- engines --json`.
+
 Roll images are MCP resources at the **same HTTPS paths the app already serves**:
 
 ```text

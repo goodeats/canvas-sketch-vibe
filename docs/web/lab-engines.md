@@ -23,7 +23,8 @@ would silently change the art. Existing pins never move; a new engine is a new
 opt-in choice.
 
 Engine versions follow SemVer, and `schemaVersion` stays 1 when a field is
-added. The current build draws with `2.9.0`, and older pins remain available.
+added. Lab marks the latest engine in the picker, and older pins remain available.
+Engine 2.10.0 adds per-layer rotation for every layout.
 Engine 2.9.0 adds optional tessellate `layout.angle` (degrees or compass, N=0)
 so the lattice can point NE and still stay edge-to-edge. Engine 2.8.0 clips
 framed tessellate layers to their layer frame; unframed tessellate and other
@@ -49,9 +50,13 @@ The original revision or roll stays where it was, and the new roll is a child of
 the source. On the site, re-roll offers **Use latest engine** when the roll's pin
 is older; that makes a new child roll instead of changing the original.
 
-If a recipe uses a field the chosen pin does not support, the preview shows the
-error and **Save as roll** stays disabled. Move the pin forward or remove the
+The picker marks pins that are incompatible with the current draft and
+links each release to its notes. If a recipe uses a field the chosen pin does
+not support, the preview shows the error. Move the pin forward or remove the
 field.
+
+For a machine-readable catalog, run `npm run triangle -- engines --json`
+or read `triangle://engines` through MCP.
 
 ## Related
 
