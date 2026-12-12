@@ -1,3 +1,4 @@
+import { convertingPhotoMessage, PHOTO_FILE_ACCEPT } from '@shared/photo';
 import { Plus, Trash2 } from 'lucide-react';
 import { type ChangeEvent, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -16,30 +17,33 @@ export function LayerImageFields({
   const image = layer.designs.image;
   const imageUri = typeof image?.source?.uri === 'string' ? image.source.uri : null;
   const [imageError, setImageError] = useState<string | null>(null);
+  const [converting, setConverting] = useState(false);
   const imageInput = useRef<HTMLInputElement>(null);
 
   function pickImage(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
+    setImageError(null);
+    setConverting(true);
     void readLabPng(file)
       .then((uri) => {
-        setImageError(null);
         edit((next) => setImage(next, uri, image?.fit ?? 'cover'));
       })
-      .catch((error: Error) => setImageError(error.message));
+      .catch((error: Error) => setImageError(error.message))
+      .finally(() => setConverting(false));
   }
 
   return (
     <>
-      <Field label="PNG" path={`${prefix}.designs.image`} issues={issues} includeChildren>
+      <Field label="Image" path={`${prefix}.designs.image`} issues={issues} includeChildren>
         {(id) => (
           <div className="flex min-w-0 flex-col gap-2">
             <input
               id={id}
               ref={imageInput}
               type="file"
-              accept="image/png"
+              accept={PHOTO_FILE_ACCEPT}
               className="sr-only"
               onChange={pickImage}
             />
@@ -48,16 +52,18 @@ export function LayerImageFields({
                 type="button"
                 variant="outline"
                 className="min-h-11 flex-1"
+                disabled={converting}
                 onClick={() => imageInput.current?.click()}
               >
                 <Plus />
-                {imageUri ? 'Replace PNG' : 'Attach PNG'}
+                {imageUri ? 'Replace photo' : 'Attach photo'}
               </Button>
               {imageUri ? (
                 <Button
                   type="button"
                   variant="outline"
                   className="min-h-11"
+                  disabled={converting}
                   onClick={() => {
                     setImageError(null);
                     edit(removeImage);
@@ -78,6 +84,11 @@ export function LayerImageFields({
           </div>
         )}
       </Field>
+      {converting ? (
+        <p role="status" className="text-muted-foreground text-sm">
+          {convertingPhotoMessage()}
+        </p>
+      ) : null}
       {imageError ? (
         <p role="alert" className="text-destructive text-sm">
           {imageError}

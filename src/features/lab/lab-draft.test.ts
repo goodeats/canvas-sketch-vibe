@@ -136,19 +136,25 @@ describe('lab draft image helpers', () => {
     assert.equal(layer.designs.stroke?.basis, 'defined');
   });
 
-  it('pngFileError accepts PNGs at or under the decoded cap', () => {
+  it('pngFileError accepts common phone photo types including empty-MIME HEIC', () => {
     assert.equal(pngFileError({ type: 'image/png', name: 'photo.png', size: 100 }), null);
-    assert.equal(pngFileError({ type: '', name: 'photo.PNG', size: 100 }), null);
-    assert.equal(pngFileError({ type: 'image/png', name: 'edge.png', size: MAX_IMAGE_DECODED_BYTES }), null);
+    assert.equal(pngFileError({ type: 'image/jpeg', name: 'photo.jpg', size: 100 }), null);
+    assert.equal(pngFileError({ type: 'image/webp', name: 'photo.webp', size: 100 }), null);
+    assert.equal(pngFileError({ type: '', name: 'IMG_0001.HEIC', size: 2_000_000 }), null);
+    assert.equal(
+      pngFileError({ type: 'image/png', name: 'edge.png', size: MAX_IMAGE_DECODED_BYTES + 1 }),
+      null
+    );
   });
 
-  it('pngFileError rejects non-PNG files and oversized PNGs', () => {
-    assert.match(pngFileError({ type: 'image/jpeg', name: 'photo.jpg', size: 100 }) ?? '', /PNG/);
-    assert.match(pngFileError({ type: 'image/webp', name: 'photo.webp', size: 100 }) ?? '', /PNG/);
-    assert.match(pngFileError({ type: 'image/jpeg', name: 'photo.png', size: 100 }) ?? '', /PNG/);
+  it('pngFileError rejects unsupported types', () => {
     assert.match(
-      pngFileError({ type: 'image/png', name: 'big.png', size: MAX_IMAGE_DECODED_BYTES + 1 }) ?? '',
-      /512/
+      pngFileError({ type: 'image/gif', name: 'photo.gif', size: 100 }) ?? '',
+      /HEIC|JPEG|WebP|PNG/
+    );
+    assert.match(
+      pngFileError({ type: 'text/plain', name: 'notes.txt', size: 100 }) ?? '',
+      /HEIC|JPEG|WebP|PNG/
     );
   });
 });

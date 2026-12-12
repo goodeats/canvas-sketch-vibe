@@ -65,6 +65,7 @@
     "dotenv": "^17.2.3",
     "express": "^5.1.0",
     "express-rate-limit": "^8.7.5",
+    "heic-decode": "^2.1.0",
     "isbot": "^5",
     "lucide-react": "^1.88.0",
     "posthog-js": "^1.457.11",

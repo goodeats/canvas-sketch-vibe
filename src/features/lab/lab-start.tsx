@@ -1,3 +1,4 @@
+import { convertingPhotoMessage, PHOTO_FILE_ACCEPT } from '@shared/photo';
 import type { LabOpen } from '@shared/rolls/lab';
 import { Clapperboard, FolderOpen, ImagePlus, LayoutGrid, Square } from 'lucide-react';
 import { type ChangeEvent, type ReactNode, useRef, useState } from 'react';
@@ -48,7 +49,7 @@ export function LabStart({
     try {
       onImage(await readLabPng(file));
     } catch (error) {
-      setImageError(error instanceof Error ? error.message : 'Could not open that PNG.');
+      setImageError(error instanceof Error ? error.message : 'Could not open that photo.');
     } finally {
       setReadingImage(false);
     }
@@ -99,7 +100,7 @@ export function LabStart({
           <TileLabel
             icon={<ImagePlus aria-hidden="true" />}
             title="From an image"
-            description="Sample colors from a PNG up to 512 KiB."
+            description="Sample colors from any photo — auto-converted and resized."
           />
         </button>
         <Link to="/docs/mcp#sequences-over-mcp" className={tileClass}>
@@ -127,11 +128,16 @@ export function LabStart({
       <input
         ref={input}
         type="file"
-        accept="image/png"
-        aria-label="Choose a PNG"
+        accept={PHOTO_FILE_ACCEPT}
+        aria-label="Choose a photo"
         hidden
         onChange={(event) => void openImage(event)}
       />
+      {readingImage ? (
+        <p role="status" className="mt-3 text-muted-foreground text-sm">
+          {convertingPhotoMessage()}
+        </p>
+      ) : null}
       {imageError ? (
         <p role="alert" className="mt-3 text-destructive text-sm">
           {imageError}

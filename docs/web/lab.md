@@ -12,14 +12,16 @@ Open [Lab](/lab) and choose how to start:
 - **Blank canvas** opens a 1080×1920 canvas in the default 9:16 aspect ratio.
 - **From a preset** opens the searchable gallery. Use **Presets** to open it
   from the editor. See [Presets](/docs/presets) for what each one is for.
-- **From an image** opens a PNG up to 512 KiB and 1024×1024 pixels in a new
-  canvas. The first layer samples its colors using pixel fill and the latest engine.
+- **From an image** opens any common photo (HEIC, JPEG, WebP, or PNG). The app
+  converts and resizes it to an embedded PNG (at most 512 KiB and 1024×1024
+  pixels) in a new canvas. The first layer samples its colors using pixel fill
+  and the latest engine.
 - **Animation** opens the [MCP sequence walkthrough](/docs/mcp#sequences-over-mcp).
   To play saved stills in Lab, open a roll from a thread and choose **Play thread**.
 - **Open a saved recipe** lets you continue from a recipe in your library.
 
 Choose **New** in the editor to return to the start screen. If you started
-with a blank canvas or PNG, **Resume canvas** returns to that draft in the
+with a blank canvas or photo, **Resume canvas** returns to that draft in the
 same session. **Help** opens the [Guides](/guides).
 
 From a saved roll, choose **Open in Lab** on the roll page. On a phone it is

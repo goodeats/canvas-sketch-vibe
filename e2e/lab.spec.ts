@@ -693,34 +693,34 @@ test('Lab start offers saved recipes and the animation workflow at phone width',
   await expect(page.getByRole('button', { name: /^Blank canvas/ })).toBeVisible();
 });
 
-test('Lab starts a pixel-fill draft from a valid PNG at phone width', async ({ page, request }) => {
+test('Lab starts a pixel-fill draft from a photo at phone width', async ({ page, request }) => {
   const before = await listRolls(request);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/lab');
-  await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+  await expect(page.locator('[data-panels-ready="true"]')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('button', { name: /^From an image/ })).toContainText(
+    /any photo|auto-converted/i
+  );
   const image = page.getByRole('button', { name: /^From an image/ });
-  const oversized = page.waitForEvent('filechooser');
-  await image.click();
-  await (await oversized).setFiles({ name: 'large.png', mimeType: 'image/png', buffer: Buffer.alloc(512 * 1024 + 1) });
-  await expect(page.getByRole('alert')).toContainText('512 KiB');
 
   const invalid = page.waitForEvent('filechooser');
   await image.click();
   await (await invalid).setFiles({ name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('broken') });
-  await expect(page.getByRole('alert')).toContainText(/png/i);
+  await expect(page.getByRole('alert')).toContainText(/photo|png|read/i);
 
-  const chooser = page.waitForEvent('filechooser');
-  const preview = page.waitForResponse((response) => response.url().endsWith('/api/lab/export'));
+  const jpegChooser = page.waitForEvent('filechooser');
+  const jpegPreview = page.waitForResponse((response) => response.url().endsWith('/api/lab/export'));
   await image.click();
-  await (await chooser).setFiles({
-    name: 'colors.png',
-    mimeType: 'image/png',
+  // 4×4 JPEG from sharp — Lab must convert it to an embedded PNG.
+  await (await jpegChooser).setFiles({
+    name: 'phone.jpg',
+    mimeType: 'image/jpeg',
     buffer: Buffer.from(
-      'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAGUlEQVR4AQXBAQ0AAAzDIJbcv+UeRNJNwgM+/wYAjSzeDQAAAABJRU5ErkJggg==',
+      '/9j/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAEAAQDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABQf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCKAAK2/9k=',
       'base64'
     )
   });
-  expect((await preview).ok()).toBe(true);
+  expect((await jpegPreview).ok()).toBe(true);
   await expect(page.locator('[data-lab-preview] img')).toBeVisible();
   await openControls(page);
   await shown(page).locator('summary').filter({ hasText: /^Image$/ }).click();

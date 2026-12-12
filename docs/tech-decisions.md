@@ -85,6 +85,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-49 | Public landings `/o/:slug` | Marketing page per offer angle outside `_app`; dedicated `/o/:slug/image.png`; auth-gate GET/HEAD after session for draft preview; CTA via `/go` with UTM + referral_tag + click increment | 88% | A/B assignment, public gallery index, or in-app checkout |
 | T-52 | Page head + favicon | Root loader generates a 3-triangle SVG tab icon per document (data URI, first href kept across client navigation); non-share routes use `pageMeta()` for `trAIngles` titles + manifest description + `og:title`/`og:description`; share/landing meta and static PWA icons untouched; no default `og:image` | 88% | A real favicon URL must be cacheable, or share pages need a default social image |
 | T-53 | Signed-in design system | One surface ladder, hairline, and density scale in `src/styles.css`; `LibraryLayout` / `EditorLayout` on the existing shell; `lab-sidebar` stays the older registry name | 86% | A second product surface needs a different palette, or phone tap targets can shrink below 44px |
+| T-54 | Photo normalize for Lab/sketch | Client `createImageBitmap` + canvas fit to recipe PNG; desktop HEIC via `heic-decode` + `sharp` at `POST /api/lab/normalize-image` (15 MB raw). Shared `shared/photo/` accept list | 88% | Sharp builds ship HEVC decode, or AVIF intake |
 
 ---
 
@@ -314,6 +315,12 @@ PAT-233. The private registry grows from the live shell, and the signed-in UI sh
 
 **Why:** Pat asked for spacing, shadcn variants, and groupings that read as one system across the signed-in app, and for agents to install that shell from `@traingles` instead of inventing headers. **Alternatives:** a new visual theme unrelated to the warm paper palette; retiring the `lab-sidebar` name in the same change. **Revisit when:** a second product surface needs a different palette, or phone tap targets can shrink below 44px.
 
+### T-54 Photo normalize for Lab and sketch upload (88%) (PAT-266)
+
+PAT-266. Lab and the sketch Image panel accept HEIC/HEIF, JPEG, WebP, and PNG (including empty / `application/octet-stream` MIME with a matching extension). A shared client path (`createImageBitmap` with EXIF orientation + canvas stepped downscale) produces a recipe PNG ≤512 KiB / ≤1024 edge before Lab embeds it. Desktop HEIC falls back to `POST /api/lab/normalize-image` (`heic-decode` + `sharp`; raw multipart up to 15 MB) because the repo's sharp/libvips build decodes AVIF but not HEVC HEIC. Sketch assets still store ≤3 MB JPEG/PNG/WebP after the same HEIC conversion. Recipe schema stays PNG-only (T-30).
+
+**Why:** iPhone Photos uploads were rejected as non-PNG and oversized; conversion must happen before the engine sees the data URI. **Alternatives:** ship `heic-to` WASM in the client bundle (~26 MB); depend on sharp HEVC (not in this binary). **Revisit when:** sharp builds include HEVC decode, or AVIF intake is required.
+
 ### T-46 Docker runtime image layers (88%)
 
 PAT-208. Fly builds one image from `Dockerfile` for staging and production. The old runtime stage did `COPY --from=build /app /app`, so every app edit re-shipped full `node_modules` (including Playwright, Storybook, Vitest, Biome) and edits under `e2e/`, tests, or `docs/plans/` busted the build context.
@@ -538,3 +545,4 @@ One cap sits outside the tool, at the hosted transport (PAT-156, PAT-151). [`pac
 | 2026-12-08 | agent | T-51 (PAT-250): TypeScript-only sources; convert `scripts/*.mjs` → `.ts`; languages/file-types allowlist in `check:structure`; doc + Cursor rule. |
 | 2026-12-12 | agent | T-52 (PAT-215): generative 3-triangle tab favicon from the root loader; `pageMeta()` for `trAIngles` titles + default description/OG; share/landing meta and static PWA icons unchanged. |
 | 2026-12-12 | agent | T-53 (PAT-233): shared surface/hairline/density tokens, shadcn density variants, and registry layouts `app-header`, `app-shell`, `library-layout`, `editor-layout`. `lab-sidebar` stays the older shell name. |
+| 2026-12-12 | agent | T-54 (PAT-266): shared photo normalize (HEIC/JPEG/WebP/PNG → ≤512 KiB PNG); Lab client-first + `heic-decode` server fallback; sketch HEIC intake. |
