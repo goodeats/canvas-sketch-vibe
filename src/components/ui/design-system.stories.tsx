@@ -8,7 +8,7 @@ import { ControlGroup } from '@/components/ui/control-group';
 import { FieldRow } from '@/components/ui/field-row';
 import { Input } from '@/components/ui/input';
 import { SectionHeader } from '@/components/ui/section-header';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 function DensityBoard() {
   return (
@@ -51,6 +51,8 @@ function DensityBoard() {
           <TabsTrigger value="layers">Layers</TabsTrigger>
           <TabsTrigger value="design">Design</TabsTrigger>
         </TabsList>
+        <TabsContent value="layers">Layer fields stay in the inspector.</TabsContent>
+        <TabsContent value="design">Design fields stay in the inspector.</TabsContent>
       </Tabs>
       <div className="grid gap-3 sm:grid-cols-2">
         <Card>
