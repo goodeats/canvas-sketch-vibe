@@ -61,6 +61,81 @@ export const lineDesign = z
     "Outline width (engine 1.6.0+ accepts a per-triangle range). width is a finite number >= 0, or {min, max} with finite min >= 0 and max >= min, sampled uniformly per triangle on seed:layerN:line. format is pixel (default) or percent. basis is size (default; percent of that triangle's sampled side), canvas-width, or canvas-height. A fixed number draws no line-stream value. {min, max} with min === max matches that fixed number. Engines before 1.6.0 accept only a fixed number."
   );
 
+/** Max paints in `designs.fills` or `designs.strokes` (engine 2.11.0). */
+export const PAINT_LIST_LIMIT = 8;
+
+const paintId = z
+  .string()
+  .min(1)
+  .max(64)
+  .regex(/^[A-Za-z0-9_-]+$/)
+  .describe(
+    'Stable paint stream key (engine 2.11.0). Set id on every paint in the list, or on none. The stream is seed:layerN:fill:<id> (stroke and line use the same id). Omit every id to key streams by array index.'
+  );
+
+const paintOpacity = z
+  .number()
+  .finite()
+  .min(0)
+  .max(1)
+  .describe('Paint opacity from 0 to 1 (engine 2.11.0). Omitted is 1. Hidden paints are skipped instead.');
+
+const paintHidden = z
+  .boolean()
+  .describe('When true, this paint is not drawn and does not draw from its stream (engine 2.11.0).');
+
+const paintMeta = {
+  id: paintId.optional(),
+  opacity: paintOpacity.optional(),
+  hidden: paintHidden.optional()
+} as const;
+
+/** One fill in `designs.fills` (engine 2.11.0). Same bases as `fill`, plus opacity, hidden, and id. */
+export const fillPaint = z.discriminatedUnion('basis', [
+  z.strictObject({ basis: z.literal('none'), ...paintMeta }),
+  z.strictObject({ basis: z.literal('defined'), color: hexColor, ...paintMeta }),
+  z.strictObject({ basis: z.literal('random'), ...paintMeta }),
+  z.strictObject({ basis: z.literal('palette-selected'), ...paintMeta }),
+  z.strictObject({ basis: z.literal('palette-random'), ...paintMeta }),
+  z.strictObject({ basis: z.literal('palette-loop'), ...paintMeta }),
+  z.strictObject({ basis: z.literal('palette-loop-reverse'), ...paintMeta }),
+  z.strictObject({ basis: z.literal('pixel'), ...paintMeta }),
+  z.strictObject({ basis: z.literal('range'), from: hexColor, to: hexColor, ...paintMeta }),
+  z.strictObject({
+    basis: z.literal('match-stroke'),
+    colors: z.array(hexColor).min(1),
+    ...paintMeta
+  })
+]);
+
+/** One stroke in `designs.strokes` (engine 2.11.0). Optional `line` overrides `designs.line` for this paint. */
+export const strokePaint = z.discriminatedUnion('basis', [
+  z.strictObject({ basis: z.literal('none'), line: lineDesign.optional(), ...paintMeta }),
+  z.strictObject({
+    basis: z.literal('defined'),
+    color: hexColor,
+    line: lineDesign.optional(),
+    ...paintMeta
+  }),
+  z.strictObject({ basis: z.literal('random'), line: lineDesign.optional(), ...paintMeta }),
+  z.strictObject({ basis: z.literal('palette-selected'), line: lineDesign.optional(), ...paintMeta }),
+  z.strictObject({ basis: z.literal('palette-random'), line: lineDesign.optional(), ...paintMeta }),
+  z.strictObject({ basis: z.literal('palette-loop'), line: lineDesign.optional(), ...paintMeta }),
+  z.strictObject({
+    basis: z.literal('palette-loop-reverse'),
+    line: lineDesign.optional(),
+    ...paintMeta
+  }),
+  z.strictObject({ basis: z.literal('pixel'), line: lineDesign.optional(), ...paintMeta }),
+  z.strictObject({
+    basis: z.literal('range'),
+    from: hexColor,
+    to: hexColor,
+    line: lineDesign.optional(),
+    ...paintMeta
+  })
+]);
+
 const rotationValues = z.array(rotation).min(1);
 
 export const rotateDesign = z.discriminatedUnion('basis', [

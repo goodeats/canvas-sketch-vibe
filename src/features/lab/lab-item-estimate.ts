@@ -1,4 +1,4 @@
-import { layerItemCount, parseRecipe, type Recipe } from '@canvas-sketch-vibe/triangle-core';
+import { layerPaintedItemCount, parseRecipe, type Recipe } from '@canvas-sketch-vibe/triangle-core';
 
 /**
  * Lab stops drawing the live SVG above this item count. Saving and exporting still work:
@@ -11,9 +11,13 @@ export interface LivePreviewCeiling {
   ceiling: number;
 }
 
-/** Summed triangle count across layers for an already-parsed recipe. */
+/**
+ * Summed SVG polygons across layers. Singular fill+stroke layers count one polygon
+ * per triangle. Paint lists count each visible paint, so the live-preview ceiling
+ * tracks the elements the renderer will emit.
+ */
 export function recipeItemCount(recipe: Recipe): number {
-  return recipe.layers.reduce((total, layer) => total + layerItemCount(recipe.canvas, layer), 0);
+  return recipe.layers.reduce((total, layer) => total + layerPaintedItemCount(recipe.canvas, layer), 0);
 }
 
 /** Summed item count for a recipe that parses, or null when it does not (Zod issues show instead). */

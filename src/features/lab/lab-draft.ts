@@ -129,6 +129,12 @@ export interface DesignsDraft {
   palette: string[];
   fill: { basis: string; color?: string; from?: string; to?: string; colors?: string[] };
   stroke?: { basis: string; color?: string; from?: string; to?: string };
+  /**
+   * Engine 2.11.0 paint lists. Lab has no editor for these yet; the draft keeps
+   * them so a preset round-trips through preview and save.
+   */
+  fills?: Array<Record<string, unknown>>;
+  strokes?: Array<Record<string, unknown>>;
   line?: {
     width: number | string | { min: number | string; max: number | string };
     format?: 'percent' | 'pixel';

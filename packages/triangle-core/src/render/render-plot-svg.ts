@@ -397,27 +397,33 @@ export function renderPlotSvg(scene: Scene, options: PlotSvgOptions = {}): strin
   const inks = new Map<string, Map<string, PlotEdge>>();
 
   for (const item of scene.items) {
-    const ink = (item.stroke ?? item.fill)?.toLowerCase();
-    if (!ink) continue;
+    const inkSources =
+      item.paints !== undefined
+        ? item.paints.map((paint) => paint.stroke ?? paint.fill)
+        : [item.stroke ?? item.fill];
+    for (const source of inkSources) {
+      const ink = source?.toLowerCase();
+      if (!ink) continue;
 
-    const vertices = triangleVertices(item).map((point) => {
-      const key = pointKey(point, tolerance);
-      if (!points.has(key)) points.set(key, point);
-      return key;
-    });
+      const vertices = triangleVertices(item).map((point) => {
+        const key = pointKey(point, tolerance);
+        if (!points.has(key)) points.set(key, point);
+        return key;
+      });
 
-    let edges = inks.get(ink);
-    if (!edges) {
-      edges = new Map();
-      inks.set(ink, edges);
-    }
+      let edges = inks.get(ink);
+      if (!edges) {
+        edges = new Map();
+        inks.set(ink, edges);
+      }
 
-    for (let vertex = 0; vertex < 3; vertex += 1) {
-      const a = vertices[vertex]!;
-      const b = vertices[(vertex + 1) % 3]!;
-      if (a === b) continue;
-      const key = a < b ? `${a}|${b}` : `${b}|${a}`;
-      if (!edges.has(key)) edges.set(key, { a, b });
+      for (let vertex = 0; vertex < 3; vertex += 1) {
+        const a = vertices[vertex]!;
+        const b = vertices[(vertex + 1) % 3]!;
+        if (a === b) continue;
+        const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+        if (!edges.has(key)) edges.set(key, { a, b });
+      }
     }
   }
 

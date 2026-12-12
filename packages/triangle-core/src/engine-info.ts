@@ -144,6 +144,13 @@ export const ENGINE_RELEASES = [
     summary: 'Rotates any layout around its layer frame center.',
     date: '2026-12-10',
     gates: ['layer-transform-rotate']
+  },
+  {
+    version: '2.11.0',
+    title: 'Stackable fills and strokes',
+    summary: 'Lets a layer stack multiple fills and strokes with per-paint opacity and visibility.',
+    date: '2026-12-12',
+    gates: ['paint-lists']
   }
 ] as const satisfies readonly EngineReleaseInfo[];
 

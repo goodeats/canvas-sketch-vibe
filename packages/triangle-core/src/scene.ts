@@ -1,3 +1,14 @@
+/**
+ * One stacked paint on a triangle (engine 2.11.0). Fills have a null stroke;
+ * strokes have a null fill. Opacity is omitted when it is 1.
+ */
+export interface ScenePaint {
+  fill: string | null;
+  stroke: string | null;
+  lineWidth: number;
+  opacity?: number;
+}
+
 /** Generated output. Shape changes follow the `versioning` skill (sceneVersion). */
 export interface SceneItem {
   shape: 'triangle';
@@ -18,6 +29,13 @@ export interface SceneItem {
   fill: string | null;
   stroke: string | null;
   lineWidth: number;
+  /**
+   * Stacked paints, bottom to top (engine 2.11.0). Absent when the layer uses
+   * the singular fill and stroke slots. SVG draws these polygons instead of the
+   * singular pair. `fill`, `stroke`, and `lineWidth` still mirror the topmost
+   * visible fill and stroke.
+   */
+  paints?: ScenePaint[];
 }
 
 /** Traits that `recipe.base.lock` can pin from a previous scene (engine 2.2.0). */

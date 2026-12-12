@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "name": "paint-stack",
+  "description": "One grid of triangles, each with two fills and two strokes stacked like Figma paints (engine 2.11.0). A hidden white fill is in the list and is not drawn.",
+  "canvas": { "width": 640, "height": 640, "background": "#14213d" },
+  "layers": [
+    {
+      "name": "stack",
+      "designs": {
+        "layout": { "style": "grid", "rows": 5, "columns": 5 },
+        "size": { "min": 20, "max": 20, "format": "percent", "basis": "canvas-width" },
+        "palette": ["#f4a261"],
+        "fill": { "basis": "none" },
+        "fills": [
+          { "id": "gold", "basis": "defined", "color": "#f4a261" },
+          { "id": "wash", "basis": "defined", "color": "#e76f51", "opacity": 0.45 },
+          { "id": "ghost", "basis": "defined", "color": "#abcdef", "hidden": true }
+        ],
+        "stroke": { "basis": "none" },
+        "strokes": [
+          {
+            "id": "ink",
+            "basis": "defined",
+            "color": "#e9c46a",
+            "line": { "width": 7, "format": "percent", "basis": "size" }
+          },
+          {
+            "id": "edge",
+            "basis": "defined",
+            "color": "#f1faee",
+            "opacity": 0.8,
+            "line": { "width": 2, "format": "percent", "basis": "size" }
+          }
+        ],
+        "rotate": { "basis": "defined", "value": 0 }
+      }
+    }
+  ]
+}
