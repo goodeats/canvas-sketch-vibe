@@ -2,6 +2,7 @@ import { DashboardView } from '@features/studio/dashboard-view';
 import type { DashboardMetrics } from '@shared/studio/dashboard-metrics';
 import type { LoaderFunctionArgs } from 'react-router';
 import { useLoaderData } from 'react-router';
+import { pageMeta } from '@/lib/page-meta';
 
 export function loader({ request, context }: LoaderFunctionArgs) {
   const metrics: DashboardMetrics = context.publications.dashboardMetrics();
@@ -12,7 +13,7 @@ export function loader({ request, context }: LoaderFunctionArgs) {
 }
 
 export function meta() {
-  return [{ title: 'Studio · Canvas Sketch Vibe' }];
+  return pageMeta('Studio');
 }
 
 export function DashboardRoute() {

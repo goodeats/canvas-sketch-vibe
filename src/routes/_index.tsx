@@ -2,6 +2,7 @@ import { type HomeCounts, HomeDashboard } from '@features/home/home-dashboard';
 import { ROLL_FEED_MAX_LIMIT, STARRED_ROLLS_PATH } from '@shared/rolls/feed';
 import type { LoaderFunctionArgs } from 'react-router';
 import { useLoaderData } from 'react-router';
+import { pageMeta } from '@/lib/page-meta';
 
 export function loader({ request, context }: LoaderFunctionArgs) {
   const starredUrl = new URL(STARRED_ROLLS_PATH, request.url);
@@ -27,7 +28,7 @@ export function loader({ request, context }: LoaderFunctionArgs) {
 }
 
 export function meta() {
-  return [{ title: 'Home · Canvas Sketch Vibe' }];
+  return pageMeta('Home');
 }
 
 export function IndexRoute() {
