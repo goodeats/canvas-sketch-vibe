@@ -104,7 +104,7 @@ function hasLayerTransformRotate(recipe: ReturnType<typeof parseRecipe>): boolea
 
 describe('engine 2.10.0 per-layer transform.rotate (PAT-251)', () => {
   it('is the current released engine', () => {
-    expect(ENGINE_VERSION).toBe('2.10.0');
+    expect(ENGINE_VERSION).toBe('2.11.0');
     expect(isReleasedEngine('2.10.0')).toBe(true);
   });
 
@@ -144,6 +144,14 @@ describe('engine 2.10.0 per-layer transform.rotate (PAT-251)', () => {
     for (const file of readdirSync(recipesRoot).filter((name) => name.endsWith('.json'))) {
       const recipe = parseRecipe(JSON.parse(readFileSync(join(recipesRoot, file), 'utf8')));
       if (hasLayerTransformRotate(recipe)) continue;
+      // PAT-262 paint-list fixtures require engine 2.11.0.
+      if (
+        recipe.layers.some(
+          (layer) => layer.designs.fills !== undefined || layer.designs.strokes !== undefined
+        )
+      ) {
+        continue;
+      }
       const previous = generate(recipe, goldenSeed, '2.9.0');
       const current = generate(recipe, goldenSeed, '2.10.0');
       expect(artwork(current), file).toEqual(artwork(previous));

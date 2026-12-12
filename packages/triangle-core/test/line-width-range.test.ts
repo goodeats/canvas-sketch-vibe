@@ -50,8 +50,8 @@ describe('line width ranges (engine 1.6.0)', () => {
     const recipe = parseRecipe(lineRecipe({ width: 4, format: 'pixel' }));
     const pinned = generate(recipe, goldenSeed, '1.5.0');
     const current = generate(recipe, goldenSeed);
-    expect(current.engineVersion).toBe('2.10.0');
-    expect(ENGINE_VERSION).toBe('2.10.0');
+    expect(current.engineVersion).toBe('2.11.0');
+    expect(ENGINE_VERSION).toBe('2.11.0');
     expect(artwork(current)).toEqual(artwork(pinned));
     expect(current.items.every((item) => item.lineWidth === 4)).toBe(true);
   });

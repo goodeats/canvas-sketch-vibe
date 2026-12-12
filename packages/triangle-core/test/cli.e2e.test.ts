@@ -21,6 +21,7 @@ const plotTessellate = join(packageRoot, 'fixtures', 'recipes', 'v1', 'plot-tess
 const strokeWidthRange = join(packageRoot, 'fixtures', 'recipes', 'v1', 'stroke-width-range.json');
 const colorRange = join(packageRoot, 'fixtures', 'recipes', 'v1', 'color-range.json');
 const placementSkip = join(packageRoot, 'fixtures', 'recipes', 'v1', 'placement-skip-quadrant.json');
+const paintStack = join(packageRoot, 'fixtures', 'recipes', 'v1', 'paint-stack.json');
 
 async function triangle(...args: string[]) {
   try {
@@ -56,6 +57,18 @@ describe('triangle CLI', () => {
     expect(result.code).toBe(0);
     expect(JSON.parse(result.stdout)).toEqual(ENGINE_RELEASE_CATALOG);
     expect(existsSync(db)).toBe(false);
+  });
+
+  it('rolls a paint stack with per-paint opacity and skips the hidden paint', async () => {
+    const result = await triangle('roll', paintStack, '--seed', 'e2e', '--out', out, '--format', 'both');
+    expect(result.code, result.stderr).toBe(0);
+    const [roll] = lines(result.stdout);
+    expect(roll).toMatchObject({ seed: 'e2e', items: 25, engineVersion: ENGINE_VERSION });
+    const svg = readFileSync(roll.svg, 'utf8');
+    expect(svg).toContain('fill-opacity="0.45"');
+    expect(svg).toContain('stroke-opacity="0.8"');
+    expect(svg).not.toContain('#abcdef');
+    expect(pngSize(roll.png)).toEqual({ width: 640, height: 640 });
   });
 
   it('rolls a recipe into SVG + PNG files at the canvas size', async () => {

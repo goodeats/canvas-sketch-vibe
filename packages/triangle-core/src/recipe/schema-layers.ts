@@ -4,7 +4,15 @@ import { imageDesign } from './schema-image.js';
 import { layoutDesign, sizeDesign, templateDesign } from './schema-layout.js';
 import { placementDesign } from './schema-placement.js';
 import { hexColor, rotation } from './schema-primitives.js';
-import { colorDesign, fillDesign, lineDesign, rotateDesign } from './schema-style.js';
+import {
+  colorDesign,
+  fillDesign,
+  fillPaint,
+  lineDesign,
+  PAINT_LIST_LIMIT,
+  rotateDesign,
+  strokePaint
+} from './schema-style.js';
 import { toneDesign } from './schema-tone.js';
 
 /**
@@ -23,6 +31,29 @@ export const layerTransform = z
     'Optional per-layer transform (engine 2.10.0). rotate turns the layer content about the frame centre for any layout.'
   );
 
+function checkPaintIds(
+  paints: ReadonlyArray<{ id?: string }> | undefined,
+  path: 'fills' | 'strokes',
+  ctx: z.RefinementCtx
+) {
+  if (paints === undefined) return;
+  const ids = paints.map((paint) => paint.id).filter((id): id is string => id !== undefined);
+  if (ids.length !== 0 && ids.length !== paints.length) {
+    ctx.addIssue({
+      code: 'custom',
+      path: [path],
+      message: `${path} must set id on every paint or on none, so each stream key stays unambiguous`
+    });
+  }
+  if (new Set(ids).size !== ids.length) {
+    ctx.addIssue({
+      code: 'custom',
+      path: [path],
+      message: `${path} paint ids must be unique`
+    });
+  }
+}
+
 export const designs = z
   .strictObject({
     template: templateDesign.default({ shape: 'triangle' }),
@@ -31,6 +62,22 @@ export const designs = z
     palette: z.array(hexColor).min(1),
     fill: fillDesign,
     stroke: colorDesign.default({ basis: 'none' }),
+    fills: z
+      .array(fillPaint)
+      .min(1)
+      .max(PAINT_LIST_LIMIT)
+      .optional()
+      .describe(
+        'Stacked fills, bottom to top (engine 2.11.0). Index 0 is drawn first. Each paint may set opacity (0..1, default 1), hidden, and id. When set, designs.fill must be {basis:"none"}. Absent keeps the singular fill. Pins before 2.11.0 reject this field.'
+      ),
+    strokes: z
+      .array(strokePaint)
+      .min(1)
+      .max(PAINT_LIST_LIMIT)
+      .optional()
+      .describe(
+        'Stacked strokes, bottom to top (engine 2.11.0). Index 0 is drawn first, after every fill. Each paint may set opacity, hidden, id, and an optional line that overrides designs.line for that paint. When set, designs.stroke must be {basis:"none"}. Absent keeps the singular stroke. Pins before 2.11.0 reject this field.'
+      ),
     line: lineDesign.default({ width: 1, format: 'pixel', basis: 'size' }),
     rotate: rotateDesign.default({ basis: 'defined', value: 0 }),
     image: imageDesign.optional(),
@@ -39,7 +86,10 @@ export const designs = z
     fields: z.array(fieldDesign).min(1).max(8).optional()
   })
   .superRefine((value, ctx) => {
-    const needsImage = value.fill.basis === 'pixel' || value.stroke.basis === 'pixel';
+    const listPixel =
+      value.fills?.some((paint) => paint.basis === 'pixel') === true ||
+      value.strokes?.some((paint) => paint.basis === 'pixel') === true;
+    const needsImage = value.fill.basis === 'pixel' || value.stroke.basis === 'pixel' || listPixel;
     if (needsImage && value.image === undefined) {
       ctx.addIssue({
         code: 'custom',
@@ -68,6 +118,22 @@ export const designs = z
         message: 'placement action "retry" requires layout "random"'
       });
     }
+    if (value.fills !== undefined && value.fill.basis !== 'none') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['fills'],
+        message: 'designs.fills replaces designs.fill; set fill to {basis:"none"}'
+      });
+    }
+    if (value.strokes !== undefined && value.stroke.basis !== 'none') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['strokes'],
+        message: 'designs.strokes replaces designs.stroke; set stroke to {basis:"none"}'
+      });
+    }
+    checkPaintIds(value.fills, 'fills', ctx);
+    checkPaintIds(value.strokes, 'strokes', ctx);
     if (value.fields !== undefined) {
       const targets = value.fields.map((field) => field.target);
       if (new Set(targets).size !== targets.length) {

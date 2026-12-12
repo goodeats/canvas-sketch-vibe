@@ -76,6 +76,8 @@ it to modulate size, rotation, fill lightness, or density (engine 2.5.0).
   triangle is left with an empty interior (2.0.0).
 - **stroke-width-range** — outline weight varies per triangle from 0.5% to 2% of
   the canvas width (1.6.0, `line` range).
+- **paint-stack** — two fills and two strokes stacked on each triangle, with a
+  hidden paint that is not drawn (2.11.0, `fills` / `strokes`).
 
 ## Tiling
 

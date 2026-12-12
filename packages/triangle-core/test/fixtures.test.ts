@@ -39,7 +39,9 @@ const CURRENT_ENGINE_SVG_SUFFIX: Record<string, string> = {
   'layer-rotate-tessellate-17': '.2-10-0',
   'layer-rotate-scatter-0': '.2-10-0',
   'layer-rotate-scatter-45': '.2-10-0',
-  'layer-rotate-scatter-17': '.2-10-0'
+  'layer-rotate-scatter-17': '.2-10-0',
+  // Stackable fills and strokes (PAT-262) are 2.11.0-only.
+  'paint-stack': '.2-11-0'
 };
 
 describe('recipe fixtures (every schema version, forever)', () => {

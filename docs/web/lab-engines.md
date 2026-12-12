@@ -24,7 +24,8 @@ opt-in choice.
 
 Engine versions follow SemVer, and `schemaVersion` stays 1 when a field is
 added. Lab marks the latest engine in the picker, and older pins remain available.
-Engine 2.10.0 adds per-layer rotation for every layout.
+Engine 2.11.0 adds stackable `fills` and `strokes` paint lists with per-paint
+opacity and visibility. Engine 2.10.0 adds per-layer rotation for every layout.
 Engine 2.9.0 adds optional tessellate `layout.angle` (degrees or compass, N=0)
 so the lattice can point NE and still stay edge-to-edge. Engine 2.8.0 clips
 framed tessellate layers to their layer frame; unframed tessellate and other

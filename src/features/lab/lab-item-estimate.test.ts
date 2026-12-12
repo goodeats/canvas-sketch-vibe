@@ -58,6 +58,26 @@ describe('lab item estimate', () => {
     });
   });
 
+  it('counts each visible paint toward the live-preview ceiling', () => {
+    const recipe = recipeWithLayout({ style: 'grid', rows: 100, columns: 100 });
+    assert.equal(estimateRecipeItems(recipe), 10_000);
+    recipe.layers[0].designs.fill = { basis: 'none' };
+    recipe.layers[0].designs.fills = [
+      { basis: 'defined', color: '#ff0000' },
+      { basis: 'defined', color: '#00ff00', opacity: 0.5 },
+      { basis: 'defined', color: '#0000ff', hidden: true }
+    ];
+    assert.equal(estimateRecipeItems(recipe), 20_000);
+    assert.equal(livePreviewOverCeiling(estimateRecipeItems(recipe)), null);
+    recipe.layers[0].designs.stroke = { basis: 'none' };
+    recipe.layers[0].designs.strokes = [{ basis: 'defined', color: '#ffffff' }];
+    assert.equal(estimateRecipeItems(recipe), 30_000);
+    assert.deepEqual(livePreviewOverCeiling(estimateRecipeItems(recipe)), {
+      items: 30_000,
+      ceiling: LAB_LIVE_PREVIEW_ITEM_CEILING
+    });
+  });
+
   it('recipeItemCount works on a parsed recipe', () => {
     const recipe = parseRecipe(recipeWithLayout({ style: 'random', count: 7 }));
     assert.equal(recipeItemCount(recipe), 7);

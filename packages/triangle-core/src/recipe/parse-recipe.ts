@@ -113,6 +113,40 @@ export const TESSELLATE_ANGLE_ENGINE_VERSION = '2.9.0';
 /** First engine pin that understands `layers[].transform.rotate` (PAT-251). */
 export const LAYER_TRANSFORM_ROTATE_ENGINE_VERSION = '2.10.0';
 
+/** First engine pin that understands `designs.fills` / `designs.strokes` (PAT-262). */
+export const PAINT_LIST_ENGINE_VERSION = '2.11.0';
+
+/** True when the layer opts into stackable fills and/or strokes. */
+export function layerUsesPaintLists(layer: RecipeLayer): boolean {
+  return layer.designs.fills !== undefined || layer.designs.strokes !== undefined;
+}
+
+function paintDraws(paint: { hidden?: boolean; basis: string }): boolean {
+  return paint.hidden !== true && paint.basis !== 'none';
+}
+
+/**
+ * SVG polygons one triangle will emit. A layer that still uses the singular
+ * fill and stroke slots stays at 1 (one polygon carries both). Each visible
+ * list paint adds a polygon; hidden paints and `basis: "none"` do not.
+ * All-hidden lists still count 1 so a layout cannot dodge the triangle cap.
+ */
+export function layerPaintPolygonsPerItem(layer: RecipeLayer): number {
+  if (!layerUsesPaintLists(layer)) return 1;
+  const { fill, fills, stroke, strokes } = layer.designs;
+  let count = 0;
+  if (fills !== undefined) count += fills.filter(paintDraws).length;
+  else if (fill.basis !== 'none') count += 1;
+  if (strokes !== undefined) count += strokes.filter(paintDraws).length;
+  else if (stroke.basis !== 'none') count += 1;
+  return Math.max(count, 1);
+}
+
+/** Triangle slots times visible paint polygons. Singular layers match {@link layerItemCount}. */
+export function layerPaintedItemCount(canvas: Recipe['canvas'], layer: RecipeLayer): number {
+  return layerItemCount(canvas, layer) * layerPaintPolygonsPerItem(layer);
+}
+
 const compassAngleDegrees: Record<string, number> = {
   N: 0,
   NE: 45,
@@ -179,10 +213,15 @@ export function engineSupportsLayerTransformRotate(engineVersion: string): boole
   return engineVersionAtLeast(engineVersion, LAYER_TRANSFORM_ROTATE_ENGINE_VERSION);
 }
 
+/** True for 2.11.0 and later. Older pins reject `designs.fills` and `designs.strokes`. */
+export function engineSupportsPaintLists(engineVersion: string): boolean {
+  return engineVersionAtLeast(engineVersion, PAINT_LIST_ENGINE_VERSION);
+}
+
 export function assertItemBudget(recipe: Recipe): void {
   let total = 0;
   for (const [index, layer] of recipe.layers.entries()) {
-    total += layerItemCount(recipe.canvas, layer);
+    total += layerPaintedItemCount(recipe.canvas, layer);
     if (total > ITEM_BUDGET) {
       const message = `item count across layers exceeds ${ITEM_BUDGET} at layer ${index}`;
       throw new RecipeError(message, [
@@ -241,6 +280,22 @@ function checkTessellateAngle(recipe: Recipe, engineVersion: string): void {
     if (layout.style !== 'tessellate' || layout.angle === undefined) continue;
     const path = ['layers', index, 'designs', 'layout', 'angle'] as const;
     const message = `layers[${index}].designs.layout.angle requires engine 2.9.0 or later; engine ${engineVersion} does not support tessellate angle`;
+    throw new RecipeError(message, [{ code: 'custom', path: [...path], message } as z.core.$ZodIssue]);
+  }
+}
+
+/** Reject stackable fills/strokes on a pin that predates engine 2.11.0. */
+function checkPaintLists(recipe: Recipe, engineVersion: string): void {
+  for (const [index, layer] of recipe.layers.entries()) {
+    const which =
+      layer.designs.fills !== undefined
+        ? 'fills'
+        : layer.designs.strokes !== undefined
+          ? 'strokes'
+          : undefined;
+    if (which === undefined) continue;
+    const path = ['layers', index, 'designs', which] as const;
+    const message = `layers[${index}].designs.${which} requires engine 2.11.0 or later; engine ${engineVersion} does not support paint lists`;
     throw new RecipeError(message, [{ code: 'custom', path: [...path], message } as z.core.$ZodIssue]);
   }
 }
@@ -309,6 +364,12 @@ export const ENGINE_FEATURE_GATES: readonly EngineFeatureGate[] = [
     minimum: LAYER_TRANSFORM_ROTATE_ENGINE_VERSION,
     applies: (engineVersion) => !engineSupportsLayerTransformRotate(engineVersion),
     check: checkLayerTransformRotate
+  },
+  {
+    id: 'paint-lists',
+    minimum: PAINT_LIST_ENGINE_VERSION,
+    applies: (engineVersion) => !engineSupportsPaintLists(engineVersion),
+    check: checkPaintLists
   }
 ];
 
@@ -390,8 +451,13 @@ export function parseRecipe(input: unknown): Recipe {
   for (const [index, layer] of result.data.layers.entries()) {
     if (layer.designs.layout.style !== 'tessellate') continue;
     const count = layerItemCount(result.data.canvas, layer);
-    if (count > ITEM_BUDGET) {
-      const message = `tessellate item count (columns + 1) × rows = ${count} exceeds ${ITEM_BUDGET}; use fewer columns or a wider, shorter frame`;
+    const polygons = count * layerPaintPolygonsPerItem(layer);
+    if (polygons > ITEM_BUDGET) {
+      const paints = layerPaintPolygonsPerItem(layer);
+      const message =
+        paints === 1
+          ? `tessellate item count (columns + 1) × rows = ${count} exceeds ${ITEM_BUDGET}; use fewer columns or a wider, shorter frame`
+          : `tessellate paint count ${polygons} (${count} triangles × ${paints} visible paints) exceeds ${ITEM_BUDGET}; use fewer columns or fewer paints`;
       throw new RecipeError(message, [
         {
           code: 'custom',
