@@ -3,6 +3,11 @@ import { RollsShell } from '@features/rolls/components/rolls-shell';
 import { starredFeedRedirect } from '@shared/rolls/feed';
 import type { LoaderFunctionArgs } from 'react-router';
 import { redirect, useLoaderData, useOutletContext } from 'react-router';
+import { pageMeta } from '@/lib/page-meta';
+
+export function meta() {
+  return pageMeta('Rolls');
+}
 
 export function loader({ request, context }: LoaderFunctionArgs) {
   const url = new URL(request.url);

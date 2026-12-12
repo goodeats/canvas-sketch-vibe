@@ -170,7 +170,7 @@ A few behaviours worth knowing:
 The server advertises one prompt, **`make-art`**. Its arguments are `idea` (what
 the piece should look like) and `preset` (where to start; default `green-field`).
 It returns the same loop as the [`make-art` skill](../../.cursor/skills/make-art/SKILL.md)
-and the [first-image guide](../guides/first-mvp-image/README.md): start from a
+and the [first-image guide](../guides/first-image/README.md): start from a
 preset, edit the fewest fields, roll 3–4 previews and look at them, keep and star
 a keeper, then export. Its text is plain guidance; it does not call tools for
 you.
@@ -189,6 +189,19 @@ tile menu. `resources/list` returns the newest 50 rolls (PNG and SVG each) plus
 stored recipes; `resources/read` accepts any stored roll id, not only the listed
 page. Recipe resources use `triangle://recipes/<recipeId>` and return the saved
 recipe JSON.
+
+The allowlisted how-it-works Markdown from [`/docs`](/docs) and
+[`/guides`](/guides) is also a resource set, listed **ahead of** the rolls:
+
+```text
+triangle://docs/<slug>      # e.g. triangle://docs/recipes
+```
+
+Read `triangle://docs/index` for the docs home, `triangle://docs/recipes` for
+the full field reference, and `triangle://docs/first-image` for the worked
+make-art example. Each resource returns `text/markdown` with the exact bytes the
+app renders; operator docs and skills are never exposed. `resources/list` lists
+the whole small set, so an agent can discover it without a `get_guide` tool.
 
 Every saved `roll` result and every `get_roll_image` result includes
 [`resource_link`](https://modelcontextprotocol.io/specification/2026-07-28/server/resources)

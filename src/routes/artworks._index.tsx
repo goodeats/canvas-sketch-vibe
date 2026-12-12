@@ -3,6 +3,7 @@ import { ArtworksList } from '@features/studio/components/artworks-list';
 import type { ArtworkSummary } from '@shared/studio/artworks';
 import type { LoaderFunctionArgs } from 'react-router';
 import { useLoaderData } from 'react-router';
+import { pageMeta } from '@/lib/page-meta';
 
 export function loader({ request, context }: LoaderFunctionArgs) {
   const artworks: ArtworkSummary[] = context.artworks.list();
@@ -13,7 +14,7 @@ export function loader({ request, context }: LoaderFunctionArgs) {
 }
 
 export function meta() {
-  return [{ title: 'Artworks · Canvas Sketch Vibe' }];
+  return pageMeta('Artworks');
 }
 
 export function ArtworksIndexRoute() {
