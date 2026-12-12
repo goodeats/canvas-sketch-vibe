@@ -1,7 +1,8 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { type ChangeEvent, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { type ImageFit, pngFileError, removeImage, setImage, setImageFit } from '../lab-draft';
+import { type ImageFit, removeImage, setImage, setImageFit } from '../lab-draft';
+import { readLabPng } from '../lab-png';
 import { Field, SelectField } from './field-helpers';
 import type { LayerGroupProps } from './layer-group-props';
 
@@ -21,28 +22,12 @@ export function LayerImageFields({
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    const rejection = pngFileError(file);
-    if (rejection) {
-      setImageError(rejection);
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result !== 'string') {
-        setImageError('Could not read that PNG.');
-        return;
-      }
-      const comma = reader.result.indexOf(',');
-      if (comma < 0) {
-        setImageError('Could not read that PNG.');
-        return;
-      }
-      setImageError(null);
-      const uri = `data:image/png;base64,${reader.result.slice(comma + 1)}`;
-      edit((next) => setImage(next, uri, image?.fit ?? 'cover'));
-    };
-    reader.onerror = () => setImageError('Could not read that PNG.');
-    reader.readAsDataURL(file);
+    void readLabPng(file)
+      .then((uri) => {
+        setImageError(null);
+        edit((next) => setImage(next, uri, image?.fit ?? 'cover'));
+      })
+      .catch((error: Error) => setImageError(error.message));
   }
 
   return (

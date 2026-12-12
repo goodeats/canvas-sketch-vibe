@@ -20,7 +20,7 @@ export function LabStage({
   error: string | null;
   width: number;
   height: number;
-  /** Optional thread-playback entry, placed beside the title. */
+  /** Workspace actions beside the title. */
   action?: ReactNode;
   /** Every layer is hidden: show the empty state instead of the last drawing. */
   allHidden?: boolean;
@@ -67,7 +67,7 @@ export function LabStage({
         ) : (
           <div className="flex flex-1 items-center justify-center rounded-2xl border border-border/70 border-dashed bg-muted/10 p-6">
             <p className="max-w-sm text-center text-muted-foreground text-sm">
-              {allHidden ? 'All layers hidden' : (error ?? 'Start blank or choose a preset to begin.')}
+              {allHidden ? 'All layers hidden' : (error ?? 'Preparing preview…')}
             </p>
           </div>
         )}

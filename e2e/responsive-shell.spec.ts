@@ -84,7 +84,7 @@ test.describe('responsive shell', () => {
     test(`panels toggle at ${width}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       // /lab has a real inspector; /rolls does not mount #app-details-docked.
-      await page.goto('/lab');
+      await page.goto('/lab?preset=grid-minimal');
       await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
       const left = page.locator('[data-panel-toggle="left"]');
       const right = page.locator('[data-panel-toggle="right"]');
@@ -173,7 +173,7 @@ test.describe('responsive shell', () => {
   });
 
   test('docked panel cookies are in the first HTML paint', async ({ page }) => {
-    const collapsed = await page.request.get('/lab', {
+    const collapsed = await page.request.get('/lab?preset=grid-minimal', {
       headers: { cookie: 'sidebar_state=false; panel_right_state=true' }
     });
     const html = await collapsed.text();
@@ -184,7 +184,7 @@ test.describe('responsive shell', () => {
 
   test('keyboard shortcuts toggle the overlays', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
-    await page.goto('/lab');
+    await page.goto('/lab?preset=grid-minimal');
     await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
     await page.keyboard.press('Control+b');
     await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeVisible();
@@ -241,7 +241,7 @@ test.describe('responsive shell', () => {
     await recent.focus();
     await expect(page.getByRole('tooltip', { name: 'Recent' })).toBeVisible();
 
-    await page.goto('/lab');
+    await page.goto('/lab?preset=grid-minimal');
     await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
     await expect(page.locator('[data-panel-toggle="right"]')).toHaveCount(1);
     await expect(page.locator('#app-details-docked')).toBeVisible();

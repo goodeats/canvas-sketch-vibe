@@ -1,56 +1,33 @@
 import type { StoredRecipeOption } from '@shared/rolls/feed';
 import type { LabPresetOption } from '@shared/rolls/lab';
-import { DEFAULT_ASPECT_PRESET } from '@shared/sketch';
 import { Link } from 'react-router';
-import { Button } from '@/components/ui/button';
 
 export function OpenList({
   presets,
-  recipes,
-  onBlank
+  recipes
 }: {
-  presets: LabPresetOption[];
-  recipes: StoredRecipeOption[];
-  onBlank: () => void;
+  presets?: LabPresetOption[];
+  recipes?: StoredRecipeOption[];
 }) {
+  if (recipes?.length === 0) {
+    return <p className="text-muted-foreground text-sm">No saved recipes yet.</p>;
+  }
+
+  const options = presets ?? recipes ?? [];
+  const kind = presets ? 'preset' : 'recipe';
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <p className="text-muted-foreground text-sm">
-        Choose a starting recipe or start blank. Nothing is saved until you say so.
-      </p>
-      <section className="flex min-w-0 flex-col gap-1">
-        <h2 className="font-medium text-sm">Start blank</h2>
-        <Button type="button" variant="outline" className="min-h-11 justify-start" onClick={onBlank}>
-          Blank {DEFAULT_ASPECT_PRESET.label} — {DEFAULT_ASPECT_PRESET.width}×{DEFAULT_ASPECT_PRESET.height}
-        </Button>
-      </section>
-      <section className="flex min-w-0 flex-col gap-1">
-        <h2 className="font-medium text-sm">Presets</h2>
-        {presets.map((preset) => (
+    <ul className="grid max-h-72 grid-cols-1 gap-x-3 overflow-y-auto sm:grid-cols-2">
+      {options.map(({ name }) => (
+        <li key={name} className="min-w-0">
           <Link
-            key={preset.name}
-            to={`/lab?preset=${encodeURIComponent(preset.name)}`}
-            className="inline-flex min-h-11 min-w-0 items-center text-base underline"
+            to={`/lab?${kind}=${encodeURIComponent(name)}`}
+            className="flex min-h-11 items-center break-all rounded-md px-2 text-sm underline underline-offset-4 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={`${presets ? 'Preset' : 'Stored'} ${name}`}
           >
-            Preset {preset.name}
+            {name}
           </Link>
-        ))}
-      </section>
-      <section className="flex min-w-0 flex-col gap-1">
-        <h2 className="font-medium text-sm">Stored recipes</h2>
-        {recipes.length === 0 ? (
-          <p className="text-muted-foreground text-sm">No stored recipes yet.</p>
-        ) : null}
-        {recipes.map((recipe) => (
-          <Link
-            key={recipe.id}
-            to={`/lab?recipe=${encodeURIComponent(recipe.name)}`}
-            className="inline-flex min-h-11 min-w-0 items-center text-base underline"
-          >
-            Stored {recipe.name}
-          </Link>
-        ))}
-      </section>
-    </div>
+        </li>
+      ))}
+    </ul>
   );
 }

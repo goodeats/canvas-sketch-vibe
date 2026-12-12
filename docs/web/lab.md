@@ -7,18 +7,20 @@ preview. Lab changes nothing in the library until you choose **Save as roll** or
 
 ## Open a starting point
 
-With no roll, recipe, or preset in the URL, Lab starts from a **blank
-1080×1920** canvas — 9:16 iPhone portrait, the same default as **New Sketch**.
-Nothing is saved until you choose **Save as roll**.
+Open [Lab](/lab) and choose how to start:
 
-The controls panel lists two more ways in:
+- **Blank canvas** opens a 1080×1920 canvas in the default 9:16 aspect ratio.
+- **From a preset** opens a starting recipe such as `green-field`. See
+  [Presets](/docs/presets) for what each one is for.
+- **From an image** opens a PNG up to 512 KiB and 1024×1024 pixels in a new
+  canvas. The first layer samples its colors using pixel fill and the latest engine.
+- **Animation** opens the [MCP sequence walkthrough](/docs/mcp#sequences-over-mcp).
+  To play saved stills in Lab, open a roll from a thread and choose **Play thread**.
+- **Open a saved recipe** lets you continue from a recipe in your library.
 
-- **Presets** — ready-made recipes such as `iphone-portrait`, `green-field`, or
-  `grid-minimal`. See [Presets](/docs/presets) for what each one is for.
-- **Stored recipes** — recipes you or an agent already saved.
-
-**Start blank** resets the document to the same 1080×1920 canvas at any time.
-Opening a preset or stored recipe keeps that document's own canvas size.
+Choose **New** in the editor to return to the start screen. If you started
+with a blank canvas or PNG, **Resume canvas** returns to that draft in the
+same session. **Help** opens the [Guides](/guides).
 
 From a saved roll, choose **Open in Lab** on the roll page. On a phone it is
 under **More actions**. Lab loads that roll's recipe, seed, and pinned engine;
@@ -70,7 +72,8 @@ The preview draws the current recipe with the current seed and engine pin. The
 the next save. A recipe that uses a newer field fails on an older pin; switch
 the pin or open the roll that already uses it. See [Engine pins](/docs/lab/engines).
 
-The preview renders in this browser tab, so Lab stops drawing above **20,000
+The browser renders recipes without an image. For recipes with an embedded
+PNG, Lab requests an SVG from the server. Lab stops previewing above **20,000
 items** (triangles summed across layers). The piece still saves and exports:
 **Save as roll** sends the recipe to the server, and **Export** renders the
 full-size PNG on the server. A status line in the controls says when the recipe

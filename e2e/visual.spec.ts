@@ -80,13 +80,9 @@ test.describe('gallery screenshots', () => {
 
       test(`/lab ${theme} ${size}`, async ({ page }) => {
         await openThemed(page, 'http://localhost:5173/lab', theme, viewport);
-        await expect(page.getByRole('heading', { name: 'Lab' })).toBeVisible();
-        if (size === 'phone') {
-          await page.getByRole('button', { name: 'Open details' }).click();
-          await expect(page.getByRole('link', { name: 'Preset grid-minimal' })).toBeVisible();
-        } else {
-          await expect(page.getByRole('heading', { name: 'Presets' })).toBeVisible();
-        }
+        await expect(page.getByRole('heading', { name: 'Start a piece' })).toBeVisible();
+        await expect(page.getByRole('button', { name: /^Blank canvas/ })).toBeVisible();
+        await expect(page.getByRole('button', { name: /^From a preset/ })).toBeVisible();
         await expect(page).toHaveScreenshot(`lab-${theme}-${size}.png`, { animations: 'disabled' });
       });
 

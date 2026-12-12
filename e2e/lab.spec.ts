@@ -39,6 +39,11 @@ async function openControls(page: Page) {
   await expect(shown(page).getByRole('button', { name: 'Save as roll' })).toBeVisible();
 }
 
+async function chooseBlankCanvas(page: Page) {
+  await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+  await page.getByRole('button', { name: /^Blank canvas/ }).click();
+}
+
 async function assertNoOverflow(page: Page) {
   const overflow = await page.evaluate(() => ({
     root: document.documentElement.scrollWidth,
@@ -107,6 +112,8 @@ test('a stored recipe opens with a fresh seed and does not save', async ({ page,
 test('a preset opens from the picker without reading the filesystem in the browser', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/lab');
+  await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+  await page.getByRole('button', { name: /^From a preset/ }).click();
   await page.getByRole('link', { name: 'Preset grid-minimal' }).click();
   await expect(page).toHaveURL(/preset=grid-minimal/);
   await expect(page.locator('[data-lab-preview] img')).toBeVisible();
@@ -120,6 +127,7 @@ test('lab opens blank at 1080×1920 and aspect chips write width and height only
   const before = await listRolls(request);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/lab');
+  await chooseBlankCanvas(page);
   await expect(page.locator('[data-lab-preview] img')).toBeVisible();
   await openControls(page);
 
@@ -132,7 +140,11 @@ test('lab opens blank at 1080×1920 and aspect chips write width and height only
   await expect(width).toHaveValue('1080');
   await expect(height).toHaveValue('1080');
 
-  await shown(page).getByRole('button', { name: /Blank 9:16/ }).click();
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await page.getByRole('button', { name: 'Resume canvas' }).click();
+  await expect(height).toHaveValue('1080');
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await chooseBlankCanvas(page);
   await expect(width).toHaveValue('1080');
   await expect(height).toHaveValue('1920');
 
@@ -142,6 +154,7 @@ test('lab opens blank at 1080×1920 and aspect chips write width and height only
 test('lab preview fits, pans, zooms, and keeps the recipe pixel size', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/lab');
+  await chooseBlankCanvas(page);
 
   const image = page.locator('[data-lab-preview] img');
   const artboard = page.locator('[data-lab-preview]');
@@ -199,7 +212,8 @@ test('lab preview fits, pans, zooms, and keeps the recipe pixel size', async ({ 
   // An aspect chip re-fits the new frame; the default chip fits it again.
   await page.getByRole('button', { name: '1:1 (1080×1080)' }).click();
   await expect.poll(frameFitsStage).toBe(true);
-  await page.getByRole('button', { name: /Blank 9:16/ }).click();
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await chooseBlankCanvas(page);
   await expect.poll(frameFitsStage).toBe(true);
 });
 
@@ -628,4 +642,61 @@ test('Lab layer reorder keeps the moved row visible and announces phone menu mov
   await page.getByRole('menuitem', { name: 'Move up' }).click();
   await expect(first.getByRole('button', { name: /^fill / })).toBeInViewport({ ratio: 1 });
   await expect(layers.getByRole('status')).toHaveText('fill moved to position 1.');
+});
+
+test('Lab start offers saved recipes and the animation workflow at phone width', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/lab');
+  await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+  const animation = page.getByRole('link', { name: /^Animation/ });
+  const saved = page.getByRole('button', { name: /^Open a saved recipe/ });
+  await expect(animation).toBeInViewport({ ratio: 1 });
+  await expect(saved).toBeInViewport({ ratio: 1 });
+  await assertNoOverflow(page);
+  await animation.click();
+  await expect(page).toHaveURL(/\/docs\/mcp#sequences-over-mcp$/, { timeout: 15_000 });
+  await expect(page.getByRole('heading', { name: 'Sequences over MCP' })).toBeVisible();
+  await page.goBack();
+  await saved.click();
+  await page.getByRole('link', { name: 'Stored field-notes' }).click();
+  await expect(page).toHaveURL(/\/lab\?recipe=field-notes$/);
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Help' })).toHaveAttribute('href', '/guides');
+  await page.getByRole('link', { name: 'New', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Blank canvas/ })).toBeVisible();
+});
+
+test('Lab starts a pixel-fill draft from a valid PNG at phone width', async ({ page, request }) => {
+  const before = await listRolls(request);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/lab');
+  await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+  const image = page.getByRole('button', { name: /^From an image/ });
+  const oversized = page.waitForEvent('filechooser');
+  await image.click();
+  await (await oversized).setFiles({ name: 'large.png', mimeType: 'image/png', buffer: Buffer.alloc(512 * 1024 + 1) });
+  await expect(page.getByRole('alert')).toContainText('512 KiB');
+
+  const invalid = page.waitForEvent('filechooser');
+  await image.click();
+  await (await invalid).setFiles({ name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('broken') });
+  await expect(page.getByRole('alert')).toContainText(/png/i);
+
+  const chooser = page.waitForEvent('filechooser');
+  const preview = page.waitForResponse((response) => response.url().endsWith('/api/lab/export'));
+  await image.click();
+  await (await chooser).setFiles({
+    name: 'colors.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAGUlEQVR4AQXBAQ0AAAzDIJbcv+UeRNJNwgM+/wYAjSzeDQAAAABJRU5ErkJggg==',
+      'base64'
+    )
+  });
+  expect((await preview).ok()).toBe(true);
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  await expect(shown(page).getByAltText('Layer 1 attachment thumbnail')).toBeVisible();
+  await expect(shown(page).locator('[data-lab-path="layers.0.designs.fill.basis"] select')).toHaveValue('pixel');
+  expect(idsOf(await listRolls(request))).toEqual(idsOf(before));
 });

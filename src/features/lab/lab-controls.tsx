@@ -1,6 +1,5 @@
 import { RELEASED_ENGINE_VERSIONS } from '@canvas-sketch-vibe/triangle-core';
-import type { StoredRecipeOption } from '@shared/rolls/feed';
-import type { LabIssue, LabPresetOption } from '@shared/rolls/lab';
+import type { LabIssue } from '@shared/rolls/lab';
 import { Copy, Dices } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -11,9 +10,8 @@ import { ExportSheetTrigger } from '@/features/export/export-sheet';
 import { AspectPresets } from './controls/aspect-presets';
 import { ColorField, Field, NumberField, SelectField } from './controls/field-helpers';
 import { LayerList } from './controls/layer-list';
-import { OpenList } from './controls/open-list';
 import { RecipeJsonPane } from './controls/recipe-json-pane';
-import { blankRecipe, editRecipe, type LayerDraft, type RecipeDraft } from './lab-draft';
+import { editRecipe, type LayerDraft, type RecipeDraft } from './lab-draft';
 import type { LivePreviewCeiling } from './lab-item-estimate';
 
 const formatCount = new Intl.NumberFormat('en-US');
@@ -30,8 +28,6 @@ export function LabControls({
   canExport,
   overCeiling,
   exportTarget,
-  presets,
-  recipes,
   layerKeys,
   hidden,
   onRecipe,
@@ -58,8 +54,6 @@ export function LabControls({
   canExport: boolean;
   overCeiling: LivePreviewCeiling | null;
   exportTarget: Extract<ExportTarget, { kind: 'lab' }> | null;
-  presets: LabPresetOption[];
-  recipes: StoredRecipeOption[];
   layerKeys: string[];
   hidden: boolean[];
   onRecipe: (recipe: RecipeDraft) => void;
@@ -266,7 +260,6 @@ export function LabControls({
             <RecipeJsonPane recipe={recipe} issues={issues} onRecipe={onRecipe} />
           </>
         ) : null}
-        <OpenList presets={presets} recipes={recipes} onBlank={() => onRecipe(blankRecipe())} />
       </div>
     </div>
   );
