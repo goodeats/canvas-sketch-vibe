@@ -109,6 +109,10 @@ opens the sheet first. **Esc** clears the input, and text with no match says
   full-size PNG. The roll appears at the top of [Rolls](/rolls) straight away.
 - **Re-roll** makes a new seed and saves a child roll immediately. Open the
   parent roll later to see the whole **thread**.
+- A roll needs a name. If **Name** is empty, saving points at the field with
+  **Add a name before saving.** and focuses it instead of sending the request.
+  A fresh blank canvas starts with a real seed, so the first save works without
+  picking one first.
 
 Re-roll from a saved roll also offers **Use latest engine** when that roll's pin
 is older than the app's engine. The original roll is not changed.
