@@ -83,6 +83,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-47 | Studio funnel analytics | PostHog project 780198; client `$pageview` query-param register; public Express `GET /go/:publicationId` + `posthog-node` `storefront_click_out`; `order_logged` from PublicationsApi with `distinct_id=publication:<id>`; no new tables / no in-app checkout | 88% | In-app checkout or person-level buyer identity arrives |
 | T-48 | App vs recipe persistence | triangle-core keeps recipe/roll schema + store; Studio/auth/share/saved-design schema + stores live in `server/persistence/` (`openAppStore`); same `art.sqlite` + migrations `0000`–`0010` untouched | 90% | A second SQLite file or multi-tenant DB |
 | T-49 | Public landings `/o/:slug` | Marketing page per offer angle outside `_app`; dedicated `/o/:slug/image.png`; auth-gate GET/HEAD after session for draft preview; CTA via `/go` with UTM + referral_tag + click increment | 88% | A/B assignment, public gallery index, or in-app checkout |
+| T-52 | Page head + favicon | Root loader generates a 3-triangle SVG tab icon per document (data URI, first href kept across client navigation); non-share routes use `pageMeta()` for `trAIngles` titles + manifest description + `og:title`/`og:description`; share/landing meta and static PWA icons untouched; no default `og:image` | 88% | A real favicon URL must be cacheable, or share pages need a default social image |
 
 ---
 
@@ -394,9 +395,9 @@ Host a private shadcn-compatible catalog named `traingles` so agents and later s
 
 ### T-41 MCP resources, `resource_link`, and the make-art prompt (88%) (PAT-88)
 
-Roll assets stay on the app's existing HTTPS routes instead of a second store. The MCP server registers a roll resource template at `<public origin>/api/rolls/{rollId}.{format}` (PNG and SVG), lists the newest 50 rolls in `resources/list`, and reads any stored roll by id in `resources/read`. The PNG is the stored roll PNG; the SVG is re-rendered with the roll's exact engine pin, matching `/api/rolls/:id.svg` and the `/lab` roll views. Recipes are `triangle://recipes/{recipeId}` resources returning the saved JSON. `roll` and `get_roll_image` add `resource_link` blocks to those HTTPS URIs; a `save: false` preview has no stored asset, so no link. A `make-art` prompt (`idea`, `preset`) mirrors the make-art skill and first-image guide. The origin is `APP_ORIGIN` when set; otherwise hosted requests use the request Express already builds with `trust proxy` (so Fly's TLS edge gives `https://<public host>`), and stdio uses `http://localhost:5173`. The direct URL is still behind the GitHub session; MCP `resources/read` is the token-authenticated path.
+Roll assets stay on the app's existing HTTPS routes instead of a second store. The MCP server registers a roll resource template at `<public origin>/api/rolls/{rollId}.{format}` (PNG and SVG), lists the newest 50 rolls in `resources/list`, and reads any stored roll by id in `resources/read`. The PNG is the stored roll PNG; the SVG is re-rendered with the roll's exact engine pin, matching `/api/rolls/:id.svg` and the `/lab` roll views. Recipes are `triangle://recipes/{recipeId}` resources returning the saved JSON. The same allowlisted Markdown the app renders under `/docs` and `/guides` is listed ahead of the rolls as `triangle://docs/<slug>` (`text/markdown`), from `IN_APP_DOC_FILES`; a generated snapshot at `shared/docs/in-app-doc-markdown.json` (regenerate with `npm run sync:doc-markdown`) keeps the hosted runtime from needing a `docs/` tree, and a sync test fails on drift. `roll` and `get_roll_image` add `resource_link` blocks to those HTTPS URIs; a `save: false` preview has no stored asset, so no link. A `make-art` prompt (`idea`, `preset`) mirrors the make-art skill and first-image guide. The origin is `APP_ORIGIN` when set; otherwise hosted requests use the request Express already builds with `trust proxy` (so Fly's TLS edge gives `https://<public host>`), and stdio uses `http://localhost:5173`. The direct URL is still behind the GitHub session; MCP `resources/read` is the token-authenticated path.
 
-**Why:** the routes, auth, and `/lab` already exist, so links and resources need no new Fly secret or asset store. **Alternatives:** inline base64 only (heavy and truncated by clients); a separate asset CDN (new infra); custom `triangle://` URIs for links (a client could not open the app's asset). **Revisit when:** images move to a separate asset host, MCP moves to per-user OAuth and needs signed links, or `resources/list` needs cursor paging.
+**Why:** the routes, auth, and `/lab` already exist, so links and resources need no new Fly secret or asset store. Docs live at the source of truth but ship as a snapshot so the runtime image stays free of operator docs and a docs read costs no filesystem dependency. **Alternatives:** inline base64 only (heavy and truncated by clients); a separate asset CDN (new infra); custom `triangle://` URIs for links (a client could not open the app's asset); reading `docs/` from the runtime image (would copy operator-doc trees and break the current deploy boundary). **Revisit when:** images move to a separate asset host, MCP moves to per-user OAuth and needs signed links, or `resources/list` needs cursor paging.
 
 ### T-44 Share links (90%) (PAT-94)
 
@@ -436,6 +437,14 @@ One cap sits outside the tool, at the hosted transport (PAT-156, PAT-151). [`pac
 - **Scripts typecheck:** `tsconfig.scripts.json` (progressive typing: `strict: false` for the migrated scripts; tighten as they are edited). Wired into `npm run typecheck`.
 - **Revisit when:** a tool truly requires committed JS beyond `public/sw.js`, scripts typing is tightened to `strict: true`, or Node makes strip-types stable / drops the flag.
 
+---
+
+### T-52 Page head and generative favicon (88%) (PAT-215)
+
+- **Decision:** `shared/favicon.ts` builds a 32px SVG with three random triangles in the engine palette. The root loader turns it into a `data:image/svg+xml` URI, and `app/root.tsx` keeps the first href for the life of the document (loader data can refresh on client navigation). Non-share routes use `pageMeta()` in `src/lib/page-meta.ts` for `trAIngles` titles plus the manifest description and default `og:title` / `og:description`. `/s/:slug` and `/o/:slug` keep their own meta and real `og:image`; PWA/Home Screen PNGs stay static and there is no default `og:image`.
+- **Why:** the tab gets a fresh generative mark on refresh/new tab without hydration mismatch, and every page has usable titles/sharing defaults without inventing a social image.
+- **Alternatives:** one static favicon (no generative mark); client `useEffect` generation (flash before the icon appears); a `/favicon.svg` route (extra request and cache semantics).
+- **Revisit when:** the favicon must be a cacheable URL, or non-share pages need a default social image.
 
 ## Watchlist
 
@@ -514,3 +523,4 @@ One cap sits outside the tool, at the hosted transport (PAT-156, PAT-151). [`pac
 | 2026-12-06 | agent | T-32 HOLD (PAT-216): `/login` inherits the root layout's PWA head tags because PAT-109 moved it under React Router; manifest `start_url` moves to `/` now that PAT-217 made Home real; new `pwa` skill owns manifest/worker/install work. |
 | 2026-12-06 | agent | T-33 HOLD (PAT-249): ignore cancelled duplicate required checks; label trigger uses same-repo `pull_request` instead of blocked `pull_request_target`. |
 | 2026-12-08 | agent | T-51 (PAT-250): TypeScript-only sources; convert `scripts/*.mjs` → `.ts`; languages/file-types allowlist in `check:structure`; doc + Cursor rule. |
+| 2026-12-12 | agent | T-52 (PAT-215): generative 3-triangle tab favicon from the root loader; `pageMeta()` for `trAIngles` titles + default description/OG; share/landing meta and static PWA icons unchanged. |

@@ -3,6 +3,7 @@ import { OffersList } from '@features/studio/components/offers-list';
 import type { ArtworkSummary } from '@shared/studio/artworks';
 import { type OfferActionResult, type OfferSummary, parseOfferId } from '@shared/studio/offers';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, useActionData, useLoaderData } from 'react-router';
+import { pageMeta } from '@/lib/page-meta';
 
 export function loader({ request, context }: LoaderFunctionArgs) {
   const offers: OfferSummary[] = context.offers.list();
@@ -39,7 +40,7 @@ export async function action({ request, context }: ActionFunctionArgs): Promise<
 }
 
 export function meta() {
-  return [{ title: 'Offers · Canvas Sketch Vibe' }];
+  return pageMeta('Offers');
 }
 
 export function OffersIndexRoute() {

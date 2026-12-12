@@ -40,7 +40,8 @@ export const registerRoll: RegisterTools = (server, ctx) => {
         "Lock traits from a stored roll with recipe.base: { rollId, lock, ids? } instead of an inline base.scene (exactly one). The hosted boundary loads that roll's saved scene before generate; rolls saved before engine 2.2.0 have none, and pinned engines before 2.2.0 reject base.",
         'Each roll is saved so it shows up in the hosted /rolls feed. An inline recipe with no "name" is stored as untitled-<hash> of its parsed JSON (same recipe, same name). Pass save=false for a throwaway preview that is not stored. "width" only sizes the preview; stored PNGs stay at full canvas size. Pass parentRollId to store the roll as a child in that roll\'s thread. parentRollId is only kept when save is true.',
         'Every stored roll also comes back with resource_link blocks for its HTTPS PNG and SVG (the same /api/rolls/:id.png and .svg paths as the app); read them with resources/read. A save=false preview has no stored asset, so it has no link.',
-        `Response budget: count × width must be ≤ ${MCP_ROLL_PREVIEW_WIDTH_BUDGET} px (for example 8×512 or 4×1024). Larger previews fail with isError; split the request, lower width, or save the rolls and fetch them with get_roll_image.`
+        `Response budget: count × width must be ≤ ${MCP_ROLL_PREVIEW_WIDTH_BUDGET} px (for example 8×512 or 4×1024). Larger previews fail with isError; split the request, lower width, or save the rolls and fetch them with get_roll_image.`,
+        'How-it-works docs are MCP resources at triangle://docs/<slug>: read triangle://docs/recipes for fields and triangle://docs/first-image for the worked make-art loop.'
       ].join(' '),
       inputSchema: z.object({
         recipe: generationRecipeInput.optional(),
@@ -203,7 +204,7 @@ export const registerGetRollImage: RegisterTools = (server, ctx) => {
         'Return the PNG stored with a roll plus resource_link blocks for its HTTPS PNG and SVG at /api/rolls/:id.png and .svg (read either with resources/read).',
         'Pass "width" to re-render at another pixel size from its recipe revision and seed using the roll\'s exact pinned engine.',
         `Pass "size" for an export-only physical print: a preset (${PRINT_PRESET_IDS.join(', ')}) or custom WxH such as 8.5x11 or 210x297mm, with optional units, orientation, dpi (default 300), bleed, and cropMarks. It fits the same frozen composition onto the trim; the stored recipe, scene, and PNG are unchanged. "size" and "width" are mutually exclusive.`,
-        'A missing engine fails with isError (omit width and size to retrieve stored PNG). This does not upgrade or rewrite the stored roll.'
+        'A missing engine fails with isError (omit width and size to retrieve stored PNG). This does not upgrade or rewrite the stored roll. Print sizes and bleed are covered by the triangle://docs/export-and-print resource.'
       ].join(' '),
       inputSchema: z.object({
         rollId: z.string().min(1),

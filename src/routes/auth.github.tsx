@@ -2,9 +2,10 @@ import { GithubRedirectView } from '@features/auth/components/github-redirect-vi
 import { LoginView } from '@features/auth/components/login-view';
 import { APP_NAME } from '@shared/auth/constants';
 import { type ActionFunctionArgs, data, type MetaFunction, redirect, useActionData } from 'react-router';
+import { pageMeta } from '@/lib/page-meta';
 
 export function meta(): ReturnType<MetaFunction> {
-  return [{ title: `Redirecting · ${APP_NAME}` }, { name: 'robots', content: 'noindex' }];
+  return [...pageMeta('Redirecting'), { name: 'robots', content: 'noindex' }];
 }
 
 /**

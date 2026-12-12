@@ -3,6 +3,7 @@ import { CampaignsList } from '@features/studio/components/campaigns-list';
 import { type CampaignActionResult, type CampaignSummary, parseCampaignId } from '@shared/studio/campaigns';
 import type { OfferSummary } from '@shared/studio/offers';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, useActionData, useLoaderData } from 'react-router';
+import { pageMeta } from '@/lib/page-meta';
 
 export function loader({ request, context }: LoaderFunctionArgs) {
   const campaigns: CampaignSummary[] = context.campaigns.list();
@@ -42,7 +43,7 @@ export async function action({ request, context }: ActionFunctionArgs): Promise<
 }
 
 export function meta() {
-  return [{ title: 'Campaigns · Canvas Sketch Vibe' }];
+  return pageMeta('Campaigns');
 }
 
 export function CampaignsIndexRoute() {

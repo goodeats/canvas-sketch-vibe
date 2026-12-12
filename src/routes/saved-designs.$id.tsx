@@ -17,6 +17,7 @@ import {
   useLoaderData
 } from 'react-router';
 import { GalleryErrorPage, GeneralErrorBoundary } from '@/components/error-boundary';
+import { pageMeta } from '@/lib/page-meta';
 
 export function loader({ params, request, context }: LoaderFunctionArgs) {
   const designId = params.id;
@@ -58,9 +59,8 @@ export async function action({
   }
 }
 
-export const meta: MetaFunction<typeof loader> = ({ data: loaderData }) => [
-  { title: `${loaderData?.design.name ?? 'Saved design'} · Canvas Sketch Vibe` }
-];
+export const meta: MetaFunction<typeof loader> = ({ data: loaderData }) =>
+  pageMeta(loaderData?.design.name ?? 'Saved design');
 
 export function SavedDesignDetailRoute() {
   const { staging, design } = useLoaderData<typeof loader>();

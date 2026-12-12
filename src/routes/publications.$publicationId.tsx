@@ -17,6 +17,7 @@ import {
   useLoaderData
 } from 'react-router';
 import { GalleryErrorPage, GeneralErrorBoundary } from '@/components/error-boundary';
+import { pageMeta } from '@/lib/page-meta';
 
 export function loader({ params, request, context }: LoaderFunctionArgs) {
   const publicationId = params.publicationId;
@@ -63,9 +64,8 @@ export async function action({
   }
 }
 
-export const meta: MetaFunction<typeof loader> = ({ data: loaderData }) => [
-  { title: `${loaderData?.publication.channel ?? 'Publication'} · Canvas Sketch Vibe` }
-];
+export const meta: MetaFunction<typeof loader> = ({ data: loaderData }) =>
+  pageMeta(loaderData?.publication.channel ?? 'Publication');
 
 export function PublicationDetailRoute() {
   const { staging, publication, offers, artworks } = useLoaderData<typeof loader>();
