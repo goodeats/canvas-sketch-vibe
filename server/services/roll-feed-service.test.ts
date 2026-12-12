@@ -404,6 +404,20 @@ describe('roll feed service', () => {
       assert.equal(rejected.status, 400);
       assert.match((rejected.body as { message: string }).message, /engine 1\.0\.0/);
 
+      const nameless = feed.createJson({
+        recipe: { ...recipe, name: undefined },
+        seed: 'nameless',
+        engineVersion: ENGINE_VERSION
+      });
+      assert.equal(nameless.kind, 'json');
+      if (nameless.kind === 'json') {
+        assert.equal(nameless.status, 400);
+        assert.deepEqual(nameless.body, {
+          message: 'Add a name before saving.',
+          issues: [{ path: 'name', message: 'Add a name before saving.' }]
+        });
+      }
+
       const missingEngine = feed.createJson({ recipe, seed: 'z', engineVersion: '9.9.9' });
       assert.equal(missingEngine.kind, 'json');
       if (missingEngine.kind === 'json') assert.equal(missingEngine.status, 409);

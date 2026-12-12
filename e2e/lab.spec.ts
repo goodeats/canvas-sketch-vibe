@@ -7,6 +7,7 @@ import { EXPORT_PRESET_STORAGE_KEY } from '../shared/rolls/export.js';
 
 const dbPath = join(tmpdir(), 'canvas-sketch-vibe-playwright', 'art.sqlite');
 const created: string[] = [];
+const createdRecipes: string[] = [];
 const createdPalettes: string[] = [];
 
 test.describe.configure({ mode: 'serial' });
@@ -80,6 +81,14 @@ test.afterAll(async ({ request }) => {
          AND id NOT IN (SELECT revision_id FROM rolls)`
     )
     .run();
+  const removeRevisions = sqlite.prepare(
+    'DELETE FROM recipe_revisions WHERE recipe_id = (SELECT id FROM recipes WHERE name = ?)'
+  );
+  const removeRecipe = sqlite.prepare('DELETE FROM recipes WHERE name = ?');
+  for (const name of createdRecipes) {
+    removeRevisions.run(name);
+    removeRecipe.run(name);
+  }
   sqlite.close();
 });
 
@@ -277,6 +286,48 @@ test('save stores a child of the opened roll', async ({ page, request }) => {
   expect(child?.parentRollId).toBe(roll.id);
   expect(child?.recipe).toBe('field-notes');
   expect((await listRolls(request)).find((item) => item.id === roll.id)?.seed).toBe('alpha-seed');
+});
+
+test('saving a blank recipe without a name shows one inline error and focuses Name', async ({
+  page,
+  request
+}) => {
+  const name = `blank-save-${Date.now()}`;
+  const before = await listRolls(request);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/lab');
+  await chooseBlankCanvas(page);
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  const panel = shown(page);
+  const nameField = panel.getByLabel('Name', { exact: true });
+  await expect(nameField).toHaveValue('');
+  await expect(seedField(page)).not.toHaveValue('');
+
+  await panel.getByRole('button', { name: 'Save as roll' }).click();
+
+  const inline = panel.getByText('Add a name before saving.', { exact: true });
+  await expect(inline).toHaveCount(1);
+  await expect(nameField).toBeFocused();
+  await expect(nameField).toHaveAttribute('aria-invalid', 'true');
+  await expect(panel.getByText(/recipe needs a name/i)).toHaveCount(0);
+  await expect(panel.getByText(/Expected JSON/i)).toHaveCount(0);
+  expect(idsOf(await listRolls(request))).toEqual(idsOf(before));
+
+  await nameField.fill(name);
+  await expect(inline).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Save as roll' }).click();
+  await page.waitForURL((url) => {
+    const id = url.searchParams.get('rollId');
+    return Boolean(id && !before.some((roll) => roll.id === id));
+  });
+  const savedId = new URL(page.url()).searchParams.get('rollId');
+  if (!savedId) throw new Error('blank save did not open the new roll');
+  created.push(savedId);
+  createdRecipes.push(name);
+  await expect(seedField(page)).not.toHaveValue('');
+  const saved = (await listRolls(request)).find((item) => item.id === savedId);
+  expect(saved?.recipe).toBe(name);
 });
 
 test('re-roll saves a new seed as a child', async ({ page, request }) => {
