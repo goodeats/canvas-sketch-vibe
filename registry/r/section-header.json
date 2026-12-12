@@ -1,0 +1,18 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "section-header",
+  "title": "Section Header",
+  "description": "Eyebrow, title, description, and actions row, plus the page title used in the app header.",
+  "files": [
+    {
+      "path": "src/components/ui/section-header.tsx",
+      "content": "import type { ReactNode } from 'react';\n\nimport { cn } from '@/lib/utils';\n\n/** Page title that lives in the unified app header. */\nexport function PageTitle({ children, className }: { children: ReactNode; className?: string }) {\n  return <h1 className={cn('page-title', className)}>{children}</h1>;\n}\n\n/**\n * Section title row: optional eyebrow, title, description, and a trailing actions slot.\n * Use this instead of a one-off heading + paragraph pair.\n */\nexport function SectionHeader({\n  eyebrow,\n  title,\n  description,\n  actions,\n  as: Title = 'h2',\n  className\n}: {\n  eyebrow?: ReactNode;\n  title: ReactNode;\n  description?: ReactNode;\n  actions?: ReactNode;\n  as?: 'h1' | 'h2' | 'h3';\n  className?: string;\n}) {\n  return (\n    <div\n      data-slot=\"section-header\"\n      className={cn('flex min-w-0 items-start justify-between gap-3', className)}\n    >\n      <div className=\"flex min-w-0 flex-col gap-1\">\n        {eyebrow ? <p className=\"eyebrow\">{eyebrow}</p> : null}\n        <Title className=\"text-sm font-medium tracking-tight text-foreground\">{title}</Title>\n        {description ? <p className=\"text-sm leading-6 text-muted-foreground\">{description}</p> : null}\n      </div>\n      {actions ? <div className=\"flex shrink-0 items-center gap-2\">{actions}</div> : null}\n    </div>\n  );\n}\n",
+      "type": "registry:component"
+    }
+  ],
+  "categories": [
+    "ui",
+    "layout"
+  ],
+  "type": "registry:component"
+}

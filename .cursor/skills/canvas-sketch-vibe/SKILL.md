@@ -65,6 +65,7 @@ Deep dive: [architecture.md](architecture.md). API details: [api.md](api.md).
 ## shadcn / UI conventions
 
 - Style: **radix-nova** (`components.json`). Add primitives via shadcn CLI, not hand-rolled copies.
+- Tokens, density (`comfortable` / `compact` / `touch`), and grouping (`SectionHeader`, `FieldRow`, `ControlGroup`, `Card` hairline) are in [`docs/design-system.md`](../../../docs/design-system.md). Signed-in pages use `LibraryLayout` or `EditorLayout` (see `responsive-route`). Do not invent a new shell; `lab-sidebar` is the older name for `app-shell`.
 - Import paths: `@/components/ui/*`, `@/lib/utils`, `@/hooks/*`.
 - Workspace-specific UI lives in `src/registry/radix-nova/blocks/sketch-workspace/components/`.
 - Sketch composition: route modules (`src/routes/new.tsx`, etc.) load sketches in a `loader`, save via `action`s, and pass mode + loader data into `SketchWorkspace`; keep business logic in `src/features/`.

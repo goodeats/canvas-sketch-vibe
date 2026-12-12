@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { PanZoomCanvas } from '@/components/canvas/pan-zoom-canvas';
 import { AppHeaderActions, AppHeaderTitle } from '@/components/layout/app-panels';
+import { PageTitle } from '@/components/ui/section-header';
 import { OnionSkin } from './onion-skin';
 import type { FrameNeighbours } from './thread-frames';
 
@@ -34,13 +35,13 @@ export function LabStage({
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col">
       <AppHeaderTitle>
-        <h1 className="min-w-0 truncate font-semibold text-lg tracking-tight">{title}</h1>
+        <PageTitle>{title}</PageTitle>
       </AppHeaderTitle>
       {action ? <AppHeaderActions>{action}</AppHeaderActions> : null}
       <div className="relative flex min-h-0 min-w-0 flex-1 p-4 md:p-6">
         {svg && !allHidden ? (
           <PanZoomCanvas
-            className="max-h-[calc(100svh-var(--app-topbar)-var(--app-tabbar)-7.5rem)] min-h-0 w-full flex-1 rounded-2xl border border-border/70 bg-muted/20 bg-[radial-gradient(circle,var(--color-border)_1px,transparent_1px)] [background-size:20px_20px]"
+            className="max-h-[calc(100svh-var(--app-topbar)-var(--app-tabbar)-7.5rem)] min-h-0 w-full flex-1 rounded-2xl border border-hairline bg-surface-sunken bg-[radial-gradient(circle,var(--hairline)_1px,transparent_1px)] [background-size:18px_18px]"
             contentPadding={96}
             label="Lab preview canvas"
             controlsLabel="Lab zoom controls"

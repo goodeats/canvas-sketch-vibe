@@ -9,7 +9,7 @@ import { readLabPng } from './lab-png';
 import { LabPresetGallery } from './lab-preset-gallery';
 
 const tileClass =
-  'flex min-h-24 min-w-0 flex-col items-start justify-center gap-1 rounded-xl border bg-card p-3 text-left shadow-xs outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring sm:min-h-32 sm:p-4';
+  'flex min-h-24 min-w-0 flex-col items-start justify-center gap-1 rounded-xl border border-hairline bg-surface-raised p-3 text-left shadow-none outline-none transition-colors hover:bg-state-hover focus-visible:ring-3 focus-visible:ring-ring/50 sm:min-h-32 sm:p-4';
 
 function TileLabel({ icon, title, description }: { icon: ReactNode; title: string; description: string }) {
   return (
@@ -57,11 +57,11 @@ export function LabStart({
   return (
     <main className="mx-auto w-full max-w-4xl px-4 pt-6 pb-8 sm:px-8 sm:pt-12">
       <div className="mb-4 flex items-center justify-between gap-3 sm:mb-6">
-        <h1 className="font-semibold text-3xl tracking-tight">Start a piece</h1>
+        <h1 className="text-3xl font-semibold tracking-tight text-foreground">Start a piece</h1>
         <Button
           type="button"
           variant="ghost"
-          className="min-h-11"
+          size="comfortable"
           disabled={readingImage}
           onClick={canResume ? onResume : onBlank}
         >

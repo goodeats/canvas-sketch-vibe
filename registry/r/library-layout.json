@@ -1,0 +1,24 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "library-layout",
+  "title": "Library Layout",
+  "description": "Library pages (/, /rolls, /rolls/starred, /dashboard): one nav edge, no empty right column, title and actions in the unified header. Pass right only for a real controls edge. Real routes only.",
+  "dependencies": [
+    "react-router"
+  ],
+  "registryDependencies": [
+    "@traingles/app-shell"
+  ],
+  "files": [
+    {
+      "path": "src/components/layout/library-layout.tsx",
+      "content": "import type { ReactNode } from 'react';\n\nimport type { AppPanelsLayout } from '@/components/layout/app-panels';\nimport type { RollsSection } from '@/features/rolls/components/roll-sidebar';\nimport { RollsShell } from '@/features/rolls/components/rolls-shell';\n\n/**\n * Library pages (`/`, `/rolls`, `/rolls/starred`, `/dashboard`): left nav, no empty\n * right column. Pass `right` only when the page has a real controls edge.\n */\nexport function LibraryLayout({\n  section,\n  starred = false,\n  staging,\n  layout,\n  className,\n  title,\n  actions,\n  right,\n  defaultOpen,\n  children\n}: {\n  section: RollsSection;\n  starred?: boolean;\n  staging: boolean;\n  layout?: AppPanelsLayout;\n  className?: string;\n  title?: ReactNode;\n  actions?: ReactNode;\n  right?: ReactNode;\n  defaultOpen?: boolean;\n  children: ReactNode;\n}) {\n  return (\n    <RollsShell\n      section={section}\n      starred={starred}\n      staging={staging}\n      layout={layout}\n      className={className}\n      headerTitle={title}\n      headerActions={actions}\n      right={right}\n      defaultOpen={defaultOpen}\n    >\n      <div data-layout-kind=\"library\" className=\"flex min-w-0 flex-1 flex-col\">\n        {children}\n      </div>\n    </RollsShell>\n  );\n}\n",
+      "type": "registry:component"
+    }
+  ],
+  "categories": [
+    "application",
+    "layout"
+  ],
+  "type": "registry:block"
+}

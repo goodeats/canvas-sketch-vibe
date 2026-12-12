@@ -1,7 +1,7 @@
 import { RollFeed } from '@features/rolls/components/roll-feed';
-import { RollsShell } from '@features/rolls/components/rolls-shell';
 import type { LoaderFunctionArgs } from 'react-router';
 import { useLoaderData, useOutletContext } from 'react-router';
+import { LibraryLayout } from '@/components/layout/library-layout';
 import { pageMeta } from '@/lib/page-meta';
 
 export function meta() {
@@ -16,9 +16,9 @@ export function StarredRollsRoute() {
   const page = useLoaderData<typeof loader>();
   const { staging } = useOutletContext<{ staging: boolean }>();
   return (
-    <RollsShell section="feed" starred staging={staging}>
+    <LibraryLayout section="feed" starred staging={staging}>
       <RollFeed page={page} />
-    </RollsShell>
+    </LibraryLayout>
   );
 }
 

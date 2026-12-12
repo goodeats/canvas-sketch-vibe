@@ -1,0 +1,18 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "control-group",
+  "title": "Control Group",
+  "description": "One hairline around a row of inputs and buttons so grouped controls do not each draw a border.",
+  "files": [
+    {
+      "path": "src/components/ui/control-group.tsx",
+      "content": "import type { ComponentProps, ReactNode } from 'react';\n\nimport { cn } from '@/lib/utils';\n\n/**\n * One hairline around a row of controls. Children sit flush so inputs and icon\n * buttons do not each draw their own border.\n */\nexport function ControlGroup({\n  children,\n  className,\n  ...props\n}: { children: ReactNode } & Omit<ComponentProps<'div'>, 'children'>) {\n  return (\n    <div\n      data-slot=\"control-group\"\n      {...props}\n      className={cn(\n        'flex min-w-0 items-stretch gap-px rounded-lg border border-hairline bg-surface-sunken p-px',\n        '[&>[data-slot=input]]:h-auto [&>[data-slot=input]]:min-h-11 [&>[data-slot=input]]:flex-1 [&>[data-slot=input]]:rounded-md [&>[data-slot=input]]:border-0 [&>[data-slot=input]]:bg-surface-raised [&>[data-slot=input]]:shadow-none',\n        '[&>[data-slot=button]]:rounded-md [&>[data-slot=button]]:border-0 [&>[data-slot=button]]:bg-surface-raised [&>[data-slot=button]]:shadow-none',\n        className\n      )}\n    >\n      {children}\n    </div>\n  );\n}\n",
+      "type": "registry:component"
+    }
+  ],
+  "categories": [
+    "ui",
+    "form"
+  ],
+  "type": "registry:component"
+}

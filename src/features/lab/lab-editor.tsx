@@ -5,11 +5,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import type { AppPanelsLayout } from '@/components/layout/app-panels';
+import { EditorLayout } from '@/components/layout/editor-layout';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { downloadExport, toastExportSuccess } from '@/features/export/download-export';
 import { loadExportPreset } from '@/features/export/use-export-preset';
-import { RollsShell } from '@/features/rolls/components/rolls-shell';
 import type { LabInspectorState } from './controls/layer-fields';
 import { LabComposer } from './lab-composer';
 import { LabControls } from './lab-controls';
@@ -371,14 +371,11 @@ function LabSession({
   }
 
   return (
-    <RollsShell
-      section="lab"
-      starred={false}
+    <EditorLayout
       staging={staging}
       layout={layout}
-      defaultRightOpen
       className={className}
-      headerTitle={startOpen ? <span className="font-semibold">Lab</span> : undefined}
+      title={startOpen ? <span className="page-title">Lab</span> : undefined}
       right={!startOpen && panel === 'dock' ? controls : undefined}
     >
       {startOpen ? (
@@ -414,14 +411,14 @@ function LabSession({
                 action={
                   <>
                     {source || open.error ? (
-                      <Button asChild variant="outline" className="min-h-11">
+                      <Button asChild variant="outline" size="comfortable">
                         <Link to="/lab">New</Link>
                       </Button>
                     ) : (
                       <Button
                         type="button"
                         variant="outline"
-                        className="min-h-11"
+                        size="comfortable"
                         disabled={pending}
                         onClick={() => setStartOpen(true)}
                       >
@@ -429,7 +426,7 @@ function LabSession({
                       </Button>
                     )}
                     <LabPresetDialog presets={open.presets} />
-                    <Button asChild variant="ghost" className="min-h-11">
+                    <Button asChild variant="ghost" size="comfortable">
                       <Link to="/guides">Help</Link>
                     </Button>
                     {threadFrames.length > 0 ? (
@@ -453,7 +450,7 @@ function LabSession({
           {panel === 'flow' ? <div className="min-w-0 border-t">{controls}</div> : null}
         </div>
       )}
-    </RollsShell>
+    </EditorLayout>
   );
 }
 

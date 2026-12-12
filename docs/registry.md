@@ -40,9 +40,18 @@ npx shadcn@latest mcp init --client cursor
 | Name | Role |
 | ---- | ---- |
 | `sketch-workspace` | Existing workspace block (kept) |
-| `lab-sidebar` | Signed-in shell + Recent/Starred (`rolls-shell`, `roll-sidebar`) |
+| `app-header` | Unified single-row header: nav toggle, title slot, route actions, inspector toggle only when the page has a controls edge |
+| `app-shell` | Signed-in shell (`AppShell` + `AppPanels` + `RollsShell`). One nav edge, optional controls edge, phone tabs |
+| `library-layout` | Library pages (`/`, `/rolls`, `/rolls/starred`, `/dashboard`): no empty right column. Depends on `@traingles/app-shell` |
+| `editor-layout` | `/lab`: icon-rail nav, canvas, one right controls edge (phone: details sheet). Depends on `@traingles/app-shell` |
+| `section-header` | Eyebrow / title / description / actions, and `PageTitle` for the header slot |
+| `field-row` | Aligned label and control (`stack` or `split`) |
+| `control-group` | One hairline around a row of inputs and buttons |
+| `lab-sidebar` | Older name for the same shell as `app-shell`. Still installable. Do not add a third shell |
 | `roll-card` | Single roll tile |
 | `contact-sheet` | Rolls grid (`roll-feed` + `justified-grid`); depends on `@traingles/roll-card` |
-| `theme` | CSS variables + `ThemeProvider` / `shared/theme.ts` |
+| `theme` | Surface ladder, hairlines, label color, density tokens, `ThemeProvider` |
+
+Layout rule: one navigation edge and one controls edge. Library layouts omit `right`. The editor layout keeps a single inspector. Destinations are real routes (`/rolls`, `/lab`, …), never `?view=`. Token usage is in [`docs/design-system.md`](design-system.md).
 
 See also [`docs/plans/deployment.md`](plans/deployment.md) (secrets) and [`docs/tech-decisions.md`](tech-decisions.md) (T-40).
