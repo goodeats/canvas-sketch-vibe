@@ -237,7 +237,7 @@ function AppPanelsFrame({
   const { open: leftOpen, setOpen: setLeftOpen } = useSidebar();
   const location = useLocation();
   const hasRight = right != null;
-  const [rightOpen, setRightOpen] = useState(hasRight ? defaultRightOpen : false);
+  const [rightOpen, setRightOpen] = useState(defaultRightOpen);
   const [titleEl, setTitleEl] = useState<HTMLElement | null>(null);
   const [actionsEl, setActionsEl] = useState<HTMLElement | null>(null);
   const [leftOverlay, setLeftOverlay] = useState(false);
@@ -263,8 +263,8 @@ function AppPanelsFrame({
   }, []);
 
   useEffect(() => {
+    // The same page can temporarily hide its controls, so keep the dock preference.
     if (!hasRight) {
-      setRightOpen(false);
       setRightOverlay(false);
     }
   }, [hasRight]);

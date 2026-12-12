@@ -1,5 +1,6 @@
 /** Working recipe JSON. Numbers may be strings while a field is mid-edit so Zod can point at it. */
 
+import { parseRecipe, RecipeError, recipeV1 } from '@canvas-sketch-vibe/triangle-core';
 import {
   DEFAULT_CANVAS_HEIGHT,
   DEFAULT_CANVAS_WIDTH,
@@ -21,6 +22,7 @@ import {
   toneMatchFor,
   tonePresetOf
 } from '@shared/sketch';
+import { z } from 'zod';
 
 export type {
   ToneChannel,
@@ -59,6 +61,18 @@ export interface RecipeDraft {
   description?: string;
   canvas: { width: number | string; height: number | string; background: string };
   layers: LayerDraft[];
+}
+
+export function hasLabImage(recipe: RecipeDraft): boolean {
+  return recipe.layers.some((layer) => layer?.designs?.image !== undefined);
+}
+
+/** The server's renderer validates embedded PNG data. The browser checks the rest of the draft. */
+export function parseLabDraft(recipe: RecipeDraft) {
+  if (!hasLabImage(recipe)) return parseRecipe(recipe);
+  const result = recipeV1.safeParse(recipe);
+  if (!result.success) throw new RecipeError(z.prettifyError(result.error), result.error.issues);
+  return result.data;
 }
 
 /** recipeV1 `layers[].frame`: the layout rectangle. Numbers may be strings while mid-edit. */

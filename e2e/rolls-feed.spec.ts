@@ -326,7 +326,7 @@ test('the phone feed is a two-column gallery clearing the tab bar, and search is
 
 test('lab opens and the legacy editor URL still opens', async ({ page }) => {
   await page.goto('/lab');
-  await expect(page.getByRole('heading', { name: 'Lab' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Start a piece' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Lab' })).toHaveAttribute('aria-current', 'page');
   await page.goto('/new');
   await expect(page).toHaveURL('/new');
