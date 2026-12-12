@@ -1,5 +1,5 @@
 import { PANEL_COOKIE_MAX_AGE_SECONDS, PANEL_RIGHT_COOKIE } from '@shared/theme';
-import { Menu, PanelLeft, PanelRight, X } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import {
   type CSSProperties,
   createContext,
@@ -15,6 +15,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router';
+import { AppHeader } from '@/components/layout/app-header';
 import { IconButton } from '@/components/ui/icon-button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { SidebarProvider, useSidebar } from '@/components/ui/sidebar';
@@ -397,61 +398,33 @@ function AppPanelsFrame({
         <div className="flex h-full min-h-0 flex-col overflow-hidden">{left}</div>
       </aside>
       <div className="app-main flex min-h-svh min-w-0 flex-1 flex-col bg-background pb-[var(--app-tabbar)]">
-        <header
-          data-panels-ready={ready ? 'true' : 'false'}
-          data-app-header="unified"
-          className="app-topbar sticky top-0 z-30 flex shrink-0 flex-col justify-end border-b bg-background/90 backdrop-blur"
-        >
-          <div className="flex h-12 items-center gap-1 px-1">
-            <IconButton
-              type="button"
-              variant="ghost"
-              data-panel-toggle="left"
-              className="size-11 shrink-0"
-              label={leftLabel}
-              aria-expanded={leftExpanded}
-              aria-controls={overlay ? 'app-nav-sheet' : 'app-nav-docked'}
-              onClick={(event) => toggleLeft(event.currentTarget)}
-            >
-              <PanelLeft />
-            </IconButton>
-            <div className="app-top-mark min-w-0 items-center gap-2">{brand}</div>
-            <div
-              ref={setTitleEl}
-              data-app-header-title=""
-              className="app-header-title min-w-0 flex-1 truncate px-1 empty:hidden"
-            >
-              {headerTitle}
-            </div>
-            <div className="ml-auto flex shrink-0 items-center gap-1">
-              <div ref={setActionsEl} data-app-header-actions="" className="flex shrink-0 items-center gap-1">
-                {headerActions}
-              </div>
-              {hasRight ? (
-                <IconButton
-                  type="button"
-                  variant="ghost"
-                  data-panel-toggle="right"
-                  className="size-11"
-                  label={rightLabel}
-                  aria-expanded={rightExpanded}
-                  aria-controls={
-                    phone
-                      ? 'app-details-panel'
-                      : overlay
-                        ? 'app-details-sheet'
-                        : rightOpen
-                          ? 'app-details-docked'
-                          : undefined
-                  }
-                  onClick={(event) => toggleRight(event.currentTarget)}
-                >
-                  <PanelRight />
-                </IconButton>
-              ) : null}
-            </div>
-          </div>
-        </header>
+        <AppHeader
+          ready={ready}
+          brand={brand}
+          title={headerTitle}
+          actions={headerActions}
+          titleRef={setTitleEl}
+          actionsRef={setActionsEl}
+          leftLabel={leftLabel}
+          leftExpanded={leftExpanded}
+          leftControls={overlay ? 'app-nav-sheet' : 'app-nav-docked'}
+          onToggleLeft={toggleLeft}
+          hasRight={hasRight}
+          rightLabel={rightLabel}
+          rightExpanded={rightExpanded}
+          rightControls={
+            hasRight
+              ? phone
+                ? 'app-details-panel'
+                : overlay
+                  ? 'app-details-sheet'
+                  : rightOpen
+                    ? 'app-details-docked'
+                    : undefined
+              : undefined
+          }
+          onToggleRight={toggleRight}
+        />
         <div id="rolls-content" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
           {children}
         </div>
@@ -465,7 +438,7 @@ function AppPanelsFrame({
           data-collapsible=""
           className="app-docked sticky top-0 h-svh w-[23.5rem] shrink-0 p-2"
         >
-          <div className="app-panel-card flex h-full min-h-0 flex-col overflow-y-auto border bg-background">
+          <div className="app-panel-card flex h-full min-h-0 flex-col overflow-y-auto border border-hairline bg-surface-raised">
             {right}
           </div>
         </aside>
@@ -573,7 +546,7 @@ function AppPanelsFrame({
         </Sheet>
       ) : null}
       <nav
-        className="app-tabbar inset-x-0 bottom-0 z-40 border-t bg-background/95"
+        className="app-tabbar inset-x-0 bottom-0 z-40 border-t border-hairline bg-surface-raised/95"
         aria-label="Primary"
         data-keyboard-open={hideTabbar ? 'true' : 'false'}
       >

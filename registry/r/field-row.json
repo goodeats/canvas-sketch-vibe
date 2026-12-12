@@ -1,0 +1,21 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "field-row",
+  "title": "Field Row",
+  "description": "Aligned label and control. Stack in narrow inspectors; split from the sm breakpoint.",
+  "registryDependencies": [
+    "label"
+  ],
+  "files": [
+    {
+      "path": "src/components/ui/field-row.tsx",
+      "content": "import type { ReactNode } from 'react';\n\nimport { Label } from '@/components/ui/label';\nimport { cn } from '@/lib/utils';\n\n/**\n * Label and control on one rhythm.\n * `stack` is for narrow popovers and inspectors. `split` puts the label beside the control from `sm` up.\n */\nexport function FieldRow({\n  label,\n  htmlFor,\n  children,\n  description,\n  layout = 'stack',\n  className\n}: {\n  label: ReactNode;\n  htmlFor?: string;\n  children: ReactNode;\n  description?: ReactNode;\n  layout?: 'stack' | 'split';\n  className?: string;\n}) {\n  return (\n    <div\n      data-slot=\"field-row\"\n      data-layout={layout}\n      className={cn(\n        'grid min-w-0 items-center gap-1.5',\n        layout === 'split' && 'sm:grid-cols-[minmax(7.5rem,0.38fr)_minmax(0,1fr)] sm:gap-x-3 sm:gap-y-1',\n        className\n      )}\n    >\n      <Label htmlFor={htmlFor} className=\"text-label\">\n        {label}\n      </Label>\n      <div className=\"min-w-0\">{children}</div>\n      {description ? (\n        <p className={cn('text-xs leading-5 text-muted-foreground', layout === 'split' && 'sm:col-start-2')}>\n          {description}\n        </p>\n      ) : null}\n    </div>\n  );\n}\n",
+      "type": "registry:component"
+    }
+  ],
+  "categories": [
+    "ui",
+    "form"
+  ],
+  "type": "registry:component"
+}

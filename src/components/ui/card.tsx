@@ -1,20 +1,43 @@
+import { cva, type VariantProps } from 'class-variance-authority';
 import type * as React from 'react';
 
 import { cn } from '@/lib/utils';
 
+const cardVariants = cva(
+  'group/card flex flex-col overflow-hidden text-sm text-card-foreground has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl',
+  {
+    variants: {
+      variant: {
+        /** Single hairline. No ring stacked on a border. */
+        raised: 'border border-hairline bg-surface-raised shadow-none',
+        sunken: 'border border-hairline bg-surface-sunken shadow-none',
+        plain: 'border border-transparent bg-transparent shadow-none'
+      },
+      size: {
+        default: 'gap-4 rounded-xl py-4',
+        sm: 'gap-3 rounded-lg py-3',
+        comfortable: 'gap-5 rounded-xl py-5'
+      }
+    },
+    defaultVariants: {
+      variant: 'raised',
+      size: 'default'
+    }
+  }
+);
+
 function Card({
   className,
+  variant = 'raised',
   size = 'default',
   ...props
-}: React.ComponentProps<'div'> & { size?: 'default' | 'sm' }) {
+}: React.ComponentProps<'div'> & VariantProps<typeof cardVariants>) {
   return (
     <div
       data-slot="card"
+      data-variant={variant}
       data-size={size}
-      className={cn(
-        'group/card flex flex-col gap-4 overflow-hidden rounded-xl bg-card py-4 text-sm text-card-foreground ring-1 ring-foreground/10 has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:gap-3 data-[size=sm]:py-3 data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl',
-        className
-      )}
+      className={cn(cardVariants({ variant, size }), className)}
       {...props}
     />
   );
@@ -77,7 +100,7 @@ function CardFooter({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="card-footer"
       className={cn(
-        'flex items-center rounded-b-xl border-t bg-muted/50 p-4 group-data-[size=sm]/card:p-3',
+        'flex items-center rounded-b-xl border-t border-hairline bg-surface-sunken p-4 group-data-[size=sm]/card:p-3',
         className
       )}
       {...props}
@@ -85,4 +108,4 @@ function CardFooter({ className, ...props }: React.ComponentProps<'div'>) {
   );
 }
 
-export { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle };
+export { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, cardVariants };

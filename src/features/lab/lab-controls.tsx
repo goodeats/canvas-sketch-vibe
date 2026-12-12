@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { SectionHeader } from '@/components/ui/section-header';
 import type { ExportTarget } from '@/features/export/build-export-request';
 import { ExportSheet } from '@/features/export/export-sheet';
 import { AspectPresets } from './controls/aspect-presets';
@@ -85,7 +86,7 @@ export function LabControls({
   return (
     <div className="lab-controls flex min-w-0 flex-col">
       {editing ? (
-        <div className="sticky top-0 z-10 flex flex-col gap-1.5 border-b bg-background/95 px-3 py-2 backdrop-blur">
+        <div className="sticky top-0 z-10 flex flex-col gap-1.5 border-b border-hairline bg-surface-raised/95 px-3 py-2 backdrop-blur-md">
           <div className="flex gap-1.5">
             <IconButton
               variant="default"
@@ -128,9 +129,10 @@ export function LabControls({
             <Label htmlFor={seedId}>Seed</Label>
             <Input
               id={seedId}
+              density="touch"
               autoComplete="off"
               spellCheck={false}
-              className="min-h-11 min-w-0 flex-1 font-mono text-base tabular-nums"
+              className="min-w-0 flex-1 font-mono tabular-nums"
               value={seed}
               onChange={(event) => onSeed(event.target.value)}
             />
@@ -202,7 +204,7 @@ export function LabControls({
               onAdd={onAddLayer}
             />
             <section className="flex min-w-0 flex-col gap-3" aria-label="Canvas" data-lab-path="canvas">
-              <h2 className="font-medium text-sm">Canvas</h2>
+              <SectionHeader title="Canvas" />
               <AspectPresets
                 width={recipe.canvas.width}
                 height={recipe.canvas.height}

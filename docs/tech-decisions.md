@@ -84,6 +84,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-48 | App vs recipe persistence | triangle-core keeps recipe/roll schema + store; Studio/auth/share/saved-design schema + stores live in `server/persistence/` (`openAppStore`); same `art.sqlite` + migrations `0000`–`0010` untouched | 90% | A second SQLite file or multi-tenant DB |
 | T-49 | Public landings `/o/:slug` | Marketing page per offer angle outside `_app`; dedicated `/o/:slug/image.png`; auth-gate GET/HEAD after session for draft preview; CTA via `/go` with UTM + referral_tag + click increment | 88% | A/B assignment, public gallery index, or in-app checkout |
 | T-52 | Page head + favicon | Root loader generates a 3-triangle SVG tab icon per document (data URI, first href kept across client navigation); non-share routes use `pageMeta()` for `trAIngles` titles + manifest description + `og:title`/`og:description`; share/landing meta and static PWA icons untouched; no default `og:image` | 88% | A real favicon URL must be cacheable, or share pages need a default social image |
+| T-53 | Signed-in design system | One surface ladder, hairline, and density scale in `src/styles.css`; `LibraryLayout` / `EditorLayout` on the existing shell; `lab-sidebar` stays the older registry name | 86% | A second product surface needs a different palette, or phone tap targets can shrink below 44px |
 
 ---
 
@@ -300,6 +301,18 @@ PAT-129. Signed-in layout is phone-first: base styles are a 360–430px screen, 
 PAT-218. Every signed-in page uses at most one **navigation edge** and one **controls edge**. A "sidebar" is whichever edge holds the controls for the current task, not only a left strip. There are no per-page bespoke sidebars. Destinations are real routes (`/`, `/rolls`, `/rolls/starred`, `/saved-designs`, `/lab`, `/docs/*`, …); never `?view=`. Library pages keep the Slack-style left nav on desktop (with **Home** → `/`, PAT-217) and phone tabs **Rolls**, **Lab**, **Studio** (`/dashboard`), **More** (PAT-186 swapped Docs off the phone bar; Docs/Guides stay in More and desktop Learn; no phone Home tab). Lab collapses that nav to an icon rail with a right layers/design panel (phone: canvas + bottom sheet; PAT-219) and a bottom type-to-focus composer later shared with chat (PAT-220). Cmd-K stays later and optional. Docs/Guides keep a left contents list plus a sticky right "On this page" TOC on wide screens; phones use the top "On this page" menu and the "Docs menu" drawer (PAT-189 A+B, shipped). Agents follow the `responsive-route` skill; `AGENTS.md` hard-rules point here.
 
 **Why:** Pat locked the Web App UX direction (Nov 30 2026) from the sidebar-alignment chart so later page PRs reuse one chrome pattern instead of inventing new rails. **Alternatives:** per-page custom sidebars; Cmd-K as primary nav; `?view=` toggles inside a single path. **Revisit when:** a page type needs a third persistent edge, or phone tabs stop mapping cleanly to the desktop left nav.
+
+### T-53 Signed-in design system (86%) (PAT-233)
+
+PAT-233. The private registry grows from the live shell, and the signed-in UI shares one token set instead of per-page Tailwind.
+
+- Surfaces: `--surface`, `--surface-sunken`, `--surface-raised`. Hairlines: `--hairline` / `--hairline-strong` (cards, dialogs, menus, inputs use one border, not a ring plus a border). Labels: `--label`. Hover/press: `--state-hover` / `--state-active`.
+- Density: `--control-height` (2.5rem), `--control-height-compact` (1.75rem), `--control-height-touch` (2.75rem / 44px). `Button` sizes `comfortable` and `compact`; `Input` uses a `density` prop (`comfortable`, `compact`, `touch`) so the native `size` attribute still works; `Select` `size` adds the same steps; `TabsList` has `density`; `Badge` adds `muted` plus sizes; `Card` variants are `raised`, `sunken`, `plain`.
+- Grouping: `SectionHeader`, `PageTitle`, `FieldRow`, `ControlGroup`, `.library-page`, `.surface-group`, `.empty-state`.
+- Registry: `app-header`, `app-shell`, `library-layout`, `editor-layout`, plus the grouping components. `lab-sidebar` remains installable and is documented as the older name for `app-shell`. Docs/Guides stay on the same shell without a `docs-layout` item.
+- Pages: `LibraryLayout` on `/`, `/rolls`, `/rolls/starred`, and `/dashboard` (no empty right column). `EditorLayout` on `/lab`.
+
+**Why:** Pat asked for spacing, shadcn variants, and groupings that read as one system across the signed-in app, and for agents to install that shell from `@traingles` instead of inventing headers. **Alternatives:** a new visual theme unrelated to the warm paper palette; retiring the `lab-sidebar` name in the same change. **Revisit when:** a second product surface needs a different palette, or phone tap targets can shrink below 44px.
 
 ### T-46 Docker runtime image layers (88%)
 
@@ -524,3 +537,4 @@ One cap sits outside the tool, at the hosted transport (PAT-156, PAT-151). [`pac
 | 2026-12-06 | agent | T-33 HOLD (PAT-249): ignore cancelled duplicate required checks; label trigger uses same-repo `pull_request` instead of blocked `pull_request_target`. |
 | 2026-12-08 | agent | T-51 (PAT-250): TypeScript-only sources; convert `scripts/*.mjs` → `.ts`; languages/file-types allowlist in `check:structure`; doc + Cursor rule. |
 | 2026-12-12 | agent | T-52 (PAT-215): generative 3-triangle tab favicon from the root loader; `pageMeta()` for `trAIngles` titles + default description/OG; share/landing meta and static PWA icons unchanged. |
+| 2026-12-12 | agent | T-53 (PAT-233): shared surface/hairline/density tokens, shadcn density variants, and registry layouts `app-header`, `app-shell`, `library-layout`, `editor-layout`. `lab-sidebar` stays the older shell name. |

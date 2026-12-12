@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { parseNumeric } from '../lab-draft';
 
 export const controlClass =
-  'h-11 min-h-11 w-full min-w-0 rounded-lg border border-input bg-background px-2.5 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30';
+  'h-11 min-h-11 w-full min-w-0 rounded-lg border border-hairline bg-surface-raised px-2.5 text-base text-foreground outline-none transition-colors hover:border-hairline-strong focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50';
 
 export const FILL_BASES = [
   'none',
