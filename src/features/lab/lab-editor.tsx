@@ -10,6 +10,7 @@ import { IconButton } from '@/components/ui/icon-button';
 import { downloadExport, toastExportSuccess } from '@/features/export/download-export';
 import { loadExportPreset } from '@/features/export/use-export-preset';
 import { RollsShell } from '@/features/rolls/components/rolls-shell';
+import type { LabInspectorState } from './controls/layer-fields';
 import { LabComposer } from './lab-composer';
 import { LabControls } from './lab-controls';
 import {
@@ -91,6 +92,8 @@ function LabSession({
     source ? asDraft(source.recipe) : open.error ? blankRecipe() : null
   );
   const [layerKeys, setLayerKeys] = useState<string[]>(() => createLayerKeys(recipe?.layers.length ?? 0));
+  const [selectedLayerKey, setSelectedLayerKey] = useState<string | null>(() => layerKeys[0] ?? null);
+  const [openSections, setOpenSections] = useState<LabInspectorState['openSections']>({});
   const [hidden, setHidden] = useState<boolean[]>(() =>
     Array.from({ length: recipe?.layers.length ?? 0 }, () => false)
   );
@@ -141,6 +144,7 @@ function LabSession({
   function startCanvas(imageUri?: string) {
     const next = blankRecipe();
     const nextSeed = newSeed();
+    const nextKeys = createLayerKeys(next.layers.length);
     const layer = next.layers[0];
     if (imageUri && layer) {
       setImage(layer, imageUri);
@@ -149,7 +153,8 @@ function LabSession({
     clearForced();
     setSaveError(null);
     setRecipe(next);
-    setLayerKeys(createLayerKeys(next.layers.length));
+    setLayerKeys(nextKeys);
+    setSelectedLayerKey(nextKeys[0] ?? null);
     setHidden(next.layers.map(() => false));
     setEngineVersion(ENGINE_VERSION);
     setSeed(nextSeed);
@@ -158,9 +163,11 @@ function LabSession({
 
   /** Keep the perpendicular key/hidden arrays the same length as the edited recipe. */
   function applyRecipe(next: RecipeDraft) {
+    const nextKeys = resizeKeys(layerKeys, next.layers.length);
     clearForced();
     setRecipe(next);
-    setLayerKeys((keys) => resizeKeys(keys, next.layers.length));
+    setLayerKeys(nextKeys);
+    setSelectedLayerKey((key) => (key && !nextKeys.includes(key) ? (nextKeys[0] ?? null) : key));
     setHidden((values) => resizeHidden(values, next.layers.length));
   }
 
@@ -199,9 +206,11 @@ function LabSession({
     if (!recipe) return;
     const next = deleteLayer(recipe, index);
     if (next === recipe) return;
+    const nextKeys = removeAt(layerKeys, index);
     clearForced();
     setRecipe(next);
-    setLayerKeys((keys) => removeAt(keys, index));
+    setLayerKeys(nextKeys);
+    setSelectedLayerKey((key) => (key === layerKeys[index] ? (nextKeys[0] ?? null) : key));
     setHidden((values) => removeAt(values, index));
   }
 
@@ -306,6 +315,11 @@ function LabSession({
       exportTarget={labExportTarget}
       layerKeys={layerKeys}
       hidden={hidden}
+      inspector={{ selectedKey: selectedLayerKey, openSections }}
+      onSelectLayer={setSelectedLayerKey}
+      onSectionToggle={(section, open) =>
+        setOpenSections((current) => (current[section] === open ? current : { ...current, [section]: open }))
+      }
       onRecipe={applyRecipe}
       onLayerChange={setLayerAt}
       onToggleLayerHidden={toggleLayerHidden}

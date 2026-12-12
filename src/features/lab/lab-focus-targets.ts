@@ -13,14 +13,16 @@ export type FocusTarget = {
   path?: string;
   /** Non-Field UI anchor. */
   anchor?: string;
+  /** A control to open when the requested field depends on a setting. */
+  fallbackPath?: string;
 };
 
 type TargetSpec = FocusTarget & { aliases?: string[] };
 
 type LayerFieldSpec = {
-  suffix: string;
   label: string;
-  path: (index: number) => string;
+  path: string;
+  fallback?: string;
   aliases?: string[];
 };
 
@@ -56,74 +58,50 @@ const GLOBAL_TARGETS: TargetSpec[] = [
 ];
 
 const LAYER_FIELD_SPECS: LayerFieldSpec[] = [
-  { suffix: 'name', label: 'name', path: (index) => `layers.${index}.name` },
-  { suffix: 'opacity', label: 'opacity', path: (index) => `layers.${index}.opacity` },
-  {
-    suffix: 'blend',
-    label: 'blend',
-    path: (index) => `layers.${index}.blend`,
-    aliases: ['blend mode']
-  },
-  {
-    suffix: 'frame',
-    label: 'frame',
-    path: (index) => `layers.${index}.frame`,
-    aliases: ['frame x', 'frame y', 'frame width', 'frame height', 'frame units']
-  },
-  {
-    suffix: 'layout',
-    label: 'layout',
-    path: (index) => `layers.${index}.designs.layout.style`,
-    aliases: ['layout style', 'grid', 'tessellate']
-  },
-  {
-    suffix: 'rotate',
-    label: 'rotate',
-    path: (index) => `layers.${index}.transform.rotate`,
-    aliases: ['rotation']
-  },
-  {
-    suffix: 'size',
-    label: 'size',
-    path: (index) => `layers.${index}.designs.size.min`,
-    aliases: ['size min', 'size max', 'size format', 'size basis']
-  },
-  {
-    suffix: 'palette',
-    label: 'palette',
-    path: (index) => `layers.${index}.designs.palette`,
-    aliases: ['colors', 'colours', 'swatches', 'palette colors']
-  },
-  {
-    suffix: 'image',
-    label: 'image',
-    path: (index) => `layers.${index}.designs.image`,
-    aliases: ['png', 'attach png', 'image fit']
-  },
-  {
-    suffix: 'tone',
-    label: 'tone',
-    path: (index) => `layers.${index}.designs.tone`,
-    aliases: ['tone shift']
-  },
-  {
-    suffix: 'fill',
-    label: 'fill',
-    path: (index) => `layers.${index}.designs.fill.basis`,
-    aliases: ['fill basis', 'fill color']
-  },
-  {
-    suffix: 'stroke',
-    label: 'stroke',
-    path: (index) => `layers.${index}.designs.stroke.basis`,
-    aliases: ['stroke basis', 'stroke color']
-  },
-  {
-    suffix: 'line',
-    label: 'line',
-    path: (index) => `layers.${index}.designs.line.width`,
-    aliases: ['line width', 'line format', 'line basis']
-  }
+  { label: 'name', path: 'name' },
+  { label: 'opacity', path: 'opacity' },
+  { label: 'blend', path: 'blend', aliases: ['blend mode'] },
+  { label: 'frame', path: 'frame' },
+  { label: 'frame x', path: 'frame.x', fallback: 'frame' },
+  { label: 'frame y', path: 'frame.y', fallback: 'frame' },
+  { label: 'frame width', path: 'frame.width', fallback: 'frame' },
+  { label: 'frame height', path: 'frame.height', fallback: 'frame' },
+  { label: 'frame units', path: 'frame.format', fallback: 'frame' },
+  { label: 'layout', path: 'designs.layout.style', aliases: ['layout style', 'grid', 'tessellate'] },
+  { label: 'count', path: 'designs.layout.count', fallback: 'designs.layout.style' },
+  { label: 'rows', path: 'designs.layout.rows', fallback: 'designs.layout.style' },
+  { label: 'columns', path: 'designs.layout.columns', fallback: 'designs.layout.style' },
+  { label: 'angle', path: 'designs.layout.angle', fallback: 'designs.layout.style' },
+  { label: 'rotate', path: 'transform.rotate', aliases: ['rotation'] },
+  { label: 'size', path: 'designs.size.min', aliases: ['size min'] },
+  { label: 'size max', path: 'designs.size.max' },
+  { label: 'size format', path: 'designs.size.format' },
+  { label: 'size basis', path: 'designs.size.basis' },
+  { label: 'palette', path: 'designs.palette', aliases: ['colors', 'colours', 'swatches', 'palette colors'] },
+  { label: 'image', path: 'designs.image', aliases: ['png', 'attach png', 'replace png'] },
+  { label: 'image fit', path: 'designs.image.fit', fallback: 'designs.image' },
+  { label: 'tone', path: 'designs.tone', fallback: 'sections.tone', aliases: ['tone shift', 'enable tone'] },
+  { label: 'tone condition', path: 'designs.tone.when.match.type', fallback: 'sections.tone' },
+  { label: 'hue min', path: 'designs.tone.when.match.min', fallback: 'sections.tone' },
+  { label: 'hue max', path: 'designs.tone.when.match.max', fallback: 'sections.tone' },
+  { label: 'tone targets', path: 'designs.tone.targets', fallback: 'sections.tone' },
+  { label: 'tone mode', path: 'designs.tone.mode', fallback: 'sections.tone' },
+  { label: 'tone amount', path: 'designs.tone.amount', fallback: 'sections.tone' },
+  { label: 'fill', path: 'designs.fill.basis', aliases: ['fill basis'] },
+  { label: 'fill color', path: 'designs.fill.color', fallback: 'designs.fill.basis' },
+  { label: 'fill from', path: 'designs.fill.from', fallback: 'designs.fill.basis' },
+  { label: 'fill to', path: 'designs.fill.to', fallback: 'designs.fill.basis' },
+  { label: 'fill colors', path: 'designs.fill.colors', fallback: 'designs.fill.basis' },
+  { label: 'stroke', path: 'designs.stroke.basis', aliases: ['stroke basis'] },
+  { label: 'stroke color', path: 'designs.stroke.color', fallback: 'designs.stroke.basis' },
+  { label: 'stroke from', path: 'designs.stroke.from', fallback: 'designs.stroke.basis' },
+  { label: 'stroke to', path: 'designs.stroke.to', fallback: 'designs.stroke.basis' },
+  { label: 'line', path: 'designs.line.width', aliases: ['line width mode'] },
+  { label: 'line width', path: 'designs.line.width.value', fallback: 'designs.line.width' },
+  { label: 'line min', path: 'designs.line.width.min', fallback: 'designs.line.width' },
+  { label: 'line max', path: 'designs.line.width.max', fallback: 'designs.line.width' },
+  { label: 'line format', path: 'designs.line.format' },
+  { label: 'line basis', path: 'designs.line.basis' }
 ];
 
 const MAX_TARGETS = 6;
@@ -141,9 +119,10 @@ function layerRowTarget(index: number): TargetSpec {
 function layerFieldTarget(index: number, field: LayerFieldSpec): TargetSpec {
   const number = index + 1;
   return {
-    key: `layer-${number}-${field.suffix}`,
+    key: `layer-${number}-${field.label.replaceAll(' ', '-')}`,
     label: `Layer ${number} ${field.label}`,
-    path: field.path(index),
+    path: `layers.${index}.${field.path}`,
+    ...(field.fallback === undefined ? {} : { fallbackPath: `layers.${index}.${field.fallback}` }),
     aliases: field.aliases
   };
 }
@@ -155,6 +134,19 @@ function parseLayerQuery(query: string): { number: number; rest: string } | null
   const numeric = /^(\d+)(?:\s+(.+))?$/.exec(query);
   if (numeric) return { number: Number(numeric[1]), rest: (numeric[2] ?? '').trim() };
   return null;
+}
+
+function swatchTarget(query: string, index: number): TargetSpec | undefined {
+  const match = /^(palette|fill colors?)\s+([1-9]\d*)$/i.exec(query);
+  if (!match) return;
+  const palette = match[1].toLowerCase() === 'palette';
+  const number = Number(match[2]);
+  if (!Number.isSafeInteger(number)) return;
+  return layerFieldTarget(index, {
+    label: `${palette ? 'palette' : 'fill color'} ${number}`,
+    path: `${palette ? 'designs.palette' : 'designs.fill.colors'}.${number - 1}`,
+    fallback: palette ? 'designs.palette' : 'designs.fill.basis'
+  });
 }
 
 function scoreTerm(query: string, term: string): number {
@@ -175,12 +167,13 @@ function scoreTarget(query: string, target: TargetSpec): number {
   return Math.max(...terms.map((term) => scoreTerm(query, term)));
 }
 
-function toTarget({ key, label, path, anchor }: TargetSpec): FocusTarget {
+function toTarget({ key, label, path, anchor, fallbackPath }: TargetSpec): FocusTarget {
   return {
     key,
     label,
     ...(path === undefined ? {} : { path }),
-    ...(anchor === undefined ? {} : { anchor })
+    ...(anchor === undefined ? {} : { anchor }),
+    ...(fallbackPath === undefined ? {} : { fallbackPath })
   };
 }
 
@@ -209,6 +202,8 @@ export function matchFocusTargets(query: string, layerCount: number): FocusTarge
     const index = layered.number - 1;
     const row = layerRowTarget(index);
     if (!layered.rest) return [toTarget(row)];
+    const swatch = swatchTarget(layered.rest, index);
+    if (swatch) return [toTarget(swatch)];
     const fields = LAYER_FIELD_SPECS.map((field) => layerFieldTarget(index, field));
     return rank(layered.rest, [row, ...fields]);
   }
@@ -221,6 +216,9 @@ export function matchFocusTargets(query: string, layerCount: number): FocusTarge
       Array.from({ length: layerCount }, (_, index) => layerRowTarget(index))
     );
   }
+
+  const swatch = layerCount > 0 ? swatchTarget(needle, 0) : undefined;
+  if (swatch) return [toTarget(swatch)];
 
   const targets: TargetSpec[] = [
     ...GLOBAL_TARGETS,

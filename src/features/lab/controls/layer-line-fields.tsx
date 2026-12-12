@@ -1,6 +1,7 @@
 import { setLineMode } from '../lab-draft';
 import { NumberField, SelectField } from './field-helpers';
 import type { LayerGroupProps } from './layer-group-props';
+import { PairedField } from './paired-field';
 
 export function LayerLineFields({ prefix, layer, issues, edit }: LayerGroupProps) {
   const line = layer.designs.line;
@@ -21,7 +22,7 @@ export function LayerLineFields({ prefix, layer, issues, edit }: LayerGroupProps
         onChange={(value) => edit((next) => setLineMode(next, value as 'fixed' | 'range'))}
       />
       {ranged && typeof width === 'object' ? (
-        <div className="grid min-w-0 grid-cols-2 gap-2">
+        <PairedField>
           <NumberField
             label="Line min"
             path={`${prefix}.designs.line.width.min`}
@@ -56,23 +57,25 @@ export function LayerLineFields({ prefix, layer, issues, edit }: LayerGroupProps
               })
             }
           />
-        </div>
+        </PairedField>
       ) : (
-        <NumberField
-          label="Width"
-          path={`${prefix}.designs.line.width`}
-          value={width as number | string}
-          issues={issues}
-          onChange={(value) =>
-            edit((next) => {
-              next.designs.line = {
-                width: value,
-                format: next.designs.line?.format ?? 'pixel',
-                basis: next.designs.line?.basis ?? 'size'
-              };
-            })
-          }
-        />
+        <div data-lab-path={`${prefix}.designs.line.width.value`}>
+          <NumberField
+            label="Width"
+            path={`${prefix}.designs.line.width`}
+            value={width as number | string}
+            issues={issues}
+            onChange={(value) =>
+              edit((next) => {
+                next.designs.line = {
+                  width: value,
+                  format: next.designs.line?.format ?? 'pixel',
+                  basis: next.designs.line?.basis ?? 'size'
+                };
+              })
+            }
+          />
+        </div>
       )}
       <SelectField
         label="Line format"

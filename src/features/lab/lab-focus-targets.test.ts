@@ -72,6 +72,15 @@ describe('lab focus targets', () => {
     assert.equal(first('name')?.label, 'Name');
   });
 
+  it('finds specific fields and the control that reveals a conditional field', () => {
+    assert.equal(first('layer 2 size max')?.path, 'layers.1.designs.size.max');
+    assert.equal(first('layer 2 frame width')?.path, 'layers.1.frame.width');
+    assert.equal(first('layer 2 frame width')?.fallbackPath, 'layers.1.frame');
+    assert.equal(first('layer 2 palette 4')?.path, 'layers.1.designs.palette.3');
+    assert.equal(first('fill color 2')?.path, 'layers.0.designs.fill.colors.1');
+    assert.equal(first('tone amount')?.path, 'layers.0.designs.tone.amount');
+  });
+
   it('caps suggestions at six', () => {
     const targets = matchFocusTargets('layer', 8);
     assert.equal(targets.length, 6);

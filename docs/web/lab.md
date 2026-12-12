@@ -95,9 +95,11 @@ press **Enter** or tap a suggestion to jump to that control, focus it, and ring
 it briefly. Nothing in the recipe changes.
 
 A bare design word finds the first layer. Add a layer number to reach another
-one: `layer 2 fill`, `2 fill`, and `l2 fill` all work. `layer 2` on its own opens
-that layer row. Suggestions rank an exact word above a prefix above a partial
-match and show at most six.
+one: `layer 2 fill`, `2 fill`, and `l2 fill` all work. `layer 2` on its own selects
+the second layer. You can also jump to a specific field with a search like
+`layer 2 size max`. The inspector opens its section and focuses the field. If
+the field depends on a setting, such as a custom frame, Lab jumps to the setting
+that makes the field available.
 
 On a phone the controls live in the **Details** sheet, so choosing a suggestion
 opens the sheet first. **Esc** clears the input, and text with no match says
@@ -133,8 +135,12 @@ name (or **Layer N**), a design summary, and a **•••** menu.
 
 ## Shape the piece
 
-Select a layer row to show its controls below the list: layout, size, palette,
-fill, stroke, line, rotation, and an optional **Frame**.
+Select a layer row to show its inspector below the list. Layer and Layout are
+open to start. Open a section to see its fields. Sections stay open or closed
+as you switch layers or close and reopen Details in the same editor session.
+On wide screens, related fields such as minimum and maximum size share a row.
+**Save as roll**, **Re-roll**, **Export**, and **Seed** stay at the top as you
+scroll.
 
 ### Layer frame
 

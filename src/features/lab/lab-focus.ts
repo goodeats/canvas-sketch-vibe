@@ -6,7 +6,7 @@ export const LAB_FOCUS_HIGHLIGHT_CLASS = 'lab-focus-highlight';
 
 const HIGHLIGHT_MS = 1500;
 const FOCUSABLE_SELECTOR = [
-  'input:not([type="hidden"]):not([type="file"]):not(:disabled)',
+  'input:not([type="hidden"]):not([type="file"]):not([type="color"]):not(:disabled)',
   'select:not(:disabled)',
   'textarea:not(:disabled)',
   'button:not(:disabled)',
@@ -33,7 +33,18 @@ function findContainer(value: string): HTMLElement | null {
 }
 
 function focusContainer(container: HTMLElement) {
-  const control = container.querySelector<HTMLElement>(FOCUSABLE_SELECTOR) ?? container;
+  // Native disclosures keep their fields mounted so a composer jump can reveal them.
+  for (
+    let section = container.closest<HTMLDetailsElement>('details[data-inspector-section]');
+    section;
+    section = section.parentElement?.closest<HTMLDetailsElement>('details[data-inspector-section]') ?? null
+  ) {
+    section.open = true;
+  }
+  const control =
+    container.querySelector<HTMLElement>(FOCUSABLE_SELECTOR) ??
+    container.closest('details[data-inspector-section]')?.querySelector('summary') ??
+    container;
   control.scrollIntoView({
     block: 'center',
     behavior: prefersReducedMotion() ? 'auto' : 'smooth'
@@ -57,7 +68,8 @@ export function focusLabTarget(target: FocusTarget): void {
 
   const attempt = (retry: boolean) => {
     requestAnimationFrame(() => {
-      const container = findContainer(value);
+      const container =
+        findContainer(value) ?? (!retry && target.fallbackPath ? findContainer(target.fallbackPath) : null);
       if (!container) {
         if (retry) attempt(false);
         return;
