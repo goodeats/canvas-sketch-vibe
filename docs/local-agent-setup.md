@@ -133,7 +133,7 @@ All files live in `~/local-agent` with no repository edits:
 
 1. `~/local-agent/bin/opencode`: wrapper that runs the real `opencode`, then commits any leftover edits (only if 10 or fewer files changed) using the ticket title as the commit message.
 
-2. `~/local-agent/bin/npm`: wrapper that skips `npm run verify` and `npm run build` only when `scripts/ci-docs-only.ts` (with `BASE_REF=origin/dev`) reports `docs_only=true`, the same rule CI uses for operator-docs-only PRs. Anything else runs the real npm.
+2. `~/local-agent/bin/npm`: wrapper that skips `npm run verify` and `npm run build` only when `scripts/ci-docs-only.ts` (with `BASE_REF=origin/dev`) reports `docs_only=true`, the same rule CI uses for operator-docs-only PRs. Anything else runs the real npm. For any other change, it runs the real `npm run verify`. If the only failing test is the known macOS-only `server/mcp-route.test.ts` test "rejects a request body over 4 MiB with 413", it runs the remaining verify steps (`npm run test:core`, `npm run test:mcp`) and passes. GitHub CI on Linux stays the real gate, and this tolerance gets removed once [PAT-271](https://linear.app/patndev/issue/PAT-271/fix-macos-413-body-limit-test-for-real-pr-315-did-not-fix-it) merges. It saves output to `~/local-agent/logs/last-verify.log` and `~/local-agent/logs/last-build.log`.
 
 3. The worker runs the loop as:
    ```bash
