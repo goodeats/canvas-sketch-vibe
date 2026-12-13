@@ -22,8 +22,8 @@ Split work across the build lanes by expected load and risk so the shared Cursor
 | ---- | ----------- | ------ |
 | `agent-build` (DeepSeek) | Docs, tests, small bugs with a clear repro, mechanical or bounded edits, and well-specified tickets that fit the [caps](#caps) (8 iterations / $2 per run). | Its own DeepSeek budget; does not spend the Cursor/Grok pool. |
 | Cursor Auto / Cloud Agent | New engine versions, auth or security changes, ambiguous or cross-cutting architecture work, and escalations after `agent-build` stopped twice on the same check (see [Escalation](#escalation)). | Shared Cursor/Grok weekly pool. |
-| Codex Cloud | The backup lane in [Codex Cloud](#codex-cloud) above: Grok Bot or Cursor Cloud is down or out of usage, or a heavier ticket needs a dedicated environment. | Pat's ChatGPT Pro allowance. |
-| Codex via Linear | A ticket that is already delegated to Codex, mentioned with `@Codex`, or picked up by a Linear triage rule. See [Codex via Linear](#codex-via-linear). | Pat's ChatGPT Pro allowance. |
+| Codex Cloud | The backup lane in [Codex Cloud](#codex-cloud) above: Grok Bot or Cursor Cloud is down or out of usage, or a heavier ticket needs a dedicated environment. | Pat's ChatGPT Plus allowance. |
+| Codex via Linear | A ticket that is already delegated to Codex, mentioned with `@Codex`, or picked up by a Linear triage rule. See [Codex via Linear](#codex-via-linear). | Pat's ChatGPT Plus allowance. |
 
 **One lane per ticket.** Never put `agent-build` and Codex on the same ticket.
 
@@ -45,7 +45,7 @@ A task starts by delegating the issue to Codex, mentioning `@Codex` in a comment
 - Pin the repo by writing `canvas-sketch-vibe` in the issue or comment.
 - Under triage rules, Codex runs as the issue creator's account, so that creator must be linked to Pat's ChatGPT.
 - When it finishes, Codex posts a task link, not a PR. Someone still creates the PR.
-- Linear Code, which is billed from prepaid Linear credits, is a separate paid option. It isn't needed while Codex is covered by Pro.
+- Linear Code, which is billed from prepaid Linear credits, is a separate paid option. It isn't needed while Codex is covered by Plus.
 - Docs: https://developers.openai.com/codex/integrations/linear/
 
 ### Pacing guardrails for Cursor Auto
