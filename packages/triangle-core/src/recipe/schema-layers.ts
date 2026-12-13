@@ -1,4 +1,16 @@
 import { z } from 'zod';
+import {
+  DESIGN_LIST_LIMIT,
+  imageStackEntry,
+  layoutStackEntry,
+  lineStackEntry,
+  paletteStackEntry,
+  placementStackEntry,
+  rotateStackEntry,
+  sizeStackEntry,
+  toneStackEntry,
+  topmostVisibleEntry
+} from './schema-design-lists.js';
 import { fieldDesign } from './schema-fields.js';
 import { imageDesign } from './schema-image.js';
 import { layoutDesign, sizeDesign, templateDesign } from './schema-layout.js';
@@ -31,35 +43,75 @@ export const layerTransform = z
     'Optional per-layer transform (engine 2.10.0). rotate turns the layer content about the frame centre for any layout.'
   );
 
-function checkPaintIds(
-  paints: ReadonlyArray<{ id?: string }> | undefined,
-  path: 'fills' | 'strokes',
-  ctx: z.RefinementCtx
+function checkListIds(
+  entries: ReadonlyArray<{ id?: string }> | undefined,
+  path: string,
+  ctx: z.RefinementCtx,
+  kind: 'paint' | 'entry' = 'entry'
 ) {
-  if (paints === undefined) return;
-  const ids = paints.map((paint) => paint.id).filter((id): id is string => id !== undefined);
-  if (ids.length !== 0 && ids.length !== paints.length) {
+  if (entries === undefined) return;
+  const ids = entries.map((entry) => entry.id).filter((id): id is string => id !== undefined);
+  if (ids.length !== 0 && ids.length !== entries.length) {
     ctx.addIssue({
       code: 'custom',
       path: [path],
-      message: `${path} must set id on every paint or on none, so each stream key stays unambiguous`
+      message:
+        kind === 'paint'
+          ? `${path} must set id on every paint or on none, so each stream key stays unambiguous`
+          : `${path} must set id on every entry or on none`
     });
   }
   if (new Set(ids).size !== ids.length) {
     ctx.addIssue({
       code: 'custom',
       path: [path],
-      message: `${path} paint ids must be unique`
+      message: kind === 'paint' ? `${path} paint ids must be unique` : `${path} ids must be unique`
     });
   }
 }
+
+const designListDescribe = (name: string, detail: string) =>
+  `Stacked ${name} variants (engine 2.12.0). Index 0 is the bottom of the stack; the topmost visible entry wins. Each entry may set id, label, and hidden. Hidden entries stay in the recipe and do not change RNG or output; when every entry is hidden the singular ${name} field is used. Absent keeps the singular field. Pins before 2.12.0 reject this field. ${detail}`;
 
 export const designs = z
   .strictObject({
     template: templateDesign.default({ shape: 'triangle' }),
     layout: layoutDesign,
+    layouts: z
+      .array(layoutStackEntry)
+      .min(1)
+      .max(DESIGN_LIST_LIMIT)
+      .optional()
+      .describe(
+        designListDescribe(
+          'layout',
+          'Same shapes as designs.layout. Singular layout stays required as the all-hidden fallback.'
+        )
+      ),
     size: sizeDesign,
+    sizes: z
+      .array(sizeStackEntry)
+      .min(1)
+      .max(DESIGN_LIST_LIMIT)
+      .optional()
+      .describe(
+        designListDescribe(
+          'size',
+          'Same shape as designs.size. Singular size stays required as the all-hidden fallback.'
+        )
+      ),
     palette: z.array(hexColor).min(1),
+    palettes: z
+      .array(paletteStackEntry)
+      .min(1)
+      .max(DESIGN_LIST_LIMIT)
+      .optional()
+      .describe(
+        designListDescribe(
+          'palette',
+          'Each entry has colors (hex list). Singular palette stays required as the all-hidden fallback.'
+        )
+      ),
     fill: fillDesign,
     stroke: colorDesign.default({ basis: 'none' }),
     fills: z
@@ -68,7 +120,7 @@ export const designs = z
       .max(PAINT_LIST_LIMIT)
       .optional()
       .describe(
-        'Stacked fills, bottom to top (engine 2.11.0). Index 0 is drawn first. Each paint may set opacity (0..1, default 1), hidden, and id. When set, designs.fill must be {basis:"none"}. Absent keeps the singular fill. Pins before 2.11.0 reject this field.'
+        'Stacked fills, bottom to top (engine 2.11.0). Index 0 is drawn first. Each paint may set opacity (0..1, default 1), hidden, id, and label (2.12.0). When set, designs.fill must be {basis:"none"}. Absent keeps the singular fill. Pins before 2.11.0 reject this field.'
       ),
     strokes: z
       .array(strokePaint)
@@ -76,45 +128,106 @@ export const designs = z
       .max(PAINT_LIST_LIMIT)
       .optional()
       .describe(
-        'Stacked strokes, bottom to top (engine 2.11.0). Index 0 is drawn first, after every fill. Each paint may set opacity, hidden, id, and an optional line that overrides designs.line for that paint. When set, designs.stroke must be {basis:"none"}. Absent keeps the singular stroke. Pins before 2.11.0 reject this field.'
+        'Stacked strokes, bottom to top (engine 2.11.0). Index 0 is drawn first, after every fill. Each paint may set opacity, hidden, id, label (2.12.0), and an optional line that overrides designs.line for that paint. When set, designs.stroke must be {basis:"none"}. Absent keeps the singular stroke. Pins before 2.11.0 reject this field.'
       ),
     line: lineDesign.default({ width: 1, format: 'pixel', basis: 'size' }),
+    lines: z
+      .array(lineStackEntry)
+      .min(1)
+      .max(DESIGN_LIST_LIMIT)
+      .optional()
+      .describe(
+        designListDescribe(
+          'line',
+          'Same shape as designs.line. Singular line stays as the all-hidden fallback (and the default stroke-list line).'
+        )
+      ),
     rotate: rotateDesign.default({ basis: 'defined', value: 0 }),
+    rotates: z
+      .array(rotateStackEntry)
+      .min(1)
+      .max(DESIGN_LIST_LIMIT)
+      .optional()
+      .describe(
+        designListDescribe(
+          'rotate',
+          'Same bases as designs.rotate. Singular rotate stays as the all-hidden fallback.'
+        )
+      ),
     image: imageDesign.optional(),
+    images: z
+      .array(imageStackEntry)
+      .min(1)
+      .max(DESIGN_LIST_LIMIT)
+      .optional()
+      .describe(
+        designListDescribe(
+          'image',
+          'Same shape as designs.image. When every entry is hidden, singular image is used when present.'
+        )
+      ),
     placement: placementDesign.optional(),
+    placements: z
+      .array(placementStackEntry)
+      .min(1)
+      .max(DESIGN_LIST_LIMIT)
+      .optional()
+      .describe(
+        designListDescribe(
+          'placement',
+          'Same shape as designs.placement. When every entry is hidden, singular placement is used when present.'
+        )
+      ),
     tone: toneDesign.optional(),
+    tones: z
+      .array(toneStackEntry)
+      .min(1)
+      .max(DESIGN_LIST_LIMIT)
+      .optional()
+      .describe(
+        designListDescribe(
+          'tone',
+          'Same shape as designs.tone. When every entry is hidden, singular tone is used when present.'
+        )
+      ),
     fields: z.array(fieldDesign).min(1).max(8).optional()
   })
   .superRefine((value, ctx) => {
+    const effectiveLayout = topmostVisibleEntry(value.layouts) ?? value.layout;
+    const effectiveRotate = topmostVisibleEntry(value.rotates) ?? value.rotate;
+    const effectivePlacement = topmostVisibleEntry(value.placements) ?? value.placement;
+    const effectiveTone = topmostVisibleEntry(value.tones) ?? value.tone;
+    const effectiveImage = topmostVisibleEntry(value.images) ?? value.image;
+
     const listPixel =
       value.fills?.some((paint) => paint.basis === 'pixel') === true ||
       value.strokes?.some((paint) => paint.basis === 'pixel') === true;
     const needsImage = value.fill.basis === 'pixel' || value.stroke.basis === 'pixel' || listPixel;
-    if (needsImage && value.image === undefined) {
+    if (needsImage && effectiveImage === undefined) {
       ctx.addIssue({
         code: 'custom',
-        path: ['image'],
+        path: effectiveImage === undefined && value.images !== undefined ? ['images'] : ['image'],
         message: 'fill or stroke basis "pixel" requires designs.image'
       });
     }
-    if (value.placement !== undefined && value.image === undefined) {
+    if (effectivePlacement !== undefined && effectiveImage === undefined) {
       ctx.addIssue({
         code: 'custom',
         path: ['image'],
         message: 'placement requires designs.image'
       });
     }
-    if (value.tone !== undefined && value.image === undefined) {
+    if (effectiveTone !== undefined && effectiveImage === undefined) {
       ctx.addIssue({
         code: 'custom',
         path: ['image'],
         message: 'tone requires designs.image'
       });
     }
-    if (value.placement?.action === 'retry' && value.layout.style !== 'random') {
+    if (effectivePlacement?.action === 'retry' && effectiveLayout.style !== 'random') {
       ctx.addIssue({
         code: 'custom',
-        path: ['placement', 'action'],
+        path: value.placements !== undefined ? ['placements'] : ['placement', 'action'],
         message: 'placement action "retry" requires layout "random"'
       });
     }
@@ -132,8 +245,16 @@ export const designs = z
         message: 'designs.strokes replaces designs.stroke; set stroke to {basis:"none"}'
       });
     }
-    checkPaintIds(value.fills, 'fills', ctx);
-    checkPaintIds(value.strokes, 'strokes', ctx);
+    checkListIds(value.fills, 'fills', ctx, 'paint');
+    checkListIds(value.strokes, 'strokes', ctx, 'paint');
+    checkListIds(value.layouts, 'layouts', ctx);
+    checkListIds(value.sizes, 'sizes', ctx);
+    checkListIds(value.palettes, 'palettes', ctx);
+    checkListIds(value.rotates, 'rotates', ctx);
+    checkListIds(value.lines, 'lines', ctx);
+    checkListIds(value.tones, 'tones', ctx);
+    checkListIds(value.placements, 'placements', ctx);
+    checkListIds(value.images, 'images', ctx);
     if (value.fields !== undefined) {
       const targets = value.fields.map((field) => field.target);
       if (new Set(targets).size !== targets.length) {
@@ -145,11 +266,11 @@ export const designs = z
       }
     }
     const fixedRotation =
-      value.rotate.basis === 'defined' && (value.rotate.value === 0 || value.rotate.value === 'N');
-    if (value.layout.style === 'tessellate' && !fixedRotation) {
+      effectiveRotate.basis === 'defined' && (effectiveRotate.value === 0 || effectiveRotate.value === 'N');
+    if (effectiveLayout.style === 'tessellate' && !fixedRotation) {
       ctx.addIssue({
         code: 'custom',
-        path: ['rotate'],
+        path: value.rotates !== undefined ? ['rotates'] : ['rotate'],
         message:
           'layout "tessellate" fixes rotation; omit rotate or use {basis:"defined", value:0} or {basis:"defined", value:"N"}'
       });

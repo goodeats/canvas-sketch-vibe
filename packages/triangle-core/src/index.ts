@@ -29,9 +29,12 @@ export {
   assertItemBudget,
   assertLayoutForEngine,
   assertPngLimitsForEngine,
+  DESIGN_LIST_ENGINE_VERSION,
+  DESIGN_LIST_LIMIT,
   ENGINE_FEATURE_GATES,
   type EngineFeatureGate,
   engineAppliesItemBudget,
+  engineSupportsDesignLists,
   engineSupportsFields,
   engineSupportsLayerTransformRotate,
   engineSupportsPaintLists,
@@ -47,6 +50,7 @@ export {
   layerPaintedItemCount,
   layerPaintPolygonsPerItem,
   layerTransformRotateDegrees,
+  layerUsesDesignLists,
   layerUsesPaintLists,
   PAINT_LIST_ENGINE_VERSION,
   PNG_DECODED_LIMIT_ENGINE,
@@ -55,10 +59,13 @@ export {
   type RecipeDesigns,
   RecipeError,
   type RecipeLayer,
+  resolveStackedDesigns,
+  SINGLE_VALUED_DESIGN_LIST_KEYS,
   STRUCTURED_LAYOUT_ENGINE_VERSION,
   TESSELLATE_ANGLE_ENGINE_VERSION,
   tessellateAngleDegrees,
-  tessellateCoverageSize
+  tessellateCoverageSize,
+  topmostVisibleEntry
 } from './recipe/parse-recipe.js';
 export { type BaseSceneLookup, resolveRecipeBase } from './recipe/resolve-base.js';
 export {

@@ -78,6 +78,8 @@ it to modulate size, rotation, fill lightness, or density (engine 2.5.0).
   the canvas width (1.6.0, `line` range).
 - **paint-stack** — two fills and two strokes stacked on each triangle, with a
   hidden paint that is not drawn (2.11.0, `fills` / `strokes`).
+- **design-stack** — stacked layout, size, palette, and rotate variants with
+  hidden entries ready to toggle (2.12.0); topmost visible wins.
 
 ## Tiling
 

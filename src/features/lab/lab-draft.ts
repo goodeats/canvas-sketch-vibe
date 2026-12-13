@@ -137,11 +137,20 @@ export interface DesignsDraft {
   fill: { basis: string; color?: string; from?: string; to?: string; colors?: string[] };
   stroke?: { basis: string; color?: string; from?: string; to?: string };
   /**
-   * Engine 2.11.0 paint lists. Lab has no editor for these yet; the draft keeps
-   * them so a preset round-trips through preview and save.
+   * Engine 2.11.0 paint lists and engine 2.12.0 single-valued design lists.
+   * Lab has no editor for these yet; the draft keeps them so a preset
+   * round-trips through preview and save.
    */
   fills?: Array<Record<string, unknown>>;
   strokes?: Array<Record<string, unknown>>;
+  layouts?: Array<Record<string, unknown>>;
+  sizes?: Array<Record<string, unknown>>;
+  palettes?: Array<Record<string, unknown>>;
+  rotates?: Array<Record<string, unknown>>;
+  lines?: Array<Record<string, unknown>>;
+  tones?: Array<Record<string, unknown>>;
+  placements?: Array<Record<string, unknown>>;
+  images?: Array<Record<string, unknown>>;
   line?: {
     width: number | string | { min: number | string; max: number | string };
     format?: 'percent' | 'pixel';

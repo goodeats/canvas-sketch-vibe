@@ -24,6 +24,9 @@ opt-in choice.
 
 Engine versions follow SemVer, and `schemaVersion` stays 1 when a field is
 added. Lab marks the latest engine in the picker, and older pins remain available.
+Engine 2.12.0 adds stackable lists for every other design type (`layouts`,
+`sizes`, `palettes`, `rotates`, `lines`, `tones`, `placements`, `images`) where
+the topmost visible entry wins; paint lists keep bottom-to-top stacking.
 Engine 2.11.0 adds stackable `fills` and `strokes` paint lists with per-paint
 opacity and visibility. Engine 2.10.0 adds per-layer rotation for every layout.
 Engine 2.9.0 adds optional tessellate `layout.angle` (degrees or compass, N=0)

@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "name": "design-stack",
+  "description": "One grid of triangles with stacked layout, size, palette, and rotate variants (engine 2.12.0). Hidden entries stay in the recipe for toggling; the topmost visible entry of each list wins. Index 0 is the bottom of each stack.",
+  "canvas": { "width": 640, "height": 640, "background": "#0f172a" },
+  "layers": [
+    {
+      "name": "stack",
+      "designs": {
+        "layout": { "style": "random", "count": 1 },
+        "layouts": [
+          {
+            "id": "scatter",
+            "label": "Scatter",
+            "style": "random",
+            "count": 40,
+            "hidden": true
+          },
+          {
+            "id": "grid-loose",
+            "label": "Loose grid",
+            "style": "grid",
+            "rows": 3,
+            "columns": 3,
+            "hidden": true
+          },
+          {
+            "id": "grid-tight",
+            "label": "Tight grid",
+            "style": "grid",
+            "rows": 5,
+            "columns": 5
+          }
+        ],
+        "size": { "min": 8, "max": 8, "format": "percent", "basis": "canvas-width" },
+        "sizes": [
+          {
+            "id": "tiny",
+            "label": "Tiny",
+            "min": 6,
+            "max": 6,
+            "format": "percent",
+            "basis": "canvas-width",
+            "hidden": true
+          },
+          {
+            "id": "medium",
+            "label": "Medium",
+            "min": 14,
+            "max": 14,
+            "format": "percent",
+            "basis": "canvas-width"
+          }
+        ],
+        "palette": ["#94a3b8"],
+        "palettes": [
+          {
+            "id": "slate",
+            "label": "Slate",
+            "colors": ["#94a3b8", "#64748b"],
+            "hidden": true
+          },
+          {
+            "id": "sunset",
+            "label": "Sunset",
+            "colors": ["#f4a261", "#e76f51", "#e9c46a"]
+          }
+        ],
+        "fill": { "basis": "palette-loop" },
+        "stroke": { "basis": "none" },
+        "rotate": { "basis": "defined", "value": 0 },
+        "rotates": [
+          {
+            "id": "flat",
+            "label": "Flat",
+            "basis": "defined",
+            "value": 0,
+            "hidden": true
+          },
+          {
+            "id": "tilt",
+            "label": "Tilt",
+            "basis": "defined",
+            "value": 15
+          }
+        ]
+      }
+    }
+  ]
+}

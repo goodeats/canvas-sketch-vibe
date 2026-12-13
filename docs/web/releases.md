@@ -61,11 +61,26 @@ public site.
 
 `triangle-core` versions are independent of app deploys. A roll stores the
 exact engine that made it; older pins stay frozen. Current engine:
-**2.11.0**. See [Engine pins](/docs/lab/engines) for why pins matter.
+**2.12.0**. See [Engine pins](/docs/lab/engines) for why pins matter.
 
 Newest first. Filenames in the repo use kebab SemVer (`v2-6-0.ts`).
 Dates use UTC and record when each retained implementation first landed on
 `dev`. The initial two implementations were retained together.
+
+### 2.12.0
+
+**Stackable design lists** · 2026-12-13
+
+Lets every layer design type store stacked variants with eye toggles; topmost visible wins except paints.
+
+Optional `layouts`, `sizes`, `palettes`, `rotates`, `lines`, `tones`,
+`placements`, and `images` (1–8 entries each, index 0 on the bottom) keep
+hidden variants in the recipe for toggling and import/duplicate. The topmost
+visible entry replaces that singular field for generation; all-hidden lists
+fall back to the singular. Paint lists (`fills` / `strokes`) keep Figma-style
+bottom-to-top stacking from 2.11.0. Optional `label` on every list entry
+(including paints). Absent lists stay byte-identical to 2.11.0. Older pins
+reject the new lists. Preset: `design-stack`.
 
 ### 2.11.0
 
