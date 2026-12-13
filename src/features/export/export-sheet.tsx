@@ -1,6 +1,5 @@
 import type { ExportScaleFactor, ExportSheetPreset } from '@shared/rolls/export';
 import { EXPORT_QUALITY_DEFAULT, EXPORT_WIDTH_MAX } from '@shared/rolls/feed';
-import { PRINT_PRESETS } from '@shared/rolls/print';
 import { Download } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -27,6 +26,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useIsMobile } from '@/hooks/use-mobile';
 import { type ExportTarget, previewExportFilename } from './build-export-request';
 import { downloadExport, toastExportSuccess } from './download-export';
+import { PrintExportPresetList } from './print-export-presets';
 import { useExportPreset } from './use-export-preset';
 
 const SCALE_OPTIONS: { value: ExportScaleFactor; label: string }[] = [
@@ -40,12 +40,14 @@ function ExportSheetFields({
   preset,
   onChange,
   target,
-  pending
+  pending,
+  onQuickPrintDownload
 }: {
   preset: ExportSheetPreset;
   onChange: (preset: ExportSheetPreset) => void;
   target: ExportTarget;
   pending: boolean;
+  onQuickPrintDownload: (printSize: string, format: 'png' | 'svg') => void;
 }) {
   const preview = previewExportFilename(preset, target);
   const scaleDisabled = (scale: ExportScaleFactor) =>
@@ -103,7 +105,7 @@ function ExportSheetFields({
               onChange({
                 ...preset,
                 mode: mode as ExportSheetPreset['mode'],
-                printSize: mode === 'print' ? (preset.printSize ?? '8x10') : preset.printSize
+                printSize: mode === 'print' ? (preset.printSize ?? '18x24') : preset.printSize
               })
             }
           >
@@ -112,7 +114,7 @@ function ExportSheetFields({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="scale">Canvas scale</SelectItem>
-              <SelectItem value="print">Print preset</SelectItem>
+              <SelectItem value="print">Print Export</SelectItem>
               <SelectItem value="custom">Custom width</SelectItem>
             </SelectContent>
           </Select>
@@ -163,24 +165,15 @@ function ExportSheetFields({
 
       {preset.mode === 'print' ? (
         <div className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="export-print-size">Print size</Label>
-            <Select
-              value={preset.printSize ?? '8x10'}
-              onValueChange={(printSize) => onChange({ ...preset, printSize })}
-            >
-              <SelectTrigger id="export-print-size" className="min-h-11 w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {PRINT_PRESETS.map((item) => (
-                  <SelectItem key={item.id} value={item.id}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <PrintExportPresetList
+            selectedId={preset.printSize}
+            pending={pending}
+            dpi={preset.dpi}
+            bleed={preset.bleed}
+            cropMarks={preset.cropMarks}
+            onSelect={(printSize) => onChange({ ...preset, printSize, mode: 'print' })}
+            onDownload={onQuickPrintDownload}
+          />
           <div className="flex flex-wrap gap-2">
             {[150, 300].map((dpi) => (
               <Button
@@ -305,11 +298,11 @@ export function ExportSheet({
   const [preset, setPreset] = useExportPreset();
   const [pending, setPending] = useState(false);
 
-  async function onDownload() {
+  async function runDownload(next: ExportSheetPreset) {
     setPending(true);
     try {
-      const filename = await downloadExport(target, preset);
-      toastExportSuccess(filename, preset);
+      const filename = await downloadExport(target, next);
+      toastExportSuccess(filename, next);
       onOpenChange(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not export.');
@@ -318,7 +311,30 @@ export function ExportSheet({
     }
   }
 
-  const fields = <ExportSheetFields preset={preset} onChange={setPreset} target={target} pending={pending} />;
+  async function onDownload() {
+    await runDownload(preset);
+  }
+
+  async function onQuickPrintDownload(printSize: string, format: 'png' | 'svg') {
+    await runDownload({
+      ...preset,
+      mode: 'print',
+      printSize,
+      format,
+      plot: false,
+      dpi: preset.dpi || 300
+    });
+  }
+
+  const fields = (
+    <ExportSheetFields
+      preset={preset}
+      onChange={setPreset}
+      target={target}
+      pending={pending}
+      onQuickPrintDownload={(printSize, format) => void onQuickPrintDownload(printSize, format)}
+    />
+  );
   const actions = (
     <Button type="button" className="min-h-11 w-full" disabled={pending} onClick={() => void onDownload()}>
       <Download />
@@ -332,7 +348,9 @@ export function ExportSheet({
         <DrawerContent className="max-h-[96dvh]">
           <DrawerHeader>
             <DrawerTitle>Export</DrawerTitle>
-            <DrawerDescription>Choose format, size, and metadata for this download.</DrawerDescription>
+            <DrawerDescription>
+              Choose format, size, and Print Export presets for Printful-ready downloads.
+            </DrawerDescription>
           </DrawerHeader>
           <div className="overflow-y-auto px-4 pb-2">{fields}</div>
           <DrawerFooter>{actions}</DrawerFooter>
@@ -346,7 +364,9 @@ export function ExportSheet({
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Export</DialogTitle>
-          <DialogDescription>Choose format, size, and metadata for this download.</DialogDescription>
+          <DialogDescription>
+            Choose format, size, and Print Export presets for Printful-ready downloads.
+          </DialogDescription>
         </DialogHeader>
         {fields}
         <DialogFooter>{actions}</DialogFooter>

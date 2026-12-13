@@ -84,14 +84,19 @@ Named palettes are saved designs (`kind: "palette"`) in SQLite. Apply always sna
 | ------ | ---- | -------------- |
 | `8x10` | 8 × 10 in | 2400 × 3000 |
 | `11x14` | 11 × 14 in | 3300 × 4200 |
+| `12x18` | 12 × 18 in | 3600 × 5400 |
 | `16x20` | 16 × 20 in | 4800 × 6000 |
 | `18x24` | 18 × 24 in | 5400 × 7200 |
+| `24x36` | 24 × 36 in | 7200 × 10800 |
+| `mug-11oz` | 9 × 3.67 in (11 oz wrap) | 2700 × 1100 |
+| `iphone-case` | 6 × 10.67 in | 1800 × 3200 |
+| `sticker-5x5` | 5 × 5 in | 1500 × 1500 |
 | `a4` | 210 × 297 mm | 2480 × 3508 |
 | `a3` | 297 × 420 mm | 3508 × 4961 |
 
-`--format png` (default) writes the PNG, `svg` writes an SVG whose root uses real units (`width="18in" height="24in"`), and `both` writes each. `--bleed` extends the recipe background 0.125 in past trim on every side; `--crop-marks` draws marks in that margin. The art is fitted (contain) inside the trim and the background fills the rest, so a 9:16 canvas on 3:4 paper keeps its composition with background bands. Print exports use the roll's pinned engine and are capped at the recipe canvas maximum (20,000 px per side); a too-high `--dpi` fails with a message naming the requested pixels and the cap. Nothing about the stored recipe, scene, or canvas changes.
+`--format png` (default) writes the PNG, `svg` writes an SVG whose root uses real units (`width="18in" height="24in"`), and `both` writes each. `--bleed` extends the recipe background 0.125 in past trim on every side; `--crop-marks` draws marks in that margin. The art is fitted (contain) inside the trim and the background fills the rest, so a 9:16 canvas on 3:4 paper keeps its composition with background bands. Print exports use the roll's pinned engine and are capped at the recipe canvas maximum (20,000 px per side); a too-high `--dpi` fails with a message naming the requested pixels and the cap. In-process PNG rasterization is also capped at `PRINT_PNG_MAX_PIXELS` (~80 MP on the 1 GB Fly host) so an oversized job fails clearly; download the master SVG instead. Nothing about the stored recipe, scene, or canvas changes — and nothing upscales the stored `1080×1920` preview.
 
-In the rolls UI, open **Size & print…** on a roll (phone or desktop), pick a preset, and toggle bleed/crop marks. The API query is `?size=18x24&dpi=300&bleed=1&crop=1` on `/api/rolls/:id.png` and `.svg`; `width` and `size` are mutually exclusive.
+In the app, open **Export** on a roll, Lab preview, Studio artwork, or an offer's assigned artwork. **Print Export** lists Printful masters (posters, mug, case, sticker) with one-click PNG / Master SVG. The API query is `?size=18x24&dpi=300&bleed=1&crop=1` on `/api/rolls/:id.png` and `.svg`; `width` and `size` are mutually exclusive.
 
 ## Importing legacy sketches
 

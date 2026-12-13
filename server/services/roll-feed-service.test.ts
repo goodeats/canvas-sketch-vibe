@@ -481,7 +481,7 @@ describe('roll feed service', () => {
       const bytes = Buffer.from(print.body);
       assert.equal(bytes.readUInt32BE(16), 5400);
       assert.equal(bytes.readUInt32BE(20), 7200);
-      assert.match(print.filename, /^traingles-.*-5400x7200-300dpi\.png$/);
+      assert.match(print.filename, /^traingles-.*-poster-18x24-300dpi\.png$/);
 
       const bleed = feed.png(roll.id, null, {
         size: '18x24',
@@ -494,7 +494,7 @@ describe('roll feed service', () => {
       const bleedBytes = Buffer.from(bleed.body);
       assert.equal(bleedBytes.readUInt32BE(16), 5475);
       assert.equal(bleedBytes.readUInt32BE(20), 7275);
-      assert.match(bleed.filename, /^traingles-.*-5475x7275-300dpi-bleed-marks\.png$/);
+      assert.match(bleed.filename, /^traingles-.*-poster-18x24-300dpi-bleed-marks\.png$/);
 
       const svg = feed.svg(roll.id, null, {
         size: '18x24',

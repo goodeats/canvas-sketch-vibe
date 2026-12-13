@@ -46,12 +46,16 @@ width, and the roll id with a **Copy** button.
 - **Download** saves the PNG at its stored size.
 - **SVG** is under the same menu, or under **More actions** on a phone. SVG
   stays sharp at any size.
-- **Size & print…** opens the export form. Pick a physical preset (8×10,
-  11×14, 12×18, 16×20, 18×24 in, or A4/A3) for a 300 DPI PNG and a real-unit
-  SVG, optionally with 0.125 in bleed and crop marks. Leave it on **Custom width /
-  original** to re-render at a pixel width with the roll's pinned engine. If
-  that engine is no longer retained, export without a width still returns the
-  stored PNG.
+- **Export** opens the shared sheet (also on Lab and Studio Artwork / Offer).
+  Under **Print Export**, pick a Printful master (poster/canvas 12×18, 18×24,
+  16×20, 24×36; mug wrap; iPhone case; 5×5 sticker) or a paper size (8×10,
+  11×14, A4, A3). Each row shows physical size, aspect ratio, exact pixels, and
+  a 300 DPI badge, with one-click **PNG** or **Master SVG**. Downloads use
+  descriptive names like `…-poster-18x24-300dpi.png`. Optional 0.125 in bleed
+  and crop marks apply to any print size. Leave the sheet on **Canvas scale** or
+  **Custom width** to re-render at a pixel width with the roll's pinned engine.
+  If that engine is no longer retained, export without a width still returns the
+  stored PNG. Print rasters never upscale the stored `1080×1920` preview.
 
 Every export keeps the recipe, seed, and pinned engine, so a later resize
 redraws the same piece. Print sizes are an export transform only; the stored

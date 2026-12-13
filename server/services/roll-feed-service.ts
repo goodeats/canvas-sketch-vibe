@@ -7,6 +7,7 @@ import {
   MCP_RERENDER_RECOVERY_HINT,
   MissingEngineError,
   newSeed,
+  PrintSizeError,
   parseRecipe,
   RecipeError,
   renderSvg,
@@ -44,7 +45,7 @@ import {
   parseCreateRollBody
 } from '../../shared/rolls/lab.js';
 import { embedPngMetadata } from '../../shared/rolls/png-metadata.js';
-import { resolvePrintExport } from '../../shared/rolls/print.js';
+import { printExportFilenameSlug, resolvePrintExport } from '../../shared/rolls/print.js';
 import { parseRerollBody, type RollThreadNode } from '../../shared/rolls/thread.js';
 import { pngToJpg, pngToWebp } from '../export/raster.js';
 
@@ -69,6 +70,7 @@ function recipeIssues(error: RecipeError): { path: string; message: string }[] {
 function failure(error: unknown, fallback: string): RollHttpResult {
   if (error instanceof RecipeError) return json({ message: error.message, issues: recipeIssues(error) }, 400);
   if (error instanceof RollFeedInputError) return json({ message: error.message }, 400);
+  if (error instanceof PrintSizeError) return json({ message: error.message }, 400);
   if (error instanceof MissingEngineError || error instanceof UnresolvedEnginePinError) {
     return json({ message: error.message }, 409);
   }
@@ -248,6 +250,7 @@ function buildStoredRollExport(store: RecipeStore, rollId: string, options: Roll
     heightPx,
     extension: options.format,
     prefix: options.prefix,
+    printSlug: print ? printExportFilenameSlug(print.id) : null,
     dpi: print?.dpi,
     plot: options.plot === true,
     bleed: print?.bleed,
@@ -423,6 +426,7 @@ function buildLabExport(
     heightPx,
     extension: input.sidecar || input.format === 'json' ? 'json' : input.format,
     prefix: input.prefix,
+    printSlug: print ? printExportFilenameSlug(print.id) : null,
     dpi: print?.dpi,
     plot: input.plot === true,
     bleed: print?.bleed,

@@ -47,6 +47,24 @@ describe('print sizes', () => {
     assert.equal(eighteenByTwentyFour.width, '18in');
     assert.equal(eighteenByTwentyFour.height, '24in');
     assert.equal(eighteenByTwentyFour.preset?.id, '18x24');
+
+    const twentyFourByThirtySix = resolvePrintSize('24x36');
+    assert.equal(twentyFourByThirtySix.widthPx, 7200);
+    assert.equal(twentyFourByThirtySix.heightPx, 10800);
+    assert.equal(twentyFourByThirtySix.width, '24in');
+    assert.equal(twentyFourByThirtySix.height, '36in');
+
+    const mug = resolvePrintSize('mug-11oz');
+    assert.equal(mug.widthPx, 2700);
+    assert.equal(mug.heightPx, 1100);
+
+    const phoneCase = resolvePrintSize('iphone-case');
+    assert.equal(phoneCase.widthPx, 1800);
+    assert.equal(phoneCase.heightPx, 3200);
+
+    const sticker = resolvePrintSize('sticker-5x5');
+    assert.equal(sticker.widthPx, 1500);
+    assert.equal(sticker.heightPx, 1500);
   });
 
   it('resolves custom inch and millimetre sizes', () => {
