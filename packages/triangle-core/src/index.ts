@@ -24,6 +24,7 @@ export {
 } from './import/sketch-document-to-recipe.js';
 export { newSeed } from './random.js';
 export {
+  asPaletteEntries,
   assertEngineFeatureGates,
   assertFieldsForEngine,
   assertItemBudget,
@@ -40,6 +41,7 @@ export {
   engineSupportsPaintLists,
   engineSupportsStructuredLayouts,
   engineSupportsTessellateAngle,
+  engineSupportsWeightedPalettes,
   engineUsesDecodedPngLimit,
   engineVersionAtLeast,
   FIELDS_ENGINE_VERSION,
@@ -52,9 +54,17 @@ export {
   layerTransformRotateDegrees,
   layerUsesDesignLists,
   layerUsesPaintLists,
+  layerUsesWeightedPalettes,
+  normalizePaletteEntries,
   PAINT_LIST_ENGINE_VERSION,
+  type PaletteEntry,
   PNG_DECODED_LIMIT_ENGINE,
+  paletteColors,
+  paletteEntry,
+  paletteEntryColors,
+  paletteHasWeightedEntries,
   parseRecipe,
+  pickWeightedPaletteColor,
   type Recipe,
   type RecipeDesigns,
   RecipeError,
@@ -65,7 +75,10 @@ export {
   TESSELLATE_ANGLE_ENGINE_VERSION,
   tessellateAngleDegrees,
   tessellateCoverageSize,
-  topmostVisibleEntry
+  topmostVisibleEntry,
+  WEIGHTED_PALETTE_ENGINE_VERSION,
+  type WeightedPaletteEntry,
+  weightedPaletteEntry
 } from './recipe/parse-recipe.js';
 export { type BaseSceneLookup, resolveRecipeBase } from './recipe/resolve-base.js';
 export {

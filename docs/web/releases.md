@@ -61,11 +61,26 @@ public site.
 
 `triangle-core` versions are independent of app deploys. A roll stores the
 exact engine that made it; older pins stay frozen. Current engine:
-**2.12.0**. See [Engine pins](/docs/lab/engines) for why pins matter.
+**2.13.0**. See [Engine pins](/docs/lab/engines) for why pins matter.
 
 Newest first. Filenames in the repo use kebab SemVer (`v2-6-0.ts`).
 Dates use UTC and record when each retained implementation first landed on
 `dev`. The initial two implementations were retained together.
+
+### 2.13.0
+
+**Weighted palette entries** · 2026-12-13
+
+Lets palette slots use { color, weight } so palette-random can favour ground colours without repeating hex values.
+
+Singular `designs.palette` and stacked `designs.palettes[].colors` accept
+`#rrggbb` (weight 1) or `{ color, weight }` with a positive finite weight.
+`palette-random` (fills and strokes, including paint lists) picks by cumulative
+weight with one RNG draw, so equal-weight and plain-hex palettes stay
+byte-identical to 2.12.0. `palette-selected` and `palette-loop*` use color
+order and ignore weights. Pins before 2.13.0 reject object entries. Preset:
+`weighted-palette`. Named palette library and OKLCH ramps/jitter stay parked
+(see PAT-212 / PAT-90 remainder).
 
 ### 2.12.0
 

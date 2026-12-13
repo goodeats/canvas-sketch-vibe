@@ -6,6 +6,7 @@ import {
   SINGLE_VALUED_DESIGN_LIST_KEYS,
   type SingleValuedDesignListKey
 } from './schema-design-lists.js';
+import { asPaletteEntries, paletteHasWeightedEntries } from './schema-palette.js';
 import { type RecipeV1, recipeV1 } from './schema-v1.js';
 
 export {
@@ -16,6 +17,18 @@ export {
   stripDesignListMeta,
   topmostVisibleEntry
 } from './schema-design-lists.js';
+export {
+  asPaletteEntries,
+  normalizePaletteEntries,
+  type PaletteEntry,
+  paletteColors,
+  paletteEntry,
+  paletteEntryColors,
+  paletteHasWeightedEntries,
+  pickWeightedPaletteColor,
+  type WeightedPaletteEntry,
+  weightedPaletteEntry
+} from './schema-palette.js';
 
 /** Engines before this SemVer enforced the PAT-76 base64-character cap. */
 export const PNG_DECODED_LIMIT_ENGINE = '2.3.0';
@@ -133,9 +146,18 @@ export const PAINT_LIST_ENGINE_VERSION = '2.11.0';
 /** First engine pin that understands stackable single-valued design lists (PAT-264). */
 export const DESIGN_LIST_ENGINE_VERSION = '2.12.0';
 
+/** First engine pin that understands weighted `{ color, weight }` palette entries (PAT-90). */
+export const WEIGHTED_PALETTE_ENGINE_VERSION = '2.13.0';
+
 /** True when the layer opts into stackable fills and/or strokes. */
 export function layerUsesPaintLists(layer: RecipeLayer): boolean {
   return layer.designs.fills !== undefined || layer.designs.strokes !== undefined;
+}
+
+/** True when singular `palette` or any `palettes[].colors` has a `{ color, weight }` entry. */
+export function layerUsesWeightedPalettes(layer: RecipeLayer): boolean {
+  if (paletteHasWeightedEntries(layer.designs.palette)) return true;
+  return (layer.designs.palettes ?? []).some((entry) => paletteHasWeightedEntries(entry.colors));
 }
 
 function paintDraws(paint: { hidden?: boolean; basis: string }): boolean {
@@ -238,6 +260,11 @@ export function engineSupportsPaintLists(engineVersion: string): boolean {
 /** True for 2.12.0 and later. Older pins reject single-valued design lists. */
 export function engineSupportsDesignLists(engineVersion: string): boolean {
   return engineVersionAtLeast(engineVersion, DESIGN_LIST_ENGINE_VERSION);
+}
+
+/** True for 2.13.0 and later. Older pins reject `{ color, weight }` palette entries. */
+export function engineSupportsWeightedPalettes(engineVersion: string): boolean {
+  return engineVersionAtLeast(engineVersion, WEIGHTED_PALETTE_ENGINE_VERSION);
 }
 
 export function assertItemBudget(recipe: Recipe): void {
@@ -352,6 +379,32 @@ function checkDesignLists(recipe: Recipe, engineVersion: string): void {
   }
 }
 
+/** Reject `{ color, weight }` palette entries on a pin that predates engine 2.13.0. */
+function checkWeightedPalette(recipe: Recipe, engineVersion: string): void {
+  for (const [layerIndex, layer] of recipe.layers.entries()) {
+    const lists: Array<{ colors: readonly string[]; path: readonly (string | number)[] }> = [
+      {
+        colors: layer.designs.palette,
+        path: ['layers', layerIndex, 'designs', 'palette']
+      },
+      ...(layer.designs.palettes ?? []).map((entry, paletteIndex) => ({
+        colors: entry.colors,
+        path: ['layers', layerIndex, 'designs', 'palettes', paletteIndex, 'colors'] as const
+      }))
+    ];
+    for (const { colors, path } of lists) {
+      for (const [entryIndex, entry] of asPaletteEntries(colors).entries()) {
+        if (typeof entry === 'string') continue;
+        const entryPath = [...path, entryIndex] as const;
+        const message = `layers[${layerIndex}] weighted palette entry requires engine 2.13.0 or later; engine ${engineVersion} does not support weighted palette entries`;
+        throw new RecipeError(message, [
+          { code: 'custom', path: [...entryPath], message } as z.core.$ZodIssue
+        ]);
+      }
+    }
+  }
+}
+
 /** Reject `layers[].transform.rotate` on a pin that predates engine 2.10.0. */
 function checkLayerTransformRotate(recipe: Recipe, engineVersion: string): void {
   for (const [index, layer] of recipe.layers.entries()) {
@@ -428,6 +481,12 @@ export const ENGINE_FEATURE_GATES: readonly EngineFeatureGate[] = [
     minimum: DESIGN_LIST_ENGINE_VERSION,
     applies: (engineVersion) => !engineSupportsDesignLists(engineVersion),
     check: checkDesignLists
+  },
+  {
+    id: 'weighted-palette',
+    minimum: WEIGHTED_PALETTE_ENGINE_VERSION,
+    applies: (engineVersion) => !engineSupportsWeightedPalettes(engineVersion),
+    check: checkWeightedPalette
   }
 ];
 

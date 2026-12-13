@@ -14,8 +14,9 @@ import {
 import { fieldDesign } from './schema-fields.js';
 import { imageDesign } from './schema-image.js';
 import { layoutDesign, sizeDesign, templateDesign } from './schema-layout.js';
+import { paletteColors } from './schema-palette.js';
 import { placementDesign } from './schema-placement.js';
-import { hexColor, rotation } from './schema-primitives.js';
+import { rotation } from './schema-primitives.js';
 import {
   colorDesign,
   fillDesign,
@@ -100,7 +101,9 @@ export const designs = z
           'Same shape as designs.size. Singular size stays required as the all-hidden fallback.'
         )
       ),
-    palette: z.array(hexColor).min(1),
+    palette: paletteColors.describe(
+      'Palette colors for palette-* bases. Each entry is `#rrggbb` (weight 1) or `{ color, weight }` (engine 2.13.0). palette-random picks by cumulative weight with one RNG draw; palette-selected and palette-loop* use color order and ignore weights. Pins before 2.13.0 reject object entries. Repeating a hex remains a valid equal-weight shorthand.'
+    ),
     palettes: z
       .array(paletteStackEntry)
       .min(1)
@@ -109,7 +112,7 @@ export const designs = z
       .describe(
         designListDescribe(
           'palette',
-          'Each entry has colors (hex list). Singular palette stays required as the all-hidden fallback.'
+          'Each entry has colors (`#rrggbb` or `{ color, weight }` from engine 2.13.0). Singular palette stays required as the all-hidden fallback.'
         )
       ),
     fill: fillDesign,
