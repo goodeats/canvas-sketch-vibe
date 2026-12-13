@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "name": "weighted-palette",
+  "description": "Dominant cool ground with rare warm accent triangles via weighted palette entries (engine 2.13.0). Most fills land on slate/steel; a small weight pulls coral accents without repeating hex values.",
+  "canvas": { "width": 640, "height": 640, "background": "#0b1220" },
+  "layers": [
+    {
+      "name": "weighted",
+      "designs": {
+        "layout": { "style": "grid", "rows": 8, "columns": 8 },
+        "size": { "min": 11, "max": 11, "format": "percent", "basis": "canvas-width" },
+        "palette": [
+          { "color": "#94a3b8", "weight": 12 },
+          { "color": "#64748b", "weight": 6 },
+          { "color": "#e2e8f0", "weight": 3 },
+          { "color": "#f97316", "weight": 1 }
+        ],
+        "fill": { "basis": "palette-random" },
+        "stroke": { "basis": "none" },
+        "rotate": { "basis": "values-random", "values": [0, 180] }
+      }
+    }
+  ]
+}

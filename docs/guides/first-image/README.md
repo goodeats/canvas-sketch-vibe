@@ -30,7 +30,7 @@ Don't start from a blank recipe. Start from something close and change it.
 
 ![Step 1: the green-field preset](images/first-piece-step-1.png)
 
-`recipes/01-start.json` is the `green-field` preset renamed `first-piece`: 2,500 triangles on green, mostly green with a little coral, white outlines, any rotation. The coral reads as sparse because the palette lists green three times and coral once. **Repeating a color is how you weight it.**
+`recipes/01-start.json` is the `green-field` preset renamed `first-piece`: 2,500 triangles on green, mostly green with a little coral, white outlines, any rotation. The coral reads as sparse because the palette lists green three times and coral once. **Repeating a color is how you weight it** (on engine 2.13.0 you can also write `{ "color": "#2e7d32", "weight": 3 }` instead of repeating the hex).
 
 > **Chat:** "Show me the triangle presets, then roll green-field."
 

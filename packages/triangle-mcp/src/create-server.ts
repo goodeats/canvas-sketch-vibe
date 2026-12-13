@@ -300,7 +300,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
               '',
               'Loop:',
               '1. Call list_presets and copy the starting recipe. Do not invent one from nothing.',
-              '2. Edit the fewest recipe fields for the idea. Prefer ranges (size.min/max, rotate.min/max, palette weighting by repeating colors) over fixed values.',
+              '2. Edit the fewest recipe fields for the idea. Prefer ranges (size.min/max, rotate.min/max, palette weighting via { color, weight } (engine 2.13.0) or repeating hexes) over fixed values.',
               '3. Call roll with count 3–4 and width 512 (384 hosted), then actually look at the images before replying. count × width must stay ≤ 8192 preview pixels.',
               '4. Say what changed and what you see. If it misses the ask, adjust and roll again without asking me first.',
               '5. Keep the recipe and rolls (save defaults to true). Star the keeper with star_roll; list_rolls with starred true is the portfolio.',

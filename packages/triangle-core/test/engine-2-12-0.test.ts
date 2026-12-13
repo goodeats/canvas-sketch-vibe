@@ -7,6 +7,7 @@ import {
   generate,
   isReleasedEngine,
   layerUsesDesignLists,
+  layerUsesWeightedPalettes,
   parseRecipe,
   renderSvg,
   resolveStackedDesigns,
@@ -47,8 +48,8 @@ function itemRotations(scene: Scene): number[] {
 }
 
 describe('engine 2.12.0 stackable design lists (PAT-264)', () => {
-  it('is the current released engine', () => {
-    expect(ENGINE_VERSION).toBe('2.12.0');
+  it('is a released engine under the current tip', () => {
+    expect(ENGINE_VERSION).toBe('2.13.0');
     expect(isReleasedEngine('2.12.0')).toBe(true);
   });
 
@@ -71,7 +72,9 @@ describe('engine 2.12.0 stackable design lists (PAT-264)', () => {
     let checked = 0;
     for (const file of readdirSync(recipesRoot).filter((name) => name.endsWith('.json'))) {
       const recipe = parseRecipe(JSON.parse(readFileSync(join(recipesRoot, file), 'utf8')));
-      if (recipe.layers.some((layer) => layerUsesDesignLists(layer.designs))) {
+      if (
+        recipe.layers.some((layer) => layerUsesDesignLists(layer.designs) || layerUsesWeightedPalettes(layer))
+      ) {
         continue;
       }
       const previous = generate(recipe, goldenSeed, '2.11.0');
@@ -163,7 +166,7 @@ describe('engine 2.12.0 stackable design lists (PAT-264)', () => {
       ),
       goldenSeed
     );
-    expect(topmost.engineVersion).toBe('2.12.0');
+    expect(topmost.engineVersion).toBe('2.13.0');
     expect(topmost.items).toHaveLength(4);
     expect(artwork(topmost)).toEqual(artwork(expected));
     expect(itemRotations(topmost)).toEqual(itemRotations(expected));

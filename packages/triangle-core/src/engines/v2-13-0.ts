@@ -75,13 +75,20 @@ import { createStream, type RandomStream } from './rng-v2-13-0.js';
  * the others. Visible paints stack bottom to top (fills, then strokes) on one
  * triangle inset by the widest visible stroke. `hidden: true` skips the paint.
  *
- * Engine 2.13.0 (PAT-264) adds optional stackable lists for every other design
+ * Engine 2.12.0 (PAT-264) adds optional stackable lists for every other design
  * type: `layouts`, `sizes`, `palettes`, `rotates`, `lines`, `tones`,
  * `placements`, and `images`. Index 0 is the bottom of the stack (same as
  * paints). The topmost visible entry wins and replaces that singular field for
  * generation; hidden entries stay in the recipe and do not change RNG streams
  * or output. When every entry is hidden the singular field is used. Paint lists
  * keep bottom-to-top stacking. `fields` stays a multi-target list (not variants).
+ *
+ * Engine 2.13.0 (PAT-90) accepts weighted palette entries (`#rrggbb` or
+ * `{ color, weight }`) in singular `palette` and stacked `palettes[].colors`.
+ * `palette-random` (fills and strokes, including paint lists) picks by
+ * cumulative weight with one RNG draw so equal-weight / plain-hex palettes stay
+ * byte-identical to 2.12.0. `palette-selected` and `palette-loop*` use color
+ * order and ignore weights. Older pins reject object entries.
  */
 export const ENGINE_V2_13_0 = '2.13.0';
 
@@ -1662,6 +1669,38 @@ function resolveLineWidth(
   return (width / 100) * basisLength;
 }
 
+/** Runtime palette slot: plain hex or `{ color, weight }` (PAT-90). Frozen with 2.13.0. */
+type PaletteEntry = string | { color: string; weight: number };
+
+function asPaletteEntries(palette: readonly string[]): readonly PaletteEntry[] {
+  return palette as unknown as readonly PaletteEntry[];
+}
+
+function normalizePaletteEntries(palette: readonly PaletteEntry[]): Array<{ color: string; weight: number }> {
+  return palette.map((entry) =>
+    typeof entry === 'string' ? { color: entry, weight: 1 } : { color: entry.color, weight: entry.weight }
+  );
+}
+
+function paletteEntryColors(palette: readonly PaletteEntry[]): string[] {
+  return normalizePaletteEntries(palette).map((entry) => entry.color);
+}
+
+/**
+ * Weighted pick with one already-drawn unit float in [0, 1).
+ * Equal weights match `items[Math.floor(u * items.length)]` from 2.12.0.
+ */
+function pickWeightedPaletteColor(palette: readonly PaletteEntry[], unitFloat: number): string {
+  const entries = normalizePaletteEntries(palette);
+  const totalWeight = entries.reduce((sum, entry) => sum + entry.weight, 0);
+  let cursor = unitFloat * totalWeight;
+  for (const entry of entries) {
+    cursor -= entry.weight;
+    if (cursor < 0) return entry.color;
+  }
+  return entries[entries.length - 1]!.color;
+}
+
 function resolveColor(
   design: ColorDesign,
   palette: string[],
@@ -1672,6 +1711,8 @@ function resolveColor(
   if (design.basis === 'pixel') return sampled;
   // One draw from this design's stream (fill or stroke), and only for this basis.
   if (design.basis === 'range') return interpolateRangeHex(design.from, design.to, random.float());
+  const entries = asPaletteEntries(palette);
+  const colors = paletteEntryColors(entries);
   switch (design.basis) {
     case 'none':
       return null;
@@ -1680,13 +1721,14 @@ function resolveColor(
     case 'random':
       return `#${random.int(0, 0xffffff).toString(16).padStart(6, '0')}`;
     case 'palette-selected':
-      return palette[0]!;
+      return colors[0]!;
     case 'palette-random':
-      return random.pick(palette);
+      // One float — equal weights match random.pick(hex[]) from 2.12.0.
+      return pickWeightedPaletteColor(entries, random.float());
     case 'palette-loop':
-      return palette[index % palette.length]!;
+      return colors[index % colors.length]!;
     case 'palette-loop-reverse':
-      return palette[palette.length - 1 - (index % palette.length)]!;
+      return colors[colors.length - 1 - (index % colors.length)]!;
   }
 }
 

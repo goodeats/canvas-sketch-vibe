@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { imageDesign } from './schema-image.js';
 import type { layoutDesign, sizeDesign } from './schema-layout.js';
+import { paletteColors } from './schema-palette.js';
 import { placementDesign } from './schema-placement.js';
-import { hexColor, rotation } from './schema-primitives.js';
+import { rotation } from './schema-primitives.js';
 import type { lineDesign, rotateDesign } from './schema-style.js';
 import { toneDesign } from './schema-tone.js';
 
@@ -93,7 +94,9 @@ export const sizeStackEntry = z
 
 /** One entry in `designs.palettes` (engine 2.12.0). `colors` replaces singular `palette`. */
 export const paletteStackEntry = z.strictObject({
-  colors: z.array(hexColor).min(1),
+  colors: paletteColors.describe(
+    'Palette colors: `#rrggbb` or `{ color, weight }` (engine 2.13.0). Weights apply to palette-random only.'
+  ),
   ...designListMeta
 });
 
