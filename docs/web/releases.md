@@ -69,9 +69,18 @@ Dates use UTC and record when each retained implementation first landed on
 
 ### 2.12.0
 
-**TODO** · 2026-12-13
+**Stackable design lists** · 2026-12-13
 
-Describe this engine release before merging.
+Lets every layer design type store stacked variants with eye toggles; topmost visible wins except paints.
+
+Optional `layouts`, `sizes`, `palettes`, `rotates`, `lines`, `tones`,
+`placements`, and `images` (1–8 entries each, index 0 on the bottom) keep
+hidden variants in the recipe for toggling and import/duplicate. The topmost
+visible entry replaces that singular field for generation; all-hidden lists
+fall back to the singular. Paint lists (`fills` / `strokes`) keep Figma-style
+bottom-to-top stacking from 2.11.0. Optional `label` on every list entry
+(including paints). Absent lists stay byte-identical to 2.11.0. Older pins
+reject the new lists. Preset: `design-stack`.
 
 ### 2.11.0
 

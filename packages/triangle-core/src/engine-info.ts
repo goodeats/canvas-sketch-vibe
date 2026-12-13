@@ -154,10 +154,11 @@ export const ENGINE_RELEASES = [
   },
   {
     version: '2.12.0',
-    title: 'TODO',
-    summary: 'Describe this engine release before merging.',
+    title: 'Stackable design lists',
+    summary:
+      'Lets every layer design type store stacked variants with eye toggles; topmost visible wins except paints.',
     date: '2026-12-13',
-    gates: []
+    gates: ['design-lists']
   }
 ] as const satisfies readonly EngineReleaseInfo[];
 

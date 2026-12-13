@@ -67,13 +67,21 @@ import { createStream, type RandomStream } from './rng-v2-12-0.js';
  * A density field then takes one extra `field` draw per slot, in generation order,
  * even when that slot is placement-skipped or density-culled.
  *
- * Engine 2.12.0 (PAT-262) adds optional `designs.fills` and `designs.strokes`.
+ * Engine 2.11.0 (PAT-262) adds optional `designs.fills` and `designs.strokes`.
  * When both are absent the singular path below is the 2.10.0 generator.
  * A list replaces that side only: the other side keeps `seed:layerN:fill` or
  * `seed:layerN:stroke` / `line`. Each list paint draws from
  * `seed:layerN:<kind>:<id|index>` so hiding or appending a paint does not move
  * the others. Visible paints stack bottom to top (fills, then strokes) on one
  * triangle inset by the widest visible stroke. `hidden: true` skips the paint.
+ *
+ * Engine 2.12.0 (PAT-264) adds optional stackable lists for every other design
+ * type: `layouts`, `sizes`, `palettes`, `rotates`, `lines`, `tones`,
+ * `placements`, and `images`. Index 0 is the bottom of the stack (same as
+ * paints). The topmost visible entry wins and replaces that singular field for
+ * generation; hidden entries stay in the recipe and do not change RNG streams
+ * or output. When every entry is hidden the singular field is used. Paint lists
+ * keep bottom-to-top stacking. `fields` stays a multi-target list (not variants).
  */
 export const ENGINE_V2_12_0 = '2.12.0';
 
@@ -304,6 +312,82 @@ function needsPixel(designs: RecipeDesigns): boolean {
 
 function needsImage(designs: RecipeDesigns): boolean {
   return needsPixel(designs) || designs.placement !== undefined || designs.tone !== undefined;
+}
+
+type DesignListMeta = { id?: string; label?: string; hidden?: boolean };
+
+/** Last visible entry wins; index 0 is the bottom of the stack (same as paints). */
+function topmostVisibleEntry<T extends DesignListMeta>(list: readonly T[] | undefined): T | undefined {
+  if (list === undefined) return undefined;
+  for (let index = list.length - 1; index >= 0; index -= 1) {
+    const entry = list[index];
+    if (entry !== undefined && entry.hidden !== true) return entry;
+  }
+  return undefined;
+}
+
+function stripDesignListMeta<T extends DesignListMeta>(entry: T): Omit<T, 'id' | 'label' | 'hidden'> {
+  const { id: _id, label: _label, hidden: _hidden, ...rest } = entry;
+  return rest;
+}
+
+/**
+ * Collapse single-valued design lists onto singular fields for generation.
+ * Paint lists stay intact for the stack path. Frozen copy of the live helper —
+ * do not import live `resolveStackedDesigns` into this engine.
+ */
+function resolveStackedDesigns(designs: RecipeDesigns): RecipeDesigns {
+  const next: RecipeDesigns = { ...designs };
+
+  const layoutEntry = topmostVisibleEntry(designs.layouts);
+  if (layoutEntry !== undefined) {
+    next.layout = stripDesignListMeta(layoutEntry) as RecipeDesigns['layout'];
+  }
+  delete next.layouts;
+
+  const sizeEntry = topmostVisibleEntry(designs.sizes);
+  if (sizeEntry !== undefined) {
+    next.size = stripDesignListMeta(sizeEntry) as RecipeDesigns['size'];
+  }
+  delete next.sizes;
+
+  const paletteEntry = topmostVisibleEntry(designs.palettes);
+  if (paletteEntry !== undefined) {
+    next.palette = paletteEntry.colors;
+  }
+  delete next.palettes;
+
+  const rotateEntry = topmostVisibleEntry(designs.rotates);
+  if (rotateEntry !== undefined) {
+    next.rotate = stripDesignListMeta(rotateEntry) as RecipeDesigns['rotate'];
+  }
+  delete next.rotates;
+
+  const lineEntry = topmostVisibleEntry(designs.lines);
+  if (lineEntry !== undefined) {
+    next.line = stripDesignListMeta(lineEntry) as RecipeDesigns['line'];
+  }
+  delete next.lines;
+
+  const toneEntry = topmostVisibleEntry(designs.tones);
+  if (toneEntry !== undefined) {
+    next.tone = stripDesignListMeta(toneEntry) as RecipeDesigns['tone'];
+  }
+  delete next.tones;
+
+  const placementEntry = topmostVisibleEntry(designs.placements);
+  if (placementEntry !== undefined) {
+    next.placement = stripDesignListMeta(placementEntry) as RecipeDesigns['placement'];
+  }
+  delete next.placements;
+
+  const imageEntry = topmostVisibleEntry(designs.images);
+  if (imageEntry !== undefined) {
+    next.image = stripDesignListMeta(imageEntry) as RecipeDesigns['image'];
+  }
+  delete next.images;
+
+  return next;
 }
 
 /**
@@ -1063,11 +1147,15 @@ function generateLayer(
   seed: string,
   base: BaseLockContext | undefined
 ): SceneItem[] {
-  if (layer.designs.fills !== undefined || layer.designs.strokes !== undefined) {
-    return generatePaintListLayer(canvas, layer, layerIndex, seed, base);
+  const resolvedLayer: RecipeLayer = {
+    ...layer,
+    designs: resolveStackedDesigns(layer.designs)
+  };
+  if (resolvedLayer.designs.fills !== undefined || resolvedLayer.designs.strokes !== undefined) {
+    return generatePaintListLayer(canvas, resolvedLayer, layerIndex, seed, base);
   }
-  const designs = layer.designs;
-  const frame = resolveLayerLayoutFrame(canvas, layer);
+  const designs = resolvedLayer.designs;
+  const frame = resolveLayerLayoutFrame(canvas, resolvedLayer);
   const streams = {
     position: createStream(seed, layerIndex, 'position'),
     size: createStream(seed, layerIndex, 'size'),
@@ -1102,7 +1190,7 @@ function generateLayer(
   const sampleRgba = (x: number, y: number) =>
     image === undefined ? null : samplePixelRgba(image, canvas, fit, x, y);
 
-  const layerRotateDeg = layerTransformRotateDeg(layer);
+  const layerRotateDeg = layerTransformRotateDeg(resolvedLayer);
   const cx = frame.x + frame.width / 2;
   const cy = frame.y + frame.height / 2;
   // Non-zero layer rotate: generate over the AABB of the rotated frame so content

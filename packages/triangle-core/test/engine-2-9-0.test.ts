@@ -96,7 +96,7 @@ function scanFrameCoverage(
 
 describe('engine 2.9.0 rotatable tessellate (PAT-124)', () => {
   it('is the current released engine', () => {
-    expect(ENGINE_VERSION).toBe('2.11.0');
+    expect(ENGINE_VERSION).toBe('2.12.0');
     expect(isReleasedEngine('2.9.0')).toBe(true);
   });
 
@@ -158,7 +158,17 @@ describe('engine 2.9.0 rotatable tessellate (PAT-124)', () => {
       // PAT-262 paint-list fixtures require engine 2.11.0.
       if (
         recipe.layers.some(
-          (layer) => layer.designs.fills !== undefined || layer.designs.strokes !== undefined
+          (layer) =>
+            layer.designs.fills !== undefined ||
+            layer.designs.strokes !== undefined ||
+            layer.designs.layouts !== undefined ||
+            layer.designs.sizes !== undefined ||
+            layer.designs.palettes !== undefined ||
+            layer.designs.rotates !== undefined ||
+            layer.designs.lines !== undefined ||
+            layer.designs.tones !== undefined ||
+            layer.designs.placements !== undefined ||
+            layer.designs.images !== undefined
         )
       ) {
         continue;

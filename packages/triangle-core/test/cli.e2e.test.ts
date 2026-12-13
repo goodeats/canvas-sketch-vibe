@@ -22,6 +22,7 @@ const strokeWidthRange = join(packageRoot, 'fixtures', 'recipes', 'v1', 'stroke-
 const colorRange = join(packageRoot, 'fixtures', 'recipes', 'v1', 'color-range.json');
 const placementSkip = join(packageRoot, 'fixtures', 'recipes', 'v1', 'placement-skip-quadrant.json');
 const paintStack = join(packageRoot, 'fixtures', 'recipes', 'v1', 'paint-stack.json');
+const designStack = join(packageRoot, 'fixtures', 'recipes', 'v1', 'design-stack.json');
 
 async function triangle(...args: string[]) {
   try {
@@ -68,6 +69,19 @@ describe('triangle CLI', () => {
     expect(svg).toContain('fill-opacity="0.45"');
     expect(svg).toContain('stroke-opacity="0.8"');
     expect(svg).not.toContain('#abcdef');
+    expect(pngSize(roll.png)).toEqual({ width: 640, height: 640 });
+  });
+
+  it('rolls a design stack using the topmost visible layout, size, palette, and rotate', async () => {
+    const result = await triangle('roll', designStack, '--seed', 'e2e', '--out', out, '--format', 'both');
+    expect(result.code, result.stderr).toBe(0);
+    const [roll] = lines(result.stdout);
+    expect(roll).toMatchObject({ seed: 'e2e', items: 25, engineVersion: ENGINE_VERSION });
+    const svg = readFileSync(roll.svg, 'utf8');
+    expect(svg).toContain('#f4a261');
+    expect(svg).toContain('#e76f51');
+    expect(svg).toContain('#e9c46a');
+    expect(svg).not.toContain('#94a3b8');
     expect(pngSize(roll.png)).toEqual({ width: 640, height: 640 });
   });
 

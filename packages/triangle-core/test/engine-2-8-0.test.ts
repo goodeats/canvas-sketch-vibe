@@ -114,7 +114,7 @@ function scanNonBackgroundBounds(png: Buffer, backgroundHex: string) {
 describe('engine 2.8.0 framed tessellate clip (PAT-122)', () => {
   it('remains a released historical engine', () => {
     expect(isReleasedEngine('2.8.0')).toBe(true);
-    expect(ENGINE_VERSION).toBe('2.11.0');
+    expect(ENGINE_VERSION).toBe('2.12.0');
   });
 
   it('keeps unframed tessellate byte-identical to 2.7.0 including the seam hairline', () => {
@@ -175,7 +175,17 @@ describe('engine 2.8.0 framed tessellate clip (PAT-122)', () => {
       // PAT-262 paint-list fixtures require engine 2.11.0.
       if (
         recipe.layers.some(
-          (layer) => layer.designs.fills !== undefined || layer.designs.strokes !== undefined
+          (layer) =>
+            layer.designs.fills !== undefined ||
+            layer.designs.strokes !== undefined ||
+            layer.designs.layouts !== undefined ||
+            layer.designs.sizes !== undefined ||
+            layer.designs.palettes !== undefined ||
+            layer.designs.rotates !== undefined ||
+            layer.designs.lines !== undefined ||
+            layer.designs.tones !== undefined ||
+            layer.designs.placements !== undefined ||
+            layer.designs.images !== undefined
         )
       ) {
         continue;
