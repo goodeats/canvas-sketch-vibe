@@ -26,7 +26,7 @@ const cyanOutlines = JSON.parse(
 
 describe('exact engine dispatcher', () => {
   it('retains current and historical engines as literal SemVer, not ranges', () => {
-    expect(ENGINE_VERSION).toBe('2.12.0');
+    expect(ENGINE_VERSION).toBe('2.13.0');
     expect(RELEASED_ENGINE_VERSIONS).toEqual([
       '1.0.0',
       '1.1.0',
@@ -48,7 +48,8 @@ describe('exact engine dispatcher', () => {
       '2.9.0',
       '2.10.0',
       '2.11.0',
-      '2.12.0'
+      '2.12.0',
+      '2.13.0'
     ]);
     expect(RELEASED_ENGINE_VERSIONS).toContain(ENGINE_VERSION);
     expect(isReleasedEngine('1.0.0')).toBe(true);
@@ -72,6 +73,7 @@ describe('exact engine dispatcher', () => {
     expect(isReleasedEngine('2.10.0')).toBe(true);
     expect(isReleasedEngine('2.11.0')).toBe(true);
     expect(isReleasedEngine('2.12.0')).toBe(true);
+    expect(isReleasedEngine('2.13.0')).toBe(true);
     expect(isReleasedEngine('1.0.1')).toBe(false);
     expect(isReleasedEngine('0.9.0')).toBe(false);
     expect(isReleasedEngine('^1.0.0')).toBe(false);
@@ -135,7 +137,8 @@ describe('exact engine dispatcher', () => {
         '2.9.0',
         '2.10.0',
         '2.11.0',
-        '2.12.0'
+        '2.12.0',
+        '2.13.0'
       ]);
       expect(missing.message).toContain('1.0.1');
       expect(missing.message).not.toContain('certified');

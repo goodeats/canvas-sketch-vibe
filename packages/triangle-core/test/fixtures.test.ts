@@ -43,7 +43,9 @@ const CURRENT_ENGINE_SVG_SUFFIX: Record<string, string> = {
   // Stackable fills and strokes (PAT-262) are 2.11.0-only.
   'paint-stack': '.2-11-0',
   // Stackable design lists (PAT-264) are 2.12.0-only.
-  'design-stack': '.2-12-0'
+  'design-stack': '.2-12-0',
+  // Weighted palette entries (PAT-90) are 2.13.0-only.
+  'weighted-palette': '.2-13-0'
 };
 
 describe('recipe fixtures (every schema version, forever)', () => {

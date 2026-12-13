@@ -80,6 +80,8 @@ it to modulate size, rotation, fill lightness, or density (engine 2.5.0).
   hidden paint that is not drawn (2.11.0, `fills` / `strokes`).
 - **design-stack** — stacked layout, size, palette, and rotate variants with
   hidden entries ready to toggle (2.12.0); topmost visible wins.
+- **weighted-palette** — dominant cool ground with rare warm accents via
+  `{ color, weight }` palette entries (2.13.0); no hex repetition.
 
 ## Tiling
 

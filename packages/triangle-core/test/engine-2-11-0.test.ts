@@ -11,6 +11,7 @@ import {
   layerPaintedItemCount,
   layerPaintPolygonsPerItem,
   layerUsesDesignLists,
+  layerUsesWeightedPalettes,
   parseRecipe,
   renderPlotSvg,
   renderSvg,
@@ -87,7 +88,8 @@ describe('engine 2.11.0 stackable fills and strokes (PAT-262)', () => {
           (layer) =>
             layer.designs.fills !== undefined ||
             layer.designs.strokes !== undefined ||
-            layerUsesDesignLists(layer.designs)
+            layerUsesDesignLists(layer.designs) ||
+            layerUsesWeightedPalettes(layer)
         )
       ) {
         continue;
@@ -185,7 +187,7 @@ describe('engine 2.11.0 stackable fills and strokes (PAT-262)', () => {
       })
     );
     const scene = generate(recipe, goldenSeed);
-    expect(scene.engineVersion).toBe('2.12.0');
+    expect(scene.engineVersion).toBe('2.13.0');
     const item = scene.items[0]!;
     expect(item.paints?.map((paint) => paint.fill ?? paint.stroke)).toEqual([
       '#f4a261',

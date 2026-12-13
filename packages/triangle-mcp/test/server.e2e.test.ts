@@ -813,7 +813,7 @@ describe('triangle MCP server over stdio', () => {
     const rolled = await call('roll', { recipe, seed: 'golden', width: 200, save: false });
     expect(rolled.isError).toBeFalsy();
     expect(structured<{ rolls: Roll[] }>(rolled).rolls[0]).toMatchObject({
-      engineVersion: '2.12.0',
+      engineVersion: '2.13.0',
       items: 12
     });
 
