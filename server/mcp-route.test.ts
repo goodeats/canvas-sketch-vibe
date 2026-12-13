@@ -130,6 +130,88 @@ const mcpPost = (base: string, init: RequestInit = {}) =>
     }
   });
 
+function isIgnorableEarlyClose(error: Error): boolean {
+  const code = (error as NodeJS.ErrnoException).code;
+  return code === 'EPIPE' || code === 'ECONNRESET';
+}
+
+/**
+ * POST /mcp through `http.request` instead of `fetch()`.
+ * The SDK answers 413 and closes without draining an oversized body; on macOS's smaller
+ * loopback buffer, undici then aborts with EPIPE before reading that 413 (PAT-269).
+ */
+function mcpPostOversized(
+  base: string,
+  body: string,
+  extraHeaders: Record<string, string>
+): Promise<{ status: number; json: unknown }> {
+  const url = new URL(`${base}/mcp`);
+  const payload = Buffer.from(body);
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let sawResponse = false;
+
+    const fail = (error: Error) => {
+      if (settled) return;
+      settled = true;
+      reject(error);
+    };
+
+    const req = http.request(
+      {
+        hostname: url.hostname,
+        port: url.port,
+        path: '/mcp',
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          connection: 'close',
+          'content-length': payload.length,
+          ...extraHeaders
+        }
+      },
+      (res) => {
+        sawResponse = true;
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => {
+          chunks.push(chunk);
+        });
+        res.on('end', () => {
+          if (settled) return;
+          settled = true;
+          try {
+            const json: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+            resolve({ status: res.statusCode ?? 0, json });
+          } catch (error) {
+            reject(error instanceof Error ? error : new Error(String(error)));
+          }
+        });
+        res.on('error', fail);
+      }
+    );
+
+    req.on('error', (error) => {
+      // Server closed after 413 without draining the body. Ignore the write-side
+      // EPIPE/ECONNRESET; the `response` listener still reads the 413. Other errors
+      // before any response (ECONNREFUSED, etc.) are real failures.
+      if (isIgnorableEarlyClose(error)) return;
+      fail(error);
+    });
+    req.on('close', () => {
+      if (settled || sawResponse) return;
+      setImmediate(() => {
+        if (!settled && !sawResponse) {
+          fail(new Error('connection closed before the 413 response arrived'));
+        }
+      });
+    });
+
+    req.write(payload);
+    req.end();
+  });
+}
+
 async function connect(base: string, bearer: string, era: 'modern' | 'legacy') {
   const client = new Client(
     { name: 'triangle-http-e2e', version: '1.0.0' },
@@ -245,12 +327,10 @@ describe('hosted Streamable HTTP MCP', () => {
     assert.ok(Buffer.byteLength(oversized) > MCP_HTTP_MAX_REQUEST_BODY_BYTES);
     // `connection: close` is honest client behavior and keeps the test fast: the SDK answers 413
     // without draining the body, so a keep-alive socket would sit until the server timeout.
-    const rejected = await mcpPost(base, {
-      body: oversized,
-      headers: { ...auth, connection: 'close' }
-    });
+    // `http.request` (not fetch/undici) still surfaces that 413 when the write hits EPIPE.
+    const rejected = await mcpPostOversized(base, oversized, auth);
     assert.equal(rejected.status, 413);
-    const rpc = (await rejected.json()) as { error: { code: number; message: string } };
+    const rpc = rejected.json as { error: { code: number; message: string } };
     assert.equal(rpc.error.code, -32000);
     assert.match(
       rpc.error.message,
