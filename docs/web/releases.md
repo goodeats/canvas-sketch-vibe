@@ -61,11 +61,17 @@ public site.
 
 `triangle-core` versions are independent of app deploys. A roll stores the
 exact engine that made it; older pins stay frozen. Current engine:
-**2.11.0**. See [Engine pins](/docs/lab/engines) for why pins matter.
+**2.12.0**. See [Engine pins](/docs/lab/engines) for why pins matter.
 
 Newest first. Filenames in the repo use kebab SemVer (`v2-6-0.ts`).
 Dates use UTC and record when each retained implementation first landed on
 `dev`. The initial two implementations were retained together.
+
+### 2.12.0
+
+**TODO** · 2026-12-13
+
+Describe this engine release before merging.
 
 ### 2.11.0
 

@@ -151,6 +151,13 @@ export const ENGINE_RELEASES = [
     summary: 'Lets a layer stack multiple fills and strokes with per-paint opacity and visibility.',
     date: '2026-12-12',
     gates: ['paint-lists']
+  },
+  {
+    version: '2.12.0',
+    title: 'TODO',
+    summary: 'Describe this engine release before merging.',
+    date: '2026-12-13',
+    gates: []
   }
 ] as const satisfies readonly EngineReleaseInfo[];
 
