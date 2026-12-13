@@ -89,23 +89,29 @@ accepts up to 200,000 items.
 The same recipe, seed, and pinned engine always draw the same piece, so a seed
 is worth keeping.
 
-## Find a control as you type
+## Find a control
 
-The input pinned at the bottom of the centre column finds the controls you
-already have. Type a word such as `palette`, `line`, `seed`, or `recipe json`;
-press **Enter** or tap a suggestion to jump to that control, focus it, and ring
-it briefly. Nothing in the recipe changes.
+Lab's command palette finds the controls you already have. Open it with
+**⌘K** / **Ctrl+K**, `/`, or the search button in the header. There is no
+permanent search bar under the canvas. Type a word such as `palette`, `line`,
+`seed`, or `recipe json`; press **Enter** or tap a suggestion to jump to that
+control, focus it, and ring it briefly. Nothing in the recipe changes.
 
-A bare design word finds the first layer. Add a layer number to reach another
-one: `layer 2 fill`, `2 fill`, and `l2 fill` all work. `layer 2` on its own selects
-the second layer. You can also jump to a specific field with a search like
-`layer 2 size max`. The inspector opens its section and focuses the field. If
-the field depends on a setting, such as a custom frame, Lab jumps to the setting
-that makes the field available.
+With an empty query the palette lists recent jumps and grouped suggestions
+(Selected layer, Layers, Canvas, Engine, Actions). A bare design word prefers
+the **selected layer** first, then shows other layers as secondary results. Add
+a layer number to address one explicitly: `layer 2 fill`, `2 fill`, and
+`l2 fill` all work. `layer 2` on its own selects the second layer. You can also
+jump to a specific field with a search like `layer 2 size max`. The inspector
+opens its section and focuses the field. If the field depends on a setting,
+such as a custom frame, Lab jumps to the setting that makes the field
+available.
 
-On a phone the controls live in the **Details** sheet, so choosing a suggestion
-opens the sheet first. **Esc** clears the input, and text with no match says
-**No control matches** without changing anything.
+On a phone the palette is a bottom sheet, and the controls live in the
+**Details** sheet, so choosing a suggestion opens Details first. **Esc** clears
+the query, then closes the palette. Text with no match says **No control
+matches** without changing anything. `/` does not open the palette while you
+are typing in an input.
 
 ## Save and re-roll
 

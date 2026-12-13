@@ -728,12 +728,7 @@ a {
   }
 }
 
-/* The composer sits above the phone tab bar (or the home indicator when it hides). */
-.lab-composer {
-  padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
-}
-
-/* Brief ring after the composer jumps to a control. */
+/* Brief ring after the command palette jumps to a control. */
 .lab-focus-highlight {
   outline: 3px solid var(--ring);
   outline-offset: 2px;
