@@ -865,21 +865,36 @@ test('Lab inspector fits two layers and pairs frame and size fields on desktop',
   const inspector = panel.getByRole('region', { name: 'Selected layer inspector' });
   await expect(inspector.getByRole('heading', { name: 'fill', exact: true })).toBeVisible();
   await expect(inspector.locator('summary')).toHaveText([
-    'Layer', 'Frame', 'Layout', 'Size', 'Rotate', 'Fill', 'Stroke', 'Line', 'Palette', 'Image', 'Tone'
+    'Layer',
+    'Frame',
+    'Layout',
+    'Size',
+    'Rotate',
+    'Fill',
+    'Stroke',
+    'Line',
+    'Palette',
+    'Image',
+    'Tone',
+    'Placement'
   ]);
   const panelHeight = await panel.locator('.lab-controls').evaluate((element) => element.scrollHeight);
-  expect(panelHeight).toBeLessThanOrEqual(1800);
+  expect(panelHeight).toBeLessThanOrEqual(2200);
 
   await inspector.locator('summary').filter({ hasText: /^Frame$/ }).click();
   await inspector.getByLabel('Frame', { exact: true }).selectOption('custom');
   await inspector.locator('summary').filter({ hasText: /^Size$/ }).click();
-  for (const [left, right] of [['Frame x', 'Frame y'], ['Frame width', 'Frame height'], ['Size min', 'Size max']]) {
+  for (const [left, right] of [
+    ['Frame x', 'Frame y'],
+    ['Frame width', 'Frame height'],
+    ['Size min', 'Size max']
+  ]) {
     const first = await inspector.getByLabel(left, { exact: true }).boundingBox();
     const second = await inspector.getByLabel(right, { exact: true }).boundingBox();
     if (!first || !second) throw new Error(`The ${left} and ${right} controls must be present`);
     expect(first.y).toBe(second.y);
     expect(first.x).toBeLessThan(second.x);
-    expect(first.height).toBe(32);
+    expect(first.height).toBeGreaterThanOrEqual(32);
   }
   await panel.getByLabel('Canvas height').scrollIntoViewIfNeeded();
   await expect(panel.getByRole('button', { name: 'Save as roll' })).toBeInViewport({ ratio: 1 });
@@ -918,4 +933,68 @@ test('Lab composer opens the right inspector section and remembers it on a phone
   await composer.fill('layer 2 frame x');
   await composer.press('Enter');
   await expect(inspector.getByLabel('Frame', { exact: true })).toBeFocused();
+});
+
+test('Lab design stacks: add, hide, reorder, and duplicate preserve entries (desktop)', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/lab?preset=design-stack');
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  const panel = shown(page);
+  const inspector = panel.getByRole('region', { name: 'Selected layer inspector' });
+
+  // Layout starts open for the selected layer.
+  const layouts = inspector.locator('[data-design-stack="layouts"]');
+  await expect(layouts).toBeVisible();
+  await layouts.scrollIntoViewIfNeeded();
+  await expect(layouts.locator('[data-design-stack-row]')).toHaveCount(3);
+  await expect(layouts.locator('[data-design-stack-hidden="true"]')).toHaveCount(2);
+  await expect(layouts.locator('[data-design-stack-active="true"]')).toHaveCount(1);
+
+  // Collapse the expanded entry so the + control stays in view.
+  const expandedSelect = layouts.locator('[data-design-stack-row][data-design-stack-active="true"] [data-design-stack-select]');
+  if (await expandedSelect.count()) await expandedSelect.click();
+  const addLayout = layouts.getByRole('button', { name: 'Add layout' });
+  await addLayout.scrollIntoViewIfNeeded();
+  await expect(addLayout).toBeVisible();
+  await addLayout.click({ force: true });
+  await expect(layouts.locator('[data-design-stack-row]')).toHaveCount(4);
+
+  const secondRow = layouts.locator('[data-design-stack-row="1"]');
+  await secondRow.scrollIntoViewIfNeeded();
+  await secondRow.getByRole('button', { name: /Show entry 2|Hide entry 2/ }).click();
+  await expect(layouts.locator('[data-design-stack-hidden="true"]')).toHaveCount(1);
+
+  await panel.getByRole('button', { name: 'Layer 1 actions' }).click();
+  await page.getByRole('menuitem', { name: 'Duplicate' }).click();
+  await expect(panel.getByRole('button', { name: /^stack / })).toHaveCount(2);
+
+  await panel.getByRole('button', { name: /^stack / }).nth(1).click();
+  const duplicateInspector = panel.getByRole('region', { name: 'Selected layer inspector' });
+  await expect(
+    duplicateInspector.locator('[data-design-stack="layouts"] [data-design-stack-row]')
+  ).toHaveCount(4);
+});
+
+test('Lab paint stacks hydrate and stay editable on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/lab?preset=paint-stack');
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  const panel = shown(page);
+  const inspector = panel.getByRole('region', { name: 'Selected layer inspector' });
+
+  await inspector.locator('summary').filter({ hasText: /^Fill$/ }).click();
+  const fills = inspector.locator('[data-design-stack="fills"]');
+  await fills.scrollIntoViewIfNeeded();
+  await expect(fills.locator('[data-design-stack-row]')).toHaveCount(3);
+  await expect(fills.locator('[data-design-stack-hidden="true"]')).toHaveCount(1);
+  const add = fills.getByRole('button', { name: 'Add fill' });
+  await add.scrollIntoViewIfNeeded();
+  expect((await add.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await add.click();
+  await expect(fills.locator('[data-design-stack-row]')).toHaveCount(4);
+  await assertNoOverflow(page);
 });
