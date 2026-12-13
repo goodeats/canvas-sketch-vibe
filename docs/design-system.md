@@ -43,6 +43,10 @@ Light is warm paper: the nav is one step darker than the content well. Dark keep
 - `ControlGroup` — one hairline around an input plus icon buttons (the Lab seed row).
 - `.surface-group` — a list or link group with one hairline and dividers.
 - `.empty-state` — dashed well for an empty library section.
+- Lab **design stack rows** (`DesignStackList` / `DesignStackRow`) — grip, eye,
+  summary, and − matching compact layer rows; `min-h-11` touch targets; paint
+  stacks mark every visible pass, single-valued stacks mark the topmost visible
+  entry as Active.
 
 ## Layouts
 

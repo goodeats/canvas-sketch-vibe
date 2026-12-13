@@ -156,7 +156,13 @@ export interface DesignsDraft {
     format?: 'percent' | 'pixel';
     basis?: 'size' | 'canvas-width' | 'canvas-height';
   };
-  rotate?: { basis: string; value?: unknown };
+  rotate?: {
+    basis: string;
+    value?: unknown;
+    min?: number | string;
+    max?: number | string;
+    values?: Array<number | string>;
+  };
   image?: ImageDraft;
   placement?: unknown;
   tone?: ToneDraft;
@@ -311,14 +317,32 @@ export function setToneAmount(layer: LayerDraft, value: number) {
 
 /**
  * Remove `designs.image` and everything that would dangle without it: tone, placement,
- * and a `pixel` fill or stroke (which recipeV1 rejects without an image).
+ * stacked image/tone/placement lists, and a `pixel` fill or stroke (which recipeV1
+ * rejects without an image). Also clears pixel paints inside fill/stroke stacks.
  */
 export function removeImage(layer: LayerDraft) {
   delete layer.designs.image;
+  delete layer.designs.images;
   delete layer.designs.tone;
+  delete layer.designs.tones;
   delete layer.designs.placement;
+  delete layer.designs.placements;
   if (layer.designs.fill.basis === 'pixel') layer.designs.fill = { basis: 'palette-random' };
   if (layer.designs.stroke?.basis === 'pixel') layer.designs.stroke = { basis: 'palette-random' };
+  if (Array.isArray(layer.designs.fills)) {
+    layer.designs.fills = layer.designs.fills.map((paint) =>
+      paint && typeof paint === 'object' && (paint as { basis?: string }).basis === 'pixel'
+        ? { ...paint, basis: 'palette-random' }
+        : paint
+    );
+  }
+  if (Array.isArray(layer.designs.strokes)) {
+    layer.designs.strokes = layer.designs.strokes.map((paint) =>
+      paint && typeof paint === 'object' && (paint as { basis?: string }).basis === 'pixel'
+        ? { ...paint, basis: 'palette-random' }
+        : paint
+    );
+  }
 }
 
 /**

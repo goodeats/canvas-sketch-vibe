@@ -62,7 +62,13 @@ export function LayerRow({
   onDragStart: (event: PointerEvent<HTMLSpanElement>) => void;
 }) {
   const title = layerTitle(layer, index);
-  const subtitle = `${layer.designs.layout.style} · ${layer.designs.fill.basis}`;
+  const layoutLabel = Array.isArray(layer.designs.layouts)
+    ? `layouts×${layer.designs.layouts.length}`
+    : layer.designs.layout.style;
+  const fillLabel = Array.isArray(layer.designs.fills)
+    ? `fills×${layer.designs.fills.length}`
+    : layer.designs.fill.basis;
+  const subtitle = `${layoutLabel} · ${fillLabel}`;
   const grip = (
     <span
       className={cn(

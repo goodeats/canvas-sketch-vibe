@@ -148,6 +148,24 @@ On wide screens, related fields such as minimum and maximum size share a row.
 **Save as roll**, **Re-roll**, **Export**, and **Seed** stay at the top as you
 scroll.
 
+### Stackable design lists
+
+On engine **2.11.0+** (fills and strokes) and **2.12.0+** (layout, size,
+palette, rotate, line, tone, placement, and image), each design section is a
+Figma-style stack:
+
+- **+** adds a variant (or duplicates the expanded one).
+- Drag the handle to reorder. The eye hides an entry without deleting it.
+- **−** removes an entry. Required designs (layout, size, palette) keep at
+  least one visible entry.
+- Click a row to expand its controls without opening every field at once.
+
+**Fills and strokes** draw every visible paint, bottom to top. **Other
+designs** use the topmost visible entry on the canvas; lower rows stay ready
+to swap. Importing a preset such as `design-stack` or `paint-stack`, opening a
+roll, or **Duplicate** on a layer keeps every stacked entry — including hidden
+ones — so you can toggle and tweak immediately.
+
 ### Layer frame
 
 **Frame** is **Full canvas** by default (the recipe omits `frame`). Choose
@@ -181,8 +199,8 @@ Optional attachments add more:
   sample its pixels.
 - [Tone](/docs/lab/tone) — shift fill or stroke lightness where the image
   matches a condition.
-- [Placement](/docs/lab/placement) — stub; the recipe field exists, Lab controls
-  are still coming.
+- [Placement](/docs/lab/placement) — skip or retry triangles from the attached
+  image; stackable on engine 2.12.0+.
 - [Fields](/docs/lab/fields) — stub; seeded fields are in engine 2.5.0 and Lab
   controls are still coming.
 

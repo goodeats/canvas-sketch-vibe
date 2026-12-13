@@ -87,6 +87,12 @@ const LAYER_FIELD_SPECS: LayerFieldSpec[] = [
   { label: 'tone targets', path: 'designs.tone.targets', fallback: 'sections.tone' },
   { label: 'tone mode', path: 'designs.tone.mode', fallback: 'sections.tone' },
   { label: 'tone amount', path: 'designs.tone.amount', fallback: 'sections.tone' },
+  {
+    label: 'placement',
+    path: 'designs.placement.action',
+    fallback: 'sections.placement',
+    aliases: ['place', 'skip', 'retry']
+  },
   { label: 'fill', path: 'designs.fill.basis', aliases: ['fill basis'] },
   { label: 'fill color', path: 'designs.fill.color', fallback: 'designs.fill.basis' },
   { label: 'fill from', path: 'designs.fill.from', fallback: 'designs.fill.basis' },
