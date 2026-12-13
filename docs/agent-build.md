@@ -166,3 +166,7 @@ npm run test:unit -- scripts/agent-loop.test.ts
 printf 'dry run\n' > /tmp/ticket-title.txt
 scripts/agent-loop.sh --dry-run --ticket PAT-0 --title-file /tmp/ticket-title.txt --body-file /dev/null --skip-pr --summary-out /tmp/summary.json
 ```
+
+## Local agent setup
+
+For a repeatable local Mac setup, see [`docs/local-agent-setup.md`](local-agent-setup.md).
