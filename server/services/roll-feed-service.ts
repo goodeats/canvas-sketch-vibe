@@ -73,10 +73,8 @@ function failure(error: unknown, fallback: string): RollHttpResult {
     return json({ message: error.message }, 409);
   }
   if (error instanceof StoreError && error.message.includes('needs a name')) {
-    return json(
-      { message: error.message, issues: [{ path: 'name', message: 'Add a name before saving.' }] },
-      400
-    );
+    const message = 'Add a name before saving.';
+    return json({ message, issues: [{ path: 'name', message }] }, 400);
   }
   if (error instanceof StoreError) {
     const status = error.message.includes('cursor') ? 400 : error.status;
