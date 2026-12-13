@@ -902,37 +902,114 @@ test('Lab inspector fits two layers and pairs frame and size fields on desktop',
   await expect(page.getByRole('dialog', { name: 'Export' })).toBeVisible();
 });
 
-test('Lab composer opens the right inspector section and remembers it on a phone', async ({ page }) => {
+async function openLabComposer(page: Page, via: 'trigger' | 'shortcut' | 'slash' = 'trigger') {
+  await expect(page.locator('[data-lab-composer-palette]')).toHaveCount(0);
+  if (via === 'trigger') {
+    await page.getByRole('button', { name: 'Find a control' }).click();
+  } else if (via === 'shortcut') {
+    const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+    await page.keyboard.press(`${mod}+KeyK`);
+  } else {
+    await page.keyboard.press('/');
+  }
+  const composer = page.getByRole('combobox', { name: 'Find a control' });
+  await expect(composer).toBeVisible();
+  return composer;
+}
+
+test('Lab command palette opens from the header and has no permanent bottom bar (desktop)', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/lab?preset=layered-stroke');
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await expect(page.locator('.lab-composer')).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: 'Find a control' })).toHaveCount(0);
+
+  const trigger = page.getByRole('button', { name: 'Find a control' });
+  await expect(trigger).toBeVisible();
+  const box = await trigger.boundingBox();
+  expect(box?.height).toBeGreaterThanOrEqual(44);
+  expect(box?.width).toBeGreaterThanOrEqual(44);
+
+  await openLabComposer(page, 'trigger');
+  await expect(page.getByRole('option').first()).toBeVisible();
+  await expect(page.getByText('Selected layer', { exact: true }).first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-lab-composer-palette]')).toHaveCount(0);
+
+  const viaShortcut = await openLabComposer(page, 'shortcut');
+  await viaShortcut.fill('fill');
+  await expect(page.getByRole('option').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-lab-composer-palette]')).toHaveCount(0);
+
+  await openControls(page);
+  const panel = shown(page);
+  await panel.getByRole('button', { name: /^stroke / }).click();
+  await expect(panel.getByRole('heading', { name: 'stroke', exact: true })).toBeVisible();
+  const viaSlash = await openLabComposer(page, 'slash');
+  await viaSlash.fill('fill');
+  await expect(page.getByRole('option').first()).toContainText(/Fill/i);
+  await viaSlash.press('Enter');
+  const inspector = panel.getByRole('region', { name: 'Selected layer inspector' });
+  await expect(inspector.getByRole('heading', { name: 'stroke', exact: true })).toBeVisible();
+  await expect(inspector.getByLabel('Fill', { exact: true })).toBeFocused();
+});
+
+test('Lab command palette scopes fill to layer 2 and jumps inside the phone sheet', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/lab?preset=layered-stroke');
   await expect(page.locator('[data-lab-preview] img')).toBeVisible();
-  const composer = page.getByRole('combobox', { name: 'Find a control' });
-  await composer.fill('layer 2 size max');
-  await expect(page.getByRole('option', { name: 'Layer 2 size max' })).toBeVisible();
+  await expect(page.locator('.lab-composer')).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: 'Find a control' })).toHaveCount(0);
+
+  const trigger = page.getByRole('button', { name: 'Find a control' });
+  const triggerBox = await trigger.boundingBox();
+  expect(triggerBox?.height).toBeGreaterThanOrEqual(44);
+  const detailsToggle = page.getByRole('button', { name: /Open details|Close details/ });
+  const detailsBox = await detailsToggle.boundingBox();
+  if (triggerBox && detailsBox) {
+    expect(triggerBox.x + triggerBox.width).toBeLessThanOrEqual(detailsBox.x + 4);
+  }
+
+  await openControls(page);
+  const panel = shown(page);
+  await panel.getByRole('button', { name: /^stroke / }).click();
+  await expect(panel.getByRole('heading', { name: 'stroke', exact: true })).toBeVisible();
+  await panel.getByRole('button', { name: 'Close details' }).click();
+  await expect(panel).toHaveCount(0);
+
+  const composer = await openLabComposer(page, 'trigger');
+  await expect(page.getByText('Selected layer', { exact: true }).first()).toBeVisible();
+  await composer.fill('fill');
+  const firstOption = page.getByRole('option').first();
+  await expect(firstOption).toBeVisible();
+  await expect(firstOption).toContainText(/Fill/i);
   await composer.press('Enter');
 
-  const panel = shown(page);
-  const inspector = panel.getByRole('region', { name: 'Selected layer inspector' });
+  const sheet = shown(page);
+  const inspector = sheet.getByRole('region', { name: 'Selected layer inspector' });
   await expect(inspector.getByRole('heading', { name: 'stroke', exact: true })).toBeVisible();
-  await expect(inspector.getByLabel('Size max')).toBeFocused();
-  expect((await inspector.getByLabel('Size max').boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  await expect(panel.getByRole('button', { name: 'Save as roll' }).getByText('Save', { exact: true })).toBeVisible();
+  await expect(inspector.getByLabel('Fill', { exact: true })).toBeFocused();
+  expect((await inspector.getByLabel('Fill', { exact: true }).boundingBox())?.height).toBeGreaterThanOrEqual(
+    44
+  );
   await assertNoOverflow(page);
 
-  await panel.getByRole('button', { name: 'Close details' }).click();
-  await expect(panel).toHaveCount(0);
-  await openControls(page);
+  await sheet.getByRole('button', { name: 'Close details' }).click();
+  await expect(sheet).toHaveCount(0);
+  const again = await openLabComposer(page, 'slash');
+  await again.fill('layer 2 size max');
+  await expect(page.getByRole('option', { name: /size max/i })).toBeVisible();
+  await again.press('Enter');
+  await expect(inspector.getByLabel('Size max')).toBeFocused();
   await expect(inspector.getByRole('heading', { name: 'stroke', exact: true })).toBeVisible();
-  await expect(inspector.getByLabel('Size max')).toBeVisible();
-  await panel.getByRole('button', { name: /^fill / }).click();
-  await expect(inspector.getByRole('heading', { name: 'fill', exact: true })).toBeVisible();
-  await expect(inspector.getByLabel('Size max')).toBeVisible();
 
-  await panel.getByRole('button', { name: 'Close details' }).click();
-  await expect(panel).toHaveCount(0);
-  await composer.fill('layer 2 frame x');
-  await composer.press('Enter');
-  await expect(inspector.getByLabel('Frame', { exact: true })).toBeFocused();
+  await sheet.getByRole('button', { name: 'Close details' }).click();
+  await openControls(page);
+  await expect(inspector.getByLabel('Size max')).toBeVisible();
 });
 
 test('Lab design stacks: add, hide, reorder, and duplicate preserve entries (desktop)', async ({
