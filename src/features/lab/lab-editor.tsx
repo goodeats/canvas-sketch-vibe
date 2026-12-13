@@ -39,6 +39,7 @@ import {
   visibleRecipe
 } from './lab-layers';
 import { LabPresetDialog } from './lab-preset-gallery';
+import { describeSaveFailure, missingNameFailure } from './lab-save-error';
 import { LabStage } from './lab-stage';
 import { LabStart } from './lab-start';
 import { OnionSkinToggle } from './onion-skin';
@@ -129,6 +130,13 @@ function LabSession({
   const error = forcedError ?? (fullIssues ? fullIssues.message : preview.error) ?? open.error;
   const width = typeof recipe?.canvas.width === 'number' ? recipe.canvas.width : 1;
   const height = typeof recipe?.canvas.height === 'number' ? recipe.canvas.height : 1;
+
+  // A fresh Lab has no server seed. Draw one after mount so SSR and hydration
+  // agree (the CSPRNG differs between the server and the browser).
+  useEffect(() => {
+    if (startOpen || seed !== '') return;
+    setSeed(newSeed());
+  }, [startOpen, seed]);
 
   function noteFailure(caught: unknown) {
     const failed = issuesOf(caught);
@@ -231,6 +239,14 @@ function LabSession({
 
   async function persist(nextSeed: string) {
     if (!recipe) return;
+    if (!recipe.name?.trim()) {
+      const failure = missingNameFailure();
+      setSaveError(failure.message);
+      setForcedIssues(failure.issues);
+      setForcedError(null);
+      focusLabTarget({ key: 'name', label: 'Name', path: 'name' });
+      return;
+    }
     setPending(true);
     setSaveError(null);
     try {
@@ -257,8 +273,12 @@ function LabSession({
         roll?: { id: string };
       };
       if (!response.ok || !body.roll) {
-        setSaveError(body.message ?? 'Could not save.');
-        if (body.issues?.length) setForcedIssues(body.issues);
+        const failure = describeSaveFailure(body);
+        setSaveError(failure.message);
+        setForcedIssues(failure.issues.length > 0 ? failure.issues : null);
+        if (failure.focus) {
+          focusLabTarget({ key: 'name', label: 'Name', path: 'name' });
+        }
         return;
       }
       setParentRollId(body.roll.id);
@@ -271,7 +291,7 @@ function LabSession({
   }
 
   const labExportTarget =
-    recipe && fullValid
+    recipe && fullValid && seed !== ''
       ? {
           kind: 'lab' as const,
           recipe,
@@ -309,7 +329,7 @@ function LabSession({
       error={error}
       saveError={saveError}
       pending={pending}
-      canSave={fullValid && !pending}
+      canSave={fullValid && seed !== '' && !pending}
       canExport={Boolean(labExportTarget) && !pending}
       overCeiling={preview.overCeiling}
       exportTarget={labExportTarget}
