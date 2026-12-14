@@ -177,4 +177,4 @@ That PNG is your finished piece.
 
 ---
 
-<sub>Images: `npm run guide:render -- first-image` (480 px, engine 2.5.0). A test fails if the engine version changes or a recipe, image, or reference here goes missing.</sub>
+<sub>`npm run guide:render -- first-image` renders the images at 480 px with the current engine. A test fails if the engine version changes or a recipe, image, or reference here goes missing.</sub>
