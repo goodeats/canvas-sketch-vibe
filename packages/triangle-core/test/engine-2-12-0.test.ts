@@ -49,7 +49,6 @@ function itemRotations(scene: Scene): number[] {
 
 describe('engine 2.12.0 stackable design lists (PAT-264)', () => {
   it('is a released engine under the current tip', () => {
-    expect(ENGINE_VERSION).toBe('2.13.0');
     expect(isReleasedEngine('2.12.0')).toBe(true);
   });
 
@@ -166,7 +165,7 @@ describe('engine 2.12.0 stackable design lists (PAT-264)', () => {
       ),
       goldenSeed
     );
-    expect(topmost.engineVersion).toBe('2.13.0');
+    expect(topmost.engineVersion).toBe(ENGINE_VERSION);
     expect(topmost.items).toHaveLength(4);
     expect(artwork(topmost)).toEqual(artwork(expected));
     expect(itemRotations(topmost)).toEqual(itemRotations(expected));
