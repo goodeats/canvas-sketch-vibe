@@ -130,6 +130,143 @@ const mcpPost = (base: string, init: RequestInit = {}) =>
     }
   });
 
+function isIgnorableEarlyClose(error: Error): boolean {
+  const code = (error as NodeJS.ErrnoException).code;
+  return code === 'EPIPE' || code === 'ECONNRESET';
+}
+
+type McpHttpResult = { status: number; json: unknown; continued: boolean };
+
+function mcpHttpResult(
+  base: string,
+  headers: http.OutgoingHttpHeaders,
+  write?: (req: http.ClientRequest, isDone: () => boolean) => void
+): Promise<McpHttpResult> {
+  const url = new URL(`${base}/mcp`);
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let sawResponse = false;
+    let continued = false;
+
+    const fail = (error: Error) => {
+      if (settled) return;
+      settled = true;
+      reject(error);
+    };
+
+    const req = http.request(
+      {
+        hostname: url.hostname,
+        port: url.port,
+        path: '/mcp',
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          connection: 'close',
+          ...headers
+        }
+      },
+      (res) => {
+        sawResponse = true;
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => {
+          chunks.push(chunk);
+        });
+        res.on('end', () => {
+          if (settled) return;
+          req.destroy();
+          try {
+            const json: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+            settled = true;
+            resolve({ status: res.statusCode ?? 0, json, continued });
+          } catch (error) {
+            fail(error instanceof Error ? error : new Error(String(error)));
+          }
+        });
+        res.on('error', fail);
+      }
+    );
+
+    req.on('continue', () => {
+      continued = true;
+    });
+    req.on('error', (error) => {
+      // Write-side EPIPE/ECONNRESET can still fire if the client is mid-write when
+      // the server answers 413. Ignore those; other errors before any response fail.
+      if (isIgnorableEarlyClose(error)) return;
+      fail(error);
+    });
+    req.on('close', () => {
+      if (settled || sawResponse) return;
+      setImmediate(() => {
+        if (!settled && !sawResponse) {
+          fail(new Error('connection closed before the 413 response arrived'));
+        }
+      });
+    });
+
+    if (write) write(req, () => settled || sawResponse);
+    else req.flushHeaders();
+  });
+}
+
+/**
+ * PAT-271: declare an oversized Content-Length with Expect: 100-continue and do not
+ * write a body. The server must 413 from the header (no 100 Continue), so the result
+ * does not depend on loopback socket buffer size.
+ */
+function mcpPostOversizedDeclaredLength(
+  base: string,
+  extraHeaders: Record<string, string>
+): Promise<McpHttpResult> {
+  return mcpHttpResult(base, {
+    'content-length': MCP_HTTP_MAX_REQUEST_BODY_BYTES + 1,
+    expect: '100-continue',
+    ...extraHeaders
+  });
+}
+
+/**
+ * Linux-reproducible cousin of the macOS EPIPE race: declare an oversized
+ * Content-Length and trickle body bytes (tiny chunks + optional SO_SNDBUF).
+ * Drain + header 413 must still deliver the response while the client is writing.
+ */
+function mcpPostOversizedSlowWriter(
+  base: string,
+  extraHeaders: Record<string, string>
+): Promise<McpHttpResult> {
+  const declaredLength = MCP_HTTP_MAX_REQUEST_BODY_BYTES + 1;
+  const chunk = Buffer.alloc(256, 0x41);
+  return mcpHttpResult(
+    base,
+    {
+      'content-length': declaredLength,
+      ...extraHeaders
+    },
+    (req, isDone) => {
+      req.on('socket', (socket) => {
+        socket.setNoDelay(true);
+        const handle = (socket as { _handle?: { setSendBufferSize?: (size: number) => unknown } })._handle;
+        handle?.setSendBufferSize?.(256);
+      });
+      let written = 0;
+      const writeChunk = () => {
+        if (isDone() || req.destroyed) return;
+        if (written >= declaredLength) {
+          req.end();
+          return;
+        }
+        const n = Math.min(chunk.length, declaredLength - written);
+        req.write(chunk.subarray(0, n));
+        written += n;
+        setImmediate(writeChunk);
+      };
+      writeChunk();
+    }
+  );
+}
+
 async function connect(base: string, bearer: string, era: 'modern' | 'legacy') {
   const client = new Client(
     { name: 'triangle-http-e2e', version: '1.0.0' },
@@ -239,23 +376,21 @@ describe('hosted Streamable HTTP MCP', () => {
       });
     const auth = { authorization: `Bearer ${token}` };
 
-    // Valid base64 that decodes past the 2 MiB per-frame cap: if sequence ran, this would be a
-    // tool-level isError, not a transport-level 413.
-    const oversized = call('A'.repeat(4 * 1024 * 1024));
-    assert.ok(Buffer.byteLength(oversized) > MCP_HTTP_MAX_REQUEST_BODY_BYTES);
-    // `connection: close` is honest client behavior and keeps the test fast: the SDK answers 413
-    // without draining the body, so a keep-alive socket would sit until the server timeout.
-    const rejected = await mcpPost(base, {
-      body: oversized,
-      headers: { ...auth, connection: 'close' }
-    });
+    // Headers-only: declare more than 4 MiB with Expect: 100-continue and never write a body.
+    // PAT-269 still wrote 4 MiB and raced the 413 against EPIPE on macOS loopback.
+    const rejected = await mcpPostOversizedDeclaredLength(base, auth);
+    assert.equal(rejected.continued, false, 'server must 413 without 100 Continue');
     assert.equal(rejected.status, 413);
-    const rpc = (await rejected.json()) as { error: { code: number; message: string } };
+    const rpc = rejected.json as { error: { code: number; message: string } };
     assert.equal(rpc.error.code, -32000);
     assert.match(
       rpc.error.message,
       new RegExp(`Request body must not exceed ${MCP_HTTP_MAX_REQUEST_BODY_BYTES} bytes`)
     );
+
+    const unauth = await mcpPostOversizedDeclaredLength(base, {});
+    assert.equal(unauth.status, 401);
+    assert.equal(unauth.continued, false);
 
     // The same call under the cap reaches the tool and fails on the frame, proving the request
     // shape is valid and only the body size kept sequence from running.
@@ -267,6 +402,25 @@ describe('hosted Streamable HTTP MCP', () => {
     assert.equal(result.result?.isError, true);
     assert.match(result.result?.content?.[0]?.text ?? '', /must be PNG or JPEG/);
   });
+
+  it('returns 413 while an oversized body is still being written into a tiny send buffer', async () => {
+    const base = await serve();
+    const auth = { authorization: `Bearer ${token}` };
+    const rejected = await mcpPostOversizedSlowWriter(base, auth);
+    assert.equal(rejected.status, 413);
+    const rpc = rejected.json as { error: { code: number; message: string } };
+    assert.equal(rpc.error.code, -32000);
+    assert.match(
+      rpc.error.message,
+      new RegExp(`Request body must not exceed ${MCP_HTTP_MAX_REQUEST_BODY_BYTES} bytes`)
+    );
+
+    const ping = await mcpPost(base, {
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+      headers: auth
+    });
+    assert.notEqual(ping.status, 500);
+  }, 15_000);
 
   it('renders sequence when the request body is just under the configured 4 MiB cap', async () => {
     const base = await serve();

@@ -4,7 +4,7 @@ import {
   type ExportSheetPreset,
   scaleExportWidth
 } from '@shared/rolls/feed';
-import { resolvePrintSize } from '@shared/rolls/print';
+import { printExportFilenameSlug, resolvePrintSize } from '@shared/rolls/print';
 
 export type ExportTarget =
   | {
@@ -86,6 +86,7 @@ export function previewExportFilename(
     heightPx: pixels.heightPx,
     extension: preset.format,
     prefix: preset.prefix,
+    printSlug: preset.mode === 'print' && preset.printSize ? printExportFilenameSlug(preset.printSize) : null,
     dpi: pixels.dpi,
     plot: preset.format === 'svg' && preset.plot,
     bleed: preset.mode === 'print' && preset.bleed,

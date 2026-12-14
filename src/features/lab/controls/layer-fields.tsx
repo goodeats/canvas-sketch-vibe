@@ -11,11 +11,13 @@ import { LayerImageFields } from './layer-image-fields';
 import { LayerLayoutFields } from './layer-layout-fields';
 import { LayerLineFields } from './layer-line-fields';
 import { LayerPaletteFields } from './layer-palette-fields';
-import { LayerRotateFields } from './layer-rotate-fields';
+import { LayerPlacementFields } from './layer-placement-fields';
+import { LayerRotateDesignFields } from './layer-rotate-fields';
 import { LayerSizeFields } from './layer-size-fields';
 import { LayerStrokeFields } from './layer-stroke-fields';
 import { LayerToneFields } from './layer-tone-fields';
 import { PairedField } from './paired-field';
+import { StackedDesignFields } from './stacked-design-fields';
 
 export type LayerSection =
   | 'Layer'
@@ -28,7 +30,8 @@ export type LayerSection =
   | 'Line'
   | 'Palette'
   | 'Image'
-  | 'Tone';
+  | 'Tone'
+  | 'Placement';
 
 export type LabInspectorState = {
   selectedKey: string | null;
@@ -140,19 +143,120 @@ export function LayerFields({
         </>
       )}
       {section('Frame', ['frame'], <LayerFrameFields {...group} />)}
-      {section('Layout', ['designs.layout'], <LayerLayoutFields {...group} />)}
-      {section('Size', ['designs.size'], <LayerSizeFields {...group} />)}
-      {section('Rotate', ['transform', 'designs.rotate'], <LayerRotateFields {...group} />)}
-      {section('Fill', ['designs.fill'], <LayerFillFields {...group} />)}
-      {section('Stroke', ['designs.stroke'], <LayerStrokeFields {...group} />)}
-      {section('Line', ['designs.line'], <LayerLineFields {...group} />)}
+      {section(
+        'Layout',
+        ['designs.layout', 'designs.layouts'],
+        <StackedDesignFields
+          {...group}
+          kind="layouts"
+          engineVersion={engineVersion}
+          renderSingular={(props) => <LayerLayoutFields {...props} />}
+        />
+      )}
+      {section(
+        'Size',
+        ['designs.size', 'designs.sizes'],
+        <StackedDesignFields
+          {...group}
+          kind="sizes"
+          engineVersion={engineVersion}
+          renderSingular={(props) => <LayerSizeFields {...props} />}
+        />
+      )}
+      {section(
+        'Rotate',
+        ['transform', 'designs.rotate', 'designs.rotates'],
+        <>
+          <NumberField
+            label="Layer rotate (°)"
+            path={`${prefix}.transform.rotate`}
+            value={typeof layer.transform?.rotate === 'number' ? layer.transform.rotate : 0}
+            issues={issues}
+            onChange={(value) =>
+              edit((next) => {
+                if (value === 0) delete next.transform;
+                else next.transform = { rotate: value };
+              })
+            }
+          />
+          <StackedDesignFields
+            {...group}
+            kind="rotates"
+            engineVersion={engineVersion}
+            renderSingular={(props) => <LayerRotateDesignFields {...props} />}
+          />
+        </>
+      )}
+      {section(
+        'Fill',
+        ['designs.fill', 'designs.fills'],
+        <StackedDesignFields
+          {...group}
+          kind="fills"
+          engineVersion={engineVersion}
+          renderSingular={(props) => <LayerFillFields {...props} />}
+        />
+      )}
+      {section(
+        'Stroke',
+        ['designs.stroke', 'designs.strokes'],
+        <StackedDesignFields
+          {...group}
+          kind="strokes"
+          engineVersion={engineVersion}
+          renderSingular={(props) => <LayerStrokeFields {...props} />}
+        />
+      )}
+      {section(
+        'Line',
+        ['designs.line', 'designs.lines'],
+        <StackedDesignFields
+          {...group}
+          kind="lines"
+          engineVersion={engineVersion}
+          renderSingular={(props) => <LayerLineFields {...props} />}
+        />
+      )}
       {section(
         'Palette',
-        ['designs.palette'],
-        <LayerPaletteFields {...group} index={index} recipeName={recipeName} />
+        ['designs.palette', 'designs.palettes'],
+        <StackedDesignFields
+          {...group}
+          kind="palettes"
+          engineVersion={engineVersion}
+          renderSingular={(props) => <LayerPaletteFields {...props} index={index} recipeName={recipeName} />}
+        />
       )}
-      {section('Image', ['designs.image'], <LayerImageFields {...group} index={index} />)}
-      {section('Tone', ['designs.tone'], <LayerToneFields {...group} engineVersion={engineVersion} />)}
+      {section(
+        'Image',
+        ['designs.image', 'designs.images'],
+        <StackedDesignFields
+          {...group}
+          kind="images"
+          engineVersion={engineVersion}
+          renderSingular={(props) => <LayerImageFields {...props} index={index} />}
+        />
+      )}
+      {section(
+        'Tone',
+        ['designs.tone', 'designs.tones'],
+        <StackedDesignFields
+          {...group}
+          kind="tones"
+          engineVersion={engineVersion}
+          renderSingular={(props) => <LayerToneFields {...props} engineVersion={engineVersion} />}
+        />
+      )}
+      {section(
+        'Placement',
+        ['designs.placement', 'designs.placements'],
+        <StackedDesignFields
+          {...group}
+          kind="placements"
+          engineVersion={engineVersion}
+          renderSingular={(props) => <LayerPlacementFields {...props} />}
+        />
+      )}
     </div>
   );
 }

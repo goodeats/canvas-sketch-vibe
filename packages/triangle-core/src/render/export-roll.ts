@@ -12,7 +12,9 @@ import type { Recipe } from '../recipe/parse-recipe.js';
 import type { Scene } from '../scene.js';
 import { parseExportPixelWidth } from './export-width.js';
 import {
+  PRINT_PNG_MAX_PIXELS,
   type PrintSize,
+  PrintSizeError,
   type PrintSizeInput,
   type PrintSizeOptions,
   resolvePrintSize
@@ -150,6 +152,27 @@ function wantsSvg(format: ExportRollFormat): boolean {
   return format === 'svg' || format === 'both';
 }
 
+/**
+ * Rasterize a print SVG at 1:1 pixels. Refuses sizes that would blow the Fly RAM
+ * budget, and turns resvg failures into a clear PrintSizeError (SVG still works).
+ */
+function renderPrintPng(print: PrintSize, scene: Scene): Buffer {
+  const pixels = print.widthPx * print.heightPx;
+  if (pixels > PRINT_PNG_MAX_PIXELS) {
+    throw new PrintSizeError(
+      `${print.label} at ${print.dpi} DPI needs ${print.widthPx} × ${print.heightPx} px (${pixels.toLocaleString()} pixels); PNG rasterization is capped at ${PRINT_PNG_MAX_PIXELS.toLocaleString()} pixels on this host. Download the master SVG instead, or lower the DPI / choose a smaller print size.`
+    );
+  }
+  try {
+    return renderPng(renderPrintSvg(scene, print, { unit: 'pixel' }));
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new PrintSizeError(
+      `Could not rasterize ${print.label} (${print.widthPx} × ${print.heightPx} px) to PNG: ${detail}. Download the master SVG instead, or choose a smaller print size.`
+    );
+  }
+}
+
 function storedPngBuffer(stored: Buffer | Uint8Array): Buffer {
   return Buffer.isBuffer(stored) ? stored : Buffer.from(stored);
 }
@@ -195,14 +218,7 @@ export function exportRoll(options: ExportRollOptions): ExportArtifact[] {
     const scene = sceneOf(options, print.widthPx);
     const artifacts: ExportArtifact[] = [];
     if (wantsPng(format)) {
-      artifacts.push(
-        pngArtifact(
-          renderPng(renderPrintSvg(scene, print, { unit: 'pixel' })),
-          print.widthPx,
-          print.heightPx,
-          print
-        )
-      );
+      artifacts.push(pngArtifact(renderPrintPng(print, scene), print.widthPx, print.heightPx, print));
     }
     if (wantsSvg(format)) {
       artifacts.push(svgArtifact(renderPrintSvg(scene, print), print.widthPx, print.heightPx, { print }));

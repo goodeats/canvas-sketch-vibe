@@ -98,7 +98,7 @@ send no `Origin` header, such as Cursor and curl, are allowed.
 | `get_recipe` | Returns a stored recipe and its pin. |
 | `list_rolls` | Lists rolls. |
 | `star_roll` | Adds or removes a roll from Starred. |
-| `get_roll_image` | Returns a roll's PNG plus `resource_link` blocks for its HTTPS PNG and SVG. Omit `width` to get the stored image; a width re-renders with the roll's pinned engine. Pass `size` (preset or custom `WxH`, plus optional `units`, `orientation`, `dpi`, `bleed`, `cropMarks`) for an export-only physical print. |
+| `get_roll_image` | Returns a roll's PNG plus `resource_link` blocks for its HTTPS PNG and SVG. Omit `width` to get the stored image; a width re-renders with the roll's pinned engine. Pass `size` (Printful / paper preset such as `18x24`, `24x36`, `mug-11oz`, `iphone-case`, `sticker-5x5`, or custom `WxH`, plus optional `units`, `orientation`, `dpi`, `bleed`, `cropMarks`) for an export-only physical print. |
 | `upgrade_recipe` | Copies a revision onto a newer pin. The original stays. |
 | `upgrade_roll` | Copies a roll onto a newer pin, keeps the source seed, and sets `parentRollId` to the source. |
 | `list_palettes` | Lists saved named palettes (`kind: "palette"`). |
@@ -224,9 +224,11 @@ an exact engine pin. Positions stay put; only the sampled image changes.
 - Pass `frames` as base64 PNG/JPEG, data URIs, or HTTPS URLs. Hosted decoded
   caps are 48 frames, 2 MB per frame, and 32 MB total (https-fetched frames).
 - The hosted request body is capped at 4 MiB (`maxRequestBodySize`, set
-  explicitly). Inline base64 shares that budget with the JSON around it
-  (~3 MiB decoded in practice), so prefer HTTPS URLs for larger sets; the
-  server fetches them and the decoded caps still apply.
+  explicitly). A declared `Content-Length` over that is 413 before the body
+  is read, and `Expect: 100-continue` is not continued, so the cap does not
+  depend on socket buffer size. Inline base64 shares that budget with the
+  JSON around it (~3 MiB decoded in practice), so prefer HTTPS URLs for
+  larger sets; the server fetches them and the decoded caps still apply.
 - At most 8 MiB of rendered output comes back per call. Over that, use fewer
   frames, a smaller canvas, or `encode: "gif"`.
 - `encode: "gif"` returns one GIF. There is no hosted MP4.

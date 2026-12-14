@@ -8,6 +8,17 @@ import {
 } from '@canvas-sketch-vibe/triangle-core';
 import { type PrintExportQuery, RollFeedInputError } from './feed.js';
 
+export {
+  ALL_PRINT_EXPORT_PRESETS,
+  findPrintExportPreset,
+  PAPER_EXPORT_PRESETS,
+  PRINTFUL_EXPORT_PRESETS,
+  type PrintExportGroup,
+  type PrintExportPreset,
+  printExportFilenameSlug,
+  resolvePrintExportPixels
+} from './print-export-presets.js';
+
 export { PRINT_PRESETS, type PrintSize, resolvePrintSize };
 
 /**

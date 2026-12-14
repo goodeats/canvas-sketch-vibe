@@ -2,7 +2,14 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { TESSELLATE_SEAM_HAIRLINE_PX } from '../src/engines/v2-7-0.js';
-import { ENGINE_VERSION, generate, isReleasedEngine, parseRecipe, renderSvg } from '../src/index.js';
+import {
+  ENGINE_VERSION,
+  generate,
+  isReleasedEngine,
+  layerUsesWeightedPalettes,
+  parseRecipe,
+  renderSvg
+} from '../src/index.js';
 import { artwork } from './artwork.js';
 
 const recipesRoot = join(import.meta.dirname, '..', 'fixtures', 'recipes', 'v1');
@@ -28,7 +35,7 @@ function structuredRecipe(layout: Record<string, unknown>) {
 
 describe('engine 2.7.0 tessellate seam hairline (PAT-121)', () => {
   it('remains a released engine after 2.8.0', () => {
-    expect(ENGINE_VERSION).toBe('2.11.0');
+    expect(ENGINE_VERSION).toBe('2.13.0');
     expect(isReleasedEngine('2.7.0')).toBe(true);
   });
 
@@ -93,7 +100,18 @@ describe('engine 2.7.0 tessellate seam hairline (PAT-121)', () => {
       // PAT-262 paint-list fixtures require engine 2.11.0.
       if (
         recipe.layers.some(
-          (layer) => layer.designs.fills !== undefined || layer.designs.strokes !== undefined
+          (layer) =>
+            layer.designs.fills !== undefined ||
+            layer.designs.strokes !== undefined ||
+            layer.designs.layouts !== undefined ||
+            layer.designs.sizes !== undefined ||
+            layer.designs.palettes !== undefined ||
+            layer.designs.rotates !== undefined ||
+            layer.designs.lines !== undefined ||
+            layer.designs.tones !== undefined ||
+            layer.designs.placements !== undefined ||
+            layer.designs.images !== undefined ||
+            layerUsesWeightedPalettes(layer)
         )
       ) {
         continue;

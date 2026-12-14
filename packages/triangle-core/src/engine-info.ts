@@ -151,6 +151,22 @@ export const ENGINE_RELEASES = [
     summary: 'Lets a layer stack multiple fills and strokes with per-paint opacity and visibility.',
     date: '2026-12-12',
     gates: ['paint-lists']
+  },
+  {
+    version: '2.12.0',
+    title: 'Stackable design lists',
+    summary:
+      'Lets every layer design type store stacked variants with eye toggles; topmost visible wins except paints.',
+    date: '2026-12-13',
+    gates: ['design-lists']
+  },
+  {
+    version: '2.13.0',
+    title: 'Weighted palette entries',
+    summary:
+      'Lets palette slots use { color, weight } so palette-random can favour ground colours without repeating hex values.',
+    date: '2026-12-13',
+    gates: ['weighted-palette']
   }
 ] as const satisfies readonly EngineReleaseInfo[];
 

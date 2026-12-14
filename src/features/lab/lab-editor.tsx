@@ -11,7 +11,7 @@ import { IconButton } from '@/components/ui/icon-button';
 import { downloadExport, toastExportSuccess } from '@/features/export/download-export';
 import { loadExportPreset } from '@/features/export/use-export-preset';
 import type { LabInspectorState } from './controls/layer-fields';
-import { LabComposer } from './lab-composer';
+import { LabComposer, LabComposerTrigger, useLabComposerShortcut } from './lab-composer';
 import { LabControls } from './lab-controls';
 import {
   asDraft,
@@ -39,6 +39,7 @@ import {
   visibleRecipe
 } from './lab-layers';
 import { LabPresetDialog } from './lab-preset-gallery';
+import { describeSaveFailure, missingNameFailure } from './lab-save-error';
 import { LabStage } from './lab-stage';
 import { LabStart } from './lab-start';
 import { OnionSkinToggle } from './onion-skin';
@@ -94,6 +95,7 @@ function LabSession({
   const [layerKeys, setLayerKeys] = useState<string[]>(() => createLayerKeys(recipe?.layers.length ?? 0));
   const [selectedLayerKey, setSelectedLayerKey] = useState<string | null>(() => layerKeys[0] ?? null);
   const [openSections, setOpenSections] = useState<LabInspectorState['openSections']>({});
+  const [composerOpen, setComposerOpen] = useState(false);
   const [hidden, setHidden] = useState<boolean[]>(() =>
     Array.from({ length: recipe?.layers.length ?? 0 }, () => false)
   );
@@ -129,6 +131,24 @@ function LabSession({
   const error = forcedError ?? (fullIssues ? fullIssues.message : preview.error) ?? open.error;
   const width = typeof recipe?.canvas.width === 'number' ? recipe.canvas.width : 1;
   const height = typeof recipe?.canvas.height === 'number' ? recipe.canvas.height : 1;
+  const selectedLayerIndex = useMemo(() => {
+    if (!selectedLayerKey) return 0;
+    const index = layerKeys.indexOf(selectedLayerKey);
+    return Math.max(index, 0);
+  }, [layerKeys, selectedLayerKey]);
+
+  useLabComposerShortcut({
+    enabled: !startOpen && !flipbook,
+    open: composerOpen,
+    onOpen: () => setComposerOpen(true)
+  });
+
+  // A fresh Lab has no server seed. Draw one after mount so SSR and hydration
+  // agree (the CSPRNG differs between the server and the browser).
+  useEffect(() => {
+    if (startOpen || seed !== '') return;
+    setSeed(newSeed());
+  }, [startOpen, seed]);
 
   function noteFailure(caught: unknown) {
     const failed = issuesOf(caught);
@@ -231,6 +251,14 @@ function LabSession({
 
   async function persist(nextSeed: string) {
     if (!recipe) return;
+    if (!recipe.name?.trim()) {
+      const failure = missingNameFailure();
+      setSaveError(failure.message);
+      setForcedIssues(failure.issues);
+      setForcedError(null);
+      focusLabTarget({ key: 'name', label: 'Name', path: 'name' });
+      return;
+    }
     setPending(true);
     setSaveError(null);
     try {
@@ -257,8 +285,12 @@ function LabSession({
         roll?: { id: string };
       };
       if (!response.ok || !body.roll) {
-        setSaveError(body.message ?? 'Could not save.');
-        if (body.issues?.length) setForcedIssues(body.issues);
+        const failure = describeSaveFailure(body);
+        setSaveError(failure.message);
+        setForcedIssues(failure.issues.length > 0 ? failure.issues : null);
+        if (failure.focus) {
+          focusLabTarget({ key: 'name', label: 'Name', path: 'name' });
+        }
         return;
       }
       setParentRollId(body.roll.id);
@@ -271,7 +303,7 @@ function LabSession({
   }
 
   const labExportTarget =
-    recipe && fullValid
+    recipe && fullValid && seed !== ''
       ? {
           kind: 'lab' as const,
           recipe,
@@ -309,7 +341,7 @@ function LabSession({
       error={error}
       saveError={saveError}
       pending={pending}
-      canSave={fullValid && !pending}
+      canSave={fullValid && seed !== '' && !pending}
       canExport={Boolean(labExportTarget) && !pending}
       overCeiling={preview.overCeiling}
       exportTarget={labExportTarget}
@@ -410,6 +442,7 @@ function LabSession({
                 onionSkinToggle={neighbours.previous || neighbours.next ? onionSkinToggle : undefined}
                 action={
                   <>
+                    <LabComposerTrigger onOpen={() => setComposerOpen(true)} />
                     {source || open.error ? (
                       <Button asChild variant="outline" size="comfortable">
                         <Link to="/lab">New</Link>
@@ -444,7 +477,16 @@ function LabSession({
                   </>
                 }
               />
-              <LabComposer layerCount={recipe?.layers.length ?? 0} onFocusTarget={focusLabTarget} />
+              <LabComposer
+                open={composerOpen}
+                onOpenChange={setComposerOpen}
+                layerCount={recipe?.layers.length ?? 0}
+                selectedLayerIndex={selectedLayerIndex}
+                recipe={recipe}
+                seed={seed}
+                engineVersion={engineVersion}
+                onFocusTarget={focusLabTarget}
+              />
             </>
           )}
           {panel === 'flow' ? <div className="min-w-0 border-t">{controls}</div> : null}

@@ -13,6 +13,18 @@ import { hexColor } from './schema-primitives.js';
 
 export type { FieldDesign, FieldTarget } from './schema-fields.js';
 export { layerBlend } from './schema-layers.js';
+export {
+  asPaletteEntries,
+  normalizePaletteEntries,
+  type PaletteEntry,
+  paletteColors,
+  paletteEntry,
+  paletteEntryColors,
+  paletteHasWeightedEntries,
+  pickWeightedPaletteColor,
+  type WeightedPaletteEntry,
+  weightedPaletteEntry
+} from './schema-palette.js';
 export { type PixelCondition, pixelCondition } from './schema-pixel-condition.js';
 export {
   compassDirection,

@@ -30,6 +30,7 @@ const curated: Record<string, PresetMetadata | undefined> = {
   'color-range-stroke': { title: 'Stroke Color Range', group: 'Color' },
   'cyan-outlines': { title: 'Cyan Outlines', group: 'Color' },
   'paint-stack': { title: 'Paint Stack', group: 'Color' },
+  'design-stack': { title: 'Design Stack', group: 'Layouts' },
   'multiply-over-light': { title: 'Multiply Over Light', group: 'Layers' },
   'screen-over-dark': { title: 'Screen Over Dark', group: 'Layers' },
   'fields-linear-colour': { title: 'Lightness Gradient', group: 'Fields' },

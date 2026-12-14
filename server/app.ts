@@ -27,6 +27,7 @@ function isReactRouterApi(pathname: string): boolean {
     pathname === '/api/rolls' ||
     pathname === '/api/saved-designs' ||
     pathname === '/api/lab/export' ||
+    pathname === '/api/lab/normalize-image' ||
     pathname === '/api/generation/models' ||
     pathname === '/api/generation/credits' ||
     pathname === '/api/generation/library' ||

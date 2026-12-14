@@ -73,6 +73,12 @@ const paintId = z
     'Stable paint stream key (engine 2.11.0). Set id on every paint in the list, or on none. The stream is seed:layerN:fill:<id> (stroke and line use the same id). Omit every id to key streams by array index.'
   );
 
+const paintLabel = z
+  .string()
+  .min(1)
+  .max(64)
+  .describe('Optional human label for a paint (engine 2.12.0). Does not affect streams or output.');
+
 const paintOpacity = z
   .number()
   .finite()
@@ -86,6 +92,7 @@ const paintHidden = z
 
 const paintMeta = {
   id: paintId.optional(),
+  label: paintLabel.optional(),
   opacity: paintOpacity.optional(),
   hidden: paintHidden.optional()
 } as const;

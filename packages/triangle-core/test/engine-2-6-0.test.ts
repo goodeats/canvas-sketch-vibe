@@ -5,6 +5,7 @@ import {
   ENGINE_VERSION,
   generate,
   isReleasedEngine,
+  layerUsesWeightedPalettes,
   parseRecipe,
   renderSvg,
   type Scene
@@ -60,7 +61,7 @@ function slotIndexes(scene: Scene): number[] {
 describe('engine 2.6.0 structured layouts and stable cell indices', () => {
   it('is a released pin (superseded as current by later minors)', () => {
     expect(isReleasedEngine('2.6.0')).toBe(true);
-    expect(ENGINE_VERSION).toBe('2.11.0');
+    expect(ENGINE_VERSION).toBe('2.13.0');
     expect(engineSupportsStructuredLayouts('2.6.0')).toBe(true);
     expect(engineSupportsStructuredLayouts('2.5.0')).toBe(false);
   });
@@ -186,7 +187,7 @@ describe('engine 2.6.0 structured layouts and stable cell indices', () => {
       })
     );
     const scene = generate(recipe, goldenSeed);
-    expect(scene.engineVersion).toBe('2.11.0');
+    expect(scene.engineVersion).toBe('2.13.0');
     expect(scene.items).toHaveLength(12);
     expect(positions(scene).every(({ y }) => y >= 0 && y <= 200)).toBe(true);
   });
@@ -249,7 +250,18 @@ describe('engine 2.6.0 without jitter is byte-identical to 2.5.0', () => {
       // PAT-262 paint-list fixtures require engine 2.11.0.
       if (
         recipe.layers.some(
-          (layer) => layer.designs.fills !== undefined || layer.designs.strokes !== undefined
+          (layer) =>
+            layer.designs.fills !== undefined ||
+            layer.designs.strokes !== undefined ||
+            layer.designs.layouts !== undefined ||
+            layer.designs.sizes !== undefined ||
+            layer.designs.palettes !== undefined ||
+            layer.designs.rotates !== undefined ||
+            layer.designs.lines !== undefined ||
+            layer.designs.tones !== undefined ||
+            layer.designs.placements !== undefined ||
+            layer.designs.images !== undefined ||
+            layerUsesWeightedPalettes(layer)
         )
       ) {
         continue;

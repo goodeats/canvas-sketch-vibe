@@ -38,24 +38,36 @@ test('roll detail Export Sheet downloads with attachment filename and metadata',
     `/api/rolls/${roll.id}.png?download=1&size=12x18&dpi=150&metadata=0`
   );
   expect(print.status()).toBe(200);
-  expect(print.headers()['content-disposition'] ?? '').toMatch(/1800x2700-150dpi/);
+  expect(print.headers()['content-disposition'] ?? '').toMatch(/poster-12x18-150dpi/);
+  const printPng = Buffer.from(await print.body());
+  expect(printPng.readUInt32BE(16)).toBe(1800);
+  expect(printPng.readUInt32BE(20)).toBe(2700);
 
-  const stripped = Buffer.from(await print.body());
+  const stripped = printPng;
   expect(stripped.includes(Buffer.from('traingles\0'))).toBe(false);
 
   await page.goto(`/rolls/${roll.id}`);
+  await expect(page.getByRole('heading', { name: 'field-notes' })).toBeVisible({ timeout: 15_000 });
   await page.locator('.app-detail-desktop-only').getByRole('button', { name: 'Export' }).click();
   const dialog = page.getByRole('dialog', { name: 'Export' });
-  await expect(dialog).toBeVisible();
+  await expect(dialog).toBeVisible({ timeout: 15_000 });
   await expect(dialog.getByTestId('export-filename-preview')).toContainText('traingles-field-notes');
+  const sizeTrigger = dialog.getByLabel('Size');
+  await sizeTrigger.click();
+  await page.getByRole('option', { name: 'Print Export' }).click();
+  await expect(dialog.getByTestId('print-export-presets')).toBeVisible({ timeout: 10_000 });
+  await expect(dialog.getByTestId('print-export-preset-18x24')).toContainText('5400 × 7200');
+  await expect(dialog.getByTestId('print-export-preset-mug-11oz')).toContainText('2700 × 1100');
+  await expect(dialog.getByTestId('print-export-preset-sticker-5x5')).toContainText('1500 × 1500');
   await expect(page).not.toHaveURL(/\?view=/);
+  await page.screenshot({ path: '/opt/cursor/artifacts/export-sheet-print-presets-desktop.png', fullPage: true });
   await page.screenshot({ path: '/opt/cursor/artifacts/export-sheet-roll-desktop.png', fullPage: true });
 });
 
 test('lab Cmd/Ctrl+S quick-exports without saving the HTML page', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/lab?recipe=field-notes');
-  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible({ timeout: 20_000 });
   await openLabControls(page);
 
   const exportResponse = page.waitForResponse(

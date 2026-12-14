@@ -5,12 +5,13 @@ import { z } from 'zod';
 import {
   applyToneHex,
   assertItemBudget,
-  ENGINE_VERSION,
   generate,
   ITEM_BUDGET,
   isReleasedEngine,
   layerPaintedItemCount,
   layerPaintPolygonsPerItem,
+  layerUsesDesignLists,
+  layerUsesWeightedPalettes,
   parseRecipe,
   renderPlotSvg,
   renderSvg,
@@ -61,8 +62,7 @@ function byIndex<T>(rows: T[][]): T[][] {
 }
 
 describe('engine 2.11.0 stackable fills and strokes (PAT-262)', () => {
-  it('is the current released engine', () => {
-    expect(ENGINE_VERSION).toBe('2.11.0');
+  it('is a released engine', () => {
     expect(isReleasedEngine('2.11.0')).toBe(true);
   });
 
@@ -85,7 +85,11 @@ describe('engine 2.11.0 stackable fills and strokes (PAT-262)', () => {
       const recipe = parseRecipe(JSON.parse(readFileSync(join(recipesRoot, file), 'utf8')));
       if (
         recipe.layers.some(
-          (layer) => layer.designs.fills !== undefined || layer.designs.strokes !== undefined
+          (layer) =>
+            layer.designs.fills !== undefined ||
+            layer.designs.strokes !== undefined ||
+            layerUsesDesignLists(layer.designs) ||
+            layerUsesWeightedPalettes(layer)
         )
       ) {
         continue;
@@ -183,7 +187,7 @@ describe('engine 2.11.0 stackable fills and strokes (PAT-262)', () => {
       })
     );
     const scene = generate(recipe, goldenSeed);
-    expect(scene.engineVersion).toBe('2.11.0');
+    expect(scene.engineVersion).toBe('2.13.0');
     const item = scene.items[0]!;
     expect(item.paints?.map((paint) => paint.fill ?? paint.stroke)).toEqual([
       '#f4a261',
