@@ -116,6 +116,8 @@ The `~/local-agent/bin/npm` wrapper formats changed files with Biome and commits
        </array>
        <key>RunAtLoad</key>
        <true/>
+       <key>StartInterval</key>
+       <integer>120</integer>
        <key>KeepAlive</key>
        <false/>
      </dict>
