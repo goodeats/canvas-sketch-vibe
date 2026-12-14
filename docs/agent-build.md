@@ -138,8 +138,11 @@ If the merge hits a conflict (or otherwise fails), the loop **does not** add `au
 | Estimated spend | $2 |
 | Job timeout | 90 minutes |
 | Same-check streak | stop after 2 consecutive failures on the same check (`typecheck`, `lint`, …) |
+| Diff lines | 400 added plus deleted lines across committed changes from the merge base with `origin/dev` |
 
 Estimated USD uses OpenCode `step_finish.cost` when present; otherwise DeepSeek Flash **peak** rates (cache-miss input $0.30 / cache-hit $0.006 / output $1.20 per 1M tokens) so the cap stays conservative during peak hours.
+
+Override the diff line cap with `AGENT_MAX_DIFF_LINES` or pass `--max-diff-lines <count>` to `scripts/agent-loop.ts`. The flag takes precedence. The cap accepts non-negative whole numbers, and a diff exactly at the cap can proceed. The loop checks the diff after each model edit and before verification. An oversized diff stops the run before PR creation and reports file and line counts in the failure and on the GitHub issue when a comment target is available.
 
 ## Escalation
 
