@@ -95,11 +95,11 @@ No repository edits required. Use these local files:
    export OLLAMA_HOST=http://127.0.0.1:11434
    
    # Run the agent loop with wrappers in PATH
-   env PATH="$BASE_DIR/bin:$PATH" GIT_CONFIG_COUNT=2 \
-     git_config_0="credential.helper=!" \
-     git_config_1="credential.helper=git-credential-gh" \
-     scripts/agent-loop.sh --max-iterations 1 --poll-interval 120
+   env PATH="$BASE_DIR/bin:$PATH" GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0= GIT_CONFIG_KEY_1=credential.helper GIT_CONFIG_VALUE_1="!gh auth git-credential" \
+     scripts/agent-loop.sh --max-iterations 2
    ```
+
+The `~/local-agent/bin/npm` wrapper formats changed files with Biome and commits that before verify.
    
 2. Create `~/Library/LaunchAgents/com.pat.canvas-local-worker.plist`:
    ```xml
