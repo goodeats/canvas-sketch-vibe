@@ -36,6 +36,7 @@ import {
   SidebarMenuItem,
   SidebarRail
 } from '@/components/ui/sidebar';
+import { SidebarAccountMenu } from './sidebar-account-menu';
 import { TriangleMark, Wordmark } from './wordmark';
 
 export type RollsSection =
@@ -380,6 +381,7 @@ export function RollSidebarBody({
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>
+          <SidebarAccountMenu />
           <SidebarMenuItem>
             <div className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
               <ModeToggle />
