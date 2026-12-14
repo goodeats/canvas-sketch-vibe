@@ -30,6 +30,7 @@ import {
   MCP_ROLL_PREVIEW_WIDTH_BUDGET,
   REMOTE_ROLL_PREVIEW_DEFAULT_WIDTH,
   ROLL_PREVIEW_DEFAULT_WIDTH,
+  rollAssetUrl,
   SERVER_NAME,
   type ToolContext
 } from './server-helpers.js';
@@ -96,7 +97,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     }
     return {
       type: 'resource_link',
-      uri: `${publicBaseUrl}/api/rolls/${encodeURIComponent(rollId)}.${format}?download=1`,
+      uri: `${rollAssetUrl(publicBaseUrl, rollId, format)}?download=1`,
       name,
       description: `Stored roll ${rollId} as ${format.toUpperCase()}`,
       mimeType: format === 'png' ? 'image/png' : 'image/svg+xml'
@@ -176,14 +177,14 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
             }
             return [
               {
-                uri: `${publicBaseUrl}/api/rolls/${encodeURIComponent(roll.id)}.png?download=1`,
+                uri: `${rollAssetUrl(publicBaseUrl, roll.id, 'png')}?download=1`,
                 name: pngName,
                 title: `${roll.recipe} roll ${roll.id} (PNG)`,
                 description: `Stored PNG for seed ${roll.seed}, engine ${roll.engineVersion}.`,
                 mimeType: 'image/png'
               },
               {
-                uri: `${publicBaseUrl}/api/rolls/${encodeURIComponent(roll.id)}.svg?download=1`,
+                uri: `${rollAssetUrl(publicBaseUrl, roll.id, 'svg')}?download=1`,
                 name: svgName,
                 title: `${roll.recipe} roll ${roll.id} (SVG)`,
                 description: `SVG re-rendered with the roll's pinned engine ${roll.engineVersion}.`,
