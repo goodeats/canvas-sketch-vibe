@@ -149,6 +149,9 @@ export const DESIGN_LIST_ENGINE_VERSION = '2.12.0';
 /** First engine pin that understands weighted `{ color, weight }` palette entries (PAT-90). */
 export const WEIGHTED_PALETTE_ENGINE_VERSION = '2.13.0';
 
+/** First engine pin that understands easing on wave fields (PAT-195). */
+const WAVE_EASING_ENGINE_VERSION = '2.14.0';
+
 /** True when the layer opts into stackable fills and/or strokes. */
 export function layerUsesPaintLists(layer: RecipeLayer): boolean {
   return layer.designs.fills !== undefined || layer.designs.strokes !== undefined;
@@ -323,6 +326,17 @@ function checkFields(recipe: Recipe, engineVersion: string): void {
   }
 }
 
+function checkWaveEasing(recipe: Recipe, engineVersion: string): void {
+  for (const [layerIndex, layer] of recipe.layers.entries()) {
+    for (const [fieldIndex, field] of (layer.designs.fields ?? []).entries()) {
+      if (field.type !== 'wave' || field.easing === undefined) continue;
+      const path = ['layers', layerIndex, 'designs', 'fields', fieldIndex, 'easing'];
+      const message = `layers[${layerIndex}].designs.fields[${fieldIndex}].easing requires engine ${WAVE_EASING_ENGINE_VERSION} or later; engine ${engineVersion} does not support wave easing`;
+      throw new RecipeError(message, [{ code: 'custom', path, message }]);
+    }
+  }
+}
+
 /** Reject the 2.6.0 structured-layout jitter on an older pin. */
 function checkLayoutJitter(recipe: Recipe, engineVersion: string): void {
   for (const [index, layer] of recipe.layers.entries()) {
@@ -487,6 +501,12 @@ export const ENGINE_FEATURE_GATES: readonly EngineFeatureGate[] = [
     minimum: WEIGHTED_PALETTE_ENGINE_VERSION,
     applies: (engineVersion) => !engineSupportsWeightedPalettes(engineVersion),
     check: checkWeightedPalette
+  },
+  {
+    id: 'wave-easing',
+    minimum: WAVE_EASING_ENGINE_VERSION,
+    applies: (engineVersion) => !engineVersionAtLeast(engineVersion, WAVE_EASING_ENGINE_VERSION),
+    check: checkWaveEasing
   }
 ];
 

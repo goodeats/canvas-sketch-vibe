@@ -167,6 +167,14 @@ export const ENGINE_RELEASES = [
       'Lets palette slots use { color, weight } so palette-random can favour ground colours without repeating hex values.',
     date: '2026-12-13',
     gates: ['weighted-palette']
+  },
+  {
+    version: '2.14.0',
+    title: 'Eased wave fields',
+    summary:
+      'Wave fields can ease into peaks and troughs, so triangles on a fixed grid can grow and shrink in a seamless loop.',
+    date: '2026-12-14',
+    gates: ['wave-easing']
   }
 ] as const satisfies readonly EngineReleaseInfo[];
 

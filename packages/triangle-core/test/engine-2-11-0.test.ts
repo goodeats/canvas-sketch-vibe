@@ -187,7 +187,7 @@ describe('engine 2.11.0 stackable fills and strokes (PAT-262)', () => {
       })
     );
     const scene = generate(recipe, goldenSeed);
-    expect(scene.engineVersion).toBe('2.13.0');
+    expect(scene.engineVersion).toBe('2.14.0');
     const item = scene.items[0]!;
     expect(item.paints?.map((paint) => paint.fill ?? paint.stroke)).toEqual([
       '#f4a261',

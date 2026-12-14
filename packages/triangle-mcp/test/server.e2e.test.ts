@@ -148,6 +148,8 @@ describe('triangle MCP server over stdio', () => {
     );
     expect(roll?.annotations?.readOnlyHint).toBe(false);
     expect(JSON.stringify(roll?.inputSchema)).toContain('rollId');
+    expect(JSON.stringify(roll?.inputSchema)).toContain('smootherstep');
+    expect(roll?.description).toContain('2.14.0 wave fields');
     const sequence = tools.find((tool) => tool.name === 'sequence');
     expect(sequence?.annotations?.readOnlyHint).toBe(true);
     expect(sequence?.annotations?.idempotentHint).toBe(true);
@@ -813,7 +815,7 @@ describe('triangle MCP server over stdio', () => {
     const rolled = await call('roll', { recipe, seed: 'golden', width: 200, save: false });
     expect(rolled.isError).toBeFalsy();
     expect(structured<{ rolls: Roll[] }>(rolled).rolls[0]).toMatchObject({
-      engineVersion: '2.13.0',
+      engineVersion: ENGINE_VERSION,
       items: 12
     });
 

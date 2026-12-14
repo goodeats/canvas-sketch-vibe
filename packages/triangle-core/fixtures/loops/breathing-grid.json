@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "name": "breathing-grid",
+  "description": "A fixed grid of triangles grows and shrinks in a traveling wave. Walk the eased size field's phase from 0 to 1 on engine 2.14.0.",
+  "canvas": { "width": 640, "height": 360, "background": "#101b2c" },
+  "layers": [
+    {
+      "frame": { "x": 8, "y": 12, "width": 84, "height": 76, "format": "percent" },
+      "designs": {
+        "layout": { "style": "grid", "rows": 5, "columns": 9, "jitter": 0 },
+        "size": { "min": 10, "max": 48, "format": "pixel" },
+        "palette": ["#eebd74", "#7ac2cc", "#a2b9e9"],
+        "fill": { "basis": "palette-loop" },
+        "stroke": { "basis": "none" },
+        "rotate": { "basis": "defined", "value": 0 },
+        "fields": [
+          {
+            "type": "wave",
+            "target": "size",
+            "range": { "min": 10, "max": 48 },
+            "angle": 90,
+            "frequency": 1,
+            "phase": 0,
+            "easing": "smootherstep"
+          }
+        ]
+      }
+    }
+  ]
+}

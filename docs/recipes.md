@@ -228,13 +228,15 @@ One parameter at a time (1D). An invalid path or value fails before the output d
 
 `loop` holds one recipe, one seed, and one exact engine pin, then walks one numeric recipe path through evenly spaced values. It writes `frame-NNNN.png` files plus a `sequence.json` that `encode` already understands, so a loop is just a sequence with a computed value per frame.
 
+The breathing-grid recipe uses engine 2.14.0 wave easing to grow and shrink triangles on a fixed grid. [Recipe JSON](../packages/triangle-core/fixtures/loops/breathing-grid.json)
+
 By default the walk is **end-exclusive**: `value_i = from + (to - from) * i / frames` for `i` in `0..frames-1`. For a periodic value such as a `wave` field's `phase` (0..1), that makes the next step (`to`, the same phase as `from`) equal frame 0, so the GIF closes seamlessly: the last frame is at `(frames-1)/frames` and the cycle wraps. `--no-loop` includes the end instead (`... * i / (frames - 1)`) for a finite ramp that should reach `to`.
 
 ```bash
-npm run triangle -- loop packages/triangle-core/fixtures/loops/breathing-tessellation.json \
-  --engine 2.5.0 --param layers.0.designs.fields.0.phase \
-  --frames 120 --fps 24 --seed ambient -o loop
-npm run triangle -- encode loop --gif
+npm run triangle -- loop packages/triangle-core/fixtures/loops/breathing-grid.json \
+  --engine 2.14.0 --param layers.0.designs.fields.0.phase \
+  --frames 120 --fps 24 --seed ambient -o breathing-grid
+npm run triangle -- encode breathing-grid --gif
 
 npm run triangle -- loop my-piece.json --engine 2.5.0 --param layers.0.designs.fields.0.phase \
   --from 0 --to 1 --frames 240 --width 3840 -o loop-4k        # 4K PNGs, aspect preserved
