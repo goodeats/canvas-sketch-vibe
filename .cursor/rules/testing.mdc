@@ -1,0 +1,24 @@
+---
+description: Test quality — every test must be able to fail when the behavior it names breaks
+globs: "**/*.test.ts,**/*.spec.ts,**/*.stories.tsx"
+alwaysApply: false
+---
+
+# Test quality (TypeScript only)
+
+Ban tautological tests. A fast-to-fix suite beats a slow one that rarely breaks because it is too slow to change.
+
+## Rules
+
+- A test must fail if the behavior it names breaks. If you cannot name a one-line regression that turns it red, delete it.
+- Do not assert that a constant, enum list, type, or mock equals the literal you just wrote, and do not re-implement the function under test inside the test. Use real inputs and assert real outputs.
+- Do not mock the unit under test. Prefer real in-process collaborators and stub only external boundaries (network, clock, filesystem).
+- Do not pin values that change on every release or edit. Import `ENGINE_VERSION` instead of hardcoding the current version, and do not copy lists of routes or sections. Golden fixtures are the intended exception.
+- Every test needs a real assertion. A test that only saves a screenshot does not count; use `toHaveScreenshot` or assert visibility and behavior.
+- Prefer E2E or Storybook `play` tests for UI behavior, and delete a unit test once E2E covers the same behavior.
+
+## Local lane (`agent-local`)
+
+- Add tests only for pure functions with real input/output tables.
+- Never add tests for constants, type shapes, or mocks.
+- Before opening the PR, name one concrete breakage each new test would catch.
