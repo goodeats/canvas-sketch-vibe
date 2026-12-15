@@ -1,4 +1,3 @@
-import { usePostHog } from '@posthog/react';
 import { ROLLS_PATH, STARRED_ROLLS_PATH } from '@shared/rolls/feed';
 import { SAVED_DESIGNS_PATH } from '@shared/saved-designs';
 import {
@@ -87,8 +86,6 @@ export function RollSidebarBody({
   starred: boolean;
   staging: boolean;
 }) {
-  const posthog = usePostHog();
-
   return (
     <>
       <SidebarHeader>
