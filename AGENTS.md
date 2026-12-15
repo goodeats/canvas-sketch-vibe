@@ -48,6 +48,15 @@ npm run stack:report     # dependency versions, latest, downloads
 
 Tests: E2E over unit. Unit tests are fine while developing and can be deleted once E2E covers the behavior. Technical choices follow `docs/tech-decisions.md` (confidence rubric: > 75% decide, 50–75% suggest, < 50% trade-offs).
 
+Test quality (details in `.cursor/rules/testing.mdc`):
+
+- A test must fail if the behavior it names breaks. If you cannot name a one-line regression that turns it red, delete it.
+- No tautological tests: do not assert that a constant, enum list, type, or mock equals the literal you just wrote, and do not re-implement the function under test inside the test. Use real inputs and assert real outputs.
+- Do not mock the unit under test. Prefer real in-process collaborators and stub only external boundaries (network, clock, filesystem).
+- Do not pin values that change on every release or edit. Import `ENGINE_VERSION` instead of hardcoding the current version, and do not copy lists of routes or sections. Golden fixtures are the intended exception.
+- Every test needs a real assertion. A test that only saves a screenshot does not count; use `toHaveScreenshot` or assert visibility and behavior.
+- Local lane (`agent-local`): add tests only for pure functions with real input/output tables. Never add tests for constants, type shapes, or mocks, and before opening the PR name one concrete breakage each new test would catch.
+
 ## Load only what the task needs
 
 Skills live in `.cursor/skills/<name>/SKILL.md`. Read the ones that match. Don't preload the rest.
