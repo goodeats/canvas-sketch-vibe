@@ -133,26 +133,7 @@ jobs:
           git config user.name "agent-build"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          # Failure text is untrusted (public repo). Keep raw JSON off the prompt path:
-          # only the newest trusted comment that carries <!-- agent-local-failure --> is written.
           : > /tmp/issue-comments.md
-          if [ -n "$NUMBER" ]; then
-            # One object per line across pages, then slurp to a single JSON array.
-            gh api "repos/${GH_REPO}/issues/${NUMBER}/comments" --paginate --jq '.[]' \
-              | jq -s '.' > /tmp/issue-comments-raw.json \
-              || echo '[]' > /tmp/issue-comments-raw.json
-            node --import tsx --input-type=module -e '
-              import { readFileSync, writeFileSync } from "node:fs";
-              import {
-                flattenIssueCommentPages,
-                pickLocalFailureComment
-              } from "./scripts/agent-loop.ts";
-              const raw = JSON.parse(readFileSync("/tmp/issue-comments-raw.json", "utf8"));
-              const body = pickLocalFailureComment(flattenIssueCommentPages(raw));
-              writeFileSync("/tmp/issue-comments.md", body ? `${body}\n` : "");
-            '
-          fi
-
           RESUME=false
           FROM_LOCAL=false
           MISSING_BRANCH=false
@@ -160,6 +141,24 @@ jobs:
           # Apply from-local before agent-build so this labeled event already sees both.
           if grep -qx 'from-local' /tmp/issue-labels.txt; then
             FROM_LOCAL=true
+            # Failure text is untrusted (public repo). Resume-only: newest trusted
+            # <!-- agent-local-failure --> comment from goodeats. Failures leave an empty file.
+            if [ -n "$NUMBER" ]; then
+              {
+                gh api "repos/${GH_REPO}/issues/${NUMBER}/comments" --paginate --jq '.[]' \
+                  | jq -s '.' > /tmp/issue-comments-raw.json
+                node --import tsx --input-type=module -e '
+                  import { readFileSync, writeFileSync } from "node:fs";
+                  import {
+                    flattenIssueCommentPages,
+                    pickLocalFailureComment
+                  } from "./scripts/agent-loop.ts";
+                  const raw = JSON.parse(readFileSync("/tmp/issue-comments-raw.json", "utf8"));
+                  const body = pickLocalFailureComment(flattenIssueCommentPages(raw));
+                  writeFileSync("/tmp/issue-comments.md", body ? `${body}\n` : "");
+                '
+              } || : > /tmp/issue-comments.md
+            fi
             git fetch origin "$BRANCH" || true
             if git rev-parse --verify --quiet "origin/${BRANCH}" >/dev/null; then
               git checkout -B "$BRANCH" "origin/${BRANCH}"

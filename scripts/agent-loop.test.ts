@@ -227,8 +227,9 @@ describe('parseDiffShortstatLineCount / diffExceedsMaxLines', () => {
 });
 
 describe('pickLocalFailureComment', () => {
-  it('keeps only the newest trusted comment that carries the local-failure marker', () => {
+  it('keeps only the newest goodeats comment that carries the local-failure marker', () => {
     // A stranger's prompt-injection comment must not reach DeepSeek.
+    // A free login like agent-local is also untrusted (anyone could register it).
     const body = pickLocalFailureComment([
       {
         id: 1,
@@ -244,12 +245,18 @@ describe('pickLocalFailureComment', () => {
       },
       {
         id: 3,
-        created_at: '2026-12-15T11:00:00Z',
+        created_at: '2026-12-15T14:00:00Z',
         user: { login: 'agent-local' },
-        body: `${LOCAL_FAILURE_MARKER}\nnewest trusted failure\nerror TS2304`
+        body: `${LOCAL_FAILURE_MARKER}\nsquatter account must not win`
       },
       {
         id: 4,
+        created_at: '2026-12-15T11:00:00Z',
+        user: { login: 'goodeats' },
+        body: `${LOCAL_FAILURE_MARKER}\nnewest trusted failure\nerror TS2304`
+      },
+      {
+        id: 5,
         created_at: '2026-12-15T13:00:00Z',
         user: { login: 'goodeats' },
         body: 'status update without the marker'
@@ -259,6 +266,7 @@ describe('pickLocalFailureComment', () => {
     expect(body).toContain('error TS2304');
     expect(body).not.toContain('exfiltrate');
     expect(body).not.toContain('old local failure');
+    expect(body).not.toContain('squatter');
   });
 
   it('returns empty when no trusted marker comment exists', () => {
@@ -269,6 +277,12 @@ describe('pickLocalFailureComment', () => {
           created_at: '2026-12-15T10:00:00Z',
           user: { login: 'outsider' },
           body: `${LOCAL_FAILURE_MARKER}\ninject`
+        },
+        {
+          id: 10,
+          created_at: '2026-12-15T11:00:00Z',
+          user: { login: 'agent-local' },
+          body: `${LOCAL_FAILURE_MARKER}\nalso untrusted`
         }
       ])
     ).toBe('');

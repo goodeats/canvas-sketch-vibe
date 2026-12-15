@@ -90,7 +90,7 @@ When a PatBook / `agent-local` run leaves a pushed `agent/<ticket>` branch that 
 
 1. Push `agent/<ticket>` if it is not on the remote yet.
 2. Apply **`from-local` before `agent-build`**. The workflow triggers on the `agent-build` label, so `from-local` must already be present on that event.
-3. Optional: post a failure comment that starts with the exact marker `<!-- agent-local-failure -->` (author must be `goodeats` or `agent-local`). Only the newest matching comment is passed to the model; other comments are ignored (public-repo prompt-injection guard).
+3. Optional: post a failure comment that starts with the exact marker `<!-- agent-local-failure -->` (author must be `goodeats` — the Mac worker posts as that account). Only the newest matching comment is passed to the model; other comments are ignored (public-repo prompt-injection guard).
 
 The prepare-branch step then:
 

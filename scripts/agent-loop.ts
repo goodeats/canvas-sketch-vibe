@@ -16,8 +16,8 @@
  * Prefer --title-file / --body-file so backticks in the issue title never pass through
  * bash command substitution. `gh pr create|edit` also uses --body-file.
  * Untrusted failure text must use --failure-file (never argv/shell). The workflow
- * writes only the newest `<!-- agent-local-failure -->` comment from goodeats or
- * agent-local into that file; other issue comments never reach the model.
+ * writes only the newest `<!-- agent-local-failure -->` comment from goodeats
+ * into that file; other issue comments never reach the model.
  *
  * On success the loop opens/updates the PR, merges latest `origin/dev` into the
  * branch (no rebase / force-push for that step), then adds `automerge` (skipped when
@@ -52,8 +52,12 @@ export const FROM_LOCAL_LABEL = 'from-local';
  * from a trusted author that carries it is passed to the model (public-repo prompt injection).
  */
 export const LOCAL_FAILURE_MARKER = '<!-- agent-local-failure -->';
-/** GitHub logins allowed to supply resume failure text (repo owner + local worker). */
-export const LOCAL_FAILURE_TRUSTED_AUTHORS = Object.freeze(['goodeats', 'agent-local']);
+/**
+ * GitHub logins allowed to supply resume failure text.
+ * Only the repo owner: the Mac worker posts as `goodeats`. Do not add a free
+ * username like `agent-local` that anyone could register on a public repo.
+ */
+export const LOCAL_FAILURE_TRUSTED_AUTHORS = Object.freeze(['goodeats']);
 
 /**
  * Mirrors `.github/pull_request_template.md` so a missing template still gives the
