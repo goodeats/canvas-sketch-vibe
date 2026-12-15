@@ -15,7 +15,9 @@
  *
  * Prefer --title-file / --body-file so backticks in the issue title never pass through
  * bash command substitution. `gh pr create|edit` also uses --body-file.
- * Untrusted failure text from issue comments must use --failure-file (never argv/shell).
+ * Untrusted failure text must use --failure-file (never argv/shell). The workflow
+ * writes only the newest `<!-- agent-local-failure -->` comment from goodeats or
+ * agent-local into that file; other issue comments never reach the model.
  *
  * On success the loop opens/updates the PR, merges latest `origin/dev` into the
  * branch (no rebase / force-push for that step), then adds `automerge` (skipped when
@@ -45,6 +47,13 @@ export const DEFAULT_CHECKS = ['verify', 'build'];
 export const DEFAULT_MAX_DIFF_LINES = 40;
 export const LOCAL_EXPERIMENT_LABEL = 'local-experiment';
 export const FROM_LOCAL_LABEL = 'from-local';
+/**
+ * Local-lane handoff comments must include this exact marker. Only the newest comment
+ * from a trusted author that carries it is passed to the model (public-repo prompt injection).
+ */
+export const LOCAL_FAILURE_MARKER = '<!-- agent-local-failure -->';
+/** GitHub logins allowed to supply resume failure text (repo owner + local worker). */
+export const LOCAL_FAILURE_TRUSTED_AUTHORS = Object.freeze(['goodeats', 'agent-local']);
 
 /**
  * Mirrors `.github/pull_request_template.md` so a missing template still gives the
@@ -310,6 +319,54 @@ export function diffExceedsMaxLines(shortstat, maxDiffLines) {
 }
 
 /**
+ * Pick the newest local-lane failure comment for `--failure-file`.
+ * Ignores everyone except trusted authors, and ignores trusted comments without
+ * {@link LOCAL_FAILURE_MARKER} so a public issue cannot inject prompt text.
+ *
+ * @param {Array<{ id?: number, body?: string | null, created_at?: string, user?: { login?: string | null } | null }>} comments
+ * @param {{ trustedLogins?: string[], marker?: string }} [opts]
+ * @returns {string} body of the newest match, or empty string
+ */
+export function pickLocalFailureComment(comments, opts: { trustedLogins?: string[]; marker?: string } = {}) {
+  const marker = opts.marker ?? LOCAL_FAILURE_MARKER;
+  const trusted = new Set(
+    (opts.trustedLogins ?? [...LOCAL_FAILURE_TRUSTED_AUTHORS]).map((login) => String(login).toLowerCase())
+  );
+  const list = Array.isArray(comments) ? comments : [];
+  /** @type {typeof list} */
+  const matches = [];
+  for (const comment of list) {
+    const login = String(comment?.user?.login ?? '').toLowerCase();
+    const body = String(comment?.body ?? '');
+    if (!trusted.has(login)) continue;
+    if (!body.includes(marker)) continue;
+    matches.push(comment);
+  }
+  matches.sort((a, b) => {
+    const aTime = Date.parse(String(a.created_at ?? '')) || 0;
+    const bTime = Date.parse(String(b.created_at ?? '')) || 0;
+    if (aTime !== bTime) return bTime - aTime;
+    return (Number(b.id) || 0) - (Number(a.id) || 0);
+  });
+  return String(matches[0]?.body ?? '').trim();
+}
+
+/**
+ * Flatten `gh api --paginate` output (one array, or one array per page) into comments.
+ * @param {unknown} raw
+ * @returns {Array<{ id?: number, body?: string | null, created_at?: string, user?: { login?: string | null } | null }>}
+ */
+export function flattenIssueCommentPages(raw) {
+  if (Array.isArray(raw)) {
+    if (raw.length > 0 && Array.isArray(raw[0])) {
+      return /** @type {ReturnType<typeof flattenIssueCommentPages>} */ (raw.flat());
+    }
+    return /** @type {ReturnType<typeof flattenIssueCommentPages>} */ (raw);
+  }
+  return [];
+}
+
+/**
  * Skip `automerge` when the issue carries `local-experiment`.
  * @param {string[] | string | null | undefined} issueLabels
  */
@@ -333,6 +390,34 @@ export function parseIssueLabels(raw) {
     .split(/[\n,]+/)
     .map((s) => s.trim())
     .filter(Boolean);
+}
+
+/**
+ * Stage everything (`git add -A`) then measure `git diff --cached --shortstat <handoffSha>`
+ * so untracked files count toward the resume line cap.
+ *
+ * @param {{
+ *   repoRoot: string,
+ *   handoffSha: string,
+ *   runGit?: typeof run
+ * }} opts
+ * @returns {{ lineCount: number, shortstat: string, exceeded: (maxDiffLines: number) => boolean }}
+ */
+export function measureResumeDiffAgainstHandoff(opts) {
+  const runGit = opts.runGit || run;
+  const repoRoot = opts.repoRoot;
+  const handoffSha = String(opts.handoffSha || '').trim();
+  runGit('git', ['add', '-A'], { cwd: repoRoot });
+  const shortstatResult = runGit('git', ['diff', '--cached', '--shortstat', handoffSha], {
+    cwd: repoRoot
+  });
+  const shortstat = String(shortstatResult.stdout || shortstatResult.stderr || '').trim();
+  const lineCount = parseDiffShortstatLineCount(shortstat);
+  return {
+    lineCount,
+    shortstat,
+    exceeded: (maxDiffLines) => diffExceedsMaxLines(shortstat, maxDiffLines)
+  };
 }
 
 /**
@@ -1494,11 +1579,12 @@ export async function runAgentLoop(args) {
 
   const checkResumeDiffCap = () => {
     if (!resume || !handoffSha || dryRun) return null;
-    const shortstat = run('git', ['diff', '--shortstat', handoffSha], { cwd: repoRoot });
-    if (diffExceedsMaxLines(shortstat.stdout || shortstat.stderr, maxDiffLines)) {
+    // Stage first so untracked files count; --cached vs handoff SHA is the full delta.
+    const measured = measureResumeDiffAgainstHandoff({ repoRoot, handoffSha });
+    if (measured.exceeded(maxDiffLines)) {
       return {
-        reason: `resume diff exceeds --max-diff-lines (${maxDiffLines}): ${(shortstat.stdout || '').trim() || 'no shortstat'}`,
-        shortstat: shortstat.stdout
+        reason: `resume diff exceeds --max-diff-lines (${maxDiffLines}): ${measured.shortstat || 'no shortstat'}`,
+        shortstat: measured.shortstat
       };
     }
     return null;

@@ -152,9 +152,13 @@ All files live in `~/local-agent` with no repository edits:
 When the local lane cannot finish a ticket (verify stuck, timeout, or the worker gives up), hand the existing `agent/<ticket>` branch to the hosted DeepSeek loop instead of starting over:
 
 1. Push the local branch as `agent/<PAT-xxx>` (same name the cloud loop uses).
-2. On the GitHub issue, add `from-local` and `agent-build`. Do **not** add `agent-local` again (one hop only).
-3. Optional: leave a comment with the failing `npm run verify` / `npm run build` output. The workflow writes issue comments to a file and passes `--failure-file` — it never shell-interpolates that text.
-4. DeepSeek checks out `origin/agent/<slug>` (not a fresh `dev`), runs `--resume` with a small budget (`--max-iterations 2 --max-usd 0.10 --max-diff-lines 40`), and either publishes if verify already passes or runs a fix-only model pass. Issues labeled `local-experiment` skip the `automerge` label after publish.
+2. Optional but recommended: comment the failing verify/build log with this exact first line (HTML comment marker):
+   ```text
+   <!-- agent-local-failure -->
+   ```
+   Only comments from `goodeats` or `agent-local` that include that marker are passed to DeepSeek (newest one wins). Do not paste failure text into labels or the workflow YAML.
+3. On the GitHub issue, add **`from-local` first**, then `agent-build`. Order matters: the Actions job wakes on `agent-build` and only resumes when `from-local` is already present. Do **not** add `agent-local` again (one hop only).
+4. DeepSeek fetches and checks out `origin/agent/<slug>` (not a fresh `dev`), runs `--resume` with a small budget (`--max-iterations 2 --max-usd 0.10 --max-diff-lines 40`), and either publishes if verify already passes or runs a fix-only model pass. If the remote branch is missing, it escalates and clears the handoff labels instead of rebuilding from `dev`. Issues labeled `local-experiment` skip the `automerge` label after publish.
 5. On finish the workflow removes `from-local` and `agent-build`. Failure still escalates to Pat as a normal agent-build run.
 
 Details: [`docs/agent-build.md`](agent-build.md#from-local-resume).

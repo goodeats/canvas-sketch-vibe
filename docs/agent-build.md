@@ -86,12 +86,19 @@ No schedule / cron. Only one run per ticket at a time (`concurrency` group).
 
 ## from-local resume
 
-When a PatBook / `agent-local` run leaves a pushed `agent/<ticket>` branch that still fails checks, label the issue `from-local` **and** `agent-build`. The prepare-branch step then:
+When a PatBook / `agent-local` run leaves a pushed `agent/<ticket>` branch that still fails checks, hand it to DeepSeek:
 
-1. Checks out `origin/agent/<slug>` instead of `origin/dev` (falls back to `dev` if that remote tip is missing).
-2. Passes `--resume --max-iterations 2 --max-usd 0.10 --max-diff-lines 40` plus `--failure-file` (issue comments written to a file — never interpolated into the shell) and `--issue-labels-file`.
-3. The loop runs `npm run verify` (+ `build`) first. Green → publish with **no** model call. Red → `buildFixPrompt` fix-only rounds; if `git diff --shortstat` vs the handoff SHA exceeds `--max-diff-lines`, escalate.
-4. On finish (success or fail), removes `from-local` and `agent-build`. Never adds `agent-local`.
+1. Push `agent/<ticket>` if it is not on the remote yet.
+2. Apply **`from-local` before `agent-build`**. The workflow triggers on the `agent-build` label, so `from-local` must already be present on that event.
+3. Optional: post a failure comment that starts with the exact marker `<!-- agent-local-failure -->` (author must be `goodeats` or `agent-local`). Only the newest matching comment is passed to the model; other comments are ignored (public-repo prompt-injection guard).
+
+The prepare-branch step then:
+
+1. `git fetch origin agent/<slug>`, then checks out that tip instead of `origin/dev`.
+2. If the remote branch is still missing after fetch: **escalate** (issue comment), clear `from-local` + `agent-build`, and **do not** rebuild from `dev`.
+3. On a real resume: passes `--resume --max-iterations 2 --max-usd 0.10 --max-diff-lines 40` plus `--failure-file` (filtered comment body only — never shell-interpolated) and `--issue-labels-file`.
+4. The loop runs `npm run verify` (+ `build`) first. Green → publish with **no** model call. Red → `buildFixPrompt` fix-only rounds; after each round it `git add -A` and measures `git diff --cached --shortstat` vs the handoff SHA (untracked files count) and escalates past `--max-diff-lines`.
+5. On finish (success, fail, or missing-branch escalate), removes `from-local` and `agent-build`. Never adds `agent-local`.
 
 Operator notes for the Mac side: [`docs/local-agent-setup.md`](local-agent-setup.md#handoff-to-deepseek).
 

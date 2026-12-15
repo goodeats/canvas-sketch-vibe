@@ -133,23 +133,43 @@ jobs:
           git config user.name "agent-build"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          # Failure text from issue comments is untrusted: write to a file, never interpolate into shell.
+          # Failure text is untrusted (public repo). Keep raw JSON off the prompt path:
+          # only the newest trusted comment that carries <!-- agent-local-failure --> is written.
           : > /tmp/issue-comments.md
           if [ -n "$NUMBER" ]; then
-            gh api "repos/${GH_REPO}/issues/${NUMBER}/comments" --paginate \
-              --jq '.[].body // empty' > /tmp/issue-comments.md || : > /tmp/issue-comments.md
+            # One object per line across pages, then slurp to a single JSON array.
+            gh api "repos/${GH_REPO}/issues/${NUMBER}/comments" --paginate --jq '.[]' \
+              | jq -s '.' > /tmp/issue-comments-raw.json \
+              || echo '[]' > /tmp/issue-comments-raw.json
+            node --import tsx --input-type=module -e '
+              import { readFileSync, writeFileSync } from "node:fs";
+              import {
+                flattenIssueCommentPages,
+                pickLocalFailureComment
+              } from "./scripts/agent-loop.ts";
+              const raw = JSON.parse(readFileSync("/tmp/issue-comments-raw.json", "utf8"));
+              const body = pickLocalFailureComment(flattenIssueCommentPages(raw));
+              writeFileSync("/tmp/issue-comments.md", body ? `${body}\n` : "");
+            '
           fi
 
           RESUME=false
+          FROM_LOCAL=false
+          MISSING_BRANCH=false
           # PAT-300: from-local + existing agent/<slug> → resume that branch with a fix-only pass.
+          # Apply from-local before agent-build so this labeled event already sees both.
           if grep -qx 'from-local' /tmp/issue-labels.txt; then
+            FROM_LOCAL=true
+            git fetch origin "$BRANCH" || true
             if git rev-parse --verify --quiet "origin/${BRANCH}" >/dev/null; then
               git checkout -B "$BRANCH" "origin/${BRANCH}"
               RESUME=true
               echo "Resuming from-local handoff on origin/${BRANCH}"
             else
+              # Do not rebuild from dev: escalate and clear handoff labels instead.
               git checkout -B "$BRANCH" origin/dev
-              echo "from-local set but origin/${BRANCH} missing; falling back to origin/dev"
+              MISSING_BRANCH=true
+              echo "from-local set but origin/${BRANCH} missing after fetch; escalating"
             fi
           else
             git checkout -B "$BRANCH" origin/dev
@@ -160,11 +180,40 @@ jobs:
             echo "number=$NUMBER"
             echo "comment_target=$COMMENT_TARGET"
             echo "resume=$RESUME"
+            echo "from_local=$FROM_LOCAL"
+            echo "missing_branch=$MISSING_BRANCH"
           } >> "$GITHUB_OUTPUT"
-          echo "Building $TICKET on $BRANCH (resume=$RESUME)"
+          echo "Building $TICKET on $BRANCH (resume=$RESUME missing_branch=$MISSING_BRANCH)"
+
+      - name: Escalate missing from-local branch
+        if: steps.ticket.outputs.missing_branch == 'true'
+        env:
+          NUMBER: ${{ steps.ticket.outputs.number }}
+          BRANCH: ${{ steps.ticket.outputs.branch }}
+          TICKET: ${{ steps.ticket.outputs.ticket }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/agent-build
+          {
+            echo '## agent-build escalation'
+            echo
+            echo "\`from-local\` was set but \`origin/${BRANCH}\` does not exist (after \`git fetch\`)."
+            echo 'Refusing to rebuild from `dev`. Push the local `agent/<ticket>` branch, then'
+            echo 're-apply `from-local` **before** `agent-build`.'
+            echo
+            echo "- Ticket: \`${TICKET}\`"
+            echo "- Expected branch: \`${BRANCH}\`"
+          } > /tmp/agent-build/missing-branch-comment.md
+          if [ -n "$NUMBER" ]; then
+            gh issue comment "$NUMBER" --body-file /tmp/agent-build/missing-branch-comment.md || true
+          fi
+          printf '%s\n' '{"result":"escalated","stopReason":"from-local branch missing"}' \
+            > /tmp/agent-build/summary.json
+          exit 1
 
       - name: Run Ralph loop
         id: loop
+        if: steps.ticket.outputs.missing_branch != 'true'
         run: |
           set -euo pipefail
           mkdir -p /tmp/agent-build
@@ -194,12 +243,13 @@ jobs:
           exit "$rc"
 
       - name: Clear handoff labels
-        if: always() && steps.ticket.outputs.resume == 'true' && steps.ticket.outputs.number != ''
+        if: always() && steps.ticket.outputs.from_local == 'true' && steps.ticket.outputs.number != ''
         env:
           NUMBER: ${{ steps.ticket.outputs.number }}
         run: |
           set -euo pipefail
-          # Resume handoff only: drop from-local + agent-build. Never add agent-local (one hop).
+          # Any from-local attempt (resume or missing-branch escalate): drop both labels.
+          # Never add agent-local (one hop only).
           gh issue edit "$NUMBER" --remove-label agent-build || true
           gh issue edit "$NUMBER" --remove-label from-local || true
 
