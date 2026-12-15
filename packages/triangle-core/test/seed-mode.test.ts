@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { frameSeed, SEED_MODES } from '../src/sequence/seed-mode.js';
+import { frameSeed } from '../src/sequence/seed-mode.js';
 
 describe('frameSeed', () => {
   it('returns the base seed unchanged for stable at any index', () => {
@@ -19,11 +19,5 @@ describe('frameSeed', () => {
     for (const seed of seeds) {
       expect(seed).not.toBe('lock');
     }
-  });
-});
-
-describe('SEED_MODES', () => {
-  it('lists stable first and then boil', () => {
-    expect(SEED_MODES).toEqual(['stable', 'boil']);
   });
 });

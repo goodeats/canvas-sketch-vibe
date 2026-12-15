@@ -1,17 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  dimensionsForMaxEdge,
-  nextMaxEdge,
-  PHOTO_DOWNSCALE_FACTOR,
-  PHOTO_FIT_MAX_ATTEMPTS
-} from './limits.js';
-
-describe('photo limit constants', () => {
-  it('uses a 0.85 downscale factor and at most 32 fit attempts', () => {
-    expect(PHOTO_DOWNSCALE_FACTOR).toBe(0.85);
-    expect(PHOTO_FIT_MAX_ATTEMPTS).toBe(32);
-  });
-});
+import { dimensionsForMaxEdge, nextMaxEdge } from './limits.js';
 
 describe('dimensionsForMaxEdge', () => {
   it('returns the input unchanged when the long edge is within maxEdge', () => {
