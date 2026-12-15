@@ -6,6 +6,7 @@ import {
   agentBuildRunUrl,
   buildAgentPrBody,
   buildAgentPrompt,
+  buildFixPrompt,
   buildGhPrAddLabelArgs,
   buildGhPrCreateArgs,
   buildGhPrEditArgs,
@@ -16,18 +17,22 @@ import {
   DEFAULT_PR_TEMPLATE,
   decideLoopAction,
   decidePushAndPrAction,
+  diffExceedsMaxLines,
   estimateUsdFromTokens,
   firstIssueParagraph,
   formatAgentPrTitle,
   formatJobSummaryMarkdown,
   mergeLatestDevIntoBranch,
+  parseDiffShortstatLineCount,
   parseFilledPrSections,
+  parseIssueLabels,
   parseOpenCodeJsonl,
   pickAgentPublishBranch,
   plainSummaryFromModelText,
   planAgentPublish,
   readPrTemplate,
   readTitleFile,
+  shouldAddAutomergeLabel,
   summarizeAgentPrChange,
   ticketSlugFrom,
   updateBranchFromDevThenAutomerge
@@ -180,6 +185,49 @@ describe('buildAgentPrompt', () => {
     expect(prompt).toContain('Never loosen a failing check.');
     expect(prompt).toContain('typecheck failed');
     expect(prompt).toContain('iteration 2 of 8');
+  });
+});
+
+describe('buildFixPrompt', () => {
+  it('asks for a fix-only pass and embeds the failing output', () => {
+    const prompt = buildFixPrompt({
+      ticket: 'PAT-300',
+      title: 'Resume from-local',
+      body: 'Handoff a failed local branch.',
+      agentsMd: 'TypeScript only.',
+      failingOutput: 'error TS2304: Cannot find name Foo',
+      iteration: 1,
+      maxIterations: 2
+    });
+    expect(prompt).toContain('Fix ONLY the errors');
+    expect(prompt).toContain('Do not refactor');
+    expect(prompt).toContain('outside the existing branch diff');
+    expect(prompt).toContain('error TS2304: Cannot find name Foo');
+    expect(prompt).toContain('iteration 1 of 2');
+    expect(prompt).not.toContain('Implement the ticket with the smallest change');
+  });
+});
+
+describe('parseDiffShortstatLineCount / diffExceedsMaxLines', () => {
+  it('sums insertions and deletions from git shortstat', () => {
+    expect(parseDiffShortstatLineCount(' 3 files changed, 25 insertions(+), 10 deletions(-)\n')).toBe(35);
+    expect(parseDiffShortstatLineCount(' 1 file changed, 4 insertions(+)\n')).toBe(4);
+    expect(parseDiffShortstatLineCount('')).toBe(0);
+  });
+
+  it('flags a resume diff that grows past the line cap', () => {
+    // Catches a fix-only pass that rewrites far more than the handoff budget.
+    expect(diffExceedsMaxLines(' 2 files changed, 30 insertions(+), 15 deletions(-)', 40)).toBe(true);
+    expect(diffExceedsMaxLines(' 1 file changed, 12 insertions(+), 3 deletions(-)', 40)).toBe(false);
+  });
+});
+
+describe('shouldAddAutomergeLabel', () => {
+  it('skips automerge when local-experiment is present', () => {
+    expect(shouldAddAutomergeLabel(['agent-build', 'from-local'])).toBe(true);
+    expect(shouldAddAutomergeLabel(['agent-build', 'local-experiment'])).toBe(false);
+    expect(shouldAddAutomergeLabel('from-local,local-experiment')).toBe(false);
+    expect(parseIssueLabels('agent-build\nlocal-experiment\n')).toEqual(['agent-build', 'local-experiment']);
   });
 });
 
@@ -907,5 +955,36 @@ describe('updateBranchFromDevThenAutomerge', () => {
     expect(result.alreadyUpToDate).toBe(true);
     expect(gitCalls.some((c) => c[0] === 'push')).toBe(false);
     expect(ghCalls).toHaveLength(1);
+  });
+
+  it('merges latest dev but skips the automerge label when asked', () => {
+    /** @type {string[][]} */
+    const ghCalls = [];
+    const runGit = (_cmd, args) => {
+      const key = args.join(' ');
+      if (key === 'fetch origin dev') return { status: 0, stdout: '', stderr: '' };
+      if (key === 'rev-parse origin/dev') {
+        return { status: 0, stdout: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n', stderr: '' };
+      }
+      if (key === 'merge-base HEAD origin/dev') {
+        return { status: 0, stdout: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n', stderr: '' };
+      }
+      throw new Error(`unexpected git ${key}`);
+    };
+    const runGh = (args) => {
+      ghCalls.push(args);
+      return { status: 0, stdout: '', stderr: '' };
+    };
+    const result = updateBranchFromDevThenAutomerge({
+      repoRoot: '/tmp/repo',
+      branch: 'agent/PAT-300',
+      prUrl: 'https://github.com/goodeats/canvas-sketch-vibe/pull/300',
+      addAutomergeLabel: shouldAddAutomergeLabel(['local-experiment', 'from-local']),
+      runGit,
+      runGh
+    });
+    expect(result.ok).toBe(true);
+    expect(result.labeled).toBe(false);
+    expect(ghCalls.some((c) => c.includes('automerge'))).toBe(false);
   });
 });

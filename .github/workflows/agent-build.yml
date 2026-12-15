@@ -93,9 +93,11 @@ jobs:
           ISSUE_NUMBER: ${{ github.event.issue.number || '' }}
           ISSUE_TITLE: ${{ github.event.issue.title || '' }}
           ISSUE_BODY: ${{ github.event.issue.body || '' }}
+          ISSUE_LABELS_JSON: ${{ toJson(github.event.issue.labels) }}
           PR_NUMBER: ${{ github.event.pull_request.number || '' }}
           PR_TITLE: ${{ github.event.pull_request.title || '' }}
           PR_BODY: ${{ github.event.pull_request.body || '' }}
+          PR_LABELS_JSON: ${{ toJson(github.event.pull_request.labels) }}
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" = workflow_dispatch ]; then
@@ -103,16 +105,19 @@ jobs:
             payload="$(gh api "repos/${GH_REPO}/issues/${NUMBER}")"
             TITLE="$(jq -r .title <<<"$payload")"
             jq -r '.body // ""' <<<"$payload" > /tmp/ticket-body.md
+            jq -r '[.labels[].name] | join("\n")' <<<"$payload" > /tmp/issue-labels.txt
             COMMENT_TARGET="$NUMBER"
           elif [ "$EVENT_NAME" = issues ]; then
             NUMBER="$ISSUE_NUMBER"
             TITLE="$ISSUE_TITLE"
             printf '%s\n' "$ISSUE_BODY" > /tmp/ticket-body.md
+            jq -r '(. // [])[].name' <<<"${ISSUE_LABELS_JSON:-null}" > /tmp/issue-labels.txt
             COMMENT_TARGET="$NUMBER"
           else
             NUMBER="$PR_NUMBER"
             TITLE="$PR_TITLE"
             printf '%s\n' "$PR_BODY" > /tmp/ticket-body.md
+            jq -r '(. // [])[].name' <<<"${PR_LABELS_JSON:-null}" > /tmp/issue-labels.txt
             COMMENT_TARGET="$NUMBER"
           fi
           TICKET="$(
@@ -127,20 +132,48 @@ jobs:
           printf '%s\n' "$TITLE" > /tmp/ticket-title.txt
           git config user.name "agent-build"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B "$BRANCH" origin/dev
+
+          # Failure text from issue comments is untrusted: write to a file, never interpolate into shell.
+          : > /tmp/issue-comments.md
+          if [ -n "$NUMBER" ]; then
+            gh api "repos/${GH_REPO}/issues/${NUMBER}/comments" --paginate \
+              --jq '.[].body // empty' > /tmp/issue-comments.md || : > /tmp/issue-comments.md
+          fi
+
+          RESUME=false
+          # PAT-300: from-local + existing agent/<slug> → resume that branch with a fix-only pass.
+          if grep -qx 'from-local' /tmp/issue-labels.txt; then
+            if git rev-parse --verify --quiet "origin/${BRANCH}" >/dev/null; then
+              git checkout -B "$BRANCH" "origin/${BRANCH}"
+              RESUME=true
+              echo "Resuming from-local handoff on origin/${BRANCH}"
+            else
+              git checkout -B "$BRANCH" origin/dev
+              echo "from-local set but origin/${BRANCH} missing; falling back to origin/dev"
+            fi
+          else
+            git checkout -B "$BRANCH" origin/dev
+          fi
           {
             echo "ticket=$TICKET"
             echo "branch=$BRANCH"
             echo "number=$NUMBER"
             echo "comment_target=$COMMENT_TARGET"
+            echo "resume=$RESUME"
           } >> "$GITHUB_OUTPUT"
-          echo "Building $TICKET on $BRANCH"
+          echo "Building $TICKET on $BRANCH (resume=$RESUME)"
 
       - name: Run Ralph loop
         id: loop
         run: |
           set -euo pipefail
           mkdir -p /tmp/agent-build
+          EXTRA_ARGS=()
+          if [ "${{ steps.ticket.outputs.resume }}" = "true" ]; then
+            EXTRA_ARGS+=(--resume --max-iterations 2 --max-usd 0.10 --max-diff-lines 40)
+            EXTRA_ARGS+=(--failure-file /tmp/issue-comments.md)
+          fi
+          EXTRA_ARGS+=(--issue-labels-file /tmp/issue-labels.txt)
           set +e
           scripts/agent-loop.sh \
             --ticket "${{ steps.ticket.outputs.ticket }}" \
@@ -150,7 +183,8 @@ jobs:
             --run-id "${{ github.run_id }}" \
             --issue-number "${{ steps.ticket.outputs.number }}" \
             --comment-target "${{ steps.ticket.outputs.comment_target }}" \
-            --summary-out /tmp/agent-build/summary.json
+            --summary-out /tmp/agent-build/summary.json \
+            "${EXTRA_ARGS[@]}"
           rc=$?
           set -e
           echo "loop_exit=$rc" >> "$GITHUB_OUTPUT"
@@ -158,6 +192,16 @@ jobs:
             echo '{"result":"error","stopReason":"summary missing"}' > /tmp/agent-build/summary.json
           fi
           exit "$rc"
+
+      - name: Clear handoff labels
+        if: always() && steps.ticket.outputs.resume == 'true' && steps.ticket.outputs.number != ''
+        env:
+          NUMBER: ${{ steps.ticket.outputs.number }}
+        run: |
+          set -euo pipefail
+          # Resume handoff only: drop from-local + agent-build. Never add agent-local (one hop).
+          gh issue edit "$NUMBER" --remove-label agent-build || true
+          gh issue edit "$NUMBER" --remove-label from-local || true
 
       - name: Upload run summary
         if: always()

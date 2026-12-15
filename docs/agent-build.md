@@ -80,9 +80,20 @@ No schedule / cron. Only one run per ticket at a time (`concurrency` group).
 | Config | [`opencode.json`](../opencode.json) → provider `deepseek`, model `deepseek/deepseek-flash` (`modelID` `deepseek-flash`), base URL `https://api.deepseek.com` |
 | CLI | `@opencode/cli@2.3.2` via `opencode run --standalone --auto --archived --format json` |
 | Loop | [`scripts/agent-loop.sh`](../scripts/agent-loop.sh) → [`scripts/agent-loop.ts`](../scripts/agent-loop.ts) |
-| Branch | `agent/<ticket>` (e.g. `agent/PAT-139`) from a fresh `origin/dev` checkout each run |
-| Success | Push branch, open or update the PR to `dev`, **merge latest `origin/dev` into the PR branch**, then add `automerge` |
+| Branch | `agent/<ticket>` (e.g. `agent/PAT-139`) from a fresh `origin/dev` checkout each run (unless [from-local resume](#from-local-resume)) |
+| Success | Push branch, open or update the PR to `dev`, **merge latest `origin/dev` into the PR branch**, then add `automerge` (skipped when the issue has `local-experiment`) |
 | Log | JSON artifact `agent-build-summary-*` plus the job summary (iterations, tokens, estimated USD, result) |
+
+## from-local resume
+
+When a PatBook / `agent-local` run leaves a pushed `agent/<ticket>` branch that still fails checks, label the issue `from-local` **and** `agent-build`. The prepare-branch step then:
+
+1. Checks out `origin/agent/<slug>` instead of `origin/dev` (falls back to `dev` if that remote tip is missing).
+2. Passes `--resume --max-iterations 2 --max-usd 0.10 --max-diff-lines 40` plus `--failure-file` (issue comments written to a file — never interpolated into the shell) and `--issue-labels-file`.
+3. The loop runs `npm run verify` (+ `build`) first. Green → publish with **no** model call. Red → `buildFixPrompt` fix-only rounds; if `git diff --shortstat` vs the handoff SHA exceeds `--max-diff-lines`, escalate.
+4. On finish (success or fail), removes `from-local` and `agent-build`. Never adds `agent-local`.
+
+Operator notes for the Mac side: [`docs/local-agent-setup.md`](local-agent-setup.md#handoff-to-deepseek).
 
 ## PR title and body
 
