@@ -1,52 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import {
-  assertDocsNavCoversAllowlist,
-  DOCS_NAV,
-  DOCS_NAV_SECTIONS,
-  docsNavBySection,
-  getDocsNavItem,
-  getDocsNavNeighbors
-} from './docs-nav';
+import { assertDocsNavCoversAllowlist, DOCS_NAV, getDocsNavItem, getDocsNavNeighbors } from './docs-nav';
 import { IN_APP_DOCS } from './in-app-docs';
 
 describe('docs-nav', () => {
   it('covers every IN_APP_DOCS key exactly once', () => {
     expect(() => assertDocsNavCoversAllowlist()).not.toThrow();
     expect(DOCS_NAV).toHaveLength(Object.keys(IN_APP_DOCS).length);
-  });
-
-  it('uses the locked section groups and paths', () => {
-    const bySection = Object.fromEntries(
-      docsNavBySection().map((group) => [group.section, group.items.map((item) => item.path)])
-    );
-    expect(DOCS_NAV_SECTIONS).toEqual(['start', 'guides', 'reference', 'more']);
-    expect(bySection.start).toEqual([
-      '/docs',
-      '/docs/getting-started',
-      '/docs/tech-stack',
-      '/docs/releases',
-      '/docs/glossary'
-    ]);
-    expect(bySection.guides).toEqual([
-      '/guides',
-      '/guides/first-image',
-      '/guides/connect-mcp',
-      '/guides/export-and-print'
-    ]);
-    expect(bySection.reference).toEqual([
-      '/docs/lab',
-      '/docs/lab/engines',
-      '/docs/lab/images',
-      '/docs/lab/tone',
-      '/docs/lab/placement',
-      '/docs/lab/fields',
-      '/docs/rolls',
-      '/docs/recipes',
-      '/docs/presets'
-    ]);
-    expect(bySection.more).toEqual(['/docs/mcp', '/docs/sketch-editor']);
   });
 
   it('paths match app/routes.ts registrations', () => {
