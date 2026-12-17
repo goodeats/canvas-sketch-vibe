@@ -91,7 +91,7 @@ send no `Origin` header, such as Cursor and curl, are allowed.
 | ---- | ------------ |
 | `list_presets` | The same starting recipes as [Presets](/docs/presets). |
 | `validate_recipe` | Returns `{ ok, schemaVersion, name, warnings }`. Warnings flag footguns the schema allows, such as a `contain` image that letterboxes under `placement`. |
-| `roll` | Rolls a recipe. It saves the revision and the rolls unless `save` is false. Accepts an inline recipe, a stored name, or `recipe.base: { rollId, lock, ids? }` to start from a saved roll's scene. Saved rolls come back with `resource_link` blocks for their PNG and SVG. |
+| `roll` | Rolls a recipe. It saves the revision and the rolls unless `save` is false. Accepts an inline recipe, a stored name, or `recipe.base: { rollId, lock, ids? }` to start from a saved roll's scene. Pass `responseFormat: "url"` to get only a roll ID and PNG URL for each saved roll. |
 | `sequence` | Rotoscopes frames through one layer at one seed and an exact `engineVersion`. Frames are ephemeral and are not saved as rolls. |
 | `save_recipe` | Saves or updates a recipe by name. Identical JSON adds no revision. |
 | `list_recipes` | Lists stored recipes, newest first. |
@@ -160,10 +160,14 @@ A few behaviours worth knowing:
 - `list_recipes` and `list_rolls` are paged: pass `limit` (default 20, max 200)
   and the previous response's opaque `nextCursor` as `cursor`. An invalid or
   tampered cursor returns a tool error.
-- `roll` has a response budget of `count × width` ≤ 8192 preview pixels, such as
+- `roll` has an image response budget of `count × width` ≤ 8192 preview pixels, such as
   8×512 or 4×1024. Larger requests fail with `isError`; save the rolls and use
   `get_roll_image` instead. Local previews default to 512 px wide and hosted
   previews to 384 px. Saved rolls are still stored at full canvas size.
+- With `responseFormat: "url"`, `roll` returns `{ rolls: [{ rollId, url }] }`
+  in the structured result and its text copy. Each URL points to the full-size
+  stored PNG. Leave `save` on. URL responses skip preview rendering, so the
+  preview width and image response budget do not apply.
 
 ## Prompts
 
@@ -206,10 +210,10 @@ make-art example. Each resource returns `text/markdown` with the exact bytes the
 app renders; operator docs and skills are never exposed. `resources/list` lists
 the whole small set, so an agent can discover it without a `get_guide` tool.
 
-Every saved `roll` result and every `get_roll_image` result includes
+Saved `roll` results in the default image format and all `get_roll_image` results include
 [`resource_link`](https://modelcontextprotocol.io/specification/2026-07-28/server/resources)
-content blocks pointing at the HTTPS PNG and SVG. A client can pass either URI
-straight to `resources/read` to get the bytes over MCP. The direct URL is behind
+content blocks pointing at the HTTPS PNG and SVG. A client can pass either URI,
+or the PNG URL from a URL-format response, to `resources/read` over MCP. The direct URL is behind
 the app's GitHub session, so opening it in a browser still needs the owner's
 login. A `save: false` preview has no stored roll, so it has no link. Links use
 `APP_ORIGIN` when it is set (the deploy's canonical public origin); otherwise
