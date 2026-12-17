@@ -1,6 +1,11 @@
 import { PromptWorkspace } from '@features/generation/components/prompt-workspace';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, useLoaderData } from 'react-router';
+import { pageMeta } from '@/lib/page-meta';
 import { handlePromptAction } from './prompt-action.server';
+
+export function meta() {
+  return pageMeta('Prompts');
+}
 
 export async function loader({ context }: LoaderFunctionArgs) {
   const catalog = context.imageGenerationService.getCatalog();

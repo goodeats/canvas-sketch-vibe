@@ -7,6 +7,7 @@ import {
   EXPORT_WIDTH_MIN,
   ExportWidthError,
   generate,
+  PrintSizeError,
   parseExportPixelWidth,
   parseRecipe,
   sizeSvg,
@@ -109,6 +110,53 @@ describe('exportRoll', () => {
     expect(String(artifacts[1]!.data)).toContain('width="8in"');
   });
 
+  it('rasterizes Printful product masters at exact target pixels (no 1080×1920 upscale)', () => {
+    for (const [id, widthPx, heightPx] of [
+      ['sticker-5x5', 1500, 1500],
+      ['mug-11oz', 2700, 1100],
+      ['iphone-case', 1800, 3200]
+    ] as const) {
+      const artifact = exportRoll({
+        scene,
+        canvasWidth,
+        canvasHeight,
+        print: id,
+        format: 'png'
+      })[0]!;
+      expect(artifact.widthPx).toBe(widthPx);
+      expect(artifact.heightPx).toBe(heightPx);
+      const png = artifact.data as Buffer;
+      expect(png.readUInt32BE(16)).toBe(widthPx);
+      expect(png.readUInt32BE(20)).toBe(heightPx);
+    }
+  });
+
+  it('exports a 24×36 master SVG at exact trim pixels and keeps PNG under the host pixel cap', () => {
+    const svg = exportRoll({
+      scene,
+      canvasWidth,
+      canvasHeight,
+      print: '24x36',
+      format: 'svg'
+    })[0]!;
+    expect(svg.widthPx).toBe(7200);
+    expect(svg.heightPx).toBe(10800);
+    expect(String(svg.data)).toContain('width="24in"');
+    expect(String(svg.data)).toContain('viewBox="0 0 7200 10800"');
+
+    const png = exportRoll({
+      scene,
+      canvasWidth,
+      canvasHeight,
+      print: '24x36',
+      format: 'png'
+    })[0]!;
+    expect(png.widthPx).toBe(7200);
+    expect(png.heightPx).toBe(10800);
+    expect((png.data as Buffer).readUInt32BE(16)).toBe(7200);
+    expect((png.data as Buffer).readUInt32BE(20)).toBe(10800);
+  });
+
   it('writes a plot SVG', () => {
     const artifact = exportRoll({
       scene,
@@ -130,5 +178,29 @@ describe('exportRoll', () => {
         format: 'png'
       })
     ).toThrow(ExportWidthError);
+  });
+
+  it('refuses oversized print PNG rasterization with a clear error while SVG still works', () => {
+    expect(() =>
+      exportRoll({
+        scene,
+        canvasWidth,
+        canvasHeight,
+        print: '24x36',
+        printOptions: { dpi: 400 },
+        format: 'png'
+      })
+    ).toThrow(PrintSizeError);
+
+    const svg = exportRoll({
+      scene,
+      canvasWidth,
+      canvasHeight,
+      print: '24x36',
+      printOptions: { dpi: 400 },
+      format: 'svg'
+    })[0]!;
+    expect(svg.widthPx).toBe(9600);
+    expect(svg.heightPx).toBe(14400);
   });
 });

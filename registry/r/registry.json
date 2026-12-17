@@ -49,9 +49,9 @@
       "name": "lab-sidebar",
       "type": "registry:block",
       "title": "Lab Sidebar",
-      "description": "Signed-in app shell with Recent/Starred rolls nav (no sketch dropdown). Primary gallery paths are /rolls and /rolls/starred; /lab stays the editor.",
+      "description": "Older name for the signed-in shell. Prefer @traingles/app-shell (same AppPanels, RollsShell, and phone tabs). Do not add a third shell. Gallery paths are /rolls and /rolls/starred; /lab is the editor.",
       "dependencies": ["lucide-react", "react-router"],
-      "registryDependencies": ["badge", "button", "sheet", "sidebar"],
+      "registryDependencies": ["@traingles/app-shell", "badge", "button", "sheet", "sidebar"],
       "files": [
         {
           "path": "src/features/rolls/components/rolls-shell.tsx",
@@ -128,10 +128,130 @@
       "categories": ["rolls", "grid"]
     },
     {
+      "name": "app-header",
+      "type": "registry:component",
+      "title": "App Header",
+      "description": "Unified single-row signed-in header: nav toggle, title slot, route actions, and an inspector toggle only when the page has a controls edge.",
+      "dependencies": ["lucide-react"],
+      "registryDependencies": ["button"],
+      "files": [
+        {
+          "path": "src/components/layout/app-header.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "categories": ["application", "layout"]
+    },
+    {
+      "name": "app-shell",
+      "type": "registry:block",
+      "title": "App Shell",
+      "description": "Signed-in desktop and phone shell: left nav (expanded list or icon rail), main stage, optional right inspector, unified header, phone tab bar. lab-sidebar is the older name for this shell.",
+      "dependencies": ["lucide-react", "react-router"],
+      "registryDependencies": ["@traingles/app-header", "badge", "button", "sheet", "sidebar"],
+      "files": [
+        {
+          "path": "src/components/layout/app-shell.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/layout/app-panels.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/features/rolls/components/rolls-shell.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/features/rolls/components/roll-sidebar.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/features/rolls/components/wordmark.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/mode-toggle.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "categories": ["application", "layout"]
+    },
+    {
+      "name": "library-layout",
+      "type": "registry:block",
+      "title": "Library Layout",
+      "description": "Library pages (/, /rolls, /rolls/starred, /dashboard): one nav edge, no empty right column, title and actions in the unified header. Pass right only for a real controls edge. Real routes only.",
+      "dependencies": ["react-router"],
+      "registryDependencies": ["@traingles/app-shell"],
+      "files": [
+        {
+          "path": "src/components/layout/library-layout.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "categories": ["application", "layout"]
+    },
+    {
+      "name": "editor-layout",
+      "type": "registry:block",
+      "title": "Editor Layout",
+      "description": "Editor page (/lab): icon-rail nav, canvas in the main stage, one right controls edge on desktop and the details sheet on a phone.",
+      "dependencies": ["react-router"],
+      "registryDependencies": ["@traingles/app-shell"],
+      "files": [
+        {
+          "path": "src/components/layout/editor-layout.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "categories": ["application", "layout"]
+    },
+    {
+      "name": "section-header",
+      "type": "registry:component",
+      "title": "Section Header",
+      "description": "Eyebrow, title, description, and actions row, plus the page title used in the app header.",
+      "files": [
+        {
+          "path": "src/components/ui/section-header.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "categories": ["ui", "layout"]
+    },
+    {
+      "name": "field-row",
+      "type": "registry:component",
+      "title": "Field Row",
+      "description": "Aligned label and control. Stack in narrow inspectors; split from the sm breakpoint.",
+      "registryDependencies": ["label"],
+      "files": [
+        {
+          "path": "src/components/ui/field-row.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "categories": ["ui", "form"]
+    },
+    {
+      "name": "control-group",
+      "type": "registry:component",
+      "title": "Control Group",
+      "description": "One hairline around a row of inputs and buttons so grouped controls do not each draw a border.",
+      "files": [
+        {
+          "path": "src/components/ui/control-group.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "categories": ["ui", "form"]
+    },
+    {
       "name": "theme",
       "type": "registry:theme",
       "title": "Traingles Theme",
-      "description": "CSS variables and theme cookie helpers for light/dark/system, plus the React ThemeProvider.",
+      "description": "Warm paper surfaces, hairline borders, label color, and density tokens for light and dark, plus ThemeProvider.",
       "files": [
         {
           "path": "src/components/theme-provider.tsx",
@@ -144,77 +264,96 @@
       ],
       "cssVars": {
         "light": {
-          "background": "oklch(0.985 0.003 80)",
-          "foreground": "oklch(0.21 0.006 80)",
-          "card": "oklch(0.995 0.002 80)",
-          "card-foreground": "oklch(0.21 0.006 80)",
-          "popover": "oklch(0.995 0.002 80)",
-          "popover-foreground": "oklch(0.21 0.006 80)",
-          "primary": "oklch(0.24 0.006 80)",
-          "primary-foreground": "oklch(0.985 0.003 80)",
-          "secondary": "oklch(0.955 0.004 80)",
-          "secondary-foreground": "oklch(0.21 0.006 80)",
-          "muted": "oklch(0.955 0.004 80)",
-          "muted-foreground": "oklch(0.48 0.008 80)",
-          "accent": "oklch(0.94 0.005 80)",
-          "accent-foreground": "oklch(0.21 0.006 80)",
+          "background": "oklch(0.992 0.003 85)",
+          "foreground": "oklch(0.22 0.012 70)",
+          "card": "oklch(0.997 0.002 85)",
+          "card-foreground": "oklch(0.22 0.012 70)",
+          "popover": "oklch(0.997 0.002 85)",
+          "popover-foreground": "oklch(0.22 0.012 70)",
+          "primary": "oklch(0.24 0.01 70)",
+          "primary-foreground": "oklch(0.985 0.003 85)",
+          "secondary": "oklch(0.955 0.006 85)",
+          "secondary-foreground": "oklch(0.22 0.012 70)",
+          "muted": "oklch(0.955 0.006 85)",
+          "muted-foreground": "oklch(0.46 0.014 70)",
+          "accent": "oklch(0.945 0.008 85)",
+          "accent-foreground": "oklch(0.22 0.012 70)",
           "destructive": "oklch(0.53 0.2 27)",
-          "destructive-foreground": "oklch(0.985 0.003 80)",
-          "border": "oklch(0.9 0.004 80)",
-          "input": "oklch(0.62 0.006 80)",
+          "destructive-foreground": "oklch(0.985 0.003 85)",
+          "border": "oklch(0.9 0.008 85)",
+          "input": "oklch(0.58 0.012 85)",
           "ring": "oklch(0.55 0.14 150)",
           "brand": "oklch(0.5 0.13 150)",
-          "brand-foreground": "oklch(0.985 0.003 80)",
-          "mat": "oklch(0.95 0.004 80)",
-          "mat-ring": "oklch(0.21 0.006 80 / 8%)",
-          "sidebar": "oklch(0.97 0.003 80)",
-          "sidebar-foreground": "oklch(0.21 0.006 80)",
-          "sidebar-primary": "oklch(0.24 0.006 80)",
-          "sidebar-primary-foreground": "oklch(0.985 0.003 80)",
-          "sidebar-accent": "oklch(0.93 0.005 80)",
-          "sidebar-accent-foreground": "oklch(0.21 0.006 80)",
-          "sidebar-border": "oklch(0.9 0.004 80)",
+          "brand-foreground": "oklch(0.985 0.003 85)",
+          "mat": "oklch(0.96 0.006 85)",
+          "mat-ring": "oklch(0.22 0.012 70 / 8%)",
+          "sidebar": "oklch(0.962 0.006 85)",
+          "sidebar-foreground": "oklch(0.22 0.012 70)",
+          "sidebar-primary": "oklch(0.24 0.01 70)",
+          "sidebar-primary-foreground": "oklch(0.985 0.003 85)",
+          "sidebar-accent": "oklch(0.932 0.008 85)",
+          "sidebar-accent-foreground": "oklch(0.22 0.012 70)",
+          "sidebar-border": "oklch(0.9 0.008 85)",
           "sidebar-ring": "oklch(0.55 0.14 150)",
           "scrim": "oklch(0.14 0.004 80 / 80%)",
-          "scrim-foreground": "oklch(0.97 0.003 80)",
-          "scrim-muted": "oklch(0.8 0.006 80)",
-          "radius": "0.5rem"
+          "scrim-foreground": "oklch(0.97 0.004 85)",
+          "scrim-muted": "oklch(0.8 0.008 85)",
+          "surface": "oklch(0.992 0.003 85)",
+          "surface-sunken": "oklch(0.962 0.006 85)",
+          "surface-raised": "oklch(0.997 0.002 85)",
+          "hairline": "oklch(0.9 0.008 85)",
+          "hairline-strong": "oklch(0.84 0.012 85)",
+          "label": "oklch(0.42 0.016 70)",
+          "radius": "0.625rem",
+          "control-height": "2.5rem",
+          "control-height-compact": "1.75rem",
+          "control-height-touch": "2.75rem",
+          "page-gutter": "1rem",
+          "page-gutter-md": "1.5rem",
+          "section-gap": "1.75rem",
+          "group-gap": "0.75rem"
         },
         "dark": {
-          "background": "oklch(0.155 0.004 80)",
-          "foreground": "oklch(0.95 0.004 80)",
-          "card": "oklch(0.195 0.005 80)",
-          "card-foreground": "oklch(0.95 0.004 80)",
-          "popover": "oklch(0.215 0.005 80)",
-          "popover-foreground": "oklch(0.95 0.004 80)",
-          "primary": "oklch(0.93 0.004 80)",
-          "primary-foreground": "oklch(0.19 0.005 80)",
-          "secondary": "oklch(0.25 0.005 80)",
-          "secondary-foreground": "oklch(0.95 0.004 80)",
-          "muted": "oklch(0.25 0.005 80)",
-          "muted-foreground": "oklch(0.72 0.008 80)",
-          "accent": "oklch(0.27 0.006 80)",
-          "accent-foreground": "oklch(0.95 0.004 80)",
+          "background": "oklch(0.168 0.006 80)",
+          "foreground": "oklch(0.96 0.006 85)",
+          "card": "oklch(0.205 0.007 80)",
+          "card-foreground": "oklch(0.96 0.006 85)",
+          "popover": "oklch(0.22 0.007 80)",
+          "popover-foreground": "oklch(0.96 0.006 85)",
+          "primary": "oklch(0.94 0.006 85)",
+          "primary-foreground": "oklch(0.18 0.006 80)",
+          "secondary": "oklch(0.245 0.007 80)",
+          "secondary-foreground": "oklch(0.96 0.006 85)",
+          "muted": "oklch(0.245 0.007 80)",
+          "muted-foreground": "oklch(0.74 0.012 85)",
+          "accent": "oklch(0.27 0.008 80)",
+          "accent-foreground": "oklch(0.96 0.006 85)",
           "destructive": "oklch(0.7 0.19 22)",
-          "destructive-foreground": "oklch(0.155 0.004 80)",
+          "destructive-foreground": "oklch(0.155 0.006 80)",
           "border": "oklch(1 0 0 / 10%)",
-          "input": "oklch(0.52 0.006 80)",
+          "input": "oklch(0.62 0.012 85)",
           "ring": "oklch(0.74 0.15 150)",
           "brand": "oklch(0.76 0.15 150)",
           "brand-foreground": "oklch(0.17 0.02 150)",
-          "mat": "oklch(0.205 0.004 80)",
+          "mat": "oklch(0.19 0.006 80)",
           "mat-ring": "oklch(1 0 0 / 8%)",
-          "sidebar": "oklch(0.175 0.004 80)",
-          "sidebar-foreground": "oklch(0.95 0.004 80)",
-          "sidebar-primary": "oklch(0.93 0.004 80)",
-          "sidebar-primary-foreground": "oklch(0.19 0.005 80)",
-          "sidebar-accent": "oklch(0.25 0.005 80)",
-          "sidebar-accent-foreground": "oklch(0.95 0.004 80)",
+          "sidebar": "oklch(0.145 0.006 80)",
+          "sidebar-foreground": "oklch(0.96 0.006 85)",
+          "sidebar-primary": "oklch(0.94 0.006 85)",
+          "sidebar-primary-foreground": "oklch(0.18 0.006 80)",
+          "sidebar-accent": "oklch(0.23 0.007 80)",
+          "sidebar-accent-foreground": "oklch(0.96 0.006 85)",
           "sidebar-border": "oklch(1 0 0 / 8%)",
           "sidebar-ring": "oklch(0.74 0.15 150)",
-          "scrim": "oklch(0.14 0.004 80 / 80%)",
-          "scrim-foreground": "oklch(0.97 0.003 80)",
-          "scrim-muted": "oklch(0.8 0.006 80)"
+          "scrim": "oklch(0.1 0.004 80 / 78%)",
+          "scrim-foreground": "oklch(0.97 0.004 85)",
+          "scrim-muted": "oklch(0.78 0.01 85)",
+          "surface": "oklch(0.168 0.006 80)",
+          "surface-sunken": "oklch(0.145 0.006 80)",
+          "surface-raised": "oklch(0.205 0.007 80)",
+          "hairline": "oklch(1 0 0 / 9%)",
+          "hairline-strong": "oklch(1 0 0 / 16%)",
+          "label": "oklch(0.78 0.012 85)"
         }
       },
       "categories": ["theme"]

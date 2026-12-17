@@ -1,5 +1,10 @@
 import { useLocation } from 'react-router';
 import { GalleryErrorPage, GeneralErrorBoundary } from '@/components/error-boundary';
+import { pageMeta } from '@/lib/page-meta';
+
+export function meta() {
+  return pageMeta('Page not found');
+}
 
 /** Epic-style splat: unknown URLs throw 404 so this route's ErrorBoundary renders inside the root Outlet. */
 export function splatLoader() {

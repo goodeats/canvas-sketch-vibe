@@ -93,7 +93,20 @@ describe('private shadcn registry /r/* (PAT-187)', () => {
     assert.equal(body.homepage, 'https://traingles.com');
     assert.ok(Array.isArray(body.items));
     const names = new Set((body.items ?? []).map((item) => item.name));
-    for (const expected of ['sketch-workspace', 'lab-sidebar', 'roll-card', 'contact-sheet', 'theme']) {
+    for (const expected of [
+      'sketch-workspace',
+      'lab-sidebar',
+      'roll-card',
+      'contact-sheet',
+      'app-header',
+      'app-shell',
+      'library-layout',
+      'editor-layout',
+      'section-header',
+      'field-row',
+      'control-group',
+      'theme'
+    ]) {
       assert.ok(names.has(expected), `missing item ${expected}`);
     }
   });

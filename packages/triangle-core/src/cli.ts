@@ -1,6 +1,7 @@
 import { Command } from 'commander';
 import { type AppStore, openAppStore } from '../../../server/persistence/index.js';
 import { registerEncodeCommand } from './cli/encode.js';
+import { registerEnginesCommand } from './cli/engines.js';
 import { registerExportCommand } from './cli/export.js';
 import { registerExportRollCommand } from './cli/export-roll.js';
 import { registerImportCommand } from './cli/import.js';
@@ -36,6 +37,7 @@ const db: GetStore = () => {
 };
 
 registerValidateCommand(program);
+registerEnginesCommand(program);
 registerImportCommand(program, db);
 registerSaveCommand(program, db);
 registerRollCommand(program, db);

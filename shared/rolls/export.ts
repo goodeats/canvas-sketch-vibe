@@ -24,6 +24,11 @@ export interface RollDownloadNameInput {
   extension: ExportFileExtension;
   /** Optional custom prefix, sanitized with the same rules. */
   prefix?: string | null;
+  /**
+   * Print product / paper slug (e.g. `poster-18x24`). When set, replaces the
+   * `WxH` pixel token so downloads read like `<title>-<seed>-poster-18x24-300dpi.png`.
+   */
+  printSlug?: string | null;
   /** Physical print DPI only. Scale / custom-px exports omit this. */
   dpi?: number | null;
   plot?: boolean;
@@ -101,7 +106,12 @@ export function buildRollDownloadName(input: RollDownloadNameInput): string {
   parts.push(sanitizeExportToken(input.title));
   const seed = input.seed?.trim();
   if (seed) parts.push(sanitizeExportToken(seed));
-  parts.push(`${Math.max(1, Math.round(input.widthPx))}x${Math.max(1, Math.round(input.heightPx))}`);
+  const printSlug = input.printSlug?.trim() ? sanitizeExportToken(input.printSlug.trim(), '') : '';
+  if (printSlug) {
+    parts.push(printSlug);
+  } else {
+    parts.push(`${Math.max(1, Math.round(input.widthPx))}x${Math.max(1, Math.round(input.heightPx))}`);
+  }
   if (input.dpi != null && Number.isFinite(input.dpi)) {
     parts.push(`${Math.round(input.dpi)}dpi`);
   }

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { generate, parseRecipe, renderSvg } from '../src/index.js';
+import { generate, parseRecipe, renderSvg, resolveStackedDesigns } from '../src/index.js';
 import { quadrant2x2Uri } from './png-uri.js';
 
 const fixturesRoot = join(import.meta.dirname, '..', 'fixtures', 'recipes');
@@ -39,7 +39,13 @@ const CURRENT_ENGINE_SVG_SUFFIX: Record<string, string> = {
   'layer-rotate-tessellate-17': '.2-10-0',
   'layer-rotate-scatter-0': '.2-10-0',
   'layer-rotate-scatter-45': '.2-10-0',
-  'layer-rotate-scatter-17': '.2-10-0'
+  'layer-rotate-scatter-17': '.2-10-0',
+  // Stackable fills and strokes (PAT-262) are 2.11.0-only.
+  'paint-stack': '.2-11-0',
+  // Stackable design lists (PAT-264) are 2.12.0-only.
+  'design-stack': '.2-12-0',
+  // Weighted palette entries (PAT-90) are 2.13.0-only.
+  'weighted-palette': '.2-13-0'
 };
 
 describe('recipe fixtures (every schema version, forever)', () => {
@@ -62,7 +68,7 @@ describe('recipe fixtures (every schema version, forever)', () => {
       it('reproduces the same roll for the same seed and a new arrangement for a new seed', () => {
         const first = generate(recipe, 'same');
         expect(generate(recipe, 'same')).toEqual(first);
-        if (recipe.layers[0]!.designs.layout.style === 'random') {
+        if (resolveStackedDesigns(recipe.layers[0]!.designs).layout.style === 'random') {
           expect(generate(recipe, 'other').items).not.toEqual(first.items);
         }
       });

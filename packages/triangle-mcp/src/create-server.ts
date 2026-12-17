@@ -6,6 +6,7 @@ import {
   renderSvg,
   resolveRecipeBase
 } from '@canvas-sketch-vibe/triangle-core';
+import { ENGINE_RELEASE_CATALOG } from '@canvas-sketch-vibe/triangle-core/engine-info';
 import { StoreError } from '@canvas-sketch-vibe/triangle-core/store';
 import {
   McpServer,
@@ -16,6 +17,7 @@ import {
 import { z } from 'zod';
 import { type AppStore, openAppStore } from '../../../server/persistence/index.js';
 import { buildRollDownloadName } from '../../../shared/rolls/export.js';
+import { DOCS_RESOURCES, docResourceUri, readDocMarkdown } from './docs-resources.js';
 import {
   canonicalBaseUrl,
   inlineStoreName,
@@ -28,6 +30,7 @@ import {
   MCP_ROLL_PREVIEW_WIDTH_BUDGET,
   REMOTE_ROLL_PREVIEW_DEFAULT_WIDTH,
   ROLL_PREVIEW_DEFAULT_WIDTH,
+  rollAssetUrl,
   SERVER_NAME,
   type ToolContext
 } from './server-helpers.js';
@@ -94,12 +97,50 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     }
     return {
       type: 'resource_link',
-      uri: `${publicBaseUrl}/api/rolls/${encodeURIComponent(rollId)}.${format}?download=1`,
+      uri: `${rollAssetUrl(publicBaseUrl, rollId, format)}?download=1`,
       name,
       description: `Stored roll ${rollId} as ${format.toUpperCase()}`,
       mimeType: format === 'png' ? 'image/png' : 'image/svg+xml'
     };
   };
+
+  /**
+   * How-it-works Markdown is a small, stable set, so it is registered as static
+   * resources ahead of the roll template. `resources/list` emits static resources
+   * before template resources, which keeps the docs first even when the roll
+   * library is full.
+   */
+  for (const doc of DOCS_RESOURCES) {
+    server.registerResource(
+      doc.slug,
+      docResourceUri(doc.slug),
+      {
+        title: doc.title,
+        description: `How-it-works Markdown for ${doc.route}, same as the app. Read it as text/markdown.`,
+        mimeType: 'text/markdown'
+      },
+      (uri) => {
+        const text = readDocMarkdown(doc.slug);
+        if (text === undefined)
+          throw new ResourceNotFoundError(uri.href, `Unknown docs resource ${doc.slug}`);
+        return { contents: [{ uri: uri.href, mimeType: 'text/markdown' as const, text }] };
+      }
+    );
+  }
+  server.registerResource(
+    'engines',
+    'triangle://engines',
+    {
+      title: 'Engine releases',
+      description: 'Released engine pins, UTC landing dates, and feature gates as JSON.',
+      mimeType: 'application/json'
+    },
+    (uri) => ({
+      contents: [
+        { uri: uri.href, mimeType: 'application/json' as const, text: JSON.stringify(ENGINE_RELEASE_CATALOG) }
+      ]
+    })
+  );
 
   /**
    * Hosted app routes own the bytes (`/api/rolls/:id.png` and `.svg`, same as `/lab` and the
@@ -136,14 +177,14 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
             }
             return [
               {
-                uri: `${publicBaseUrl}/api/rolls/${encodeURIComponent(roll.id)}.png?download=1`,
+                uri: `${rollAssetUrl(publicBaseUrl, roll.id, 'png')}?download=1`,
                 name: pngName,
                 title: `${roll.recipe} roll ${roll.id} (PNG)`,
                 description: `Stored PNG for seed ${roll.seed}, engine ${roll.engineVersion}.`,
                 mimeType: 'image/png'
               },
               {
-                uri: `${publicBaseUrl}/api/rolls/${encodeURIComponent(roll.id)}.svg?download=1`,
+                uri: `${rollAssetUrl(publicBaseUrl, roll.id, 'svg')}?download=1`,
                 name: svgName,
                 title: `${roll.recipe} roll ${roll.id} (SVG)`,
                 description: `SVG re-rendered with the roll's pinned engine ${roll.engineVersion}.`,
@@ -233,7 +274,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     {
       title: 'Make triangle art',
       description:
-        'The make-art loop: start from a preset, edit the fewest recipe fields, roll 3–4 previews, look at them, keep and star a keeper, then export. Mirrors docs/guides/first-mvp-image.',
+        'The make-art loop: start from a preset, edit the fewest recipe fields, roll 3–4 previews, look at them, keep and star a keeper, then export. Mirrors the first-image guide resource triangle://docs/first-image.',
       argsSchema: z.object({
         idea: z
           .string()
@@ -260,13 +301,13 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
               '',
               'Loop:',
               '1. Call list_presets and copy the starting recipe. Do not invent one from nothing.',
-              '2. Edit the fewest recipe fields for the idea. Prefer ranges (size.min/max, rotate.min/max, palette weighting by repeating colors) over fixed values.',
+              '2. Edit the fewest recipe fields for the idea. Prefer ranges (size.min/max, rotate.min/max, palette weighting via { color, weight } (engine 2.13.0) or repeating hexes) over fixed values.',
               '3. Call roll with count 3–4 and width 512 (384 hosted), then actually look at the images before replying. count × width must stay ≤ 8192 preview pixels.',
               '4. Say what changed and what you see. If it misses the ask, adjust and roll again without asking me first.',
               '5. Keep the recipe and rolls (save defaults to true). Star the keeper with star_roll; list_rolls with starred true is the portfolio.',
               '6. Export with get_roll_image (omit width for the stored PNG, or pass a width for print size). A seed only reproduces with the same recipe revision and its pinned engine, so quote the roll id and seed.',
               '',
-              'Rules: never edit stored revisions or fixtures; save a new revision. Tool errors name the exact recipe path to fix. Read docs/recipes.md for fields and docs/guides/first-mvp-image for the worked example.'
+              'Rules: never edit stored revisions or fixtures; save a new revision. Tool errors name the exact recipe path to fix. Read triangle://docs/recipes for fields and triangle://docs/first-image for the worked example (resources/list lists every allowlisted how-it-works doc).'
             ].join('\n')
           }
         }

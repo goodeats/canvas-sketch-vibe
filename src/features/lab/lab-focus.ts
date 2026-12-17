@@ -1,12 +1,12 @@
 import type { FocusTarget } from './lab-focus-targets';
 
-/** LayerRow listens for this to open the row before a nested field is focused. */
+/** LayerList listens for this to open the layer controls before a nested field is focused. */
 export const LAB_EXPAND_LAYER_EVENT = 'lab:expand-layer';
 export const LAB_FOCUS_HIGHLIGHT_CLASS = 'lab-focus-highlight';
 
 const HIGHLIGHT_MS = 1500;
 const FOCUSABLE_SELECTOR = [
-  'input:not([type="hidden"]):not([type="file"]):not(:disabled)',
+  'input:not([type="hidden"]):not([type="file"]):not([type="color"]):not(:disabled)',
   'select:not(:disabled)',
   'textarea:not(:disabled)',
   'button:not(:disabled)',
@@ -33,7 +33,18 @@ function findContainer(value: string): HTMLElement | null {
 }
 
 function focusContainer(container: HTMLElement) {
-  const control = container.querySelector<HTMLElement>(FOCUSABLE_SELECTOR) ?? container;
+  // Native disclosures keep their fields mounted so a composer jump can reveal them.
+  for (
+    let section = container.closest<HTMLDetailsElement>('details[data-inspector-section]');
+    section;
+    section = section.parentElement?.closest<HTMLDetailsElement>('details[data-inspector-section]') ?? null
+  ) {
+    section.open = true;
+  }
+  const control =
+    container.querySelector<HTMLElement>(FOCUSABLE_SELECTOR) ??
+    container.closest('details[data-inspector-section]')?.querySelector('summary') ??
+    container;
   control.scrollIntoView({
     block: 'center',
     behavior: prefersReducedMotion() ? 'auto' : 'smooth'
@@ -46,7 +57,7 @@ function focusContainer(container: HTMLElement) {
 
 /**
  * Scroll to an existing Lab control, focus it, and briefly ring it. A collapsed
- * layer row is expanded first; a control that is not mounted yet (a phone sheet
+ * layer inspector is opened first; a control that is not mounted yet (a phone sheet
  * opening) gets one frame to appear.
  */
 export function focusLabTarget(target: FocusTarget): void {
@@ -57,7 +68,8 @@ export function focusLabTarget(target: FocusTarget): void {
 
   const attempt = (retry: boolean) => {
     requestAnimationFrame(() => {
-      const container = findContainer(value);
+      const container =
+        findContainer(value) ?? (!retry && target.fallbackPath ? findContainer(target.fallbackPath) : null);
       if (!container) {
         if (retry) attempt(false);
         return;

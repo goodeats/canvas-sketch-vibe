@@ -3,6 +3,7 @@ import type { LabThreadFrame } from '@shared/rolls/lab';
 import { ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
 import { OnionSkin } from './onion-skin';
 import { frameImageSrc, frameNeighbours } from './thread-frames';
 
@@ -157,11 +158,12 @@ export function ThreadFlipbook({
         className="flex shrink-0 flex-col gap-3 border-t bg-background/95 px-3 py-3 backdrop-blur"
       >
         <div className="flex items-center gap-2">
-          <Button
+          <IconButton
             type="button"
             variant="outline"
-            className="size-11 shrink-0"
-            aria-label="Previous frame"
+            className="shrink-0"
+            tooltipSide="top"
+            label="Previous frame"
             disabled={!canPlay}
             onClick={() => {
               setPlaying(false);
@@ -169,7 +171,8 @@ export function ThreadFlipbook({
             }}
           >
             <ChevronLeft />
-          </Button>
+            <span className="sm:hidden">Previous</span>
+          </IconButton>
           <Button
             type="button"
             className="min-h-11 min-w-24 flex-1"
@@ -193,11 +196,12 @@ export function ThreadFlipbook({
             {playing ? <Pause /> : <Play />}
             {playing ? 'Pause' : 'Play'}
           </Button>
-          <Button
+          <IconButton
             type="button"
             variant="outline"
-            className="size-11 shrink-0"
-            aria-label="Next frame"
+            className="shrink-0"
+            tooltipSide="top"
+            label="Next frame"
             disabled={!canPlay}
             onClick={() => {
               setPlaying(false);
@@ -205,7 +209,8 @@ export function ThreadFlipbook({
             }}
           >
             <ChevronRight />
-          </Button>
+            <span className="sm:hidden">Next</span>
+          </IconButton>
         </div>
         <label className="flex min-h-11 min-w-0 items-center gap-3 text-sm">
           <span className="sr-only">Frame</span>

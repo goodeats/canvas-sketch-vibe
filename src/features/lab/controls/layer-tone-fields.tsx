@@ -14,6 +14,7 @@ import {
 } from '../lab-draft';
 import { Field, messagesFor, NumberField, SelectField } from './field-helpers';
 import type { LayerGroupProps } from './layer-group-props';
+import { PairedField } from './paired-field';
 
 export function LayerToneFields({
   prefix,
@@ -23,7 +24,9 @@ export function LayerToneFields({
   edit
 }: LayerGroupProps & { engineVersion: string }) {
   const image = layer.designs.image;
-  if (!image) return null;
+  if (!image) {
+    return <p className="text-muted-foreground text-sm">Attach a PNG in Image to enable tone.</p>;
+  }
 
   const tone = layer.designs.tone;
   const toneReady = engineSupportsTone(engineVersion);
@@ -35,24 +38,17 @@ export function LayerToneFields({
   const amount = Number(tone?.amount);
 
   return (
-    <section
-      className="flex min-w-0 flex-col gap-3 rounded-lg border p-3"
-      aria-label="Tone"
-      data-lab-path={`${prefix}.designs.tone`}
-    >
-      <div className="flex min-w-0 items-center justify-between gap-2">
-        <h4 className="font-medium text-sm">Tone</h4>
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="size-5 rounded border border-input"
-            checked={tone !== undefined}
-            disabled={!toneReady}
-            onChange={(event) => edit((next) => setTone(next, event.target.checked))}
-          />
-          Enable tone
-        </label>
-      </div>
+    <div className="flex min-w-0 flex-col gap-3" data-lab-path={`${prefix}.designs.tone`}>
+      <label className="flex min-h-11 items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="size-5 rounded border border-input"
+          checked={tone !== undefined}
+          disabled={!toneReady}
+          onChange={(event) => edit((next) => setTone(next, event.target.checked))}
+        />
+        Enable tone
+      </label>
       {!toneReady ? (
         <p className="text-muted-foreground text-sm">
           Tone needs engine 2.3.0 or later. Switch the Engine dropdown above to edit it.
@@ -86,7 +82,7 @@ export function LayerToneFields({
             }}
           />
           {toneHue && toneMatch?.type === 'channel' ? (
-            <div className="grid min-w-0 grid-cols-2 gap-2">
+            <PairedField>
               <NumberField
                 label="Hue min"
                 path={`${tonePath}.when.match.min`}
@@ -101,11 +97,14 @@ export function LayerToneFields({
                 issues={issues}
                 onChange={(value) => edit((next) => setToneHueRange(next, 'max', value))}
               />
-            </div>
+            </PairedField>
           ) : null}
           <div className="flex min-w-0 flex-col gap-1.5">
             <span className="font-medium text-sm">Targets</span>
-            <fieldset className="m-0 grid min-w-0 grid-cols-2 gap-2 border-0 p-0">
+            <fieldset
+              className="m-0 grid min-w-0 grid-cols-2 gap-2 border-0 p-0"
+              data-lab-path={`${tonePath}.targets`}
+            >
               <legend className="sr-only">Tone targets</legend>
               {(['fill', 'stroke'] as const).map((target: ToneTarget) => {
                 const active = targets.includes(target);
@@ -169,6 +168,6 @@ export function LayerToneFields({
           Enable tone to shift fill or stroke lightness where the image matches a condition.
         </p>
       )}
-    </section>
+    </div>
   );
 }

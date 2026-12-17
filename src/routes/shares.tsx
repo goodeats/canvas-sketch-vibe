@@ -2,6 +2,7 @@ import { RollsShell } from '@features/rolls/components/rolls-shell';
 import { SharesList } from '@features/rolls/components/shares-list';
 import type { LoaderFunctionArgs, MetaFunction } from 'react-router';
 import { useLoaderData } from 'react-router';
+import { pageMeta } from '@/lib/page-meta';
 
 export function loader({ request, context }: LoaderFunctionArgs) {
   return {
@@ -10,7 +11,7 @@ export function loader({ request, context }: LoaderFunctionArgs) {
   };
 }
 
-export const meta: MetaFunction = () => [{ title: 'Shared · Canvas Sketch Vibe' }];
+export const meta: MetaFunction = () => pageMeta('Shared');
 
 export function SharesRoute() {
   const { staging, shares } = useLoaderData<typeof loader>();

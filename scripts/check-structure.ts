@@ -38,6 +38,8 @@ const ALLOWED_EXTENSIONS = new Set([
   'jpeg',
   'gif',
   'webp',
+  'heic',
+  'heif',
   'ico',
   'sql',
   'html',

@@ -1,5 +1,13 @@
 /** Working recipe JSON. Numbers may be strings while a field is mid-edit so Zod can point at it. */
 
+import { parseRecipe, RecipeError, recipeV1 } from '@canvas-sketch-vibe/triangle-core';
+import {
+  isSupportedPhotoFile,
+  PHOTO_UPLOAD_MAX_BYTES,
+  PHOTO_UPLOAD_MAX_MB,
+  RECIPE_PNG_MAX_BYTES,
+  unsupportedPhotoMessage
+} from '@shared/photo';
 import {
   DEFAULT_CANVAS_HEIGHT,
   DEFAULT_CANVAS_WIDTH,
@@ -21,6 +29,7 @@ import {
   toneMatchFor,
   tonePresetOf
 } from '@shared/sketch';
+import { z } from 'zod';
 
 export type {
   ToneChannel,
@@ -61,6 +70,18 @@ export interface RecipeDraft {
   layers: LayerDraft[];
 }
 
+export function hasLabImage(recipe: RecipeDraft): boolean {
+  return recipe.layers.some((layer) => layer?.designs?.image !== undefined);
+}
+
+/** The server's renderer validates embedded PNG data. The browser checks the rest of the draft. */
+export function parseLabDraft(recipe: RecipeDraft) {
+  if (!hasLabImage(recipe)) return parseRecipe(recipe);
+  const result = recipeV1.safeParse(recipe);
+  if (!result.success) throw new RecipeError(z.prettifyError(result.error), result.error.issues);
+  return result.data;
+}
+
 /** recipeV1 `layers[].frame`: the layout rectangle. Numbers may be strings while mid-edit. */
 export type FrameFormat = 'percent' | 'pixel';
 
@@ -93,7 +114,7 @@ export interface ImageDraft {
 }
 
 /** Decoded PNG byte cap enforced by recipeV1 (engine 2.3.0+). */
-export const MAX_IMAGE_DECODED_BYTES = 512 * 1024;
+export const MAX_IMAGE_DECODED_BYTES = RECIPE_PNG_MAX_BYTES;
 
 export interface DesignsDraft {
   template?: { shape: 'triangle' };
@@ -115,12 +136,33 @@ export interface DesignsDraft {
   palette: string[];
   fill: { basis: string; color?: string; from?: string; to?: string; colors?: string[] };
   stroke?: { basis: string; color?: string; from?: string; to?: string };
+  /**
+   * Engine 2.11.0 paint lists and engine 2.12.0 single-valued design lists.
+   * Lab has no editor for these yet; the draft keeps them so a preset
+   * round-trips through preview and save.
+   */
+  fills?: Array<Record<string, unknown>>;
+  strokes?: Array<Record<string, unknown>>;
+  layouts?: Array<Record<string, unknown>>;
+  sizes?: Array<Record<string, unknown>>;
+  palettes?: Array<Record<string, unknown>>;
+  rotates?: Array<Record<string, unknown>>;
+  lines?: Array<Record<string, unknown>>;
+  tones?: Array<Record<string, unknown>>;
+  placements?: Array<Record<string, unknown>>;
+  images?: Array<Record<string, unknown>>;
   line?: {
     width: number | string | { min: number | string; max: number | string };
     format?: 'percent' | 'pixel';
     basis?: 'size' | 'canvas-width' | 'canvas-height';
   };
-  rotate?: { basis: string; value?: unknown };
+  rotate?: {
+    basis: string;
+    value?: unknown;
+    min?: number | string;
+    max?: number | string;
+    values?: Array<number | string>;
+  };
   image?: ImageDraft;
   placement?: unknown;
   tone?: ToneDraft;
@@ -275,21 +317,44 @@ export function setToneAmount(layer: LayerDraft, value: number) {
 
 /**
  * Remove `designs.image` and everything that would dangle without it: tone, placement,
- * and a `pixel` fill or stroke (which recipeV1 rejects without an image).
+ * stacked image/tone/placement lists, and a `pixel` fill or stroke (which recipeV1
+ * rejects without an image). Also clears pixel paints inside fill/stroke stacks.
  */
 export function removeImage(layer: LayerDraft) {
   delete layer.designs.image;
+  delete layer.designs.images;
   delete layer.designs.tone;
+  delete layer.designs.tones;
   delete layer.designs.placement;
+  delete layer.designs.placements;
   if (layer.designs.fill.basis === 'pixel') layer.designs.fill = { basis: 'palette-random' };
   if (layer.designs.stroke?.basis === 'pixel') layer.designs.stroke = { basis: 'palette-random' };
+  if (Array.isArray(layer.designs.fills)) {
+    layer.designs.fills = layer.designs.fills.map((paint) =>
+      paint && typeof paint === 'object' && (paint as { basis?: string }).basis === 'pixel'
+        ? { ...paint, basis: 'palette-random' }
+        : paint
+    );
+  }
+  if (Array.isArray(layer.designs.strokes)) {
+    layer.designs.strokes = layer.designs.strokes.map((paint) =>
+      paint && typeof paint === 'object' && (paint as { basis?: string }).basis === 'pixel'
+        ? { ...paint, basis: 'palette-random' }
+        : paint
+    );
+  }
 }
 
-/** Null when the file is a PNG within the decoded cap, otherwise a short UI message. */
+/**
+ * Pre-check before the shared normalize pipeline. Oversized photos are allowed —
+ * conversion downscales them to the recipe PNG cap. Rejects unsupported types and
+ * uploads above the raw phone-photo budget.
+ */
 export function pngFileError(file: { type: string; name: string; size: number }): string | null {
-  const isPng = file.type === 'image/png' || (file.type === '' && file.name.toLowerCase().endsWith('.png'));
-  if (!isPng) return 'Only PNG images are supported.';
-  if (file.size > MAX_IMAGE_DECODED_BYTES) return 'PNG must be 512 KiB or smaller when decoded.';
+  if (!isSupportedPhotoFile(file)) return unsupportedPhotoMessage();
+  if (file.size > PHOTO_UPLOAD_MAX_BYTES) {
+    return `Photo must be ${PHOTO_UPLOAD_MAX_MB}MB or smaller before conversion.`;
+  }
   return null;
 }
 

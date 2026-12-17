@@ -25,6 +25,7 @@ Keep the custom worker. Do **not** add `vite-plugin-pwa`, `@vite-pwa/*`,
 | Manifest | `public/manifest.webmanifest` | `name` / `short_name` `trAIngles`, `start_url` `/`, `scope` `/`, `display` `standalone`, theme colours, 192/512 + maskable icons |
 | Apple icon | `public/icons/apple-touch-icon.png` | The static Home Screen icon. Do not generate or replace it as part of unrelated work |
 | Head tags | `app/root.tsx` `Layout` | Manifest link, Apple icon, `apple-mobile-web-app-*`, `mobile-web-app-capable`, light/dark `theme-color`; emitted only when the root loader says `pwa` |
+| Tab favicon | `shared/favicon.ts` + `app/root.tsx` | Three random triangles generated once per document load in the root loader; rendered as a `data:image/svg+xml` `rel="icon"` and kept for the life of the document |
 | Host check | `shared/pwa/install-host.ts` | `isInstallableHost()` — the single source of truth for who may install |
 | Service worker | `public/sw.js` | Hand-written shell cache. Registered by `src/pwa/register-pwa.tsx` only when the root loader says `pwa` |
 | Cache bypass | `shared/pwa/cache-policy.ts` | `/sw.js`, `/manifest.webmanifest`, `/offline.html`, `/pwa-precache.json`, `/icons/*.png` stay network-first; the worker also bypasses `/login` and `/auth/*` |
@@ -35,6 +36,21 @@ the signed-out login page already gets the same tags as the signed-in app.
 `server/auth/pages.ts` is only a deprecated re-export after PAT-109 — do not
 copy the head tags into it. If a future separate HTML shell is introduced, copy
 the same conditional tags into that shell.
+
+## Generative tab favicon
+
+The tab mark is generated art, not a brand PNG: `triangleFaviconSvg()` draws
+three random triangles on a rounded dark canvas from the same palette the
+engine uses. The root loader turns it into a `data:image/svg+xml` URI, and
+`GeneratedFavicon` in `app/root.tsx` holds the first href so client-side loader
+revalidation does not reshuffle the tab. A refresh or new tab gets a new mark.
+
+Keep the generated `<link rel="icon">` separate from the PWA icons. The
+192/512/maskable and Apple PNGs stay static, and there is no default `og:image`
+— only share links and `/o/:slug` landings provide a real image. Page titles
+and the default description/`og:*` tags come from `pageMeta()` in
+`src/lib/page-meta.ts` (brand `trAIngles`, description `Generative triangle
+rolls.`); share/landing routes keep their own `meta` exports.
 
 ## Which hosts may install
 
@@ -78,6 +94,7 @@ Revisit only if the worker must precache hashed JS for a real offline library.
 - The manifest, worker, offline page, and PWA icons are public: keep them in the
   auth gate's allowlist so they answer without a session.
 - Keep the Apple icon a static file; the manifest icons are separate PNGs.
+  Never point the manifest or Home Screen icon at the generated tab favicon.
 
 ## Verify
 
@@ -88,6 +105,9 @@ npm run dev            # open http://localhost:5173 (loopback is installable)
 - View source on `/login` and a signed-in page: both should contain
   `rel="manifest"`, `rel="apple-touch-icon"`, and the `apple-mobile-web-app-*`
   tags. A `Host: *.fly.dev` request must not contain them.
+- View source on `/lab`: title `Lab — trAIngles`, default description/`og:*`,
+  and a `rel="icon"` SVG data URI with three `<polygon>`s. Refresh and confirm
+  the icon changes.
 - `npm run test:unit` covers `server/auth-gate.test.ts` ("emits PWA install tags
   on /login only for installable hosts") and the cache policy.
 - `scripts/staging-smoke.sh` checks that `/manifest.webmanifest` is public and

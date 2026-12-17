@@ -1,4 +1,3 @@
-import { usePostHog } from '@posthog/react';
 import { ROLLS_PATH, STARRED_ROLLS_PATH } from '@shared/rolls/feed';
 import { SAVED_DESIGNS_PATH } from '@shared/saved-designs';
 import {
@@ -11,7 +10,6 @@ import {
   LayoutDashboard,
   LayoutTemplate,
   Link2,
-  LogOut,
   Megaphone,
   Package,
   Palette,
@@ -21,7 +19,6 @@ import {
   SwatchBook
 } from 'lucide-react';
 import { Link } from 'react-router';
-import { ModeToggle } from '@/components/mode-toggle';
 import { Badge } from '@/components/ui/badge';
 import {
   Sidebar,
@@ -36,6 +33,7 @@ import {
   SidebarMenuItem,
   SidebarRail
 } from '@/components/ui/sidebar';
+import { SidebarAccountMenu } from './sidebar-account-menu';
 import { TriangleMark, Wordmark } from './wordmark';
 
 export type RollsSection =
@@ -88,8 +86,6 @@ export function RollSidebarBody({
   starred: boolean;
   staging: boolean;
 }) {
-  const posthog = usePostHog();
-
   return (
     <>
       <SidebarHeader>
@@ -380,23 +376,7 @@ export function RollSidebarBody({
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>
-          <SidebarMenuItem>
-            <div className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
-              <ModeToggle />
-            </div>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <form method="post" action="/logout" onSubmit={() => posthog.reset()}>
-              <SidebarMenuButton
-                type="submit"
-                tooltip="Sign out"
-                className="min-h-11 group-data-[collapsible=icon]:[&>span]:sr-only"
-              >
-                <LogOut />
-                <span>Sign out</span>
-              </SidebarMenuButton>
-            </form>
-          </SidebarMenuItem>
+          <SidebarAccountMenu />
         </SidebarMenu>
       </SidebarFooter>
     </>

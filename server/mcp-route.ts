@@ -1,7 +1,9 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import type { IncomingHttpHeaders, IncomingMessage, Server } from 'node:http';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web';
+import { MCP_HTTP_MAX_REQUEST_BODY_BYTES } from '@canvas-sketch-vibe/triangle-mcp';
 import { createHttpHandler } from '@canvas-sketch-vibe/triangle-mcp/http';
 import type { Express, Request, Response } from 'express';
 
@@ -21,6 +23,62 @@ function bearerMatches(provided: string, expected: string): boolean {
 
 function rejectAuth(response: Response, status: 401 | 503, error: string) {
   response.status(status).set('WWW-Authenticate', bearerChallenge).json({ error });
+}
+
+/**
+ * Same JSON-RPC 413 the MCP SDK answers when `readRequestBody` sees `tooLarge`
+ * (`requestBodyTooLargeMessage` in `@modelcontextprotocol/server`).
+ */
+function mcpBodyTooLargePayload() {
+  return {
+    jsonrpc: '2.0' as const,
+    error: {
+      code: -32000,
+      message: `Payload Too Large: Request body must not exceed ${MCP_HTTP_MAX_REQUEST_BODY_BYTES} bytes`
+    },
+    id: null
+  };
+}
+
+function declaredRequestBodyTooLarge(headers: IncomingHttpHeaders): boolean {
+  const raw = headers['content-length'];
+  if (raw === undefined) return false;
+  const value = Number(Array.isArray(raw) ? raw[0] : raw);
+  return Number.isFinite(value) && value > MCP_HTTP_MAX_REQUEST_BODY_BYTES;
+}
+
+function isMcpPost(request: IncomingMessage): boolean {
+  if (request.method !== 'POST') return false;
+  const path = (request.url ?? '').split('?')[0];
+  return path === '/mcp';
+}
+
+/** Drop unread bytes so a 413/4xx does not RST the client before it reads the response. */
+function discardUnreadRequestBody(request: IncomingMessage) {
+  if (request.complete || request.destroyed) return;
+  request.resume();
+}
+
+function rejectMcpBodyTooLarge(request: IncomingMessage, response: Response) {
+  discardUnreadRequestBody(request);
+  // Close after the 413 so a headers-only Expect client is not left waiting to fill Content-Length.
+  response.set('Connection', 'close');
+  response.status(413).json(mcpBodyTooLargePayload());
+}
+
+/**
+ * Node auto-sends `100 Continue` unless `checkContinue` is handled. For an oversized
+ * `POST /mcp`, skip that so a client with `Expect: 100-continue` never writes the body
+ * (PAT-271). Other requests keep the default continue-then-handle path.
+ */
+function attachMcpCheckContinue(server: Server, app: Express) {
+  server.on('checkContinue', (request, response) => {
+    const tooLarge = isMcpPost(request) && declaredRequestBodyTooLarge(request.headers);
+    if (!tooLarge) {
+      response.writeContinue();
+    }
+    app(request, response);
+  });
 }
 
 /** Canonical `scheme://host[:port]` origins from `MCP_ALLOWED_ORIGINS` (comma-separated). */
@@ -91,9 +149,14 @@ async function pipeMcp(request: Request, response: Response, handler: ReturnType
   try {
     mcpResponse = await handler.fetch(new globalThis.Request(url, init));
   } catch (error) {
+    discardUnreadRequestBody(request);
     if (signal.aborted || request.destroyed) return;
     throw error;
   }
+
+  // SDK 413 (chunked over-limit) returns without finishing the body. Dump the rest so
+  // ending the HTTP response does not RST a client that is still writing (PAT-271).
+  discardUnreadRequestBody(request);
 
   if (signal.aborted || response.writableEnded || response.headersSent) return;
 
@@ -128,10 +191,12 @@ export function mountMcp(app: Express): { close: () => Promise<void> } {
   const guard = (request: Request, response: Response, next: () => void) => {
     const origin = request.get('origin');
     if (origin !== undefined && !originAllowed(origin, request, extraOrigins)) {
+      discardUnreadRequestBody(request);
       response.status(403).json({ error: 'Origin not allowed' });
       return;
     }
     if (!expected || !handler) {
+      discardUnreadRequestBody(request);
       rejectAuth(response, 503, 'MCP is not configured');
       return;
     }
@@ -141,15 +206,29 @@ export function mountMcp(app: Express): { close: () => Promise<void> } {
   app.post('/mcp', guard, (request, response, next) => {
     const token = parseBearer(request.get('authorization'));
     if (!expected || !handler || token === undefined || !bearerMatches(token, expected)) {
+      discardUnreadRequestBody(request);
       rejectAuth(response, 401, 'Unauthorized');
+      return;
+    }
+    // Refuse before the SDK so we never wait on body bytes (same 413 payload as the SDK).
+    if (declaredRequestBodyTooLarge(request.headers)) {
+      rejectMcpBodyTooLarge(request, response);
       return;
     }
     void pipeMcp(request, response, handler).catch(next);
   });
 
-  app.all('/mcp', guard, (_request, response) => {
+  app.all('/mcp', guard, (request, response) => {
+    discardUnreadRequestBody(request);
     response.status(405).set('Allow', 'POST').json({ error: 'Method not allowed' });
   });
+
+  const listen = app.listen.bind(app);
+  app.listen = ((...args: unknown[]) => {
+    const server = (listen as (...listenArgs: unknown[]) => Server)(...args);
+    attachMcpCheckContinue(server, app);
+    return server;
+  }) as Express['listen'];
 
   return {
     close: async () => {

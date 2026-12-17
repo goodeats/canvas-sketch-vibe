@@ -27,7 +27,10 @@ may omit `guide.json`, `recipes/`, and `images/`. The test still requires its
 satisfy the test.
 
 Add the guide to [`docs/guides/README.md`](../../../docs/guides/README.md) and
-the in-app index at [`docs/web/guides.md`](../../../docs/web/guides.md).
+the in-app index at [`docs/web/guides.md`](../../../docs/web/guides.md). After
+editing any `docs/web/*.md` or guide `README.md`, run
+`npm run sync:doc-markdown`; the app and the MCP `triangle://docs/<slug>`
+resources both serve that committed snapshot, and a unit test fails on drift.
 
 ## Steps
 

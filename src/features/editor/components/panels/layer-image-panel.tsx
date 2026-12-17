@@ -4,6 +4,7 @@ import {
   buildLayerSourceImageUpload,
   prepareSketchImageForUpload
 } from '@features/sketches/lib/prepare-sketch-image-upload';
+import { PHOTO_FILE_ACCEPT } from '@shared/photo';
 import {
   addLayerSourceImage,
   DEFAULT_FRAME_HEIGHT,
@@ -247,7 +248,7 @@ export function LayerImagePanel({ persistedSketch }: LayerImagePanelProps) {
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/png,image/jpeg,image/webp"
+        accept={PHOTO_FILE_ACCEPT}
         className="hidden"
         onChange={handleFileChange}
       />

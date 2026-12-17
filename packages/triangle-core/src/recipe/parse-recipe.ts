@@ -1,7 +1,34 @@
 import { z } from 'zod';
 import { decodePngDataUri, PNG_DATA_URI_PREFIX } from '../image/png-data-uri.js';
 import { CURRENT_SCHEMA_VERSION, ENGINE_VERSION } from '../version.js';
+import {
+  resolveStackedDesigns,
+  SINGLE_VALUED_DESIGN_LIST_KEYS,
+  type SingleValuedDesignListKey
+} from './schema-design-lists.js';
+import { asPaletteEntries, paletteHasWeightedEntries } from './schema-palette.js';
 import { type RecipeV1, recipeV1 } from './schema-v1.js';
+
+export {
+  DESIGN_LIST_LIMIT,
+  layerUsesDesignLists,
+  resolveStackedDesigns,
+  SINGLE_VALUED_DESIGN_LIST_KEYS,
+  stripDesignListMeta,
+  topmostVisibleEntry
+} from './schema-design-lists.js';
+export {
+  asPaletteEntries,
+  normalizePaletteEntries,
+  type PaletteEntry,
+  paletteColors,
+  paletteEntry,
+  paletteEntryColors,
+  paletteHasWeightedEntries,
+  pickWeightedPaletteColor,
+  type WeightedPaletteEntry,
+  weightedPaletteEntry
+} from './schema-palette.js';
 
 /** Engines before this SemVer enforced the PAT-76 base64-character cap. */
 export const PNG_DECODED_LIMIT_ENGINE = '2.3.0';
@@ -74,7 +101,7 @@ export function tessellateItemCount(
 }
 
 export function layerItemCount(canvas: Recipe['canvas'], layer: RecipeLayer): number {
-  const layout = layer.designs.layout;
+  const layout = resolveStackedDesigns(layer.designs).layout;
   switch (layout.style) {
     case 'grid':
       return layout.rows * layout.columns;
@@ -112,6 +139,52 @@ export const TESSELLATE_ANGLE_ENGINE_VERSION = '2.9.0';
 
 /** First engine pin that understands `layers[].transform.rotate` (PAT-251). */
 export const LAYER_TRANSFORM_ROTATE_ENGINE_VERSION = '2.10.0';
+
+/** First engine pin that understands `designs.fills` / `designs.strokes` (PAT-262). */
+export const PAINT_LIST_ENGINE_VERSION = '2.11.0';
+
+/** First engine pin that understands stackable single-valued design lists (PAT-264). */
+export const DESIGN_LIST_ENGINE_VERSION = '2.12.0';
+
+/** First engine pin that understands weighted `{ color, weight }` palette entries (PAT-90). */
+export const WEIGHTED_PALETTE_ENGINE_VERSION = '2.13.0';
+
+/** True when the layer opts into stackable fills and/or strokes. */
+export function layerUsesPaintLists(layer: RecipeLayer): boolean {
+  return layer.designs.fills !== undefined || layer.designs.strokes !== undefined;
+}
+
+/** True when singular `palette` or any `palettes[].colors` has a `{ color, weight }` entry. */
+export function layerUsesWeightedPalettes(layer: RecipeLayer): boolean {
+  if (paletteHasWeightedEntries(layer.designs.palette)) return true;
+  return (layer.designs.palettes ?? []).some((entry) => paletteHasWeightedEntries(entry.colors));
+}
+
+function paintDraws(paint: { hidden?: boolean; basis: string }): boolean {
+  return paint.hidden !== true && paint.basis !== 'none';
+}
+
+/**
+ * SVG polygons one triangle will emit. A layer that still uses the singular
+ * fill and stroke slots stays at 1 (one polygon carries both). Each visible
+ * list paint adds a polygon; hidden paints and `basis: "none"` do not.
+ * All-hidden lists still count 1 so a layout cannot dodge the triangle cap.
+ */
+export function layerPaintPolygonsPerItem(layer: RecipeLayer): number {
+  if (!layerUsesPaintLists(layer)) return 1;
+  const { fill, fills, stroke, strokes } = layer.designs;
+  let count = 0;
+  if (fills !== undefined) count += fills.filter(paintDraws).length;
+  else if (fill.basis !== 'none') count += 1;
+  if (strokes !== undefined) count += strokes.filter(paintDraws).length;
+  else if (stroke.basis !== 'none') count += 1;
+  return Math.max(count, 1);
+}
+
+/** Triangle slots times visible paint polygons. Singular layers match {@link layerItemCount}. */
+export function layerPaintedItemCount(canvas: Recipe['canvas'], layer: RecipeLayer): number {
+  return layerItemCount(canvas, layer) * layerPaintPolygonsPerItem(layer);
+}
 
 const compassAngleDegrees: Record<string, number> = {
   N: 0,
@@ -179,10 +252,25 @@ export function engineSupportsLayerTransformRotate(engineVersion: string): boole
   return engineVersionAtLeast(engineVersion, LAYER_TRANSFORM_ROTATE_ENGINE_VERSION);
 }
 
+/** True for 2.11.0 and later. Older pins reject `designs.fills` and `designs.strokes`. */
+export function engineSupportsPaintLists(engineVersion: string): boolean {
+  return engineVersionAtLeast(engineVersion, PAINT_LIST_ENGINE_VERSION);
+}
+
+/** True for 2.12.0 and later. Older pins reject single-valued design lists. */
+export function engineSupportsDesignLists(engineVersion: string): boolean {
+  return engineVersionAtLeast(engineVersion, DESIGN_LIST_ENGINE_VERSION);
+}
+
+/** True for 2.13.0 and later. Older pins reject `{ color, weight }` palette entries. */
+export function engineSupportsWeightedPalettes(engineVersion: string): boolean {
+  return engineVersionAtLeast(engineVersion, WEIGHTED_PALETTE_ENGINE_VERSION);
+}
+
 export function assertItemBudget(recipe: Recipe): void {
   let total = 0;
   for (const [index, layer] of recipe.layers.entries()) {
-    total += layerItemCount(recipe.canvas, layer);
+    total += layerPaintedItemCount(recipe.canvas, layer);
     if (total > ITEM_BUDGET) {
       const message = `item count across layers exceeds ${ITEM_BUDGET} at layer ${index}`;
       throw new RecipeError(message, [
@@ -202,13 +290,26 @@ function checkItemBudget(recipe: Recipe, _engineVersion: string): void {
  */
 function checkPngLegacyLimits(recipe: Recipe, engineVersion: string): void {
   for (const [index, layer] of recipe.layers.entries()) {
-    const uri = layer.designs.image?.source.uri;
-    if (uri === undefined || !uri.startsWith(PNG_DATA_URI_PREFIX)) continue;
-    const payload = uri.slice(PNG_DATA_URI_PREFIX.length);
-    if (payload.length <= LEGACY_MAX_PNG_BASE64_CHARS) continue;
-    const path = ['layers', index, 'designs', 'image', 'source', 'uri'] as const;
-    const message = `engine ${engineVersion} caps PNG data URIs at ${LEGACY_MAX_PNG_BASE64_CHARS} base64 characters (got ${payload.length}); upgrade explicitly to engine ${ENGINE_VERSION} or later for the ${LEGACY_MAX_PNG_BASE64_CHARS}-byte decoded limit`;
-    throw new RecipeError(message, [{ code: 'custom', path: [...path], message } as z.core.$ZodIssue]);
+    const uris: Array<{ uri: string; path: readonly (string | number)[] }> = [];
+    if (layer.designs.image?.source.uri !== undefined) {
+      uris.push({
+        uri: layer.designs.image.source.uri,
+        path: ['layers', index, 'designs', 'image', 'source', 'uri']
+      });
+    }
+    for (const [imageIndex, entry] of (layer.designs.images ?? []).entries()) {
+      uris.push({
+        uri: entry.source.uri,
+        path: ['layers', index, 'designs', 'images', imageIndex, 'source', 'uri']
+      });
+    }
+    for (const { uri, path } of uris) {
+      if (!uri.startsWith(PNG_DATA_URI_PREFIX)) continue;
+      const payload = uri.slice(PNG_DATA_URI_PREFIX.length);
+      if (payload.length <= LEGACY_MAX_PNG_BASE64_CHARS) continue;
+      const message = `engine ${engineVersion} caps PNG data URIs at ${LEGACY_MAX_PNG_BASE64_CHARS} base64 characters (got ${payload.length}); upgrade explicitly to engine ${ENGINE_VERSION} or later for the ${LEGACY_MAX_PNG_BASE64_CHARS}-byte decoded limit`;
+      throw new RecipeError(message, [{ code: 'custom', path: [...path], message } as z.core.$ZodIssue]);
+    }
   }
 }
 
@@ -225,11 +326,13 @@ function checkFields(recipe: Recipe, engineVersion: string): void {
 /** Reject the 2.6.0 structured-layout jitter on an older pin. */
 function checkLayoutJitter(recipe: Recipe, engineVersion: string): void {
   for (const [index, layer] of recipe.layers.entries()) {
-    const layout = layer.designs.layout;
-    if ('jitter' in layout && layout.jitter !== undefined) {
-      const path = ['layers', index, 'designs', 'layout', 'jitter'] as const;
-      const message = `layers[${index}].designs.layout.jitter requires engine 2.6.0 or later; engine ${engineVersion} does not support layout jitter`;
-      throw new RecipeError(message, [{ code: 'custom', path: [...path], message } as z.core.$ZodIssue]);
+    const layouts = [layer.designs.layout, ...(layer.designs.layouts ?? [])];
+    for (const layout of layouts) {
+      if ('jitter' in layout && layout.jitter !== undefined) {
+        const path = ['layers', index, 'designs', 'layout', 'jitter'] as const;
+        const message = `layers[${index}].designs.layout.jitter requires engine 2.6.0 or later; engine ${engineVersion} does not support layout jitter`;
+        throw new RecipeError(message, [{ code: 'custom', path: [...path], message } as z.core.$ZodIssue]);
+      }
     }
   }
 }
@@ -237,11 +340,68 @@ function checkLayoutJitter(recipe: Recipe, engineVersion: string): void {
 /** Reject tessellate `layout.angle` on a pin that predates engine 2.9.0. */
 function checkTessellateAngle(recipe: Recipe, engineVersion: string): void {
   for (const [index, layer] of recipe.layers.entries()) {
-    const layout = layer.designs.layout;
-    if (layout.style !== 'tessellate' || layout.angle === undefined) continue;
-    const path = ['layers', index, 'designs', 'layout', 'angle'] as const;
-    const message = `layers[${index}].designs.layout.angle requires engine 2.9.0 or later; engine ${engineVersion} does not support tessellate angle`;
+    const layouts = [layer.designs.layout, ...(layer.designs.layouts ?? [])];
+    for (const layout of layouts) {
+      if (layout.style !== 'tessellate' || layout.angle === undefined) continue;
+      const path = ['layers', index, 'designs', 'layout', 'angle'] as const;
+      const message = `layers[${index}].designs.layout.angle requires engine 2.9.0 or later; engine ${engineVersion} does not support tessellate angle`;
+      throw new RecipeError(message, [{ code: 'custom', path: [...path], message } as z.core.$ZodIssue]);
+    }
+  }
+}
+
+/** Reject stackable fills/strokes on a pin that predates engine 2.11.0. */
+function checkPaintLists(recipe: Recipe, engineVersion: string): void {
+  for (const [index, layer] of recipe.layers.entries()) {
+    const which =
+      layer.designs.fills !== undefined
+        ? 'fills'
+        : layer.designs.strokes !== undefined
+          ? 'strokes'
+          : undefined;
+    if (which === undefined) continue;
+    const path = ['layers', index, 'designs', which] as const;
+    const message = `layers[${index}].designs.${which} requires engine 2.11.0 or later; engine ${engineVersion} does not support paint lists`;
     throw new RecipeError(message, [{ code: 'custom', path: [...path], message } as z.core.$ZodIssue]);
+  }
+}
+
+/** Reject single-valued design lists on a pin that predates engine 2.12.0. */
+function checkDesignLists(recipe: Recipe, engineVersion: string): void {
+  for (const [index, layer] of recipe.layers.entries()) {
+    const which = SINGLE_VALUED_DESIGN_LIST_KEYS.find((key) => layer.designs[key] !== undefined) as
+      | SingleValuedDesignListKey
+      | undefined;
+    if (which === undefined) continue;
+    const path = ['layers', index, 'designs', which] as const;
+    const message = `layers[${index}].designs.${which} requires engine 2.12.0 or later; engine ${engineVersion} does not support design lists`;
+    throw new RecipeError(message, [{ code: 'custom', path: [...path], message } as z.core.$ZodIssue]);
+  }
+}
+
+/** Reject `{ color, weight }` palette entries on a pin that predates engine 2.13.0. */
+function checkWeightedPalette(recipe: Recipe, engineVersion: string): void {
+  for (const [layerIndex, layer] of recipe.layers.entries()) {
+    const lists: Array<{ colors: readonly string[]; path: readonly (string | number)[] }> = [
+      {
+        colors: layer.designs.palette,
+        path: ['layers', layerIndex, 'designs', 'palette']
+      },
+      ...(layer.designs.palettes ?? []).map((entry, paletteIndex) => ({
+        colors: entry.colors,
+        path: ['layers', layerIndex, 'designs', 'palettes', paletteIndex, 'colors'] as const
+      }))
+    ];
+    for (const { colors, path } of lists) {
+      for (const [entryIndex, entry] of asPaletteEntries(colors).entries()) {
+        if (typeof entry === 'string') continue;
+        const entryPath = [...path, entryIndex] as const;
+        const message = `layers[${layerIndex}] weighted palette entry requires engine 2.13.0 or later; engine ${engineVersion} does not support weighted palette entries`;
+        throw new RecipeError(message, [
+          { code: 'custom', path: [...entryPath], message } as z.core.$ZodIssue
+        ]);
+      }
+    }
   }
 }
 
@@ -309,6 +469,24 @@ export const ENGINE_FEATURE_GATES: readonly EngineFeatureGate[] = [
     minimum: LAYER_TRANSFORM_ROTATE_ENGINE_VERSION,
     applies: (engineVersion) => !engineSupportsLayerTransformRotate(engineVersion),
     check: checkLayerTransformRotate
+  },
+  {
+    id: 'paint-lists',
+    minimum: PAINT_LIST_ENGINE_VERSION,
+    applies: (engineVersion) => !engineSupportsPaintLists(engineVersion),
+    check: checkPaintLists
+  },
+  {
+    id: 'design-lists',
+    minimum: DESIGN_LIST_ENGINE_VERSION,
+    applies: (engineVersion) => !engineSupportsDesignLists(engineVersion),
+    check: checkDesignLists
+  },
+  {
+    id: 'weighted-palette',
+    minimum: WEIGHTED_PALETTE_ENGINE_VERSION,
+    applies: (engineVersion) => !engineSupportsWeightedPalettes(engineVersion),
+    check: checkWeightedPalette
   }
 ];
 
@@ -388,10 +566,16 @@ export function parseRecipe(input: unknown): Recipe {
   }
 
   for (const [index, layer] of result.data.layers.entries()) {
-    if (layer.designs.layout.style !== 'tessellate') continue;
+    const resolved = resolveStackedDesigns(layer.designs);
+    if (resolved.layout.style !== 'tessellate') continue;
     const count = layerItemCount(result.data.canvas, layer);
-    if (count > ITEM_BUDGET) {
-      const message = `tessellate item count (columns + 1) × rows = ${count} exceeds ${ITEM_BUDGET}; use fewer columns or a wider, shorter frame`;
+    const polygons = count * layerPaintPolygonsPerItem(layer);
+    if (polygons > ITEM_BUDGET) {
+      const paints = layerPaintPolygonsPerItem(layer);
+      const message =
+        paints === 1
+          ? `tessellate item count (columns + 1) × rows = ${count} exceeds ${ITEM_BUDGET}; use fewer columns or a wider, shorter frame`
+          : `tessellate paint count ${polygons} (${count} triangles × ${paints} visible paints) exceeds ${ITEM_BUDGET}; use fewer columns or fewer paints`;
       throw new RecipeError(message, [
         {
           code: 'custom',
@@ -403,19 +587,32 @@ export function parseRecipe(input: unknown): Recipe {
   }
 
   for (const [index, layer] of result.data.layers.entries()) {
-    const uri = layer.designs.image?.source.uri;
-    if (uri === undefined) continue;
-    try {
-      decodePngDataUri(uri);
-    } catch (error) {
-      const message = (error as Error).message;
-      throw new RecipeError(message, [
-        {
-          code: 'custom',
-          path: ['layers', index, 'designs', 'image', 'source', 'uri'],
-          message
-        } as z.core.$ZodIssue
-      ]);
+    const uris: Array<{ uri: string; path: readonly (string | number)[] }> = [];
+    if (layer.designs.image?.source.uri !== undefined) {
+      uris.push({
+        uri: layer.designs.image.source.uri,
+        path: ['layers', index, 'designs', 'image', 'source', 'uri']
+      });
+    }
+    for (const [imageIndex, entry] of (layer.designs.images ?? []).entries()) {
+      uris.push({
+        uri: entry.source.uri,
+        path: ['layers', index, 'designs', 'images', imageIndex, 'source', 'uri']
+      });
+    }
+    for (const { uri, path } of uris) {
+      try {
+        decodePngDataUri(uri);
+      } catch (error) {
+        const message = (error as Error).message;
+        throw new RecipeError(message, [
+          {
+            code: 'custom',
+            path: [...path],
+            message
+          } as z.core.$ZodIssue
+        ]);
+      }
     }
   }
 

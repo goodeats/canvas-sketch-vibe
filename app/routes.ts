@@ -87,6 +87,7 @@ export default [
       route('rolls/:rollId.json', `${pages}/api.rolls.$rollId.json.ts`),
       route('rolls/:rollId', `${pages}/api.rolls.$rollId.ts`),
       route('lab/export', `${pages}/api.lab.export.ts`),
+      route('lab/normalize-image', `${pages}/api.lab.normalize-image.ts`),
       route('saved-designs', `${pages}/api.saved-designs.ts`),
       route('saved-designs/:id/apply', `${pages}/api.saved-designs.$id.apply.ts`),
       route('saved-designs/:id', `${pages}/api.saved-designs.$id.ts`),

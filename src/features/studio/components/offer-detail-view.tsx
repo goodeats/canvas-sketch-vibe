@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { ExportSheetTrigger } from '@/features/export/export-sheet';
 
 function AssignedArtwork({
   offer,
@@ -53,23 +54,37 @@ function AssignedArtwork({
           </span>
         </span>
       </Link>
-      {canRemove ? (
-        <Form method="post">
-          <input type="hidden" name="intent" value="remove-artwork" />
-          <input type="hidden" name="rollId" value={artwork.id} />
-          <Button
-            type="submit"
-            variant="ghost"
-            size="icon-lg"
-            className="text-muted-foreground hover:text-destructive size-11 shrink-0"
-            aria-label={`Remove ${artwork.recipe} seed ${artwork.seed} from ${offer.name}`}
-          >
-            <Trash2 aria-hidden="true" />
-          </Button>
-        </Form>
-      ) : (
-        <span className="text-muted-foreground sr-only">Last artwork cannot be removed</span>
-      )}
+      <div className="flex shrink-0 items-start gap-1">
+        <ExportSheetTrigger
+          className="min-h-11"
+          label="Export"
+          target={{
+            kind: 'roll',
+            rollId: artwork.id,
+            title: artwork.recipe,
+            seed: artwork.seed,
+            canvasWidth: artwork.canvasWidth,
+            canvasHeight: artwork.canvasHeight
+          }}
+        />
+        {canRemove ? (
+          <Form method="post">
+            <input type="hidden" name="intent" value="remove-artwork" />
+            <input type="hidden" name="rollId" value={artwork.id} />
+            <Button
+              type="submit"
+              variant="ghost"
+              size="icon-lg"
+              className="text-muted-foreground hover:text-destructive size-11 shrink-0"
+              aria-label={`Remove ${artwork.recipe} seed ${artwork.seed} from ${offer.name}`}
+            >
+              <Trash2 aria-hidden="true" />
+            </Button>
+          </Form>
+        ) : (
+          <span className="text-muted-foreground sr-only">Last artwork cannot be removed</span>
+        )}
+      </div>
     </li>
   );
 }

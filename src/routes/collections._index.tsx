@@ -6,6 +6,7 @@ import {
   parseCollectionId
 } from '@shared/studio/collections';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, useActionData, useLoaderData } from 'react-router';
+import { pageMeta } from '@/lib/page-meta';
 
 export function loader({ request, context }: LoaderFunctionArgs) {
   const collections: CollectionSummary[] = context.collections.list();
@@ -40,7 +41,7 @@ export async function action({ request, context }: ActionFunctionArgs): Promise<
 }
 
 export function meta() {
-  return [{ title: 'Collections · Canvas Sketch Vibe' }];
+  return pageMeta('Collections');
 }
 
 export function CollectionsIndexRoute() {

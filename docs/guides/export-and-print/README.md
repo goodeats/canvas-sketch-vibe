@@ -24,21 +24,23 @@ the roll page.
 - **SVG** is vector: it stays sharp at any size and is the better file if you
   want to place the piece in a layout.
 
-## Print size
+## Print size (Printful masters)
 
-Print wants many more pixels than a screen. A 4000 px wide PNG covers a 13-inch
-print at roughly 300 dpi, and it gives you room to crop.
+Print wants many more pixels than a screen. Lab's default `1080×1920` is only
+about `3.6×6.4"` at 300 DPI — too small for posters, canvas, mugs, cases, or
+stickers.
 
-1. Open the same roll.
-2. Choose **Custom width…** (under **More actions** on a phone).
-3. Enter `4000` and download the PNG.
+1. Open the same roll (or Lab / Studio Artwork / Offer).
+2. Choose **Export**, then **Print Export**.
+3. Pick a Printful master (for example **Poster / Canvas 18×24**) and download
+   **PNG** or **Master SVG**.
 
-The app re-renders from the roll's seed and recipe with its pinned engine, so the
-composition does not change. It is not an upscale of the 1080 px file; the
-triangles are drawn again at the larger size.
+The app re-renders from the roll's seed and recipe with its pinned engine onto
+the preset trim (contain-fit, no stretch). It is not an upscale of the 1080 px
+file. Filenames look like `traingles-<recipe>-<seed>-poster-18x24-300dpi.png`.
 
-Pick a width once and keep it for a series. A consistent long edge makes a set
-of prints feel deliberate.
+For a one-off pixel width, stay on **Custom width** and enter something like
+`4000`. Pick a size once and keep it for a series.
 
 ## Alternate: export from the CLI
 
@@ -58,9 +60,10 @@ npm run triangle -- export-roll <rollId> --size 210x297 --units mm -o out
 - Generic `-w` / `?width=` / MCP `width` share the 64–4096 bounds; paper sizes use `--size` / `size` instead.
 - With `-w 4000`, it re-renders at that width using the roll's pinned engine.
 - With `--size`, it writes a print PNG and a real-unit SVG. `--size` takes a
-  preset (`8x10`, `11x14`, `12x18`, `16x20`, `18x24`, `a4`, `a3`) or custom
-  `WxH`; `--units in|mm` and `--orientation portrait|landscape` refine a custom
-  size, and `--dpi`, `--bleed`, `--crop-marks` work as in the app.
+  preset (`8x10`, `11x14`, `12x18`, `16x20`, `18x24`, `24x36`, `mug-11oz`,
+  `iphone-case`, `sticker-5x5`, `a4`, `a3`) or custom `WxH`; `--units in|mm` and
+  `--orientation portrait|landscape` refine a custom size, and `--dpi`,
+  `--bleed`, `--crop-marks` work as in the app.
 - Files land in `out/`, named with the recipe, revision, seed, and width.
 
 ## If a resize fails

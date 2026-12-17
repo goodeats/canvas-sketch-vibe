@@ -9,6 +9,7 @@ import {
 } from '../lab-draft';
 import { NumberField, SelectField } from './field-helpers';
 import type { LayerGroupProps } from './layer-group-props';
+import { PairedField } from './paired-field';
 
 const FRAME_FIELDS = ['x', 'y', 'width', 'height'] as const;
 
@@ -30,7 +31,7 @@ export function LayerFrameFields({ prefix, layer, issues, edit }: LayerGroupProp
       />
       {frame ? (
         <>
-          <div className="grid min-w-0 grid-cols-2 gap-2">
+          <PairedField>
             {FRAME_FIELDS.map((field) => (
               <NumberField
                 key={field}
@@ -41,7 +42,7 @@ export function LayerFrameFields({ prefix, layer, issues, edit }: LayerGroupProp
                 onChange={(value) => edit((next) => setFrameNumber(next, field, value))}
               />
             ))}
-          </div>
+          </PairedField>
           <SelectField
             label="Frame units"
             path={`${prefix}.frame.format`}

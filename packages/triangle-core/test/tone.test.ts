@@ -175,8 +175,7 @@ describe('tone generation (engine 2.3.0)', () => {
     const tonedScene = generate(toned, goldenSeed);
     expect(geometry(tonedScene.items)).toEqual(geometry(plainScene.items));
     expect(generate(withoutTone(toned), goldenSeed)).toEqual(plainScene);
-    expect(plainScene.engineVersion).toBe('2.10.0');
-    expect(ENGINE_VERSION).toBe('2.10.0');
+    expect(plainScene.engineVersion).toBe(ENGINE_VERSION);
   });
 
   it('darkens only the matched quadrant fill', () => {

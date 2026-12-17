@@ -1,19 +1,19 @@
-import { RELEASED_ENGINE_VERSIONS } from '@canvas-sketch-vibe/triangle-core';
-import type { StoredRecipeOption } from '@shared/rolls/feed';
-import type { LabIssue, LabPresetOption } from '@shared/rolls/lab';
-import { Copy, Dices } from 'lucide-react';
+import type { LabIssue } from '@shared/rolls/lab';
+import { Copy, Dices, Download, Repeat2, Save } from 'lucide-react';
 import { useId, useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { SectionHeader } from '@/components/ui/section-header';
 import type { ExportTarget } from '@/features/export/build-export-request';
-import { ExportSheetTrigger } from '@/features/export/export-sheet';
+import { ExportSheet } from '@/features/export/export-sheet';
 import { AspectPresets } from './controls/aspect-presets';
-import { ColorField, Field, NumberField, SelectField } from './controls/field-helpers';
+import { ColorField, Field, NumberField } from './controls/field-helpers';
+import { LabEnginePicker } from './controls/lab-engine-picker';
+import type { LabInspectorState, LayerSection } from './controls/layer-fields';
 import { LayerList } from './controls/layer-list';
-import { OpenList } from './controls/open-list';
 import { RecipeJsonPane } from './controls/recipe-json-pane';
-import { blankRecipe, editRecipe, type LayerDraft, type RecipeDraft } from './lab-draft';
+import { editRecipe, type LayerDraft, type RecipeDraft } from './lab-draft';
 import type { LivePreviewCeiling } from './lab-item-estimate';
 
 const formatCount = new Intl.NumberFormat('en-US');
@@ -30,10 +30,11 @@ export function LabControls({
   canExport,
   overCeiling,
   exportTarget,
-  presets,
-  recipes,
   layerKeys,
   hidden,
+  inspector,
+  onSelectLayer,
+  onSectionToggle,
   onRecipe,
   onLayerChange,
   onToggleLayerHidden,
@@ -58,10 +59,11 @@ export function LabControls({
   canExport: boolean;
   overCeiling: LivePreviewCeiling | null;
   exportTarget: Extract<ExportTarget, { kind: 'lab' }> | null;
-  presets: LabPresetOption[];
-  recipes: StoredRecipeOption[];
   layerKeys: string[];
   hidden: boolean[];
+  inspector: LabInspectorState;
+  onSelectLayer: (key: string | null) => void;
+  onSectionToggle: (section: LayerSection, open: boolean) => void;
   onRecipe: (recipe: RecipeDraft) => void;
   onLayerChange: (index: number, layer: LayerDraft) => void;
   onToggleLayerHidden: (index: number) => void;
@@ -76,62 +78,72 @@ export function LabControls({
   onReroll: () => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const seedId = useId();
+  const saveHelpId = useId();
   const editing = recipe !== null;
 
   return (
     <div className="lab-controls flex min-w-0 flex-col">
       {editing ? (
-        <div className="sticky top-0 z-10 flex flex-col gap-3 border-b bg-background/95 p-3 backdrop-blur">
-          <div className="flex gap-2">
-            <Button type="button" className="min-h-11 flex-1" disabled={!canSave || pending} onClick={onSave}>
-              Save as roll
-            </Button>
-            <Button
-              type="button"
+        <div className="sticky top-0 z-10 flex flex-col gap-1.5 border-b border-hairline bg-surface-raised/95 px-3 py-2 backdrop-blur-md">
+          <div className="flex gap-1.5">
+            <IconButton
+              variant="default"
+              className="lab-inspector-action flex-1"
+              label="Save as roll"
+              aria-describedby={saveHelpId}
+              disabled={!canSave || pending}
+              onClick={onSave}
+            >
+              <Save aria-hidden="true" />
+              <span className="lab-inspector-action-label">Save</span>
+            </IconButton>
+            <IconButton
               variant="outline"
-              className="min-h-11 flex-1"
+              className="lab-inspector-action flex-1"
+              label="Re-roll"
+              aria-describedby={saveHelpId}
               disabled={!canSave || pending}
               onClick={onReroll}
             >
-              Re-roll
-            </Button>
-          </div>
-          {exportTarget && canExport ? (
-            <ExportSheetTrigger className="min-h-11 w-full" target={exportTarget} label="Export" />
-          ) : (
-            <Button type="button" variant="outline" className="min-h-11 w-full" disabled>
-              Export
-            </Button>
-          )}
-          <div className="flex min-w-0 gap-2">
-            <div className="min-w-0 flex-1" data-lab-path="seed">
-              <Label htmlFor={seedId} className="sr-only">
-                Seed
-              </Label>
-              <Input
-                id={seedId}
-                autoComplete="off"
-                spellCheck={false}
-                className="min-h-11 font-mono text-base tabular-nums"
-                value={seed}
-                onChange={(event) => onSeed(event.target.value)}
-              />
-            </div>
-            <Button
-              type="button"
+              <Repeat2 aria-hidden="true" />
+              <span className="lab-inspector-action-label">Re-roll</span>
+            </IconButton>
+            <IconButton
               variant="outline"
-              className="size-11"
-              aria-label="New seed"
-              onClick={onDice}
+              className="lab-inspector-action flex-1"
+              label="Export"
+              aria-haspopup="dialog"
+              disabled={!exportTarget || !canExport}
+              onClick={() => setExportOpen(true)}
             >
-              <Dices />
-            </Button>
-            <Button
-              type="button"
+              <Download aria-hidden="true" />
+              <span className="lab-inspector-action-label">Export</span>
+            </IconButton>
+          </div>
+          <p id={saveHelpId} className="sr-only">
+            Save keeps this seed. Re-roll saves with a new seed.
+          </p>
+          <div className="flex min-w-0 items-center gap-1.5" data-lab-path="seed">
+            <Label htmlFor={seedId}>Seed</Label>
+            <Input
+              id={seedId}
+              density="touch"
+              autoComplete="off"
+              spellCheck={false}
+              className="min-w-0 flex-1 font-mono tabular-nums"
+              value={seed}
+              onChange={(event) => onSeed(event.target.value)}
+            />
+            <IconButton variant="outline" className="lab-inspector-action" label="New seed" onClick={onDice}>
+              <Dices aria-hidden="true" />
+              <span className="lab-inspector-action-label">New seed</span>
+            </IconButton>
+            <IconButton
               variant="outline"
-              className="size-11"
-              aria-label="Copy seed"
+              className="lab-inspector-action"
+              label="Copy seed"
               onClick={() => {
                 void navigator.clipboard.writeText(seed).then(() => {
                   setCopied(true);
@@ -139,10 +151,11 @@ export function LabControls({
                 });
               }}
             >
-              <Copy />
-            </Button>
+              <Copy aria-hidden="true" />
+              <span className="lab-inspector-action-label">Copy seed</span>
+            </IconButton>
           </div>
-          <p role="status" className="text-muted-foreground text-sm">
+          <p role="status" className="text-muted-foreground text-sm empty:sr-only">
             {pending ? 'Saving…' : copied ? 'Seed copied.' : ''}
           </p>
           {saveError ? (
@@ -150,24 +163,48 @@ export function LabControls({
               {saveError}
             </p>
           ) : null}
-          {error ? (
-            <p role="alert" className="max-h-24 overflow-auto whitespace-pre-wrap text-destructive text-sm">
-              {error}
-            </p>
-          ) : null}
-          {overCeiling ? (
-            <p role="status" className="text-muted-foreground text-sm">
-              This recipe has about {formatCount.format(overCeiling.items)} items, which is above the live
-              preview limit of {formatCount.format(overCeiling.ceiling)}. Use Export (server PNG) to see it.
-            </p>
-          ) : null}
         </div>
       ) : null}
+      {exportTarget ? (
+        <ExportSheet open={exportOpen} onOpenChange={setExportOpen} target={exportTarget} />
+      ) : null}
       <div className="flex min-w-0 flex-col gap-4 p-3 pb-8">
+        {editing ? (
+          <>
+            {error ? (
+              <p role="alert" className="max-h-24 overflow-auto whitespace-pre-wrap text-destructive text-sm">
+                {error}
+              </p>
+            ) : null}
+            {overCeiling ? (
+              <p role="status" className="text-muted-foreground text-sm">
+                This recipe has about {formatCount.format(overCeiling.items)} items, which is above the live
+                preview limit of {formatCount.format(overCeiling.ceiling)}. Use Export (server PNG) to see it.
+              </p>
+            ) : null}
+          </>
+        ) : null}
         {editing && recipe ? (
           <>
+            <LayerList
+              recipe={recipe}
+              layerKeys={layerKeys}
+              hidden={hidden}
+              inspector={inspector}
+              onSelectLayer={onSelectLayer}
+              onSectionToggle={onSectionToggle}
+              engineVersion={engineVersion}
+              recipeName={typeof recipe.name === 'string' ? recipe.name : null}
+              issues={issues}
+              onLayerChange={onLayerChange}
+              onToggleHidden={onToggleLayerHidden}
+              onDuplicate={onDuplicateLayer}
+              onMove={onMoveLayer}
+              onDelete={onDeleteLayer}
+              onAdd={onAddLayer}
+            />
             <section className="flex min-w-0 flex-col gap-3" aria-label="Canvas" data-lab-path="canvas">
-              <h2 className="font-medium text-sm">Canvas</h2>
+              <SectionHeader title="Canvas" />
               <AspectPresets
                 width={recipe.canvas.width}
                 height={recipe.canvas.height}
@@ -241,32 +278,15 @@ export function LabControls({
                 }
               />
             </section>
-            <SelectField
-              label="Engine"
-              path="engineVersion"
-              value={engineVersion}
-              issues={issues}
-              options={RELEASED_ENGINE_VERSIONS.map((version) => ({ value: version, label: version }))}
-              onChange={onEngine}
-            />
-            <LayerList
-              recipe={recipe}
-              layerKeys={layerKeys}
-              hidden={hidden}
+            <LabEnginePicker
               engineVersion={engineVersion}
-              recipeName={typeof recipe.name === 'string' ? recipe.name : null}
+              recipe={recipe}
               issues={issues}
-              onLayerChange={onLayerChange}
-              onToggleHidden={onToggleLayerHidden}
-              onDuplicate={onDuplicateLayer}
-              onMove={onMoveLayer}
-              onDelete={onDeleteLayer}
-              onAdd={onAddLayer}
+              onEngine={onEngine}
             />
             <RecipeJsonPane recipe={recipe} issues={issues} onRecipe={onRecipe} />
           </>
         ) : null}
-        <OpenList presets={presets} recipes={recipes} onBlank={() => onRecipe(blankRecipe())} />
       </div>
     </div>
   );

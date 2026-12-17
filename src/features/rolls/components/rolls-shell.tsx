@@ -2,7 +2,8 @@ import { ROLLS_PATH } from '@shared/rolls/feed';
 import { Images, LayoutDashboard, PenTool } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useRouteLoaderData } from 'react-router';
-import { AppPanels, type AppPanelsLayout, type AppPanelTab } from '@/components/layout/app-panels';
+import type { AppPanelsLayout, AppPanelTab } from '@/components/layout/app-panels';
+import { AppShell } from '@/components/layout/app-shell';
 import { RollSidebarBody, type RollsSection } from './roll-sidebar';
 import { Wordmark } from './wordmark';
 
@@ -72,7 +73,7 @@ export function RollsShell({
   ];
 
   return (
-    <AppPanels
+    <AppShell
       layout={layout}
       className={className}
       defaultLeftOpen={leftOpen}
@@ -101,6 +102,6 @@ export function RollsShell({
       right={right}
     >
       {children}
-    </AppPanels>
+    </AppShell>
   );
 }

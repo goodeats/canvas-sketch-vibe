@@ -40,7 +40,7 @@ If anything fails, fix boot/type errors before feature work.
 | Templates | `src/features/templates/` | `TemplateWorkspace`, draw-step preview |
 | Routes | `app/routes.ts` + `src/routes/` | Explicit React Router v7 config (`route`/`layout`/`index`/`prefix`); pathless `_app`/`_auth`; loaders/actions; Express hosts the handler |
 | Editor | `src/features/editor/` | Form + script inspector |
-| Lab | `src/features/lab/` | `/lab` canvas editor; `lab-controls.tsx` shell + `controls/` design groups |
+| Lab | `src/features/lab/` | `/lab` canvas editor; `lab-controls.tsx` shell + `controls/` design groups. Use `InspectorSection`, `PairedField`, and `StackedDesignFields` / `DesignStackList` for stackable design lists (engine 2.11.0+ paints, 2.12.0+ other designs). Keep `data-lab-path` targets so the find-a-control command palette (Cmd/Ctrl-K) can reach them. |
 | Preview | `src/features/preview/` | Three.js scene, script eval, Focus/Board views |
 | Docs | `src/features/docs/` | In-app `/docs/*` + `/guides/*`: allowlist, nav manifest, section sidebar, prev/next, sticky/wide TOC + phone "On this page", Markdown (one-nav / one-controls: `responsive-route`) |
 | UI shell | `src/registry/radix-nova/blocks/sketch-workspace/` | Workspace layout blocks |
@@ -65,6 +65,7 @@ Deep dive: [architecture.md](architecture.md). API details: [api.md](api.md).
 ## shadcn / UI conventions
 
 - Style: **radix-nova** (`components.json`). Add primitives via shadcn CLI, not hand-rolled copies.
+- Tokens, density (`comfortable` / `compact` / `touch`), and grouping (`SectionHeader`, `FieldRow`, `ControlGroup`, `Card` hairline) are in [`docs/design-system.md`](../../../docs/design-system.md). Signed-in pages use `LibraryLayout` or `EditorLayout` (see `responsive-route`). Do not invent a new shell; `lab-sidebar` is the older name for `app-shell`.
 - Import paths: `@/components/ui/*`, `@/lib/utils`, `@/hooks/*`.
 - Workspace-specific UI lives in `src/registry/radix-nova/blocks/sketch-workspace/components/`.
 - Sketch composition: route modules (`src/routes/new.tsx`, etc.) load sketches in a `loader`, save via `action`s, and pass mode + loader data into `SketchWorkspace`; keep business logic in `src/features/`.

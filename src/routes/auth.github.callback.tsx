@@ -2,10 +2,11 @@ import { AccessDeniedView } from '@features/auth/components/access-denied-view';
 import { LoginView } from '@features/auth/components/login-view';
 import { APP_NAME } from '@shared/auth/constants';
 import { data, type LoaderFunctionArgs, type MetaFunction, redirect, useLoaderData } from 'react-router';
+import { pageMeta } from '@/lib/page-meta';
 
 export function meta({ data: loaded }: { data?: { kind?: string } }): ReturnType<MetaFunction> {
-  const title = loaded?.kind === 'denied' ? `Access denied · ${APP_NAME}` : `Sign in · ${APP_NAME}`;
-  return [{ title }, { name: 'robots', content: 'noindex' }];
+  const title = loaded?.kind === 'denied' ? 'Access denied' : 'Sign in';
+  return [...pageMeta(title), { name: 'robots', content: 'noindex' }];
 }
 
 export async function loader({ request, context }: LoaderFunctionArgs) {
