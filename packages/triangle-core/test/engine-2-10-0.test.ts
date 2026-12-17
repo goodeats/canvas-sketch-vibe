@@ -105,7 +105,7 @@ function hasLayerTransformRotate(recipe: ReturnType<typeof parseRecipe>): boolea
 
 describe('engine 2.10.0 per-layer transform.rotate (PAT-251)', () => {
   it('is the current released engine', () => {
-    expect(ENGINE_VERSION).toBe('2.13.0');
+    expect(ENGINE_VERSION).toBe('2.14.0');
     expect(isReleasedEngine('2.10.0')).toBe(true);
   });
 

@@ -61,11 +61,22 @@ public site.
 
 `triangle-core` versions are independent of app deploys. A roll stores the
 exact engine that made it; older pins stay frozen. Current engine:
-**2.13.0**. See [Engine pins](/docs/lab/engines) for why pins matter.
+**2.14.0**. See [Engine pins](/docs/lab/engines) for why pins matter.
 
 Newest first. Filenames in the repo use kebab SemVer (`v2-6-0.ts`).
 Dates use UTC and record when each retained implementation first landed on
 `dev`. The initial two implementations were retained together.
+
+### 2.14.0
+
+**Eased wave fields** · 2026-12-14
+
+Wave fields can ease into peaks and troughs, so triangles on a fixed grid can grow and shrink in a seamless loop.
+
+Set `easing: "smootherstep"` on a wave field to slow the change near its
+minimum and maximum values. The breathing-grid recipe uses a size field and
+advances its phase through one cycle with `triangle loop`. Engine pins before
+2.14.0 reject the easing option.
 
 ### 2.13.0
 

@@ -60,7 +60,11 @@ const waveField = z
     ...fieldBase,
     angle: z.number().finite(),
     frequency: z.number().finite().positive().max(100).default(1),
-    phase: z.number().finite().min(0).max(1).default(0)
+    phase: z.number().finite().min(0).max(1).default(0),
+    easing: z
+      .literal('smootherstep')
+      .optional()
+      .describe('Engine 2.14.0: smooth the wave near its peaks and troughs. Omit for the original sine.')
   })
   .describe(
     'Sine wave along the linear field direction (engine 2.5.0): 0.5 + 0.5·sin(2π(frequency·t + phase)), where t is the normalized linear position. frequency is cycles across that span (default 1); phase is a fraction of a cycle in 0..1 (default 0). The result is always [0, 1].'

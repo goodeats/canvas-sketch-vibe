@@ -1,5 +1,5 @@
 import type { FieldDesign } from '../recipe/schema-v1.js';
-import { fbmNoise2D, hashFieldSeed } from './noise.js';
+import { fbmNoise2D, hashFieldSeed, smootherstep } from './noise.js';
 
 const TAU = Math.PI * 2;
 
@@ -47,7 +47,10 @@ function unitValue(field: FieldDesign, x: number, y: number, seed: string): numb
       return directionPosition(field.angle, x, y);
     case 'wave': {
       const position = directionPosition(field.angle, x, y);
-      return clamp01(0.5 + 0.5 * Math.sin(TAU * (field.frequency * position + field.phase)));
+      // An eased wave treats phase 1 as exactly phase 0. Keep the old arithmetic for plain waves.
+      const phase = field.easing === 'smootherstep' ? field.phase % 1 : field.phase;
+      const unit = clamp01(0.5 + 0.5 * Math.sin(TAU * (field.frequency * position + phase)));
+      return field.easing === 'smootherstep' ? clamp01(smootherstep(unit)) : unit;
     }
   }
 }
