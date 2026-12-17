@@ -18,6 +18,7 @@ import {
   decideLoopAction,
   decidePushAndPrAction,
   diffExceedsMaxLines,
+  diffLineCapFailure,
   estimateUsdFromTokens,
   firstIssueParagraph,
   flattenIssueCommentPages,
@@ -41,6 +42,20 @@ import {
   ticketSlugFrom,
   updateBranchFromDevThenAutomerge
 } from './agent-loop.js';
+
+describe('diffLineCapFailure', () => {
+  const numstat = '4\t1\tscripts/first.ts\n3\t2\tscripts/second.ts\n';
+
+  it.each([11, 10])('allows a 10-line diff with a cap of %i', (cap) => {
+    expect(diffLineCapFailure(numstat, cap)).toBeNull();
+  });
+
+  it('returns the full summary when the diff exceeds the cap', () => {
+    expect(diffLineCapFailure(numstat, 9)).toBe(
+      'Diff line cap exceeded: 2 files, 7 lines added, 3 lines deleted, 10 total lines (cap: 9).'
+    );
+  });
+});
 
 describe('estimateUsdFromTokens', () => {
   it('prices peak Flash cache-miss input and output conservatively', () => {

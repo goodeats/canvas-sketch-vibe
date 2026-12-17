@@ -3,7 +3,7 @@
  * Capped Ralph loop for the `agent-build` GitHub Actions workflow.
  *
  * Each iteration: OpenCode (DeepSeek Flash) → `npm run verify` + `npm run build`.
- * Hard caps: iterations, estimated USD, consecutive same-check failures.
+ * Hard caps: iterations, estimated USD, consecutive same-check failures, diff lines.
  *
  *   tsx scripts/agent-loop.ts \
  *     --ticket PAT-139 \
@@ -36,15 +36,17 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { exceedsLineCap, parseNumstat } from './diff-line-cap.js';
 
 export const OPENCODE_CLI_VERSION = '2.3.2';
 export const OPENCODE_MODEL = 'deepseek/deepseek-flash';
 export const MAX_ITERATIONS = 8;
 export const MAX_USD = 2;
 export const MAX_CONSECUTIVE_SAME_CHECK = 2;
+export const DEFAULT_MAX_DIFF_LINES = 400;
 export const DEFAULT_CHECKS = ['verify', 'build'];
-/** Resume (`from-local`) default: escalate when the handoff branch grows past this many changed lines. */
-export const DEFAULT_MAX_DIFF_LINES = 40;
+/** Resume (`from-local`) workflow passes `--max-diff-lines 40` explicitly; see agent-build.yml. */
+export const DEFAULT_RESUME_MAX_DIFF_LINES = 40;
 export const LOCAL_EXPERIMENT_LABEL = 'local-experiment';
 export const FROM_LOCAL_LABEL = 'from-local';
 /**
@@ -1451,6 +1453,22 @@ function appendFailure(history, iteration, check, log) {
   return `${history}\n\n### Iteration ${iteration} failed on \`${check}\`\n\`\`\`\n${snippet}\n\`\`\`\n`;
 }
 
+export function diffLineCapFailure(numstat: string, cap: number): string | null {
+  const stats = parseNumstat(numstat);
+  if (!exceedsLineCap(stats, cap)) return null;
+
+  return `Diff line cap exceeded: ${stats.files} files, ${stats.added} lines added, ${stats.deleted} lines deleted, ${stats.total} total lines (cap: ${cap}).`;
+}
+
+function resolveMaxDiffLines(flag: string | boolean | undefined, env: string | undefined): number {
+  const value = flag ?? env ?? String(DEFAULT_MAX_DIFF_LINES);
+  const cap = Number(value);
+  if (typeof value !== 'string' || !/^\d+$/.test(value) || !Number.isSafeInteger(cap)) {
+    throw new Error('--max-diff-lines / AGENT_MAX_DIFF_LINES must be a non-negative integer');
+  }
+  return cap;
+}
+
 /**
  * @param {ReturnType<typeof parseArgs>} args
  */
@@ -1478,11 +1496,8 @@ export async function runAgentLoop(args) {
   const resume = Boolean(args.resume);
   const maxIterations = Number(args['max-iterations'] || MAX_ITERATIONS);
   const maxUsd = Number(args['max-usd'] || MAX_USD);
-  const maxDiffLines = Number(
-    args['max-diff-lines'] != null && String(args['max-diff-lines']).trim() !== ''
-      ? args['max-diff-lines']
-      : DEFAULT_MAX_DIFF_LINES
-  );
+  const maxDiffLines = resolveMaxDiffLines(args['max-diff-lines'], process.env.AGENT_MAX_DIFF_LINES);
+  const baseRef = 'origin/dev';
   const issueNumber = args['issue-number'] != null ? String(args['issue-number']) : null;
   const commentTarget = args['comment-target'] ? String(args['comment-target']) : issueNumber;
   const labelsFile = args['issue-labels-file'] ? resolve(String(args['issue-labels-file'])) : null;
@@ -1594,6 +1609,16 @@ export async function runAgentLoop(args) {
     return null;
   };
 
+  /** PAT-278: cap committed diff size vs merge base on `origin/dev` (numstat, added + deleted). */
+  const checkOriginDevDiffCap = (): string | null => {
+    if (dryRun) return null;
+    const numstat = run('git', ['diff', '--numstat', `${baseRef}...HEAD`], { cwd: repoRoot });
+    if (numstat.status !== 0) {
+      return `Could not check the diff line cap: ${numstat.stderr.trim() || numstat.error?.message || `git diff exited ${numstat.status}`}`;
+    }
+    return diffLineCapFailure(numstat.stdout, maxDiffLines);
+  };
+
   if (!dryRun && !process.env.DEEPSEEK_API_KEY) {
     // Resume that already passes verify still needs a key only for optional PR-body fill;
     // we skip that fill in resume mode, but publish still needs gh — key check stays for
@@ -1701,6 +1726,21 @@ export async function runAgentLoop(args) {
         tokens = mergeTokenUsage(tokens, parsed);
         estimatedUsd = Math.round((estimatedUsd + parsed.estimatedUsd) * 1e6) / 1e6;
 
+        const capFailure = checkOriginDevDiffCap();
+        if (capFailure) {
+          if (capFailure.startsWith('Could not check the diff line cap:')) {
+            result = 'error';
+            stopReason = capFailure;
+          } else {
+            result = 'capped';
+            stopReason = capFailure;
+            if (commentTarget) {
+              gh(['issue', 'comment', commentTarget, '--body', capFailure], { cwd: repoRoot });
+            }
+          }
+          break;
+        }
+
         const overDiff = checkResumeDiffCap();
         if (overDiff) {
           result = 'escalated';
@@ -1771,9 +1811,9 @@ export async function runAgentLoop(args) {
   }
 
   if (result === 'success' && !skipPr) {
-    const hasDiff = run('git', ['diff', '--quiet', 'origin/dev...HEAD'], { cwd: repoRoot });
+    const hasDiff = run('git', ['diff', '--quiet', `${baseRef}...HEAD`], { cwd: repoRoot });
     // diff --quiet exits 1 when there is a diff
-    const unpushed = run('git', ['log', '--oneline', 'origin/dev..HEAD'], { cwd: repoRoot });
+    const unpushed = run('git', ['log', '--oneline', `${baseRef}..HEAD`], { cwd: repoRoot });
     if (hasDiff.status === 0 && !unpushed.stdout.trim()) {
       result = 'failed';
       stopReason = 'checks passed but there is no commit difference from origin/dev';
@@ -1812,10 +1852,10 @@ export async function runAgentLoop(args) {
           result = 'error';
           stopReason = `git push failed: ${push.stderr || push.stdout}`;
         } else {
-          const diffStat = run('git', ['diff', '--stat', 'origin/dev...HEAD'], {
+          const diffStat = run('git', ['diff', '--stat', `${baseRef}...HEAD`], {
             cwd: repoRoot
           });
-          const diff = run('git', ['diff', 'origin/dev...HEAD'], { cwd: repoRoot });
+          const diff = run('git', ['diff', `${baseRef}...HEAD`], { cwd: repoRoot });
           const prTemplate = readPrTemplate(repoRoot);
           /** @type {{ whatThisDoes: string, why: string, linear: string, howTested: string }} */
           let sections = { whatThisDoes: '', why: '', linear: '', howTested: '' };
