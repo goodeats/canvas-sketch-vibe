@@ -8,7 +8,7 @@
 //
 // Exit 0: patch/minor only. Exit 1: a breaking bump (or an unreadable lockfile).
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 function parseVersion(version) {
@@ -42,10 +42,27 @@ export function classifyLockfileUpdate(baseLock, headLock) {
   return { safe: changes.length > 0 && breaking.length === 0, changes, breaking };
 }
 
+function flagValue(flag: string): string | null {
+  const index = process.argv.indexOf(flag);
+  if (index === -1) return null;
+  const value = process.argv[index + 1];
+  if (!value || value.startsWith('--')) {
+    console.error(`${flag} needs a file path`);
+    process.exit(2);
+  }
+  return value;
+}
+
 function main() {
-  const [basePath, headPath] = process.argv.slice(2);
+  const jsonOut = flagValue('--json-out');
+  const positionals = process.argv.slice(2).filter((arg, i, all) => {
+    if (arg === '--json-out') return false;
+    if (i > 0 && all[i - 1] === '--json-out') return false;
+    return true;
+  });
+  const [basePath, headPath] = positionals;
   if (!basePath || !headPath) {
-    console.error('usage: classify-lockfile-update.ts <base-lock.json> <head-lock.json>');
+    console.error('usage: classify-lockfile-update.ts <base-lock.json> <head-lock.json> [--json-out <file>]');
     process.exit(2);
   }
   const result = classifyLockfileUpdate(
@@ -55,6 +72,7 @@ function main() {
   console.log(`${result.changes.length} package version(s) changed, ${result.breaking.length} breaking`);
   for (const { path, from, to } of result.breaking) console.log(`  breaking: ${path} ${from} -> ${to}`);
   if (result.changes.length === 0) console.log('  no version changes: nothing to merge safely');
+  if (jsonOut) writeFileSync(jsonOut, `${JSON.stringify(result)}\n`);
   process.exit(result.safe ? 0 : 1);
 }
 

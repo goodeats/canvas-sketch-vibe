@@ -42,7 +42,7 @@ Token-minting steps for `FLY_API_TOKEN` are kept privately, not in this repo. An
   - it is **not** an incident-fix / `self-heal` PR (Sentry-triggered). Those merge only on the owner's word, even when green. Plan: [`plans/self-healing.md`](plans/self-healing.md).
   - Add the `automerge` label (the path that works today) or, once *Allow auto-merge* is on, `gh pr merge --auto --squash`. Do not hand-merge.
 - **Into `main` (production): only when the task says to release.** Open `Release: <summary>` from `dev`, wait for green, merge with a **merge commit** (`--merge`). Never auto-merge `main`. Then watch the production deploy.
-- **Dependabot PRs into `dev` merge themselves** (`dependabot-automerge.yml`, [`shipping.md`](shipping.md#dependabot)). Don't merge them by hand to "help": a PR it left alone (a major, a GitHub Actions bump, a human-touched branch) is waiting for the owner's judgment, not a token.
+- **Dependabot PRs into `dev` merge themselves** (`dependabot-automerge.yml`, [`shipping.md`](shipping.md#dependabot)). Patch/minor lockfile bumps are a $0 fast path; flagged breaking bumps get a fail-closed DeepSeek review comment before merge or hold. Don't merge them by hand to "help": a PR it left alone (a held direct major, a GitHub Actions bump, a human-touched branch) is waiting for the owner's judgment, not a token.
 - Never merge a PR with red or pending checks, never push directly to `dev` or `main`, and never re-run a deploy to work around a failing `verify`.
 - After every merge, watch the Deploy run and confirm `/healthz` reports the merged commit. If it fails, report the failing step and fix it forward with a new PR into `dev`.
 
