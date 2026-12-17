@@ -15,13 +15,21 @@
  *
  * Prefer --title-file / --body-file so backticks in the issue title never pass through
  * bash command substitution. `gh pr create|edit` also uses --body-file.
+ * Untrusted failure text must use --failure-file (never argv/shell). The workflow
+ * writes only the newest `<!-- agent-local-failure -->` comment from goodeats
+ * into that file; other issue comments never reach the model.
  *
  * On success the loop opens/updates the PR, merges latest `origin/dev` into the
- * branch (no rebase / force-push for that step), then adds `automerge`. A merge
- * conflict leaves the label off and comments on the PR (PAT-210).
+ * branch (no rebase / force-push for that step), then adds `automerge` (skipped when
+ * the issue has `local-experiment`). A merge conflict leaves the label off and
+ * comments on the PR (PAT-210).
  *
- * Env: DEEPSEEK_API_KEY (required unless --dry-run), GH_TOKEN / GITHUB_TOKEN for PR,
- *      GH_REPO (owner/name), GITHUB_RUN_ID (fallback for --run-id). Never print secrets.
+ * `--resume` (from-local handoff): verify first; green → publish with no model call;
+ * red → `buildFixPrompt` only, capped by `--max-diff-lines` vs the handoff SHA.
+ *
+ * Env: DEEPSEEK_API_KEY (required unless --dry-run, or --resume when verify already
+ *      passes), GH_TOKEN / GITHUB_TOKEN for PR, GH_REPO (owner/name), GITHUB_RUN_ID
+ *      (fallback for --run-id). Never print secrets.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -35,8 +43,23 @@ export const OPENCODE_MODEL = 'deepseek/deepseek-flash';
 export const MAX_ITERATIONS = 8;
 export const MAX_USD = 2;
 export const MAX_CONSECUTIVE_SAME_CHECK = 2;
-const DEFAULT_MAX_DIFF_LINES = 400;
+export const DEFAULT_MAX_DIFF_LINES = 400;
 export const DEFAULT_CHECKS = ['verify', 'build'];
+/** Resume (`from-local`) workflow passes `--max-diff-lines 40` explicitly; see agent-build.yml. */
+export const DEFAULT_RESUME_MAX_DIFF_LINES = 40;
+export const LOCAL_EXPERIMENT_LABEL = 'local-experiment';
+export const FROM_LOCAL_LABEL = 'from-local';
+/**
+ * Local-lane handoff comments must include this exact marker. Only the newest comment
+ * from a trusted author that carries it is passed to the model (public-repo prompt injection).
+ */
+export const LOCAL_FAILURE_MARKER = '<!-- agent-local-failure -->';
+/**
+ * GitHub logins allowed to supply resume failure text.
+ * Only the repo owner: the Mac worker posts as `goodeats`. Do not add a free
+ * username like `agent-local` that anyone could register on a public repo.
+ */
+export const LOCAL_FAILURE_TRUSTED_AUTHORS = Object.freeze(['goodeats']);
 
 /**
  * Mirrors `.github/pull_request_template.md` so a missing template still gives the
@@ -234,6 +257,173 @@ ${args.agentsMd.trim()}
 4. Commit logical changes with clear messages. Do not push and do not open a pull request (the harness does that).
 5. When you believe the work is done, stop. The harness runs \`npm run verify\` and \`npm run build\` as the eval.
 ${feedback}`;
+}
+
+/**
+ * Fix-only prompt for `--resume` (local-lane handoff). Narrower than {@link buildAgentPrompt}.
+ *
+ * @param {{
+ *   ticket: string,
+ *   title: string,
+ *   body?: string,
+ *   agentsMd?: string,
+ *   failingOutput: string,
+ *   iteration?: number,
+ *   maxIterations?: number
+ * }} args
+ */
+export function buildFixPrompt(args) {
+  const iteration = args.iteration ?? 1;
+  const maxIterations = args.maxIterations ?? 2;
+  const output = String(args.failingOutput ?? '').trim() || '(no failing output)';
+  return `You are the agent-build resume worker for canvas-sketch-vibe (iteration ${iteration} of ${maxIterations}).
+
+## Ticket ${args.ticket}: ${args.title}
+
+${String(args.body ?? '').trim() || '(no body)'}
+
+## Repository rules (AGENTS.md)
+
+${String(args.agentsMd ?? '').trim()}
+
+## Fix-only pass
+
+1. Fix ONLY the errors shown below.
+2. Do not refactor unrelated code.
+3. Do not touch files outside the existing branch diff unless required to fix these errors.
+4. Commit logical fixes with clear messages. Do not push and do not open a pull request (the harness does that).
+5. When you believe the errors are fixed, stop. The harness re-runs \`npm run verify\` and \`npm run build\`.
+
+## Failing check output
+
+\`\`\`
+${output.slice(-12000)}
+\`\`\`
+`;
+}
+
+/**
+ * Parse `git diff --shortstat` into insertions + deletions (changed line count).
+ * @param {string} shortstat
+ */
+export function parseDiffShortstatLineCount(shortstat) {
+  const text = String(shortstat ?? '');
+  const insertions = Number(/(\d+)\s+insertions?\(\+\)/.exec(text)?.[1] || 0);
+  const deletions = Number(/(\d+)\s+deletions?\(-\)/.exec(text)?.[1] || 0);
+  return insertions + deletions;
+}
+
+/**
+ * True when a shortstat reports more changed lines than the resume cap.
+ * @param {string} shortstat
+ * @param {number} maxDiffLines
+ */
+export function diffExceedsMaxLines(shortstat, maxDiffLines) {
+  const cap = Number(maxDiffLines);
+  if (!Number.isFinite(cap) || cap < 0) return false;
+  return parseDiffShortstatLineCount(shortstat) > cap;
+}
+
+/**
+ * Pick the newest local-lane failure comment for `--failure-file`.
+ * Ignores everyone except trusted authors, and ignores trusted comments without
+ * {@link LOCAL_FAILURE_MARKER} so a public issue cannot inject prompt text.
+ *
+ * @param {Array<{ id?: number, body?: string | null, created_at?: string, user?: { login?: string | null } | null }>} comments
+ * @param {{ trustedLogins?: string[], marker?: string }} [opts]
+ * @returns {string} body of the newest match, or empty string
+ */
+export function pickLocalFailureComment(comments, opts: { trustedLogins?: string[]; marker?: string } = {}) {
+  const marker = opts.marker ?? LOCAL_FAILURE_MARKER;
+  const trusted = new Set(
+    (opts.trustedLogins ?? [...LOCAL_FAILURE_TRUSTED_AUTHORS]).map((login) => String(login).toLowerCase())
+  );
+  const list = Array.isArray(comments) ? comments : [];
+  /** @type {typeof list} */
+  const matches = [];
+  for (const comment of list) {
+    const login = String(comment?.user?.login ?? '').toLowerCase();
+    const body = String(comment?.body ?? '');
+    if (!trusted.has(login)) continue;
+    if (!body.includes(marker)) continue;
+    matches.push(comment);
+  }
+  matches.sort((a, b) => {
+    const aTime = Date.parse(String(a.created_at ?? '')) || 0;
+    const bTime = Date.parse(String(b.created_at ?? '')) || 0;
+    if (aTime !== bTime) return bTime - aTime;
+    return (Number(b.id) || 0) - (Number(a.id) || 0);
+  });
+  return String(matches[0]?.body ?? '').trim();
+}
+
+/**
+ * Flatten `gh api --paginate` output (one array, or one array per page) into comments.
+ * @param {unknown} raw
+ * @returns {Array<{ id?: number, body?: string | null, created_at?: string, user?: { login?: string | null } | null }>}
+ */
+export function flattenIssueCommentPages(raw) {
+  if (Array.isArray(raw)) {
+    if (raw.length > 0 && Array.isArray(raw[0])) {
+      return /** @type {ReturnType<typeof flattenIssueCommentPages>} */ (raw.flat());
+    }
+    return /** @type {ReturnType<typeof flattenIssueCommentPages>} */ (raw);
+  }
+  return [];
+}
+
+/**
+ * Skip `automerge` when the issue carries `local-experiment`.
+ * @param {string[] | string | null | undefined} issueLabels
+ */
+export function shouldAddAutomergeLabel(issueLabels) {
+  const labels = Array.isArray(issueLabels)
+    ? issueLabels
+    : String(issueLabels ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+  return !labels.some((name) => name.toLowerCase() === LOCAL_EXPERIMENT_LABEL);
+}
+
+/**
+ * Parse a comma-separated or newline-separated labels file / string.
+ * @param {string} raw
+ * @returns {string[]}
+ */
+export function parseIssueLabels(raw) {
+  return String(raw ?? '')
+    .split(/[\n,]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Stage everything (`git add -A`) then measure `git diff --cached --shortstat <handoffSha>`
+ * so untracked files count toward the resume line cap.
+ *
+ * @param {{
+ *   repoRoot: string,
+ *   handoffSha: string,
+ *   runGit?: typeof run
+ * }} opts
+ * @returns {{ lineCount: number, shortstat: string, exceeded: (maxDiffLines: number) => boolean }}
+ */
+export function measureResumeDiffAgainstHandoff(opts) {
+  const runGit = opts.runGit || run;
+  const repoRoot = opts.repoRoot;
+  const handoffSha = String(opts.handoffSha || '').trim();
+  runGit('git', ['add', '-A'], { cwd: repoRoot });
+  const shortstatResult = runGit('git', ['diff', '--cached', '--shortstat', handoffSha], {
+    cwd: repoRoot
+  });
+  const shortstat = String(shortstatResult.stdout || shortstatResult.stderr || '').trim();
+  const lineCount = parseDiffShortstatLineCount(shortstat);
+  return {
+    lineCount,
+    shortstat,
+    exceeded: (maxDiffLines) => diffExceedsMaxLines(shortstat, maxDiffLines)
+  };
 }
 
 /**
@@ -1044,7 +1234,8 @@ export function buildGhPrAddLabelArgs(input) {
 }
 
 /**
- * After the PR is open/updated: merge latest `dev`, push if needed, then add `automerge`.
+ * After the PR is open/updated: merge latest `dev`, push if needed, then add `automerge`
+ * (unless `addAutomergeLabel` is false, e.g. `local-experiment` issues).
  * On conflict or merge failure, leave the label off, comment on the PR, and fail.
  *
  * @param {{
@@ -1052,6 +1243,7 @@ export function buildGhPrAddLabelArgs(input) {
  *   branch: string,
  *   prUrl: string,
  *   baseBranch?: string,
+ *   addAutomergeLabel?: boolean,
  *   runGit?: typeof run,
  *   runGh?: typeof gh
  * }} opts
@@ -1071,6 +1263,7 @@ export function updateBranchFromDevThenAutomerge(opts) {
   const branch = String(opts.branch || '').trim();
   const prUrl = String(opts.prUrl || '').trim();
   const baseBranch = String(opts.baseBranch || 'dev').trim() || 'dev';
+  const addAutomergeLabel = opts.addAutomergeLabel !== false;
 
   if (!prUrl) {
     return {
@@ -1139,6 +1332,22 @@ export function updateBranchFromDevThenAutomerge(opts) {
         output
       };
     }
+  }
+
+  if (!addAutomergeLabel) {
+    process.stdout.write(
+      merged.alreadyUpToDate
+        ? `PR branch already includes origin/${baseBranch}; skipped automerge (local-experiment).\n`
+        : `Merged origin/${baseBranch} into ${branch}; skipped automerge (local-experiment).\n`
+    );
+    return {
+      ok: true,
+      labeled: false,
+      alreadyUpToDate: merged.alreadyUpToDate,
+      conflict: false,
+      reason: 'skipped automerge label',
+      output: merged.output
+    };
   }
 
   const labeled = runGh(buildGhPrAddLabelArgs({ prUrl, label: 'automerge' }), {
@@ -1284,18 +1493,27 @@ export async function runAgentLoop(args) {
       : process.env.GITHUB_RUN_ID || null;
   const dryRun = Boolean(args['dry-run']);
   const skipPr = Boolean(args['skip-pr']) || dryRun;
+  const resume = Boolean(args.resume);
   const maxIterations = Number(args['max-iterations'] || MAX_ITERATIONS);
   const maxUsd = Number(args['max-usd'] || MAX_USD);
   const maxDiffLines = resolveMaxDiffLines(args['max-diff-lines'], process.env.AGENT_MAX_DIFF_LINES);
   const baseRef = 'origin/dev';
   const issueNumber = args['issue-number'] != null ? String(args['issue-number']) : null;
   const commentTarget = args['comment-target'] ? String(args['comment-target']) : issueNumber;
+  const labelsFile = args['issue-labels-file'] ? resolve(String(args['issue-labels-file'])) : null;
+  const issueLabels = labelsFile
+    ? parseIssueLabels(existsSync(labelsFile) ? readFileSync(labelsFile, 'utf8') : '')
+    : parseIssueLabels(String(args['issue-labels'] || ''));
+  const addAutomergeLabel = shouldAddAutomergeLabel(issueLabels);
+  const failureFile = args['failure-file'] ? resolve(String(args['failure-file'])) : null;
+  const priorFailureNotes =
+    failureFile && existsSync(failureFile) ? readFileSync(failureFile, 'utf8').trim() : '';
 
   mkdirSync(dirname(summaryOut), { recursive: true });
 
   /** @type {import('node:child_process').SpawnSyncReturns<string> | ReturnType<typeof run>} */
   let lastCheck = { status: 1, stdout: '', stderr: '' };
-  let failureFeedback = '';
+  let failureFeedback = priorFailureNotes ? `${priorFailureNotes}\n` : '';
   let consecutiveSameCheck = 0;
   let lastFailingCheck = null;
   let tokens = { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } };
@@ -1305,6 +1523,10 @@ export async function runAgentLoop(args) {
   let escalateReason = '';
   let prUrl = null;
   let iterationsRun = 0;
+  /** When true, publish without an extra model call to fill the PR template. */
+  let skipPrBodyModel = resume;
+  /** @type {string | null} */
+  let handoffSha = null;
 
   const writeSummary = () => {
     const summary = {
@@ -1322,7 +1544,8 @@ export async function runAgentLoop(args) {
         'DeepSeek Flash peak rates (cache-miss input $0.30 / cache-hit $0.006 / output $1.20 per 1M); prefers OpenCode step_finish.cost when present',
       stopReason: stopReason || null,
       escalateReason: escalateReason || null,
-      dryRun
+      dryRun,
+      resume
     };
     writeFileSync(summaryOut, `${JSON.stringify(summary, null, 2)}\n`);
     const md = formatJobSummaryMarkdown(summary);
@@ -1333,157 +1556,257 @@ export async function runAgentLoop(args) {
     return summary;
   };
 
+  const runVerifyAndBuild = () => {
+    const verify = run('npm', ['run', 'verify'], { cwd: repoRoot, shell: false });
+    if (verify.status !== 0) return verify;
+    const build = run('npm', ['run', 'build'], { cwd: repoRoot, shell: false });
+    return {
+      status: build.status,
+      stdout: `${verify.stdout}\n${build.stdout}`,
+      stderr: `${verify.stderr}\n${build.stderr}`
+    };
+  };
+
+  const postEscalationComment = (failingCheck, extraReason) => {
+    if (dryRun || !commentTarget) return;
+    const bodyMd = [
+      `## agent-build escalation`,
+      '',
+      extraReason
+        ? extraReason
+        : `Stopped after ${consecutiveSameCheck} consecutive failures on \`${failingCheck}\`.`,
+      '',
+      `- Ticket: \`${ticket}\``,
+      `- Iterations: ${iterationsRun}`,
+      `- Estimated USD: $${estimatedUsd.toFixed(4)}`,
+      `- Branch: \`${branch}\``,
+      resume ? `- Mode: resume (from-local)` : null,
+      '',
+      `Pat: take over (Cursor Auto is fine), or re-label after fixing the stuck check.`,
+      '',
+      '```',
+      String(`${lastCheck.stdout}\n${lastCheck.stderr}`).slice(-2500),
+      '```'
+    ]
+      .filter((line) => line != null)
+      .join('\n');
+    const commentPath = resolve(repoRoot, '.git', 'agent-build-escalation-comment.md');
+    mkdirSync(dirname(commentPath), { recursive: true });
+    writeFileSync(commentPath, bodyMd);
+    gh(['issue', 'comment', commentTarget, '--body-file', commentPath], { cwd: repoRoot });
+  };
+
+  const checkResumeDiffCap = () => {
+    if (!resume || !handoffSha || dryRun) return null;
+    // Stage first so untracked files count; --cached vs handoff SHA is the full delta.
+    const measured = measureResumeDiffAgainstHandoff({ repoRoot, handoffSha });
+    if (measured.exceeded(maxDiffLines)) {
+      return {
+        reason: `resume diff exceeds --max-diff-lines (${maxDiffLines}): ${measured.shortstat || 'no shortstat'}`,
+        shortstat: measured.shortstat
+      };
+    }
+    return null;
+  };
+
+  /** PAT-278: cap committed diff size vs merge base on `origin/dev` (numstat, added + deleted). */
+  const checkOriginDevDiffCap = (): string | null => {
+    if (dryRun) return null;
+    const numstat = run('git', ['diff', '--numstat', `${baseRef}...HEAD`], { cwd: repoRoot });
+    if (numstat.status !== 0) {
+      return `Could not check the diff line cap: ${numstat.stderr.trim() || numstat.error?.message || `git diff exited ${numstat.status}`}`;
+    }
+    return diffLineCapFailure(numstat.stdout, maxDiffLines);
+  };
+
   if (!dryRun && !process.env.DEEPSEEK_API_KEY) {
-    result = 'error';
-    stopReason = 'DEEPSEEK_API_KEY is not set';
-    writeSummary();
-    throw new Error(stopReason);
+    // Resume that already passes verify still needs a key only for optional PR-body fill;
+    // we skip that fill in resume mode, but publish still needs gh — key check stays for
+    // non-resume. For resume, allow missing key only when we never call the model.
+    if (!resume) {
+      result = 'error';
+      stopReason = 'DEEPSEEK_API_KEY is not set';
+      writeSummary();
+      throw new Error(stopReason);
+    }
   }
 
   // Ensure we are on the agent branch from current HEAD (workflow checks out/creates it).
   if (!dryRun) {
     run('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: repoRoot });
+    if (resume) {
+      const sha = run('git', ['rev-parse', 'HEAD'], { cwd: repoRoot });
+      handoffSha = String(sha.stdout || '').trim() || null;
+    }
   }
 
-  for (let iteration = 1; iteration <= maxIterations; iteration++) {
-    const pre = decideLoopAction({
-      iteration: iteration - 1,
-      maxIterations,
-      estimatedUsd,
-      maxUsd,
-      consecutiveSameCheck,
-      lastResult: null
-    });
-    if (pre.action === 'stop_cap') {
-      result = 'capped';
-      stopReason = pre.reason;
-      break;
-    }
-
-    iterationsRun = iteration;
-    const prompt = buildAgentPrompt({
-      ticket,
-      title,
-      body,
-      agentsMd,
-      failureFeedback,
-      iteration,
-      maxIterations
-    });
-
+  // --resume: evaluate the handed-off branch before any model call.
+  if (resume) {
     if (dryRun) {
-      // Simulate one failing then one passing iteration for harness smoke without API calls.
-      if (iteration === 1) {
-        lastCheck = {
-          status: 1,
-          stdout: '',
-          stderr: 'error TS2304: dry-run simulated typecheck failure'
-        };
-      } else {
-        lastCheck = { status: 0, stdout: 'ok', stderr: '' };
-      }
+      lastCheck = { status: 0, stdout: 'ok', stderr: '' };
     } else {
-      const oc = run('opencode', opencodeArgs(prompt), {
-        cwd: repoRoot,
-        env: {
-          ...process.env,
-          DEEPSEEK_API_KEY: process.env.DEEPSEEK_API_KEY
-        }
-      });
-      const parsed = parseOpenCodeJsonl(`${oc.stdout}\n${oc.stderr}`);
-      tokens = mergeTokenUsage(tokens, parsed);
-      estimatedUsd = Math.round((estimatedUsd + parsed.estimatedUsd) * 1e6) / 1e6;
-
-      const numstat = run('git', ['diff', '--numstat', `${baseRef}...HEAD`], { cwd: repoRoot });
-      if (numstat.status !== 0) {
-        result = 'error';
-        stopReason = `Could not check the diff line cap: ${numstat.stderr.trim() || numstat.error?.message || `git diff exited ${numstat.status}`}`;
-        break;
-      }
-      const capFailure = diffLineCapFailure(numstat.stdout, maxDiffLines);
-      if (capFailure) {
-        result = 'capped';
-        stopReason = capFailure;
-        if (commentTarget) {
-          gh(['issue', 'comment', commentTarget, '--body', capFailure], { cwd: repoRoot });
-        }
-        break;
-      }
-
-      lastCheck = run('npm', ['run', 'verify'], { cwd: repoRoot, shell: false });
-      if (lastCheck.status === 0) {
-        const build = run('npm', ['run', 'build'], { cwd: repoRoot, shell: false });
-        lastCheck = {
-          status: build.status,
-          stdout: `${lastCheck.stdout}\n${build.stdout}`,
-          stderr: `${lastCheck.stderr}\n${build.stderr}`
-        };
-      }
+      lastCheck = runVerifyAndBuild();
     }
-
-    if (estimatedUsd >= maxUsd && lastCheck.status !== 0) {
-      result = 'capped';
-      stopReason = `hit estimated USD cap ($${maxUsd})`;
-      break;
-    }
-
     if (lastCheck.status === 0) {
       result = 'success';
-      stopReason = 'checks passed';
-      break;
-    }
-
-    const failingCheck = classifyFailingCheck(`${lastCheck.stdout}\n${lastCheck.stderr}`);
-    if (failingCheck === lastFailingCheck) {
-      consecutiveSameCheck += 1;
+      stopReason = 'checks passed (resume, no model call)';
+      skipPrBodyModel = true;
+    } else if (!dryRun && !process.env.DEEPSEEK_API_KEY) {
+      result = 'error';
+      stopReason = 'DEEPSEEK_API_KEY is not set';
+      writeSummary();
+      throw new Error(stopReason);
     } else {
-      consecutiveSameCheck = 1;
-      lastFailingCheck = failingCheck;
+      failureFeedback = appendFailure(
+        failureFeedback,
+        0,
+        classifyFailingCheck(`${lastCheck.stdout}\n${lastCheck.stderr}`),
+        `${lastCheck.stdout}\n${lastCheck.stderr}`
+      );
     }
-    failureFeedback = appendFailure(
-      failureFeedback,
-      iteration,
-      failingCheck,
-      `${lastCheck.stdout}\n${lastCheck.stderr}`
-    );
+  }
 
-    const decision = decideLoopAction({
-      iteration,
-      maxIterations,
-      estimatedUsd,
-      maxUsd,
-      consecutiveSameCheck,
-      lastResult: 'fail'
-    });
-    if (decision.action === 'escalate') {
-      result = 'escalated';
-      escalateReason = `${decision.reason}: ${failingCheck}`;
-      stopReason = escalateReason;
-      if (!dryRun && commentTarget) {
-        const bodyMd = [
-          `## agent-build escalation`,
-          '',
-          `Stopped after ${consecutiveSameCheck} consecutive failures on \`${failingCheck}\`.`,
-          '',
-          `- Ticket: \`${ticket}\``,
-          `- Iterations: ${iterationsRun}`,
-          `- Estimated USD: $${estimatedUsd.toFixed(4)}`,
-          `- Branch: \`${branch}\``,
-          '',
-          `Pat: take over (Cursor Auto is fine), or re-label after fixing the stuck check.`,
-          '',
-          '```',
-          String(`${lastCheck.stdout}\n${lastCheck.stderr}`).slice(-2500),
-          '```'
-        ].join('\n');
-        gh(['issue', 'comment', commentTarget, '--body', bodyMd], { cwd: repoRoot });
+  if (!(resume && result === 'success')) {
+    for (let iteration = 1; iteration <= maxIterations; iteration++) {
+      const pre = decideLoopAction({
+        iteration: iteration - 1,
+        maxIterations,
+        estimatedUsd,
+        maxUsd,
+        consecutiveSameCheck,
+        lastResult: null
+      });
+      if (pre.action === 'stop_cap') {
+        result = 'capped';
+        stopReason = pre.reason;
+        break;
       }
-      break;
-    }
-    if (decision.action === 'stop_cap') {
-      result = 'capped';
-      stopReason = decision.reason;
-      break;
+
+      iterationsRun = iteration;
+      const prompt = resume
+        ? buildFixPrompt({
+            ticket,
+            title,
+            body,
+            agentsMd,
+            failingOutput: failureFeedback || `${lastCheck.stdout}\n${lastCheck.stderr}`,
+            iteration,
+            maxIterations
+          })
+        : buildAgentPrompt({
+            ticket,
+            title,
+            body,
+            agentsMd,
+            failureFeedback,
+            iteration,
+            maxIterations
+          });
+
+      if (dryRun) {
+        // Simulate one failing then one passing iteration for harness smoke without API calls.
+        if (iteration === 1) {
+          lastCheck = {
+            status: 1,
+            stdout: '',
+            stderr: 'error TS2304: dry-run simulated typecheck failure'
+          };
+        } else {
+          lastCheck = { status: 0, stdout: 'ok', stderr: '' };
+        }
+      } else {
+        const oc = run('opencode', opencodeArgs(prompt), {
+          cwd: repoRoot,
+          env: {
+            ...process.env,
+            DEEPSEEK_API_KEY: process.env.DEEPSEEK_API_KEY
+          }
+        });
+        const parsed = parseOpenCodeJsonl(`${oc.stdout}\n${oc.stderr}`);
+        tokens = mergeTokenUsage(tokens, parsed);
+        estimatedUsd = Math.round((estimatedUsd + parsed.estimatedUsd) * 1e6) / 1e6;
+
+        const capFailure = checkOriginDevDiffCap();
+        if (capFailure) {
+          if (capFailure.startsWith('Could not check the diff line cap:')) {
+            result = 'error';
+            stopReason = capFailure;
+          } else {
+            result = 'capped';
+            stopReason = capFailure;
+            if (commentTarget) {
+              gh(['issue', 'comment', commentTarget, '--body', capFailure], { cwd: repoRoot });
+            }
+          }
+          break;
+        }
+
+        const overDiff = checkResumeDiffCap();
+        if (overDiff) {
+          result = 'escalated';
+          escalateReason = overDiff.reason;
+          stopReason = escalateReason;
+          postEscalationComment('diff-cap', escalateReason);
+          break;
+        }
+
+        lastCheck = runVerifyAndBuild();
+      }
+
+      if (estimatedUsd >= maxUsd && lastCheck.status !== 0) {
+        result = 'capped';
+        stopReason = `hit estimated USD cap ($${maxUsd})`;
+        break;
+      }
+
+      if (lastCheck.status === 0) {
+        const overDiff = checkResumeDiffCap();
+        if (overDiff) {
+          result = 'escalated';
+          escalateReason = overDiff.reason;
+          stopReason = escalateReason;
+          postEscalationComment('diff-cap', escalateReason);
+          break;
+        }
+        result = 'success';
+        stopReason = 'checks passed';
+        break;
+      }
+
+      const failingCheck = classifyFailingCheck(`${lastCheck.stdout}\n${lastCheck.stderr}`);
+      if (failingCheck === lastFailingCheck) {
+        consecutiveSameCheck += 1;
+      } else {
+        consecutiveSameCheck = 1;
+        lastFailingCheck = failingCheck;
+      }
+      failureFeedback = appendFailure(
+        failureFeedback,
+        iteration,
+        failingCheck,
+        `${lastCheck.stdout}\n${lastCheck.stderr}`
+      );
+
+      const decision = decideLoopAction({
+        iteration,
+        maxIterations,
+        estimatedUsd,
+        maxUsd,
+        consecutiveSameCheck,
+        lastResult: 'fail'
+      });
+      if (decision.action === 'escalate') {
+        result = 'escalated';
+        escalateReason = `${decision.reason}: ${failingCheck}`;
+        stopReason = escalateReason;
+        postEscalationComment(failingCheck, null);
+        break;
+      }
+      if (decision.action === 'stop_cap') {
+        result = 'capped';
+        stopReason = decision.reason;
+        break;
+      }
     }
   }
 
@@ -1534,36 +1857,39 @@ export async function runAgentLoop(args) {
           });
           const diff = run('git', ['diff', `${baseRef}...HEAD`], { cwd: repoRoot });
           const prTemplate = readPrTemplate(repoRoot);
-          // At most one extra model call per run: fill the shared template.
-          const fill = run(
-            'opencode',
-            opencodeArgs(
-              buildPrBodyPrompt({
-                template: prTemplate,
-                ticket,
-                title,
-                issueBody: body,
-                diff: diff.stdout,
-                diffStat: diffStat.stdout,
-                iterations: iterationsRun
-              })
-            ),
-            {
-              cwd: repoRoot,
-              env: {
-                ...process.env,
-                DEEPSEEK_API_KEY: process.env.DEEPSEEK_API_KEY
+          /** @type {{ whatThisDoes: string, why: string, linear: string, howTested: string }} */
+          let sections = { whatThisDoes: '', why: '', linear: '', howTested: '' };
+          // Resume with a green handoff skips every model call, including PR-body fill.
+          if (!skipPrBodyModel && process.env.DEEPSEEK_API_KEY) {
+            const fill = run(
+              'opencode',
+              opencodeArgs(
+                buildPrBodyPrompt({
+                  template: prTemplate,
+                  ticket,
+                  title,
+                  issueBody: body,
+                  diff: diff.stdout,
+                  diffStat: diffStat.stdout,
+                  iterations: iterationsRun
+                })
+              ),
+              {
+                cwd: repoRoot,
+                env: {
+                  ...process.env,
+                  DEEPSEEK_API_KEY: process.env.DEEPSEEK_API_KEY
+                }
               }
+            );
+            const fillParsed = parseOpenCodeJsonl(`${fill.stdout}\n${fill.stderr}`);
+            tokens = mergeTokenUsage(tokens, fillParsed);
+            estimatedUsd = Math.round((estimatedUsd + fillParsed.estimatedUsd) * 1e6) / 1e6;
+            // Failed fill → empty sections → issue paragraph + diffstat fallback.
+            if (fill.status === 0) {
+              sections = parseFilledPrSections(fillParsed.lastText);
             }
-          );
-          const fillParsed = parseOpenCodeJsonl(`${fill.stdout}\n${fill.stderr}`);
-          tokens = mergeTokenUsage(tokens, fillParsed);
-          estimatedUsd = Math.round((estimatedUsd + fillParsed.estimatedUsd) * 1e6) / 1e6;
-          // Failed fill → empty sections → issue paragraph + diffstat fallback.
-          const sections =
-            fill.status === 0
-              ? parseFilledPrSections(fillParsed.lastText)
-              : { whatThisDoes: '', why: '', linear: '', howTested: '' };
+          }
           const prTitle = formatAgentPrTitle(ticket, title);
           const prBody = buildAgentPrBody({
             ticket,
@@ -1615,12 +1941,14 @@ export async function runAgentLoop(args) {
           }
           // PAT-210: absorb the latest `dev` with a merge commit, then label.
           // Conflict → comment + no automerge (concurrent landings no longer race the label).
+          // PAT-300: `local-experiment` skips the automerge label after merge.
           if (result === 'success' && prUrl) {
             const preLabel = updateBranchFromDevThenAutomerge({
               repoRoot,
               branch,
               prUrl,
-              baseBranch: 'dev'
+              baseBranch: 'dev',
+              addAutomergeLabel
             });
             if (!preLabel.ok) {
               result = preLabel.conflict ? 'failed' : 'error';
