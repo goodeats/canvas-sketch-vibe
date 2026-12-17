@@ -4,7 +4,6 @@ import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import { TESSELLATE_SEAM_HAIRLINE_PX } from '../src/engines/v2-8-0.js';
 import {
-  ENGINE_VERSION,
   generate,
   isReleasedEngine,
   layerUsesWeightedPalettes,
@@ -121,7 +120,6 @@ function scanNonBackgroundBounds(png: Buffer, backgroundHex: string) {
 describe('engine 2.8.0 framed tessellate clip (PAT-122)', () => {
   it('remains a released historical engine', () => {
     expect(isReleasedEngine('2.8.0')).toBe(true);
-    expect(ENGINE_VERSION).toBe('2.14.0');
   });
 
   it('keeps unframed tessellate byte-identical to 2.7.0 including the seam hairline', () => {

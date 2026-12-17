@@ -347,6 +347,58 @@ describe('hosted Streamable HTTP MCP', () => {
     assert.ok(prompts.some((prompt) => prompt.name === 'make-art'));
   });
 
+  it('returns only saved roll IDs and full-size PNG URLs when roll requests the URL format', async () => {
+    const base = await serve();
+    const client = await connect(base, token, 'modern');
+    const recipe = {
+      schemaVersion: 1,
+      name: 'http-roll-url',
+      canvas: { width: 64, height: 48, background: '#000000' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'random', count: 1 },
+            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ffffff'],
+            fill: { basis: 'defined', color: '#ffffff' }
+          }
+        }
+      ]
+    };
+
+    const rejected = await client.callTool({
+      name: 'roll',
+      arguments: { recipe, responseFormat: 'url', save: false }
+    });
+    assert.ok(rejected.isError);
+    const error = rejected.content[0];
+    assert.ok(error?.type === 'text');
+    assert.match(error.text, /requires save=true/);
+    const listed = await client.callTool({ name: 'list_recipes', arguments: {} });
+    assert.deepEqual(listed.structuredContent, { recipes: [], nextCursor: null });
+
+    const response = await client.callTool({
+      name: 'roll',
+      arguments: { recipe, responseFormat: 'url', count: 3, width: 4096 }
+    });
+    assert.ok(!response.isError);
+    const { rolls } = response.structuredContent as { rolls: { rollId: string; url: string }[] };
+    assert.equal(rolls.length, 3);
+    assert.equal(new Set(rolls.map((roll) => roll.rollId)).size, 3);
+    for (const roll of rolls) {
+      assert.ok(roll.rollId);
+      assert.deepEqual(roll, { rollId: roll.rollId, url: `${base}/api/rolls/${roll.rollId}.png` });
+    }
+    assert.deepEqual(response.content, [{ type: 'text', text: JSON.stringify({ rolls }) }]);
+
+    const [first] = rolls;
+    assert.ok(first);
+    const image = await client.readResource({ uri: first.url });
+    const png = image.contents[0] as { mimeType?: string; blob?: string };
+    assert.equal(png.mimeType, 'image/png');
+    assert.equal(Buffer.from(png.blob ?? '', 'base64').readUInt32BE(16), recipe.canvas.width);
+  });
+
   it('rejects a request body over 4 MiB with 413 before sequence runs', async () => {
     const base = await serve();
     const recipe = {

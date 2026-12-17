@@ -43,7 +43,7 @@ function fillColors(scene: Scene): Array<string | null> {
 }
 
 describe('engine 2.13.0 weighted palette entries (PAT-90)', () => {
-  it('remains a released engine', () => {
+  it('is a released engine', () => {
     expect(isReleasedEngine('2.13.0')).toBe(true);
   });
 

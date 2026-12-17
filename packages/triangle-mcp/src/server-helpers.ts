@@ -84,6 +84,10 @@ export function canonicalBaseUrl(value: string | undefined): string {
   }
 }
 
+export function rollAssetUrl(baseUrl: string, rollId: string, format: 'png' | 'svg'): string {
+  return `${baseUrl}/api/rolls/${encodeURIComponent(rollId)}.${format}`;
+}
+
 export function withRecipeErrors<A, R>(handler: (args: A) => R): (args: A) => R {
   return (args) => {
     try {

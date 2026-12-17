@@ -8,7 +8,7 @@ Parent roadmap: [PAT-140](https://linear.app/patndev/issue/PAT-140). This stage:
 
 ## Codex Cloud
 
-Use OpenAI Codex Cloud as the backup build lane when Grok Bot or Cursor Cloud is down or has run out of usage, or when a heavier ticket needs a dedicated environment.
+Use OpenAI Codex Cloud for heavier UX, feature, and refactor work routed to `builder:codex`. When Pat asks Codex to pick up its next ticket, follow [Codex ticket pickup](../AGENTS.md#codex-ticket-pickup). For an explicit GitHub handoff, use the steps below.
 
 1. Start a task in the `canvas-sketch-vibe` environment. Use Node 24 and branch from the latest `dev`.
 2. Read the Linear ticket through the Barndoor MCP gateway. Each Barndoor tool call needs an access policy for that tool. A tool-level **denied** response means the policy is missing. Record the denied tool in the PR body and use the ticket link from the GitHub handoff as a fallback.
@@ -16,14 +16,14 @@ Use OpenAI Codex Cloud as the backup build lane when Grok Bot or Cursor Cloud is
 
 ## Load-based routing
 
-Split work across the build lanes by expected load and risk so the shared Cursor/Grok weekly pool does not run out mid-week. Well-scoped, low-risk tickets default to `agent-build`; Cursor Auto / Cloud Agent is reserved for work that actually needs it. Codex is a candidate lane, added 2026-12-10.
+Split work across the build lanes by expected load and risk so the shared Cursor/Grok weekly pool does not run out mid-week. Well-scoped, low-risk tickets default to `builder:deepseek`; `builder:cursor` is reserved for work that actually needs it. Assign one Linear Builder label per ticket. The GitHub `agent-build` label still triggers the DeepSeek workflow.
 
-| Lane | Use it when | Budget |
-| ---- | ----------- | ------ |
-| `agent-build` (DeepSeek) | Docs, tests, small bugs with a clear repro, mechanical or bounded edits, and well-specified tickets that fit the [caps](#caps) (8 iterations / $2 per run). | Its own DeepSeek budget; does not spend the Cursor/Grok pool. |
-| Cursor Auto / Cloud Agent | New engine versions, auth or security changes, ambiguous or cross-cutting architecture work, and escalations after `agent-build` stopped twice on the same check (see [Escalation](#escalation)). | Shared Cursor/Grok weekly pool. |
-| Codex Cloud | The backup lane in [Codex Cloud](#codex-cloud) above: Grok Bot or Cursor Cloud is down or out of usage, or a heavier ticket needs a dedicated environment. | Pat's ChatGPT Plus allowance. |
-| Codex via Linear | A ticket that is already delegated to Codex, mentioned with `@Codex`, or picked up by a Linear triage rule. See [Codex via Linear](#codex-via-linear). | Pat's ChatGPT Plus allowance. |
+| Builder label | Use it when |
+| ------------- | ----------- |
+| `builder:deepseek` | A small, well-scoped, low-risk bug, docs change, test, or bounded edit fits the [agent-build caps](#caps) and involves no infrastructure, auth, or new dependency. |
+| `builder:codex` | Heavier or multi-file UX or feature work, refactors, and other work that benefits from stronger reasoning without infrastructure or auth changes. Prefer Codex when both Codex and Cursor fit. |
+| `builder:cursor` | Auth, security, infrastructure, complex new engine versions, or work specifically requiring Cursor. Includes escalations from [agent-build](#escalation). |
+| `builder:local` | A truly tiny, self-contained chore or docs edit. |
 
 **One lane per ticket.** Never put `agent-build` and Codex on the same ticket.
 
@@ -31,12 +31,14 @@ Split work across the build lanes by expected load and risk so the shared Cursor
 
 Pat and PM Bot apply this in order:
 
-1. **Risk gate → Cursor Auto / Cloud Agent.** New engine version, auth or security change, or ambiguous/cross-cutting architecture. Do not send these to `agent-build`.
-2. **Escalation gate → Cursor Auto / Cloud Agent.** `agent-build` already stopped on two consecutive failures on the same check, or hit a hard cap.
-3. **Size gate → `agent-build`.** Docs, tests, a small bug with a clear repro, a mechanical or bounded edit, or a well-specified ticket that fits the 8-iteration / $2 cap.
-4. **Availability gate → Codex Cloud.** Cursor Cloud or Grok Bot is down or out of usage, or the ticket is heavy enough to need a dedicated environment.
+1. **Risk gate → `builder:cursor`.** New engine version, auth or security change, or ambiguous/cross-cutting architecture. Do not send these to `builder:deepseek`.
+2. **Escalation gate → `builder:cursor`.** `agent-build` already stopped on two consecutive failures on the same check, or hit a hard cap.
+3. **Size gate → `builder:deepseek`.** Docs, tests, a small bug with a clear repro, a mechanical or bounded edit, or a well-specified ticket that fits the 8-iteration / $2 cap. Truly tiny chores can use `builder:local` instead (see [`local-agent-setup.md`](local-agent-setup.md)).
+4. **Availability gate → `builder:codex`.** Cursor Cloud or Grok Bot is down or out of usage, or the ticket is heavy enough to need a dedicated environment (Pat's ChatGPT Plus allowance).
 5. **Already queued in Linear → Codex via Linear.** Keep it there; do not mirror it to another lane.
 6. Otherwise ask Pat; don't guess between lanes.
+
+Keep work already delegated through [Codex via Linear](#codex-via-linear) in that lane.
 
 ### Codex via Linear
 
@@ -80,9 +82,27 @@ No schedule / cron. Only one run per ticket at a time (`concurrency` group).
 | Config | [`opencode.json`](../opencode.json) → provider `deepseek`, model `deepseek/deepseek-flash` (`modelID` `deepseek-flash`), base URL `https://api.deepseek.com` |
 | CLI | `@opencode/cli@2.3.2` via `opencode run --standalone --auto --archived --format json` |
 | Loop | [`scripts/agent-loop.sh`](../scripts/agent-loop.sh) → [`scripts/agent-loop.ts`](../scripts/agent-loop.ts) |
-| Branch | `agent/<ticket>` (e.g. `agent/PAT-139`) from a fresh `origin/dev` checkout each run |
-| Success | Push branch, open or update the PR to `dev`, **merge latest `origin/dev` into the PR branch**, then add `automerge` |
+| Branch | `agent/<ticket>` (e.g. `agent/PAT-139`) from a fresh `origin/dev` checkout each run (unless [from-local resume](#from-local-resume)) |
+| Success | Push branch, open or update the PR to `dev`, **merge latest `origin/dev` into the PR branch**, then add `automerge` (skipped when the issue has `local-experiment`) |
 | Log | JSON artifact `agent-build-summary-*` plus the job summary (iterations, tokens, estimated USD, result) |
+
+## from-local resume
+
+When a PatBook / `agent-local` run leaves a pushed `agent/<ticket>` branch that still fails checks, hand it to DeepSeek:
+
+1. Push `agent/<ticket>` if it is not on the remote yet.
+2. Apply **`from-local` before `agent-build`**. The workflow triggers on the `agent-build` label, so `from-local` must already be present on that event.
+3. Optional: post a failure comment that starts with the exact marker `<!-- agent-local-failure -->` (author must be `goodeats` — the Mac worker posts as that account). Only the newest matching comment is passed to the model; other comments are ignored (public-repo prompt-injection guard).
+
+The prepare-branch step then:
+
+1. `git fetch origin agent/<slug>`, then checks out that tip instead of `origin/dev`.
+2. If the remote branch is still missing after fetch: **escalate** (issue comment), clear `from-local` + `agent-build`, and **do not** rebuild from `dev`.
+3. On a real resume: passes `--resume --max-iterations 2 --max-usd 0.10 --max-diff-lines 40` plus `--failure-file` (filtered comment body only — never shell-interpolated) and `--issue-labels-file`.
+4. The loop runs `npm run verify` (+ `build`) first. Green → publish with **no** model call. Red → `buildFixPrompt` fix-only rounds; after each round it `git add -A` and measures `git diff --cached --shortstat` vs the handoff SHA (untracked files count) and escalates past `--max-diff-lines`.
+5. On finish (success, fail, or missing-branch escalate), removes `from-local` and `agent-build`. Never adds `agent-local`.
+
+Operator notes for the Mac side: [`docs/local-agent-setup.md`](local-agent-setup.md#handoff-to-deepseek).
 
 ## PR title and body
 
@@ -138,8 +158,11 @@ If the merge hits a conflict (or otherwise fails), the loop **does not** add `au
 | Estimated spend | $2 |
 | Job timeout | 90 minutes |
 | Same-check streak | stop after 2 consecutive failures on the same check (`typecheck`, `lint`, …) |
+| Diff lines | 400 added plus deleted lines across committed changes from the merge base with `origin/dev` |
 
 Estimated USD uses OpenCode `step_finish.cost` when present; otherwise DeepSeek Flash **peak** rates (cache-miss input $0.30 / cache-hit $0.006 / output $1.20 per 1M tokens) so the cap stays conservative during peak hours.
+
+Override the diff line cap with `AGENT_MAX_DIFF_LINES` or pass `--max-diff-lines <count>` to `scripts/agent-loop.ts`. The flag takes precedence. The cap accepts non-negative whole numbers, and a diff exactly at the cap can proceed. The loop checks the diff after each model edit and before verification. An oversized diff stops the run before PR creation and reports file and line counts in the failure and on the GitHub issue when a comment target is available.
 
 ## Escalation
 

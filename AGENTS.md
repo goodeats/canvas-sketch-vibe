@@ -16,6 +16,16 @@ Applies to every decision (technical, design, product, process), not only librar
 
 Report in that order with percentages: **Decided** (bullets), **Suggested** (bullets), **Trade-offs**, then the recommended next step. Lasting technical decisions also go in [`docs/tech-decisions.md`](docs/tech-decisions.md) with stable IDs; other lasting decisions go in the relevant plan's decision log.
 
+## Codex ticket pickup
+
+When Pat says “pick up your next ticket” or makes a similar request, start this workflow.
+
+1. Query Linear through the Barndoor MCP gateway for workspace `patndev`, team `Patn`, project `Canvas Sketch Vibe`, status `Backlog`, and label `builder:codex`. Page through candidates and consider them in Linear priority order, with unprioritized issues last. Skip issues with an unresolved `blocked by` link or marked “do not build without Pat.” Confirm the current status and eligibility before claiming an issue. If Barndoor access is denied or unavailable, report which operation is blocked.
+2. Read the full ticket body and apply the 90/75/50 confidence rule for pickup. Above 75%, act. From 50% through 75%, choose a sensible, reversible default and record it and the reason in a Linear comment. Below 50%, or at any confidence if the work touches production, auth, money, or an unapproved new dependency, comment why on the ticket, leave it in Backlog, and try the next eligible issue. If none can be picked up, report why and stop.
+3. Move the chosen issue to `In Progress` in Linear and branch from the latest `dev`. Follow the repo rules below: TypeScript only, real route paths (never `?view=`), and no edits to frozen engines. Update `.cursor/skills/` or `docs/` when relevant. Run `npm run verify` and any applicable checks and tests from the verification skill.
+4. Open a PR into `dev` beginning with a plain-English **What this does** summary, a Markdown link to the Linear issue, and a separate `Fixes PAT-XXX` line with the real ID. For ticket pickup, never add `automerge` or otherwise opt into auto-merge when the diff touches infrastructure, workflows, or lockfiles. The other repo shipping rules still apply.
+5. Comment on the Linear issue with the PR link and any defaults or notes, then report the PR link and a short summary to Pat.
+
 ## Commands
 
 ```bash
@@ -47,6 +57,15 @@ npm run stack:report     # dependency versions, latest, downloads
 4. One logical change per commit.
 
 Tests: E2E over unit. Unit tests are fine while developing and can be deleted once E2E covers the behavior. Technical choices follow `docs/tech-decisions.md` (confidence rubric: > 75% decide, 50–75% suggest, < 50% trade-offs).
+
+Test quality (details in `.cursor/rules/testing.mdc`):
+
+- A test must fail if the behavior it names breaks. If you cannot name a one-line regression that turns it red, delete it.
+- No tautological tests: do not assert that a constant, enum list, type, or mock equals the literal you just wrote, and do not re-implement the function under test inside the test. Use real inputs and assert real outputs.
+- Do not mock the unit under test. Prefer real in-process collaborators and stub only external boundaries (network, clock, filesystem).
+- Do not pin values that change on every release or edit. Import `ENGINE_VERSION` instead of hardcoding the current version, and do not copy lists of routes or sections. Golden fixtures are the intended exception.
+- Every test needs a real assertion. A test that only saves a screenshot does not count; use `toHaveScreenshot` or assert visibility and behavior.
+- Local lane (`agent-local`): add tests only for pure functions with real input/output tables. Never add tests for constants, type shapes, or mocks, and before opening the PR name one concrete breakage each new test would catch.
 
 ## Load only what the task needs
 
