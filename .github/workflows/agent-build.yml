@@ -93,9 +93,11 @@ jobs:
           ISSUE_NUMBER: ${{ github.event.issue.number || '' }}
           ISSUE_TITLE: ${{ github.event.issue.title || '' }}
           ISSUE_BODY: ${{ github.event.issue.body || '' }}
+          ISSUE_LABELS_JSON: ${{ toJson(github.event.issue.labels) }}
           PR_NUMBER: ${{ github.event.pull_request.number || '' }}
           PR_TITLE: ${{ github.event.pull_request.title || '' }}
           PR_BODY: ${{ github.event.pull_request.body || '' }}
+          PR_LABELS_JSON: ${{ toJson(github.event.pull_request.labels) }}
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" = workflow_dispatch ]; then
@@ -103,16 +105,19 @@ jobs:
             payload="$(gh api "repos/${GH_REPO}/issues/${NUMBER}")"
             TITLE="$(jq -r .title <<<"$payload")"
             jq -r '.body // ""' <<<"$payload" > /tmp/ticket-body.md
+            jq -r '[.labels[].name] | join("\n")' <<<"$payload" > /tmp/issue-labels.txt
             COMMENT_TARGET="$NUMBER"
           elif [ "$EVENT_NAME" = issues ]; then
             NUMBER="$ISSUE_NUMBER"
             TITLE="$ISSUE_TITLE"
             printf '%s\n' "$ISSUE_BODY" > /tmp/ticket-body.md
+            jq -r '(. // [])[].name' <<<"${ISSUE_LABELS_JSON:-null}" > /tmp/issue-labels.txt
             COMMENT_TARGET="$NUMBER"
           else
             NUMBER="$PR_NUMBER"
             TITLE="$PR_TITLE"
             printf '%s\n' "$PR_BODY" > /tmp/ticket-body.md
+            jq -r '(. // [])[].name' <<<"${PR_LABELS_JSON:-null}" > /tmp/issue-labels.txt
             COMMENT_TARGET="$NUMBER"
           fi
           TICKET="$(
@@ -127,20 +132,96 @@ jobs:
           printf '%s\n' "$TITLE" > /tmp/ticket-title.txt
           git config user.name "agent-build"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B "$BRANCH" origin/dev
+
+          : > /tmp/issue-comments.md
+          RESUME=false
+          FROM_LOCAL=false
+          MISSING_BRANCH=false
+          # PAT-300: from-local + existing agent/<slug> → resume that branch with a fix-only pass.
+          # Apply from-local before agent-build so this labeled event already sees both.
+          if grep -qx 'from-local' /tmp/issue-labels.txt; then
+            FROM_LOCAL=true
+            # Failure text is untrusted (public repo). Resume-only: newest trusted
+            # <!-- agent-local-failure --> comment from goodeats. Failures leave an empty file.
+            if [ -n "$NUMBER" ]; then
+              {
+                gh api "repos/${GH_REPO}/issues/${NUMBER}/comments" --paginate --jq '.[]' \
+                  | jq -s '.' > /tmp/issue-comments-raw.json
+                node --import tsx --input-type=module -e '
+                  import { readFileSync, writeFileSync } from "node:fs";
+                  import {
+                    flattenIssueCommentPages,
+                    pickLocalFailureComment
+                  } from "./scripts/agent-loop.ts";
+                  const raw = JSON.parse(readFileSync("/tmp/issue-comments-raw.json", "utf8"));
+                  const body = pickLocalFailureComment(flattenIssueCommentPages(raw));
+                  writeFileSync("/tmp/issue-comments.md", body ? `${body}\n` : "");
+                '
+              } || : > /tmp/issue-comments.md
+            fi
+            git fetch origin "$BRANCH" || true
+            if git rev-parse --verify --quiet "origin/${BRANCH}" >/dev/null; then
+              git checkout -B "$BRANCH" "origin/${BRANCH}"
+              RESUME=true
+              echo "Resuming from-local handoff on origin/${BRANCH}"
+            else
+              # Do not rebuild from dev: escalate and clear handoff labels instead.
+              git checkout -B "$BRANCH" origin/dev
+              MISSING_BRANCH=true
+              echo "from-local set but origin/${BRANCH} missing after fetch; escalating"
+            fi
+          else
+            git checkout -B "$BRANCH" origin/dev
+          fi
           {
             echo "ticket=$TICKET"
             echo "branch=$BRANCH"
             echo "number=$NUMBER"
             echo "comment_target=$COMMENT_TARGET"
+            echo "resume=$RESUME"
+            echo "from_local=$FROM_LOCAL"
+            echo "missing_branch=$MISSING_BRANCH"
           } >> "$GITHUB_OUTPUT"
-          echo "Building $TICKET on $BRANCH"
+          echo "Building $TICKET on $BRANCH (resume=$RESUME missing_branch=$MISSING_BRANCH)"
 
-      - name: Run Ralph loop
-        id: loop
+      - name: Escalate missing from-local branch
+        if: steps.ticket.outputs.missing_branch == 'true'
+        env:
+          NUMBER: ${{ steps.ticket.outputs.number }}
+          BRANCH: ${{ steps.ticket.outputs.branch }}
+          TICKET: ${{ steps.ticket.outputs.ticket }}
         run: |
           set -euo pipefail
           mkdir -p /tmp/agent-build
+          {
+            echo '## agent-build escalation'
+            echo
+            echo "\`from-local\` was set but \`origin/${BRANCH}\` does not exist (after \`git fetch\`)."
+            echo 'Refusing to rebuild from `dev`. Push the local `agent/<ticket>` branch, then'
+            echo 're-apply `from-local` **before** `agent-build`.'
+            echo
+            echo "- Ticket: \`${TICKET}\`"
+            echo "- Expected branch: \`${BRANCH}\`"
+          } > /tmp/agent-build/missing-branch-comment.md
+          if [ -n "$NUMBER" ]; then
+            gh issue comment "$NUMBER" --body-file /tmp/agent-build/missing-branch-comment.md || true
+          fi
+          printf '%s\n' '{"result":"escalated","stopReason":"from-local branch missing"}' \
+            > /tmp/agent-build/summary.json
+          exit 1
+
+      - name: Run Ralph loop
+        id: loop
+        if: steps.ticket.outputs.missing_branch != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/agent-build
+          EXTRA_ARGS=()
+          if [ "${{ steps.ticket.outputs.resume }}" = "true" ]; then
+            EXTRA_ARGS+=(--resume --max-iterations 2 --max-usd 0.10 --max-diff-lines 40)
+            EXTRA_ARGS+=(--failure-file /tmp/issue-comments.md)
+          fi
+          EXTRA_ARGS+=(--issue-labels-file /tmp/issue-labels.txt)
           set +e
           scripts/agent-loop.sh \
             --ticket "${{ steps.ticket.outputs.ticket }}" \
@@ -150,7 +231,8 @@ jobs:
             --run-id "${{ github.run_id }}" \
             --issue-number "${{ steps.ticket.outputs.number }}" \
             --comment-target "${{ steps.ticket.outputs.comment_target }}" \
-            --summary-out /tmp/agent-build/summary.json
+            --summary-out /tmp/agent-build/summary.json \
+            "${EXTRA_ARGS[@]}"
           rc=$?
           set -e
           echo "loop_exit=$rc" >> "$GITHUB_OUTPUT"
@@ -158,6 +240,17 @@ jobs:
             echo '{"result":"error","stopReason":"summary missing"}' > /tmp/agent-build/summary.json
           fi
           exit "$rc"
+
+      - name: Clear handoff labels
+        if: always() && steps.ticket.outputs.from_local == 'true' && steps.ticket.outputs.number != ''
+        env:
+          NUMBER: ${{ steps.ticket.outputs.number }}
+        run: |
+          set -euo pipefail
+          # Any from-local attempt (resume or missing-branch escalate): drop both labels.
+          # Never add agent-local (one hop only).
+          gh issue edit "$NUMBER" --remove-label agent-build || true
+          gh issue edit "$NUMBER" --remove-label from-local || true
 
       - name: Upload run summary
         if: always()
