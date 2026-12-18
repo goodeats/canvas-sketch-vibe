@@ -79,6 +79,8 @@ export const DEFAULT_PR_TEMPLATE = `## What this does
 
 Fixes PAT-xxx
 
+<!-- When a GitHub issue exists: Closes #<github issue> -->
+
 ## How it was tested
 
 - [ ] \`npm run verify\`
@@ -801,7 +803,8 @@ export function buildAgentPrBody(input) {
       : `Addresses the ${ticket || 'linked'} work described below.`);
   const linearFromModel = String(sections.linear ?? '')
     .split('\n')
-    .filter((line) => !/^fixes\s+/i.test(line.trim()))
+    .filter((line) => !/^(fixes|closes|resolves)\s+/i.test(line.trim()))
+    .filter((line) => !/^source issue:\s*/i.test(line.trim()))
     .join('\n')
     .trim();
   const howTested =
@@ -842,6 +845,11 @@ export function buildAgentPrBody(input) {
   ];
   if (ticket) {
     lines.push(`Fixes ${ticket}`, '');
+  }
+  // GitHub auto-closes the source issue on merge to the default branch (`dev`)
+  // when this keyword is present. The close-linked-issue workflow is the backup.
+  if (issueNumber) {
+    lines.push(`Closes #${issueNumber}`, '');
   }
   lines.push('## How it was tested', '', howTested, '');
 

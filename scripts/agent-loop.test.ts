@@ -595,6 +595,7 @@ describe('buildAgentPrBody', () => {
     expect(body).toContain('## Linear\n\n[PAT-150](https://linear.app/patndev/issue/PAT-150)');
     expect(body).toContain('Source issue: #84');
     expect(body).toContain('Fixes PAT-150');
+    expect(body).toContain('Closes #84');
     expect(body).toContain('## How it was tested\n\n- [x] `npm run test:mcp`');
     expect(body).toContain('<summary>Agent-build details</summary>');
     expect(body).toContain('Iterations: 2');
@@ -603,6 +604,39 @@ describe('buildAgentPrBody', () => {
     expect(body).toContain('Run: https://github.com/goodeats/canvas-sketch-vibe/actions/runs/1');
     expect(body.indexOf('## What this does')).toBeLessThan(body.indexOf('<details>'));
     expect(body.indexOf('Fixes PAT-150')).toBeLessThan(body.indexOf('<details>'));
+    expect(body.indexOf('Closes #84')).toBeLessThan(body.indexOf('<details>'));
+    expect(body.indexOf('Fixes PAT-150')).toBeLessThan(body.indexOf('Closes #84'));
+  });
+
+  it('omits Closes when there is no GitHub source issue number', () => {
+    const body = buildAgentPrBody({
+      ticket: 'PAT-150',
+      sections: { whatThisDoes: 'Docs only.' },
+      iterations: 1,
+      tokens: {},
+      estimatedUsd: 0
+    });
+    expect(body).toContain('Fixes PAT-150');
+    expect(body).not.toContain('Closes #');
+    expect(body).not.toContain('Source issue:');
+  });
+
+  it('strips model-supplied Closes and Source issue lines before re-adding them', () => {
+    const body = buildAgentPrBody({
+      ticket: 'not-a-pat',
+      sections: {
+        whatThisDoes: 'Cleanup.',
+        linear: 'See notes.\nSource issue: #9\nCloses #9\nFixes PAT-9'
+      },
+      issueNumber: 9,
+      iterations: 1,
+      tokens: {},
+      estimatedUsd: 0
+    });
+    expect(body).toContain('Source issue: #9');
+    expect(body).toContain('Closes #9');
+    expect(body.match(/Source issue: #9/g)?.length).toBe(1);
+    expect(body.match(/Closes #9/g)?.length).toBe(1);
   });
 
   it('keeps a dotted path and inline code intact with no mid-sentence cut', () => {

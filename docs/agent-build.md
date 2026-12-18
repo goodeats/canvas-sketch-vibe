@@ -12,7 +12,7 @@ Use OpenAI Codex Cloud for heavier UX, feature, and refactor work routed to `bui
 
 1. Start a task in the `canvas-sketch-vibe` environment. Use Node 24 and branch from the latest `dev`.
 2. Read the Linear ticket through the Barndoor MCP gateway. Each Barndoor tool call needs an access policy for that tool. A tool-level **denied** response means the policy is missing. Record the denied tool in the PR body and use the ticket link from the GitHub handoff as a fallback.
-3. Open the PR against `dev` and follow the same [shipping rules](shipping.md) as the other lanes. Start the PR body with a plain-English **What this does** summary, followed by a Markdown link to the Linear ticket and the line `Fixes PAT-XXX` with the actual ticket ID.
+3. Open the PR against `dev` and follow the same [shipping rules](shipping.md) as the other lanes. Start the PR body with a plain-English **What this does** summary, followed by a Markdown link to the Linear ticket, the line `Fixes PAT-XXX` with the actual ticket ID, and `Closes #<github issue>` whenever a GitHub source issue exists.
 
 ## Load-based routing
 
@@ -117,7 +117,7 @@ Helpers in [`scripts/agent-loop.ts`](../scripts/agent-loop.ts) (`formatAgentPrTi
 | Template | `readPrTemplate` reads `.github/pull_request_template.md`; a built-in copy keeps the loop working if the file is missing |
 | `## What this does` | One extra model call after checks pass fills the template from the diff and issue: 2-4 complete sentences in plain English. Paths (`scripts/agent-loop.ts`) and inline code (`npm run verify`) stay exact, and nothing is cut at a period |
 | `## Why` | Filled by the same call, or "Addresses the problem described in the linked issue." |
-| `## Linear` | Linear link and `Source issue: #<n>`; `Fixes <ticket>` stays above the collapsed details block |
+| `## Linear` | Linear link and `Source issue: #<n>`; `Fixes <ticket>` and `Closes #<n>` (when a GitHub source issue exists) stay above the collapsed details block so merge to `dev` closes both Linear and GitHub |
 | `## How it was tested` | Filled by the same call (the checks that passed); defaults to checked `npm run verify` / `npm run build` |
 | Fallback | If the filled sections are empty (or the fill call fails), the issue's first paragraph + last `git diff --stat` line, then the issue title. Never empty. Never lift the model's final "done" report |
 | Publish | `gh pr create` / `gh pr edit` use `--body-file` (and argv `--title`) via `spawnSync`, so body backticks and newlines do not go through a shell word |
