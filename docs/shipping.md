@@ -37,14 +37,14 @@ The repo is public. Required-check rulesets and native auto-merge are still park
 
 Dependabot PRs into `dev` need no clicks when they are boring. `.github/workflows/dependabot-automerge.yml` runs after `CI` finishes, and `scripts/dependabot-automerge.sh` squash-merges the PR then starts the staging deploy, if all of these hold (rationale: T-24 in [`tech-decisions.md`](tech-decisions.md)):
 
-- every check is green and the last `dev` deploy didn't fail;
+- the four merge gates (`verify + build`, `branch flow`, `pr-guard`, `GitGuardian Security Checks`) are success on that head SHA, and the last `dev` deploy didn't fail. Gates are read from the REST check-runs / commit-status APIs (same path as *Auto-merge into dev*), not `gh pr checks`;
 - every commit is a signed Dependabot commit, so a human push to the branch (even *Update branch*) leaves it for you;
-- only the root `package.json` and `package-lock.json` changed, so GitHub Actions bumps stay manual;
-- no package takes a major bump, or a 0.x minor bump (`three`, `esbuild`, `@types/three`). Those you review.
+- only a non-empty subset of `package-lock.json`, root `package.json`, and `packages/*/package.json` changed, so GitHub Actions bumps stay manual;
+- `scripts/classify-lockfile-update.ts` finds only patch/minor bumps (**$0 fast path**, no LLM), **or** it flags a breaking bump and `scripts/review-dependabot-bump.ts` gets a DeepSeek `merge` verdict after those deterministic gates pass. DeepSeek is fail-closed (missing `DEEPSEEK_API_KEY`, HTTP/timeout, bad JSON, or any non-`merge` decision → hold + PR comment). Transitive / tooling bumps can merge; direct runtime majors stay for you.
 
 Production is unchanged: `dev` → `main` is still a release PR you or a release task opens.
 
-To see why a PR was or wasn't merged, open the *Dependabot automerge* run for its CI run; the reason is in the log. To dry-run locally: `GH_REPO=goodeats/canvas-sketch-vibe PR_NUMBER=<n> HEAD_SHA=<head sha> DRY_RUN=1 scripts/dependabot-automerge.sh`. To pause it, set the repository variable `DEPENDABOT_AUTOMERGE=off` (*Settings → Secrets and variables → Actions → Variables*). If a merged update breaks staging, `git revert` it on a branch into `dev`; the failed deploy also pauses further automerges until `dev` deploys green.
+To see why a PR was or wasn't merged, open the *Dependabot automerge* run for its CI run; the reason is in the log (and on a DeepSeek hold, a PR comment keyed to the head SHA). To dry-run locally: `GH_REPO=goodeats/canvas-sketch-vibe PR_NUMBER=<n> HEAD_SHA=<head sha> DRY_RUN=1 scripts/dependabot-automerge.sh`. To pause it, set the repository variable `DEPENDABOT_AUTOMERGE=off` (*Settings → Secrets and variables → Actions → Variables*). If a merged update breaks staging, `git revert` it on a branch into `dev`; the failed deploy also pauses further automerges until `dev` deploys green.
 
 ## Auto-merge into dev
 
