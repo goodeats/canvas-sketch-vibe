@@ -12,6 +12,9 @@
 
 Fixes PAT-xxx
 
+<!-- When a GitHub issue exists for this work, also add: Closes #<github issue> -->
+<!-- Example: Closes #84 -->
+
 ## How it was tested
 
 - [ ] `npm run verify`

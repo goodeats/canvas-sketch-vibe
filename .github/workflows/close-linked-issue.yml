@@ -1,0 +1,33 @@
+name: Close linked issue
+
+# After a PR squash-merges into `dev`, close any still-open GitHub source issues
+# named in the PR body (`Closes/Fixes/Resolves #N`, `Source issue: #N`) or matched
+# by a `PAT-XXX` ticket in the body/title/branch against open issue titles.
+# GitHub already auto-closes when `Closes #N` is present and `dev` is the default
+# branch; this job is the backup for older agent PRs that only wrote
+# `Source issue: #N` / `Fixes PAT-XXX`.
+on:
+  pull_request:
+    types: [closed]
+    branches: [dev]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  close:
+    name: close linked GitHub issues
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Close linked issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_MERGED: ${{ github.event.pull_request.merged }}
+        # No npm ci: cheap gate. Node strip-types runs the .ts helper directly.
+        run: node --experimental-strip-types scripts/close-linked-issue.ts
