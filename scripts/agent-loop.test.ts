@@ -121,6 +121,74 @@ describe('parseOpenCodeJsonl', () => {
 });
 
 describe('classifyFailingCheck', () => {
+  it('finds the TypeScript failure after successful structure and lint checks', () => {
+    const log = `
+> canvas-sketch-vibe@0.0.0 verify
+> npm run check:structure && npm run lint && npm run typecheck && npm run test:unit && npm run test:core && npm run test:mcp
+
+> canvas-sketch-vibe@0.0.0 check:structure
+> tsx scripts/check-structure.ts
+
+check-structure: ok
+
+> canvas-sketch-vibe@0.0.0 lint
+> biome ci .
+
+Checked 120 files. No fixes applied.
+
+> canvas-sketch-vibe@0.0.0 typecheck
+> react-router typegen && tsc --noEmit -p tsconfig.app.json
+
+src/example.ts(1,7): error TS6133: 'unused' is declared but its value is never read.`;
+
+    expect(classifyFailingCheck(log)).toBe('typecheck');
+  });
+
+  it.each([
+    ['check:structure', '> tsx scripts/check-structure.ts', 'check-structure: 1 problem(s)'],
+    ['lint', '> biome ci .', 'check ━━━\nFound 1 error.'],
+    ['test:unit', '> vitest run --project unit', ' FAIL  |unit| example.test.ts'],
+    [
+      'test:core',
+      '> npm run test --workspace packages/triangle-core\n> @canvas-sketch-vibe/triangle-core@0.1.0 test\n> vitest run',
+      ' FAIL  test/example.test.ts'
+    ],
+    [
+      'test:mcp',
+      '> npm run test --workspace packages/triangle-mcp\n> @canvas-sketch-vibe/triangle-mcp@0.1.0 test\n> vitest run',
+      ' FAIL  test/server.e2e.test.ts'
+    ],
+    ['build', '> react-router build', 'Error: Could not resolve "./missing"']
+  ])('attributes failure to the executed %s stage', (stage, command, failure) => {
+    const log = [
+      '> canvas-sketch-vibe@0.0.0 verify',
+      '> npm run check:structure && npm run lint && npm run typecheck && npm run test:unit && npm run test:core && npm run test:mcp',
+      ...(stage === 'check:structure'
+        ? []
+        : ['> canvas-sketch-vibe@0.0.0 check:structure', 'check-structure: ok']),
+      `> canvas-sketch-vibe@0.0.0 ${stage}`,
+      command,
+      failure
+    ].join('\n');
+
+    expect(classifyFailingCheck(log)).toBe(stage);
+  });
+
+  it('returns unknown when the output does not identify the failing stage', () => {
+    expect(classifyFailingCheck('permission denied')).toBe('unknown');
+    expect(classifyFailingCheck('npm run check:structure && npm run lint')).toBe('unknown');
+    expect(classifyFailingCheck('> canvas-sketch-vibe@0.0.0 verify\nError: interrupted', true)).toBe(
+      'unknown'
+    );
+    expect(classifyFailingCheck('> canvas-sketch-vibe@0.0.0 lint\nChecked 120 files.')).toBe('unknown');
+  });
+
+  it('uses the failed process result when the executed check prints no failure diagnostic', () => {
+    expect(classifyFailingCheck('> canvas-sketch-vibe@0.0.0 build\n> react-router build', true)).toBe(
+      'build'
+    );
+  });
+
   it('detects common verify stages', () => {
     expect(classifyFailingCheck('npm run typecheck\nerror TS2304')).toBe('typecheck');
     expect(classifyFailingCheck('biome ci .\nlint failed')).toBe('lint');
