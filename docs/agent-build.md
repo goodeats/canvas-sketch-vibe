@@ -65,6 +65,13 @@ Start Codex manually for this pilot. Use **Resume** for interrupted work or [pic
 
 Linear Code is a separate paid option. This pilot uses the existing Codex subscription.
 
+### Claim confirmation and recovery
+
+1. Check the ticket, recent comments, remote branches, PRs and latest `dev` for overlapping work, including other ticket IDs. For eligible fresh work, append a Linear comment before the first push, for example `CHECKPOINT · Codex/session-A · 09:00 ET · active · scope · planned branch · no remote SHA or PR yet · checks pending · next: confirm claim`. Move the ticket to In Progress.
+2. Before implementing and again before pushing, reread ticket status and comments and recheck branches and PRs. Confirm your session is the sole active builder. Start fresh work from latest `dev`. Comments cannot lock a ticket. If claims conflict, both builders pause, preserve edits and refer the conflict to the active orchestrator named in CURRENT_STATE.
+3. Only the active orchestrator may authorize reassignment after confirming release or stop (explicit builder confirmation or a terminal run matching that builder session) and reconciling the work. Check for unpushed edits, compare the checkpoint with the remote tip, inspect newer commits, PR, checks and merges into `dev`. A stale timestamp, quiet CI or a coordinator change proves nothing about builder activity.
+4. If ownership or work is unclear, including an unreachable builder without a confirmed branch, record missing evidence in Linear and wait for Pat’s explicit resolution. Otherwise record the evidence, released session and authorized successor in the ticket. The successor posts an active checkpoint and repeats the readback before continuing the existing branch at its verified current SHA with the same PR. If already merged, check acceptance before starting anything else.
+
 ### Pacing guardrails for Cursor Auto
 
 - One Cursor run at a time per repo.
