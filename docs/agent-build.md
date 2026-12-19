@@ -44,9 +44,10 @@ Pat and PM Bot apply this in order:
 2. Compare the last checkpoint with remote branches, open PRs, active runs and checks. Inspect any commits pushed since the checkpoint. If ownership is unclear, work diverged or a branch is missing, pause that ticket and report the gap. Continue the existing branch only after confirming the prior builder stopped or released it.
 3. At each milestone, verify the pushed SHA and append a Linear ticket comment with the builder, time, branch, remote SHA, PR, checks and tested SHA, next action and ownership (active or released). Flag any unpushed work. Only the designated summary writer updates `CURRENT_STATE`, patching the revision and changes together. On conflict, reread and reconcile.
 
-### Codex via Linear
+### Manual Codex pickup
 
 Start Codex manually for this pilot. Use **Resume** for interrupted work or [pick up your next ticket](../AGENTS.md#codex-ticket-pickup) for fresh work. The legacy Linear integration rejected task creation in the smoke test. A delegate field or mention alone does not confirm a running task.
+
 Linear Code is a separate paid option. This pilot uses the existing Codex subscription.
 
 ### Pacing guardrails for Cursor Auto
