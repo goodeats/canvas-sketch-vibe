@@ -14,6 +14,7 @@ import {
 } from '../src/index.js';
 import { recipeV1 } from '../src/recipe/schema-v1.js';
 import { artwork } from './artwork.js';
+import { usesSierpinski } from './layout-helpers.js';
 
 const recipesRoot = join(import.meta.dirname, '..', 'fixtures', 'recipes', 'v1');
 const goldenSeed = 'golden';
@@ -65,6 +66,7 @@ describe('engine 2.13.0 weighted palette entries (PAT-90)', () => {
     let checked = 0;
     for (const file of readdirSync(recipesRoot).filter((name) => name.endsWith('.json'))) {
       const recipe = parseRecipe(JSON.parse(readFileSync(join(recipesRoot, file), 'utf8')));
+      if (usesSierpinski(recipe)) continue;
       if (recipe.layers.some((layer) => layerUsesWeightedPalettes(layer))) continue;
       const previous = generate(recipe, goldenSeed, '2.12.0');
       const current = generate(recipe, goldenSeed, '2.13.0');

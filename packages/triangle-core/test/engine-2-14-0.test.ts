@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { evaluateField, generate, parseRecipe, renderSvg, type Scene } from '../src/index.js';
+import { usesSierpinski } from './layout-helpers.js';
 
 const fixtures = join(import.meta.dirname, '..', 'fixtures');
 const recipes = join(fixtures, 'recipes', 'v1');
@@ -72,6 +73,7 @@ describe('2.14.0 eased waves', () => {
     expect(files.length).toBeGreaterThan(10);
     for (const file of files) {
       const recipe = parseRecipe(JSON.parse(readFileSync(join(recipes, file), 'utf8')));
+      if (usesSierpinski(recipe)) continue;
       const previous = generate(recipe, seed, '2.13.0');
       const current = generate(recipe, seed, '2.14.0');
       expect(current, file).toEqual({ ...previous, engineVersion: '2.14.0' });

@@ -397,6 +397,9 @@ function generateLayer(
   const sampleRgba = (x: number, y: number) =>
     image === undefined ? null : samplePixelRgba(image, canvas, fit, x, y);
 
+  if (designs.layout.style === 'sierpinski') {
+    throw new Error(`engine ${ENGINE_V2_7_0} does not support layout sierpinski`);
+  }
   if (designs.layout.style === 'tessellate') {
     return tessellateLayer(
       canvas,

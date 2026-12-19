@@ -100,6 +100,13 @@ export function tessellateItemCount(
   return (colSteps + 1) * rows;
 }
 
+/** `3^depth` leaf triangles for a classic Sierpinski gasket (engine 2.15.0). Depth 0 is 1. */
+export function sierpinskiItemCount(depth: number): number {
+  let count = 1;
+  for (let step = 0; step < depth; step += 1) count *= 3;
+  return count;
+}
+
 export function layerItemCount(canvas: Recipe['canvas'], layer: RecipeLayer): number {
   const layout = resolveStackedDesigns(layer.designs).layout;
   switch (layout.style) {
@@ -113,6 +120,8 @@ export function layerItemCount(canvas: Recipe['canvas'], layer: RecipeLayer): nu
         layout.columns,
         tessellateAngleDegrees(layout.angle) + layerTransformRotateDegrees(layer.transform?.rotate)
       );
+    case 'sierpinski':
+      return sierpinskiItemCount(layout.depth);
   }
 }
 
@@ -151,6 +160,9 @@ export const WEIGHTED_PALETTE_ENGINE_VERSION = '2.13.0';
 
 /** First engine pin that understands easing on wave fields (PAT-195). */
 const WAVE_EASING_ENGINE_VERSION = '2.14.0';
+
+/** First engine pin that understands layout style `sierpinski` (PAT-227). */
+export const SIERPINSKI_ENGINE_VERSION = '2.15.0';
 
 /** True when the layer opts into stackable fills and/or strokes. */
 export function layerUsesPaintLists(layer: RecipeLayer): boolean {
@@ -587,19 +599,39 @@ export function parseRecipe(input: unknown): Recipe {
 
   for (const [index, layer] of result.data.layers.entries()) {
     const resolved = resolveStackedDesigns(layer.designs);
-    if (resolved.layout.style !== 'tessellate') continue;
+    if (resolved.layout.style === 'tessellate') {
+      const count = layerItemCount(result.data.canvas, layer);
+      const polygons = count * layerPaintPolygonsPerItem(layer);
+      if (polygons > ITEM_BUDGET) {
+        const paints = layerPaintPolygonsPerItem(layer);
+        const message =
+          paints === 1
+            ? `tessellate item count (columns + 1) × rows = ${count} exceeds ${ITEM_BUDGET}; use fewer columns or a wider, shorter frame`
+            : `tessellate paint count ${polygons} (${count} triangles × ${paints} visible paints) exceeds ${ITEM_BUDGET}; use fewer columns or fewer paints`;
+        throw new RecipeError(message, [
+          {
+            code: 'custom',
+            path: ['layers', index, 'designs', 'layout', 'columns'],
+            message
+          } as z.core.$ZodIssue
+        ]);
+      }
+      continue;
+    }
+    if (resolved.layout.style !== 'sierpinski') continue;
     const count = layerItemCount(result.data.canvas, layer);
     const polygons = count * layerPaintPolygonsPerItem(layer);
     if (polygons > ITEM_BUDGET) {
       const paints = layerPaintPolygonsPerItem(layer);
+      const depth = resolved.layout.depth;
       const message =
         paints === 1
-          ? `tessellate item count (columns + 1) × rows = ${count} exceeds ${ITEM_BUDGET}; use fewer columns or a wider, shorter frame`
-          : `tessellate paint count ${polygons} (${count} triangles × ${paints} visible paints) exceeds ${ITEM_BUDGET}; use fewer columns or fewer paints`;
+          ? `sierpinski item count 3^depth = ${count} exceeds ${ITEM_BUDGET}; use depth 11 or less (got depth ${depth})`
+          : `sierpinski paint count ${polygons} (3^${depth} = ${count} triangles × ${paints} visible paints) exceeds ${ITEM_BUDGET}; use a smaller depth or fewer paints`;
       throw new RecipeError(message, [
         {
           code: 'custom',
-          path: ['layers', index, 'designs', 'layout', 'columns'],
+          path: ['layers', index, 'designs', 'layout', 'depth'],
           message
         } as z.core.$ZodIssue
       ]);
