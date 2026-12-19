@@ -4,7 +4,6 @@ import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import { TESSELLATE_SEAM_HAIRLINE_PX } from '../src/engines/v2-10-0.js';
 import {
-  ENGINE_VERSION,
   generate,
   isReleasedEngine,
   layerTransformRotateDegrees,
@@ -105,8 +104,7 @@ function hasLayerTransformRotate(recipe: ReturnType<typeof parseRecipe>): boolea
 }
 
 describe('engine 2.10.0 per-layer transform.rotate (PAT-251)', () => {
-  it('is the current released engine', () => {
-    expect(ENGINE_VERSION).toBe('2.15.0');
+  it('is a released engine', () => {
     expect(isReleasedEngine('2.10.0')).toBe(true);
   });
 

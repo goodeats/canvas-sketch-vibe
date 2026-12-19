@@ -162,7 +162,6 @@ describe('color range basis (engine 1.7.0)', () => {
     const recipe = parseRecipe(colorRecipe({ fill, stroke, line: { width: 2, format: 'pixel' } }));
     const scene = generate(recipe, goldenSeed);
     expect(scene.engineVersion).toBe(ENGINE_VERSION);
-    expect(ENGINE_VERSION).toBe('2.15.0');
     expect(generate(recipe, goldenSeed)).toEqual(scene);
 
     const fillStream = createStream(goldenSeed, 0, 'fill');
