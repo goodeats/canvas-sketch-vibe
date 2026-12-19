@@ -78,6 +78,11 @@ export const layoutStackEntry = z.discriminatedUnion('style', [
     jitter: layoutJitter.optional(),
     angle: tessellateAngle.optional(),
     ...designListMeta
+  }),
+  z.strictObject({
+    style: z.literal('sierpinski'),
+    depth: z.int().min(0).default(4),
+    ...designListMeta
   })
 ]);
 
