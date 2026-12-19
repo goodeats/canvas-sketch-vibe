@@ -49,7 +49,7 @@ function issueText(input: unknown): string {
 
 function parsedFields(input: unknown[]): FieldDesign[] {
   const parsed = parseRecipe(recipe(input));
-  return parsed.layers[0]!.designs.fields!;
+  return parsed.layers[0]?.designs.fields!;
 }
 
 function fieldAt(fields: FieldDesign[], index: number): FieldDesign {
@@ -96,7 +96,7 @@ describe('designs.fields grammar (engine 2.5.0)', () => {
   it('leaves recipes without fields unchanged', () => {
     const greenField = JSON.parse(readFileSync(join(recipesRoot, 'green-field.json'), 'utf8'));
     const parsed = parseRecipe(greenField);
-    expect(parsed.layers[0]!.designs.fields).toBeUndefined();
+    expect(parsed.layers[0]?.designs.fields).toBeUndefined();
     expect(generate(parsed, 'golden', '1.0.0').items.length).toBeGreaterThan(0);
   });
 
@@ -314,7 +314,7 @@ describe('field fixture goldens', () => {
   for (const { name, types, targets } of cases) {
     it(`${name}: scene JSON, SVG, and PNG for seed golden`, async () => {
       const parsed = parseRecipe(JSON.parse(readFileSync(join(recipesRoot, `${name}.json`), 'utf8')));
-      const fields = parsed.layers[0]!.designs.fields!;
+      const fields = parsed.layers[0]?.designs.fields!;
       expect(fields.map((field) => field.type)).toEqual(expect.arrayContaining([...types]));
       expect(fields.map((field) => field.target)).toEqual(expect.arrayContaining([...targets]));
 

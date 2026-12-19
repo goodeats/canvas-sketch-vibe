@@ -147,7 +147,7 @@ describe('line width ranges (engine 1.6.0)', () => {
         {
           ...baseRecipe.layers[0]!,
           designs: {
-            ...baseRecipe.layers[0]!.designs,
+            ...baseRecipe.layers[0]?.designs,
             line: { width: { min: 1, max: 8 }, format: 'percent', basis: 'size' }
           }
         }
