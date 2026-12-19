@@ -16,11 +16,17 @@ Applies to every decision (technical, design, product, process), not only librar
 
 Report in that order with percentages: **Decided** (bullets), **Suggested** (bullets), **Trade-offs**, then the recommended next step. Lasting technical decisions also go in [`docs/tech-decisions.md`](docs/tech-decisions.md) with stable IDs; other lasting decisions go in the relevant plan's decision log.
 
+## Resume
+
+For Linear operations use the authorized native connector or configured Barndoor gateway. Never bypass a denial. If access is denied or no authorized route is available, report the blocked operation and pause dependent work.
+
+When Pat says “Resume”, preserve local edits, fetch the latest `dev` instructions and read the Canvas Sketch Vibe Linear documents `CURRENT_STATE` and `ORCHESTRATION_RULES`. Follow the [handoff procedure](docs/agent-build.md#resume). If no clear handoff exists, report what is missing without claiming new work.
+
 ## Codex ticket pickup
 
 When Pat says “pick up your next ticket” or makes a similar request, start this workflow.
 
-1. Query Linear through the Barndoor MCP gateway for workspace `patndev`, team `Patn`, project `Canvas Sketch Vibe`, status `Backlog`, and label `builder:codex`. Page through candidates and consider them in Linear priority order, with unprioritized issues last. Skip issues with an unresolved `blocked by` link or marked “do not build without Pat.” Confirm the current status and eligibility before claiming an issue. If Barndoor access is denied or unavailable, report which operation is blocked.
+1. Query Linear for workspace `patndev`, team `Patn`, project `Canvas Sketch Vibe`, status `Backlog`, and label `builder:codex`. Page through candidates and consider them in Linear priority order, with unprioritized issues last. Skip issues with an unresolved `blocked by` link or marked “do not build without Pat.” Confirm the current status and eligibility before claiming an issue.
 2. Read the full ticket body and apply the 90/75/50 confidence rule for pickup. Above 75%, act. From 50% through 75%, choose a sensible, reversible default and record it and the reason in a Linear comment. Below 50%, or at any confidence if the work touches production, auth, money, or an unapproved new dependency, comment why on the ticket, leave it in Backlog, and try the next eligible issue. If none can be picked up, report why and stop.
 3. Move the chosen issue to `In Progress` in Linear and branch from the latest `dev`. Follow the repo rules below: TypeScript only, real route paths (never `?view=`), and no edits to frozen engines. Update `.cursor/skills/` or `docs/` when relevant. Run `npm run verify` and any applicable checks and tests from the verification skill.
 4. Open a PR into `dev` beginning with a plain-English **What this does** summary, a Markdown link to the Linear issue, a separate `Fixes PAT-XXX` line with the real ID, and `Closes #<github issue>` whenever a GitHub issue exists for the work. For ticket pickup, never add `automerge` or otherwise opt into auto-merge when the diff touches infrastructure, workflows, or lockfiles. The other repo shipping rules still apply.

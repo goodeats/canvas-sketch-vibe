@@ -11,7 +11,7 @@ Parent roadmap: [PAT-140](https://linear.app/patndev/issue/PAT-140). This stage:
 Use OpenAI Codex Cloud for heavier UX, feature, and refactor work routed to `builder:codex`. When Pat asks Codex to pick up its next ticket, follow [Codex ticket pickup](../AGENTS.md#codex-ticket-pickup). For an explicit GitHub handoff, use the steps below.
 
 1. Start a task in the `canvas-sketch-vibe` environment. Use Node 24 and branch from the latest `dev`.
-2. Read the Linear ticket through the Barndoor MCP gateway. Each Barndoor tool call needs an access policy for that tool. A tool-level **denied** response means the policy is missing. Record the denied tool in the PR body and use the ticket link from the GitHub handoff as a fallback.
+2. Read the ticket using the [Linear access rules](../AGENTS.md#resume). Keep the ticket link from the GitHub handoff for the PR.
 3. Open the PR against `dev` and follow the same [shipping rules](shipping.md) as the other lanes. Start the PR body with a plain-English **What this does** summary, followed by a Markdown link to the Linear ticket, the line `Fixes PAT-XXX` with the actual ticket ID, and `Closes #<github issue>` whenever a GitHub source issue exists.
 
 ## Load-based routing
@@ -35,20 +35,19 @@ Pat and PM Bot apply this in order:
 2. **Escalation gate → `builder:cursor`.** `agent-build` already stopped on two consecutive failures on the same check, or hit a hard cap.
 3. **Size gate → `builder:deepseek`.** Docs, tests, a small bug with a clear repro, a mechanical or bounded edit, or a well-specified ticket that fits the 8-iteration / $2 cap. Truly tiny chores can use `builder:local` instead (see [`local-agent-setup.md`](local-agent-setup.md)).
 4. **Availability gate → `builder:codex`.** Cursor Cloud or Grok Bot is down or out of usage, or the ticket is heavy enough to need a dedicated environment (Pat's ChatGPT Plus allowance).
-5. **Already queued in Linear → Codex via Linear.** Keep it there; do not mirror it to another lane.
+5. **Already routed to Codex in Linear.** Keep it in that queue and check for active work before starting a session.
 6. Otherwise ask Pat; don't guess between lanes.
 
-Keep work already delegated through [Codex via Linear](#codex-via-linear) in that lane.
+### Resume
+
+1. Read the project documents named in [AGENTS.md](../AGENTS.md#resume) and the relevant ticket comments. Check In Progress tickets against merged PRs and `dev` history. Verify acceptance criteria before treating a merged ticket as complete.
+2. Compare the last checkpoint with remote branches, open PRs, active runs and checks. Inspect any commits pushed since the checkpoint. If ownership is unclear, work diverged or a branch is missing, pause that ticket and report the gap. Continue the existing branch only after confirming the prior builder stopped or released it.
+3. At each milestone, verify the pushed SHA and append a Linear ticket comment with the builder, time, branch, remote SHA, PR, checks and tested SHA, next action and ownership (active or released). Flag any unpushed work. Only the designated summary writer updates `CURRENT_STATE`, patching the revision and changes together. On conflict, reread and reconcile.
 
 ### Codex via Linear
 
-A task starts by delegating the issue to Codex, mentioning `@Codex` in a comment, or a triage rule (**Delegate → Codex**).
-
-- Pin the repo by writing `canvas-sketch-vibe` in the issue or comment.
-- Under triage rules, Codex runs as the issue creator's account, so that creator must be linked to Pat's ChatGPT.
-- When it finishes, Codex posts a task link, not a PR. Someone still creates the PR.
-- Linear Code, which is billed from prepaid Linear credits, is a separate paid option. It isn't needed while Codex is covered by Plus.
-- Docs: https://developers.openai.com/codex/integrations/linear/
+Start Codex manually for this pilot. Use **Resume** for interrupted work or [pick up your next ticket](../AGENTS.md#codex-ticket-pickup) for fresh work. The legacy Linear integration rejected task creation in the smoke test. A delegate field or mention alone does not confirm a running task.
+Linear Code is a separate paid option. This pilot uses the existing Codex subscription.
 
 ### Pacing guardrails for Cursor Auto
 
@@ -61,7 +60,7 @@ A task starts by delegating the issue to Codex, mentioning `@Codex` in a comment
 
 - **`agent-build` → Cursor:** after the loop stops itself (two consecutive same-check failures or a hard cap), move the ticket to Cursor Auto / Cloud Agent. Re-label `agent-build` only after the stuck check is understood.
 - **Cursor → `agent-build`:** bounded follow-up work found during a Cursor run becomes a new ticket with the `agent-build` label. Do not run both lanes on the same ticket.
-- **Into a PR:** every lane still follows [shipping.md](shipping.md). Codex via Linear posts a task link, so a person (or another lane) still opens the PR.
+- **Into a PR:** every lane still follows [shipping.md](shipping.md). Confirm a PR exists before reporting one. A task link alone is insufficient.
 
 ### Keeping the rubric current
 
