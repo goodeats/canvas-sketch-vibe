@@ -51,8 +51,9 @@ const tinyRecipeRaw = {
 const tinyRecipe = parseRecipe(tinyRecipeRaw);
 const phaseParam = 'layers.0.designs.fields.0.phase';
 
-/** Every loop fixture plus the exact pin and param documented in fixtures/loops/README.md. */
+/** Every loop fixture with its documented engine pin and parameter path. */
 const LOOP_FIXTURES: Record<string, { engine: string; param: string }> = {
+  'breathing-grid.json': { engine: '2.14.0', param: phaseParam },
   'breathing-tessellation.json': { engine: '2.5.0', param: phaseParam },
   'slow-mood-shift.json': { engine: '2.5.0', param: phaseParam }
 };

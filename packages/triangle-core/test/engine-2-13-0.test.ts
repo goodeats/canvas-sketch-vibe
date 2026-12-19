@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
-  ENGINE_VERSION,
   generate,
   isReleasedEngine,
   layerUsesWeightedPalettes,
@@ -44,8 +43,7 @@ function fillColors(scene: Scene): Array<string | null> {
 }
 
 describe('engine 2.13.0 weighted palette entries (PAT-90)', () => {
-  it('is the current released engine', () => {
-    expect(ENGINE_VERSION).toBe('2.13.0');
+  it('is a released engine', () => {
     expect(isReleasedEngine('2.13.0')).toBe(true);
   });
 
@@ -297,7 +295,7 @@ describe('engine 2.13.0 weighted palette entries (PAT-90)', () => {
   it('renders the weighted-palette showcase fixture on 2.13.0', () => {
     const recipe = parseRecipe(JSON.parse(readFileSync(join(recipesRoot, 'weighted-palette.json'), 'utf8')));
     expect(recipe.layers.some((layer) => layerUsesWeightedPalettes(layer))).toBe(true);
-    const scene = generate(recipe, goldenSeed);
+    const scene = generate(recipe, goldenSeed, '2.13.0');
     expect(scene.engineVersion).toBe('2.13.0');
     expect(scene.items.length).toBe(64);
     const svg = renderSvg(scene);

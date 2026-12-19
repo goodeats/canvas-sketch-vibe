@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { TESSELLATE_SEAM_HAIRLINE_PX } from '../src/engines/v2-7-0.js';
 import {
-  ENGINE_VERSION,
   generate,
   isReleasedEngine,
   layerUsesWeightedPalettes,
@@ -35,7 +34,6 @@ function structuredRecipe(layout: Record<string, unknown>) {
 
 describe('engine 2.7.0 tessellate seam hairline (PAT-121)', () => {
   it('remains a released engine after 2.8.0', () => {
-    expect(ENGINE_VERSION).toBe('2.13.0');
     expect(isReleasedEngine('2.7.0')).toBe(true);
   });
 

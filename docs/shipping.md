@@ -25,7 +25,7 @@ The repo is public. Required-check rulesets and native auto-merge are still park
 
 1. `git switch dev && git pull`, then branch: `git switch -c <prefix>/<topic>`.
 2. Commit in logical steps; `npm run verify` before pushing.
-3. Open the PR **into `dev`** with `Fixes PAT-xxx` in the body (Linear closes the issue on merge). Routine PRs opt into squash auto-merge: add the `automerge` label, or `gh pr merge --auto --squash` once *Allow auto-merge* is on. The label path merges when `verify + build`, `branch flow`, `pr-guard`, and `GitGuardian Security Checks` are success. Skipped or neutral on those four does not count. Into `dev`, **squash**.
+3. Open the PR **into `dev`** with `Fixes PAT-xxx` in the body (Linear closes the issue on merge). When a GitHub issue exists for the same work, also include `Closes #<github issue>` so GitHub auto-closes it on merge to `dev` (the default branch). `.github/workflows/close-linked-issue.yml` is the backup for PRs that only have `Source issue: #N` or a `PAT-XXX` title match. Routine PRs opt into squash auto-merge: add the `automerge` label, or `gh pr merge --auto --squash` once *Allow auto-merge* is on. The label path merges when `verify + build`, `branch flow`, `pr-guard`, and `GitGuardian Security Checks` are success. Skipped or neutral on those four does not count. Into `dev`, **squash**.
 4. Release: open a PR `dev` → `main` titled `Release: <what changed>`, wait for green, and choose **Create a merge commit**. Releases are never auto-merged. Before or with that PR, add a plain-English entry under **Production releases** in [`docs/web/releases.md`](web/releases.md) (date, release PR or merge SHA, notes). New engine versions get a row under **Engine and library** when they freeze.
 5. If something breaks in production, fix it on a branch from `dev`, PR into `dev`, then release. There is no direct-to-`main` path.
 
@@ -37,20 +37,20 @@ The repo is public. Required-check rulesets and native auto-merge are still park
 
 Dependabot PRs into `dev` need no clicks when they are boring. `.github/workflows/dependabot-automerge.yml` runs after `CI` finishes, and `scripts/dependabot-automerge.sh` squash-merges the PR then starts the staging deploy, if all of these hold (rationale: T-24 in [`tech-decisions.md`](tech-decisions.md)):
 
-- every check is green and the last `dev` deploy didn't fail;
+- the four merge gates (`verify + build`, `branch flow`, `pr-guard`, `GitGuardian Security Checks`) are success on that head SHA, and the last `dev` deploy didn't fail. Gates are read from the REST check-runs / commit-status APIs (same path as *Auto-merge into dev*), not `gh pr checks`;
 - every commit is a signed Dependabot commit, so a human push to the branch (even *Update branch*) leaves it for you;
-- only the root `package.json` and `package-lock.json` changed, so GitHub Actions bumps stay manual;
-- no package takes a major bump, or a 0.x minor bump (`three`, `esbuild`, `@types/three`). Those you review.
+- only a non-empty subset of `package-lock.json`, root `package.json`, and `packages/*/package.json` changed, so GitHub Actions bumps stay manual;
+- `scripts/classify-lockfile-update.ts` finds only patch/minor bumps (**$0 fast path**, no LLM), **or** it flags a breaking bump and `scripts/review-dependabot-bump.ts` gets a DeepSeek `merge` verdict after those deterministic gates pass. DeepSeek is fail-closed (missing `DEEPSEEK_API_KEY`, HTTP/timeout, bad JSON, or any non-`merge` decision → hold + PR comment). Transitive / tooling bumps can merge; direct runtime majors stay for you.
 
 Production is unchanged: `dev` → `main` is still a release PR you or a release task opens.
 
-To see why a PR was or wasn't merged, open the *Dependabot automerge* run for its CI run; the reason is in the log. To dry-run locally: `GH_REPO=goodeats/canvas-sketch-vibe PR_NUMBER=<n> HEAD_SHA=<head sha> DRY_RUN=1 scripts/dependabot-automerge.sh`. To pause it, set the repository variable `DEPENDABOT_AUTOMERGE=off` (*Settings → Secrets and variables → Actions → Variables*). If a merged update breaks staging, `git revert` it on a branch into `dev`; the failed deploy also pauses further automerges until `dev` deploys green.
+To see why a PR was or wasn't merged, open the *Dependabot automerge* run for its CI run; the reason is in the log (and on a DeepSeek hold, a PR comment keyed to the head SHA). To dry-run locally: `GH_REPO=goodeats/canvas-sketch-vibe PR_NUMBER=<n> HEAD_SHA=<head sha> DRY_RUN=1 scripts/dependabot-automerge.sh`. To pause it, set the repository variable `DEPENDABOT_AUTOMERGE=off` (*Settings → Secrets and variables → Actions → Variables*). If a merged update breaks staging, `git revert` it on a branch into `dev`; the failed deploy also pauses further automerges until `dev` deploys green.
 
 ## Auto-merge into dev
 
 Routine PRs into `dev` (engine work, docs, UI) opt in. Agents do not hand-merge them. Pat still merges infra PRs by hand. `dev` → `main` never takes this path.
 
-1. The PR body contains `Fixes PAT-xxx`.
+1. The PR body contains `Fixes PAT-xxx`. When a GitHub issue exists, it also contains `Closes #<github issue>`.
 2. The author adds the label `automerge` (`gh pr edit <n> --add-label automerge`). `.github/workflows/dev-automerge.yml` runs on that label (`pull_request`, same-repo only — not `pull_request_target`, which GitHub blocks by default on public repos since Dec 2026), checks out `dev` (never the PR head), and squash-merges when `verify + build`, `branch flow`, `pr-guard`, and `GitGuardian Security Checks` are success. Skipped or neutral on those four does not count. A cancelled duplicate of a required check (left by cancel-in-progress) is ignored when a later non-cancelled run exists. Other checks, including the automerge job itself, are ignored. Those four are read from the REST check-runs and commit-status APIs. If that read still fails after three attempts over about two minutes, the job fails instead of exiting green. A label added before the gates finish is picked up when CI, branch flow, pr-guard, a non-Actions check suite (GitGuardian), or a commit status completes. The last staging deploy must not be red. Then it starts Deploy. A `GITHUB_TOKEN` merge does not start Deploy by itself.
 3. Once *Allow auto-merge* is on, `gh pr merge <n> --auto --squash` does the same wait inside GitHub. That setting is off today; the label is the path that works on this plan.
 

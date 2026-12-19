@@ -97,7 +97,7 @@ function scanFrameCoverage(
 
 describe('engine 2.9.0 rotatable tessellate (PAT-124)', () => {
   it('is the current released engine', () => {
-    expect(ENGINE_VERSION).toBe('2.13.0');
+    expect(ENGINE_VERSION).toBe('2.14.0');
     expect(isReleasedEngine('2.9.0')).toBe(true);
   });
 

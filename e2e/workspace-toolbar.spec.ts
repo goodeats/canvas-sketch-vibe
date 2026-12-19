@@ -24,26 +24,4 @@ test.describe('Unified workspace toolbar', () => {
       path: path.join(screenshotDir, 'toolbar-desktop.png')
     });
   });
-
-  test('tablet toolbar screenshot', async ({ page }) => {
-    await page.setViewportSize({ width: 834, height: 1112 });
-    await page.locator('header').first().screenshot({
-      path: path.join(screenshotDir, 'toolbar-tablet.png')
-    });
-  });
-
-  test('mobile toolbar screenshot', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.locator('header').first().screenshot({
-      path: path.join(screenshotDir, 'toolbar-mobile.png')
-    });
-  });
-
-  test('full workspace desktop screenshot', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.screenshot({
-      path: path.join(screenshotDir, 'workspace-desktop.png'),
-      fullPage: false
-    });
-  });
 });

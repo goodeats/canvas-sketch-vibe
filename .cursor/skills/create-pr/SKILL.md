@@ -57,6 +57,8 @@ Avoid: `Update files` or a laundry list of paths.
 
 Fixes PAT-xxx
 
+Closes #<github-issue>
+
 ## Skills & docs
 
 [Added/updated: path(s) — or "none needed: <one-line why>"]
@@ -69,6 +71,8 @@ Fixes PAT-xxx
 ```
 
 `Fixes PAT-xxx` is the line Linear's GitHub integration reads. On merge it moves that issue to Done. Omit it only when the PR has no Linear issue. Keep the id exact (`Fixes PAT-128`).
+
+When a GitHub issue exists for the same work, also include `Closes #<github-issue>` (for example `Closes #84`). `dev` is the default branch, so GitHub auto-closes that issue on merge. The `close-linked-issue` workflow is the backup when a PR only has `Source issue: #N` or a `PAT-XXX` title match. Omit `Closes #…` when there is no GitHub issue.
 
 Keep file paths and inline code exactly as written. Do not cut a sentence at a period inside a path like `scripts/agent-loop.ts`.
 
@@ -113,6 +117,8 @@ gh pr create --base dev --title "..." --body "$(cat <<'EOF'
 [PAT-xxx](https://linear.app/patndev/issue/PAT-xxx)
 
 Fixes PAT-xxx
+
+Closes #<github-issue>
 
 ## Skills & docs
 
