@@ -1519,7 +1519,14 @@ export async function runAgentLoop(args) {
   const resume = Boolean(args.resume);
   const maxIterations = Number(args['max-iterations'] || MAX_ITERATIONS);
   const maxUsd = Number(args['max-usd'] || MAX_USD);
-  const maxDiffLines = resolveMaxDiffLines(args['max-diff-lines'], process.env.AGENT_MAX_DIFF_LINES);
+  // In resume mode the CLI override applies only to changes since handoff.
+  const branchLimit = resolveMaxDiffLines(
+    resume ? undefined : args['max-diff-lines'],
+    process.env.AGENT_MAX_DIFF_LINES
+  );
+  const repairLimit = resume
+    ? resolveMaxDiffLines(args['max-diff-lines'] ?? String(DEFAULT_RESUME_MAX_DIFF_LINES), undefined)
+    : null;
   const baseRef = 'origin/dev';
   const issueNumber = args['issue-number'] != null ? String(args['issue-number']) : null;
   const commentTarget = args['comment-target'] ? String(args['comment-target']) : issueNumber;
@@ -1620,12 +1627,12 @@ export async function runAgentLoop(args) {
   };
 
   const checkResumeDiffCap = () => {
-    if (!resume || !handoffSha || dryRun) return null;
+    if (repairLimit === null || !handoffSha || dryRun) return null;
     // Stage first so untracked files count; --cached vs handoff SHA is the full delta.
     const measured = measureResumeDiffAgainstHandoff({ repoRoot, handoffSha });
-    if (measured.exceeded(maxDiffLines)) {
+    if (measured.exceeded(repairLimit)) {
       return {
-        reason: `resume diff exceeds --max-diff-lines (${maxDiffLines}): ${measured.shortstat || 'no shortstat'}`,
+        reason: `resume diff exceeds --max-diff-lines (${repairLimit}): ${measured.shortstat || 'no shortstat'}`,
         shortstat: measured.shortstat
       };
     }
@@ -1639,7 +1646,18 @@ export async function runAgentLoop(args) {
     if (numstat.status !== 0) {
       return `Could not check the diff line cap: ${numstat.stderr.trim() || numstat.error?.message || `git diff exited ${numstat.status}`}`;
     }
-    return diffLineCapFailure(numstat.stdout, maxDiffLines);
+    return diffLineCapFailure(numstat.stdout, branchLimit);
+  };
+
+  const stopForBranchLimit = () => {
+    const failure = checkOriginDevDiffCap();
+    if (!failure) return false;
+    stopReason = failure;
+    result = failure.startsWith('Could not check the diff line cap:') ? 'error' : 'capped';
+    if (result === 'capped' && commentTarget) {
+      gh(['issue', 'comment', commentTarget, '--body', failure], { cwd: repoRoot });
+    }
+    return true;
   };
 
   if (!dryRun && !process.env.DEEPSEEK_API_KEY) {
@@ -1664,7 +1682,7 @@ export async function runAgentLoop(args) {
   }
 
   // --resume: evaluate the handed-off branch before any model call.
-  if (resume) {
+  if (resume && !stopForBranchLimit()) {
     if (dryRun) {
       lastCheck = { status: 0, stdout: 'ok', stderr: '' };
     } else {
@@ -1689,7 +1707,7 @@ export async function runAgentLoop(args) {
     }
   }
 
-  if (!(resume && result === 'success')) {
+  if (result === 'failed') {
     for (let iteration = 1; iteration <= maxIterations; iteration++) {
       const pre = decideLoopAction({
         iteration: iteration - 1,
@@ -1749,20 +1767,7 @@ export async function runAgentLoop(args) {
         tokens = mergeTokenUsage(tokens, parsed);
         estimatedUsd = Math.round((estimatedUsd + parsed.estimatedUsd) * 1e6) / 1e6;
 
-        const capFailure = checkOriginDevDiffCap();
-        if (capFailure) {
-          if (capFailure.startsWith('Could not check the diff line cap:')) {
-            result = 'error';
-            stopReason = capFailure;
-          } else {
-            result = 'capped';
-            stopReason = capFailure;
-            if (commentTarget) {
-              gh(['issue', 'comment', commentTarget, '--body', capFailure], { cwd: repoRoot });
-            }
-          }
-          break;
-        }
+        if (stopForBranchLimit()) break;
 
         const overDiff = checkResumeDiffCap();
         if (overDiff) {
