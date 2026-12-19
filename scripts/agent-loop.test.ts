@@ -20,6 +20,7 @@ import {
   diffExceedsMaxLines,
   diffLineCapFailure,
   estimateUsdFromTokens,
+  extractFailureExcerpt,
   firstIssueParagraph,
   flattenIssueCommentPages,
   formatAgentPrTitle,
@@ -38,6 +39,7 @@ import {
   readPrTemplate,
   readTitleFile,
   shouldAddAutomergeLabel,
+  stripAnsi,
   summarizeAgentPrChange,
   ticketSlugFrom,
   updateBranchFromDevThenAutomerge
@@ -120,11 +122,168 @@ describe('parseOpenCodeJsonl', () => {
   });
 });
 
+/** Realistic `npm run verify` prefixes: earlier steps print headers even when they pass. */
+function verifyLogThrough(lastStep: string, body: string): string {
+  const steps = ['check:structure', 'lint', 'typecheck', 'test:unit', 'test:core', 'test:mcp'];
+  const end = steps.indexOf(lastStep);
+  const ran = end === -1 ? [lastStep] : steps.slice(0, end + 1);
+  const headers = ran
+    .map(
+      (name) =>
+        `\n> canvas-sketch-vibe@0.0.0 ${name}\n> ${
+          name === 'lint'
+            ? 'biome ci .'
+            : name === 'check:structure'
+              ? 'tsx scripts/check-structure.ts'
+              : name
+        }\n`
+    )
+    .join('');
+  return `> canvas-sketch-vibe@0.0.0 verify\n> npm run check:structure && npm run lint && npm run typecheck && npm run test:unit && npm run test:core && npm run test:mcp\n${headers}\n${body}\n`;
+}
+
 describe('classifyFailingCheck', () => {
-  it('detects common verify stages', () => {
+  it('detects common verify stages from isolated failure text', () => {
     expect(classifyFailingCheck('npm run typecheck\nerror TS2304')).toBe('typecheck');
-    expect(classifyFailingCheck('biome ci .\nlint failed')).toBe('lint');
+    expect(
+      classifyFailingCheck(
+        '> canvas-sketch-vibe@0.0.0 lint\n> biome ci .\nFound 2 errors.\nnpm error Lifecycle script `lint` failed with error:'
+      )
+    ).toBe('lint');
     expect(classifyFailingCheck('react-router build failed')).toBe('build');
+  });
+
+  it('does not misclassify a typecheck failure after a passing check:structure header (PAT-307)', () => {
+    // Catches: first-match on `check:structure` from every `npm run verify` log.
+    const log = verifyLogThrough(
+      'typecheck',
+      [
+        'check-structure: ok',
+        'Checked 10 files in 20ms. No fixes applied.',
+        'Found 0 errors.',
+        'Found 0 warnings.',
+        "scripts/agent-loop.ts(10,7): error TS6133: 'unused' is declared but its value is never read.",
+        'npm error Lifecycle script `typecheck` failed with error:',
+        'npm error code 2'
+      ].join('\n')
+    );
+    expect(classifyFailingCheck(log)).toBe('typecheck');
+    expect(classifyFailingCheck(log)).not.toBe('check:structure');
+  });
+
+  it('classifies Biome lint errors after a passing check:structure header', () => {
+    const log = verifyLogThrough(
+      'lint',
+      [
+        'check-structure: ok',
+        'src/features/preview/runtime/triangle-scene.ts:12:3 lint/correctness/noUnusedVariables ━━━━━━━━━━',
+        '',
+        '  × This variable unusedName is unused.',
+        '',
+        'Checked 40 files in 1s. No fixes applied.',
+        'Found 2 errors.',
+        'Found 80 warnings.',
+        'npm error Lifecycle script `lint` failed with error:'
+      ].join('\n')
+    );
+    expect(classifyFailingCheck(log)).toBe('lint');
+  });
+
+  it('classifies a Vitest failure after earlier verify steps passed', () => {
+    const log = verifyLogThrough(
+      'test:unit',
+      [
+        'check-structure: ok',
+        'Found 0 errors.',
+        '',
+        ' ✓ scripts/diff-line-cap.test.ts (2 tests) 3ms',
+        ' ❯ scripts/agent-loop.test.ts (1 test | 1 failed) 12ms',
+        '   × classifyFailingCheck > detects typecheck 5ms',
+        "     → expected 'check:structure' to be 'typecheck'",
+        '',
+        '⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯',
+        '',
+        ' FAIL  scripts/agent-loop.test.ts > classifyFailingCheck > detects typecheck',
+        "AssertionError: expected 'check:structure' to be 'typecheck'",
+        '',
+        ' Test Files  1 failed | 2 passed (3)',
+        'npm error Lifecycle script `test:unit` failed with error:'
+      ].join('\n')
+    );
+    expect(classifyFailingCheck(log)).toBe('test:unit');
+  });
+
+  it('still classifies a genuine check:structure failure', () => {
+    const log = [
+      '> canvas-sketch-vibe@0.0.0 verify',
+      '> npm run check:structure && npm run lint && npm run typecheck',
+      '',
+      '> canvas-sketch-vibe@0.0.0 check:structure',
+      '> tsx scripts/check-structure.ts',
+      '',
+      'Fix: rename scripts/agentLoop.ts to scripts/agent-loop.ts (kebab-case under scripts/ is required).',
+      'npm error Lifecycle script `check:structure` failed with error:',
+      'npm error code 1'
+    ].join('\n');
+    expect(classifyFailingCheck(log)).toBe('check:structure');
+  });
+});
+
+describe('stripAnsi / extractFailureExcerpt', () => {
+  const esc = String.fromCharCode(0x1b);
+
+  it('strips CSI color codes from Biome-style output', () => {
+    const colored = `${esc}[31m✖${esc}[0m error${esc}[1m bold${esc}[22m`;
+    expect(stripAnsi(colored)).toBe('✖ error bold');
+    expect(stripAnsi(colored).includes(esc)).toBe(false);
+  });
+
+  it('prioritizes TS/Biome/Vitest errors over warning noise and drops ANSI', () => {
+    // Catches: retry prompts that were ~4k of Biome warnings before the real error.
+    const warningBlock = Array.from(
+      { length: 80 },
+      (_, i) =>
+        `${esc}[33msrc/legacy/file-${i}.ts:1:1 lint/style/useConst ━━━━━━━━━━${esc}[0m\n  ${esc}[33m⚠${esc}[0m This let could be a const.\n`
+    ).join('');
+    const log = verifyLogThrough(
+      'typecheck',
+      [
+        'check-structure: ok',
+        warningBlock,
+        'Found 0 errors.',
+        'Found 80 warnings.',
+        '',
+        '> canvas-sketch-vibe@0.0.0 typecheck',
+        '> tsc --noEmit',
+        '',
+        `${esc}[91mscripts/agent-loop.ts(42,7): error TS6133: 'unused' is declared but its value is never read.${esc}[0m`,
+        'npm error Lifecycle script `typecheck` failed with error:'
+      ].join('\n')
+    );
+
+    const excerpt = extractFailureExcerpt(log, 800);
+    expect(excerpt.includes(esc)).toBe(false);
+    expect(excerpt).toContain('error TS6133');
+    expect(excerpt).toContain('npm error Lifecycle script `typecheck`');
+    expect(excerpt.toLowerCase()).not.toContain('this let could be a const');
+    expect(excerpt).not.toContain('Found 80 warnings');
+    // Real error must appear early enough that a short prompt budget still sees it.
+    expect(excerpt.indexOf('TS6133')).toBeLessThan(400);
+  });
+
+  it('keeps Biome error lines when lint fails amid warnings', () => {
+    const log = [
+      `${esc}[33m⚠${esc}[0m noisy warning line that should drop`,
+      'Found 90 warnings.',
+      `${esc}[31m✖${esc}[0m This variable unusedName is unused.`,
+      'Found 2 errors.',
+      'npm error Lifecycle script `lint` failed with error:'
+    ].join('\n');
+    const excerpt = extractFailureExcerpt(log, 500);
+    expect(excerpt).toContain('✖');
+    expect(excerpt).toContain('Found 2 errors');
+    expect(excerpt).not.toContain('noisy warning');
+    expect(excerpt).not.toContain('Found 90 warnings');
   });
 });
 

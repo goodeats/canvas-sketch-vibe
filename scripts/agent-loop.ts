@@ -96,15 +96,194 @@ export const PEAK_RATES_PER_MILLION = Object.freeze({
   output: 1.2
 });
 
-const CHECK_PATTERNS = [
-  { name: 'check:structure', re: /check:structure|npm run check:structure/i },
-  { name: 'lint', re: /\blint\b|biome/i },
-  { name: 'typecheck', re: /typecheck|error TS\d+/i },
-  { name: 'test:unit', re: /test:unit|FAIL\s+.*unit/i },
-  { name: 'test:core', re: /test:core|triangle-core/i },
-  { name: 'test:mcp', re: /test:mcp|triangle-mcp/i },
-  { name: 'build', re: /\bbuild\b|react-router build/i }
-];
+/**
+ * Ordered verify/build steps. `npm run verify` runs these with `&&`, so a failure
+ * stops the chain and the last script header in the log is usually the failing step.
+ * Matching earlier passing headers (especially `check:structure`) is the PAT-307 bug.
+ */
+export const VERIFY_CHECK_NAMES = Object.freeze([
+  'check:structure',
+  'lint',
+  'typecheck',
+  'test:unit',
+  'test:core',
+  'test:mcp',
+  'build'
+] as const);
+
+/** ESC byte as a string — avoid control chars in regex literals (Biome). */
+const ESC = String.fromCharCode(0x1b);
+const BEL = String.fromCharCode(0x07);
+/** CSI / OSC ANSI sequences that turn up in Biome and Vitest TTY output. */
+const ANSI_ESCAPE_RE = new RegExp(
+  `${ESC}(?:\\[[0-9;?]*[ -/]*[@-~]|\\][^${BEL}${ESC}]*(?:${BEL}|${ESC}\\\\)|[@-Z\\\\-_])`,
+  'g'
+);
+
+/**
+ * Strip terminal color/control sequences so retry prompts and escalation comments
+ * stay readable in GitHub markdown.
+ *
+ * @param {string} text
+ */
+export function stripAnsi(text: string): string {
+  return String(text ?? '').replace(ANSI_ESCAPE_RE, '');
+}
+
+/**
+ * True for lines that usually name the real failure (compiler, Biome error, Vitest,
+ * check:structure Fix, npm lifecycle) rather than non-fatal warnings.
+ *
+ * @param {string} line
+ */
+export function isPriorityFailureLine(line: string): boolean {
+  const s = String(line ?? '');
+  if (/\berror TS\d+\b/.test(s)) return true;
+  if (/\bFAIL\b/.test(s)) return true;
+  if (/\bAssertionError\b/.test(s)) return true;
+  if (/\bnpm error\b/i.test(s) || /\bELIFECYCLE\b/.test(s)) return true;
+  if (/Lifecycle script `[^`]+` failed/i.test(s)) return true;
+  if (/^Fix:/m.test(s.trimStart())) return true;
+  if (/Found [1-9]\d* errors?\b/i.test(s)) return true;
+  if (/[✖×]/.test(s)) return true;
+  // Biome / generic error lines that are not warnings.
+  if (/\berror\b/i.test(s) && !/\bwarn(?:ing)?\b/i.test(s)) return true;
+  return false;
+}
+
+/**
+ * Non-fatal noise that drowned retry prompts (~4k of Biome warnings before the error).
+ *
+ * @param {string} line
+ */
+export function isFailureNoiseLine(line: string): boolean {
+  const s = String(line ?? '');
+  if (/[⚠]/.test(s)) return true;
+  if (/Found \d+ warnings?\b/i.test(s)) return true;
+  if (/\bwarn(?:ing)?\b/i.test(s) && !/\berror\b/i.test(s) && !/\berror TS\d+\b/.test(s)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Clean verify/build failure text for model prompts and GitHub comments: strip ANSI,
+ * drop warning-only noise when real errors exist, and lead with those errors so a
+ * short prompt budget still sees the real failure immediately.
+ *
+ * @param {string} log
+ * @param {number} [maxChars]
+ */
+export function extractFailureExcerpt(log: string, maxChars = 4000): string {
+  const limit = Math.max(0, Number(maxChars) || 0);
+  const text = stripAnsi(log).replace(/\r\n/g, '\n');
+  if (!text.trim() || limit === 0) return '';
+
+  const lines = text.split('\n');
+  const priorityLines = lines.filter((line) => isPriorityFailureLine(line));
+  const filtered = priorityLines.length > 0 ? lines.filter((line) => !isFailureNoiseLine(line)) : lines;
+  const cleaned = filtered.join('\n').trimEnd();
+  if (cleaned.length <= limit) return cleaned;
+
+  if (priorityLines.length > 0) {
+    const focus = priorityLines.join('\n').trimEnd();
+    if (focus.length >= limit) {
+      const slice = focus.slice(-limit);
+      const nl = slice.indexOf('\n');
+      return `… (earlier output omitted)\n${nl === -1 ? slice : slice.slice(nl + 1)}`;
+    }
+    const mark = '\n\n… (context)\n';
+    const room = limit - focus.length - mark.length;
+    if (room < 40) return focus;
+    // Prefer nearby filtered context after dropping the already-shown error lines.
+    const withoutFocus = cleaned.includes(focus)
+      ? cleaned
+          .replace(focus, '')
+          .replace(/\n{3,}/g, '\n\n')
+          .trim()
+      : cleaned;
+    const ctxTail = withoutFocus.slice(-room);
+    const nl = ctxTail.indexOf('\n');
+    const ctx = (nl === -1 ? ctxTail : ctxTail.slice(nl + 1)).trim();
+    return ctx ? `${focus}${mark}${ctx}` : focus;
+  }
+
+  const tail = cleaned.slice(-limit);
+  const firstNl = tail.indexOf('\n');
+  const body = firstNl === -1 ? tail : tail.slice(firstNl + 1);
+  return `… (earlier output omitted)\n${body}`;
+}
+
+/**
+ * Last npm script header among `names` that appears in the log (npm prints
+ * `> pkg@version name` then `> command` before each script).
+ *
+ * @param {string} text
+ * @param {readonly string[]} names
+ */
+function lastVerifyStepHeader(text: string, names: readonly string[]): string | null {
+  let bestName: string | null = null;
+  let bestIndex = -1;
+  for (const name of names) {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    // Match `> … check:structure` / `npm run check:structure` script headers only —
+    // not every incidental mention of "lint" or "build" in an error message.
+    const re = new RegExp(
+      `(?:^|\\n)>\\s+[^\\n]*\\b${escaped}\\b|(?:^|\\n)\\s*(?:npm run|npm error)\\s+${escaped}\\b`,
+      'gi'
+    );
+    for (const match of text.matchAll(re)) {
+      if (match.index != null && match.index >= bestIndex) {
+        bestIndex = match.index;
+        bestName = name;
+      }
+    }
+  }
+  return bestName;
+}
+
+/**
+ * Classify which check failed from combined verify/build logs.
+ * Prefer npm lifecycle / diagnostics over the first passing step header.
+ *
+ * @param {string} output
+ * @returns {string}
+ */
+export function classifyFailingCheck(output: string): string {
+  const text = stripAnsi(output);
+  if (!text.trim()) return 'unknown';
+
+  const lifecycle = /Lifecycle script `([^`]+)` failed/i.exec(text);
+  if (lifecycle) {
+    const name = lifecycle[1];
+    if ((VERIFY_CHECK_NAMES as readonly string[]).includes(name)) return name;
+  }
+
+  // Strong diagnostics beat earlier passing step headers (PAT-307).
+  if (/\berror TS\d+\b/.test(text)) return 'typecheck';
+
+  if (/\bFAIL\b/.test(text) || /\bAssertionError\b/.test(text)) {
+    return lastVerifyStepHeader(text, ['test:unit', 'test:core', 'test:mcp']) ?? 'test:unit';
+  }
+
+  // Biome failed with errors (warnings alone / "Found 0 errors" do not fail `biome ci`).
+  if (
+    /Found [1-9]\d* errors?\b/i.test(text) ||
+    (/[✖×]/.test(text) && (/\bbiome\b/i.test(text) || /\blint\b/i.test(text)))
+  ) {
+    return 'lint';
+  }
+
+  // check:structure prints `Fix:` lines when it fails.
+  if (/^Fix:/m.test(text) && /check:structure/.test(text)) {
+    const last = lastVerifyStepHeader(text, VERIFY_CHECK_NAMES);
+    if (!last || last === 'check:structure') return 'check:structure';
+  }
+
+  if (/react-router build/i.test(text) && /\bfailed\b/i.test(text)) return 'build';
+
+  return lastVerifyStepHeader(text, VERIFY_CHECK_NAMES) ?? 'unknown';
+}
 
 /**
  * @param {{ input?: number, output?: number, reasoning?: number, cache?: { read?: number, write?: number } }} tokens
@@ -165,18 +344,6 @@ export function parseOpenCodeJsonl(jsonl) {
   }
   const estimatedUsd = sawCost ? reportedCost : estimateUsdFromTokens(tokens);
   return { tokens, estimatedUsd, reportedCost: sawCost ? reportedCost : null, lastText };
-}
-
-/**
- * @param {string} output
- * @returns {string}
- */
-export function classifyFailingCheck(output) {
-  const text = String(output ?? '');
-  for (const { name, re } of CHECK_PATTERNS) {
-    if (re.test(text)) return name;
-  }
-  return 'unknown';
 }
 
 /**
@@ -299,7 +466,7 @@ ${String(args.agentsMd ?? '').trim()}
 ## Failing check output
 
 \`\`\`
-${output.slice(-12000)}
+${extractFailureExcerpt(output, 12000) || '(no failing output)'}
 \`\`\`
 `;
 }
@@ -1457,7 +1624,7 @@ function mergeTokenUsage(total, parsed) {
 }
 
 function appendFailure(history, iteration, check, log) {
-  const snippet = String(log).slice(-4000);
+  const snippet = extractFailureExcerpt(log, 4000);
   return `${history}\n\n### Iteration ${iteration} failed on \`${check}\`\n\`\`\`\n${snippet}\n\`\`\`\n`;
 }
 
@@ -1593,7 +1760,7 @@ export async function runAgentLoop(args) {
       `Pat: take over (Cursor Auto is fine), or re-label after fixing the stuck check.`,
       '',
       '```',
-      String(`${lastCheck.stdout}\n${lastCheck.stderr}`).slice(-2500),
+      extractFailureExcerpt(`${lastCheck.stdout}\n${lastCheck.stderr}`, 2500),
       '```'
     ]
       .filter((line) => line != null)
