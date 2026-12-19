@@ -108,6 +108,102 @@ const CHECK_PATTERNS = [
 ];
 
 /**
+ * Strip terminal color/control sequences so retry prompts and escalation comments
+ * stay readable in GitHub markdown. Wraps Node's VT stripper for a stable export.
+ *
+ * @param {string} text
+ */
+export function stripAnsi(text: string): string {
+  return stripVTControlCharacters(String(text ?? ''));
+}
+
+/**
+ * True for lines that usually name the real failure (compiler, Biome error, Vitest,
+ * check:structure Fix, npm lifecycle) rather than non-fatal warnings.
+ * Passing Biome summaries like "Found 0 errors." are never priority.
+ *
+ * @param {string} line
+ */
+export function isPriorityFailureLine(line: string): boolean {
+  const s = String(line ?? '');
+  // Passing Biome / tool summaries must not crowd out real errors (PAT-307).
+  if (/Found 0 errors?\b/i.test(s)) return false;
+  if (/\berror TS\d+\b/.test(s)) return true;
+  if (/\bFAIL\b/.test(s)) return true;
+  if (/\bAssertionError\b/.test(s)) return true;
+  if (/\bnpm error\b/i.test(s) || /\bELIFECYCLE\b/.test(s)) return true;
+  if (/Lifecycle script `[^`]+` failed/i.test(s)) return true;
+  if (/^Fix:/m.test(s.trimStart())) return true;
+  if (/Found [1-9]\d* errors?\b/i.test(s)) return true;
+  if (/[✖×]/.test(s)) return true;
+  // Biome / generic error lines that are not warnings.
+  if (/\berror\b/i.test(s) && !/\bwarn(?:ing)?\b/i.test(s)) return true;
+  return false;
+}
+
+/**
+ * Non-fatal noise that drowned retry prompts (~4k of Biome warnings before the error).
+ *
+ * @param {string} line
+ */
+export function isFailureNoiseLine(line: string): boolean {
+  const s = String(line ?? '');
+  if (/[⚠]/.test(s)) return true;
+  if (/Found \d+ warnings?\b/i.test(s)) return true;
+  if (/\bwarn(?:ing)?\b/i.test(s) && !/\berror\b/i.test(s) && !/\berror TS\d+\b/.test(s)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Clean verify/build failure text for model prompts and GitHub comments: strip ANSI,
+ * drop warning-only noise when real errors exist, and lead with those errors so a
+ * short prompt budget still sees the real failure immediately.
+ *
+ * @param {string} log
+ * @param {number} [maxChars]
+ */
+export function extractFailureExcerpt(log: string, maxChars = 4000): string {
+  const limit = Math.max(0, Number(maxChars) || 0);
+  const text = stripAnsi(log).replace(/\r\n/g, '\n');
+  if (!text.trim() || limit === 0) return '';
+
+  const lines = text.split('\n');
+  const priorityLines = lines.filter((line) => isPriorityFailureLine(line));
+  const filtered = priorityLines.length > 0 ? lines.filter((line) => !isFailureNoiseLine(line)) : lines;
+  const cleaned = filtered.join('\n').trimEnd();
+  if (cleaned.length <= limit) return cleaned;
+
+  if (priorityLines.length > 0) {
+    const focus = priorityLines.join('\n').trimEnd();
+    if (focus.length >= limit) {
+      const slice = focus.slice(-limit);
+      const nl = slice.indexOf('\n');
+      return `… (earlier output omitted)\n${nl === -1 ? slice : slice.slice(nl + 1)}`;
+    }
+    const mark = '\n\n… (context)\n';
+    const room = limit - focus.length - mark.length;
+    if (room < 40) return focus;
+    const withoutFocus = cleaned.includes(focus)
+      ? cleaned
+          .replace(focus, '')
+          .replace(/\n{3,}/g, '\n\n')
+          .trim()
+      : cleaned;
+    const ctxTail = withoutFocus.slice(-room);
+    const nl = ctxTail.indexOf('\n');
+    const ctx = (nl === -1 ? ctxTail : ctxTail.slice(nl + 1)).trim();
+    return ctx ? `${focus}${mark}${ctx}` : focus;
+  }
+
+  const tail = cleaned.slice(-limit);
+  const firstNl = tail.indexOf('\n');
+  const body = firstNl === -1 ? tail : tail.slice(firstNl + 1);
+  return `… (earlier output omitted)\n${body}`;
+}
+
+/**
  * @param {{ input?: number, output?: number, reasoning?: number, cache?: { read?: number, write?: number } }} tokens
  * @param {typeof PEAK_RATES_PER_MILLION} [rates]
  */
@@ -314,7 +410,7 @@ ${String(args.agentsMd ?? '').trim()}
 ## Failing check output
 
 \`\`\`
-${output.slice(-12000)}
+${extractFailureExcerpt(output, 12000) || '(no failing output)'}
 \`\`\`
 `;
 }
@@ -1472,7 +1568,7 @@ function mergeTokenUsage(total, parsed) {
 }
 
 function appendFailure(history, iteration, check, log) {
-  const snippet = String(log).slice(-4000);
+  const snippet = extractFailureExcerpt(log, 4000);
   return `${history}\n\n### Iteration ${iteration} failed on \`${check}\`\n\`\`\`\n${snippet}\n\`\`\`\n`;
 }
 
@@ -1615,7 +1711,7 @@ export async function runAgentLoop(args) {
       `Pat: take over (Cursor Auto is fine), or re-label after fixing the stuck check.`,
       '',
       '```',
-      String(`${lastCheck.stdout}\n${lastCheck.stderr}`).slice(-2500),
+      extractFailureExcerpt(`${lastCheck.stdout}\n${lastCheck.stderr}`, 2500),
       '```'
     ]
       .filter((line) => line != null)
