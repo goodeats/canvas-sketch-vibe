@@ -121,7 +121,7 @@ The prepare-branch step then:
 1. `git fetch origin agent/<slug>`, then checks out that tip instead of `origin/dev`.
 2. If the remote branch is still missing after fetch: **escalate** (issue comment), clear `from-local` + `agent-build`, and **do not** rebuild from `dev`.
 3. On a real resume: passes `--resume --max-iterations 2 --max-usd 0.10 --max-diff-lines 40` plus `--failure-file` (filtered comment body only — never shell-interpolated) and `--issue-labels-file`.
-4. The loop runs `npm run verify` (+ `build`) first. Green → publish with **no** model call. Red → `buildFixPrompt` fix-only rounds; after each round it `git add -A` and measures `git diff --cached --shortstat` vs the handoff SHA (untracked files count) and escalates past `--max-diff-lines`.
+4. The loop checks the inherited branch against the overall limit before running `npm run verify` (+ `build`). Green → publish with **no** model call. Red → `buildFixPrompt` fix-only rounds; after each round it `git add -A` and measures `git diff --cached --shortstat` vs the handoff SHA (untracked files count) and escalates past `--max-diff-lines`.
 5. On finish (success, fail, or missing-branch escalate), removes `from-local` and `agent-build`. Never adds `agent-local`.
 
 Operator notes for the Mac side: [`docs/local-agent-setup.md`](local-agent-setup.md#handoff-to-deepseek).
@@ -180,7 +180,7 @@ If the merge hits a conflict (or otherwise fails), the loop **does not** add `au
 | Estimated spend | $2 |
 | Job timeout | 90 minutes |
 | Same-check streak | stop after 2 consecutive failures on the same check (`typecheck`, `lint`, …) |
-| Diff lines | 400 added plus deleted lines across committed changes from the merge base with `origin/dev` |
+| Diff lines | 400 additions plus deletions from the merge base with `origin/dev` across all commits, including inherited changes (`AGENT_MAX_DIFF_LINES`). On resume, `--max-diff-lines` limits only the cumulative repair since handoff (default 40). On ordinary runs it overrides the branch limit. |
 
 Estimated USD uses OpenCode `step_finish.cost` when present; otherwise DeepSeek Flash **peak** rates (cache-miss input $0.30 / cache-hit $0.006 / output $1.20 per 1M tokens) so the cap stays conservative during peak hours.
 
