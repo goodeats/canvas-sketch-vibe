@@ -49,7 +49,9 @@ function issueText(input: unknown): string {
 
 function parsedFields(input: unknown[]): FieldDesign[] {
   const parsed = parseRecipe(recipe(input));
-  return parsed.layers[0]?.designs.fields!;
+  const fields = parsed.layers[0]?.designs.fields;
+  if (fields === undefined) throw new Error('expected parsed fields');
+  return fields;
 }
 
 function fieldAt(fields: FieldDesign[], index: number): FieldDesign {
@@ -314,7 +316,8 @@ describe('field fixture goldens', () => {
   for (const { name, types, targets } of cases) {
     it(`${name}: scene JSON, SVG, and PNG for seed golden`, async () => {
       const parsed = parseRecipe(JSON.parse(readFileSync(join(recipesRoot, `${name}.json`), 'utf8')));
-      const fields = parsed.layers[0]?.designs.fields!;
+      const fields = parsed.layers[0]?.designs.fields;
+      if (fields === undefined) throw new Error(`expected parsed fields for ${name}`);
       expect(fields.map((field) => field.type)).toEqual(expect.arrayContaining([...types]));
       expect(fields.map((field) => field.target)).toEqual(expect.arrayContaining([...targets]));
 
