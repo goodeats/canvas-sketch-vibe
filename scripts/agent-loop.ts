@@ -36,6 +36,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stripVTControlCharacters } from 'node:util';
 import { exceedsLineCap, parseNumstat } from './diff-line-cap.js';
 
 export const OPENCODE_CLI_VERSION = '2.3.2';
@@ -97,7 +98,7 @@ export const PEAK_RATES_PER_MILLION = Object.freeze({
 });
 
 const CHECK_PATTERNS = [
-  { name: 'check:structure', re: /check:structure|npm run check:structure/i },
+  { name: 'check:structure', re: /check[-:]structure/i },
   { name: 'lint', re: /\blint\b|biome/i },
   { name: 'typecheck', re: /typecheck|error TS\d+/i },
   { name: 'test:unit', re: /test:unit|FAIL\s+.*unit/i },
@@ -167,16 +168,30 @@ export function parseOpenCodeJsonl(jsonl) {
   return { tokens, estimatedUsd, reportedCost: sawCost ? reportedCost : null, lastText };
 }
 
+const ROOT_SCRIPT_HEADER = /^> canvas-sketch-vibe@\S+ (\S+)[ \t]*$/gm;
+const FAILURE_DIAGNOSTIC =
+  /check-structure: \d+ problem\(s\)|\berror TS\d+\b|^\s*FAIL\s|\b(?:error|failed|failure):|\b(?:lint|build) failed\b|\bFound [1-9]\d* errors?\b|^npm (?:error|ERR!)/im;
+
 /**
- * @param {string} output
- * @returns {string}
+ * npm prints the entire verify chain before any of its stages run. The root
+ * lifecycle headers identify execution, and the && chain stops at the first
+ * failed stage. Workspace lifecycle headers belong to the enclosing root stage.
  */
-export function classifyFailingCheck(output) {
-  const text = String(output ?? '');
-  for (const { name, re } of CHECK_PATTERNS) {
-    if (re.test(text)) return name;
+export function classifyFailingCheck(output: string, processFailed = false): string {
+  // Color codes can wrap the failure markers in captured tool output.
+  const text = stripVTControlCharacters(String(output ?? '')).replace(/\r\n/g, '\n');
+  const lastScript = Array.from(text.matchAll(ROOT_SCRIPT_HEADER)).at(-1);
+  if (lastScript) {
+    const [header, name] = lastScript;
+    const stageOutput = text.slice(lastScript.index + header.length);
+    return CHECK_PATTERNS.some((check) => check.name === name) &&
+      (processFailed || FAILURE_DIAGNOSTIC.test(stageOutput))
+      ? name
+      : 'unknown';
   }
-  return 'unknown';
+
+  const matches = CHECK_PATTERNS.filter(({ re }) => re.test(text));
+  return matches.length === 1 ? matches[0].name : 'unknown';
 }
 
 /**
@@ -1668,7 +1683,7 @@ export async function runAgentLoop(args) {
       failureFeedback = appendFailure(
         failureFeedback,
         0,
-        classifyFailingCheck(`${lastCheck.stdout}\n${lastCheck.stderr}`),
+        classifyFailingCheck(`${lastCheck.stdout}\n${lastCheck.stderr}`, true),
         `${lastCheck.stdout}\n${lastCheck.stderr}`
       );
     }
@@ -1781,7 +1796,7 @@ export async function runAgentLoop(args) {
         break;
       }
 
-      const failingCheck = classifyFailingCheck(`${lastCheck.stdout}\n${lastCheck.stderr}`);
+      const failingCheck = classifyFailingCheck(`${lastCheck.stdout}\n${lastCheck.stderr}`, true);
       if (failingCheck === lastFailingCheck) {
         consecutiveSameCheck += 1;
       } else {
