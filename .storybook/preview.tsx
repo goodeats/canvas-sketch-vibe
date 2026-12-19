@@ -1,7 +1,9 @@
 import type { Preview } from '@storybook/react-vite';
+import { HotkeysProvider } from '@tanstack/react-hotkeys';
 import type { ThemeChoice } from '../shared/theme';
 import { ThemeProvider } from '../src/components/theme-provider';
 import { TooltipProvider } from '../src/components/ui/tooltip';
+import { appHotkeys } from '../src/features/lab/lab-hotkeys';
 import '../src/styles.css';
 
 function themeFromGlobals(value: unknown): ThemeChoice {
@@ -64,9 +66,11 @@ const preview: Preview = {
       return (
         <ThemeProvider key={theme} theme={theme}>
           <TooltipProvider>
-            <div className="min-h-dvh bg-background p-6 text-foreground">
-              <Story />
-            </div>
+            <HotkeysProvider appHotkeys={appHotkeys}>
+              <div className="min-h-dvh bg-background p-6 text-foreground">
+                <Story />
+              </div>
+            </HotkeysProvider>
           </TooltipProvider>
         </ThemeProvider>
       );
