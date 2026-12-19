@@ -61,11 +61,26 @@ public site.
 
 `triangle-core` versions are independent of app deploys. A roll stores the
 exact engine that made it; older pins stay frozen. Current engine:
-**2.14.0**. See [Engine pins](/docs/lab/engines) for why pins matter.
+**2.15.0**. See [Engine pins](/docs/lab/engines) for why pins matter.
 
 Newest first. Filenames in the repo use kebab SemVer (`v2-6-0.ts`).
 Dates use UTC and record when each retained implementation first landed on
 `dev`. The initial two implementations were retained together.
+
+### 2.15.0
+
+**Sierpinski gasket layout** · 2026-12-19
+
+Adds layout style sierpinski: a classic recursive gasket fitted to the layer frame, with stable depth-first cell indices and no extra RNG.
+
+`layout.style: "sierpinski"` with optional `depth` (integer, default 4; depth 0 is
+the root triangle alone). Item count is `3^depth` and must stay within the 200k
+budget (depth above 11 is rejected). The root is one equilateral triangle fitted
+to the layer frame and centered; cells are numbered depth-first as top,
+bottom-left, bottom-right. Size is ignored and rotate must stay defined 0 (or
+compass N). Recipes without sierpinski stay byte-identical to 2.14.0. Pins before
+2.15.0 reject the style. Presets: `sierpinski-depth-0`, `sierpinski-depth-3`,
+`sierpinski-palette-loop`.
 
 ### 2.14.0
 

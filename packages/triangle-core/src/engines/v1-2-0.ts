@@ -95,6 +95,9 @@ function generateLayer(canvas: Canvas, layer: RecipeLayer, layerIndex: number, s
     stroke: createStream(seed, layerIndex, 'stroke'),
     rotate: createStream(seed, layerIndex, 'rotate')
   };
+  if (designs.layout.style === 'sierpinski') {
+    throw new Error(`engine ${ENGINE_V1_2_0} does not support layout sierpinski`);
+  }
   if (designs.layout.style === 'tessellate') {
     throw new Error(`engine ${ENGINE_V1_2_0} does not support layout tessellate`);
   }

@@ -15,6 +15,7 @@ import {
 } from '../src/index.js';
 import { renderPng } from '../src/render/render-png.js';
 import { artwork } from './artwork.js';
+import { usesSierpinski } from './layout-helpers.js';
 
 const recipesRoot = join(import.meta.dirname, '..', 'fixtures', 'recipes', 'v1');
 const goldenSeed = 'golden';
@@ -97,7 +98,7 @@ function scanFrameCoverage(
 
 describe('engine 2.9.0 rotatable tessellate (PAT-124)', () => {
   it('is the current released engine', () => {
-    expect(ENGINE_VERSION).toBe('2.14.0');
+    expect(ENGINE_VERSION).toBe('2.15.0');
     expect(isReleasedEngine('2.9.0')).toBe(true);
   });
 
@@ -136,6 +137,7 @@ describe('engine 2.9.0 rotatable tessellate (PAT-124)', () => {
       ]
     ] as const) {
       const recipe = parseRecipe(structuredRecipe(layout, frame));
+      if (usesSierpinski(recipe)) continue;
       const previous = generate(recipe, goldenSeed, '2.8.0');
       const current = generate(recipe, goldenSeed, '2.9.0');
       expect(artwork(current)).toEqual(artwork(previous));
@@ -147,6 +149,7 @@ describe('engine 2.9.0 rotatable tessellate (PAT-124)', () => {
     let checked = 0;
     for (const file of readdirSync(recipesRoot).filter((name) => name.endsWith('.json'))) {
       const recipe = parseRecipe(JSON.parse(readFileSync(join(recipesRoot, file), 'utf8')));
+      if (usesSierpinski(recipe)) continue;
       const hasAngle = recipe.layers.some(
         (layer) =>
           layer.designs.layout.style === 'tessellate' &&
@@ -232,6 +235,7 @@ describe('engine 2.9.0 rotatable tessellate (PAT-124)', () => {
   it('writes 2.9.0 goldens for 0°, NE, and 17° tessellate fixtures', async () => {
     for (const name of ['tessellate-angle-0', 'tessellate-angle-ne', 'tessellate-angle-17'] as const) {
       const recipe = parseRecipe(JSON.parse(readFileSync(join(recipesRoot, `${name}.json`), 'utf8')));
+      if (usesSierpinski(recipe)) continue;
       const scene = generate(recipe, goldenSeed, '2.9.0');
       expect(scene.engineVersion).toBe('2.9.0');
       await expect(renderSvg(scene)).toMatchFileSnapshot(join('__goldens__', 'v1', `${name}.2-9-0.svg`));

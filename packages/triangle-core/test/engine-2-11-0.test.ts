@@ -5,6 +5,7 @@ import { z } from 'zod';
 import {
   applyToneHex,
   assertItemBudget,
+  ENGINE_VERSION,
   generate,
   ITEM_BUDGET,
   isReleasedEngine,
@@ -19,6 +20,7 @@ import {
 } from '../src/index.js';
 import { recipeV1 } from '../src/recipe/schema-v1.js';
 import { artwork } from './artwork.js';
+import { usesSierpinski } from './layout-helpers.js';
 import { quadrant2x2Uri } from './png-uri.js';
 
 const recipesRoot = join(import.meta.dirname, '..', 'fixtures', 'recipes', 'v1');
@@ -83,6 +85,7 @@ describe('engine 2.11.0 stackable fills and strokes (PAT-262)', () => {
     let checked = 0;
     for (const file of readdirSync(recipesRoot).filter((name) => name.endsWith('.json'))) {
       const recipe = parseRecipe(JSON.parse(readFileSync(join(recipesRoot, file), 'utf8')));
+      if (usesSierpinski(recipe)) continue;
       if (
         recipe.layers.some(
           (layer) =>
@@ -187,7 +190,7 @@ describe('engine 2.11.0 stackable fills and strokes (PAT-262)', () => {
       })
     );
     const scene = generate(recipe, goldenSeed);
-    expect(scene.engineVersion).toBe('2.14.0');
+    expect(scene.engineVersion).toBe(ENGINE_VERSION);
     const item = scene.items[0]!;
     expect(item.paints?.map((paint) => paint.fill ?? paint.stroke)).toEqual([
       '#f4a261',

@@ -13,6 +13,7 @@ import {
   type Scene
 } from '../src/index.js';
 import { applyToneHex } from '../src/tone.js';
+import { usesSierpinski } from './layout-helpers.js';
 import { quadrant2x2Uri } from './png-uri.js';
 
 const recipesRoot = join(import.meta.dirname, '..', 'fixtures', 'recipes', 'v1');
@@ -627,6 +628,7 @@ describe('engine 2.5.0 without fields is byte-identical to 2.4.0', () => {
     let checked = 0;
     for (const { file, input } of fixtures) {
       const recipe = parseRecipe(input);
+      if (usesSierpinski(recipe)) continue;
       if (recipe.layers.some((layer) => layer.designs.fields !== undefined)) continue;
       if (
         recipe.layers.some(

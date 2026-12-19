@@ -11,6 +11,7 @@ import {
   type Scene
 } from '../src/index.js';
 import { engineSupportsStructuredLayouts } from '../src/recipe/parse-recipe.js';
+import { usesSierpinski } from './layout-helpers.js';
 
 const recipesRoot = join(import.meta.dirname, '..', 'fixtures', 'recipes', 'v1');
 const goldenSeed = 'golden';
@@ -233,6 +234,7 @@ describe('engine 2.6.0 without jitter is byte-identical to 2.5.0', () => {
     let checked = 0;
     for (const { file, input } of fixtures) {
       const recipe = parseRecipe(input);
+      if (usesSierpinski(recipe)) continue;
       const hasJitter = recipe.layers.some(
         (layer) => 'jitter' in layer.designs.layout && layer.designs.layout.jitter !== undefined
       );

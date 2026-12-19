@@ -135,6 +135,9 @@ function generateLayer(canvas: Canvas, layer: RecipeLayer, layerIndex: number, s
   const sample = (x: number, y: number) =>
     image === undefined ? null : samplePixelColor(image, canvas, fit, x, y);
 
+  if (designs.layout.style === 'sierpinski') {
+    throw new Error(`engine ${ENGINE_V1_5_0} does not support layout sierpinski`);
+  }
   if (designs.layout.style === 'tessellate') {
     return tessellateLayer(canvas, designs, designs.layout.columns, frame, layerIndex, streams, sample);
   }

@@ -15,6 +15,7 @@ import {
 } from '../src/index.js';
 import { renderPng } from '../src/render/render-png.js';
 import { artwork } from './artwork.js';
+import { usesSierpinski } from './layout-helpers.js';
 
 const recipesRoot = join(import.meta.dirname, '..', 'fixtures', 'recipes', 'v1');
 const goldenSeed = 'golden';
@@ -105,7 +106,7 @@ function hasLayerTransformRotate(recipe: ReturnType<typeof parseRecipe>): boolea
 
 describe('engine 2.10.0 per-layer transform.rotate (PAT-251)', () => {
   it('is the current released engine', () => {
-    expect(ENGINE_VERSION).toBe('2.14.0');
+    expect(ENGINE_VERSION).toBe('2.15.0');
     expect(isReleasedEngine('2.10.0')).toBe(true);
   });
 
@@ -117,6 +118,7 @@ describe('engine 2.10.0 per-layer transform.rotate (PAT-251)', () => {
       { style: 'tessellate', columns: 4, angle: 17 }
     ] as const) {
       const recipe = parseRecipe(structuredRecipe(layout));
+      if (usesSierpinski(recipe)) continue;
       const previous = generate(recipe, goldenSeed, '2.9.0');
       const current = generate(recipe, goldenSeed, '2.10.0');
       expect(current.engineVersion).toBe('2.10.0');
@@ -144,6 +146,7 @@ describe('engine 2.10.0 per-layer transform.rotate (PAT-251)', () => {
     let checked = 0;
     for (const file of readdirSync(recipesRoot).filter((name) => name.endsWith('.json'))) {
       const recipe = parseRecipe(JSON.parse(readFileSync(join(recipesRoot, file), 'utf8')));
+      if (usesSierpinski(recipe)) continue;
       if (hasLayerTransformRotate(recipe)) continue;
       // PAT-262 paint-list fixtures require engine 2.11.0.
       if (
@@ -282,6 +285,7 @@ describe('engine 2.10.0 per-layer transform.rotate (PAT-251)', () => {
     ] as const;
     for (const name of names) {
       const recipe = parseRecipe(JSON.parse(readFileSync(join(recipesRoot, `${name}.json`), 'utf8')));
+      if (usesSierpinski(recipe)) continue;
       const scene = generate(recipe, goldenSeed, '2.10.0');
       expect(scene.engineVersion).toBe('2.10.0');
       await expect(renderSvg(scene)).toMatchFileSnapshot(join('__goldens__', 'v1', `${name}.2-10-0.svg`));
