@@ -39,6 +39,8 @@ export function LabControls({
   onLayerChange,
   onToggleLayerHidden,
   onDuplicateLayer,
+  onCopyLayer,
+  onPasteAt,
   onMoveLayer,
   onDeleteLayer,
   onAddLayer,
@@ -68,6 +70,8 @@ export function LabControls({
   onLayerChange: (index: number, layer: LayerDraft) => void;
   onToggleLayerHidden: (index: number) => void;
   onDuplicateLayer: (index: number) => void;
+  onCopyLayer: (index: number) => void;
+  onPasteAt: (index: number) => void;
   onMoveLayer: (from: number, to: number) => void;
   onDeleteLayer: (index: number) => void;
   onAddLayer: () => void;
@@ -199,6 +203,8 @@ export function LabControls({
               onLayerChange={onLayerChange}
               onToggleHidden={onToggleLayerHidden}
               onDuplicate={onDuplicateLayer}
+              onCopyLayer={onCopyLayer}
+              onPasteAt={onPasteAt}
               onMove={onMoveLayer}
               onDelete={onDeleteLayer}
               onAdd={onAddLayer}

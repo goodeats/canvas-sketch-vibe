@@ -1,17 +1,16 @@
 import { ENGINE_VERSION, generate, newSeed, RecipeError } from '@canvas-sketch-vibe/triangle-core';
 import type { LabIssue, LabOpen } from '@shared/rolls/lab';
 import { Play } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import type { AppPanelsLayout } from '@/components/layout/app-panels';
 import { EditorLayout } from '@/components/layout/editor-layout';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
-import { downloadExport, toastExportSuccess } from '@/features/export/download-export';
-import { loadExportPreset } from '@/features/export/use-export-preset';
 import type { LabInspectorState } from './controls/layer-fields';
-import { LabComposer, LabComposerTrigger, useLabComposerShortcut } from './lab-composer';
+import { serializeLabClipboard } from './lab-clipboard';
+import { LabComposer, LabComposerTrigger } from './lab-composer';
 import { LabControls } from './lab-controls';
 import {
   asDraft,
@@ -24,6 +23,9 @@ import {
   setImage
 } from './lab-draft';
 import { focusLabTarget } from './lab-focus';
+import { createLabHistory, type LabHistory, type LabHistorySnapshot } from './lab-history';
+import { LabHistoryControls } from './lab-history-controls';
+import { consumePreserveLabHistory, preserveLabHistoryAcrossNavigation } from './lab-history-session';
 import { LAB_LIVE_PREVIEW_ITEM_CEILING, recipeItemCount } from './lab-item-estimate';
 import {
   addLayer,
@@ -45,6 +47,7 @@ import { LabStart } from './lab-start';
 import { OnionSkinToggle } from './onion-skin';
 import { ThreadFlipbook } from './thread-flipbook';
 import { frameNeighbours } from './thread-frames';
+import { insertPastedLayer, pasteLabClipboard, useLabDocumentHotkeys } from './use-lab-document-hotkeys';
 import { useLabPreview } from './use-lab-preview';
 
 function issuesOf(error: unknown): { issues: LabIssue[]; message: string } {
@@ -75,7 +78,8 @@ function LabSession({
   staging,
   layout,
   className,
-  panel = 'dock'
+  panel = 'dock',
+  history
 }: {
   open: LabOpen;
   staging: boolean;
@@ -83,6 +87,7 @@ function LabSession({
   className?: string;
   /** Phone stories keep the controls in the page so they are visible without the panel portal. */
   panel?: 'dock' | 'flow';
+  history: LabHistory;
 }) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -108,6 +113,7 @@ function LabSession({
   const [pending, setPending] = useState(false);
   const [forcedIssues, setForcedIssues] = useState<LabIssue[] | null>(null);
   const [forcedError, setForcedError] = useState<string | null>(null);
+  const [, bumpHistory] = useReducer((value: number) => value + 1, 0);
   const visible = useMemo(() => (recipe ? visibleRecipe(recipe, hidden) : null), [recipe, hidden]);
   const allHidden = Boolean(recipe) && (visible?.recipe.layers.length ?? 0) === 0;
   const preview = useLabPreview(
@@ -137,12 +143,6 @@ function LabSession({
     return Math.max(index, 0);
   }, [layerKeys, selectedLayerKey]);
 
-  useLabComposerShortcut({
-    enabled: !startOpen && !flipbook,
-    open: composerOpen,
-    onOpen: () => setComposerOpen(true)
-  });
-
   // A fresh Lab has no server seed. Draw one after mount so SSR and hydration
   // agree (the CSPRNG differs between the server and the browser).
   useEffect(() => {
@@ -161,7 +161,53 @@ function LabSession({
     setForcedError(null);
   }
 
+  function currentSnapshot(): LabHistorySnapshot | null {
+    if (!recipe) return null;
+    return {
+      recipe,
+      seed,
+      engineVersion,
+      layerKeys,
+      hidden,
+      selectedLayerKey
+    };
+  }
+
+  function recordChange(coalesceKey?: string | null) {
+    const snapshot = currentSnapshot();
+    if (!snapshot) return;
+    history.push(snapshot, { coalesceKey: coalesceKey ?? null });
+    bumpHistory();
+  }
+
+  function applySnapshot(snapshot: LabHistorySnapshot) {
+    clearForced();
+    setRecipe(snapshot.recipe);
+    setSeed(snapshot.seed);
+    setEngineVersion(snapshot.engineVersion);
+    setLayerKeys(snapshot.layerKeys);
+    setHidden(snapshot.hidden);
+    setSelectedLayerKey(snapshot.selectedLayerKey);
+    bumpHistory();
+  }
+
+  function undo() {
+    const snapshot = currentSnapshot();
+    if (!snapshot) return;
+    const previous = history.undo(snapshot);
+    if (previous) applySnapshot(previous);
+  }
+
+  function redo() {
+    const snapshot = currentSnapshot();
+    if (!snapshot) return;
+    const next = history.redo(snapshot);
+    if (next) applySnapshot(next);
+  }
+
   function startCanvas(imageUri?: string) {
+    history.clear();
+    bumpHistory();
     const next = blankRecipe();
     const nextSeed = newSeed();
     const nextKeys = createLayerKeys(next.layers.length);
@@ -182,7 +228,12 @@ function LabSession({
   }
 
   /** Keep the perpendicular key/hidden arrays the same length as the edited recipe. */
-  function applyRecipe(next: RecipeDraft) {
+  function applyRecipe(
+    next: RecipeDraft,
+    coalesceKey: string | null = 'recipe',
+    options: { record?: boolean } = {}
+  ) {
+    if (options.record !== false) recordChange(coalesceKey);
     const nextKeys = resizeKeys(layerKeys, next.layers.length);
     clearForced();
     setRecipe(next);
@@ -193,6 +244,8 @@ function LabSession({
 
   function setLayerAt(index: number, layer: LayerDraft) {
     if (!recipe) return;
+    const key = layerKeys[index] ?? `layer-${index}`;
+    recordChange(`layer:${key}`);
     clearForced();
     setRecipe(
       editRecipe(recipe, (draft) => {
@@ -205,27 +258,31 @@ function LabSession({
     if (!recipe) return;
     const next = moveLayer(recipe, from, to);
     if (next === recipe) return;
+    recordChange(null);
     clearForced();
     setRecipe(next);
     setLayerKeys((keys) => moveAt(keys, from, to));
     setHidden((values) => moveAt(values, from, to));
   }
 
-  function duplicateLayerAt(index: number) {
-    if (!recipe) return;
+  function duplicateLayerAt(index: number): boolean {
+    if (!recipe) return false;
     const next = duplicateLayer(recipe, index);
-    if (next === recipe) return;
+    if (next === recipe) return false;
+    recordChange(null);
     clearForced();
     setRecipe(next);
     setLayerKeys((keys) => insertAt(keys, index + 1, crypto.randomUUID()));
     // A duplicate starts visible even when the original is hidden.
     setHidden((values) => insertAt(values, index + 1, false));
+    return true;
   }
 
   function deleteLayerAt(index: number) {
     if (!recipe) return;
     const next = deleteLayer(recipe, index);
     if (next === recipe) return;
+    recordChange(null);
     const nextKeys = removeAt(layerKeys, index);
     clearForced();
     setRecipe(next);
@@ -238,6 +295,7 @@ function LabSession({
     if (!recipe) return;
     const next = addLayer(recipe);
     if (next === recipe) return;
+    recordChange(null);
     clearForced();
     setRecipe(next);
     setLayerKeys((keys) => [...keys, crypto.randomUUID()]);
@@ -245,8 +303,56 @@ function LabSession({
   }
 
   function toggleLayerHidden(index: number) {
+    recordChange(null);
     clearForced();
     setHidden((values) => toggleHidden(values, index));
+  }
+
+  function pasteLayer(layer: LayerDraft, afterIndex: number | null) {
+    if (!recipe) return;
+    recordChange(null);
+    const next = insertPastedLayer(recipe, layer, afterIndex);
+    const insertIndex = afterIndex === null ? recipe.layers.length : afterIndex + 1;
+    const newKey = crypto.randomUUID();
+    clearForced();
+    setRecipe(next);
+    setLayerKeys((keys) => insertAt(keys, insertIndex, newKey));
+    setHidden((values) => insertAt(values, insertIndex, false));
+    setSelectedLayerKey(newKey);
+  }
+
+  function pasteRecipe(next: RecipeDraft) {
+    recordChange(null);
+    applyRecipe(next, null, { record: false });
+  }
+
+  function copyLayerAt(index: number) {
+    if (!recipe) return;
+    const layer = recipe.layers[index];
+    if (!layer) return;
+    void navigator.clipboard
+      .writeText(serializeLabClipboard('layer', engineVersion, layer))
+      .then(() => toast.success('Layer copied'))
+      .catch(() => toast.error('Could not copy to the clipboard.'));
+  }
+
+  function pasteAt(index: number) {
+    if (!recipe) return;
+    // Temporarily select this row so paste inserts after it.
+    const previousKey = selectedLayerKey;
+    setSelectedLayerKey(layerKeys[index] ?? null);
+    void pasteLabClipboard({
+      recipe,
+      selectedLayerKey: layerKeys[index] ?? null,
+      selectedLayerIndex: index,
+      onPasteLayer: pasteLayer,
+      onPasteRecipe: (next) => {
+        setSelectedLayerKey(previousKey);
+        pasteRecipe(next);
+      }
+    }).then((ok) => {
+      if (!ok) setSelectedLayerKey(previousKey);
+    });
   }
 
   async function persist(nextSeed: string) {
@@ -294,6 +400,7 @@ function LabSession({
         return;
       }
       setParentRollId(body.roll.id);
+      preserveLabHistoryAcrossNavigation();
       navigate(`/lab?rollId=${body.roll.id}`);
     } catch (caught) {
       noteFailure(caught);
@@ -315,22 +422,27 @@ function LabSession({
         }
       : null;
 
-  useEffect(() => {
-    if (startOpen) return;
-    function onKeyDown(event: KeyboardEvent) {
-      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 's') return;
-      event.preventDefault();
-      if (!labExportTarget || pending) return;
-      const preset = loadExportPreset();
-      void downloadExport(labExportTarget, preset)
-        .then((filename) => toastExportSuccess(filename, preset))
-        .catch((error) => {
-          toast.error(error instanceof Error ? error.message : 'Could not export.');
-        });
-    }
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [labExportTarget, pending, startOpen]);
+  useLabDocumentHotkeys({
+    enabled: !startOpen,
+    paletteEnabled: !startOpen && !flipbook,
+    paletteOpen: composerOpen,
+    onOpenPalette: () => setComposerOpen(true),
+    canUndo: history.canUndo(),
+    canRedo: history.canRedo(),
+    onUndo: undo,
+    onRedo: redo,
+    recipe,
+    seed,
+    engineVersion,
+    selectedLayerKey,
+    layerKeys,
+    selectedLayerIndex,
+    exportTarget: labExportTarget,
+    exportPending: pending,
+    onDuplicateLayer: duplicateLayerAt,
+    onPasteLayer: pasteLayer,
+    onPasteRecipe: pasteRecipe
+  });
 
   const controls = (
     <LabControls
@@ -356,18 +468,23 @@ function LabSession({
       onLayerChange={setLayerAt}
       onToggleLayerHidden={toggleLayerHidden}
       onDuplicateLayer={duplicateLayerAt}
+      onCopyLayer={copyLayerAt}
+      onPasteAt={pasteAt}
       onMoveLayer={moveLayerTo}
       onDeleteLayer={deleteLayerAt}
       onAddLayer={addNewLayer}
       onSeed={(next) => {
+        recordChange('seed');
         clearForced();
         setSeed(next);
       }}
       onEngine={(next) => {
+        recordChange(null);
         clearForced();
         setEngineVersion(next);
       }}
       onDice={() => {
+        recordChange(null);
         clearForced();
         setSeed(newSeed());
       }}
@@ -442,6 +559,12 @@ function LabSession({
                 onionSkinToggle={neighbours.previous || neighbours.next ? onionSkinToggle : undefined}
                 action={
                   <>
+                    <LabHistoryControls
+                      canUndo={history.canUndo()}
+                      canRedo={history.canRedo()}
+                      onUndo={undo}
+                      onRedo={redo}
+                    />
                     <LabComposerTrigger onOpen={() => setComposerOpen(true)} />
                     {source || open.error ? (
                       <Button asChild variant="outline" size="comfortable">
@@ -513,6 +636,16 @@ export function LabEditor({
   const sourceKey = source
     ? `${source.kind}:${source.parentRollId ?? ''}:${source.name}:${source.seed}:${source.engineVersion}`
     : `picker:${open.error ?? ''}`;
+  const historyRef = useRef(createLabHistory());
+  const prevSourceKeyRef = useRef(sourceKey);
+
+  if (prevSourceKeyRef.current !== sourceKey) {
+    if (!consumePreserveLabHistory()) {
+      historyRef.current = createLabHistory();
+    }
+    prevSourceKeyRef.current = sourceKey;
+  }
+
   return (
     <LabSession
       key={sourceKey}
@@ -521,6 +654,7 @@ export function LabEditor({
       layout={layout}
       className={className}
       panel={panel}
+      history={historyRef.current}
     />
   );
 }

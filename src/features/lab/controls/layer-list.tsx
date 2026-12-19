@@ -2,6 +2,7 @@ import type { LabIssue } from '@shared/rolls/lab';
 import { Plus } from 'lucide-react';
 import { type PointerEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { parseLabClipboardText } from '../lab-clipboard';
 import type { LayerDraft, RecipeDraft } from '../lab-draft';
 import { LAB_EXPAND_LAYER_EVENT } from '../lab-focus';
 import { MAX_LAYERS } from '../lab-layers';
@@ -36,6 +37,8 @@ export function LayerList({
   onLayerChange,
   onToggleHidden,
   onDuplicate,
+  onCopyLayer,
+  onPasteAt,
   onMove,
   onDelete,
   onAdd
@@ -52,12 +55,15 @@ export function LayerList({
   onLayerChange: (index: number, layer: LayerDraft) => void;
   onToggleHidden: (index: number) => void;
   onDuplicate: (index: number) => void;
+  onCopyLayer: (index: number) => void;
+  onPasteAt: (index: number) => void;
   onMove: (from: number, to: number) => void;
   onDelete: (index: number) => void;
   onAdd: () => void;
 }) {
   const [drop, setDrop] = useState<{ from: number; to: number } | null>(null);
   const [moved, setMoved] = useState<{ key: string; to: number; message: string } | null>(null);
+  const [pasteEnabled, setPasteEnabled] = useState(false);
   const rows = useRef<HTMLDivElement>(null);
   const drag = useRef<LayerDrag | null>(null);
   const frame = useRef(0);
@@ -175,6 +181,15 @@ export function LayerList({
               onToggleExpanded={() => onSelectLayer(index === selectedIndex ? null : key)}
               onToggleHidden={() => onToggleHidden(index)}
               onDuplicate={() => onDuplicate(index)}
+              onCopy={() => onCopyLayer(index)}
+              onPaste={() => onPasteAt(index)}
+              pasteEnabled={pasteEnabled}
+              onActionsOpen={() => {
+                void navigator.clipboard
+                  .readText()
+                  .then((text) => setPasteEnabled(parseLabClipboardText(text, recipe).ok))
+                  .catch(() => setPasteEnabled(false));
+              }}
               onMoveUp={() => move(index, index - 1)}
               onMoveDown={() => move(index, index + 1)}
               onDelete={() => onDelete(index)}

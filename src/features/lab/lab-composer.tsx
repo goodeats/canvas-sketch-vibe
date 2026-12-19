@@ -1,3 +1,4 @@
+import { HotkeysProvider, useFormatForAria, useFormatForDisplay } from '@tanstack/react-hotkeys';
 import { Search } from 'lucide-react';
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { APP_PANELS_OPEN_DETAILS_EVENT } from '@/components/layout/app-panels';
@@ -15,6 +16,7 @@ import {
   PALETTE_TARGET_LIMIT,
   withFocusHints
 } from './lab-focus-targets';
+import { appHotkeys } from './lab-hotkeys';
 
 const GROUP_ORDER: FocusTargetGroup[] = [
   'Recent',
@@ -25,13 +27,6 @@ const GROUP_ORDER: FocusTargetGroup[] = [
   'Engine',
   'Actions'
 ];
-
-function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  if (target.isContentEditable) return true;
-  const tag = target.tagName;
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
-}
 
 function sortByGroup(targets: FocusTarget[]): FocusTarget[] {
   return [...targets].sort((left, right) => {
@@ -263,25 +258,21 @@ export function LabComposer({
     </div>
   );
 
-  if (isMobile) {
-    return (
-      <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent
-          side="bottom"
-          showCloseButton={false}
-          className="gap-0 rounded-t-2xl border-hairline p-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))]"
-        >
-          <SheetHeader className="sr-only">
-            <SheetTitle>Find a control</SheetTitle>
-            <SheetDescription>Search Lab controls and jump to a field.</SheetDescription>
-          </SheetHeader>
-          {body}
-        </SheetContent>
-      </Sheet>
-    );
-  }
-
-  return (
+  const palette = isMobile ? (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        side="bottom"
+        showCloseButton={false}
+        className="gap-0 rounded-t-2xl border-hairline p-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))]"
+      >
+        <SheetHeader className="sr-only">
+          <SheetTitle>Find a control</SheetTitle>
+          <SheetDescription>Search Lab controls and jump to a field.</SheetDescription>
+        </SheetHeader>
+        {body}
+      </SheetContent>
+    </Sheet>
+  ) : (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
@@ -299,6 +290,13 @@ export function LabComposer({
       </DialogContent>
     </Dialog>
   );
+
+  // Exclusive scope suspends app document chords while the palette is open (PAT-303).
+  return (
+    <HotkeysProvider scope="lab-palette" exclusive enabled={open}>
+      {palette}
+    </HotkeysProvider>
+  );
 }
 
 function toTarget(target: FocusTarget): FocusTarget {
@@ -315,6 +313,11 @@ function toTarget(target: FocusTarget): FocusTarget {
 
 /** Header search trigger (≥44px). Opens the Lab command palette. */
 export function LabComposerTrigger({ onOpen, className }: { onOpen: () => void; className?: string }) {
+  const formatForDisplay = useFormatForDisplay();
+  const formatForAria = useFormatForAria();
+  const paletteHotkey = appHotkeys['lab.palette'].hotkey;
+  const shortcut = paletteHotkey ? String(formatForDisplay(paletteHotkey)) : undefined;
+
   return (
     <IconButton
       type="button"
@@ -322,45 +325,12 @@ export function LabComposerTrigger({ onOpen, className }: { onOpen: () => void; 
       className={cn('min-h-11 min-w-11 shrink-0', className)}
       label="Find a control"
       tooltip="Find a control"
-      shortcut="⌘K"
+      shortcut={shortcut}
+      aria-keyshortcuts={paletteHotkey ? formatForAria(paletteHotkey) : undefined}
       data-lab-composer-trigger=""
       onClick={onOpen}
     >
       <Search />
     </IconButton>
   );
-}
-
-/** Global shortcuts for the Lab palette. Preserves Cmd/Ctrl-S for export. */
-export function useLabComposerShortcut({
-  enabled,
-  open,
-  onOpen
-}: {
-  enabled: boolean;
-  open: boolean;
-  onOpen: () => void;
-}) {
-  useEffect(() => {
-    if (!enabled) return;
-    function onKeyDown(event: KeyboardEvent) {
-      if (open) return;
-      const key = event.key;
-      const meta = event.metaKey || event.ctrlKey;
-
-      if (meta && key.toLowerCase() === 'k' && !event.altKey && !event.shiftKey) {
-        event.preventDefault();
-        onOpen();
-        return;
-      }
-
-      if (key === '/' && !meta && !event.altKey && !event.ctrlKey && !event.shiftKey) {
-        if (isEditableTarget(event.target)) return;
-        event.preventDefault();
-        onOpen();
-      }
-    }
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [enabled, onOpen, open]);
 }

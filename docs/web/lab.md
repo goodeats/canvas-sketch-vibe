@@ -89,6 +89,26 @@ accepts up to 200,000 items.
 The same recipe, seed, and pinned engine always draw the same piece, so a seed
 is worth keeping.
 
+## Document shortcuts
+
+Lab uses classic document chords (Cmd on macOS, Ctrl elsewhere), registered in
+`src/features/lab/lab-hotkeys.ts` through TanStack Hotkeys:
+
+| Action | Shortcut |
+| ------ | -------- |
+| Undo | Mod+Z |
+| Redo | Mod+Shift+Z (Mac) / Mod+Y (elsewhere); both chords work on every platform |
+| Copy layer or recipe | Mod+C |
+| Paste layer or recipe | Mod+V |
+| Duplicate layer | Mod+D |
+| Quick export | Mod+S |
+| Find a control | Mod+K (and `/` when not typing in a field) |
+
+Undo and Redo also appear as header buttons (≥44px) for touch. Copy and Paste
+are in each layer row’s **•••** menu. Inside inputs, textareas, and selected
+page text, Mod+C / Mod+V / Mod+Z keep native browser behavior. The undo stack
+is local to the Lab session (up to 100 steps) and survives Save as roll.
+
 ## Find a control
 
 Lab's command palette finds the controls you already have. Open it with
@@ -136,7 +156,10 @@ name (or **Layer N**), a design summary, and a **•••** menu.
   also use **Move up** and **Move down** from the menu, which works by keyboard
   too. The moved row stays in view. Reordering can change the generated pattern
   because each position has its own random seed stream.
-- **Duplicate** inserts a copy right after the layer, starting visible.
+- **Duplicate** inserts a copy right after the layer, starting visible
+  (also Mod+D).
+- **Copy layer** / **Paste** put a layer (or whole recipe) on the system
+  clipboard as versioned JSON, and paste it back after the row.
 - **Delete** removes the layer. It is disabled when only one layer remains.
   **Add layer** is disabled at eight layers.
 - The eye hides that layer from the live preview only. Hidden layers stay in

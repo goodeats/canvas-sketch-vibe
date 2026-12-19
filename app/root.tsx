@@ -9,6 +9,7 @@ import {
   themeBootScript,
   themeClassName
 } from '@shared/theme';
+import { HotkeysProvider } from '@tanstack/react-hotkeys';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import {
@@ -25,6 +26,7 @@ import { PostHogPageviewAttribution } from '@/components/posthog-pageview-attrib
 import { ThemeProvider } from '@/components/theme-provider';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { appHotkeys } from '@/features/lab/lab-hotkeys';
 import { pageMeta } from '@/lib/page-meta';
 import { RegisterPwa } from '@/pwa/register-pwa';
 import '@/styles.css';
@@ -114,15 +116,17 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider theme={data?.theme ?? 'system'}>
         <TooltipProvider>
-          <PostHogPageviewAttribution />
-          <Outlet />
-          <RegisterPwa enabled={data?.pwa ?? false} />
-          <Toaster
-            richColors
-            position="bottom-center"
-            offset="calc(var(--app-tabbar, 0px) + 1rem)"
-            mobileOffset="calc(var(--app-tabbar, 0px) + 1rem)"
-          />
+          <HotkeysProvider appHotkeys={appHotkeys}>
+            <PostHogPageviewAttribution />
+            <Outlet />
+            <RegisterPwa enabled={data?.pwa ?? false} />
+            <Toaster
+              richColors
+              position="bottom-center"
+              offset="calc(var(--app-tabbar, 0px) + 1rem)"
+              mobileOffset="calc(var(--app-tabbar, 0px) + 1rem)"
+            />
+          </HotkeysProvider>
         </TooltipProvider>
       </ThemeProvider>
     </QueryClientProvider>
