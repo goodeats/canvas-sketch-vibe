@@ -40,9 +40,24 @@ Pat and PM Bot apply this in order:
 
 ### Resume
 
-1. Read the project documents named in [AGENTS.md](../AGENTS.md#resume) and the relevant ticket comments. Check In Progress tickets against merged PRs and `dev` history. Verify acceptance criteria before treating a merged ticket as complete.
+After the Cloud environment is ready, a session starting in `/workspace` can read the latest instructions even if the checkout is behind `dev`. Run this as one block:
+
+```bash
+(
+  cd /workspace/canvas-sketch-vibe &&
+    git fetch origin dev &&
+    git show FETCH_HEAD:AGENTS.md &&
+    git show FETCH_HEAD:docs/agent-build.md
+)
+```
+
+The subshell and Git commands preserve the current branch, index and working tree. If the checkout is missing, the fetch fails or a required file cannot be read, report the failing step and stop dependent recovery. An earlier fetch may have left `FETCH_HEAD` behind, so only use it after the fetch in this block succeeds.
+
+1. Read [CURRENT_STATE](https://linear.app/patndev/document/current-state-135d82fcf206), [ORCHESTRATION_RULES](https://linear.app/patndev/document/orchestration-rules-aa60f424a5c6) and the relevant Linear ticket comments using the access rules in [AGENTS.md](../AGENTS.md#resume). Check In Progress tickets against live GitHub evidence, including merged PRs and `dev` history. Verify acceptance criteria before treating a merged ticket as complete.
 2. Compare the last checkpoint with remote branches, open PRs, active runs and checks. Inspect any commits pushed since the checkpoint. If ownership is unclear, work diverged or a branch is missing, pause that ticket and report the gap. Continue the existing branch only after confirming the prior builder stopped or released it.
-3. At each milestone, verify the pushed SHA and append a Linear ticket comment with the builder, time, branch, remote SHA, PR, checks and tested SHA, next action and ownership (active or released). Flag any unpushed work. Only the designated summary writer updates `CURRENT_STATE`, patching the revision and changes together. On conflict, reread and reconcile.
+3. Report the reconciled state, any blockers and the recommended next action. For orientation alone, skip builds, previews, browser automation, installs, tests, ticket claims and external writes. Use [manual pickup](#manual-codex-pickup) when Pat authorizes new work and the repository's verification workflow when implementing a change.
+
+During authorized work, verify the pushed SHA at each milestone and append a Linear ticket comment with the builder, time, branch, remote SHA, PR, checks and tested SHA, next action and ownership (active or released). Flag any unpushed work. Only the designated summary writer updates `CURRENT_STATE`, patching the revision and changes together. On conflict, reread and reconcile.
 
 ### Manual Codex pickup
 
