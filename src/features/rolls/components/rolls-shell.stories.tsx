@@ -193,7 +193,7 @@ export const AccountMenuFunctionality: Story = {
   },
   play: async ({ canvasElement }) => {
     // Find the account button and click it to open the popover
-    const accountButton = canvasElement.querySelector('[aria-label="Account"]');
+    const accountButton = canvasElement.querySelector<HTMLElement>('[aria-label="Account"]');
     if (!accountButton) {
       throw new Error('Account button not found');
     }
