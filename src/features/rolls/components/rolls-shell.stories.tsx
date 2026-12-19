@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { type ReactNode, useEffect, useRef } from 'react';
+import { expect, waitFor, within } from 'storybook/test';
 import { AppHeaderActions, AppHeaderTitle } from '@/components/layout/app-panels';
 import { StoryDataRouter } from '../stories/story-data-router';
 import { RollsShell } from './rolls-shell';
@@ -178,57 +179,75 @@ export const PhoneDetailsDark: Story = {
   globals: { theme: 'dark' }
 };
 
-// Test for account menu functionality
-export const AccountMenuFunctionality: Story = {
-  args: {
-    ...shellArgs,
-    layout: 'desktop',
-    defaultOpen: true,
-    children: (
-      <>
-        <FeedChrome title="Recent" />
-        <p className="p-4 text-sm">Recent</p>
-      </>
-    )
-  },
-  play: async ({ canvasElement }) => {
-    // Find the account button and click it to open the popover
-    const accountButton = canvasElement.querySelector<HTMLElement>('[aria-label="Account"]');
-    if (!accountButton) {
-      throw new Error('Account button not found');
-    }
+const checkAccount: NonNullable<Story['play']> = async ({ canvasElement, userEvent, args }) => {
+  const page = within(canvasElement.ownerDocument.body);
+  const phone = args.layout === 'phone';
+  const navigation = { name: 'Navigation' };
+  const openNavigation = async () => {
+    await userEvent.click(await page.findByRole('button', { name: 'Open navigation' }));
+    return page.findByRole('dialog', navigation);
+  };
+  const scope = phone ? await openNavigation() : canvasElement;
+  const account = await within(scope).findByRole('button', { name: 'Account' });
+  const dialog = { name: 'Account' };
+  const closed = async () => {
+    await waitFor(() => expect(page.queryByRole('dialog', dialog)).not.toBeInTheDocument());
+    await expect(account).toHaveAttribute('aria-expanded', 'false');
+    if (phone) await expect(scope).toBeVisible();
+  };
+  const outside = phone ? scope : within(scope).getByRole('heading', { name: 'Recent' });
+  await userEvent.click(account);
+  await page.findByRole('dialog', dialog);
+  await expect(account).toHaveAttribute('aria-expanded', 'true');
+  await userEvent.click(outside);
+  await closed();
 
-    // Click the account button to open the popover
-    accountButton.click();
+  await userEvent.click(account);
+  const panel = await page.findByRole('dialog', dialog);
+  const theme = within(panel).getByRole('button', { name: 'Theme' });
+  await userEvent.click(theme);
+  await page.findByRole('menu');
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(page.queryByRole('menu')).not.toBeInTheDocument());
+  await expect(panel).toBeVisible();
+  await userEvent.keyboard('{Escape}');
+  await closed();
+  await waitFor(() => expect(account).toHaveFocus());
 
-    // Wait for the popover to be visible
-    await new Promise((resolve) => setTimeout(resolve, 100));
+  await userEvent.tab({ shift: true });
+  await userEvent.tab();
+  await expect(account).toHaveFocus();
+  await userEvent.keyboard('{Enter}');
+  const reopened = await page.findByRole('dialog', dialog);
+  await waitFor(() => expect(within(reopened).getByRole('button', { name: 'Theme' })).toHaveFocus());
+  await userEvent.tab();
+  await expect(within(reopened).getByRole('button', { name: 'Sign out' })).toHaveFocus();
+  await userEvent.keyboard('{Escape}');
+  await closed();
 
-    // Check that the popover is now expanded
-    const popover = canvasElement.querySelector('[data-slot="popover-content"]');
-    if (!popover || popover.getAttribute('aria-hidden') === 'true') {
-      throw new Error('Popover content not visible after clicking account button');
-    }
+  await userEvent.click(account);
+  const nested = await page.findByRole('dialog', dialog);
+  await userEvent.click(within(nested).getByRole('button', { name: 'Theme' }));
+  const choices = await page.findByRole('menu');
+  await userEvent.click(within(choices).getByRole('menuitemradio', { checked: true }));
+  await waitFor(() => expect(choices).not.toBeInTheDocument());
+  await expect(nested).toBeVisible();
 
-    // Press Escape key - should close the popover and return focus to the button
-    const event = new KeyboardEvent('keydown', { key: 'Escape' });
-    document.dispatchEvent(event);
+  await userEvent.click(within(nested).getByRole('button', { name: 'Theme' }));
+  await page.findByRole('menu');
+  // The modal dropdown disables pointer events on body. An outside press targets the document root.
+  await userEvent.click(canvasElement.ownerDocument.documentElement);
+  await waitFor(() => expect(page.queryByRole('menu')).not.toBeInTheDocument());
+  await closed();
 
-    // Wait for closing animation
-    await new Promise((resolve) => setTimeout(resolve, 100));
-
-    // Check that the popover is now closed
-    const closedPopover = canvasElement.querySelector('[data-slot="popover-content"]');
-    if (closedPopover && closedPopover.getAttribute('aria-hidden') !== 'true') {
-      throw new Error('Popover should be closed after pressing Escape');
-    }
-
-    // Verify focus is back on the account button
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    const focusedElement = document.activeElement;
-    if (focusedElement !== accountButton) {
-      throw new Error('Focus should return to account button after closing popover');
-    }
-  },
-  globals: { theme: 'light' }
+  if (phone) {
+    await userEvent.click(within(scope).getByRole('button', { name: 'Close navigation' }));
+    await waitFor(() => expect(scope).not.toBeInTheDocument());
+    const sheet = await openNavigation();
+    await userEvent.click(within(sheet).getByRole('link', { name: 'Home' }));
+    await waitFor(() => expect(sheet).not.toBeInTheDocument());
+  }
 };
+
+export const AccountMenuFunctionality: Story = { ...DesktopLight, play: checkAccount };
+export const PhoneAccountMenu: Story = { ...PhoneLight, play: checkAccount };
