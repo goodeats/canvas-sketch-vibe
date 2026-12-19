@@ -180,8 +180,8 @@ export const PhoneDetailsDark: Story = {
 
 // Test for account menu functionality
 export const AccountMenuFunctionality: Story = {
-  args: { 
-    ...shellArgs, 
+  args: {
+    ...shellArgs,
     layout: 'desktop',
     defaultOpen: true,
     children: (
@@ -197,34 +197,34 @@ export const AccountMenuFunctionality: Story = {
     if (!accountButton) {
       throw new Error('Account button not found');
     }
-    
+
     // Click the account button to open the popover
     accountButton.click();
-    
+
     // Wait for the popover to be visible
-    await new Promise(resolve => setTimeout(resolve, 100));
-    
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
     // Check that the popover is now expanded
     const popover = canvasElement.querySelector('[data-slot="popover-content"]');
     if (!popover || popover.getAttribute('aria-hidden') === 'true') {
       throw new Error('Popover content not visible after clicking account button');
     }
-    
+
     // Press Escape key - should close the popover and return focus to the button
     const event = new KeyboardEvent('keydown', { key: 'Escape' });
     document.dispatchEvent(event);
-    
+
     // Wait for closing animation
-    await new Promise(resolve => setTimeout(resolve, 100));
-    
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
     // Check that the popover is now closed
     const closedPopover = canvasElement.querySelector('[data-slot="popover-content"]');
     if (closedPopover && closedPopover.getAttribute('aria-hidden') !== 'true') {
       throw new Error('Popover should be closed after pressing Escape');
     }
-    
+
     // Verify focus is back on the account button
-    await new Promise(resolve => setTimeout(resolve, 100));
+    await new Promise((resolve) => setTimeout(resolve, 100));
     const focusedElement = document.activeElement;
     if (focusedElement !== accountButton) {
       throw new Error('Focus should return to account button after closing popover');
