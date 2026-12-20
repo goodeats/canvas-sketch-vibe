@@ -172,6 +172,29 @@ After the PR is opened or updated, and **immediately before** adding the `autome
 
 If the merge hits a conflict (or otherwise fails), the loop **does not** add `automerge`. It comments on the PR with the merge output, prints `::error::` in the workflow log, and exits non-zero so concurrent automerges no longer race the label onto a stale head.
 
+### Bounded conflict resolver (DeepSeek Flash)
+
+Before giving up on PAT-210 merge conflicts, agent-build (and the optional label workflow below) runs a **bounded** OpenCode pass via [`scripts/merge-conflict-resolver.ts`](../scripts/merge-conflict-resolver.ts):
+
+| Guard / cap | Behavior |
+| ----------- | -------- |
+| Protected paths | **Refuse immediately** (abort merge, PR comment, non-zero exit) if any conflict touches a lockfile (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`), `package.json`, `Dockerfile`, `fly.toml`, or `.github/workflows/*`. |
+| Iterations | At most **2** model passes (`--max-conflict-iterations`, default 2). |
+| Spend | At most **$0.10** estimated USD (`--max-conflict-usd`, default 0.10). |
+| Model job | Resolve conflict markers only; keep both `dev` and the PR’s intent; do not edit lockfiles or workflows. |
+| Verify | After a clean merge commit, run `npm run verify` + `npm run build`; push to the PR branch only when green. |
+
+On success, agent-build continues to add `automerge` (unless `local-experiment`). On failure, it never adds `automerge`.
+
+#### `resolve-conflicts` label
+
+Add the label **`resolve-conflicts`** to an open **same-repo** PR to run the same bounded resolver without a full agent-build loop (workflow [`.github/workflows/resolve-conflicts.yml`](../.github/workflows/resolve-conflicts.yml)):
+
+- Same collaborator and fork guards as agent-build (`write`+ only; no fork heads).
+- Checks out the PR head branch, merges `origin/dev`, runs the resolver, pushes when checks pass.
+- **Does not** add `automerge` (infra/lockfile PRs still need Pat’s `infra-reviewed` before automerge can land).
+- Removes the `resolve-conflicts` label when the job finishes (success or failure) so it does not retrigger in a loop.
+
 ## Caps
 
 | Cap | Value |

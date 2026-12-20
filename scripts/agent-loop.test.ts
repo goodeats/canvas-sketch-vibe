@@ -1122,7 +1122,7 @@ describe('buildMergeDevConflictComment / buildGhPrAddLabelArgs', () => {
 });
 
 describe('updateBranchFromDevThenAutomerge', () => {
-  it('skips the label and comments when merging latest dev conflicts', () => {
+  it('skips the label and comments when merging latest dev conflicts', async () => {
     const tmp = mkdtempSync(join(tmpdir(), 'agent-loop-merge-'));
     /** @type {string[][]} */
     const ghCalls = [];
@@ -1149,12 +1149,13 @@ describe('updateBranchFromDevThenAutomerge', () => {
       ghCalls.push(args);
       return { status: 0, stdout: '', stderr: '' };
     };
-    const result = updateBranchFromDevThenAutomerge({
+    const result = await updateBranchFromDevThenAutomerge({
       repoRoot: tmp,
       branch: 'agent/PAT-210',
       prUrl: 'https://github.com/goodeats/canvas-sketch-vibe/pull/210',
       runGit,
-      runGh
+      runGh,
+      enableConflictResolver: false
     });
     expect(result.ok).toBe(false);
     expect(result.labeled).toBe(false);
@@ -1164,7 +1165,7 @@ describe('updateBranchFromDevThenAutomerge', () => {
     expect(ghCalls.some((c) => c.includes('automerge'))).toBe(false);
   });
 
-  it('pushes a merge commit then adds automerge when the tip moved', () => {
+  it('pushes a merge commit then adds automerge when the tip moved', async () => {
     /** @type {string[][]} */
     const gitCalls = [];
     /** @type {string[][]} */
@@ -1191,12 +1192,13 @@ describe('updateBranchFromDevThenAutomerge', () => {
       ghCalls.push(args);
       return { status: 0, stdout: '', stderr: '' };
     };
-    const result = updateBranchFromDevThenAutomerge({
+    const result = await updateBranchFromDevThenAutomerge({
       repoRoot: '/tmp/repo',
       branch: 'agent/PAT-210',
       prUrl: 'https://github.com/goodeats/canvas-sketch-vibe/pull/210',
       runGit,
-      runGh
+      runGh,
+      enableConflictResolver: false
     });
     expect(result.ok).toBe(true);
     expect(result.labeled).toBe(true);
@@ -1211,7 +1213,7 @@ describe('updateBranchFromDevThenAutomerge', () => {
     ]);
   });
 
-  it('adds automerge without pushing when already up to date', () => {
+  it('adds automerge without pushing when already up to date', async () => {
     /** @type {string[][]} */
     const gitCalls = [];
     /** @type {string[][]} */
@@ -1232,12 +1234,13 @@ describe('updateBranchFromDevThenAutomerge', () => {
       ghCalls.push(args);
       return { status: 0, stdout: '', stderr: '' };
     };
-    const result = updateBranchFromDevThenAutomerge({
+    const result = await updateBranchFromDevThenAutomerge({
       repoRoot: '/tmp/repo',
       branch: 'agent/PAT-210',
       prUrl: 'https://github.com/goodeats/canvas-sketch-vibe/pull/210',
       runGit,
-      runGh
+      runGh,
+      enableConflictResolver: false
     });
     expect(result.ok).toBe(true);
     expect(result.labeled).toBe(true);
@@ -1246,7 +1249,7 @@ describe('updateBranchFromDevThenAutomerge', () => {
     expect(ghCalls).toHaveLength(1);
   });
 
-  it('merges latest dev but skips the automerge label when asked', () => {
+  it('merges latest dev but skips the automerge label when asked', async () => {
     /** @type {string[][]} */
     const ghCalls = [];
     const runGit = (_cmd, args) => {
@@ -1264,13 +1267,14 @@ describe('updateBranchFromDevThenAutomerge', () => {
       ghCalls.push(args);
       return { status: 0, stdout: '', stderr: '' };
     };
-    const result = updateBranchFromDevThenAutomerge({
+    const result = await updateBranchFromDevThenAutomerge({
       repoRoot: '/tmp/repo',
       branch: 'agent/PAT-300',
       prUrl: 'https://github.com/goodeats/canvas-sketch-vibe/pull/300',
       addAutomergeLabel: shouldAddAutomergeLabel(['local-experiment', 'from-local']),
       runGit,
-      runGh
+      runGh,
+      enableConflictResolver: false
     });
     expect(result.ok).toBe(true);
     expect(result.labeled).toBe(false);
