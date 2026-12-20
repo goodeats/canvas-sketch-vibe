@@ -42,7 +42,7 @@ describe('template-selection', () => {
     it('should scale the first layer to the specified triangle size', () => {
       const result = resolveTemplateDocumentForSketch('hexagon', 120);
       expect(result.layers[0].size).toBeCloseTo(120);
-      
+
       const result2 = resolveTemplateDocumentForSketch('equilateral', 37);
       expect(result2.layers[0].size).toBeCloseTo(37);
     });
@@ -50,19 +50,19 @@ describe('template-selection', () => {
     it('should fallback to the default template when an invalid ID is provided', () => {
       const result1 = resolveTemplateDocumentForSketch('nope', 50);
       const result2 = resolveTemplateDocumentForSketch('equilateral', 50);
-      
+
       expect(result1).toEqual(result2);
     });
 
     it('should handle the triangle-on-square template correctly', () => {
       const result = resolveTemplateDocumentForSketch('triangle-on-square', 80);
-      
+
       // Should have 2 layers
       expect(result.layers.length).toBe(2);
-      
+
       // First layer should be larger than second layer
       expect(result.layers[1].size).toBeLessThan(result.layers[0].size);
-      
+
       // The first layer should be scaled to 80
       expect(result.layers[0].size).toBeCloseTo(80);
     });
@@ -70,13 +70,13 @@ describe('template-selection', () => {
     it('should return fresh objects when called multiple times with same arguments', () => {
       const result1 = resolveTemplateDocumentForSketch('hexagon', 100);
       const result2 = resolveTemplateDocumentForSketch('hexagon', 100);
-      
+
       // Should be equal
       expect(result1).toEqual(result2);
-      
+
       // But not the same object reference
       expect(result1).not.toBe(result2);
-      
+
       // Mutating first should not affect second
       result1.layers[0].size = 999;
       expect(result2.layers[0].size).toBeCloseTo(100);
