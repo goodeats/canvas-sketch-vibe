@@ -85,40 +85,48 @@ function assertHttpsUrl(value: string): URL {
   return url;
 }
 
+function abortError(signal?: AbortSignal): Error {
+  if (signal?.reason instanceof Error) return signal.reason;
+  return new DOMException('This operation was aborted', 'AbortError');
+}
+
 /**
  * Fetch https bytes with SSRF guards: https only, DNS private-IP block, redirect re-check,
- * timeout, and a hard max byte length while streaming the body.
+ * timeout, optional caller `AbortSignal`, and a hard max byte length while streaming the body.
  */
 export async function safeHttpsFetch(
   urlString: string,
-  options: { maxBytes: number; timeoutMs?: number; label?: string } = { maxBytes: 0 }
+  options: { maxBytes: number; timeoutMs?: number; label?: string; signal?: AbortSignal } = {
+    maxBytes: 0
+  }
 ): Promise<Buffer> {
   const label = options.label ?? 'frame';
   const timeoutMs = options.timeoutMs ?? SAFE_FETCH_TIMEOUT_MS;
   if (!Number.isInteger(options.maxBytes) || options.maxBytes < 1) {
     throw new SafeFetchError(`triangle sequence: ${label} fetch maxBytes must be a positive integer`);
   }
+  if (options.signal?.aborted) throw abortError(options.signal);
 
   let current = assertHttpsUrl(urlString);
   for (let redirect = 0; redirect <= SAFE_FETCH_MAX_REDIRECTS; redirect += 1) {
+    if (options.signal?.aborted) throw abortError(options.signal);
     await assertSafeHostname(current.hostname);
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const timeoutSignal = AbortSignal.timeout(timeoutMs);
+    const signal = options.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal;
     let response: Response;
     try {
       response = await fetch(current, {
         method: 'GET',
         redirect: 'manual',
-        signal: controller.signal,
+        signal,
         headers: { Accept: 'image/png,image/jpeg,*/*' }
       });
     } catch (error) {
       if ((error as Error).name === 'AbortError') {
+        if (options.signal?.aborted) throw abortError(options.signal);
         throw new SafeFetchError(`triangle sequence: timed out fetching ${label}`);
       }
       throw new SafeFetchError(`triangle sequence: failed to fetch ${label} (${(error as Error).message})`);
-    } finally {
-      clearTimeout(timer);
     }
 
     if ([301, 302, 303, 307, 308].includes(response.status)) {
@@ -152,16 +160,37 @@ export async function safeHttpsFetch(
     const reader = response.body.getReader();
     const chunks: Uint8Array[] = [];
     let total = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (!value) continue;
-      total += value.byteLength;
-      if (total > options.maxBytes) {
-        await reader.cancel().catch(() => {});
-        throw new SafeFetchError(`triangle sequence: ${label} exceeds ${options.maxBytes} byte limit`);
+    try {
+      for (;;) {
+        if (signal.aborted) {
+          await reader.cancel().catch(() => {});
+          if (options.signal?.aborted) throw abortError(options.signal);
+          throw new SafeFetchError(`triangle sequence: timed out fetching ${label}`);
+        }
+        let done: boolean;
+        let value: Uint8Array | undefined;
+        try {
+          ({ done, value } = await reader.read());
+        } catch (error) {
+          if ((error as Error).name === 'AbortError') {
+            if (options.signal?.aborted) throw abortError(options.signal);
+            throw new SafeFetchError(`triangle sequence: timed out fetching ${label}`);
+          }
+          throw new SafeFetchError(
+            `triangle sequence: failed to fetch ${label} (${(error as Error).message})`
+          );
+        }
+        if (done) break;
+        if (!value) continue;
+        total += value.byteLength;
+        if (total > options.maxBytes) {
+          await reader.cancel().catch(() => {});
+          throw new SafeFetchError(`triangle sequence: ${label} exceeds ${options.maxBytes} byte limit`);
+        }
+        chunks.push(value);
       }
-      chunks.push(value);
+    } finally {
+      reader.releaseLock();
     }
     return Buffer.concat(chunks, total);
   }

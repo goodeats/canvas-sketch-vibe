@@ -119,6 +119,11 @@ export interface RunSequenceFromFramesInput {
    * as the collected PNG bytes exceed this, so an oversized request fails instead of hanging.
    */
   maxOutputBytes?: number;
+  /**
+   * Optional cancellation signal (MCP disconnect / `notifications/cancelled`). Checked between
+   * frames so a cancelled call stops rendering promptly.
+   */
+  signal?: AbortSignal;
 }
 
 export function assertSequenceRecipe(recipe: Recipe, layer: number): void {
@@ -179,6 +184,10 @@ export function runSequenceFromFrames(input: RunSequenceFromFramesInput): RunSeq
   }
 
   for (const [index, source] of input.frames.entries()) {
+    if (input.signal?.aborted) {
+      if (input.signal.reason instanceof Error) throw input.signal.reason;
+      throw new DOMException('This operation was aborted', 'AbortError');
+    }
     const label = source.label ?? `frame ${index}`;
     const sourceFrameHash = source.sourceFrameHash ?? createHash('sha256').update(source.bytes).digest('hex');
     if (source.sourceFrameHash !== undefined && !/^[0-9a-f]{64}$/.test(source.sourceFrameHash)) {
