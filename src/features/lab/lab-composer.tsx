@@ -9,8 +9,8 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import {
   emptyFocusSuggestions,
+  FOCUS_TARGET_GROUPS,
   type FocusTarget,
-  type FocusTargetGroup,
   focusTargetDisplay,
   matchFocusTargets,
   PALETTE_TARGET_LIMIT,
@@ -18,15 +18,7 @@ import {
 } from './lab-focus-targets';
 import { appHotkeys } from './lab-hotkeys';
 
-const GROUP_ORDER: FocusTargetGroup[] = [
-  'Recent',
-  'Selected layer',
-  'Design',
-  'Layers',
-  'Canvas',
-  'Engine',
-  'Actions'
-];
+const GROUP_ORDER = FOCUS_TARGET_GROUPS;
 
 function sortByGroup(targets: FocusTarget[]): FocusTarget[] {
   return [...targets].sort((left, right) => {

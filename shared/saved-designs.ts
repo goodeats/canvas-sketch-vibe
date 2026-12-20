@@ -37,8 +37,16 @@ export interface PaletteApplyResult {
 }
 
 export type SavedDesignHttpResult =
-  | { kind: 'json'; status: number; body: unknown; allow?: string }
-  | { kind: 'empty'; status: number };
+  | {
+      kind: 'json';
+      status: number;
+      body: unknown;
+      allow?: string;
+    }
+  | {
+      kind: 'empty';
+      status: number;
+    };
 
 export class SavedDesignInputError extends Error {
   constructor(message: string) {
