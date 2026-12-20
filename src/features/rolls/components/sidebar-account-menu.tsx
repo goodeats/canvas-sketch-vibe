@@ -35,19 +35,21 @@ export function SidebarAccountMenu() {
             type="button"
             tooltip="Account"
             aria-label="Account"
-            className="min-h-11 min-w-11 group-data-[collapsible=icon]:[&>span]:sr-only"
+            aria-expanded={open}
+            className="min-h-11 min-w-11 group-data-[collapsible=icon]:[&>span]:sr-only data-[state=open]:bg-sidebar-accent"
           >
             <CircleUserRound />
             <span>Account</span>
           </SidebarMenuButton>
         </PopoverTrigger>
-        <PopoverContent ref={panel} side="top" align="start" aria-label="Account" className="w-56">
-          <div className="flex min-h-11 items-center justify-between gap-2 px-2">
+        <PopoverContent ref={panel} side="top" align="start" aria-label="Account" className="w-56 p-1">
+          <div className="flex min-h-11 items-center justify-between gap-2 px-2 py-1">
             <span className="text-sm">Theme</span>
             <ModeToggle />
           </div>
+          <div className="h-px bg-border" />
           <form method="post" action="/logout" onSubmit={() => posthog.reset()}>
-            <Button type="submit" variant="ghost" className="min-h-11 w-full justify-start gap-2 px-2">
+            <Button type="submit" variant="ghost" className="min-h-11 w-full justify-start gap-2 px-2 py-1">
               <LogOut />
               <span>Sign out</span>
             </Button>
