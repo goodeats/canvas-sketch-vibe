@@ -3,7 +3,7 @@
 Merges to `dev` deploy **staging**; release PRs `dev` → `main` deploy **production** ([`../shipping.md`](../shipping.md)). Both run the same image on Fly.io: the Express server hosting React Router (`react-router build` → `build/client` + `build/server`), the triangle CLI, and `data/art.sqlite`, unchanged, on a volume. Litestream streams the SQLite store to Tigris (Fly's S3-compatible storage) every second, so a lost machine or volume restores itself on the next boot.
 
 ```text
- browser ── HTTPS + GitHub login ─► Fly machine (1 per app, auto-stop)
+ browser ── HTTPS + GitHub login ─► Fly machine (1 per app; staging auto-stops, prod stays warm)
  MCP client ── HTTPS + Bearer ───► POST /mcp (triangle tools, same art.sqlite)
  shadcn CLI ── HTTPS + Bearer ───► GET /r/*.json (private @traingles registry)
                                    ├─ node server/index.ts   (Express: /healthz, /mcp, /r, /api, React Router, build/client)
@@ -14,14 +14,16 @@ Merges to `dev` deploy **staging**; release PRs `dev` → `main` deploy **produc
 | | Staging | Production |
 | --- | --- | --- |
 | Fly app | `canvas-sketch-vibe-staging` | `canvas-sketch-vibe` |
+| Fly config | `fly.staging.toml` | `fly.toml` |
 | Deploys on | push to `dev` (every merged PR) | push to `main` (release PR from `dev`) |
 | Public URL | https://staging.traingles.com | https://traingles.com |
 | Fly hostname | https://canvas-sketch-vibe-staging.fly.dev | https://canvas-sketch-vibe.fly.dev |
 | Data | own volume + own Tigris bucket | own volume + own Tigris bucket |
+| Machines | `min_machines_running = 0`, `auto_stop_machines = "stop"` (scale to zero when idle) | `min_machines_running = 1` (one machine always warm; avoids ~17s cold starts) |
 
 `.github/workflows/deploy.yml` follows Epic Stack's workflow:
 1. It runs `verify` + `build`, unless this commit's tree already has a green `verify + build` (same SHA, or a same-tree associated PR head — the usual squash onto `dev`). `scripts/deploy-reuse-verify.ts` decides; on any doubt it runs verify. Production still always checks that `main` only takes commits from `dev`.
-2. It runs `flyctl deploy --remote-only` to the matching app, using repo secrets `FLY_API_TOKEN` and a PostHog project token (`POSTHOG_API_KEY` or `VITE_PUBLIC_POSTHOG_PROJECT_TOKEN`; host defaults to `https://us.i.posthog.com`). The resolved token/host are Docker `--build-arg`s so Vite can inline them.
+2. It runs `flyctl deploy --remote-only --config <fly.toml|fly.staging.toml>` to the matching app (`fly.toml` on `main` / production with `min_machines_running = 1`; `fly.staging.toml` on `dev` / staging with `min_machines_running = 0`), using repo secrets `FLY_API_TOKEN` and a PostHog project token (`POSTHOG_API_KEY` or `VITE_PUBLIC_POSTHOG_PROJECT_TOKEN`; host defaults to `https://us.i.posthog.com`). The resolved token/host are Docker `--build-arg`s so Vite can inline them.
 3. Staging then runs `scripts/staging-smoke.sh` against **https://staging.traingles.com** (never `*.fly.dev`) until `/healthz` reports the deployed commit (about 3 minutes / 180s), then checks login (including its Content-Security-Policy header), MCP, Sentry config, the debug probe, the cross-site POST, signed-out redirects, and the public service worker and manifest. Production polls `https://traingles.com/healthz` for the commit for about 3 minutes (18 attempts × 10s; PAT-207). Production serves `/sw.js` with `Cache-Control: no-cache`.
 
 Fly's own health check (`/healthz`) gates the machine swap.
@@ -55,12 +57,12 @@ Fly's own health check (`/healthz`) gates the machine swap.
 These are the same steps as [Epic Stack's deployment guide](https://github.com/epicweb-dev/epic-stack/blob/main/docs/deployment.md), minus LiteFS and Consul: Litestream replaces them, and it needs no `fly consul attach`. Steps 1–4 have no secrets in them, so a Cursor cloud agent can run them for you (see *Setup from a cloud agent*).
 
 1. **Log in.** Run `fly auth login`, then `fly auth whoami`. The email must match the account you use in the browser.
-2. **Create the apps.** The names must match `fly.toml` (`app`) and `deploy.yml` (`-staging`):
+2. **Create the apps.** The names must match `fly.toml` / `fly.staging.toml` (`app`) and `deploy.yml`:
    ```bash
    fly apps create canvas-sketch-vibe
    fly apps create canvas-sketch-vibe-staging
    ```
-3. **Create the volumes.** If `iad` isn't near you, change the region here and in `primary_region` in `fly.toml`.
+3. **Create the volumes.** If `iad` isn't near you, change the region here and in `primary_region` in both Fly config files.
    ```bash
    fly volumes create data --region iad --size 1 --yes --app canvas-sketch-vibe
    fly volumes create data --region iad --size 1 --yes --app canvas-sketch-vibe-staging
@@ -98,7 +100,7 @@ To let future agents run `fly` without the login link, add a Fly token as `FLY_A
 ## Day to day
 
 - **Use it:** open https://staging.traingles.com or https://traingles.com and click **Sign in with GitHub**. Only the allowlisted GitHub user (`goodeats`) can get a session. The session lasts 30 days per browser. To sign out, send `POST /logout` (this browser) or `POST /logout-everywhere` (every browser). The public hostnames are spelled **traingles.com** (intentional).
-- **Engine CLI on the hosted store:** run `fly ssh console --app canvas-sketch-vibe -C "sh -c 'cd /app && npm run triangle -- rolls --starred'"`. Wake the machine first by opening the URL; it auto-stops when idle.
+- **Engine CLI on the hosted store:** run `fly ssh console --app canvas-sketch-vibe -C "sh -c 'cd /app && npm run triangle -- rolls --starred'"`. Production keeps one machine warm (`min_machines_running = 1`). Staging still auto-stops when idle — open https://staging.traingles.com first if the console hangs on a cold start.
 - **Remote MCP:** point a Streamable HTTP client at `https://<app>.fly.dev/mcp` with `Authorization: Bearer <MCP_BEARER_TOKEN>`. Same tools as local stdio, against `/data/art.sqlite`. See [`../recipes.md`](../recipes.md). Hosted `/lab` is the next slice.
 - **Logs:** `fly logs --app <app>`. **Status:** `fly status --app <app>`. **Metrics / log search:** [fly-metrics.net](https://fly-metrics.net) (Fly Grafana + Prometheus; 7-day Grafana log search from the app dashboard). **Exceptions:** Sentry (`docs/ops-sentry.md`); staging project `canvas-sketch-vibe-staging`, prod `canvas-sketch-vibe`. Verify ingestion: `curl -fsS https://staging.traingles.com/debug-sentry -H "Authorization: Bearer $SENTRY_PROBE_TOKEN"`. **Product analytics:** PostHog project 780198 (US Cloud). After deploy, a signed-in visit should produce `$pageview` / `$identify` with `environment=staging` or `environment=production`. Server lifecycle logs appear under PostHog Logs (`service.name=canvas-sketch-vibe-server`) when the Fly runtime secrets above are set. Self-heal PRs: [`self-healing.md`](self-healing.md).
 
@@ -112,7 +114,7 @@ To let future agents run `fly` without the login link, add a Fly token as `FLY_A
 
 ## Risks and limits
 
-- One machine per app, so there's a few seconds of downtime per deploy and a cold start after auto-stop. That's fine for one user. Don't scale to two machines: they would each have their own volume and SQLite file.
+- One machine per app, so there's a few seconds of downtime per deploy. Production stays warm (`min_machines_running = 1` in `fly.toml`). Staging scales to zero (`min_machines_running = 0` in `fly.staging.toml`) and pays a cold start after idle — fine for one user. Don't scale to two machines: they would each have their own volume and SQLite file.
 - Litestream is asynchronous: a hard crash can lose up to about the last second of writes. A normal stop syncs first (`kill_timeout = 30`).
 - Each app replicates to its own bucket. Never point two apps at the same bucket and path (Litestream warns that this corrupts the replica).
 - The runtime image keeps `tsx` (T-02) after `npm prune --omit=dev` so Express, MCP, and the triangle CLI still run TypeScript sources. Playwright, Storybook, Vitest, Biome, and other build/test tools are pruned (T-46). Bundling the server to drop `tsx` entirely remains a later optimization.
@@ -170,3 +172,4 @@ Trust proxy is on in production so `Secure` cookies, `https://` `redirect_uri`, 
 | 2026-12-01 | PAT-208 (T-46): slim the Fly runtime image — BuildKit npm cache mount, `npm prune --omit=dev` plus keep `tsx`, copy pruned `node_modules` separately from app/engine paths, tighten `.dockerignore` (still ship `docs/web` + guide images into the build stage). |
 | 2026-12-01 | PAT-229: wire PostHog public token/host as Docker build-args (GitHub Actions secrets) and Fly runtime secrets so `posthog-js` and server OTEL logs ingest into shared project 780198; `environment` super property from `shared/posthog/environment.ts`. Accept Fly-native `POSTHOG_API_KEY` as token alias; host defaults to US Cloud. |
 | 2026-12-02 | PAT-230: Studio funnel v1 — client `$pageview` query-param attribution, public `GET /go/:publicationId` → `storefront_click_out`, `order_logged` from PublicationsApi via `posthog-node` (`server/posthog.ts`). No new tables. |
+| 2026-12-20 | PAT-312: split Fly configs — `fly.toml` (production) keeps `min_machines_running = 1` so traingles.com stays warm; `fly.staging.toml` keeps `min_machines_running = 0` + `auto_stop_machines = "stop"`. Deploy selects `--config` by branch. |

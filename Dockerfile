@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# One image for staging and production on Fly.io (fly.toml). Data lives on the volume mounted at /data.
+# One image for staging and production on Fly.io (fly.toml / fly.staging.toml). Data lives on the volume mounted at /data.
 # Layering (T-46): deps → build / prod-deps → runtime copies node_modules separately from app code so
 # a one-line edit in app/src/server does not re-ship or invalidate the pruned dependency layer.
 
