@@ -17,15 +17,17 @@ import { insertAt, moveAt, removeAt } from './lab-layers';
 const STACK_LIMIT = DESIGN_LIST_LIMIT;
 
 export type PaintStackKind = 'fills' | 'strokes';
-export type SingleStackKind =
-  | 'layouts'
-  | 'sizes'
-  | 'palettes'
-  | 'rotates'
-  | 'lines'
-  | 'tones'
-  | 'placements'
-  | 'images';
+const SINGLE_STACK_KINDS = [
+  'layouts',
+  'sizes',
+  'palettes',
+  'rotates',
+  'lines',
+  'tones',
+  'placements',
+  'images'
+] as const;
+export type SingleStackKind = (typeof SINGLE_STACK_KINDS)[number];
 export type DesignStackKind = PaintStackKind | SingleStackKind;
 export type DesignStackMode = 'paint' | 'active';
 

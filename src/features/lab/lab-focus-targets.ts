@@ -6,14 +6,16 @@
  * and Recipe JSON) carry an `anchor` instead.
  */
 
-export type FocusTargetGroup =
-  | 'Recent'
-  | 'Selected layer'
-  | 'Design'
-  | 'Layers'
-  | 'Canvas'
-  | 'Engine'
-  | 'Actions';
+export const FOCUS_TARGET_GROUPS = [
+  'Recent',
+  'Selected layer',
+  'Design',
+  'Layers',
+  'Canvas',
+  'Engine',
+  'Actions'
+] as const;
+export type FocusTargetGroup = (typeof FOCUS_TARGET_GROUPS)[number];
 
 export type FocusTarget = {
   key: string;
