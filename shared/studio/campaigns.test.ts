@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatMetricValue,
   normalizeLandingSlug,
   parseCampaignInput,
   parseCampaignVariantInput,
@@ -45,6 +46,12 @@ describe('campaign parsers', () => {
     expect(() => parseOptionalMetricValue('abc')).toThrow(/number/);
     expect(parseOptionalDate('2026-01-15', 'Start date')).toBe('2026-01-15');
     expect(() => parseOptionalDate('01-15-2026', 'Start date')).toThrow(/date like/);
+  });
+
+  it('formats metric values', () => {
+    expect(formatMetricValue(null)).toBe('—');
+    expect(formatMetricValue(0)).toBe('0');
+    expect(formatMetricValue(1.25)).toBe('1.25');
   });
 
   it('parses variant forms with defaults', () => {
