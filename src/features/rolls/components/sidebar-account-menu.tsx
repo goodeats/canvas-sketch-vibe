@@ -1,5 +1,6 @@
 import { usePostHog } from '@posthog/react';
 import { CircleUserRound, LogOut } from 'lucide-react';
+import { useCallback, useState } from 'react';
 import { ModeToggle } from '@/components/mode-toggle';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -8,9 +9,27 @@ import { SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 export function SidebarAccountMenu() {
   const posthog = usePostHog();
 
+  const [open, setOpen] = useState(false);
+
+  // Radix's modal Theme menu shields the parent popover from outside presses.
+  // Keep presses inside either portal local and leave keyboard dismissal to Radix.
+  const panel = useCallback((content: HTMLDivElement | null) => {
+    if (!content) return;
+    const doc = content.ownerDocument;
+    const dismissBoth = (event: PointerEvent) => {
+      const trigger = content.querySelector('[aria-haspopup="menu"][aria-expanded="true"]');
+      const menuId = trigger?.getAttribute('aria-controls');
+      if (!menuId || !(event.target instanceof Node)) return;
+      if (content.contains(event.target) || doc.getElementById(menuId)?.contains(event.target)) return;
+      setOpen(false);
+    };
+    doc.addEventListener('pointerdown', dismissBoth, true);
+    return () => doc.removeEventListener('pointerdown', dismissBoth, true);
+  }, []);
+
   return (
     <SidebarMenuItem>
-      <Popover>
+      <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <SidebarMenuButton
             type="button"
@@ -22,7 +41,7 @@ export function SidebarAccountMenu() {
             <span>Account</span>
           </SidebarMenuButton>
         </PopoverTrigger>
-        <PopoverContent side="top" align="start" aria-label="Account" className="w-56">
+        <PopoverContent ref={panel} side="top" align="start" aria-label="Account" className="w-56">
           <div className="flex min-h-11 items-center justify-between gap-2 px-2">
             <span className="text-sm">Theme</span>
             <ModeToggle />
