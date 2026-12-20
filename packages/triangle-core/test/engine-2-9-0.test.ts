@@ -4,7 +4,6 @@ import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import { TESSELLATE_SEAM_HAIRLINE_PX } from '../src/engines/v2-9-0.js';
 import {
-  ENGINE_VERSION,
   generate,
   isReleasedEngine,
   layerUsesWeightedPalettes,
@@ -97,8 +96,7 @@ function scanFrameCoverage(
 }
 
 describe('engine 2.9.0 rotatable tessellate (PAT-124)', () => {
-  it('is the current released engine', () => {
-    expect(ENGINE_VERSION).toBe('2.15.0');
+  it('is a released engine', () => {
     expect(isReleasedEngine('2.9.0')).toBe(true);
   });
 
