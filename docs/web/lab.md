@@ -82,12 +82,18 @@ full-size PNG on the server. A status line in the controls says when the recipe
 is over the limit and leaves the last preview on screen. The engine itself still
 accepts up to 200,000 items.
 
-- Type a **seed** to return to an arrangement you know.
-- Choose the dice button (**New seed**) for a fresh one.
-- **Copy seed** puts the current seed on the clipboard.
-
-The same recipe, seed, and pinned engine always draw the same piece, so a seed
-is worth keeping.
+- The **Seed** is the randomness key: the same recipe + seed + engine always
+  draws the same piece. The help control next to the label explains this in
+  one sentence (hover on desktop, tap on phone).
+- Type a seed to return to an arrangement you know.
+- **New seed** (dice) rolls a fresh seed in the editor without saving. Use it
+  to explore variations while you keep the rest of the recipe fixed.
+- **Copy seed** puts the current seed on the clipboard so you can reuse or
+  share that exact variation. The button swaps to a check mark briefly when
+  the copy succeeds.
+- **Save as roll** stores the current recipe with this exact seed.
+- **Re-roll** rolls a new seed and saves that variation as a child roll right
+  away. That is different from **New seed**, which stays local until you save.
 
 ## Document shortcuts
 
@@ -135,10 +141,13 @@ are typing in an input.
 
 ## Save and re-roll
 
-- **Save as roll** stores the current recipe, seed, pinned engine, and a
-  full-size PNG. The roll appears at the top of [Rolls](/rolls) straight away.
-- **Re-roll** makes a new seed and saves a child roll immediately. Open the
-  parent roll later to see the whole **thread**.
+- **Save as roll** stores the current recipe, this exact seed, the pinned
+  engine, and a full-size PNG. The roll appears at the top of [Rolls](/rolls)
+  straight away.
+- **Re-roll** rolls a new seed and saves a child roll immediately (a new
+  variation on the thread). Open the parent roll later to see the whole
+  **thread**. Prefer **New seed** when you only want to preview another
+  variation before saving.
 - A roll needs a name. If **Name** is empty, saving points at the field with
   **Add a name before saving.** and focuses it instead of sending the request.
   A fresh blank canvas starts with a real seed, so the first save works without

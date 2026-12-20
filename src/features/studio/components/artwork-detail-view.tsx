@@ -24,11 +24,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { ExportSheetTrigger } from '@/features/export/export-sheet';
+import { SEED_HELP_TEXT } from '@/lib/seed-copy';
 
-function ProvenanceRow({ label, children }: { label: string; children: ReactNode }) {
+function ProvenanceRow({ label, children, title }: { label: string; children: ReactNode; title?: string }) {
   return (
     <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-2 border-b py-2 last:border-b-0">
-      <dt className="text-muted-foreground text-xs leading-5">{label}</dt>
+      <dt className="text-muted-foreground text-xs leading-5" title={title}>
+        {label}
+      </dt>
       <dd className="min-w-0 text-sm leading-5 break-words">{children}</dd>
     </div>
   );
@@ -155,7 +158,7 @@ export function ArtworkDetailView({
             Provenance
           </h2>
           <dl className="min-w-0">
-            <ProvenanceRow label="Seed">
+            <ProvenanceRow label="Seed" title={SEED_HELP_TEXT}>
               <span className="font-mono">{artwork.seed}</span>
             </ProvenanceRow>
             <ProvenanceRow label="Engine">
