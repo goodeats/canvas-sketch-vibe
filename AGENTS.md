@@ -20,7 +20,7 @@ Report in that order with percentages: **Decided** (bullets), **Suggested** (bul
 
 For Linear operations use the authorized native connector or configured Barndoor gateway. Never bypass a denial. If access is denied or no authorized route is available, report the blocked operation and pause dependent work.
 
-When Pat says “Resume”, preserve local edits, fetch the latest `dev` instructions and read the Canvas Sketch Vibe Linear documents `CURRENT_STATE` and `ORCHESTRATION_RULES`. Follow the [handoff procedure](docs/agent-build.md#resume). If no clear handoff exists, report what is missing without claiming new work.
+When Pat says “Resume”, preserve local edits, fetch the latest `dev` instructions and read the Canvas Sketch Vibe Linear documents `CURRENT_STATE` and `ORCHESTRATION_RULES`. Follow the [handoff procedure](docs/agent-build.md#resume), including [pending reviews](docs/agent-build.md#pending-reviews) even when no builder is interrupted. If no clear handoff exists, report what is missing without claiming new work.
 
 ## Codex ticket pickup
 

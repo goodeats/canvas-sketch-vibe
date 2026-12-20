@@ -55,9 +55,23 @@ The subshell and Git commands preserve the current branch, index and working tre
 
 1. Read [CURRENT_STATE](https://linear.app/patndev/document/current-state-135d82fcf206), [ORCHESTRATION_RULES](https://linear.app/patndev/document/orchestration-rules-aa60f424a5c6) and the relevant Linear ticket comments using the access rules in [AGENTS.md](../AGENTS.md#resume). Check In Progress tickets against live GitHub evidence, including merged PRs and `dev` history. Verify acceptance criteria before treating a merged ticket as complete.
 2. Compare the last checkpoint with remote branches, open PRs, active runs and checks. Inspect any commits pushed since the checkpoint. If ownership is unclear, work diverged or a branch is missing, pause that ticket and report the gap. Continue the existing branch only after confirming the prior builder stopped or released it.
-3. Report the reconciled state, any blockers and the recommended next action. For orientation alone, skip builds, previews, browser automation, installs, tests, ticket claims and external writes. Use [manual pickup](#manual-codex-pickup) when Pat authorizes new work and the repository's verification workflow when implementing a change.
+3. Check [pending reviews](#pending-reviews) even when the checkout is clean. Report the reconciled state, any blockers and the recommended next action. For orientation alone, skip builds, previews, browser automation, installs, tests, ticket claims and external writes. Use [manual pickup](#manual-codex-pickup) when Pat authorizes new work and the repository's verification workflow when implementing a change.
 
 During authorized work, verify the pushed SHA at each milestone and append a Linear ticket comment with the builder, time, branch, remote SHA, PR, checks and tested SHA, next action and ownership (active or released). Flag any unpushed work. Only the designated summary writer updates `CURRENT_STATE`, patching the revision and changes together. On conflict, reread and reconcile.
+
+### Pending reviews
+
+**Resume is read-only.** Page through every open PR targeting `dev` on GitHub, including drafts and unlabeled PRs. Reconcile against Linear ticket comments, ORCHESTRATION_RULES and CURRENT_STATE. A previous orchestrator may have stopped before checkpointing. Report missing access or incomplete results explicitly. Never infer an empty queue from a failed lookup.
+
+- Inspect the current head SHA, changed paths, author, labels, checks and linked ticket. Review UI, complex logic and higher-risk work even without a `needs-review` label. Treat `local-experiment` as a builder hold. Flag premature `automerge` for immediate attention. Keep routine chores and the existing Dependabot process separate.
+- For each outstanding PR report its link, ticket, head, owner, checks, review evidence and next action. Distinguish **waiting for Pat** (including protected infrastructure and lockfiles under the existing approval rules), **builder or reviewer active**, **needs review**, and **review passed, awaiting checks or merge**. Report every applicable blocker. Drafts and disputed ownership stay on hold.
+- Match the latest independent verdict and supporting evidence to the exact PR and full head SHA. A new push invalidates approval. Green CI or a label alone cannot prove review. Flag later change requests, missing interaction evidence and uncertain ownership. Report only during Resume, without claiming, dispatching, changing labels or merging.
+
+**After Pat authorizes review**, the active orchestrator checks the writer and [claim procedure](#claim-confirmation-and-recovery). Confirm the builder released the work and no reviewer is active. Record a session-specific claim in Linear and reread it before acting. If the orchestrator built the change, route to an independent reviewer or leave it pending. An outage alone never releases ownership.
+
+Use the PR URL and full head SHA as the review key. Append a ticket comment at claim, handoff and verdict, for example
+`REVIEW · PR URL · SHA · reviewer/session · ET time · active/released · pending/pass/changes requested · evidence · next action`.
+Recheck the head and claims after fixes and before enabling auto-merge. Follow all existing approval gates. Hold changed heads for fresh review. Future event-driven dispatch should consult the same records and skip active or completed reviews for the same key.
 
 ### Manual Codex pickup
 
