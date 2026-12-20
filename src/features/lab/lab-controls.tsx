@@ -1,12 +1,12 @@
 import type { LabIssue } from '@shared/rolls/lab';
-import { Copy, Dices, Download, Repeat2, Save } from 'lucide-react';
+import { Download, Repeat2, Save } from 'lucide-react';
 import { useId, useState } from 'react';
 import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { SectionHeader } from '@/components/ui/section-header';
 import type { ExportTarget } from '@/features/export/build-export-request';
 import { ExportSheet } from '@/features/export/export-sheet';
+import { REROLL_TOOLTIP, SAVE_REROLL_SR_HELP, SAVE_ROLL_TOOLTIP } from '@/lib/seed-copy';
 import { AspectPresets } from './controls/aspect-presets';
 import { ColorField, Field, NumberField } from './controls/field-helpers';
 import { LabEnginePicker } from './controls/lab-engine-picker';
@@ -15,6 +15,7 @@ import { LayerList } from './controls/layer-list';
 import { RecipeJsonPane } from './controls/recipe-json-pane';
 import { editRecipe, type LayerDraft, type RecipeDraft } from './lab-draft';
 import type { LivePreviewCeiling } from './lab-item-estimate';
+import { LabSeedControl } from './lab-seed-control';
 
 const formatCount = new Intl.NumberFormat('en-US');
 
@@ -39,6 +40,8 @@ export function LabControls({
   onLayerChange,
   onToggleLayerHidden,
   onDuplicateLayer,
+  onCopyLayer,
+  onPasteAt,
   onMoveLayer,
   onDeleteLayer,
   onAddLayer,
@@ -68,6 +71,8 @@ export function LabControls({
   onLayerChange: (index: number, layer: LayerDraft) => void;
   onToggleLayerHidden: (index: number) => void;
   onDuplicateLayer: (index: number) => void;
+  onCopyLayer: (index: number) => void;
+  onPasteAt: (index: number) => void;
   onMoveLayer: (from: number, to: number) => void;
   onDeleteLayer: (index: number) => void;
   onAddLayer: () => void;
@@ -77,9 +82,7 @@ export function LabControls({
   onSave: () => void;
   onReroll: () => void;
 }) {
-  const [copied, setCopied] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
-  const seedId = useId();
   const saveHelpId = useId();
   const editing = recipe !== null;
 
@@ -92,6 +95,7 @@ export function LabControls({
               variant="default"
               className="lab-inspector-action flex-1"
               label="Save as roll"
+              tooltip={SAVE_ROLL_TOOLTIP}
               aria-describedby={saveHelpId}
               disabled={!canSave || pending}
               onClick={onSave}
@@ -103,6 +107,7 @@ export function LabControls({
               variant="outline"
               className="lab-inspector-action flex-1"
               label="Re-roll"
+              tooltip={REROLL_TOOLTIP}
               aria-describedby={saveHelpId}
               disabled={!canSave || pending}
               onClick={onReroll}
@@ -123,41 +128,9 @@ export function LabControls({
             </IconButton>
           </div>
           <p id={saveHelpId} className="sr-only">
-            Save keeps this seed. Re-roll saves with a new seed.
+            {SAVE_REROLL_SR_HELP}
           </p>
-          <div className="flex min-w-0 items-center gap-1.5" data-lab-path="seed">
-            <Label htmlFor={seedId}>Seed</Label>
-            <Input
-              id={seedId}
-              density="touch"
-              autoComplete="off"
-              spellCheck={false}
-              className="min-w-0 flex-1 font-mono tabular-nums"
-              value={seed}
-              onChange={(event) => onSeed(event.target.value)}
-            />
-            <IconButton variant="outline" className="lab-inspector-action" label="New seed" onClick={onDice}>
-              <Dices aria-hidden="true" />
-              <span className="lab-inspector-action-label">New seed</span>
-            </IconButton>
-            <IconButton
-              variant="outline"
-              className="lab-inspector-action"
-              label="Copy seed"
-              onClick={() => {
-                void navigator.clipboard.writeText(seed).then(() => {
-                  setCopied(true);
-                  window.setTimeout(() => setCopied(false), 1200);
-                });
-              }}
-            >
-              <Copy aria-hidden="true" />
-              <span className="lab-inspector-action-label">Copy seed</span>
-            </IconButton>
-          </div>
-          <p role="status" className="text-muted-foreground text-sm empty:sr-only">
-            {pending ? 'Saving…' : copied ? 'Seed copied.' : ''}
-          </p>
+          <LabSeedControl seed={seed} pending={pending} onSeed={onSeed} onDice={onDice} />
           {saveError ? (
             <p role="alert" className="text-destructive text-sm">
               {saveError}
@@ -199,6 +172,8 @@ export function LabControls({
               onLayerChange={onLayerChange}
               onToggleHidden={onToggleLayerHidden}
               onDuplicate={onDuplicateLayer}
+              onCopyLayer={onCopyLayer}
+              onPasteAt={onPasteAt}
               onMove={onMoveLayer}
               onDelete={onDeleteLayer}
               onAdd={onAddLayer}

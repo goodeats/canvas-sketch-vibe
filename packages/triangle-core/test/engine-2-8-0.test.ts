@@ -12,6 +12,7 @@ import {
 } from '../src/index.js';
 import { renderPng } from '../src/render/render-png.js';
 import { artwork } from './artwork.js';
+import { usesSierpinski } from './layout-helpers.js';
 
 const recipesRoot = join(import.meta.dirname, '..', 'fixtures', 'recipes', 'v1');
 const goldenSeed = 'golden';
@@ -151,6 +152,7 @@ describe('engine 2.8.0 framed tessellate clip (PAT-122)', () => {
       ]
     ] as const) {
       const recipe = parseRecipe(structuredRecipe(layout, frame));
+      if (usesSierpinski(recipe)) continue;
       const previous = generate(recipe, goldenSeed, '2.7.0');
       const current = generate(recipe, goldenSeed, '2.8.0');
       expect(artwork(current)).toEqual(artwork(previous));
@@ -163,6 +165,7 @@ describe('engine 2.8.0 framed tessellate clip (PAT-122)', () => {
     for (const file of readdirSync(recipesRoot).filter((name) => name.endsWith('.json'))) {
       if (file === 'tessellate-framed.json') continue;
       const recipe = parseRecipe(JSON.parse(readFileSync(join(recipesRoot, file), 'utf8')));
+      if (usesSierpinski(recipe)) continue;
       const hasFramedTessellate = recipe.layers.some(
         (layer) => layer.designs.layout.style === 'tessellate' && layer.frame !== undefined
       );

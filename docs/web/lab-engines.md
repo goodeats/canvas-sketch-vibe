@@ -24,6 +24,9 @@ opt-in choice.
 
 Engine versions follow SemVer, and `schemaVersion` stays 1 when a field is
 added. Lab marks the latest engine in the picker, and older pins remain available.
+Engine 2.15.0 adds layout style `sierpinski`: a classic gasket fitted to the
+layer frame with stable depth-first cell indices (item count `3^depth`, default
+depth 4). Pins before 2.15.0 reject it.
 Engine 2.13.0 lets palette slots use `{ color, weight }` so `palette-random`
 can favour ground colours without repeating hex values (works in singular
 `palette` and stacked `palettes[]`). Engine 2.12.0 adds stackable lists for

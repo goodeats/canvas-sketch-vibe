@@ -10,6 +10,7 @@ import {
   renderSvg
 } from '../src/index.js';
 import { artwork } from './artwork.js';
+import { usesSierpinski } from './layout-helpers.js';
 
 const recipesRoot = join(import.meta.dirname, '..', 'fixtures', 'recipes', 'v1');
 const goldenSeed = 'golden';
@@ -75,6 +76,7 @@ describe('engine 2.7.0 tessellate seam hairline (PAT-121)', () => {
       { style: 'random', count: 12 }
     ] as const) {
       const recipe = parseRecipe(structuredRecipe(layout));
+      if (usesSierpinski(recipe)) continue;
       const previous = generate(recipe, goldenSeed, '2.6.0');
       const current = generate(recipe, goldenSeed, '2.7.0');
       expect(artwork(current)).toEqual(artwork(previous));
@@ -93,6 +95,7 @@ describe('engine 2.7.0 tessellate seam hairline (PAT-121)', () => {
       );
       if (hasTessellate) continue;
       const recipe = parseRecipe(JSON.parse(readFileSync(join(recipesRoot, file), 'utf8')));
+      if (usesSierpinski(recipe)) continue;
       // PAT-251 layer transform.rotate fixtures require engine 2.10.0.
       if (recipe.layers.some((layer) => layer.transform?.rotate !== undefined)) continue;
       // PAT-262 paint-list fixtures require engine 2.11.0.
@@ -130,6 +133,7 @@ describe('engine 2.7.0 tessellate seam hairline (PAT-121)', () => {
       'tessellate-jitter'
     ] as const) {
       const recipe = parseRecipe(JSON.parse(readFileSync(join(recipesRoot, `${name}.json`), 'utf8')));
+      if (usesSierpinski(recipe)) continue;
       const scene = generate(recipe, goldenSeed, '2.7.0');
       expect(scene.engineVersion).toBe('2.7.0');
       expect(scene.items.every((item) => item.stroke === item.fill && item.lineWidth === 0.5)).toBe(true);

@@ -1,5 +1,7 @@
-# Production app. Staging is the same config deployed with `--app canvas-sketch-vibe-staging`
-# (.github/workflows/deploy.yml). One machine per app: the SQLite store and sketch files live on its volume.
+# Production app (canvas-sketch-vibe / https://traingles.com).
+# Staging uses fly.staging.toml (deploy.yml passes --config). Keep the two files
+# aligned except app name and min_machines_running.
+# One machine: the SQLite store and sketch files live on its volume.
 app = "canvas-sketch-vibe"
 primary_region = "iad"
 kill_signal = "SIGINT"
@@ -23,7 +25,8 @@ internal_port = 8080
 force_https = true
 auto_stop_machines = "stop"
 auto_start_machines = true
-min_machines_running = 0
+# Keep one machine warm so public traffic avoids ~17s cold-start wakes (PAT-312).
+min_machines_running = 1
 
 [[http_service.checks]]
 grace_period = "15s"

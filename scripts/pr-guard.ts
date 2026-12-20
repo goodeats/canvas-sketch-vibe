@@ -6,10 +6,10 @@
 //     additive `does not support` throws and/or the one-way PAT-118 PNG-decoder
 //     import retarget from ../image/png-data-uri.js onto engines/png-v1-4-0.ts
 //   - an existing golden or fixture (additions are fine)
-// Infra paths (lockfile, Dockerfile, fly.toml, .github/workflows, reference/) do not
-// fail CI. They warn, and `--mode merge-gate` fails so auto-merge stays off until
-// the PR has the `infra-reviewed` label. Dependabot lockfile-only PRs are exempt
-// so the existing dependabot automerge path keeps working.
+// Infra paths (lockfile, Dockerfile, fly.toml / fly.staging.toml, .github/workflows,
+// reference/) do not fail CI. They warn, and `--mode merge-gate` fails so auto-merge
+// stays off until the PR has the `infra-reviewed` label. Dependabot lockfile-only
+// PRs are exempt so the existing dependabot automerge path keeps working.
 //
 //   BASE_REF=origin/dev PR_LABELS=... PR_AUTHOR=... tsx scripts/pr-guard.ts
 //   tsx scripts/pr-guard.ts --files-json files.json --mode merge-gate --version-file version.ts
@@ -66,7 +66,15 @@ export function isLockfilePath(filePath) {
 export function isInfraPath(filePath) {
   if (isLockfilePath(filePath)) return true;
   if (filePath === 'Dockerfile' || filePath.endsWith('/Dockerfile')) return true;
-  if (filePath === 'fly.toml' || filePath.endsWith('/fly.toml')) return true;
+  // fly.toml (prod) and fly.staging.toml share the same infra review gate.
+  if (
+    filePath === 'fly.toml' ||
+    filePath.endsWith('/fly.toml') ||
+    filePath === 'fly.staging.toml' ||
+    filePath.endsWith('/fly.staging.toml')
+  ) {
+    return true;
+  }
   if (filePath.startsWith('.github/workflows/')) return true;
   if (filePath === 'reference' || filePath.startsWith('reference/')) return true;
   return false;

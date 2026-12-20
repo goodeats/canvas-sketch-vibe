@@ -1,0 +1,25 @@
+{
+  "sceneVersion": 1,
+  "engineVersion": "2.15.0",
+  "schemaVersion": 1,
+  "seed": "golden",
+  "canvas": {
+    "width": 1000,
+    "height": 1000,
+    "background": "#f4efe6"
+  },
+  "items": [
+    {
+      "shape": "triangle",
+      "layer": 0,
+      "id": "golden:L0:I0",
+      "x": 500,
+      "y": 644.3375672974065,
+      "size": 1000,
+      "rotation": 0,
+      "fill": "#264653",
+      "stroke": null,
+      "lineWidth": 0
+    }
+  ]
+}

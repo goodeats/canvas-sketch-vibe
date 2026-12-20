@@ -15,6 +15,7 @@ import {
 } from '../src/index.js';
 import { recipeV1 } from '../src/recipe/schema-v1.js';
 import { artwork } from './artwork.js';
+import { usesSierpinski } from './layout-helpers.js';
 
 const recipesRoot = join(import.meta.dirname, '..', 'fixtures', 'recipes', 'v1');
 const goldenSeed = 'golden';
@@ -71,6 +72,7 @@ describe('engine 2.12.0 stackable design lists (PAT-264)', () => {
     let checked = 0;
     for (const file of readdirSync(recipesRoot).filter((name) => name.endsWith('.json'))) {
       const recipe = parseRecipe(JSON.parse(readFileSync(join(recipesRoot, file), 'utf8')));
+      if (usesSierpinski(recipe)) continue;
       if (
         recipe.layers.some((layer) => layerUsesDesignLists(layer.designs) || layerUsesWeightedPalettes(layer))
       ) {

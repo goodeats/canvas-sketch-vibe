@@ -2,6 +2,8 @@ import {
   ArrowDown,
   ArrowUp,
   ChevronDown,
+  ClipboardCopy,
+  ClipboardPaste,
   Copy,
   Ellipsis,
   Eye,
@@ -39,6 +41,10 @@ export function LayerRow({
   onToggleExpanded,
   onToggleHidden,
   onDuplicate,
+  onCopy,
+  onPaste,
+  pasteEnabled = true,
+  onActionsOpen,
   onMoveUp,
   onMoveDown,
   onDelete,
@@ -56,6 +62,10 @@ export function LayerRow({
   onToggleExpanded: () => void;
   onToggleHidden: () => void;
   onDuplicate: () => void;
+  onCopy: () => void;
+  onPaste: () => void;
+  pasteEnabled?: boolean;
+  onActionsOpen?: () => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
   onDelete: () => void;
@@ -132,7 +142,11 @@ export function LayerRow({
           <span className="block truncate text-muted-foreground text-xs">{subtitle}</span>
         </span>
       </button>
-      <DropdownMenu>
+      <DropdownMenu
+        onOpenChange={(open) => {
+          if (open) onActionsOpen?.();
+        }}
+      >
         <DropdownMenuTrigger asChild>
           <IconButton
             type="button"
@@ -148,6 +162,14 @@ export function LayerRow({
           <DropdownMenuItem className="min-h-11" disabled={count >= MAX_LAYERS} onSelect={onDuplicate}>
             <Copy />
             Duplicate
+          </DropdownMenuItem>
+          <DropdownMenuItem className="min-h-11" onSelect={onCopy}>
+            <ClipboardCopy />
+            Copy layer
+          </DropdownMenuItem>
+          <DropdownMenuItem className="min-h-11" disabled={!pasteEnabled} onSelect={onPaste}>
+            <ClipboardPaste />
+            Paste
           </DropdownMenuItem>
           <DropdownMenuItem className="min-h-11" disabled={index === 0} onSelect={onMoveUp}>
             <ArrowUp />

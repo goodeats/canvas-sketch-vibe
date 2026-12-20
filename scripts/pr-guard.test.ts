@@ -176,6 +176,7 @@ describe('pr-guard', () => {
     expect(isInfraPath('reference/old/package-lock.json')).toBe(true);
     expect(isInfraPath('Dockerfile')).toBe(true);
     expect(isInfraPath('fly.toml')).toBe(true);
+    expect(isInfraPath('fly.staging.toml')).toBe(true);
     expect(isInfraPath('src/app.ts')).toBe(false);
   });
 

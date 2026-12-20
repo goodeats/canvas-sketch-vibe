@@ -21,8 +21,11 @@
  *
  * On success the loop opens/updates the PR, merges latest `origin/dev` into the
  * branch (no rebase / force-push for that step), then adds `automerge` (skipped when
- * the issue has `local-experiment`). A merge conflict leaves the label off and
- * comments on the PR (PAT-210).
+ * the issue has `local-experiment`). Merge conflicts first get a bounded OpenCode pass
+ * (`scripts/merge-conflict-resolver.ts`, max 2 iterations / $0.10); protected paths
+ * refuse immediately. Failure leaves automerge off and comments on the PR (PAT-210).
+ *
+ * `--resolve-conflicts` runs only that merge/resolver mode (label workflow).
  *
  * `--resume` (from-local handoff): verify first; green → publish with no model call;
  * red → `buildFixPrompt` only, capped by `--max-diff-lines` vs the handoff SHA.
@@ -38,6 +41,12 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
 import { exceedsLineCap, parseNumstat } from './diff-line-cap.js';
+import {
+  DEFAULT_CONFLICT_MAX_ITERATIONS,
+  DEFAULT_CONFLICT_MAX_USD,
+  postMergeConflictFailureComment,
+  resolveMergeConflictsBounded
+} from './merge-conflict-resolver.js';
 
 export const OPENCODE_CLI_VERSION = '2.3.2';
 export const OPENCODE_MODEL = 'deepseek/deepseek-flash';
@@ -106,6 +115,102 @@ const CHECK_PATTERNS = [
   { name: 'test:mcp', re: /test:mcp|triangle-mcp/i },
   { name: 'build', re: /\bbuild\b|react-router build/i }
 ];
+
+/**
+ * Strip terminal color/control sequences so retry prompts and escalation comments
+ * stay readable in GitHub markdown. Wraps Node's VT stripper for a stable export.
+ *
+ * @param {string} text
+ */
+export function stripAnsi(text: string): string {
+  return stripVTControlCharacters(String(text ?? ''));
+}
+
+/**
+ * True for lines that usually name the real failure (compiler, Biome error, Vitest,
+ * check:structure Fix, npm lifecycle) rather than non-fatal warnings.
+ * Passing Biome summaries like "Found 0 errors." are never priority.
+ *
+ * @param {string} line
+ */
+export function isPriorityFailureLine(line: string): boolean {
+  const s = String(line ?? '');
+  // Passing Biome / tool summaries must not crowd out real errors (PAT-307).
+  if (/Found 0 errors?\b/i.test(s)) return false;
+  if (/\berror TS\d+\b/.test(s)) return true;
+  if (/\bFAIL\b/.test(s)) return true;
+  if (/\bAssertionError\b/.test(s)) return true;
+  if (/\bnpm error\b/i.test(s) || /\bELIFECYCLE\b/.test(s)) return true;
+  if (/Lifecycle script `[^`]+` failed/i.test(s)) return true;
+  if (/^Fix:/m.test(s.trimStart())) return true;
+  if (/Found [1-9]\d* errors?\b/i.test(s)) return true;
+  if (/[✖×]/.test(s)) return true;
+  // Biome / generic error lines that are not warnings.
+  if (/\berror\b/i.test(s) && !/\bwarn(?:ing)?\b/i.test(s)) return true;
+  return false;
+}
+
+/**
+ * Non-fatal noise that drowned retry prompts (~4k of Biome warnings before the error).
+ *
+ * @param {string} line
+ */
+export function isFailureNoiseLine(line: string): boolean {
+  const s = String(line ?? '');
+  if (/[⚠]/.test(s)) return true;
+  if (/Found \d+ warnings?\b/i.test(s)) return true;
+  if (/\bwarn(?:ing)?\b/i.test(s) && !/\berror\b/i.test(s) && !/\berror TS\d+\b/.test(s)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Clean verify/build failure text for model prompts and GitHub comments: strip ANSI,
+ * drop warning-only noise when real errors exist, and lead with those errors so a
+ * short prompt budget still sees the real failure immediately.
+ *
+ * @param {string} log
+ * @param {number} [maxChars]
+ */
+export function extractFailureExcerpt(log: string, maxChars = 4000): string {
+  const limit = Math.max(0, Number(maxChars) || 0);
+  const text = stripAnsi(log).replace(/\r\n/g, '\n');
+  if (!text.trim() || limit === 0) return '';
+
+  const lines = text.split('\n');
+  const priorityLines = lines.filter((line) => isPriorityFailureLine(line));
+  const filtered = priorityLines.length > 0 ? lines.filter((line) => !isFailureNoiseLine(line)) : lines;
+  const cleaned = filtered.join('\n').trimEnd();
+  if (cleaned.length <= limit) return cleaned;
+
+  if (priorityLines.length > 0) {
+    const focus = priorityLines.join('\n').trimEnd();
+    if (focus.length >= limit) {
+      const slice = focus.slice(-limit);
+      const nl = slice.indexOf('\n');
+      return `… (earlier output omitted)\n${nl === -1 ? slice : slice.slice(nl + 1)}`;
+    }
+    const mark = '\n\n… (context)\n';
+    const room = limit - focus.length - mark.length;
+    if (room < 40) return focus;
+    const withoutFocus = cleaned.includes(focus)
+      ? cleaned
+          .replace(focus, '')
+          .replace(/\n{3,}/g, '\n\n')
+          .trim()
+      : cleaned;
+    const ctxTail = withoutFocus.slice(-room);
+    const nl = ctxTail.indexOf('\n');
+    const ctx = (nl === -1 ? ctxTail : ctxTail.slice(nl + 1)).trim();
+    return ctx ? `${focus}${mark}${ctx}` : focus;
+  }
+
+  const tail = cleaned.slice(-limit);
+  const firstNl = tail.indexOf('\n');
+  const body = firstNl === -1 ? tail : tail.slice(firstNl + 1);
+  return `… (earlier output omitted)\n${body}`;
+}
 
 /**
  * @param {{ input?: number, output?: number, reasoning?: number, cache?: { read?: number, write?: number } }} tokens
@@ -314,7 +419,7 @@ ${String(args.agentsMd ?? '').trim()}
 ## Failing check output
 
 \`\`\`
-${output.slice(-12000)}
+${extractFailureExcerpt(output, 12000) || '(no failing output)'}
 \`\`\`
 `;
 }
@@ -1279,7 +1384,7 @@ export function buildGhPrAddLabelArgs(input) {
  *   output: string
  * }}
  */
-export function updateBranchFromDevThenAutomerge(opts) {
+export async function updateBranchFromDevThenAutomerge(opts) {
   const runGit = opts.runGit || run;
   const runGh = opts.runGh || gh;
   const repoRoot = opts.repoRoot;
@@ -1287,6 +1392,24 @@ export function updateBranchFromDevThenAutomerge(opts) {
   const prUrl = String(opts.prUrl || '').trim();
   const baseBranch = String(opts.baseBranch || 'dev').trim() || 'dev';
   const addAutomergeLabel = opts.addAutomergeLabel !== false;
+  const enableConflictResolver = opts.enableConflictResolver !== false;
+  const dryRun = Boolean(opts.dryRun);
+  const maxConflictIterations = Number(opts.maxConflictIterations ?? DEFAULT_CONFLICT_MAX_ITERATIONS);
+  const maxConflictUsd = Number(opts.maxConflictUsd ?? DEFAULT_CONFLICT_MAX_USD);
+  const runOpencode =
+    opts.runOpencode ||
+    ((cmd, args, o) =>
+      run(cmd, args, {
+        ...o,
+        env: { ...process.env, ...o?.env, DEEPSEEK_API_KEY: process.env.DEEPSEEK_API_KEY }
+      }));
+  const runVerifyAndBuild =
+    opts.runVerifyAndBuild ||
+    (() => {
+      const verify = run('npm', ['run', 'verify'], { cwd: repoRoot, shell: false });
+      if (verify.status !== 0) return verify;
+      return run('npm', ['run', 'build'], { cwd: repoRoot, shell: false });
+    });
 
   if (!prUrl) {
     return {
@@ -1299,21 +1422,56 @@ export function updateBranchFromDevThenAutomerge(opts) {
     };
   }
 
-  const merged = mergeLatestDevIntoBranch({
-    repoRoot,
-    baseBranch,
-    runGit
-  });
+  const legacyMerge = !enableConflictResolver
+    ? mergeLatestDevIntoBranch({
+        repoRoot,
+        baseBranch,
+        runGit
+      })
+    : null;
+
+  const resolvedMerge = enableConflictResolver
+    ? await resolveMergeConflictsBounded({
+        repoRoot,
+        runGit,
+        runOpencode,
+        runVerifyAndBuild,
+        maxIterations: maxConflictIterations,
+        maxUsd: maxConflictUsd,
+        dryRun
+      })
+    : null;
+
+  if (!resolvedMerge && !legacyMerge) {
+    throw new Error('merge step internal error: no merge result');
+  }
+  const merged = resolvedMerge ?? {
+    ...legacyMerge,
+    conflictedFiles: [] as string[],
+    refusedPaths: [] as string[],
+    verifyOutput: '',
+    estimatedUsd: 0,
+    iterations: 0,
+    resolvedByModel: false
+  };
 
   if (!merged.ok) {
-    const commentBody = buildMergeDevConflictComment({
+    postMergeConflictFailureComment({
+      repoRoot,
+      prUrl,
+      runGh,
       baseBranch,
-      mergeOutput: merged.output
+      failure: {
+        conflictedFiles: merged.conflictedFiles,
+        refusedPaths: merged.refusedPaths,
+        reason: merged.reason,
+        output: merged.output,
+        verifyOutput: merged.verifyOutput,
+        estimatedUsd: merged.estimatedUsd,
+        iterations: merged.iterations,
+        resolvedByModel: merged.resolvedByModel
+      }
     });
-    const commentPath = resolve(repoRoot, '.git', 'agent-build-merge-conflict-comment.md');
-    mkdirSync(dirname(commentPath), { recursive: true });
-    writeFileSync(commentPath, commentBody);
-    runGh(['pr', 'comment', prUrl, '--body-file', commentPath], { cwd: repoRoot });
     process.stderr.write(`::error::${merged.reason}\n`);
     if (merged.output) {
       process.stderr.write(`${merged.output}\n`);
@@ -1472,7 +1630,7 @@ function mergeTokenUsage(total, parsed) {
 }
 
 function appendFailure(history, iteration, check, log) {
-  const snippet = String(log).slice(-4000);
+  const snippet = extractFailureExcerpt(log, 4000);
   return `${history}\n\n### Iteration ${iteration} failed on \`${check}\`\n\`\`\`\n${snippet}\n\`\`\`\n`;
 }
 
@@ -1493,9 +1651,120 @@ function resolveMaxDiffLines(flag: string | boolean | undefined, env: string | u
 }
 
 /**
+ * Label workflow (`resolve-conflicts`): merge `origin/dev`, bounded OpenCode resolution, push.
+ *
+ * @param {ReturnType<typeof parseArgs>} args
+ */
+export async function runConflictResolverMode(args) {
+  const repoRoot = resolve(String(args.cwd || process.cwd()));
+  const prUrl = String(args['pr-url'] || '').trim();
+  const branch = String(args.branch || '').trim();
+  const summaryOut = resolve(String(args['summary-out'] || 'resolve-conflicts-summary.json'));
+  const dryRun = Boolean(args['dry-run']);
+  const maxIterations = Number(args['max-conflict-iterations'] ?? DEFAULT_CONFLICT_MAX_ITERATIONS);
+  const maxUsd = Number(args['max-conflict-usd'] ?? DEFAULT_CONFLICT_MAX_USD);
+  const runId =
+    args['run-id'] != null && String(args['run-id']).trim() !== ''
+      ? String(args['run-id']).trim()
+      : process.env.GITHUB_RUN_ID || null;
+
+  if (!prUrl) throw new Error('--pr-url is required with --resolve-conflicts');
+  if (!branch) throw new Error('--branch is required with --resolve-conflicts');
+  if (!dryRun && !process.env.DEEPSEEK_API_KEY) {
+    throw new Error('DEEPSEEK_API_KEY is required unless --dry-run');
+  }
+
+  mkdirSync(dirname(summaryOut), { recursive: true });
+
+  const runOpencode = (cmd, opArgs, opts) =>
+    run(cmd, opArgs, {
+      ...opts,
+      env: { ...process.env, ...opts?.env, DEEPSEEK_API_KEY: process.env.DEEPSEEK_API_KEY }
+    });
+  const runVerifyAndBuild = () => {
+    const verify = run('npm', ['run', 'verify'], { cwd: repoRoot, shell: false });
+    if (verify.status !== 0) return verify;
+    return run('npm', ['run', 'build'], { cwd: repoRoot, shell: false });
+  };
+
+  const merged = await resolveMergeConflictsBounded({
+    repoRoot,
+    runGit: run,
+    runOpencode,
+    runVerifyAndBuild,
+    maxIterations,
+    maxUsd,
+    dryRun
+  });
+
+  let pushOk = true;
+  let pushReason = '';
+  if (merged.ok && !merged.alreadyUpToDate && !dryRun) {
+    const push = run('git', ['push', 'origin', `HEAD:refs/heads/${branch}`], { cwd: repoRoot });
+    if (push.status !== 0) {
+      pushOk = false;
+      pushReason = `git push after conflict resolution failed: ${push.stderr || push.stdout}`;
+      process.stderr.write(`::error::${pushReason}\n`);
+    }
+  }
+
+  const ok = merged.ok && pushOk;
+  if (!ok) {
+    postMergeConflictFailureComment({
+      repoRoot,
+      prUrl,
+      runGh: gh,
+      failure: {
+        conflictedFiles: merged.conflictedFiles,
+        refusedPaths: merged.refusedPaths,
+        reason: pushOk ? merged.reason : pushReason,
+        output: merged.output,
+        verifyOutput: merged.verifyOutput,
+        estimatedUsd: merged.estimatedUsd,
+        iterations: merged.iterations
+      }
+    });
+    process.stderr.write(`::error::${pushOk ? merged.reason : pushReason}\n`);
+  }
+
+  const summary = {
+    mode: 'resolve-conflicts',
+    result: ok ? 'success' : 'failed',
+    prUrl,
+    branch,
+    alreadyUpToDate: merged.alreadyUpToDate,
+    resolvedByModel: merged.resolvedByModel,
+    iterations: merged.iterations,
+    estimatedUsd: merged.estimatedUsd,
+    conflictedFiles: merged.conflictedFiles,
+    refusedPaths: merged.refusedPaths,
+    stopReason: ok ? merged.reason : pushOk ? merged.reason : pushReason,
+    runUrl: agentBuildRunUrl({ runId })
+  };
+  writeFileSync(summaryOut, `${JSON.stringify(summary, null, 2)}\n`);
+  const githubSummary = process.env.GITHUB_STEP_SUMMARY;
+  if (githubSummary) {
+    writeFileSync(
+      githubSummary,
+      `### resolve-conflicts\n\n- result: **${summary.result}**\n- iterations: ${summary.iterations}\n- USD: $${summary.estimatedUsd.toFixed(4)}\n`,
+      { flag: 'a' }
+    );
+  }
+  if (!ok) {
+    const err = new Error(summary.stopReason) as Error & { exitCode?: number };
+    err.exitCode = 1;
+    throw err;
+  }
+  return summary;
+}
+
+/**
  * @param {ReturnType<typeof parseArgs>} args
  */
 export async function runAgentLoop(args) {
+  if (args['resolve-conflicts']) {
+    return runConflictResolverMode(args);
+  }
   const ticket = String(args.ticket || '');
   if (!ticket) throw new Error('--ticket is required');
   const titleFile = args['title-file'] ? resolve(String(args['title-file'])) : null;
@@ -1615,7 +1884,7 @@ export async function runAgentLoop(args) {
       `Pat: take over (Cursor Auto is fine), or re-label after fixing the stuck check.`,
       '',
       '```',
-      String(`${lastCheck.stdout}\n${lastCheck.stderr}`).slice(-2500),
+      extractFailureExcerpt(`${lastCheck.stdout}\n${lastCheck.stderr}`, 2500),
       '```'
     ]
       .filter((line) => line != null)
@@ -1971,12 +2240,17 @@ export async function runAgentLoop(args) {
           // Conflict → comment + no automerge (concurrent landings no longer race the label).
           // PAT-300: `local-experiment` skips the automerge label after merge.
           if (result === 'success' && prUrl) {
-            const preLabel = updateBranchFromDevThenAutomerge({
+            const preLabel = await updateBranchFromDevThenAutomerge({
               repoRoot,
               branch,
               prUrl,
               baseBranch: 'dev',
-              addAutomergeLabel
+              addAutomergeLabel,
+              maxConflictIterations: Number(
+                args['max-conflict-iterations'] ?? DEFAULT_CONFLICT_MAX_ITERATIONS
+              ),
+              maxConflictUsd: Number(args['max-conflict-usd'] ?? DEFAULT_CONFLICT_MAX_USD),
+              dryRun
             });
             if (!preLabel.ok) {
               result = preLabel.conflict ? 'failed' : 'error';

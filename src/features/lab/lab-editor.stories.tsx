@@ -161,3 +161,40 @@ export const PhoneToneNeedsUpgrade: Story = {
   args: { layout: 'phone', engineVersion: '2.2.0' },
   globals: { theme: 'dark' }
 };
+
+/** Undo/Redo header buttons: disabled until an edit, then enabled with shortcut hints. */
+export const DesktopHistoryControls: Story = {
+  args: { layout: 'desktop', inspector: true },
+  globals: { theme: 'light' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const undo = canvas.getByRole('button', { name: 'Undo' });
+    const redo = canvas.getByRole('button', { name: 'Redo' });
+    await expect(undo).toBeDisabled();
+    await expect(redo).toBeDisabled();
+    await expect(undo.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    await expect(redo.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+
+    const inspector = within(canvas.getByRole('region', { name: 'Selected layer inspector' }));
+    const opacity = inspector.getByLabelText('Opacity');
+    await userEvent.clear(opacity);
+    await userEvent.type(opacity, '0.5');
+    await expect(undo).toBeEnabled();
+
+    await userEvent.hover(undo);
+    await expect(await canvas.findByText(/Undo/i)).toBeInTheDocument();
+  }
+};
+
+export const PhoneHistoryControls: Story = {
+  args: { layout: 'phone', inspector: true },
+  globals: { theme: 'dark' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const undo = canvas.getByRole('button', { name: 'Undo' });
+    const redo = canvas.getByRole('button', { name: 'Redo' });
+    await expect(undo).toBeDisabled();
+    await expect(redo).toBeDisabled();
+    await expect(undo.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+  }
+};

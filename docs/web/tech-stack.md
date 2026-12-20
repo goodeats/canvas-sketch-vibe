@@ -30,7 +30,8 @@ A signed-in page load and a Lab save share the first four steps.
 
 1. **TLS and Fly.** The browser talks HTTPS to `traingles.com` or
    `staging.traingles.com`. Each app runs one Fly machine in `iad`, mounts its
-   volume at `/data`, and is health-checked on `/healthz`.
+   volume at `/data`, and is health-checked on `/healthz`. Production keeps that
+   machine warm; staging scales to zero when idle.
 2. **Public Express paths come first.** Express answers `/healthz` with
    `{ ok, commit }`, serves the Sentry public config routes through
    `mountSentryPublicRoutes`, accepts the signed Sentry webhook at
