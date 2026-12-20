@@ -799,7 +799,7 @@ test('Lab icon tooltips share delayed hover, keyboard focus, and dismissal', asy
 
   const panel = shown(page);
   await panel.getByRole('button', { name: 'New seed' }).focus();
-  const seedHint = tooltip('New seed');
+  const seedHint = tooltip('New variation — rolls a fresh seed without saving');
   await expect(seedHint).toBeVisible();
   await panel.locator('.app-panel-card').evaluate((element) => { element.scrollTop = 160; });
   await expect(seedHint).toHaveCount(0);

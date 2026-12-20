@@ -10,6 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
+import { REROLL_TOOLTIP } from '@/lib/seed-copy';
 import { cn } from '@/lib/utils';
 
 const EXPAND_DEPTH = 3;
@@ -58,6 +59,7 @@ export function RerollButton({
         type="button"
         className={cn('min-h-11', latest && 'rounded-r-none')}
         disabled={disabled}
+        title={REROLL_TOOLTIP}
         onClick={() => onReroll('same')}
       >
         Re-roll
