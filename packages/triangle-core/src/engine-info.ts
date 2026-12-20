@@ -175,6 +175,14 @@ export const ENGINE_RELEASES = [
       'Wave fields can ease into peaks and troughs, so triangles on a fixed grid can grow and shrink in a seamless loop.',
     date: '2026-12-14',
     gates: ['wave-easing']
+  },
+  {
+    version: '2.15.0',
+    title: 'Sierpinski gasket layout',
+    summary:
+      'Adds layout style sierpinski: a classic recursive gasket fitted to the layer frame, with stable depth-first cell indices and no extra RNG.',
+    date: '2026-12-19',
+    gates: ['sierpinski']
   }
 ] as const satisfies readonly EngineReleaseInfo[];
 

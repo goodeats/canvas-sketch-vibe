@@ -270,12 +270,14 @@ export const designs = z
     }
     const fixedRotation =
       effectiveRotate.basis === 'defined' && (effectiveRotate.value === 0 || effectiveRotate.value === 'N');
-    if (effectiveLayout.style === 'tessellate' && !fixedRotation) {
+    if (
+      (effectiveLayout.style === 'tessellate' || effectiveLayout.style === 'sierpinski') &&
+      !fixedRotation
+    ) {
       ctx.addIssue({
         code: 'custom',
         path: value.rotates !== undefined ? ['rotates'] : ['rotate'],
-        message:
-          'layout "tessellate" fixes rotation; omit rotate or use {basis:"defined", value:0} or {basis:"defined", value:"N"}'
+        message: `layout "${effectiveLayout.style}" fixes rotation; omit rotate or use {basis:"defined", value:0} or {basis:"defined", value:"N"}`
       });
     }
   });

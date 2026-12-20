@@ -741,6 +741,9 @@ function generatePaintListLayer(
   const cy = frame.y + frame.height / 2;
   const layoutFrame = layerRotateDeg === 0 ? frame : rotatedCoverageFrame(frame, layerRotateDeg);
 
+  if (designs.layout.style === 'sierpinski') {
+    throw new Error(`engine ${ENGINE_V2_11_0} does not support layout sierpinski`);
+  }
   if (designs.layout.style === 'tessellate') {
     return tessellatePaintLayer(
       canvas,
@@ -1109,6 +1112,9 @@ function generateLayer(
   // still covers the frame after rotation + clip (same approach as tessellate angle).
   const layoutFrame = layerRotateDeg === 0 ? frame : rotatedCoverageFrame(frame, layerRotateDeg);
 
+  if (designs.layout.style === 'sierpinski') {
+    throw new Error(`engine ${ENGINE_V2_11_0} does not support layout sierpinski`);
+  }
   if (designs.layout.style === 'tessellate') {
     return tessellateLayer(
       canvas,

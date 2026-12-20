@@ -374,7 +374,7 @@ export function RollSidebarBody({
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter>
+      <SidebarFooter className="p-1">
         <SidebarMenu>
           <SidebarAccountMenu />
         </SidebarMenu>

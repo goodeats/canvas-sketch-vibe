@@ -17,7 +17,7 @@ Each page gets at most **one navigation edge** and **one controls edge**. A "sid
 - **Navigation edge:** the shared app destinations (desktop left nav / phone bottom tabs + More). Same `href` and label in both lists.
 - **Controls edge:** the task chrome for that page (Lab layers + design panel, roll detail metadata, docs "On this page" TOC, and so on). Not every page needs a controls edge.
 - **Real routes only.** Register paths in `app/routes.ts`. Never use `?view=` (or similar query flags) to swap primary destinations. Old `?view=` bookmarks may 302 to a real path; new links must not emit them.
-- **Cmd-K** on `/lab` opens the find-a-control command palette (PAT-263). It is not the primary way to move around the rest of the app — selection and real routes are.
+- **Cmd-K** on `/lab` opens the find-a-control command palette (PAT-263). It is not the primary way to move around the rest of the app — selection and real routes are. Lab document chords (undo/redo, copy/paste, duplicate, export, palette) are declared in `src/features/lab/lab-hotkeys.ts` and registered with TanStack Hotkeys — do not add hand-rolled `keydown` listeners for those actions.
 
 Reuse `AppPanels` / `RollsShell`. Do not copy a fixed left-rail width or docked-panel pair onto every new page — edges depend on the page model below. Phone breakpoints and safe-area rules still apply everywhere.
 

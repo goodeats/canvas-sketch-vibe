@@ -20,10 +20,12 @@ import {
   diffExceedsMaxLines,
   diffLineCapFailure,
   estimateUsdFromTokens,
+  extractFailureExcerpt,
   firstIssueParagraph,
   flattenIssueCommentPages,
   formatAgentPrTitle,
   formatJobSummaryMarkdown,
+  isPriorityFailureLine,
   LOCAL_FAILURE_MARKER,
   measureResumeDiffAgainstHandoff,
   mergeLatestDevIntoBranch,
@@ -38,6 +40,7 @@ import {
   readPrTemplate,
   readTitleFile,
   shouldAddAutomergeLabel,
+  stripAnsi,
   summarizeAgentPrChange,
   ticketSlugFrom,
   updateBranchFromDevThenAutomerge
@@ -193,6 +196,74 @@ src/example.ts(1,7): error TS6133: 'unused' is declared but its value is never r
     expect(classifyFailingCheck('npm run typecheck\nerror TS2304')).toBe('typecheck');
     expect(classifyFailingCheck('biome ci .\nlint failed')).toBe('lint');
     expect(classifyFailingCheck('react-router build failed')).toBe('build');
+  });
+});
+
+describe('stripAnsi / extractFailureExcerpt', () => {
+  const esc = String.fromCharCode(0x1b);
+
+  it('strips CSI color codes from Biome-style output', () => {
+    const colored = `${esc}[31m✖${esc}[0m error${esc}[1m bold${esc}[22m`;
+    expect(stripAnsi(colored)).toBe('✖ error bold');
+    expect(stripAnsi(colored).includes(esc)).toBe(false);
+  });
+
+  it('does not treat a passing Found 0 errors summary as a priority failure line', () => {
+    // Catches: retry excerpts treating Biome's green "Found 0 errors." as the real error.
+    expect(isPriorityFailureLine('Found 0 errors.')).toBe(false);
+    expect(isPriorityFailureLine('Found 0 error.')).toBe(false);
+    expect(isPriorityFailureLine('Found 2 errors.')).toBe(true);
+    expect(isPriorityFailureLine("error TS6133: 'unused' is declared but its value is never read.")).toBe(
+      true
+    );
+  });
+
+  it('prioritizes TS errors over Biome warning noise and drops ANSI', () => {
+    // Catches: retry prompts that were ~4k of Biome warnings before the real error.
+    const warningBlock = Array.from(
+      { length: 80 },
+      (_, i) =>
+        `${esc}[33msrc/legacy/file-${i}.ts:1:1 lint/style/useConst ━━━━━━━━━━${esc}[0m\n  ${esc}[33m⚠${esc}[0m This let could be a const.\n`
+    ).join('');
+    const log = [
+      '> canvas-sketch-vibe@0.0.0 check:structure',
+      'check-structure: ok',
+      '> canvas-sketch-vibe@0.0.0 lint',
+      warningBlock,
+      'Found 0 errors.',
+      'Found 80 warnings.',
+      '> canvas-sketch-vibe@0.0.0 typecheck',
+      '> tsc --noEmit',
+      `${esc}[91mscripts/agent-loop.ts(42,7): error TS6133: 'unused' is declared but its value is never read.${esc}[0m`,
+      'npm error Lifecycle script `typecheck` failed with error:'
+    ].join('\n');
+
+    const excerpt = extractFailureExcerpt(log, 800);
+    expect(excerpt.includes(esc)).toBe(false);
+    expect(excerpt).toContain('error TS6133');
+    expect(excerpt).toContain('npm error Lifecycle script `typecheck`');
+    expect(excerpt.toLowerCase()).not.toContain('this let could be a const');
+    expect(excerpt).not.toContain('Found 80 warnings');
+    // "Found 0 errors." must not become the lead "error" when TS6133 is present.
+    expect(excerpt.indexOf('TS6133')).toBeLessThan(400);
+    expect(excerpt.indexOf('TS6133')).toBeLessThan(
+      excerpt.includes('Found 0 errors') ? excerpt.indexOf('Found 0 errors') : excerpt.length
+    );
+  });
+
+  it('keeps Biome error lines when lint fails amid warnings', () => {
+    const log = [
+      `${esc}[33m⚠${esc}[0m noisy warning line that should drop`,
+      'Found 90 warnings.',
+      `${esc}[31m✖${esc}[0m This variable unusedName is unused.`,
+      'Found 2 errors.',
+      'npm error Lifecycle script `lint` failed with error:'
+    ].join('\n');
+    const excerpt = extractFailureExcerpt(log, 500);
+    expect(excerpt).toContain('✖');
+    expect(excerpt).toContain('Found 2 errors');
+    expect(excerpt).not.toContain('noisy warning');
+    expect(excerpt).not.toContain('Found 90 warnings');
   });
 });
 
