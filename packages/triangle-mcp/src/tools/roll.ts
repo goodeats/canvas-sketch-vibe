@@ -14,6 +14,7 @@ import type { ResourceLink } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import {
   generationRecipeInput,
+  type ImageBlock,
   image,
   listCursor,
   MCP_LIST_DEFAULT_LIMIT,
@@ -25,8 +26,24 @@ import {
   rollAssetUrl,
   rollRow,
   storedName,
+  throwIfAborted,
   withRecipeErrors
 } from '../server-helpers.js';
+
+/**
+ * Multi-count roll loop with a cancellation check before every iteration.
+ * Exported so unit tests can prove a mid-loop abort stops further work.
+ */
+export function forEachRollIndex(
+  count: number,
+  signal: AbortSignal | undefined,
+  iterate: (index: number) => void
+): void {
+  for (let index = 0; index < count; index += 1) {
+    throwIfAborted(signal);
+    iterate(index);
+  }
+}
 
 export const registerRoll: RegisterTools = (server, ctx) => {
   const { db, defaultPreviewWidth, publicBaseUrl, resolveRecipe, rollLink } = ctx;
@@ -92,7 +109,9 @@ export const registerRoll: RegisterTools = (server, ctx) => {
         )
       })
     },
-    withRecipeErrors((args) => {
+    withRecipeErrors((args, ctx) => {
+      const signal = ctx.mcpReq.signal;
+      throwIfAborted(signal);
       const urlOnly = args.responseFormat === 'url';
       if (urlOnly && !args.save) {
         throw new Error('responseFormat "url" requires save=true so each roll has a stored PNG URL.');
@@ -113,10 +132,21 @@ export const registerRoll: RegisterTools = (server, ctx) => {
       const { recipe, stored: revision, engineVersion } = resolveRecipe(args);
       const stored = args.save ? revision : undefined;
 
-      const rolls = [];
-      const images = [];
+      const rolls: Array<
+        | { rollId: string; url: string }
+        | {
+            seed: string;
+            items: number;
+            engineVersion: string;
+            parentRollId: string | null;
+            rollId?: string;
+            recipe?: string;
+            revision?: number;
+          }
+      > = [];
+      const images: ImageBlock[] = [];
       const links: ResourceLink[] = [];
-      for (let index = 0; index < args.count; index += 1) {
+      forEachRollIndex(args.count, signal, () => {
         const seed = args.seed ?? newSeed();
         const scene = generate(recipe, seed, engineVersion);
         const png = urlOnly
@@ -151,7 +181,7 @@ export const registerRoll: RegisterTools = (server, ctx) => {
           : undefined;
         if (savedRoll && urlOnly) {
           rolls.push({ rollId: savedRoll.id, url: rollAssetUrl(publicBaseUrl, savedRoll.id, 'png') });
-          continue;
+          return;
         }
         if (savedRoll) links.push(rollLink(savedRoll.id, 'png'), rollLink(savedRoll.id, 'svg'));
         const saved = savedRoll
@@ -163,7 +193,7 @@ export const registerRoll: RegisterTools = (server, ctx) => {
             }
           : { parentRollId: null };
         rolls.push({ seed, items: scene.items.length, engineVersion: scene.engineVersion, ...saved });
-      }
+      });
       return result({ rolls }, images, links);
     })
   );

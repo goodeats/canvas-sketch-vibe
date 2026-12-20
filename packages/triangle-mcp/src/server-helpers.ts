@@ -88,10 +88,24 @@ export function rollAssetUrl(baseUrl: string, rollId: string, format: 'png' | 's
   return `${baseUrl}/api/rolls/${encodeURIComponent(rollId)}.${format}`;
 }
 
-export function withRecipeErrors<A, R>(handler: (args: A) => R): (args: A) => R {
-  return (args) => {
+/**
+ * Re-throw a cancelled MCP request's AbortSignal as an AbortError so the SDK can
+ * stop the tool without wrapping it as a RecipeError.
+ */
+export function throwIfAborted(signal?: AbortSignal): void {
+  if (!signal?.aborted) return;
+  if (signal.reason instanceof Error) throw signal.reason;
+  throw new DOMException('This operation was aborted', 'AbortError');
+}
+
+/**
+ * Wrap a tool callback so `RecipeError` becomes a readable `Error`, while forwarding
+ * the SDK handler context (including `AbortSignal`) as the second argument.
+ */
+export function withRecipeErrors<A, C, R>(handler: (args: A, ctx: C) => R): (args: A, ctx: C) => R {
+  return (args, ctx) => {
     try {
-      const out = handler(args);
+      const out = handler(args, ctx);
       if (out instanceof Promise) {
         return out.catch((error: unknown) => {
           if (error instanceof RecipeError) throw new Error(`invalid recipe:\n${error.message}`);

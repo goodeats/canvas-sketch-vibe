@@ -19,6 +19,7 @@ import {
   type RegisterTools,
   result,
   storedName,
+  throwIfAborted,
   withRecipeErrors
 } from '../server-helpers.js';
 
@@ -114,8 +115,10 @@ export const registerSequence: RegisterTools = (server, ctx) => {
         encode: z.enum(['none', 'gif'])
       })
     },
-    withRecipeErrors(async (args) => {
+    withRecipeErrors(async (args, ctx) => {
       try {
+        const signal = ctx.mcpReq.signal;
+        throwIfAborted(signal);
         assertReleasedEngine(args.engineVersion);
         assertSequenceFps(args.fps, { min: 1, max: 30 });
         if ((args.recipe === undefined) === (args.name === undefined)) {
@@ -128,7 +131,8 @@ export const registerSequence: RegisterTools = (server, ctx) => {
           args.name !== undefined
             ? db().getRevision(args.name).recipe
             : parseRecipe(resolveBase(args.recipe));
-        const sources = await resolveSequenceFrames(args.frames);
+        const sources = await resolveSequenceFrames(args.frames, { signal });
+        throwIfAborted(signal);
         const rendered = runSequenceFromFrames({
           frames: sources,
           recipe,
@@ -141,8 +145,10 @@ export const registerSequence: RegisterTools = (server, ctx) => {
           truncated: false,
           chainBase: args.chainBase,
           lock: args.lock,
-          maxOutputBytes: args.encode === 'none' ? HOSTED_SEQUENCE_OUTPUT_MAX_BYTES : undefined
+          maxOutputBytes: args.encode === 'none' ? HOSTED_SEQUENCE_OUTPUT_MAX_BYTES : undefined,
+          signal
         });
+        throwIfAborted(signal);
         const structured = { manifest: rendered.manifest, encode: args.encode };
         if (args.encode === 'gif') {
           const gif = encodeGifBytes({ frames: rendered.framePngs, fps: args.fps });
