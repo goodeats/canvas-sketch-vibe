@@ -1,5 +1,5 @@
 import { usePostHog } from '@posthog/react';
-import { CircleUserRound, LogOut } from 'lucide-react';
+import { CircleUserRound, LogOut, Palette } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { ModeToggle } from '@/components/mode-toggle';
 import { Button } from '@/components/ui/button';
@@ -36,20 +36,31 @@ export function SidebarAccountMenu() {
             tooltip="Account"
             aria-label="Account"
             aria-expanded={open}
-            className="min-h-11 min-w-11 group-data-[collapsible=icon]:[&>span]:sr-only data-[state=open]:bg-sidebar-accent"
+            className="min-h-11 min-w-11 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:[&>span]:sr-only data-[state=open]:bg-sidebar-accent"
           >
             <CircleUserRound />
             <span>Account</span>
           </SidebarMenuButton>
         </PopoverTrigger>
-        <PopoverContent ref={panel} side="top" align="start" aria-label="Account" className="w-56 p-1">
-          <div className="flex min-h-11 items-center justify-between gap-2 px-2 py-1">
-            <span className="text-sm">Theme</span>
+        <PopoverContent
+          ref={panel}
+          side="top"
+          align="start"
+          aria-label="Account"
+          className="w-(--radix-popover-trigger-width) min-w-56 gap-1 p-1"
+        >
+          <div className="flex min-h-11 items-center gap-2 rounded-lg border-x border-transparent px-2 hover:bg-accent hover:text-accent-foreground">
+            <Palette className="size-4" aria-hidden="true" />
+            <span className="flex-1 text-sm font-medium">Theme</span>
             <ModeToggle />
           </div>
           <div className="h-px bg-border" />
           <form method="post" action="/logout" onSubmit={() => posthog.reset()}>
-            <Button type="submit" variant="ghost" className="min-h-11 w-full justify-start gap-2 px-2 py-1">
+            <Button
+              type="submit"
+              variant="ghost"
+              className="min-h-11 w-full justify-start gap-2 px-2 hover:bg-accent hover:text-accent-foreground"
+            >
               <LogOut />
               <span>Sign out</span>
             </Button>
