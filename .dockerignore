@@ -39,6 +39,7 @@ vitest.shims.d.ts
 .git-blame-ignore-revs
 Dockerfile
 fly.toml
+fly.staging.toml
 
 # Unit/story files and package test trees (not needed to build or run)
 **/*.test.ts
