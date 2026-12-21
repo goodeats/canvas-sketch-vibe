@@ -82,8 +82,6 @@ Routine PRs into `dev` opt in. They are not hand-merged. The `automerge` label w
 
 ```bash
 GH_TOKEN="$GITHUB_MERGE_TOKEN" gh pr edit <n> --add-label automerge
-# once Settings → General → Allow auto-merge is on:
-GH_TOKEN="$GITHUB_MERGE_TOKEN" gh pr merge <n> --auto --squash
 ```
 
 Do not opt in when the diff touches a lockfile, `Dockerfile`, `fly.toml`, `.github/workflows/`, or `reference/` unless Pat has already added `infra-reviewed`. Do not add `infra-reviewed` yourself. Never opt in for a PR into `main` (release PRs stay a merge commit, Pat-only). Details: [`docs/shipping.md`](../../../docs/shipping.md).

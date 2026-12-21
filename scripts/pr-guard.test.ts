@@ -7,6 +7,7 @@ import {
   isInfraPath,
   parseNameStatus,
   readEngineVersion,
+  reviewBlocker,
   reviewHead
 } from './pr-guard.js';
 
@@ -247,5 +248,55 @@ describe('advisory review routing', () => {
     expect(reviewHead({ pull_request: { head: { sha } } })).toBe(sha);
     expect(reviewHead({ sha })).toBe('unknown');
     expect(reviewHead({ pull_request: { head: { sha: `${sha}\n::error::` } } })).toBe('unknown');
+  });
+});
+
+describe('trusted auto-merge reviews', () => {
+  const sha = 'a'.repeat(40);
+  const pr = { user: { id: 1, login: 'author' }, draft: false, head: { sha }, labels: [], changed_files: 1 };
+  const code = [{ path: 'src/menu.tsx', status: 'M' }];
+  const docs = [{ path: 'docs/help.md', status: 'M' }];
+  const approval = { state: 'APPROVED', commit_id: sha, user: { id: 2, login: 'reviewer', type: 'User' } };
+  const allowed = (login: string) => login === 'reviewer';
+  it('requires current independent approval even on protected files with infra clearance', () => {
+    expect(reviewBlocker(pr, code, [approval], allowed)).toBeNull();
+    expect(
+      reviewBlocker(
+        { ...pr, labels: [{ name: 'infra-reviewed' }] },
+        [{ path: 'fly.toml', status: 'M' }],
+        [],
+        allowed
+      )
+    ).toBeTruthy();
+    for (const reviews of [
+      [],
+      [{ ...approval, commit_id: 'b'.repeat(40) }],
+      [{ ...approval, user: { ...approval.user, id: 1 } }],
+      [{ ...approval, user: { ...approval.user, type: 'Bot' } }],
+      [{ ...approval, state: 'COMMENTED' }]
+    ]) {
+      expect(reviewBlocker(pr, code, reviews, allowed)).toBeTruthy();
+    }
+    expect(reviewBlocker(pr, code, [approval], () => false)).toBeTruthy();
+  });
+  it('respects later verdicts per reviewer and ignores comments', () => {
+    const changes = { ...approval, state: 'CHANGES_REQUESTED' };
+    expect(reviewBlocker(pr, code, [approval, changes], allowed)).toBeTruthy();
+    expect(
+      reviewBlocker(pr, code, [changes, approval, { ...approval, state: 'COMMENTED' }], allowed)
+    ).toBeNull();
+    expect(reviewBlocker(pr, code, [approval, { ...approval, state: 'DISMISSED' }], allowed)).toBeTruthy();
+    expect(
+      reviewBlocker(pr, code, [{ ...changes, user: { id: 3, login: 'other' } }, approval], allowed)
+    ).toBeTruthy();
+  });
+  it('allows routine edits only with complete data and no holds', () => {
+    expect(reviewBlocker(pr, docs, [], allowed)).toBeNull();
+    expect(reviewBlocker({ ...pr, draft: true }, docs, [approval], allowed)).toBeTruthy();
+    expect(reviewBlocker({ ...pr, changed_files: 2 }, docs, [], allowed)).toBeTruthy();
+    expect(reviewBlocker(pr, [], [], allowed)).toBeTruthy();
+    for (const name of ['self-heal', 'local-experiment', 'needs-review']) {
+      expect(reviewBlocker({ ...pr, labels: [{ name }] }, docs, [], allowed)).toBeTruthy();
+    }
   });
 });

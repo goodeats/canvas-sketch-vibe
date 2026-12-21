@@ -12,7 +12,7 @@
 // PRs are exempt so the existing dependabot automerge path keeps working.
 //
 //   BASE_REF=origin/dev PR_LABELS=... PR_AUTHOR=... tsx scripts/pr-guard.ts
-//   tsx scripts/pr-guard.ts --files-json files.json --mode merge-gate --version-file version.ts
+//   tsx scripts/pr-guard.ts --files-json files.json --mode merge-gate --version-file version.ts --review-pr pr.json --reviews pages.json
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -157,7 +157,9 @@ export function isAllowedFrozenDiff(diff) {
   return changed && (addedThrow || (removedLivePngImport && addedFrozenPngImport));
 }
 
-// Advisory only. Never use a PR-controlled checkout to authorize a merge.
+const ROUTINE = 'routine (small file set, docs or tests only)';
+
+// Advisory in CI. Never use a PR-controlled checkout to authorize a merge.
 export function classifyReviewRisk(files, labels = '') {
   const paths = files.flatMap((file) => [file.path, file.oldPath].filter(Boolean));
   if (
@@ -184,9 +186,50 @@ export function classifyReviewRisk(files, labels = '') {
         /^(?:README\.md|docs\/.+\.md|(?:packages|shared|src)\/.+\.test\.ts)$/.test(file.path)
     )
   ) {
-    return 'routine (small file set, docs or tests only)';
+    return ROUTINE;
   }
   return 'independent (application, complex or unknown change)';
+}
+
+// GitHub lists reviews in chronological order. A comment is not a new verdict.
+export function reviewBlocker(pr, files, reviews, canWrite: (login: string) => boolean) {
+  const labels = pr.labels.map((label) => label.name.toLowerCase());
+  if (pr.draft !== false || labels.includes('local-experiment') || labels.includes('self-heal'))
+    return 'draft or builder/owner hold';
+  if (
+    !pr.user?.id ||
+    !pr.user.login ||
+    !reviewHead({ pull_request: pr }).match(/^[a-f0-9]{40}$/) ||
+    !files.length ||
+    files.length !== pr.changed_files ||
+    files.some((file) => !file.path) ||
+    new Set(files.map((file) => file.path)).size !== files.length
+  )
+    return 'incomplete PR or file list';
+  const latest = new Map();
+  for (const review of reviews) {
+    if (review.state === 'COMMENTED' || review.state === 'PENDING') continue;
+    if (
+      !review.user?.id ||
+      !review.user.login ||
+      !['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(review.state)
+    )
+      return 'incomplete review data';
+    latest.set(review.user.id, review);
+  }
+  const verdicts = [...latest.values()];
+  if (verdicts.some((r) => r.state === 'CHANGES_REQUESTED')) return 'unresolved changes requested';
+  if (classifyReviewRisk(files, labels) === ROUTINE) return null;
+  const approved = verdicts.some(
+    (r) =>
+      r.state === 'APPROVED' &&
+      r.commit_id === pr.head.sha &&
+      r.user.id !== pr.user.id &&
+      r.user.login.toLowerCase() !== pr.user.login.toLowerCase() &&
+      r.user.type === 'User' &&
+      canWrite(r.user.login)
+  );
+  return approved ? null : 'needs independent GitHub approval with write access for this exact head';
 }
 
 export function reviewHead(event) {
@@ -335,6 +378,8 @@ function filesFromApi(list) {
 
 function parseArgs(argv: string[]) {
   const out: {
+    reviewPr?: string;
+    reviews?: string;
     filesJson?: string;
     mode?: string;
     labels?: string;
@@ -343,7 +388,9 @@ function parseArgs(argv: string[]) {
   } = {};
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
-    if (arg === '--files-json') out.filesJson = argv[++index];
+    if (arg === '--review-pr') out.reviewPr = argv[++index];
+    else if (arg === '--reviews') out.reviews = argv[++index];
+    else if (arg === '--files-json') out.filesJson = argv[++index];
     else if (arg === '--mode') out.mode = argv[++index];
     else if (arg === '--labels') out.labels = argv[++index];
     else if (arg === '--author') out.author = argv[++index];
@@ -402,6 +449,29 @@ function main() {
   for (const warning of result.warnings) console.error(`::warning::${warning}`);
   for (const error of result.errors) console.error(`::error::${error}`);
   if (!result.ok) process.exit(1);
+  if (args.mode === 'merge-gate') {
+    if (!args.reviewPr || !args.reviews || !process.env.GH_REPO)
+      throw new Error('missing trusted review inputs');
+    const pr = JSON.parse(readFileSync(args.reviewPr, 'utf8'));
+    const pages = JSON.parse(readFileSync(args.reviews, 'utf8'));
+    if (
+      !process.env.HEAD_SHA ||
+      pr.head.sha !== process.env.HEAD_SHA ||
+      !Array.isArray(pages) ||
+      !pages.length ||
+      !pages.every(Array.isArray)
+    )
+      throw new Error('invalid review snapshot');
+    const blocker = reviewBlocker(pr, files, pages.flat(), (login) => {
+      const endpoint = `repos/${process.env.GH_REPO}/collaborators/${encodeURIComponent(login)}/permission`;
+      const permission = JSON.parse(execFileSync('gh', ['api', endpoint], { encoding: 'utf8' })).permission;
+      return ['admin', 'write', 'maintain'].includes(permission);
+    });
+    if (blocker) {
+      console.log(`::notice::Auto-merge held for ${pr.head.sha} — ${blocker}`);
+      process.exit(1);
+    }
+  }
   console.log(`pr-guard passed (${engineVersion}, ${files.length} changed paths, mode ${args.mode ?? 'ci'})`);
 }
 
