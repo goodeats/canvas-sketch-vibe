@@ -57,21 +57,6 @@ has_label automerge || skip "no automerge label"
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-raw='Accept: application/vnd.github.raw+json'
-gh api -H "$raw" "repos/${GH_REPO}/contents/packages/triangle-core/src/version.ts?ref=${HEAD_SHA}" >"$work/version.ts"
-gh api --paginate "repos/${GH_REPO}/pulls/${PR_NUMBER}/files?per_page=100" --slurp >"$work/pages.json"
-jq '[.[][]] | map({filename, status, previous_filename, patch})' "$work/pages.json" >"$work/files.json"
-
-labels="$(jq -r '[.labels[].name] | join(",")' <<<"$pr")"
-author="$(field .user.login)"
-set +e
-# No npm ci in this workflow; Node strip-types runs the TypeScript gate.
-node --experimental-strip-types "$here/pr-guard.ts" --files-json "$work/files.json" --mode merge-gate \
-  --labels "$labels" --author "$author" --version-file "$work/version.ts"
-guard_rc=$?
-set -e
-[ "$guard_rc" -eq 0 ] || skip "pr-guard blocked it (frozen engine, golden/fixture, or infra without infra-reviewed)"
-
 last_deploy="$(gh run list --workflow deploy.yml --branch dev --limit 1 --json conclusion --jq '.[0].conclusion // ""')"
 [ "$last_deploy" != failure ] || skip "the last staging deploy failed; fix dev first"
 
@@ -164,6 +149,26 @@ if [ "$status" != pass ]; then
   echo "::error::unexpected check result '${status}' for ${HEAD_SHA}"
   exit 1
 fi
+
+raw='Accept: application/vnd.github.raw+json'
+gh api -H "$raw" "repos/${GH_REPO}/contents/packages/triangle-core/src/version.ts?ref=${HEAD_SHA}" >"$work/version.ts"
+gh api --paginate "repos/${GH_REPO}/pulls/${PR_NUMBER}/files?per_page=100" --slurp >"$work/pages.json"
+jq '[.[][]] | map({filename, status, previous_filename, patch})' "$work/pages.json" >"$work/files.json"
+
+gh api --paginate "repos/${GH_REPO}/pulls/${PR_NUMBER}/reviews?per_page=100" --slurp >"$work/reviews.json"
+# A check read may have retried for minutes. Reject any intervening head, base or label change.
+gh api "repos/${GH_REPO}/pulls/${PR_NUMBER}" >"$work/pr.json"
+snapshot='. | [.state,.base.ref,.base.sha,.head.sha,.head.repo.full_name,.labels,.draft,.changed_files]'
+[ "$(jq -c "$snapshot" "$work/pr.json")" = "$(field "$snapshot" | jq -c .)" ] || skip "PR changed during checks"
+labels="$(jq -r '[.labels[].name | select(contains(",") | not)] | join(",")' <<<"$pr")"
+author="$(field .user.login)"
+set +e
+# No npm ci in this workflow; Node strip-types runs the TypeScript gate.
+node --experimental-strip-types "$here/pr-guard.ts" --files-json "$work/files.json" --mode merge-gate \
+  --review-pr "$work/pr.json" --reviews "$work/reviews.json" --labels "$labels" --author "$author" --version-file "$work/version.ts"
+guard_rc=$?
+set -e
+[ "$guard_rc" -eq 0 ] || skip "pr-guard blocked it (see guard output above)"
 
 if [ -n "$DRY_RUN" ]; then
   echo "DRY RUN: PR #${PR_NUMBER} would be squash-merged into dev and staging deployed"
