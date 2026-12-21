@@ -1,0 +1,18 @@
+---
+description: Visual and copy restraint for UI changes (no unmotivated decoration, decorative badges, or jargon copy)
+globs: "src/**/*.tsx,src/**/*.css,app/**/*.tsx,app/**/*.css,**/*.stories.tsx"
+alwaysApply: false
+---
+
+# UI anti-slop
+
+Full guidance: `.cursor/skills/ui-anti-slop/SKILL.md`. Layout and touch rules: `responsive-route`. Tokens: `docs/design-system.md`.
+
+- Every gradient, glow, blur, shadow, animation, or badge must show state, hierarchy, or focus. Otherwise cut it.
+- Use existing shadcn variants and CSS tokens. No raw hex, new accent palettes, purple gradients, or cream/serif restyles.
+- No decorative uppercase or monospace eyebrows. No badges on normal states. No uppercase PASS/ACTIVE-style pills.
+- Separate with spacing or hairlines, not cards inside cards.
+- No emoji in UI. Lucide icons only, and every icon-only control gets an `aria-label`.
+- User copy talks about the user's task, not implementation ("stack bottom → top", "client-side", schema or basis names).
+- Plain voice. No marketing verbs, no hint that repeats its button, no disabled button labeled as an instruction.
+- Do not restyle the legacy editor's gradients or blur unless the ticket asks.

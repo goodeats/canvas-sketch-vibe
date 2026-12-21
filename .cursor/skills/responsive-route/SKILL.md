@@ -20,6 +20,7 @@ Each page gets at most **one navigation edge** and **one controls edge**. A "sid
 - **Cmd-K** on `/lab` opens the find-a-control command palette (PAT-263). It is not the primary way to move around the rest of the app — selection and real routes are. Lab document chords (undo/redo, copy/paste, duplicate, export, palette) are declared in `src/features/lab/lab-hotkeys.ts` and registered with TanStack Hotkeys — do not add hand-rolled `keydown` listeners for those actions.
 
 Reuse `AppPanels` / `RollsShell`. Do not copy a fixed left-rail width or docked-panel pair onto every new page — edges depend on the page model below. Phone breakpoints and safe-area rules still apply everywhere.
+Visual restraint, badges, and user-facing copy: follow [`ui-anti-slop`](../ui-anti-slop/SKILL.md).
 
 ## Per-page model
 
