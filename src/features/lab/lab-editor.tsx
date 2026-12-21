@@ -43,7 +43,12 @@ import { LabStart } from './lab-start';
 import { OnionSkinToggle } from './onion-skin';
 import { ThreadFlipbook } from './thread-flipbook';
 import { frameNeighbours } from './thread-frames';
-import { insertPastedLayer, pasteLabClipboard, useLabDocumentHotkeys } from './use-lab-document-hotkeys';
+import {
+  insertPastedLayer,
+  pasteLabClipboard,
+  rememberLabClipboard,
+  useLabDocumentHotkeys
+} from './use-lab-document-hotkeys';
 import { useLabPreview } from './use-lab-preview';
 
 function issuesOf(error: unknown): { issues: LabIssue[]; message: string } {
@@ -326,8 +331,10 @@ function LabSession({
     if (!recipe) return;
     const layer = recipe.layers[index];
     if (!layer) return;
+    const text = serializeLabClipboard('layer', engineVersion, layer);
+    rememberLabClipboard(text);
     void navigator.clipboard
-      .writeText(serializeLabClipboard('layer', engineVersion, layer))
+      .writeText(text)
       .then(() => toast.success('Layer copied'))
       .catch(() => toast.error('Could not copy to the clipboard.'));
   }
