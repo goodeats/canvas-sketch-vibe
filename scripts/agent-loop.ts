@@ -53,7 +53,7 @@ export const OPENCODE_MODEL = 'deepseek/deepseek-flash';
 export const MAX_ITERATIONS = 8;
 export const MAX_USD = 2;
 export const MAX_CONSECUTIVE_SAME_CHECK = 2;
-export const DEFAULT_MAX_DIFF_LINES = 400;
+export const DEFAULT_MAX_DIFF_LINES = 1000;
 export const DEFAULT_CHECKS = ['verify', 'build'];
 /** Resume (`from-local`) workflow passes `--max-diff-lines 40` explicitly; see agent-build.yml. */
 export const DEFAULT_RESUME_MAX_DIFF_LINES = 40;

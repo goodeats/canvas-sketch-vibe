@@ -1,6 +1,8 @@
 import { useHotkey, useHotkeys } from '@tanstack/react-hotkeys';
+import { useEffect } from 'react';
 import { toast } from 'sonner';
 import { downloadExport, toastExportSuccess } from '@/features/export/download-export';
+import type { ReadyExport } from '@/features/export/share-export';
 import { loadExportPreset } from '@/features/export/use-export-preset';
 import {
   CLIPBOARD_PERMISSION_TOAST,
@@ -40,6 +42,7 @@ export type LabDocumentHotkeyHandlers = {
   selectedLayerIndex: number;
   exportTarget: LabExportTarget | null;
   exportPending: boolean;
+  onExportReady?: (ready: ReadyExport) => void;
   onDuplicateLayer: (index: number) => boolean;
   onPasteLayer: (layer: LayerDraft, afterIndex: number | null) => void;
   onPasteRecipe: (recipe: RecipeDraft) => void;
@@ -73,6 +76,7 @@ export function useLabDocumentHotkeys(handlers: LabDocumentHotkeyHandlers) {
     selectedLayerIndex,
     exportTarget,
     exportPending,
+    onExportReady,
     onDuplicateLayer,
     onPasteLayer,
     onPasteRecipe
@@ -117,22 +121,23 @@ export function useLabDocumentHotkeys(handlers: LabDocumentHotkeyHandlers) {
     { enabled, preventDefault: false }
   );
 
-  useHotkey(
-    appHotkeys['lab.paste'],
-    (event) => {
-      if (shouldDeferToNativeTextEdit(event.target)) return;
-      event.preventDefault();
-      if (!recipe) return;
-      void pasteLabClipboard({
-        recipe,
+  // Paste listens to the native `paste` event (which carries clipboardData) so
+  // Mod+V never needs a clipboard-read permission prompt.
+  useEffect(() => {
+    if (!enabled || !recipe) return;
+    const currentRecipe = recipe;
+    function onPaste(event: ClipboardEvent) {
+      handleLabPasteEvent(event, {
+        recipe: currentRecipe,
         selectedLayerKey,
         selectedLayerIndex,
         onPasteLayer,
         onPasteRecipe
       });
-    },
-    { enabled, preventDefault: false }
-  );
+    }
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [enabled, recipe, selectedLayerKey, selectedLayerIndex, onPasteLayer, onPasteRecipe]);
 
   useHotkey(
     appHotkeys['lab.duplicateLayer'],
@@ -156,7 +161,14 @@ export function useLabDocumentHotkeys(handlers: LabDocumentHotkeyHandlers) {
       if (!exportTarget || exportPending) return;
       const preset = loadExportPreset();
       void downloadExport(exportTarget, preset)
-        .then((filename) => toastExportSuccess(filename, preset))
+        .then((outcome) => {
+          if (outcome.kind === 'ready') {
+            onExportReady?.(outcome);
+            return;
+          }
+          if (outcome.kind === 'cancelled') return;
+          toastExportSuccess(outcome.filename, preset);
+        })
         .catch((error) => {
           toast.error(error instanceof Error ? error.message : 'Could not export.');
         });
@@ -188,6 +200,17 @@ export function useLabDocumentHotkeys(handlers: LabDocumentHotkeyHandlers) {
   ]);
 }
 
+let labClipboardBuffer: string | null = null;
+
+/** Remember the last Lab layer/recipe copied in this session (no clipboard read). */
+export function rememberLabClipboard(text: string): void {
+  labClipboardBuffer = text;
+}
+
+export function clearLabClipboardBuffer(): void {
+  labClipboardBuffer = null;
+}
+
 export async function copyLabSelection(args: {
   recipe: RecipeDraft;
   engineVersion: string;
@@ -196,16 +219,21 @@ export async function copyLabSelection(args: {
   selectedLayerIndex: number;
 }): Promise<boolean> {
   const { recipe, engineVersion, selectedLayerKey, selectedLayerIndex } = args;
-  try {
-    if (selectedLayerKey === null) {
-      await navigator.clipboard.writeText(serializeLabClipboard('recipe', engineVersion, recipe));
-      toast.success('Recipe copied');
-      return true;
-    }
+  let text: string;
+  let message: string;
+  if (selectedLayerKey === null) {
+    text = serializeLabClipboard('recipe', engineVersion, recipe);
+    message = 'Recipe copied';
+  } else {
     const layer = recipe.layers[selectedLayerIndex];
     if (!layer) return false;
-    await navigator.clipboard.writeText(serializeLabClipboard('layer', engineVersion, layer));
-    toast.success('Layer copied');
+    text = serializeLabClipboard('layer', engineVersion, layer);
+    message = 'Layer copied';
+  }
+  rememberLabClipboard(text);
+  try {
+    await navigator.clipboard.writeText(text);
+    toast.success(message);
     return true;
   } catch {
     toast.error('Could not copy to the clipboard.');
@@ -213,22 +241,23 @@ export async function copyLabSelection(args: {
   }
 }
 
-export async function pasteLabClipboard(args: {
+export type PasteLabClipboardArgs = {
   recipe: RecipeDraft;
   selectedLayerKey: string | null;
   selectedLayerIndex: number;
   onPasteLayer: (layer: LayerDraft, afterIndex: number | null) => void;
   onPasteRecipe: (recipe: RecipeDraft) => void;
-}): Promise<boolean> {
-  const { recipe, selectedLayerKey, selectedLayerIndex, onPasteLayer, onPasteRecipe } = args;
-  let text: string;
-  try {
-    text = await navigator.clipboard.readText();
-  } catch {
-    toast.error(CLIPBOARD_PERMISSION_TOAST);
-    return false;
-  }
+};
 
+export type LabPasteEvent = {
+  target: EventTarget | null;
+  clipboardData: { getData: (format: string) => string } | null;
+  preventDefault: () => void;
+};
+
+/** Paste layer/recipe text, inserting after the selected row, and report via toast. */
+export function pasteLabText(args: PasteLabClipboardArgs & { text: string }): boolean {
+  const { recipe, selectedLayerKey, selectedLayerIndex, onPasteLayer, onPasteRecipe, text } = args;
   const parsed = parseLabClipboardText(text, recipe);
   if (!parsed.ok) {
     toast.error(parsed.message);
@@ -251,6 +280,33 @@ export async function pasteLabClipboard(args: {
   onPasteLayer(parsed.layer, afterIndex);
   toast.success('Layer pasted');
   return true;
+}
+
+/** Handle the native paste event without reading the clipboard API. */
+export function handleLabPasteEvent(
+  event: LabPasteEvent,
+  args: PasteLabClipboardArgs,
+  selection?: Selection | null
+): boolean {
+  if (shouldDeferToNativeTextEdit(event.target, selection)) return false;
+  const text = event.clipboardData?.getData('text/plain');
+  if (text === undefined) return false;
+  event.preventDefault();
+  pasteLabText({ ...args, text });
+  return true;
+}
+
+export async function pasteLabClipboard(args: PasteLabClipboardArgs): Promise<boolean> {
+  let text = labClipboardBuffer;
+  if (text === null) {
+    try {
+      text = await navigator.clipboard.readText();
+    } catch {
+      toast.error(CLIPBOARD_PERMISSION_TOAST);
+      return false;
+    }
+  }
+  return pasteLabText({ ...args, text });
 }
 
 /** Insert a pasted layer after `afterIndex`, or append when `afterIndex` is null. */

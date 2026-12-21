@@ -1,3 +1,5 @@
+import { PublicImageSaveButton } from '@features/export/public-image-save-button';
+import { buildRollDownloadName } from '@shared/rolls/feed';
 import { LANDING_BRAND, type PublicLanding } from '@shared/studio/landings';
 import { formatOfferPrice } from '@shared/studio/offers';
 import {
@@ -81,6 +83,12 @@ export function PublicLandingRoute() {
     1,
     Math.round((landing.pngWidth * landing.canvasHeight) / Math.max(1, landing.canvasWidth))
   );
+  const filename = buildRollDownloadName({
+    title: landing.headline,
+    widthPx: landing.pngWidth,
+    heightPx: imageHeight,
+    extension: 'png'
+  });
 
   return (
     <div className="bg-mat text-foreground flex min-h-svh flex-col">
@@ -113,6 +121,12 @@ export function PublicLandingRoute() {
           {landing.body ? (
             <p className="text-muted-foreground text-base leading-7 break-words md:text-lg">{landing.body}</p>
           ) : null}
+          <PublicImageSaveButton
+            imagePath={landing.imagePath}
+            filename={filename}
+            title={landing.headline}
+            className="flex flex-col items-start gap-1"
+          />
         </header>
 
         <section aria-label="Offer details" className="flex min-w-0 flex-col gap-3">
