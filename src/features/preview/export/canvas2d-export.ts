@@ -1,3 +1,4 @@
+import { type ExportSaveOutcome, saveExportBlob } from '@features/export/share-export';
 import type { ScriptTriangleSpec } from '@shared/sketch';
 import {
   convertDistance,
@@ -191,13 +192,12 @@ export function buildExportFilename(sketchName: string, settings: SketchExportSe
   return `${safePrefix}-${safeName}-${stamp}${extensionForEncoding(settings.encoding)}`;
 }
 
-export async function downloadSketchExport(sketch: SketchDocument): Promise<void> {
+export async function downloadSketchExport(sketch: SketchDocument): Promise<ExportSaveOutcome> {
   const settings = mergeExportSettings(sketch.export);
   const blob = await exportSketchBlob(sketch, settings);
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = buildExportFilename(sketch.name, settings);
-  anchor.click();
-  URL.revokeObjectURL(url);
+  return saveExportBlob(blob, {
+    filename: buildExportFilename(sketch.name, settings),
+    title: sketch.name,
+    mimeType: settings.encoding
+  });
 }

@@ -1,3 +1,5 @@
+import { ExportReadySheet } from '@features/export/export-ready-sheet';
+import type { ReadyExport } from '@features/export/share-export';
 import { downloadSketchExport } from '@features/preview/export/canvas2d-export';
 import { buildPreviewSketch } from '@features/sketches/model/sketch-draft';
 import type { SketchListItem } from '@shared/sketch';
@@ -26,6 +28,7 @@ interface FrameExportPopoverProps {
 export function FrameExportPopover({ persistedSketch }: FrameExportPopoverProps) {
   const { control, watch, getValues } = useFormContext<SketchDraft>();
   const [isExporting, setIsExporting] = useState(false);
+  const [ready, setReady] = useState<ReadyExport | null>(null);
   const exportSettings = watch('export');
   const canvasWidth = watch('params.canvasWidth');
   const canvasHeight = watch('params.canvasHeight');
@@ -46,8 +49,14 @@ export function FrameExportPopover({ persistedSketch }: FrameExportPopoverProps)
     try {
       const draft = getValues();
       const sketch = buildPreviewSketch(draft, persistedSketch);
-      await downloadSketchExport(sketch);
-      toast.success('Export downloaded');
+      const outcome = await downloadSketchExport(sketch);
+      if (outcome.kind === 'ready') {
+        setReady(outcome);
+      } else if (outcome.kind === 'shared') {
+        toast.success('Export saved');
+      } else if (outcome.kind === 'downloaded') {
+        toast.success('Export downloaded');
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Export failed.';
       toast.error(message);
@@ -283,6 +292,12 @@ export function FrameExportPopover({ persistedSketch }: FrameExportPopoverProps)
         <DownloadIcon data-icon="inline-start" />
         {isExporting ? 'Exporting…' : `Export ${sketchName || 'sketch'}`}
       </Button>
+      <ExportReadySheet
+        ready={ready}
+        onOpenChange={(open) => {
+          if (!open) setReady(null);
+        }}
+      />
     </InspectorPanelPopover>
   );
 }

@@ -2,6 +2,7 @@ import { useHotkey, useHotkeys } from '@tanstack/react-hotkeys';
 import { useEffect } from 'react';
 import { toast } from 'sonner';
 import { downloadExport, toastExportSuccess } from '@/features/export/download-export';
+import type { ReadyExport } from '@/features/export/share-export';
 import { loadExportPreset } from '@/features/export/use-export-preset';
 import {
   CLIPBOARD_PERMISSION_TOAST,
@@ -41,6 +42,7 @@ export type LabDocumentHotkeyHandlers = {
   selectedLayerIndex: number;
   exportTarget: LabExportTarget | null;
   exportPending: boolean;
+  onExportReady?: (ready: ReadyExport) => void;
   onDuplicateLayer: (index: number) => boolean;
   onPasteLayer: (layer: LayerDraft, afterIndex: number | null) => void;
   onPasteRecipe: (recipe: RecipeDraft) => void;
@@ -74,6 +76,7 @@ export function useLabDocumentHotkeys(handlers: LabDocumentHotkeyHandlers) {
     selectedLayerIndex,
     exportTarget,
     exportPending,
+    onExportReady,
     onDuplicateLayer,
     onPasteLayer,
     onPasteRecipe
@@ -158,7 +161,14 @@ export function useLabDocumentHotkeys(handlers: LabDocumentHotkeyHandlers) {
       if (!exportTarget || exportPending) return;
       const preset = loadExportPreset();
       void downloadExport(exportTarget, preset)
-        .then((filename) => toastExportSuccess(filename, preset))
+        .then((outcome) => {
+          if (outcome.kind === 'ready') {
+            onExportReady?.(outcome);
+            return;
+          }
+          if (outcome.kind === 'cancelled') return;
+          toastExportSuccess(outcome.filename, preset);
+        })
         .catch((error) => {
           toast.error(error instanceof Error ? error.message : 'Could not export.');
         });
