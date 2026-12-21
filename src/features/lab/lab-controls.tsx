@@ -1,23 +1,28 @@
 import type { LabIssue } from '@shared/rolls/lab';
 import { Download, Repeat2, Save } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
 import { SectionHeader } from '@/components/ui/section-header';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
 import type { ExportTarget } from '@/features/export/build-export-request';
 import { ExportSheet } from '@/features/export/export-sheet';
 import { REROLL_TOOLTIP, SAVE_REROLL_SR_HELP, SAVE_ROLL_TOOLTIP } from '@/lib/seed-copy';
 import { AspectPresets } from './controls/aspect-presets';
 import { ColorField, Field, NumberField } from './controls/field-helpers';
+import { InspectorScopeTabs } from './controls/inspector-scope-tabs';
 import { LabEnginePicker } from './controls/lab-engine-picker';
 import type { LabInspectorState, LayerSection } from './controls/layer-fields';
 import { LayerList } from './controls/layer-list';
 import { RecipeJsonPane } from './controls/recipe-json-pane';
 import { editRecipe, type LayerDraft, type RecipeDraft } from './lab-draft';
+import type { InspectorScope } from './lab-focus-targets';
 import { LabSeedControl } from './lab-seed-control';
 import type { LayerSwatchHidden, SwatchField } from './lab-swatches';
 
 export function LabControls({
+  scope,
+  onScopeChange,
   recipe,
   seed,
   engineVersion,
@@ -50,6 +55,8 @@ export function LabControls({
   onSave,
   onReroll
 }: {
+  scope: InspectorScope;
+  onScopeChange: (scope: InspectorScope) => void;
   recipe: RecipeDraft | null;
   seed: string;
   engineVersion: string;
@@ -85,9 +92,22 @@ export function LabControls({
   const [exportOpen, setExportOpen] = useState(false);
   const saveHelpId = useId();
   const editing = recipe !== null;
+  const root = useRef<HTMLDivElement>(null);
+  const previousScope = useRef(scope);
+  useLayoutEffect(() => {
+    if (scope !== previousScope.current) root.current?.parentElement?.scrollTo({ top: 0 });
+    previousScope.current = scope;
+  }, [scope]);
 
   return (
-    <div className="lab-controls flex min-w-0 flex-col">
+    <Tabs
+      ref={root}
+      value={scope}
+      onValueChange={(value) => {
+        if (value === 'piece' || value === 'layers') onScopeChange(value);
+      }}
+      className="lab-controls min-w-0 flex-col gap-0"
+    >
       {editing ? (
         <div className="sticky top-0 z-10 flex flex-col gap-1.5 border-b border-hairline bg-surface-raised/95 px-3 py-2 backdrop-blur-md">
           <div className="flex gap-1.5">
@@ -131,6 +151,7 @@ export function LabControls({
             {SAVE_REROLL_SR_HELP}
           </p>
           <LabSeedControl seed={seed} pending={pending} onSeed={onSeed} onDice={onDice} />
+          <InspectorScopeTabs />
           {saveError ? (
             <p role="alert" className="text-destructive text-sm">
               {saveError}
@@ -149,112 +170,119 @@ export function LabControls({
         ) : null}
         {editing && recipe ? (
           <>
-            <LayerList
-              recipe={recipe}
-              layerKeys={layerKeys}
-              hidden={hidden}
-              swatchHidden={swatchHidden}
-              inspector={inspector}
-              onSelectLayer={onSelectLayer}
-              onSectionToggle={onSectionToggle}
-              engineVersion={engineVersion}
-              recipeName={typeof recipe.name === 'string' ? recipe.name : null}
-              issues={issues}
-              onLayerChange={onLayerChange}
-              onSwatchHiddenChange={onSwatchHiddenChange}
-              onToggleHidden={onToggleLayerHidden}
-              onDuplicate={onDuplicateLayer}
-              onCopyLayer={onCopyLayer}
-              onPasteAt={onPasteAt}
-              onMove={onMoveLayer}
-              onDelete={onDeleteLayer}
-              onAdd={onAddLayer}
-            />
-            <section className="flex min-w-0 flex-col gap-3" aria-label="Canvas" data-lab-path="canvas">
-              <SectionHeader title="Canvas" />
-              <AspectPresets
-                width={recipe.canvas.width}
-                height={recipe.canvas.height}
-                onPick={(aspect) =>
-                  onRecipe(
-                    editRecipe(recipe, (draft) => {
-                      draft.canvas.width = aspect.width;
-                      draft.canvas.height = aspect.height;
-                    })
-                  )
-                }
+            <TabsContent value="layers" forceMount hidden={scope !== 'layers'}>
+              <LayerList
+                recipe={recipe}
+                layerKeys={layerKeys}
+                hidden={hidden}
+                swatchHidden={swatchHidden}
+                inspector={inspector}
+                onSelectLayer={onSelectLayer}
+                onSectionToggle={onSectionToggle}
+                engineVersion={engineVersion}
+                recipeName={typeof recipe.name === 'string' ? recipe.name : null}
+                issues={issues}
+                onLayerChange={onLayerChange}
+                onSwatchHiddenChange={onSwatchHiddenChange}
+                onToggleHidden={onToggleLayerHidden}
+                onDuplicate={onDuplicateLayer}
+                onCopyLayer={onCopyLayer}
+                onPasteAt={onPasteAt}
+                onMove={onMoveLayer}
+                onDelete={onDeleteLayer}
+                onAdd={onAddLayer}
               />
-              <Field label="Name" path="name" issues={issues}>
-                {(id, invalid) => (
-                  <Input
-                    id={id}
-                    autoComplete="off"
-                    aria-invalid={invalid || undefined}
-                    className="min-h-11 text-base"
-                    value={recipe.name ?? ''}
-                    onChange={(event) =>
+            </TabsContent>
+            <TabsContent value="piece" forceMount hidden={scope !== 'piece'}>
+              <div className="flex min-w-0 flex-col gap-4">
+                <Field label="Name" path="name" issues={issues}>
+                  {(id, invalid) => (
+                    <Input
+                      id={id}
+                      autoComplete="off"
+                      aria-invalid={invalid || undefined}
+                      className="min-h-11 text-base"
+                      value={recipe.name ?? ''}
+                      onChange={(event) =>
+                        onRecipe(
+                          editRecipe(recipe, (draft) => {
+                            if (event.target.value === '') delete draft.name;
+                            else draft.name = event.target.value;
+                          })
+                        )
+                      }
+                    />
+                  )}
+                </Field>
+                <section className="flex min-w-0 flex-col gap-3" aria-label="Canvas" data-lab-path="canvas">
+                  <SectionHeader title="Canvas" />
+                  <AspectPresets
+                    width={recipe.canvas.width}
+                    height={recipe.canvas.height}
+                    onPick={(aspect) =>
                       onRecipe(
                         editRecipe(recipe, (draft) => {
-                          if (event.target.value === '') delete draft.name;
-                          else draft.name = event.target.value;
+                          draft.canvas.width = aspect.width;
+                          draft.canvas.height = aspect.height;
                         })
                       )
                     }
                   />
-                )}
-              </Field>
-              <div className="grid min-w-0 grid-cols-2 gap-2">
-                <NumberField
-                  label="Canvas width"
-                  path="canvas.width"
-                  value={recipe.canvas.width}
+
+                  <div className="grid min-w-0 grid-cols-2 gap-2">
+                    <NumberField
+                      label="Canvas width"
+                      path="canvas.width"
+                      value={recipe.canvas.width}
+                      issues={issues}
+                      onChange={(value) =>
+                        onRecipe(
+                          editRecipe(recipe, (draft) => {
+                            draft.canvas.width = value;
+                          })
+                        )
+                      }
+                    />
+                    <NumberField
+                      label="Canvas height"
+                      path="canvas.height"
+                      value={recipe.canvas.height}
+                      issues={issues}
+                      onChange={(value) =>
+                        onRecipe(
+                          editRecipe(recipe, (draft) => {
+                            draft.canvas.height = value;
+                          })
+                        )
+                      }
+                    />
+                  </div>
+                  <ColorField
+                    label="Background"
+                    path="canvas.background"
+                    value={recipe.canvas.background}
+                    issues={issues}
+                    onChange={(value) =>
+                      onRecipe(
+                        editRecipe(recipe, (draft) => {
+                          draft.canvas.background = value;
+                        })
+                      )
+                    }
+                  />
+                </section>
+                <LabEnginePicker
+                  engineVersion={engineVersion}
+                  recipe={recipe}
                   issues={issues}
-                  onChange={(value) =>
-                    onRecipe(
-                      editRecipe(recipe, (draft) => {
-                        draft.canvas.width = value;
-                      })
-                    )
-                  }
+                  onEngine={onEngine}
                 />
-                <NumberField
-                  label="Canvas height"
-                  path="canvas.height"
-                  value={recipe.canvas.height}
-                  issues={issues}
-                  onChange={(value) =>
-                    onRecipe(
-                      editRecipe(recipe, (draft) => {
-                        draft.canvas.height = value;
-                      })
-                    )
-                  }
-                />
+                <RecipeJsonPane recipe={recipe} issues={issues} onRecipe={onRecipe} />
               </div>
-              <ColorField
-                label="Background"
-                path="canvas.background"
-                value={recipe.canvas.background}
-                issues={issues}
-                onChange={(value) =>
-                  onRecipe(
-                    editRecipe(recipe, (draft) => {
-                      draft.canvas.background = value;
-                    })
-                  )
-                }
-              />
-            </section>
-            <LabEnginePicker
-              engineVersion={engineVersion}
-              recipe={recipe}
-              issues={issues}
-              onEngine={onEngine}
-            />
-            <RecipeJsonPane recipe={recipe} issues={issues} onRecipe={onRecipe} />
+            </TabsContent>
           </>
         ) : null}
       </div>
-    </div>
+    </Tabs>
   );
 }
