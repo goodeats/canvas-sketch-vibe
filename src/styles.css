@@ -701,6 +701,17 @@ a {
   font-size: 16px;
 }
 
+/* Tablets and desktop stack the seed row so labels fit beside a usable input. */
+@media (min-width: 768px) {
+  .lab-controls [data-lab-path="seed"] > div:first-child:not(.app-panels[data-layout="phone"] *) {
+    flex-wrap: wrap;
+  }
+
+  .lab-controls [data-lab-path="seed"] [data-slot="control-group"]:not(.app-panels[data-layout="phone"] *) {
+    flex-basis: 100%;
+  }
+}
+
 /* Keep touch targets and mobile input text full size in the Details sheet. */
 @media (min-width: 1024px) and (pointer: fine) {
   .app-panels:not([data-layout="phone"]) .lab-inspector-summary {
@@ -720,11 +731,7 @@ a {
   }
 
   .app-panels:not([data-layout="phone"]) .lab-inspector-action {
-    flex: none;
-  }
-
-  .app-panels:not([data-layout="phone"]) .lab-inspector-action-label {
-    display: none;
+    font-size: 0.875rem;
   }
 }
 

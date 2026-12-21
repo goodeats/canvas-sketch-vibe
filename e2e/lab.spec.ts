@@ -424,6 +424,44 @@ test('lab has no horizontal overflow and reachable actions at phone and desktop'
   }
 });
 
+test('Lab action labels stay visible at desktop, iPad, and phone widths', async ({ page, request }) => {
+  const roll = (await listRolls(request)).find((item) => item.seed === 'epsilon-seed');
+  if (!roll) throw new Error('seeded roll was not listed');
+  for (const [width, height] of [
+    [1440, 900],
+    [1024, 768],
+    [820, 1180],
+    [390, 844]
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto(`/lab?rollId=${roll.id}`);
+    await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+    await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+    await openControls(page);
+    const panel = shown(page);
+
+    for (const [name, label] of [
+      ['Save as roll', 'Save'],
+      ['Re-roll', 'Re-roll'],
+      ['Export', 'Export'],
+      ['New seed', 'New seed'],
+      ['Copy seed', 'Copy seed']
+    ] as const) {
+      const button = panel.getByRole('button', { name, exact: true });
+      await expect(button.getByText(label, { exact: true })).toBeVisible();
+      const box = await button.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+
+    const save = await panel.getByRole('button', { name: 'Save as roll' }).boundingBox();
+    const reroll = await panel.getByRole('button', { name: 'Re-roll' }).boundingBox();
+    expect(save?.y).toBe(reroll?.y);
+    const seedInput = await seedField(page).boundingBox();
+    expect(seedInput?.width ?? 0).toBeGreaterThanOrEqual(44);
+    await assertNoOverflow(page);
+  }
+});
+
 test('a roll thread plays as a looping flipbook of its stored stills', async ({ page, request }) => {
   const before = await listRolls(request);
   // thread-0..thread-5 are one seeded chain, so six stills run root to newest.

@@ -76,20 +76,51 @@ function LabStory({
   tone = false,
   inspector = false
 }: {
-  layout: 'phone' | 'desktop';
+  layout: 'phone' | 'desktop' | 'auto';
   engineVersion?: string;
   tone?: boolean;
   inspector?: boolean;
 }) {
+  const className =
+    layout === 'phone' ? 'min-h-[844px] w-[390px]' : layout === 'auto' ? 'min-h-[1180px]' : 'min-h-[900px]';
   return (
     <LabEditor
       open={openFor(engineVersion, tone, inspector)}
       staging={false}
       layout={layout}
       panel={layout === 'phone' ? 'flow' : 'dock'}
-      className={layout === 'phone' ? 'min-h-[844px] w-[390px]' : 'min-h-[900px]'}
+      className={className}
     />
   );
+}
+
+async function expectActionLabels(canvasElement: HTMLElement) {
+  const body = within(canvasElement.ownerDocument.body);
+  const openControls = body.queryByRole('button', { name: 'Open controls' });
+  if (openControls?.getClientRects().length) await userEvent.click(openControls);
+
+  let controls: HTMLElement | undefined;
+  await waitFor(() => {
+    controls = [...canvasElement.ownerDocument.querySelectorAll<HTMLElement>('.lab-controls')].find(
+      (element) => element.getClientRects().length > 0
+    );
+    expect(controls).toBeTruthy();
+  });
+  const panel = within(controls as HTMLElement);
+  for (const [name, label] of [
+    ['Save as roll', 'Save'],
+    ['Re-roll', 'Re-roll'],
+    ['Export', 'Export'],
+    ['New seed', 'New seed'],
+    ['Copy seed', 'Copy seed']
+  ]) {
+    const button = panel.getByRole('button', { name });
+    const visibleLabel = [...button.querySelectorAll('.lab-inspector-action-label')].find(
+      (element) => element.textContent === label
+    );
+    await waitFor(() => expect(visibleLabel).toBeVisible());
+    expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  }
 }
 
 const meta = {
@@ -108,10 +139,38 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const DesktopLight: Story = { args: { layout: 'desktop' }, globals: { theme: 'light' } };
-export const DesktopDark: Story = { args: { layout: 'desktop' }, globals: { theme: 'dark' } };
-export const PhoneLight: Story = { args: { layout: 'phone' }, globals: { theme: 'light' } };
-export const PhoneDark: Story = { args: { layout: 'phone' }, globals: { theme: 'dark' } };
+export const DesktopLight: Story = {
+  args: { layout: 'desktop' },
+  globals: { theme: 'light' },
+  play: async ({ canvasElement }) => expectActionLabels(canvasElement)
+};
+export const DesktopDark: Story = {
+  args: { layout: 'desktop' },
+  globals: { theme: 'dark' },
+  play: async ({ canvasElement }) => expectActionLabels(canvasElement)
+};
+export const IpadLight: Story = {
+  args: { layout: 'auto' },
+  globals: { theme: 'light' },
+  parameters: { viewport: { defaultViewport: 'tablet' } },
+  play: async ({ canvasElement }) => expectActionLabels(canvasElement)
+};
+export const IpadDark: Story = {
+  args: { layout: 'auto' },
+  globals: { theme: 'dark' },
+  parameters: { viewport: { defaultViewport: 'tablet' } },
+  play: async ({ canvasElement }) => expectActionLabels(canvasElement)
+};
+export const PhoneLight: Story = {
+  args: { layout: 'phone' },
+  globals: { theme: 'light' },
+  play: async ({ canvasElement }) => expectActionLabels(canvasElement)
+};
+export const PhoneDark: Story = {
+  args: { layout: 'phone' },
+  globals: { theme: 'dark' },
+  play: async ({ canvasElement }) => expectActionLabels(canvasElement)
+};
 
 export const DesktopInspector: Story = {
   args: { layout: 'desktop', inspector: true },
