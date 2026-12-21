@@ -78,7 +78,7 @@ export function LayerRow({
   const grip = (
     <span
       className={cn(
-        'grid min-h-11 min-w-11 shrink-0 place-items-center text-muted-foreground',
+        'grid min-h-11 min-w-11 lg:pointer-fine:min-h-9 lg:pointer-fine:min-w-9 shrink-0 place-items-center text-muted-foreground',
         count > 1 && 'touch-none cursor-grab select-none active:cursor-grabbing'
       )}
       data-layer-drag-handle
@@ -92,7 +92,7 @@ export function LayerRow({
   return (
     <section
       className={cn(
-        'relative flex min-w-0 scroll-mt-48 items-center gap-0.5 rounded-xl border bg-card/40 p-1',
+        'relative flex min-w-0 scroll-mt-48 items-center gap-0.5 rounded-xl border bg-card/40 p-1 lg:pointer-fine:py-0.5',
         expanded && 'border-ring/50 bg-muted/40',
         hidden && 'opacity-60',
         dragging && 'opacity-40',
@@ -115,7 +115,7 @@ export function LayerRow({
       <IconButton
         type="button"
         variant="ghost"
-        className="max-sm:px-1.5"
+        className="lg:pointer-fine:min-h-9 lg:pointer-fine:min-w-9 lg:pointer-fine:px-2 max-sm:px-1.5"
         aria-pressed={!hidden}
         label={hidden ? `Show layer ${index + 1}` : `Hide layer ${index + 1}`}
         onClick={onToggleHidden}
@@ -125,7 +125,7 @@ export function LayerRow({
       </IconButton>
       <button
         type="button"
-        className="flex min-h-11 min-w-0 flex-1 items-center gap-1 rounded-lg px-1.5 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="flex min-h-11 lg:pointer-fine:min-h-9 min-w-0 flex-1 items-center gap-1 rounded-lg px-1.5 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         aria-expanded={expanded}
         aria-controls={expanded ? bodyId : undefined}
         onClick={onToggleExpanded}
@@ -143,7 +143,7 @@ export function LayerRow({
           <IconButton
             type="button"
             variant="ghost"
-            className="max-sm:px-1.5"
+            className="lg:pointer-fine:min-h-9 lg:pointer-fine:min-w-9 lg:pointer-fine:px-2 max-sm:px-1.5"
             label={`Layer ${index + 1} actions`}
           >
             <Ellipsis />

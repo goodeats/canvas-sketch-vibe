@@ -4,6 +4,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import type { AppPanelsLayout } from '@/components/layout/app-panels';
+import { APP_PANELS_OPEN_DETAILS_EVENT } from '@/components/layout/app-panels';
 import { EditorLayout } from '@/components/layout/editor-layout';
 import { ExportReadySheet } from '@/features/export/export-ready-sheet';
 import type { ReadyExport } from '@/features/export/share-export';
@@ -22,6 +23,7 @@ import {
   setImage
 } from './lab-draft';
 import { focusLabTarget } from './lab-focus';
+import { type FocusTarget, focusScope, type InspectorScope } from './lab-focus-targets';
 import { LabHeaderActions } from './lab-header-actions';
 import { createLabHistory, type LabHistory, type LabHistorySnapshot } from './lab-history';
 import { consumePreserveLabHistory, preserveLabHistoryAcrossNavigation } from './lab-history-session';
@@ -111,6 +113,12 @@ function LabSession({
   const [layerKeys, setLayerKeys] = useState<string[]>(() => createLayerKeys(recipe?.layers.length ?? 0));
   const [selectedLayerKey, setSelectedLayerKey] = useState<string | null>(() => layerKeys[0] ?? null);
   const [openSections, setOpenSections] = useState<LabInspectorState['openSections']>({});
+  const [scope, setScope] = useState<InspectorScope>('layers');
+  function focusControl(target: FocusTarget) {
+    const next = focusScope(target);
+    if (next) setScope(next);
+    focusLabTarget(target);
+  }
   const [composerOpen, setComposerOpen] = useState(false);
   const [hidden, setHidden] = useState<boolean[]>(() =>
     Array.from({ length: recipe?.layers.length ?? 0 }, () => false)
@@ -409,7 +417,7 @@ function LabSession({
       setSaveError(failure.message);
       setForcedIssues(failure.issues);
       setForcedError(null);
-      focusLabTarget({ key: 'name', label: 'Name', path: 'name' });
+      focusControl({ key: 'name', label: 'Name', path: 'name' });
       return;
     }
     setPending(true);
@@ -442,7 +450,7 @@ function LabSession({
         setSaveError(failure.message);
         setForcedIssues(failure.issues.length > 0 ? failure.issues : null);
         if (failure.focus) {
-          focusLabTarget({ key: 'name', label: 'Name', path: 'name' });
+          focusControl({ key: 'name', label: 'Name', path: 'name' });
         }
         return;
       }
@@ -494,6 +502,8 @@ function LabSession({
 
   const controls = (
     <LabControls
+      scope={scope}
+      onScopeChange={setScope}
       recipe={recipe}
       seed={seed}
       engineVersion={engineVersion}
@@ -598,6 +608,10 @@ function LabSession({
           ) : (
             <>
               <LabStage
+                onOpenPiece={() => {
+                  setScope('piece');
+                  window.dispatchEvent(new Event(APP_PANELS_OPEN_DETAILS_EVENT));
+                }}
                 title={title}
                 svg={recipe ? preview.svg : null}
                 rasterSrc={recipe ? preview.rasterSrc : null}
@@ -632,7 +646,7 @@ function LabSession({
                 recipe={recipe}
                 seed={seed}
                 engineVersion={engineVersion}
-                onFocusTarget={focusLabTarget}
+                onFocusTarget={focusControl}
               />
             </>
           )}

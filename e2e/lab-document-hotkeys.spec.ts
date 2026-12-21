@@ -30,6 +30,7 @@ test.describe('Lab document hotkeys (PAT-303)', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openLab(page);
     const panel = shown(page);
+    await page.getByRole('tab', { name: 'Piece', exact: true }).click();
     const width = panel.getByLabel('Canvas width', { exact: true });
     const original = await width.inputValue();
 
@@ -75,6 +76,7 @@ test.describe('Lab document hotkeys (PAT-303)', () => {
     await seed.fill('hotkey-seed-text');
     await seed.selectText();
     await page.keyboard.press('ControlOrMeta+KeyC');
+    await page.getByRole('tab', { name: 'Piece', exact: true }).click();
     const name = panel.getByRole('textbox', { name: 'Name', exact: true });
     await name.fill('');
     await name.click();

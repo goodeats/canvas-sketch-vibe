@@ -143,6 +143,7 @@ test.describe('responsive shell', () => {
     expect(opened?.width ?? 0).toBeLessThan(391);
     expect(opened?.height ?? 0).toBeGreaterThan(700);
 
+    await page.getByRole('tab', { name: 'Piece', exact: true }).click();
     const width = panel.getByLabel('Canvas width', { exact: true });
     await width.focus();
     await expect(page.getByRole('navigation', { name: 'Primary' })).toBeHidden();

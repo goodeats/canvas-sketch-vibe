@@ -8,6 +8,7 @@ import type { FrameNeighbours } from './thread-frames';
 
 export function LabStage({
   title,
+  onOpenPiece,
   svg,
   rasterSrc,
   rasterPending,
@@ -20,6 +21,7 @@ export function LabStage({
   onionSkinToggle
 }: {
   title: string;
+  onOpenPiece: () => void;
   svg: string | null;
   /** Server PNG preview used above the inline SVG item ceiling. */
   rasterSrc?: string | null;
@@ -43,7 +45,17 @@ export function LabStage({
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col">
       <AppHeaderTitle>
-        <PageTitle>{title}</PageTitle>
+        <PageTitle>
+          <button
+            type="button"
+            className="hidden min-h-11 max-w-full truncate hover:underline md:block"
+            title="Open piece settings"
+            onClick={onOpenPiece}
+          >
+            {title}
+          </button>
+          <span className="md:hidden">{title}</span>
+        </PageTitle>
       </AppHeaderTitle>
       {action ? <AppHeaderActions>{action}</AppHeaderActions> : null}
       <div className="relative flex min-h-0 min-w-0 flex-1 p-4 md:p-6">

@@ -76,7 +76,7 @@ function LabStory({
   tone = false,
   inspector = false
 }: {
-  layout: 'phone' | 'desktop';
+  layout: 'phone' | 'desktop' | 'auto';
   engineVersion?: string;
   tone?: boolean;
   inspector?: boolean;
@@ -251,3 +251,32 @@ export const PhoneHistoryControls: Story = {
     await expect(undo.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
   }
 };
+
+function pieceStory(width: number, height: number): Story {
+  return {
+    args: { layout: 'auto', inspector: true },
+    parameters: {
+      viewport: {
+        options: {
+          lab: { name: `${width} × ${height}`, styles: { width: `${width}px`, height: `${height}px` } }
+        }
+      }
+    },
+    globals: { viewport: { value: 'lab' } },
+    play: async ({ canvasElement }) => {
+      const canvas = within(canvasElement.ownerDocument.body);
+      const open = canvas.queryByRole('button', { name: 'Open controls' });
+      if (open) await userEvent.click(open);
+      await expect(await canvas.findByRole('tab', { name: 'Layers' })).toHaveAttribute(
+        'aria-selected',
+        'true'
+      );
+      await userEvent.click(canvas.getByRole('tab', { name: 'Piece' }));
+      await expect(canvas.getByLabelText('Canvas width')).toBeVisible();
+    }
+  };
+}
+export const PieceDesktop = pieceStory(1440, 900);
+export const PieceCompactDesktop = pieceStory(1024, 768);
+export const PieceTablet = pieceStory(820, 1180);
+export const PiecePhone = pieceStory(390, 844);
