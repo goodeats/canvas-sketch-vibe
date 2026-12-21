@@ -2,7 +2,6 @@ import type { LabIssue } from '@shared/rolls/lab';
 import { Plus } from 'lucide-react';
 import { type PointerEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { parseLabClipboardText } from '../lab-clipboard';
 import type { LayerDraft, RecipeDraft } from '../lab-draft';
 import { LAB_EXPAND_LAYER_EVENT } from '../lab-focus';
 import { MAX_LAYERS } from '../lab-layers';
@@ -63,7 +62,6 @@ export function LayerList({
 }) {
   const [drop, setDrop] = useState<{ from: number; to: number } | null>(null);
   const [moved, setMoved] = useState<{ key: string; to: number; message: string } | null>(null);
-  const [pasteEnabled, setPasteEnabled] = useState(false);
   const rows = useRef<HTMLDivElement>(null);
   const drag = useRef<LayerDrag | null>(null);
   const frame = useRef(0);
@@ -183,13 +181,6 @@ export function LayerList({
               onDuplicate={() => onDuplicate(index)}
               onCopy={() => onCopyLayer(index)}
               onPaste={() => onPasteAt(index)}
-              pasteEnabled={pasteEnabled}
-              onActionsOpen={() => {
-                void navigator.clipboard
-                  .readText()
-                  .then((text) => setPasteEnabled(parseLabClipboardText(text, recipe).ok))
-                  .catch(() => setPasteEnabled(false));
-              }}
               onMoveUp={() => move(index, index - 1)}
               onMoveDown={() => move(index, index + 1)}
               onDelete={() => onDelete(index)}

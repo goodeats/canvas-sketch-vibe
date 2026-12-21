@@ -618,25 +618,26 @@ export class ArtworkStore {
     for (const rollId of uniqueRollIds) this.assertRoll(rollId);
     const id = randomUUID();
     const timestamp = now();
-    this.db
-      .insert(offers)
-      .values({
-        id,
-        name: input.name,
-        description: input.description,
-        format: input.format,
-        license: input.license,
-        sizeSet: input.sizeSet,
-        complianceStatus: input.complianceStatus,
-        basePriceCents: input.basePriceCents,
-        currency: input.currency,
-        createdAt: timestamp,
-        updatedAt: timestamp
-      })
-      .run();
-    for (const rollId of uniqueRollIds) {
-      this.db.insert(offerRolls).values({ offerId: id, rollId }).run();
-    }
+    this.db.transaction((tx) => {
+      tx.insert(offers)
+        .values({
+          id,
+          name: input.name,
+          description: input.description,
+          format: input.format,
+          license: input.license,
+          sizeSet: input.sizeSet,
+          complianceStatus: input.complianceStatus,
+          basePriceCents: input.basePriceCents,
+          currency: input.currency,
+          createdAt: timestamp,
+          updatedAt: timestamp
+        })
+        .run();
+      for (const rollId of uniqueRollIds) {
+        tx.insert(offerRolls).values({ offerId: id, rollId }).run();
+      }
+    });
     return this.getOffer(id);
   }
 
