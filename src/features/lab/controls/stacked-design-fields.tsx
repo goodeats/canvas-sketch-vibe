@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useCallback, useRef } from 'react';
 import {
   commitStackEntryFromView,
   type DesignStackKind,
@@ -33,17 +33,25 @@ export function StackedDesignFields({
   layer,
   issues,
   edit,
+  swatchHidden,
+  onSwatchHiddenChange,
   renderSingular
 }: LayerGroupProps & {
   kind: DesignStackKind;
   engineVersion: string;
   renderSingular: (props: LayerGroupProps) => ReactNode;
 }) {
+  const imagePicker = useRef<(() => void) | null>(null);
+  const registerImagePicker = useCallback((open: (() => void) | null) => {
+    imagePicker.current = open;
+  }, []);
+
   if (!engineSupportsDesignStack(kind, engineVersion)) {
-    return <>{renderSingular({ prefix, layer, issues, edit })}</>;
+    return <>{renderSingular({ prefix, layer, issues, edit, swatchHidden, onSwatchHiddenChange })}</>;
   }
 
   const emptyOptional = OPTIONAL_EMPTY_KINDS.includes(kind) && designStackIsEmpty(layer, kind);
+  const needsImagePicker = kind === 'images' && emptyOptional;
 
   return (
     <>
@@ -51,6 +59,7 @@ export function StackedDesignFields({
         kind={kind}
         layer={layer}
         edit={edit}
+        onAdd={needsImagePicker ? () => imagePicker.current?.() : undefined}
         renderEntry={(index, expanded) => {
           if (!expanded) return null;
           const viewLayer = hasDesignStack(layer, kind) ? layerViewForStackEntry(layer, kind, index) : layer;
@@ -83,13 +92,25 @@ export function StackedDesignFields({
                 prefix,
                 layer: viewLayer,
                 issues,
-                edit: stackEdit
+                edit: stackEdit,
+                swatchHidden,
+                onSwatchHiddenChange
               })}
             </>
           );
         }}
       />
-      {emptyOptional ? renderSingular({ prefix, layer, issues, edit }) : null}
+      {emptyOptional
+        ? renderSingular({
+            prefix,
+            layer,
+            issues,
+            edit,
+            swatchHidden,
+            onSwatchHiddenChange,
+            registerImagePicker: needsImagePicker ? registerImagePicker : undefined
+          })
+        : null}
     </>
   );
 }

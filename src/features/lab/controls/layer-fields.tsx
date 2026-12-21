@@ -7,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { BLEND_HELP_TEXT } from '@/lib/layer-copy';
 import { cn } from '@/lib/utils';
 import type { LayerDraft } from '../lab-draft';
+import type { LayerSwatchHidden, SwatchField } from '../lab-swatches';
 import { controlClass, Field, NumberField, SelectField, useNumberDraft } from './field-helpers';
 import { InspectorSection } from './inspector-section';
 import { LayerFillFields } from './layer-fill-fields';
@@ -151,6 +152,8 @@ export function LayerFields({
   engineVersion,
   recipeName,
   issues,
+  swatchHidden,
+  onSwatchHiddenChange,
   openSections,
   onSectionToggle,
   onChange
@@ -160,6 +163,8 @@ export function LayerFields({
   engineVersion: string;
   recipeName: string | null;
   issues: LabIssue[];
+  swatchHidden?: LayerSwatchHidden;
+  onSwatchHiddenChange?: (field: SwatchField, hidden: boolean[]) => void;
   openSections: LabInspectorState['openSections'];
   onSectionToggle: (section: LayerSection, open: boolean) => void;
   onChange: (layer: LayerDraft) => void;
@@ -170,7 +175,7 @@ export function LayerFields({
     change(next);
     onChange(next);
   };
-  const group = { prefix, layer, issues, edit };
+  const group = { prefix, layer, issues, edit, swatchHidden, onSwatchHiddenChange };
 
   function section(title: LayerSection, paths: string[], children: ReactNode) {
     const issueCount = issues.filter((issue) =>

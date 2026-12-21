@@ -154,6 +154,56 @@ describe('saved design store (named palettes)', () => {
     }
   });
 
+  it('rejects a competing create atomically without overwriting or propagating', () => {
+    const { store, revision } = seedRecipe();
+    try {
+      const created = store.savedDesigns.createPalette({ name: 'Race', colors: ['#aa0000'] });
+      expect(created.created).toBe(true);
+      const linked = store.savedDesigns.applyPalette({
+        palette: 'Race',
+        recipe: revision.name,
+        layerIndex: 0,
+        mode: 'link'
+      });
+      const beforeConflict = store.getRevision(revision.name).revision;
+      expect(beforeConflict).toBeGreaterThan(revision.revision);
+      expect(linked.colors).toEqual(['#aa0000']);
+
+      let conflict: unknown;
+      try {
+        store.savedDesigns.createPalette({ name: 'Race', colors: ['#00aa00'] });
+      } catch (caught) {
+        conflict = caught;
+      }
+      expect(conflict).toMatchObject({ status: 409 });
+      expect((conflict as Error).message).toMatch(/already exists/);
+
+      expect(store.savedDesigns.getPalette('Race').colors).toEqual(['#aa0000']);
+      expect(store.getRevision(revision.name).revision).toBe(beforeConflict);
+      expect(layerPalette(store.getRevision(revision.name).json)).toEqual(['#aa0000']);
+
+      const overwritten = store.savedDesigns.overwritePalette({
+        name: 'Race',
+        colors: ['#00aa00']
+      });
+      expect(overwritten.created).toBe(false);
+      expect(overwritten.propagated).toEqual([
+        expect.objectContaining({
+          recipe: revision.name,
+          layerIndex: 0,
+          created: true,
+          colors: ['#00aa00']
+        })
+      ]);
+      expect(layerPalette(store.getRevision(revision.name).json)).toEqual(['#00aa00']);
+      expect(() => store.savedDesigns.overwritePalette({ name: 'Missing', colors: ['#123456'] })).toThrow(
+        /no palette/
+      );
+    } finally {
+      store.close();
+    }
+  });
+
   it('deleting a palette drops links but leaves recipe snapshots', () => {
     const { store, revision } = seedRecipe();
     try {

@@ -12,6 +12,7 @@ function snap(overrides: Partial<LabHistorySnapshot> = {}): LabHistorySnapshot {
     engineVersion: '2.0.0',
     layerKeys,
     hidden: [false],
+    swatchHidden: [{ palette: [], fill: [] }],
     selectedLayerKey: layerKeys[0] ?? null,
     ...overrides
   };

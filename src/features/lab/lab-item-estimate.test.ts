@@ -4,8 +4,8 @@ import { describe, it } from 'vitest';
 import { blankRecipe, type RecipeDraft } from './lab-draft';
 import {
   estimateRecipeItems,
-  LAB_LIVE_PREVIEW_ITEM_CEILING,
-  livePreviewOverCeiling,
+  LAB_INLINE_SVG_ITEM_CEILING,
+  labPreviewKind,
   recipeItemCount
 } from './lab-item-estimate';
 
@@ -48,17 +48,14 @@ describe('lab item estimate', () => {
     assert.equal(estimateRecipeItems('not a recipe'), null);
   });
 
-  it('treats the ceiling as the last drawable count', () => {
-    assert.equal(livePreviewOverCeiling(null), null);
-    assert.equal(livePreviewOverCeiling(LAB_LIVE_PREVIEW_ITEM_CEILING - 1), null);
-    assert.equal(livePreviewOverCeiling(LAB_LIVE_PREVIEW_ITEM_CEILING), null);
-    assert.deepEqual(livePreviewOverCeiling(LAB_LIVE_PREVIEW_ITEM_CEILING + 1), {
-      items: LAB_LIVE_PREVIEW_ITEM_CEILING + 1,
-      ceiling: LAB_LIVE_PREVIEW_ITEM_CEILING
-    });
+  it('switches from inline SVG to a server raster above the ceiling', () => {
+    assert.equal(labPreviewKind(null), 'svg');
+    assert.equal(labPreviewKind(LAB_INLINE_SVG_ITEM_CEILING - 1), 'svg');
+    assert.equal(labPreviewKind(LAB_INLINE_SVG_ITEM_CEILING), 'svg');
+    assert.equal(labPreviewKind(LAB_INLINE_SVG_ITEM_CEILING + 1), 'raster');
   });
 
-  it('counts each visible paint toward the live-preview ceiling', () => {
+  it('counts each visible paint toward the inline SVG ceiling', () => {
     const recipe = recipeWithLayout({ style: 'grid', rows: 100, columns: 100 });
     assert.equal(estimateRecipeItems(recipe), 10_000);
     recipe.layers[0].designs.fill = { basis: 'none' };
@@ -68,14 +65,11 @@ describe('lab item estimate', () => {
       { basis: 'defined', color: '#0000ff', hidden: true }
     ];
     assert.equal(estimateRecipeItems(recipe), 20_000);
-    assert.equal(livePreviewOverCeiling(estimateRecipeItems(recipe)), null);
+    assert.equal(labPreviewKind(estimateRecipeItems(recipe)), 'svg');
     recipe.layers[0].designs.stroke = { basis: 'none' };
     recipe.layers[0].designs.strokes = [{ basis: 'defined', color: '#ffffff' }];
     assert.equal(estimateRecipeItems(recipe), 30_000);
-    assert.deepEqual(livePreviewOverCeiling(estimateRecipeItems(recipe)), {
-      items: 30_000,
-      ceiling: LAB_LIVE_PREVIEW_ITEM_CEILING
-    });
+    assert.equal(labPreviewKind(estimateRecipeItems(recipe)), 'raster');
   });
 
   it('recipeItemCount works on a parsed recipe', () => {

@@ -25,6 +25,8 @@ export const appHotkeys = defineAppHotkeys({
     hotkey: 'Mod+V',
     meta: { name: 'Paste', group: 'Document' }
   },
+  // `lab.paste` has no TanStack handler: Lab listens to the native `paste` event
+  // so Mod+V reads event.clipboardData without a clipboard-read prompt.
   'lab.duplicateLayer': {
     hotkey: 'Mod+D',
     meta: { name: 'Duplicate layer', group: 'Layers' },

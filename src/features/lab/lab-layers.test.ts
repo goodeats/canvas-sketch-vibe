@@ -128,6 +128,36 @@ describe('visibleRecipe', () => {
     assert.deepEqual(names(visible), ['a', 'b']);
     assert.deepEqual(indexMap, [0, 1]);
   });
+
+  it('filters muted swatches using the original layer index before mapping issues', () => {
+    const recipe = namedRecipe('a', 'b');
+    recipe.layers[0].designs.palette = ['#111111', '#222222'];
+    recipe.layers[1].designs.palette = ['#333333', '#444444'];
+
+    const { recipe: visible, indexMap } = visibleRecipe(
+      recipe,
+      [false, false],
+      [
+        { palette: [true, false], fill: [] },
+        { palette: [false, true], fill: [] }
+      ]
+    );
+
+    assert.deepEqual(visible.layers[0].designs.palette, ['#222222']);
+    assert.deepEqual(visible.layers[1].designs.palette, ['#333333']);
+    assert.deepEqual(indexMap, [0, 1]);
+
+    const withHiddenLayer = visibleRecipe(
+      recipe,
+      [true, false],
+      [
+        { palette: [true, false], fill: [] },
+        { palette: [false, true], fill: [] }
+      ]
+    );
+    assert.deepEqual(withHiddenLayer.recipe.layers[0].designs.palette, ['#333333']);
+    assert.deepEqual(withHiddenLayer.indexMap, [1]);
+  });
 });
 
 describe('mapLayerIssues', () => {
