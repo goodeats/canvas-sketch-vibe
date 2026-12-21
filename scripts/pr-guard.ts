@@ -157,6 +157,7 @@ export function isAllowedFrozenDiff(diff) {
   return changed && (addedThrow || (removedLivePngImport && addedFrozenPngImport));
 }
 
+const PROTECTED = 'protected (infrastructure, policy or sensitive path)';
 const ROUTINE = 'routine (small file set, docs or tests only)';
 
 // Advisory in CI. Never use a PR-controlled checkout to authorize a merge.
@@ -171,7 +172,7 @@ export function classifyReviewRisk(files, labels = '') {
         )
     )
   ) {
-    return 'protected (infrastructure, policy or sensitive path)';
+    return PROTECTED;
   }
   const tags = splitLabels(labels);
   if (tags.includes('local-experiment')) return 'hold (local experiment)';
@@ -192,7 +193,7 @@ export function classifyReviewRisk(files, labels = '') {
 }
 
 // GitHub lists reviews in chronological order. A comment is not a new verdict.
-export function reviewBlocker(pr, files, reviews, canWrite: (login: string) => boolean) {
+export function reviewBlocker(pr, files, reviews, canWrite: (login: string) => boolean, reviewer = '') {
   const labels = pr.labels.map((label) => label.name.toLowerCase());
   if (pr.draft !== false || labels.includes('local-experiment') || labels.includes('self-heal'))
     return 'draft or builder/owner hold';
@@ -219,17 +220,28 @@ export function reviewBlocker(pr, files, reviews, canWrite: (login: string) => b
   }
   const verdicts = [...latest.values()];
   if (verdicts.some((r) => r.state === 'CHANGES_REQUESTED')) return 'unresolved changes requested';
-  if (classifyReviewRisk(files, labels) === ROUTINE) return null;
+  const risk = classifyReviewRisk(files, labels);
+  if (risk === ROUTINE) return null;
+  if (risk === PROTECTED) return 'protected change requires Pat to merge manually';
+  // Pin both fields from GitHub. Only the isolated reviewer may mint this App's tokens.
+  const trustedApp = (user) =>
+    user.type === 'Bot' &&
+    Number.isSafeInteger(user.id) &&
+    user.id > 0 &&
+    /^[a-z0-9-]+\[bot\]$/.test(user.login) &&
+    !['github-actions[bot]', 'dependabot[bot]'].includes(user.login) &&
+    reviewer === `${user.id}:${user.login}`;
   const approved = verdicts.some(
     (r) =>
       r.state === 'APPROVED' &&
       r.commit_id === pr.head.sha &&
       r.user.id !== pr.user.id &&
       r.user.login.toLowerCase() !== pr.user.login.toLowerCase() &&
-      r.user.type === 'User' &&
-      canWrite(r.user.login)
+      (trustedApp(r.user) || (r.user.type === 'User' && canWrite(r.user.login)))
   );
-  return approved ? null : 'needs independent GitHub approval with write access for this exact head';
+  return approved
+    ? null
+    : 'needs approval on this head from the configured reviewer App or an independent writer';
 }
 
 export function reviewHead(event) {
@@ -462,11 +474,17 @@ function main() {
       !pages.every(Array.isArray)
     )
       throw new Error('invalid review snapshot');
-    const blocker = reviewBlocker(pr, files, pages.flat(), (login) => {
-      const endpoint = `repos/${process.env.GH_REPO}/collaborators/${encodeURIComponent(login)}/permission`;
-      const permission = JSON.parse(execFileSync('gh', ['api', endpoint], { encoding: 'utf8' })).permission;
-      return ['admin', 'write', 'maintain'].includes(permission);
-    });
+    const blocker = reviewBlocker(
+      pr,
+      files,
+      pages.flat(),
+      (login) => {
+        const endpoint = `repos/${process.env.GH_REPO}/collaborators/${encodeURIComponent(login)}/permission`;
+        const permission = JSON.parse(execFileSync('gh', ['api', endpoint], { encoding: 'utf8' })).permission;
+        return ['admin', 'write', 'maintain'].includes(permission);
+      },
+      process.env.DEV_REVIEWER_BOT
+    );
     if (blocker) {
       console.log(`::notice::Auto-merge held for ${pr.head.sha} — ${blocker}`);
       process.exit(1);

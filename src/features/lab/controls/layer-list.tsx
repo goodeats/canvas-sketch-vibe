@@ -2,10 +2,10 @@ import type { LabIssue } from '@shared/rolls/lab';
 import { Plus } from 'lucide-react';
 import { type PointerEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { parseLabClipboardText } from '../lab-clipboard';
 import type { LayerDraft, RecipeDraft } from '../lab-draft';
 import { LAB_EXPAND_LAYER_EVENT } from '../lab-focus';
 import { MAX_LAYERS } from '../lab-layers';
+import { blankLayerSwatchHidden, type LayerSwatchHidden, type SwatchField } from '../lab-swatches';
 import { type LabInspectorState, LayerFields, type LayerSection } from './layer-fields';
 import { LayerRow, layerTitle } from './layer-row';
 
@@ -28,6 +28,7 @@ export function LayerList({
   recipe,
   layerKeys,
   hidden,
+  swatchHidden,
   inspector: { selectedKey, openSections },
   onSelectLayer,
   onSectionToggle,
@@ -35,6 +36,7 @@ export function LayerList({
   recipeName,
   issues,
   onLayerChange,
+  onSwatchHiddenChange,
   onToggleHidden,
   onDuplicate,
   onCopyLayer,
@@ -46,6 +48,7 @@ export function LayerList({
   recipe: RecipeDraft;
   layerKeys: string[];
   hidden: boolean[];
+  swatchHidden: LayerSwatchHidden[];
   inspector: LabInspectorState;
   onSelectLayer: (key: string | null) => void;
   onSectionToggle: (section: LayerSection, open: boolean) => void;
@@ -53,6 +56,7 @@ export function LayerList({
   recipeName: string | null;
   issues: LabIssue[];
   onLayerChange: (index: number, layer: LayerDraft) => void;
+  onSwatchHiddenChange: (index: number, field: SwatchField, hidden: boolean[]) => void;
   onToggleHidden: (index: number) => void;
   onDuplicate: (index: number) => void;
   onCopyLayer: (index: number) => void;
@@ -63,7 +67,6 @@ export function LayerList({
 }) {
   const [drop, setDrop] = useState<{ from: number; to: number } | null>(null);
   const [moved, setMoved] = useState<{ key: string; to: number; message: string } | null>(null);
-  const [pasteEnabled, setPasteEnabled] = useState(false);
   const rows = useRef<HTMLDivElement>(null);
   const drag = useRef<LayerDrag | null>(null);
   const frame = useRef(0);
@@ -183,13 +186,6 @@ export function LayerList({
               onDuplicate={() => onDuplicate(index)}
               onCopy={() => onCopyLayer(index)}
               onPaste={() => onPasteAt(index)}
-              pasteEnabled={pasteEnabled}
-              onActionsOpen={() => {
-                void navigator.clipboard
-                  .readText()
-                  .then((text) => setPasteEnabled(parseLabClipboardText(text, recipe).ok))
-                  .catch(() => setPasteEnabled(false));
-              }}
               onMoveUp={() => move(index, index - 1)}
               onMoveDown={() => move(index, index + 1)}
               onDelete={() => onDelete(index)}
@@ -225,6 +221,8 @@ export function LayerList({
             engineVersion={engineVersion}
             recipeName={recipeName}
             issues={issues}
+            swatchHidden={swatchHidden[selectedIndex] ?? blankLayerSwatchHidden()}
+            onSwatchHiddenChange={(field, hidden) => onSwatchHiddenChange(selectedIndex, field, hidden)}
             openSections={openSections}
             onSectionToggle={onSectionToggle}
             onChange={(next) => onLayerChange(selectedIndex, next)}

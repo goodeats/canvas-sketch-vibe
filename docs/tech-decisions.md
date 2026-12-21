@@ -86,7 +86,9 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-52 | Page head + favicon | Root loader generates a 3-triangle SVG tab icon per document (data URI, first href kept across client navigation); non-share routes use `pageMeta()` for `trAIngles` titles + manifest description + `og:title`/`og:description`; share/landing meta and static PWA icons untouched; no default `og:image` | 88% | A real favicon URL must be cacheable, or share pages need a default social image |
 | T-53 | Signed-in design system | One surface ladder, hairline, and density scale in `src/styles.css`; `LibraryLayout` / `EditorLayout` on the existing shell; `lab-sidebar` stays the older registry name | 86% | A second product surface needs a different palette, or phone tap targets can shrink below 44px |
 | T-54 | Photo normalize for Lab/sketch | Client `createImageBitmap` + canvas fit to recipe PNG; desktop HEIC via `heic-decode` + `sharp` at `POST /api/lab/normalize-image` (15 MB raw). Shared `shared/photo/` accept list | 88% | Sharp builds ship HEVC decode, or AVIF intake |
-| T-55 | Lab high-density preview | Up to 20,000 items: inline SVG (or server SVG for image recipes). Above 20,000 to the engine's 200,000 budget: debounced 400ms server PNG from `POST /api/lab/export` (`format: "png"`, max 1080 px wide, `AbortController`), same `PanZoomCanvas`, subtle updating badge; no dead-end 20k warning | 88% | Server PNG latency becomes a UX problem, or a browser-native raster path matches SVG/PNG output |
+| T-55 | Local test selection | Targeted Vitest runs are a local inner-loop shortcut only; full `npm run verify` + `npm run build` stay the commit/CI/agent-loop gate. Config/unknown paths, zero-test selections, cross-project importers, and `app/`/route changes fall back to full verify; timings and missed-test examples in `docs/local-test-selection.md` | 88% | A tested dependency-graph selector exists, or local iteration still too slow after E2E hotspots move |
+| T-56 | Artwork store extraction | After PAT-334 publications, extract **collections** next as `CollectionStore` behind existing `store.artwork.*` delegates; offers, campaigns, landing, and dashboard reads stay in `ArtworkStore`; no schema change | 88% | Offers/campaigns extraction is scheduled, a shared roll-projection query is shared by two stores, or extraction touches services/routes/schema |
+| T-57 | Lab high-density preview | Up to 20,000 items: inline SVG (or server SVG for image recipes). Above 20,000 to the engine's 200,000 budget: debounced 400ms server PNG from `POST /api/lab/export` (`format: "png"`, max 1080 px wide, `AbortController`), same `PanZoomCanvas`, subtle updating badge; no dead-end 20k warning | 88% | Server PNG latency becomes a UX problem, or a browser-native raster path matches SVG/PNG output |
 
 ---
 
@@ -231,6 +233,16 @@ Interim gate on PR #70 (PAT-83 Slice A): resize was allowed only for an exact en
 
 **Revisit when:** an engine cannot ship in-tree (size, license, or a version we must drop). Then consider storing scene JSON for those pins only.
 
+**Future-only alternative (deferred, PAT-347; do not build without Pat).** Preserving the frozen per-SemVer snapshots remains the default. "Future-only" means dropping retained historical implementations (or freezing only versions from some future point) and letting newer code handle old pins. Historical engine duplication — the frozen `src/engines/v*`, `rng-v*`, `svg-v*`, and helper copies plus their compat fixtures and goldens — is what keeps saved recipe + seed + pin outputs reproducible; dropping it would make silent art changes possible on existing revisions and rolls. The current cost is small (about 1.1 MB of engine source and 2.3 MB of compat/engine fixtures as of Dec 2026), while every saved roll is live data and `pr-guard` already keeps old files from drifting. Revisit only with Pat's call and measured evidence that the duplication actually hurts (image size, browser bundle, startup, build time, or a dependency/runtime that can no longer ship). Bring this compatibility evidence first:
+
+- **Pin inventory:** counts of stored `recipe_revisions.engine_version` and `rolls.engine_version` per released version (including `unresolved`) from a current production/backup `art.sqlite`, and which old pins are still resized or exported. A version with no stored rows and no callers is a much narrower question than dropping all history.
+- **Pinned recipe + seed outputs:** for every released engine version, the fixed recipe + seed corpus already recorded under `fixtures/engine-compat/<semver>/`, `fixtures/engines/<semver>/{historical-matrix,rng-vectors}.json`, and the seed-`golden` goldens under `test/__goldens__/`, plus every older `schemaVersion` fixture. Compare the old snapshot with the proposed future engine's `generate` scene JSON, `renderSvg` text, RNG hash/stream vectors, and same-lockfile `renderPng` bytes. Scene JSON and SVG text must be exactly identical; PNG identity is rasterizer fidelity (`@resvg/resvg-js`), not engine freeze. Include `schemaVersion` parsing/defaults and feature-gate behavior so old pins still reject fields they never supported.
+- **Real stored data:** export every stored revision and roll (recipe JSON, seed, pin) and re-render through CLI/HTTP/MCP — roll save, resize/`get_roll_image`, SVG export, and the print/plot wrappers. Any differing scene or SVG for a recipe + seed is a failed compatibility claim, not an acceptable nuance. Stored roll PNGs are never regenerated, and omitted-width export must still return those bytes unchanged.
+- **Mismatch policy:** how old pins behave when a future engine produces different output — retain that snapshot, error with the stored-PNG fallback, or offer only an explicit opt-in upgrade. Certified-pair substitution was rejected (T-28); there is no silent repin.
+- **Measured win:** the concrete bundle/image/startup/build numbers or unsupported dependency the removal fixes. Without a measured benefit, keep the snapshots.
+
+This note authorizes no implementation or edits to frozen engines, fixtures, goldens, or outputs.
+
 ### T-22 Fly.io + Litestream → Tigris (80%)
 The store is synchronous better-sqlite3 on local disk and writes PNG bytes per roll, so it wants a real disk next to the process. Fly gives that (a volume) with the Epic Stack deploy shape the owner already knows. Cloudflare D1/Workers would need an async store and wasm resvg (2–3× slower, 10 ms CPU on the free plan). LiteFS is unsupported by Fly now and conflicts with auto-stop; Turso would also force an async store. Litestream streams WAL changes to Tigris and restores on an empty volume (`restore-if-db-not-exists`), verified in Docker with point-in-time restore. Plan: [`docs/plans/deployment.md`](plans/deployment.md).
 
@@ -362,7 +374,7 @@ PAT-71. `/lab` edits a recipe in the right panel and previews it in the page wit
 
 **Why:** the ticket asks for a live browser preview, and rewriting frozen engines to drop the PNG import would change files that must stay frozen. **Alternatives:** preview via a server PNG (extra round trip, and the ticket says client `generate`); a browser inflate of the real decoder (pixel is out of scope for Lab v1, and a second decoder can drift). **Revisit when:** Lab edits pixel fill or stroke.
 
-### T-55 Lab high-density raster preview (88%) (PAT-366)
+### T-57 Lab high-density raster preview (88%) (PAT-366)
 
 Recipes with up to 20,000 polygons (`LAB_INLINE_SVG_ITEM_CEILING`, including visible paint lists) stay on the fast inline SVG path; embedded-PNG recipes below it keep the server SVG path. Above 20,000 items, Lab requests a server PNG from `POST /api/lab/export` (`format: "png"`, `includeMetadata: false`, width capped at 1080 px), debounced 400 ms, and aborts stale requests on every edit so out-of-order frames cannot land. The PNG blob URL renders in the same `LabStage`/`PanZoomCanvas` frame as SVG, with a non-blocking “Updating preview…” badge while pending. The 20,000-item dead-end warning is removed; the server/engine still enforces the real 200,000-item budget and its error is shown for recipes over it. Save/Export still render full canvas size. No schema, engine, scene, DB, or frozen-file change.
 
@@ -475,6 +487,23 @@ One cap sits outside the tool, at the hosted transport (PAT-156, PAT-151, PAT-27
 - **Alternatives:** one static favicon (no generative mark); client `useEffect` generation (flash before the icon appears); a `/favicon.svg` route (extra request and cache semantics).
 - **Revisit when:** the favicon must be a cacheable URL, or non-share pages need a default social image.
 
+### T-55 Local changed-file test selection (88%) (PAT-348)
+
+- **Decision:** Targeted Vitest runs may shorten the local inner loop (~2–6s per file, ~16–20s with full `check:structure` + `lint` + `typecheck` vs ~221s full `npm run verify`), but they are never proof. `npm run verify` + `npm run build` remain the commit, CI, and agent-loop gate. Always fall back to full verification for config/manifest/workflow/infra/fixture/unknown paths, zero-test selections, cross-project importers (`shared/**`, `packages/triangle-core/**`, `server/app.ts` fan-out), and `app/`/route/E2E/story changes. Local server/UI unit tests need a fresh `npm run build` when `build/` already exists.
+- **Why:** measured on 4 vCPU/Node 24 (2026-12-21), full verify is dominated by MCP `server.e2e.test.ts` (~83s) and core E2E files, while a single unit file is ~2s; static import data shows single-file runs miss 8–88 dependents across projects and route files can have zero unit tests. Keeping `verify`/CI/agent-loop intact preserves PAT-305 failed-stage attribution, retry excerpts, and the operator-docs-only skip.
+- **Alternatives:** build a changed-file selector now (risk of stale build, missed cross-workspace dependents, and config paths); split/skip slow E2E in `verify` (loosens the gate). Both are left for PAT-143 or a later tested selector.
+- **Revisit when:** a tested dependency-graph selector with a full-verify fallback default exists, or E2E hotspots are optimized.
+
+---
+
+### T-56 Artwork store extraction boundary (88%) (PAT-345)
+
+- **Decision:** after PAT-334's publication persistence extraction, the next boundary is **collections** behind the existing `store.artwork.*` API: add `CollectionStore` in `server/persistence/collection-store.ts`, construct it on `AppStore`, and keep `ArtworkStore`'s seven collection methods as delegates. Offers, campaigns, landing reads, and dashboard reads stay in `ArtworkStore` for now. No schema or migration changes. Full map: [`docs/plans/artwork-store-extraction.md`](plans/artwork-store-extraction.md).
+- **Why:** collections are the smallest remaining domain (two tables, seven methods), have no publication/campaign dependencies, need no cross-domain transaction, and already have an isolated regression suite (`collection-store.test.ts`); offers and campaigns still share publication/offer/landing lookups and should wait.
+- **Alternatives:** extract offers next (pulls in publication/campaign detail reads and shared offer helpers); extract campaigns next (largest fan-out, six-table landing read); split landing or dashboard reads into stores (read-only, no write ownership); stop now (leaves the 1,707-line multi-domain class).
+- **Revisit when:** offers/campaigns extraction is scheduled, a shared roll-projection query is needed by a second extracted store, or the extraction touches services, routes, or schema.
+
+---
 ## Watchlist
 
 | Item | Why it matters | Check |
@@ -501,6 +530,7 @@ One cap sits outside the tool, at the hosted transport (PAT-156, PAT-151, PAT-27
 | 2026-10-18 | agent | Implemented T-16 (store slice): drizzle-orm 0.45.4, drizzle-kit 0.31.11, better-sqlite3 13.0.3. X-02 unchanged (no scene JSON stored yet). |
 | 2026-10-18 | agent | T-11 revised: MCP SDK v1 → v2 (`@modelcontextprotocol/server` 2.3.1) to target spec 2026-07-28; legacy clients still served. Added S-07 (contact sheet). `npm audit fix` applied (semver-compatible); dev-only leftovers on the watchlist. |
 | 2026-12-20 | agent | T-11 HOLD (PAT-316): bump `@modelcontextprotocol/server` and `@modelcontextprotocol/client` to ^2.6.0. No adoption of experimental `ext/skills`, `ext/events`, or `ext/tasks`. |
+| 2026-12-21 | agent | T-55 (PAT-348): document local changed-file test-selection timings, missed dependents, config/unrecognized fallback rules; verify/CI/agent-loop unchanged. |
 | 2026-10-18 | agent | Added T-22 (Fly.io + Litestream 0.5.17 → Tigris; `busy_timeout = 5000` on the store) and T-23 (Basic auth gate, `basic-auth` 3). GitHub Free: one repo-level `FLY_API_TOKEN` (no environments), and the production deploy checks that `main` came from `dev`. |
 | 2026-10-26 | owner + agent | T-23 revised: the Basic auth dialog is replaced by a full-page PIN login (`cookie-session` 2.1, `express-rate-limit` 8.7); `basic-auth` removed. |
 | 2026-11-07 | agent | T-11 + T-23: hosted Streamable HTTP MCP at `POST /mcp` (PAT-80). Static Bearer; browser gate does not apply to `/mcp`. |
@@ -559,4 +589,6 @@ One cap sits outside the tool, at the hosted transport (PAT-156, PAT-151, PAT-27
 | 2026-12-12 | agent | T-52 (PAT-215): generative 3-triangle tab favicon from the root loader; `pageMeta()` for `trAIngles` titles + default description/OG; share/landing meta and static PWA icons unchanged. |
 | 2026-12-12 | agent | T-53 (PAT-233): shared surface/hairline/density tokens, shadcn density variants, and registry layouts `app-header`, `app-shell`, `library-layout`, `editor-layout`. `lab-sidebar` stays the older shell name. |
 | 2026-12-12 | agent | T-54 (PAT-266): shared photo normalize (HEIC/JPEG/WebP/PNG → ≤512 KiB PNG); Lab client-first + `heic-decode` server fallback; sketch HEIC intake. |
-| 2026-12-21 | agent | T-55 (PAT-366): Lab previews recipes above 20,000 items with a debounced server PNG (`POST /api/lab/export`, max 1080 px wide, `AbortController`) instead of freezing the last SVG; removes the dead-end 20k warning. No schema, engine, scene, DB, or frozen-file change. |
+| 2026-12-21 | agent | T-57 (PAT-366): Lab previews recipes above 20,000 items with a debounced server PNG (`POST /api/lab/export`, max 1080 px wide, `AbortController`) instead of freezing the last SVG; removes the dead-end 20k warning. No schema, engine, scene, DB, or frozen-file change. |
+| 2026-12-21 | agent | T-29 (PAT-347): documented why frozen engine snapshots remain the default and the pinned recipe + seed compatibility evidence required before revisiting a future-only alternative. Deferred; no code, fixture, or golden change. |
+| 2026-12-21 | agent | T-56 (PAT-345): plan next artwork-store extraction after publications — collections next behind existing store API (`CollectionStore`), offers/campaigns/landing/dashboard stay; transaction ownership, shared queries, callers, and regression tests documented in `docs/plans/artwork-store-extraction.md`. No code moves or schema changes. |

@@ -10,7 +10,7 @@ import {
   topmostVisibleEntry
 } from '@canvas-sketch-vibe/triangle-core';
 import type { DesignsDraft, ImageDraft, LayerDraft, ToneDraft } from './lab-draft';
-import { defaultTone } from './lab-draft';
+import { defaultTone, removeImage } from './lab-draft';
 import { insertAt, moveAt, removeAt } from './lab-layers';
 
 /** Matches triangle-core `PAINT_LIST_LIMIT` / `DESIGN_LIST_LIMIT` (both 8). */
@@ -127,8 +127,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Seed a stack entry from the singular field (or a blank default). */
-export function singularAsStackEntry(layer: LayerDraft, kind: DesignStackKind): StackEntry {
+function hasImageAttachment(layer: LayerDraft): boolean {
+  const uri = layer.designs.image?.source?.uri;
+  return typeof uri === 'string' && uri.length > 0;
+}
+
+/** Seed a stack entry from the singular field (or a blank default). Undefined when no valid image exists. */
+export function singularAsStackEntry(layer: LayerDraft, kind: DesignStackKind): StackEntry | undefined {
   const designs = layer.designs;
   switch (kind) {
     case 'fills': {
@@ -162,9 +167,8 @@ export function singularAsStackEntry(layer: LayerDraft, kind: DesignStackKind): 
             action: 'skip'
           };
     case 'images': {
-      const image: ImageDraft = designs.image
-        ? structuredClone(designs.image)
-        : { source: { type: 'data-uri', uri: '' }, fit: 'cover' };
+      if (!hasImageAttachment(layer)) return undefined;
+      const image: ImageDraft = structuredClone(designs.image as ImageDraft);
       return { ...image };
     }
   }
@@ -236,6 +240,7 @@ export function ensureDesignStack(layer: LayerDraft, kind: DesignStackKind): Sta
   if (existing) return existing;
 
   const entry = singularAsStackEntry(layer, kind);
+  if (!entry) return [];
   entry.id = mintId([], kind);
   const list = [entry];
   layer.designs[kind] = list as never;
@@ -250,6 +255,7 @@ export function addDesignStackEntry(
 ): number {
   const list = ensureDesignStack(layer, kind);
   const limit = designStackLimit(kind);
+  if (list.length === 0) return -1;
   if (list.length >= limit) return list.length - 1;
 
   const sourceIndex =
@@ -261,6 +267,7 @@ export function addDesignStackEntry(
     })();
   const source =
     list[Math.max(0, Math.min(sourceIndex, list.length - 1))] ?? singularAsStackEntry(layer, kind);
+  if (!source) return -1;
   const copy = structuredClone(source) as StackEntry;
   delete copy.hidden;
   ensureEntryIds(list, kind);
@@ -288,7 +295,7 @@ export function removeDesignStackEntry(layer: LayerDraft, kind: DesignStackKind,
     else if (kind === 'lines') delete layer.designs.line;
     else if (kind === 'tones') delete layer.designs.tone;
     else if (kind === 'placements') delete layer.designs.placement;
-    else if (kind === 'images') delete layer.designs.image;
+    else if (kind === 'images') removeImage(layer);
     return true;
   }
 
@@ -450,14 +457,21 @@ export function commitStackEntryFromView(
     };
   } else if (kind === 'placements') {
     nextEntry = {
-      ...(isRecord(view.designs.placement) ? view.designs.placement : singularAsStackEntry(layer, kind)),
+      ...(isRecord(view.designs.placement)
+        ? view.designs.placement
+        : (singularAsStackEntry(layer, kind) ?? {})),
       id: previous.id,
       label: previous.label,
       hidden: previous.hidden
     };
   } else {
+    const nextImage = view.designs.image;
+    if (!nextImage || typeof nextImage.source?.uri !== 'string' || nextImage.source.uri.length === 0) {
+      removeDesignStackEntry(layer, 'images', index);
+      return;
+    }
     nextEntry = {
-      ...(view.designs.image ?? singularAsStackEntry(layer, kind)),
+      ...nextImage,
       id: previous.id,
       label: previous.label,
       hidden: previous.hidden
@@ -495,7 +509,8 @@ export function designStackRows(layer: LayerDraft, kind: DesignStackKind): Stack
   const list = getDesignStack(layer, kind);
   if (list) return list;
   if (!singularPresent(layer, kind)) return [];
-  return [singularAsStackEntry(layer, kind)];
+  const entry = singularAsStackEntry(layer, kind);
+  return entry ? [entry] : [];
 }
 
 export function designStackIsEmpty(layer: LayerDraft, kind: DesignStackKind): boolean {

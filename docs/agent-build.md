@@ -68,7 +68,7 @@ The existing pr-guard CI job reports a suggestion, the PR event head SHA and fil
 - **Routine** suggests up to three added or modified Markdown docs or TypeScript unit tests in known directories. File count says nothing about line count or behavior.
 - **Hold** signals `local-experiment`. The hold still applies when a protected path takes precedence.
 
-CI remains advisory and never dispatches reviewers or changes labels. The [dev auto-merge workflow](shipping.md) independently recomputes the route from trusted dev code and live GitHub files. All routes except routine require independent approval on the exact head. A local experiment stays on hold regardless of approval.
+CI remains advisory and never dispatches reviewers or changes labels. The [dev auto-merge workflow](shipping.md) independently recomputes the route from trusted dev code and live GitHub files. Protected changes require Pat to merge manually. Other non-routine changes require independent approval on the exact head from a different writer or the configured review-only GitHub App. Agents using the same GitHub login cannot attest their own independence. A local experiment stays on hold regardless of approval.
 
 ### Pending reviews
 
@@ -113,6 +113,8 @@ Linear Code is a separate paid option. This pilot uses the existing Codex subscr
 ### Keeping the rubric current
 
 This is a starting policy. Once the stage 2 scoreboard is live ([PAT-142](https://linear.app/patndev/issue/PAT-142/stage-2-agent-loop-scoreboard-and-fixed-benchmark-ticket-set)), use its per-lane success and cost data to set the thresholds here. [PAT-143](https://linear.app/patndev/issue/PAT-143/stage-3-tighter-leash-and-faster-generate-verify-small-diffs-ci-as) should tighten the leash further with faster generate → verify and smaller diffs. Neither ticket is implemented here; this rubric only records the rule to align with them once the scoreboard is live.
+
+Local changed-file test selection was evaluated separately ([`docs/local-test-selection.md`](local-test-selection.md), PAT-348). Targeted runs are only a local inner-loop shortcut: the loop, CI, and the local wrapper still gate on full `npm run verify` + `npm run build` (operator docs only remains the single skip via `scripts/ci-docs-only.ts`).
 
 ## How to trigger
 

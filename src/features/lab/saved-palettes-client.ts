@@ -19,6 +19,11 @@ export interface SavePaletteResult {
   propagated: PaletteApplyResult[];
 }
 
+export interface OverwritePaletteResult {
+  design: PaletteSummary;
+  propagated: PaletteApplyResult[];
+}
+
 async function readJson<T>(response: Response): Promise<T> {
   let body: unknown = null;
   try {
@@ -60,8 +65,8 @@ export async function namedPaletteExists(ref: string): Promise<boolean> {
   return true;
 }
 
-/** Create or overwrite a named palette from the layer's current colors. */
-export async function saveNamedPalette(input: {
+/** Create a named palette. The API rejects duplicate names with 409 instead of overwriting. */
+export async function createNamedPalette(input: {
   name: string;
   colors: string[];
 }): Promise<SavePaletteResult> {
@@ -71,6 +76,22 @@ export async function saveNamedPalette(input: {
     body: JSON.stringify({ kind: 'palette', name: input.name, colors: input.colors })
   });
   return readJson<SavePaletteResult>(response);
+}
+
+/** Backwards-compatible name for {@link createNamedPalette}. */
+export const saveNamedPalette = createNamedPalette;
+
+/** Explicitly overwrite an existing named palette by id, propagating live-linked recipes. */
+export async function overwriteNamedPalette(input: {
+  id: string;
+  colors: string[];
+}): Promise<OverwritePaletteResult> {
+  const response = await fetch(savedDesignPath(input.id), {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({ colors: input.colors })
+  });
+  return readJson<OverwritePaletteResult>(response);
 }
 
 /**

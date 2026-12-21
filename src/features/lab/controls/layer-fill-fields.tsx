@@ -2,7 +2,14 @@ import { setFillBasis } from '../lab-draft';
 import { basisOptions, ColorField, FILL_BASES, SelectField, Swatches } from './field-helpers';
 import type { LayerGroupProps } from './layer-group-props';
 
-export function LayerFillFields({ prefix, layer, issues, edit }: LayerGroupProps) {
+export function LayerFillFields({
+  prefix,
+  layer,
+  issues,
+  edit,
+  swatchHidden,
+  onSwatchHiddenChange
+}: LayerGroupProps) {
   const fill = layer.designs.fill;
   const image = layer.designs.image;
   const fillBases = image ? FILL_BASES : FILL_BASES.filter((basis) => basis !== 'pixel');
@@ -15,7 +22,10 @@ export function LayerFillFields({ prefix, layer, issues, edit }: LayerGroupProps
         value={fill.basis}
         issues={issues}
         options={basisOptions(fillBases, fill.basis)}
-        onChange={(value) => edit((next) => setFillBasis(next, value))}
+        onChange={(value) => {
+          edit((next) => setFillBasis(next, value));
+          onSwatchHiddenChange?.('fill', []);
+        }}
       />
       {fill.basis === 'defined' ? (
         <ColorField
@@ -63,11 +73,13 @@ export function LayerFillFields({ prefix, layer, issues, edit }: LayerGroupProps
           path={`${prefix}.designs.fill.colors`}
           colors={fill.colors ?? ['#000000']}
           issues={issues}
+          hidden={swatchHidden?.fill ?? []}
           onChange={(colors) =>
             edit((next) => {
               next.designs.fill = { basis: 'match-stroke', colors };
             })
           }
+          onHiddenChange={(hidden) => onSwatchHiddenChange?.('fill', hidden)}
         />
       ) : null}
     </>

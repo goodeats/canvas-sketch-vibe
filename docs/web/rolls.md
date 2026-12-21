@@ -43,10 +43,16 @@ width, and the roll id with a **Copy** button.
 
 ## Export
 
-- **Download** saves the PNG at its stored size.
+- **Download** saves the PNG at its stored size. On phones (iOS Safari and
+  Chrome) this opens the native share sheet so you can tap **Save Image** into
+  Photos instead of saving to Files; desktop keeps the direct file download.
+  If the share sheet opens too late after a server render, a **Ready to save**
+  sheet offers a fresh one-tap **Save to Photos** button, the image for
+  long-press saving, and a **Download file** fallback.
 - **SVG** is under the same menu, or under **More actions** on a phone. SVG
   stays sharp at any size.
-- **Export** opens the shared sheet (also on Lab and Studio Artwork / Offer).
+- **Export** opens the shared sheet (also on Lab, Studio Artwork / Offer, and
+  public `/s/:slug` / `/o/:slug` artwork views).
   Under **Print Export**, pick a Printful master (poster/canvas 12×18, 18×24,
   16×20, 24×36; mug wrap; iPhone case; 5×5 sticker) or a paper size (8×10,
   11×14, A4, A3). Each row shows physical size, aspect ratio, exact pixels, and

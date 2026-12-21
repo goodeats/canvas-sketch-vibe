@@ -1,11 +1,20 @@
 import type { LabIssue } from '@shared/rolls/lab';
-import { Plus, Trash2 } from 'lucide-react';
-import { type ReactNode, useId, useRef } from 'react';
+import { Eye, EyeOff, Plus, Trash2 } from 'lucide-react';
+import { type ReactNode, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { cn } from '@/lib/utils';
 import { parseNumeric } from '../lab-draft';
+import {
+  addSwatchHidden,
+  canRemoveSwatch,
+  canToggleSwatchHidden,
+  normalizeSwatchHidden,
+  removeSwatchHidden,
+  toggleSwatchHidden
+} from '../lab-swatches';
 
 export const controlClass =
   'h-11 min-h-11 w-full min-w-0 rounded-lg border border-hairline bg-surface-raised px-2.5 text-base text-foreground outline-none transition-colors hover:border-hairline-strong focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50';
@@ -203,49 +212,88 @@ export function Swatches({
   colors,
   issues,
   addLabel,
-  onChange
+  hidden,
+  onChange,
+  onHiddenChange
 }: {
   label: string;
   path: string;
   colors: string[];
   issues: LabIssue[];
   addLabel: string;
+  hidden?: boolean[];
   onChange: (colors: string[]) => void;
+  onHiddenChange?: (hidden: boolean[]) => void;
 }) {
   const keys = useRowKeys(colors.length);
+  const [localHidden, setLocalHidden] = useState<boolean[]>([]);
+  const flags = normalizeSwatchHidden(hidden ?? localHidden, colors.length);
+
+  function changeHidden(next: boolean[]) {
+    if (hidden === undefined) setLocalHidden(next);
+    onHiddenChange?.(next);
+  }
+
   return (
     <div className="flex min-w-0 flex-col gap-2" data-lab-path={path}>
       <span className="font-medium text-sm">{label}</span>
       <ul className="flex flex-col gap-2">
-        {colors.map((color, index) => (
-          <li key={keys[index]} className="flex min-w-0 items-end gap-2 [&>div]:min-w-0 [&>div]:flex-1">
-            <ColorField
-              label={`${label} ${index + 1}`}
-              path={`${path}.${index}`}
-              value={color}
-              issues={issues}
-              onChange={(next) =>
-                onChange(colors.map((item, itemIndex) => (itemIndex === index ? next : item)))
-              }
-            />
-            <IconButton
-              type="button"
-              variant="outline"
-              className="size-11 shrink-0"
-              label={`Remove ${label} ${index + 1}`}
-              disabled={colors.length <= 1}
-              onClick={() => onChange(colors.filter((_, itemIndex) => itemIndex !== index))}
+        {colors.map((color, index) => {
+          const muted = flags[index] === true;
+          return (
+            <li
+              key={keys[index]}
+              className={cn(
+                'flex min-w-0 items-end gap-2 [&>div]:min-w-0 [&>div]:flex-1',
+                muted && 'opacity-60'
+              )}
+              data-swatch-hidden={muted ? 'true' : undefined}
             >
-              <Trash2 />
-            </IconButton>
-          </li>
-        ))}
+              <ColorField
+                label={`${label} ${index + 1}`}
+                path={`${path}.${index}`}
+                value={color}
+                issues={issues}
+                onChange={(next) =>
+                  onChange(colors.map((item, itemIndex) => (itemIndex === index ? next : item)))
+                }
+              />
+              <IconButton
+                type="button"
+                variant="ghost"
+                className="size-11 shrink-0"
+                aria-pressed={!muted}
+                label={muted ? `Show ${label} ${index + 1}` : `Hide ${label} ${index + 1}`}
+                disabled={!canToggleSwatchHidden(flags, index)}
+                onClick={() => changeHidden(toggleSwatchHidden(flags, index))}
+              >
+                {muted ? <EyeOff /> : <Eye />}
+              </IconButton>
+              <IconButton
+                type="button"
+                variant="outline"
+                className="size-11 shrink-0"
+                label={`Remove ${label} ${index + 1}`}
+                disabled={!canRemoveSwatch(flags, index)}
+                onClick={() => {
+                  onChange(colors.filter((_, itemIndex) => itemIndex !== index));
+                  changeHidden(removeSwatchHidden(flags, index));
+                }}
+              >
+                <Trash2 />
+              </IconButton>
+            </li>
+          );
+        })}
       </ul>
       <Button
         type="button"
         variant="outline"
         className="min-h-11"
-        onClick={() => onChange([...colors, colors[colors.length - 1] ?? '#888888'])}
+        onClick={() => {
+          onChange([...colors, colors[colors.length - 1] ?? '#888888']);
+          changeHidden(addSwatchHidden(flags));
+        }}
       >
         <Plus />
         {addLabel}

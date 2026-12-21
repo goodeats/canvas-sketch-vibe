@@ -3,6 +3,7 @@ import type Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { ArtworkStore } from './artwork-store.js';
 import { AuthStore } from './auth-store.js';
+import { PublicationStore } from './publication-store.js';
 import { SavedDesignStore } from './saved-design-store.js';
 import { ShareStore } from './share-store.js';
 import { fullSchema, type StoreDb } from './store-db.js';
@@ -16,6 +17,7 @@ type RecipeSchemaDb = ConstructorParameters<typeof RecipeStore>[0];
 export class AppStore extends RecipeStore {
   readonly auth: AuthStore;
   readonly artwork: ArtworkStore;
+  readonly publications: PublicationStore;
   readonly shares: ShareStore;
   readonly savedDesigns: SavedDesignStore;
 
@@ -23,7 +25,8 @@ export class AppStore extends RecipeStore {
     // Full schema is a superset of the recipe/roll tables RecipeStore queries.
     super(db as unknown as RecipeSchemaDb, sqlite);
     this.auth = new AuthStore(db);
-    this.artwork = new ArtworkStore(db);
+    this.publications = new PublicationStore(db);
+    this.artwork = new ArtworkStore(db, this.publications);
     this.shares = new ShareStore(db);
     this.savedDesigns = new SavedDesignStore(db, this);
   }

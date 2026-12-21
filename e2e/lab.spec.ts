@@ -635,6 +635,36 @@ test('lab saves a named palette from the current layer colors', async ({ page, r
   if (saved) createdPalettes.push(saved.id);
 });
 
+test('lab Save as shows a conflict without overwriting an existing palette', async ({
+  page,
+  request
+}) => {
+  const name = `lab-conflict-${Date.now()}`;
+  const create = await request.post('/api/saved-designs', {
+    data: { name, colors: ['#aa1122'] }
+  });
+  expect(create.status()).toBe(201);
+  const created = (await create.json()) as { design: ListedPalette };
+  createdPalettes.push(created.design.id);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/lab?recipe=field-notes');
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  const panel = shown(page);
+
+  await panel.locator('summary').filter({ hasText: /^Palette$/ }).click();
+  await panel.getByLabel('Palette 1', { exact: true }).fill('#00ff00');
+  await panel.getByRole('button', { name: 'Save as' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Save as' });
+  await dialog.getByLabel('Name', { exact: true }).fill(name);
+  await dialog.getByRole('button', { name: 'Save palette' }).click();
+  await expect(dialog.getByRole('alert')).toContainText(/already exists/i);
+
+  const unchanged = (await listPalettes(request)).find((item) => item.name === name);
+  expect(unchanged?.colors[0]?.toLowerCase()).toBe('#aa1122');
+});
+
 test('lab apply defaults to unlinked copy and can link live', async ({ page, request }) => {
   const paletteName = `lab-apply-${Date.now()}`;
   const create = await request.post('/api/saved-designs', {
