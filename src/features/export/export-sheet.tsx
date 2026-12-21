@@ -26,7 +26,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useIsMobile } from '@/hooks/use-mobile';
 import { type ExportTarget, previewExportFilename } from './build-export-request';
 import { downloadExport, toastExportSuccess } from './download-export';
+import { ExportReadySheet } from './export-ready-sheet';
 import { PrintExportPresetList } from './print-export-presets';
+import type { ReadyExport } from './share-export';
 import { useExportPreset } from './use-export-preset';
 
 const SCALE_OPTIONS: { value: ExportScaleFactor; label: string }[] = [
@@ -297,12 +299,19 @@ export function ExportSheet({
   const isMobile = useIsMobile();
   const [preset, setPreset] = useExportPreset();
   const [pending, setPending] = useState(false);
+  const [ready, setReady] = useState<ReadyExport | null>(null);
 
   async function runDownload(next: ExportSheetPreset) {
     setPending(true);
     try {
-      const filename = await downloadExport(target, next);
-      toastExportSuccess(filename, next);
+      const outcome = await downloadExport(target, next);
+      if (outcome.kind === 'ready') {
+        setReady(outcome);
+        onOpenChange(false);
+        return;
+      }
+      if (outcome.kind === 'cancelled') return;
+      toastExportSuccess(outcome.filename, next);
       onOpenChange(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not export.');
@@ -342,24 +351,20 @@ export function ExportSheet({
     </Button>
   );
 
-  if (isMobile) {
-    return (
-      <Drawer open={open} onOpenChange={onOpenChange}>
-        <DrawerContent className="max-h-[96dvh]">
-          <DrawerHeader>
-            <DrawerTitle>Export</DrawerTitle>
-            <DrawerDescription>
-              Choose format, size, and Print Export presets for Printful-ready downloads.
-            </DrawerDescription>
-          </DrawerHeader>
-          <div className="overflow-y-auto px-4 pb-2">{fields}</div>
-          <DrawerFooter>{actions}</DrawerFooter>
-        </DrawerContent>
-      </Drawer>
-    );
-  }
-
-  return (
+  const content = isMobile ? (
+    <Drawer open={open} onOpenChange={onOpenChange}>
+      <DrawerContent className="max-h-[96dvh]">
+        <DrawerHeader>
+          <DrawerTitle>Export</DrawerTitle>
+          <DrawerDescription>
+            Choose format, size, and Print Export presets for Printful-ready downloads.
+          </DrawerDescription>
+        </DrawerHeader>
+        <div className="overflow-y-auto px-4 pb-2">{fields}</div>
+        <DrawerFooter>{actions}</DrawerFooter>
+      </DrawerContent>
+    </Drawer>
+  ) : (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
@@ -372,6 +377,19 @@ export function ExportSheet({
         <DialogFooter>{actions}</DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+
+  return (
+    <>
+      {content}
+      <ExportReadySheet
+        ready={ready}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setReady(null);
+        }}
+        onShared={(saved) => toastExportSuccess(saved.filename, preset)}
+      />
+    </>
   );
 }
 

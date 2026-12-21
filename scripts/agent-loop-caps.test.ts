@@ -10,8 +10,8 @@ describe('agent loop diff limits', () => {
     [55, 5, 'success'],
     [55, 41, 'resume diff exceeds'],
     [360, 40, 'success'],
-    [396, 5, 'cap: 400'],
-    [401, 0, 'cap: 400'],
+    [996, 5, 'cap: 1000'],
+    [1001, 0, 'cap: 1000'],
     [55, 0, 'success'],
     [55, 5, 'cap: 40', false]
   ] as const)(
