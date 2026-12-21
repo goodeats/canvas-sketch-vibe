@@ -127,7 +127,7 @@ allows, such as a `contain` image that letterboxes under `placement`, or a
 `placement` retry with no `maxAttempts`.
 
 `fields`, `placement`, and `tone` are newer than the oldest pins. If a recipe
-uses one, choose a pin that supports it or the preview and **Save as roll** stay
+uses one, choose a pin that supports it or the preview and **Save roll** stay
 disabled.
 
 ## Related

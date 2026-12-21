@@ -109,8 +109,8 @@ async function expectActionLabels(canvasElement: HTMLElement) {
   });
   const panel = within(controls as HTMLElement);
   for (const [name, label] of [
-    ['Save as roll', 'Save'],
-    ['Re-roll', 'Re-roll'],
+    ['Save roll', 'Save roll'],
+    ['Save & re-roll', 'Save & re-roll'],
     ['Export', 'Export']
   ]) {
     const button = panel.getByRole('button', { name });

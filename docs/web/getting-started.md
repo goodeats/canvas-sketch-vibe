@@ -41,11 +41,11 @@ seed is worth keeping.
 
 ## 4. Save a roll
 
-When the preview looks right, choose **Save as roll**. The roll keeps the
+When the preview looks right, choose **Save roll**. The roll keeps the
 recipe, the seed, the pinned engine, and a full-size PNG. It appears at the top
 of [Rolls](/rolls) straight away.
 
-**Re-roll** makes a new roll with a new seed and stores it as a child of the
+**Save & re-roll** makes a new roll with a new seed and stores it as a child of the
 current one. Open the parent roll later to see the whole **thread**.
 
 To start from a roll you already saved, open it and choose **Open in Lab**. Lab

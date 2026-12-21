@@ -97,7 +97,7 @@ test.describe('gallery screenshots', () => {
         const details = page.locator(
           '#app-details-docked:visible, #app-details-panel:visible, #app-details-sheet:visible'
         );
-        await expect(details.getByRole('button', { name: 'Save as roll' })).toBeVisible();
+        await expect(details.getByRole('button', { name: 'Save roll' })).toBeVisible();
         await details.getByRole('tab', { name: 'Piece', exact: true }).click();
         await expect(details.getByLabel('Seed', { exact: true })).toHaveValue('epsilon-seed');
         await expect(page).toHaveScreenshot(`lab-roll-${theme}-${size}.png`, { animations: 'disabled' });
@@ -146,7 +146,7 @@ for (const theme of ['light', 'dark'] as const) {
       await details.getByRole('tab', { name: 'Piece', exact: true }).click();
       await details.getByLabel('Seed', { exact: true }).fill('actions');
       await settle(page);
-      await expect(details.getByRole('button', { name: 'Save as roll' }).getByText('Save')).toBeVisible();
+      await expect(details.getByRole('button', { name: 'Save roll' }).getByText('Save roll')).toBeVisible();
       await page.mouse.move(0, 0);
       await expect(page).toHaveScreenshot(`lab-actions-${theme}-${size}.png`, { animations: 'disabled' });
     });
