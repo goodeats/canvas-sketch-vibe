@@ -134,8 +134,8 @@ bottom) replace that side's singular slot. Visible paints draw bottom to top
 (fills, then strokes), each as its own polygon on one triangle inset by the
 widest visible stroke. Per-paint `opacity`, `hidden`, and optional `id` keep
 streams stable (`seed:layerN:fill:<id|index>`). Absent lists stay byte-identical
-to 2.10.0. The 200,000 item budget and Lab's live-preview ceiling count visible
-paint polygons. Older pins reject the lists.
+to 2.10.0. The 200,000 item budget and Lab's 20,000-item inline-SVG threshold
+count visible paint polygons. Older pins reject the lists.
 
 ### 2.10.0
 

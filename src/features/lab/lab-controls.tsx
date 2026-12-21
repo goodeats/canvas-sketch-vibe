@@ -14,11 +14,8 @@ import type { LabInspectorState, LayerSection } from './controls/layer-fields';
 import { LayerList } from './controls/layer-list';
 import { RecipeJsonPane } from './controls/recipe-json-pane';
 import { editRecipe, type LayerDraft, type RecipeDraft } from './lab-draft';
-import type { LivePreviewCeiling } from './lab-item-estimate';
 import { LabSeedControl } from './lab-seed-control';
 import type { LayerSwatchHidden, SwatchField } from './lab-swatches';
-
-const formatCount = new Intl.NumberFormat('en-US');
 
 export function LabControls({
   recipe,
@@ -30,7 +27,6 @@ export function LabControls({
   pending,
   canSave,
   canExport,
-  overCeiling,
   exportTarget,
   layerKeys,
   hidden,
@@ -63,7 +59,6 @@ export function LabControls({
   pending: boolean;
   canSave: boolean;
   canExport: boolean;
-  overCeiling: LivePreviewCeiling | null;
   exportTarget: Extract<ExportTarget, { kind: 'lab' }> | null;
   layerKeys: string[];
   hidden: boolean[];
@@ -147,20 +142,10 @@ export function LabControls({
         <ExportSheet open={exportOpen} onOpenChange={setExportOpen} target={exportTarget} />
       ) : null}
       <div className="flex min-w-0 flex-col gap-4 p-3 pb-8">
-        {editing ? (
-          <>
-            {error ? (
-              <p role="alert" className="max-h-24 overflow-auto whitespace-pre-wrap text-destructive text-sm">
-                {error}
-              </p>
-            ) : null}
-            {overCeiling ? (
-              <p role="status" className="text-muted-foreground text-sm">
-                This recipe has about {formatCount.format(overCeiling.items)} items, which is above the live
-                preview limit of {formatCount.format(overCeiling.ceiling)}. Use Export (server PNG) to see it.
-              </p>
-            ) : null}
-          </>
+        {editing && error ? (
+          <p role="alert" className="max-h-24 overflow-auto whitespace-pre-wrap text-destructive text-sm">
+            {error}
+          </p>
         ) : null}
         {editing && recipe ? (
           <>

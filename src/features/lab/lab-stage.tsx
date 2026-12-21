@@ -1,3 +1,4 @@
+import { Loader2Icon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { PanZoomCanvas } from '@/components/canvas/pan-zoom-canvas';
 import { AppHeaderActions, AppHeaderTitle } from '@/components/layout/app-panels';
@@ -8,6 +9,8 @@ import type { FrameNeighbours } from './thread-frames';
 export function LabStage({
   title,
   svg,
+  rasterSrc,
+  rasterPending,
   error,
   width,
   height,
@@ -18,6 +21,10 @@ export function LabStage({
 }: {
   title: string;
   svg: string | null;
+  /** Server PNG preview used above the inline SVG item ceiling. */
+  rasterSrc?: string | null;
+  /** A high-density raster preview is being fetched; the last preview stays visible. */
+  rasterPending?: boolean;
   error: string | null;
   width: number;
   height: number;
@@ -30,7 +37,8 @@ export function LabStage({
 }) {
   const previewWidth = Number.isFinite(width) && width > 0 ? width : 1;
   const previewHeight = Number.isFinite(height) && height > 0 ? height : 1;
-  const showPreview = Boolean(svg) && !allHidden;
+  const imageSrc = rasterSrc ?? (svg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` : null);
+  const showPreview = Boolean(imageSrc) && !allHidden;
 
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -39,7 +47,7 @@ export function LabStage({
       </AppHeaderTitle>
       {action ? <AppHeaderActions>{action}</AppHeaderActions> : null}
       <div className="relative flex min-h-0 min-w-0 flex-1 p-4 md:p-6">
-        {svg && !allHidden ? (
+        {imageSrc && !allHidden ? (
           <PanZoomCanvas
             className="max-h-[calc(100svh-var(--app-topbar)-var(--app-tabbar)-5rem)] min-h-0 w-full flex-1 rounded-2xl border border-hairline bg-surface-sunken bg-[radial-gradient(circle,var(--hairline)_1px,transparent_1px)] [background-size:18px_18px]"
             contentPadding={96}
@@ -52,12 +60,13 @@ export function LabStage({
           >
             <div
               data-lab-preview
+              data-preview-format={rasterSrc ? 'raster' : 'svg'}
               className="relative overflow-hidden rounded-[2px] bg-background shadow-2xl ring-1 ring-border/60"
               style={{ width: previewWidth, height: previewHeight }}
             >
               <img
                 alt={`${title} preview`}
-                src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`}
+                src={imageSrc}
                 width={previewWidth}
                 height={previewHeight}
                 className="block size-full"
@@ -74,6 +83,15 @@ export function LabStage({
         )}
         {showPreview && onionSkinToggle ? (
           <div className="absolute top-7 left-7 md:top-9 md:left-9">{onionSkinToggle}</div>
+        ) : null}
+        {rasterPending && !allHidden ? (
+          <div
+            role="status"
+            className="pointer-events-none absolute top-7 right-7 flex items-center gap-1.5 rounded-full border border-border/70 bg-background/85 px-2.5 py-1 text-muted-foreground text-xs shadow-sm backdrop-blur md:top-9 md:right-9"
+          >
+            <Loader2Icon aria-hidden="true" className="size-3.5 animate-spin" />
+            Updating preview…
+          </div>
         ) : null}
       </div>
     </main>
