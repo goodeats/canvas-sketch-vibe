@@ -12,4 +12,6 @@ export type LayerGroupProps = {
   edit: EditLayer;
   swatchHidden?: LayerSwatchHidden;
   onSwatchHiddenChange?: (field: SwatchField, hidden: boolean[]) => void;
+  /** Lets the image stack's + button open the photo picker before an entry exists. */
+  registerImagePicker?: (open: (() => void) | null) => void;
 };

@@ -3,7 +3,6 @@ export {
   type ArtworkCollectionRow,
   type ArtworkDetailRow,
   type ArtworkOfferRow,
-  type ArtworkPublicationRow,
   type ArtworkRow,
   ArtworkStore,
   type ArtworkVariantInput,
@@ -26,10 +25,7 @@ export {
   type OfferArtworkRow,
   type OfferDetailRow,
   type OfferInputRow,
-  type OfferSummaryRow,
-  type PublicationDetailRow,
-  type PublicationInputRow,
-  type PublicationSummaryRow
+  type OfferSummaryRow
 } from './artwork-store.js';
 export {
   type AuthSession,
@@ -40,6 +36,15 @@ export {
   OAUTH_ATTEMPT_TTL_MS,
   type OAuthAttempt
 } from './auth-store.js';
+export {
+  type ArtworkPublicationRow,
+  type LandingPublicationRow,
+  type PublicationDetailRow,
+  type PublicationInputRow,
+  PublicationStore,
+  type PublicationSummaryRow,
+  type VariantPublicationLinkRow
+} from './publication-store.js';
 export {
   type ApplyPaletteResult,
   PALETTE_COLORS_MAX,

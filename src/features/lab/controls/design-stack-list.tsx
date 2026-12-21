@@ -44,12 +44,15 @@ export function DesignStackList({
   layer,
   edit,
   className,
+  onAdd,
   renderEntry
 }: {
   kind: DesignStackKind;
   layer: LayerDraft;
   edit: EditLayer;
   className?: string;
+  /** Replace the default add-entry mutation (used to open the photo picker for an empty image stack). */
+  onAdd?: () => void;
   renderEntry: (index: number, expanded: boolean) => ReactNode;
 }) {
   const mode = designStackMode(kind);
@@ -139,11 +142,15 @@ export function DesignStackList({
   }
 
   function addEntry() {
+    if (onAdd) {
+      onAdd();
+      return;
+    }
     edit((next) => {
       const nextIndex = addDesignStackEntry(next, kind, {
         duplicateIndex: expandedIndex ?? undefined
       });
-      setExpandedIndex(nextIndex);
+      if (nextIndex >= 0) setExpandedIndex(nextIndex);
     });
   }
 

@@ -111,9 +111,13 @@ Lab uses classic document chords (Cmd on macOS, Ctrl elsewhere), registered in
 | Find a control | Mod+K (and `/` when not typing in a field) |
 
 Undo and Redo also appear as header buttons (≥44px) for touch. Copy and Paste
-are in each layer row’s **•••** menu. Inside inputs, textareas, and selected
-page text, Mod+C / Mod+V / Mod+Z keep native browser behavior. The undo stack
-is local to the Lab session (up to 100 steps) and survives Save as roll.
+are in each layer row’s **•••** menu. Mod+V uses the browser’s native `paste`
+event, so pasting a Lab layer or recipe never asks for clipboard-read permission;
+opening the layer menu never reads the clipboard. Menu **Paste** uses the last
+layer or recipe copied in Lab first, then falls back to the system clipboard.
+Inside inputs, textareas, and selected page text, Mod+C / Mod+V / Mod+Z keep
+native browser behavior. The undo stack is local to the Lab session (up to 100
+steps) and survives Save as roll.
 
 ## Find a control
 
@@ -168,7 +172,9 @@ name (or **Layer N**), a design summary, and a **•••** menu.
 - **Duplicate** inserts a copy right after the layer, starting visible
   (also Mod+D).
 - **Copy layer** / **Paste** put a layer (or whole recipe) on the system
-  clipboard as versioned JSON, and paste it back after the row.
+  clipboard as versioned JSON, and paste it back after the row. Paste validates
+  the clipboard when you click it (not when the menu opens) and shows an error
+  toast if the text is not a Lab layer or recipe.
 - **Delete** removes the layer. It is disabled when only one layer remains.
   **Add layer** is disabled at eight layers.
 - The eye hides that layer from the live preview only. Hidden layers stay in
@@ -236,8 +242,11 @@ not call these Presets — presets are the built-in starting recipes.
   layer and does not stay linked. **Link live** keeps the layer pointed at the
   named palette in the store (the recipe needs a name). Apply is an action in
   Lab, not a separate page.
+- **Save as** is always available and only creates a new palette. If the name
+  is already taken it shows a conflict and leaves the existing palette alone.
 - **Overwrite** appears, with a confirmation, when this layer's palette came
-  from a named palette. **Save as** is always available.
+  from a named palette. It explicitly replaces that palette and pushes new
+  revisions to live-linked recipes.
 
 Manage names and deletes on [Saved designs](/saved-designs) (Library nav on
 desktop; under **More** on a phone). Lab does not use `?view=` for this flow.

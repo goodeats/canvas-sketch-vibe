@@ -22,7 +22,8 @@ async function openLab(page: Page) {
 
 test.describe('Lab document hotkeys (PAT-303)', () => {
   test.beforeEach(async ({ context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    // Paste runs from native paste events / the in-session copy buffer, never clipboard-read.
+    await context.grantPermissions(['clipboard-write']);
   });
 
   test('edit → undo → redo and continuous canvas-width edits coalesce', async ({ page }) => {
@@ -74,8 +75,13 @@ test.describe('Lab document hotkeys (PAT-303)', () => {
     await seed.fill('hotkey-seed-text');
     await seed.selectText();
     await page.keyboard.press('ControlOrMeta+KeyC');
-    const clipped = await page.evaluate(() => navigator.clipboard.readText());
-    expect(clipped).toContain('hotkey-seed-text');
+    const name = panel.getByRole('textbox', { name: 'Name', exact: true });
+    await name.fill('');
+    await name.click();
+    await page.keyboard.press('ControlOrMeta+KeyV');
+    await expect(name).toHaveValue('hotkey-seed-text');
+    await expect(layerRows).toHaveCount(before + 1);
+    await name.blur();
 
     await page.evaluate(async () => {
       const recipe = {
@@ -106,6 +112,45 @@ test.describe('Lab document hotkeys (PAT-303)', () => {
     await page.locator('[data-lab-preview]').click({ position: { x: 20, y: 20 } });
     await page.keyboard.press('ControlOrMeta+KeyV');
     await expect(panel.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('pasted-recipe');
+  });
+
+  test('opening the layer menu never reads the clipboard; Paste uses the in-session buffer', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openLab(page);
+    const panel = shown(page);
+    await page.evaluate(() => {
+      const target = window as Window & { clipboardReads?: number };
+      target.clipboardReads = 0;
+      Object.defineProperty(navigator.clipboard, 'readText', {
+        configurable: true,
+        value: () => {
+          target.clipboardReads = (target.clipboardReads ?? 0) + 1;
+          return Promise.reject(new Error('clipboard read was not expected'));
+        }
+      });
+    });
+    const readCount = () =>
+      page.evaluate(() => (window as Window & { clipboardReads?: number }).clipboardReads ?? 0);
+    const layerRows = panel.locator('section[data-lab-path^="layers."]');
+    const before = await layerRows.count();
+
+    await panel.getByRole('button', { name: /Layer 1 actions/i }).click();
+    await expect(page.getByRole('menuitem', { name: 'Paste' })).toBeEnabled();
+    await expect.poll(readCount).toBe(0);
+    await page.getByRole('menuitem', { name: 'Duplicate' }).click();
+    await expect(layerRows).toHaveCount(before + 1);
+    expect(await readCount()).toBe(0);
+
+    await panel.getByRole('button', { name: /Layer 1 actions/i }).click();
+    await page.getByRole('menuitem', { name: 'Copy layer' }).click();
+    await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Layer copied' })).toBeVisible();
+
+    await panel.getByRole('button', { name: /Layer 1 actions/i }).click();
+    await page.getByRole('menuitem', { name: 'Paste' }).click();
+    await expect(layerRows).toHaveCount(before + 2);
+    expect(await readCount()).toBe(0);
   });
 
   test('Mod+D at 8 layers toasts the cap; Mod+S downloads; Mod+K opens palette', async ({

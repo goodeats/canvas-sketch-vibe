@@ -258,7 +258,49 @@ describe('trusted auto-merge reviews', () => {
   const docs = [{ path: 'docs/help.md', status: 'M' }];
   const approval = { state: 'APPROVED', commit_id: sha, user: { id: 2, login: 'reviewer', type: 'User' } };
   const allowed = (login: string) => login === 'reviewer';
-  it('requires current independent approval even on protected files with infra clearance', () => {
+  const bot = { ...approval, user: { id: 3, login: 'solo-review[bot]', type: 'Bot' } };
+  const pin = '3:solo-review[bot]';
+  it('accepts a pinned independent reviewer without repository write access', () => {
+    expect(reviewBlocker(pr, code, [bot], () => false, pin)).toBeNull();
+    for (const config of ['', '3', '4:solo-review[bot]', '3:other[bot]']) {
+      expect(reviewBlocker(pr, code, [bot], allowed, config)).toBeTruthy();
+    }
+    const actions = { ...bot, user: { ...bot.user, login: 'github-actions[bot]' } };
+    expect(reviewBlocker(pr, code, [actions], allowed, '3:github-actions[bot]')).toBeTruthy();
+  });
+  it('rejects shared identity, stale or revoked App reviews and unresolved objections', () => {
+    expect(reviewBlocker({ ...pr, user: bot.user }, code, [bot], allowed, pin)).toBeTruthy();
+    for (const reviews of [
+      [{ ...bot, commit_id: 'b'.repeat(40) }],
+      [{ ...bot, state: 'COMMENTED' }],
+      [bot, { ...bot, state: 'DISMISSED' }],
+      [bot, { ...approval, state: 'CHANGES_REQUESTED' }]
+    ]) {
+      expect(reviewBlocker(pr, code, reviews, allowed, pin)).toBeTruthy();
+    }
+    expect(
+      reviewBlocker({ ...pr, labels: [{ name: 'local-experiment' }] }, code, [bot], allowed, pin)
+    ).toBeTruthy();
+  });
+  it('reserves protected paths for Pat even with both approvals', () => {
+    for (const path of [
+      'src/auth.ts',
+      'scripts/pr-guard.ts',
+      '.github/workflows/ci.yml',
+      'package-lock.json'
+    ]) {
+      expect(
+        reviewBlocker(
+          { ...pr, labels: [{ name: 'infra-reviewed' }] },
+          [{ path, status: 'M' }],
+          [approval, bot],
+          allowed,
+          pin
+        )
+      ).toMatch(/Pat/);
+    }
+  });
+  it('keeps the independent human approval path for application code', () => {
     expect(reviewBlocker(pr, code, [approval], allowed)).toBeNull();
     expect(
       reviewBlocker(
