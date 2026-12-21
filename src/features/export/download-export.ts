@@ -6,6 +6,7 @@ import {
   previewExportFilename,
   rollExportHref
 } from './build-export-request';
+import { type ExportSaveOutcome, saveExportBlob } from './share-export';
 import { saveExportPreset } from './use-export-preset';
 
 async function readError(response: Response): Promise<string> {
@@ -13,16 +14,10 @@ async function readError(response: Response): Promise<string> {
   return typeof payload?.message === 'string' ? payload.message : 'Export failed.';
 }
 
-function triggerBlobDownload(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
-}
-
-export async function downloadExport(target: ExportTarget, preset: ExportSheetPreset): Promise<string> {
+export async function downloadExport(
+  target: ExportTarget,
+  preset: ExportSheetPreset
+): Promise<ExportSaveOutcome> {
   const preview = previewExportFilename(preset, target);
   if (preview.error) throw new Error(preview.error);
 
@@ -34,18 +29,22 @@ export async function downloadExport(target: ExportTarget, preset: ExportSheetPr
     const blob = await response.blob();
     const headerName = filenameFromContentDisposition(response.headers.get('content-disposition'));
     const filename = headerName || preview.filename;
-    triggerBlobDownload(blob, filename);
+    const outcome = await saveExportBlob(blob, { filename, title: target.title });
 
-    if (preset.sidecar) {
+    if (preset.sidecar && outcome.kind !== 'cancelled') {
       const sidecar = await fetch(
         `/api/rolls/${encodeURIComponent(target.rollId)}.json?download=1&metadata=1${
           preset.prefix.trim() ? `&prefix=${encodeURIComponent(preset.prefix.trim())}` : ''
         }`
       );
       if (!sidecar.ok) throw new Error(await readError(sidecar));
-      triggerBlobDownload(await sidecar.blob(), filename.replace(/\.[^.]+$/, '.json'));
+      await saveExportBlob(await sidecar.blob(), {
+        filename: filename.replace(/\.[^.]+$/, '.json'),
+        title: target.title,
+        allowShare: false
+      });
     }
-    return filename;
+    return outcome;
   }
 
   const response = await fetch('/api/lab/export', {
@@ -57,18 +56,22 @@ export async function downloadExport(target: ExportTarget, preset: ExportSheetPr
   const blob = await response.blob();
   const headerName = filenameFromContentDisposition(response.headers.get('content-disposition'));
   const filename = headerName || preview.filename;
-  triggerBlobDownload(blob, filename);
+  const outcome = await saveExportBlob(blob, { filename, title: target.title });
 
-  if (preset.sidecar) {
+  if (preset.sidecar && outcome.kind !== 'cancelled') {
     const sidecar = await fetch('/api/lab/export', {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: '*/*' },
       body: JSON.stringify({ ...labExportBody(target, preset), sidecar: true })
     });
     if (!sidecar.ok) throw new Error(await readError(sidecar));
-    triggerBlobDownload(await sidecar.blob(), filename.replace(/\.[^.]+$/, '.json'));
+    await saveExportBlob(await sidecar.blob(), {
+      filename: filename.replace(/\.[^.]+$/, '.json'),
+      title: target.title,
+      allowShare: false
+    });
   }
-  return filename;
+  return outcome;
 }
 
 export function toastExportSuccess(filename: string, preset: ExportSheetPreset) {

@@ -43,8 +43,6 @@ export function LayerRow({
   onDuplicate,
   onCopy,
   onPaste,
-  pasteEnabled = true,
-  onActionsOpen,
   onMoveUp,
   onMoveDown,
   onDelete,
@@ -64,8 +62,6 @@ export function LayerRow({
   onDuplicate: () => void;
   onCopy: () => void;
   onPaste: () => void;
-  pasteEnabled?: boolean;
-  onActionsOpen?: () => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
   onDelete: () => void;
@@ -142,11 +138,7 @@ export function LayerRow({
           <span className="block truncate text-muted-foreground text-xs">{subtitle}</span>
         </span>
       </button>
-      <DropdownMenu
-        onOpenChange={(open) => {
-          if (open) onActionsOpen?.();
-        }}
-      >
+      <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <IconButton
             type="button"
@@ -167,7 +159,7 @@ export function LayerRow({
             <ClipboardCopy />
             Copy layer
           </DropdownMenuItem>
-          <DropdownMenuItem className="min-h-11" disabled={!pasteEnabled} onSelect={onPaste}>
+          <DropdownMenuItem className="min-h-11" onSelect={onPaste}>
             <ClipboardPaste />
             Paste
           </DropdownMenuItem>

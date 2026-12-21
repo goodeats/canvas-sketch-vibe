@@ -1,6 +1,6 @@
 import { convertingPhotoMessage, PHOTO_FILE_ACCEPT } from '@shared/photo';
 import { Plus, Trash2 } from 'lucide-react';
-import { type ChangeEvent, useRef, useState } from 'react';
+import { type ChangeEvent, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { type ImageFit, removeImage, setImage, setImageFit } from '../lab-draft';
 import { readLabPng } from '../lab-png';
@@ -12,13 +12,19 @@ export function LayerImageFields({
   layer,
   index,
   issues,
-  edit
+  edit,
+  registerImagePicker
 }: LayerGroupProps & { index: number }) {
   const image = layer.designs.image;
   const imageUri = typeof image?.source?.uri === 'string' ? image.source.uri : null;
   const [imageError, setImageError] = useState<string | null>(null);
   const [converting, setConverting] = useState(false);
   const imageInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    registerImagePicker?.(() => imageInput.current?.click());
+    return () => registerImagePicker?.(null);
+  }, [registerImagePicker]);
 
   function pickImage(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];

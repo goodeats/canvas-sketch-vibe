@@ -1,3 +1,5 @@
+import { PublicImageSaveButton } from '@features/export/public-image-save-button';
+import { buildRollDownloadName } from '@shared/rolls/feed';
 import type { PublicShare } from '@shared/rolls/shares';
 import { isShareSlug } from '@shared/rolls/shares';
 import {
@@ -55,6 +57,17 @@ export const meta: MetaFunction<typeof loader> = ({ data: loaded }) => {
 export function PublicShareRoute() {
   const { share } = useLoaderData<typeof loader>();
   const label = share.seed ? `${share.recipe}, seed ${share.seed}` : share.recipe;
+  const imageHeight = Math.max(
+    1,
+    Math.round((share.pngWidth * share.canvasHeight) / Math.max(1, share.canvasWidth))
+  );
+  const filename = buildRollDownloadName({
+    title: share.recipe,
+    seed: share.seed,
+    widthPx: share.pngWidth,
+    heightPx: imageHeight,
+    extension: 'png'
+  });
   return (
     <main className="bg-mat flex min-h-svh flex-col items-center px-4 py-6 md:py-10">
       <article className="flex w-full max-w-4xl min-w-0 flex-col gap-4">
@@ -62,17 +75,20 @@ export function PublicShareRoute() {
           src={share.imagePath}
           alt={label}
           width={share.pngWidth}
-          height={Math.max(
-            1,
-            Math.round((share.pngWidth * share.canvasHeight) / Math.max(1, share.canvasWidth))
-          )}
+          height={imageHeight}
           className="h-auto w-full rounded-sm object-contain"
         />
-        <header className="flex min-w-0 flex-col gap-1">
+        <header className="flex min-w-0 flex-col gap-2">
           <h1 className="text-2xl font-semibold tracking-tight break-words">{share.recipe}</h1>
           <p className="text-muted-foreground font-mono text-xs break-all tabular-nums">
             {share.seed ? `seed ${share.seed}` : 'Shared roll'}
           </p>
+          <PublicImageSaveButton
+            imagePath={share.imagePath}
+            filename={filename}
+            title={share.recipe}
+            className="flex flex-col items-start gap-1"
+          />
         </header>
         {share.includeRecipe && share.recipeJson ? (
           <details className="rounded-lg border bg-card p-4 text-sm">
