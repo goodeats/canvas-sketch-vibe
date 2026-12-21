@@ -68,7 +68,7 @@ The existing pr-guard CI job reports a suggestion, the PR event head SHA and fil
 - **Routine** suggests up to three added or modified Markdown docs or TypeScript unit tests in known directories. File count says nothing about line count or behavior.
 - **Hold** signals `local-experiment`. The hold still applies when a protected path takes precedence.
 
-CI remains advisory and never dispatches reviewers or changes labels. The [dev auto-merge workflow](shipping.md) independently recomputes the route from trusted dev code and live GitHub files. All routes except routine require independent approval on the exact head. A local experiment stays on hold regardless of approval.
+CI remains advisory and never dispatches reviewers or changes labels. The [dev auto-merge workflow](shipping.md) independently recomputes the route from trusted dev code and live GitHub files. Protected changes require Pat to merge manually. Other non-routine changes require independent approval on the exact head from a different writer or the configured review-only GitHub App. Agents using the same GitHub login cannot attest their own independence. A local experiment stays on hold regardless of approval.
 
 ### Pending reviews
 
