@@ -87,6 +87,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-53 | Signed-in design system | One surface ladder, hairline, and density scale in `src/styles.css`; `LibraryLayout` / `EditorLayout` on the existing shell; `lab-sidebar` stays the older registry name | 86% | A second product surface needs a different palette, or phone tap targets can shrink below 44px |
 | T-54 | Photo normalize for Lab/sketch | Client `createImageBitmap` + canvas fit to recipe PNG; desktop HEIC via `heic-decode` + `sharp` at `POST /api/lab/normalize-image` (15 MB raw). Shared `shared/photo/` accept list | 88% | Sharp builds ship HEVC decode, or AVIF intake |
 | T-55 | Local test selection | Targeted Vitest runs are a local inner-loop shortcut only; full `npm run verify` + `npm run build` stay the commit/CI/agent-loop gate. Config/unknown paths, zero-test selections, cross-project importers, and `app/`/route changes fall back to full verify; timings and missed-test examples in `docs/local-test-selection.md` | 88% | A tested dependency-graph selector exists, or local iteration still too slow after E2E hotspots move |
+| T-56 | Artwork store extraction | After PAT-334 publications, extract **collections** next as `CollectionStore` behind existing `store.artwork.*` delegates; offers, campaigns, landing, and dashboard reads stay in `ArtworkStore`; no schema change | 88% | Offers/campaigns extraction is scheduled, a shared roll-projection query is shared by two stores, or extraction touches services/routes/schema |
 
 ---
 
@@ -479,8 +480,6 @@ One cap sits outside the tool, at the hosted transport (PAT-156, PAT-151, PAT-27
 - **Alternatives:** one static favicon (no generative mark); client `useEffect` generation (flash before the icon appears); a `/favicon.svg` route (extra request and cache semantics).
 - **Revisit when:** the favicon must be a cacheable URL, or non-share pages need a default social image.
 
----
-
 ### T-55 Local changed-file test selection (88%) (PAT-348)
 
 - **Decision:** Targeted Vitest runs may shorten the local inner loop (~2–6s per file, ~16–20s with full `check:structure` + `lint` + `typecheck` vs ~221s full `npm run verify`), but they are never proof. `npm run verify` + `npm run build` remain the commit, CI, and agent-loop gate. Always fall back to full verification for config/manifest/workflow/infra/fixture/unknown paths, zero-test selections, cross-project importers (`shared/**`, `packages/triangle-core/**`, `server/app.ts` fan-out), and `app/`/route/E2E/story changes. Local server/UI unit tests need a fresh `npm run build` when `build/` already exists.
@@ -488,6 +487,16 @@ One cap sits outside the tool, at the hosted transport (PAT-156, PAT-151, PAT-27
 - **Alternatives:** build a changed-file selector now (risk of stale build, missed cross-workspace dependents, and config paths); split/skip slow E2E in `verify` (loosens the gate). Both are left for PAT-143 or a later tested selector.
 - **Revisit when:** a tested dependency-graph selector with a full-verify fallback default exists, or E2E hotspots are optimized.
 
+---
+
+### T-56 Artwork store extraction boundary (88%) (PAT-345)
+
+- **Decision:** after PAT-334's publication persistence extraction, the next boundary is **collections** behind the existing `store.artwork.*` API: add `CollectionStore` in `server/persistence/collection-store.ts`, construct it on `AppStore`, and keep `ArtworkStore`'s seven collection methods as delegates. Offers, campaigns, landing reads, and dashboard reads stay in `ArtworkStore` for now. No schema or migration changes. Full map: [`docs/plans/artwork-store-extraction.md`](plans/artwork-store-extraction.md).
+- **Why:** collections are the smallest remaining domain (two tables, seven methods), have no publication/campaign dependencies, need no cross-domain transaction, and already have an isolated regression suite (`collection-store.test.ts`); offers and campaigns still share publication/offer/landing lookups and should wait.
+- **Alternatives:** extract offers next (pulls in publication/campaign detail reads and shared offer helpers); extract campaigns next (largest fan-out, six-table landing read); split landing or dashboard reads into stores (read-only, no write ownership); stop now (leaves the 1,707-line multi-domain class).
+- **Revisit when:** offers/campaigns extraction is scheduled, a shared roll-projection query is needed by a second extracted store, or the extraction touches services, routes, or schema.
+
+---
 ## Watchlist
 
 | Item | Why it matters | Check |
@@ -574,3 +583,4 @@ One cap sits outside the tool, at the hosted transport (PAT-156, PAT-151, PAT-27
 | 2026-12-12 | agent | T-53 (PAT-233): shared surface/hairline/density tokens, shadcn density variants, and registry layouts `app-header`, `app-shell`, `library-layout`, `editor-layout`. `lab-sidebar` stays the older shell name. |
 | 2026-12-12 | agent | T-54 (PAT-266): shared photo normalize (HEIC/JPEG/WebP/PNG → ≤512 KiB PNG); Lab client-first + `heic-decode` server fallback; sketch HEIC intake. |
 | 2026-12-21 | agent | T-29 (PAT-347): documented why frozen engine snapshots remain the default and the pinned recipe + seed compatibility evidence required before revisiting a future-only alternative. Deferred; no code, fixture, or golden change. |
+| 2026-12-21 | agent | T-56 (PAT-345): plan next artwork-store extraction after publications — collections next behind existing store API (`CollectionStore`), offers/campaigns/landing/dashboard stay; transaction ownership, shared queries, callers, and regression tests documented in `docs/plans/artwork-store-extraction.md`. No code moves or schema changes. |
