@@ -709,7 +709,7 @@ a {
 
   .app-panels:not([data-layout="phone"])
     .lab-inspector-fields
-    :is([data-slot="input"], select, input[type="color"]) {
+    :is([data-slot="input"], [data-slot="opacity-trigger"], select, input[type="color"]) {
     height: 2rem;
     min-height: 2rem;
     font-size: 0.875rem;
