@@ -98,7 +98,7 @@ test.describe('responsive shell', () => {
         await expect(left).toBeFocused();
 
         await right.click();
-        const details = page.getByRole('dialog', { name: 'Details' });
+        const details = page.getByRole('dialog', { name: 'Controls' });
         await expect(details).toBeVisible();
         if (width < 768) await expect(page.locator('[data-presentation="fullscreen"]')).toBeVisible();
         else await expect(page.locator('#app-details-sheet')).toBeVisible();
@@ -133,7 +133,7 @@ test.describe('responsive shell', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/lab?rollId=${roll.id}`);
     await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
-    await page.getByRole('button', { name: 'Open details' }).click();
+    await page.getByRole('button', { name: 'Open controls' }).click();
 
     const panel = page.locator('#app-details-panel');
     await expect(panel).toBeVisible();
@@ -154,10 +154,10 @@ test.describe('responsive shell', () => {
     expect(field?.y ?? 0).toBeGreaterThanOrEqual(0);
     expect((field?.y ?? 0) + (field?.height ?? 0)).toBeLessThanOrEqual(500);
 
-    await panel.getByRole('button', { name: 'Close details' }).click();
+    await panel.getByRole('button', { name: 'Close controls' }).click();
     await expect(panel).toBeHidden();
     await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Open details' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Open controls' })).toBeFocused();
   });
 
   test('phone navigation closes after a route change', async ({ page }) => {
@@ -191,7 +191,7 @@ test.describe('responsive shell', () => {
     await page.keyboard.press('Control+b');
     await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeHidden();
     await page.keyboard.press('Control+Period');
-    await expect(page.getByRole('dialog', { name: 'Details' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Controls' })).toBeVisible();
   });
 
   test('desktop shell polish: logo home, icon-rail labels, no empty details, unified header', async ({

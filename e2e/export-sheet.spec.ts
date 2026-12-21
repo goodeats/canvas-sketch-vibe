@@ -9,7 +9,7 @@ function shown(page: Page) {
 async function openLabControls(page: Page) {
   const exportButton = shown(page).getByRole('button', { name: 'Export' });
   if (await exportButton.isVisible()) return;
-  await page.getByRole('button', { name: 'Open details' }).click();
+  await page.getByRole('button', { name: 'Open controls' }).click();
   await expect(shown(page).getByRole('button', { name: 'Export' })).toBeVisible();
 }
 

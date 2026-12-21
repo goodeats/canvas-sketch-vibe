@@ -5,7 +5,7 @@ import { RollsShell } from '@/features/rolls/components/rolls-shell';
 
 /**
  * Editor page (`/lab`): nav collapses to an icon rail, canvas in the main stage,
- * one controls edge on the right (desktop) or in the details sheet (phone).
+ * one controls edge on the right (desktop) or fullscreen Controls sheet (phone).
  */
 export function EditorLayout({
   staging,
@@ -38,6 +38,7 @@ export function EditorLayout({
       headerTitle={title}
       headerActions={actions}
       right={right}
+      rightEdge="controls"
       defaultOpen={defaultOpen}
       defaultRightOpen={defaultRightOpen}
     >

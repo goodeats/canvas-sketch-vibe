@@ -36,7 +36,7 @@ function seedField(page: Page) {
 async function openControls(page: Page) {
   const save = shown(page).getByRole('button', { name: 'Save as roll' });
   if (await save.isVisible()) return;
-  await page.getByRole('button', { name: 'Open details' }).click();
+  await page.getByRole('button', { name: 'Open controls' }).click();
   await expect(shown(page).getByRole('button', { name: 'Save as roll' })).toBeVisible();
 }
 
@@ -789,8 +789,8 @@ test('Lab icon tooltips share delayed hover, keyboard focus, and dismissal', asy
   await openControls(page);
   const tooltip = (text: string) => page.locator('[data-slot="tooltip-content"]').filter({ hasText: text });
 
-  await page.getByRole('button', { name: 'Close details', exact: true }).hover();
-  const headerHint = tooltip('Close details');
+  await page.getByRole('button', { name: 'Close controls', exact: true }).hover();
+  const headerHint = tooltip('Close controls');
   await expect(headerHint).toHaveAttribute('data-state', 'delayed-open');
   await expect(headerHint).toHaveCSS('pointer-events', 'none');
   await expect(headerHint).toBeInViewport({ ratio: 1 });
@@ -965,23 +965,27 @@ test('Lab command palette scopes fill to layer 2 and jumps inside the phone shee
   await expect(page.locator('.lab-composer')).toHaveCount(0);
   await expect(page.getByRole('combobox', { name: 'Find a control' })).toHaveCount(0);
 
-  const trigger = page.getByRole('button', { name: 'Find a control' });
-  const triggerBox = await trigger.boundingBox();
-  expect(triggerBox?.height).toBeGreaterThanOrEqual(44);
-  const detailsToggle = page.getByRole('button', { name: /Open details|Close details/ });
-  const detailsBox = await detailsToggle.boundingBox();
-  if (triggerBox && detailsBox) {
-    expect(triggerBox.x + triggerBox.width).toBeLessThanOrEqual(detailsBox.x + 4);
+  const more = page.getByRole('button', { name: 'More Lab actions' });
+  await expect(more).toBeVisible();
+  const moreBox = await more.boundingBox();
+  expect(moreBox?.height).toBeGreaterThanOrEqual(44);
+  const controlsToggle = page.getByRole('button', { name: /Open controls|Close controls/ });
+  const controlsBox = await controlsToggle.boundingBox();
+  if (moreBox && controlsBox) {
+    expect(moreBox.x + moreBox.width).toBeLessThanOrEqual(controlsBox.x + 4);
   }
 
   await openControls(page);
   const panel = shown(page);
   await panel.getByRole('button', { name: /^stroke / }).click();
   await expect(panel.getByRole('heading', { name: 'stroke', exact: true })).toBeVisible();
-  await panel.getByRole('button', { name: 'Close details' }).click();
+  await panel.getByRole('button', { name: 'Close controls' }).click();
   await expect(panel).toHaveCount(0);
 
-  const composer = await openLabComposer(page, 'trigger');
+  await more.click();
+  await page.getByRole('menuitem', { name: 'Find a control' }).click();
+  const composer = page.getByRole('combobox', { name: 'Find a control' });
+  await expect(composer).toBeVisible();
   await expect(page.getByText('Selected layer', { exact: true }).first()).toBeVisible();
   await composer.fill('fill');
   const firstOption = page.getByRole('option').first();
@@ -998,7 +1002,7 @@ test('Lab command palette scopes fill to layer 2 and jumps inside the phone shee
   );
   await assertNoOverflow(page);
 
-  await sheet.getByRole('button', { name: 'Close details' }).click();
+  await sheet.getByRole('button', { name: 'Close controls' }).click();
   await expect(sheet).toHaveCount(0);
   const again = await openLabComposer(page, 'slash');
   await again.fill('layer 2 size max');
@@ -1007,7 +1011,7 @@ test('Lab command palette scopes fill to layer 2 and jumps inside the phone shee
   await expect(inspector.getByLabel('Size max')).toBeFocused();
   await expect(inspector.getByRole('heading', { name: 'stroke', exact: true })).toBeVisible();
 
-  await sheet.getByRole('button', { name: 'Close details' }).click();
+  await sheet.getByRole('button', { name: 'Close controls' }).click();
   await openControls(page);
   await expect(inspector.getByLabel('Size max')).toBeVisible();
 });
@@ -1074,4 +1078,78 @@ test('Lab paint stacks hydrate and stay editable on a phone', async ({ page }) =
   await add.click();
   await expect(fills.locator('[data-design-stack-row]')).toHaveCount(4);
   await assertNoOverflow(page);
+});
+
+/** PAT-352: phone header must not overlap; Controls sheet + centered zoom stay usable. */
+test('Lab phone header does not overlap and Controls opens the inspector', async ({ page }) => {
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 375, height: 667 }
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/lab?preset=grid-minimal');
+    await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+    await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+    await assertNoOverflow(page);
+
+    const header = page.locator('[data-app-header="unified"]');
+    await expect(header.getByRole('button', { name: 'Undo' })).toBeVisible();
+    await expect(header.getByRole('button', { name: 'Redo' })).toBeVisible();
+    await expect(header.getByRole('button', { name: 'More Lab actions' })).toBeVisible();
+    await expect(header.getByRole('button', { name: 'Open controls' })).toBeVisible();
+    await expect(header.getByRole('button', { name: 'New' })).toHaveCount(0);
+    await expect(header.getByRole('button', { name: 'Help' })).toHaveCount(0);
+    await expect(header.getByRole('button', { name: 'Find a control' })).toHaveCount(0);
+
+    const brand = header.locator('.app-top-mark a');
+    const undo = header.getByRole('button', { name: 'Undo' });
+    const more = header.getByRole('button', { name: 'More Lab actions' });
+    const controls = header.getByRole('button', { name: 'Open controls' });
+    const brandBox = await brand.boundingBox();
+    const undoBox = await undo.boundingBox();
+    const moreBox = await more.boundingBox();
+    const controlsBox = await controls.boundingBox();
+    expect(brandBox && undoBox && moreBox && controlsBox).toBeTruthy();
+    if (!(brandBox && undoBox && moreBox && controlsBox)) return;
+
+    // No horizontal overlap between brand, Undo, More, and Controls.
+    expect(brandBox.x + brandBox.width).toBeLessThanOrEqual(undoBox.x + 1);
+    expect(undoBox.x + undoBox.width).toBeLessThanOrEqual(moreBox.x + 1);
+    expect(moreBox.x + moreBox.width).toBeLessThanOrEqual(controlsBox.x + 1);
+    expect(controlsBox.x + controlsBox.width).toBeLessThanOrEqual(viewport.width + 1);
+    for (const box of [undoBox, moreBox, controlsBox]) {
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+    }
+
+    const zoom = page.locator('[data-zoom-toolbar]');
+    await expect(zoom).toBeVisible();
+    const zoomBox = await zoom.boundingBox();
+    const stage = await page.locator('[data-pan-zoom-canvas]').boundingBox();
+    expect(zoomBox && stage).toBeTruthy();
+    if (zoomBox && stage) {
+      const zoomCenter = zoomBox.x + zoomBox.width / 2;
+      const stageCenter = stage.x + stage.width / 2;
+      expect(Math.abs(zoomCenter - stageCenter)).toBeLessThanOrEqual(8);
+      expect(zoomBox.x).toBeGreaterThanOrEqual(stage.x - 1);
+      expect(zoomBox.x + zoomBox.width).toBeLessThanOrEqual(stage.x + stage.width + 1);
+    }
+
+    await more.click();
+    await expect(page.getByRole('menuitem', { name: 'Find a control' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'New' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Presets' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Help' })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await openControls(page);
+    const panel = shown(page);
+    await expect(panel.getByRole('button', { name: 'Save as roll' })).toBeVisible();
+    await expect(panel.getByRole('region', { name: 'Layers', exact: true })).toBeVisible();
+    await expect(panel.getByLabel('Seed', { exact: true })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'New seed' })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Export' })).toBeVisible();
+    await panel.getByRole('button', { name: 'Close controls' }).click();
+    await expect(panel).toHaveCount(0);
+  }
 });

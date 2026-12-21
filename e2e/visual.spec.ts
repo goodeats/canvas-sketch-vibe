@@ -93,7 +93,7 @@ test.describe('gallery screenshots', () => {
         if (!roll) throw new Error('seeded roll was not listed');
         await openThemed(page, `http://localhost:5173/lab?rollId=${roll.id}`, theme, viewport);
         await expect(page.locator('[data-lab-preview] img')).toBeVisible();
-        if (size === 'phone') await page.getByRole('button', { name: 'Open details' }).click();
+        if (size === 'phone') await page.getByRole('button', { name: 'Open controls' }).click();
         const details = page.locator(
           '#app-details-docked:visible, #app-details-panel:visible, #app-details-sheet:visible'
         );
@@ -136,7 +136,7 @@ for (const [size, viewport] of [['desktop', desktop], ['phone', phone]] as const
     const preview = page.locator('[data-lab-preview] img');
     await expect(preview).toBeVisible();
     const originalPreview = await preview.getAttribute('src');
-    if (size === 'phone') await page.getByRole('button', { name: 'Open details' }).click();
+    if (size === 'phone') await page.getByRole('button', { name: 'Open controls' }).click();
     const details = page.locator('#app-details-docked:visible, #app-details-panel:visible');
     await details.getByLabel('Seed', { exact: true }).fill('inspectr');
     await expect(preview).not.toHaveAttribute('src', originalPreview ?? '');

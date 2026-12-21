@@ -1,16 +1,13 @@
 import { ENGINE_VERSION, generate, newSeed, RecipeError } from '@canvas-sketch-vibe/triangle-core';
 import type { LabIssue, LabOpen } from '@shared/rolls/lab';
-import { Play } from 'lucide-react';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import type { AppPanelsLayout } from '@/components/layout/app-panels';
 import { EditorLayout } from '@/components/layout/editor-layout';
-import { Button } from '@/components/ui/button';
-import { IconButton } from '@/components/ui/icon-button';
 import type { LabInspectorState } from './controls/layer-fields';
 import { serializeLabClipboard } from './lab-clipboard';
-import { LabComposer, LabComposerTrigger } from './lab-composer';
+import { LabComposer } from './lab-composer';
 import { LabControls } from './lab-controls';
 import {
   asDraft,
@@ -23,8 +20,8 @@ import {
   setImage
 } from './lab-draft';
 import { focusLabTarget } from './lab-focus';
+import { LabHeaderActions } from './lab-header-actions';
 import { createLabHistory, type LabHistory, type LabHistorySnapshot } from './lab-history';
-import { LabHistoryControls } from './lab-history-controls';
 import { consumePreserveLabHistory, preserveLabHistoryAcrossNavigation } from './lab-history-session';
 import { LAB_LIVE_PREVIEW_ITEM_CEILING, recipeItemCount } from './lab-item-estimate';
 import {
@@ -40,7 +37,6 @@ import {
   toggleHidden,
   visibleRecipe
 } from './lab-layers';
-import { LabPresetDialog } from './lab-preset-gallery';
 import { describeSaveFailure, missingNameFailure } from './lab-save-error';
 import { LabStage } from './lab-stage';
 import { LabStart } from './lab-start';
@@ -558,46 +554,19 @@ function LabSession({
                 onionSkin={onionSkin ? neighbours : undefined}
                 onionSkinToggle={neighbours.previous || neighbours.next ? onionSkinToggle : undefined}
                 action={
-                  <>
-                    <LabHistoryControls
-                      canUndo={history.canUndo()}
-                      canRedo={history.canRedo()}
-                      onUndo={undo}
-                      onRedo={redo}
-                    />
-                    <LabComposerTrigger onOpen={() => setComposerOpen(true)} />
-                    {source || open.error ? (
-                      <Button asChild variant="outline" size="comfortable">
-                        <Link to="/lab">New</Link>
-                      </Button>
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="comfortable"
-                        disabled={pending}
-                        onClick={() => setStartOpen(true)}
-                      >
-                        New
-                      </Button>
-                    )}
-                    <LabPresetDialog presets={open.presets} />
-                    <Button asChild variant="ghost" size="comfortable">
-                      <Link to="/guides">Help</Link>
-                    </Button>
-                    {threadFrames.length > 0 ? (
-                      <IconButton
-                        type="button"
-                        variant="outline"
-                        className="min-h-11 min-w-11 shrink-0"
-                        label="Play thread"
-                        onClick={openFlipbook}
-                      >
-                        <Play />
-                        <span className="sr-only sm:not-sr-only">Play thread</span>
-                      </IconButton>
-                    ) : null}
-                  </>
+                  <LabHeaderActions
+                    canUndo={history.canUndo()}
+                    canRedo={history.canRedo()}
+                    onUndo={undo}
+                    onRedo={redo}
+                    onOpenComposer={() => setComposerOpen(true)}
+                    onNew={() => setStartOpen(true)}
+                    newAsLink={Boolean(source || open.error)}
+                    pending={pending}
+                    presets={open.presets}
+                    hasThread={threadFrames.length > 0}
+                    onPlayThread={openFlipbook}
+                  />
                 }
               />
               <LabComposer
