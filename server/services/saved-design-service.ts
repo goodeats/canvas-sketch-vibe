@@ -80,14 +80,14 @@ export function createSavedDesigns(store: AppStore): SavedDesignsApi {
     createJson(body) {
       try {
         const input = parseSavePaletteBody(body);
-        const saved = store.savedDesigns.savePalette(input);
+        const saved = store.savedDesigns.createPalette(input);
         return json(
           {
             design: toSummary(saved.palette),
             created: saved.created,
             propagated: saved.propagated.map(toApply)
           },
-          saved.created ? 201 : 200
+          201
         );
       } catch (error) {
         return failure(error, 'Could not save palette.');
@@ -100,7 +100,10 @@ export function createSavedDesigns(store: AppStore): SavedDesignsApi {
         let palette = store.savedDesigns.getPalette(id);
         let propagated: ApplyPaletteResult[] = [];
         if (patch.colors) {
-          const saved = store.savedDesigns.savePalette({ name: palette.name, colors: patch.colors });
+          const saved = store.savedDesigns.overwritePalette({
+            name: palette.name,
+            colors: patch.colors
+          });
           palette = saved.palette;
           propagated = saved.propagated;
         }

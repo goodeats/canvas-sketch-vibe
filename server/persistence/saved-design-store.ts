@@ -175,8 +175,40 @@ export class SavedDesignStore {
   }
 
   /**
-   * Create or overwrite a named palette. Overwrite propagates new colors into every live-linked
+   * Create a named palette. Fails atomically with 409 when the name is already taken, so two
+   * competing creates yield one palette and one conflict without touching links.
+   */
+  createPalette(input: { name: string; colors: string[] }): {
+    palette: PaletteRow;
+    created: true;
+    propagated: ApplyPaletteResult[];
+  } {
+    const name = parsePaletteName(input.name);
+    const colors = parsePaletteColors(input.colors);
+    const inserted = this.insertPalette(name, colors);
+    if (!inserted) throw new StoreError(`a palette named "${name}" already exists`, 409);
+    return { palette: inserted, created: true, propagated: [] };
+  }
+
+  /**
+   * Explicitly overwrite an existing named palette. Propagates new colors into every live-linked
    * recipe as a new revision (existing rolls stay on their old revisions).
+   */
+  overwritePalette(input: { name: string; colors: string[] }): {
+    palette: PaletteRow;
+    created: false;
+    propagated: ApplyPaletteResult[];
+  } {
+    const name = parsePaletteName(input.name);
+    const colors = parsePaletteColors(input.colors);
+    const existing = this.findPaletteByName(name);
+    if (!existing) throw new StoreError(`no palette named "${name}"`);
+    return this.updatePalette(existing, colors);
+  }
+
+  /**
+   * Upsert a named palette (CLI/MCP compatibility). Delegates creation and overwrite to the
+   * explicit paths so create intent stays atomic while overwrites still propagate to live links.
    */
   savePalette(input: { name: string; colors: string[] }): {
     palette: PaletteRow;
@@ -185,31 +217,43 @@ export class SavedDesignStore {
   } {
     const name = parsePaletteName(input.name);
     const colors = parsePaletteColors(input.colors);
-    const existing = this.db
-      .select()
-      .from(savedDesigns)
-      .where(and(eq(savedDesigns.kind, 'palette'), eq(savedDesigns.name, name)))
-      .get();
-    const timestamp = now();
-    if (!existing) {
-      const id = randomUUID();
-      this.db
-        .insert(savedDesigns)
-        .values({
-          id,
-          kind: 'palette',
-          name,
-          body: { colors },
-          createdAt: timestamp,
-          updatedAt: timestamp
-        })
-        .run();
-      return { palette: this.getPalette(id), created: true, propagated: [] };
-    }
+    const inserted = this.insertPalette(name, colors);
+    if (inserted) return { palette: inserted, created: true, propagated: [] };
+    const existing = this.findPaletteByName(name);
+    if (!existing) throw new StoreError(`a palette named "${name}" already exists`, 409);
+    return this.updatePalette(existing, colors);
+  }
 
+  private insertPalette(name: string, colors: string[]): PaletteRow | null {
+    const id = randomUUID();
+    const timestamp = now();
+    const inserted = this.db
+      .insert(savedDesigns)
+      .values({
+        id,
+        kind: 'palette',
+        name,
+        body: { colors },
+        createdAt: timestamp,
+        updatedAt: timestamp
+      })
+      .onConflictDoNothing()
+      .returning({ id: savedDesigns.id })
+      .get();
+    return inserted ? this.getPalette(inserted.id) : null;
+  }
+
+  private updatePalette(
+    existing: typeof savedDesigns.$inferSelect,
+    colors: string[]
+  ): {
+    palette: PaletteRow;
+    created: false;
+    propagated: ApplyPaletteResult[];
+  } {
     this.db
       .update(savedDesigns)
-      .set({ body: { colors }, updatedAt: timestamp })
+      .set({ body: { colors }, updatedAt: now() })
       .where(eq(savedDesigns.id, existing.id))
       .run();
     const propagated = this.propagateLinked(existing.id, colors);
@@ -348,6 +392,14 @@ export class SavedDesignStore {
       .run();
   }
 
+  private findPaletteByName(name: string) {
+    return this.db
+      .select()
+      .from(savedDesigns)
+      .where(and(eq(savedDesigns.kind, 'palette'), eq(savedDesigns.name, name)))
+      .get();
+  }
+
   private findPalette(ref: string) {
     const trimmed = ref.trim();
     if (!trimmed) throw new StoreError('palette name or id is required', 400);
@@ -357,11 +409,7 @@ export class SavedDesignStore {
       .where(and(eq(savedDesigns.id, trimmed), eq(savedDesigns.kind, 'palette')))
       .get();
     if (byId) return byId;
-    const byName = this.db
-      .select()
-      .from(savedDesigns)
-      .where(and(eq(savedDesigns.kind, 'palette'), eq(savedDesigns.name, trimmed)))
-      .get();
+    const byName = this.findPaletteByName(trimmed);
     if (byName) return byName;
     throw new StoreError(`no palette named or with id "${trimmed}"`);
   }
