@@ -1,6 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ENGINE_VERSION } from '@canvas-sketch-vibe/triangle-core';
+import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { openAppStore } from './index.js';
 
@@ -101,6 +103,61 @@ describe('offer store', () => {
       expect(() => store.artwork.removeRollFromOffer(offer.id, beta.id)).toThrow(/at least one artwork/);
       expect(store.artwork.getArtwork(alpha.id).offers.map((row) => row.name)).toEqual([]);
       expect(store.artwork.getArtwork(beta.id).offers.map((row) => row.name)).toEqual(['Nursery pack']);
+    } finally {
+      store.close();
+    }
+  });
+
+  it('creates one membership per unique roll id when duplicates are passed', () => {
+    const { store, alpha, beta } = seedRolls();
+    try {
+      const offer = store.artwork.createOffer(baseInput, [
+        alpha.id,
+        alpha.id,
+        ` ${alpha.id} `,
+        beta.id,
+        beta.id
+      ]);
+      expect(offer.artworkCount).toBe(2);
+      expect(offer.artworks.map((artwork) => artwork.id).sort()).toEqual([alpha.id, beta.id].sort());
+      expect(store.artwork.listOffers()).toEqual([
+        expect.objectContaining({ id: offer.id, artworkCount: 2 })
+      ]);
+    } finally {
+      store.close();
+    }
+  });
+
+  it('rolls back the offer when a later membership insert fails', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'offer-atomic-'));
+    const path = join(dir, 'art.sqlite');
+    const store = openAppStore(path);
+    try {
+      const revision = store.saveRecipe(JSON.parse(readFileSync(greenField, 'utf8'))).revision;
+      const add = (seed: string) =>
+        store.addRoll({
+          revisionId: revision.revisionId,
+          seed,
+          engineVersion: ENGINE_VERSION,
+          itemCount: 4,
+          png: Buffer.from(seed),
+          pngWidth: revision.recipe.canvas.width
+        });
+      const alpha = add('alpha-seed');
+      const beta = add('beta-seed');
+
+      const gate = new Database(path);
+      gate.exec(
+        `CREATE TRIGGER fail_beta_membership BEFORE INSERT ON offer_rolls WHEN NEW.roll_id = '${beta.id}' BEGIN SELECT RAISE(ABORT, 'forced membership failure'); END`
+      );
+      gate.close();
+
+      expect(() => store.artwork.createOffer(baseInput, [alpha.id, beta.id])).toThrow(
+        /forced membership failure/
+      );
+      expect(store.artwork.listOffers()).toEqual([]);
+      expect(store.artwork.getArtwork(alpha.id).offers).toEqual([]);
+      expect(store.artwork.getArtwork(beta.id).offers).toEqual([]);
     } finally {
       store.close();
     }
