@@ -178,4 +178,9 @@ fi
 gh pr merge "$PR_NUMBER" --squash --match-head-commit "$HEAD_SHA"
 # A merge made with GITHUB_TOKEN does not start the push-based Deploy workflow.
 gh workflow run deploy.yml --ref dev
+# GITHUB_TOKEN squash merges do not emit pull_request: closed, so close-linked-issue.yml
+# never runs. Invoke the same helper directly (failures are warnings only — merge already happened).
+if ! PR_NUMBER="$PR_NUMBER" PR_MERGED=true node --experimental-strip-types "$here/close-linked-issue.ts"; then
+  echo "::warning::PR #${PR_NUMBER} merged but closing linked issues failed (see log above)"
+fi
 echo "Merged PR #${PR_NUMBER} and started the staging deploy"
