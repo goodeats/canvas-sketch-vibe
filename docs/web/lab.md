@@ -84,15 +84,15 @@ last preview stays on screen. Recipes that exceed the engine's 200,000-item
 budget show the item-budget error instead. **Save as roll** and **Export** still
 render at the recipe's full canvas size on the server.
 
-- The **Seed** is the randomness key: the same recipe + seed + engine always
-  draws the same piece. The help control next to the label explains this in
-  one sentence (hover on desktop, tap on phone).
+- The **Seed** is the variation number: same recipe + same seed always draws
+  the same piece. It lives in **Piece → Variation**. The help control next to
+  the label explains this in one sentence (hover on desktop, tap on phone).
 - Type a seed to return to an arrangement you know.
-- **New seed** (dice) rolls a fresh seed in the editor without saving. Use it
-  to explore variations while you keep the rest of the recipe fixed.
+- **New seed** (dice) rolls a fresh seed in the editor without saving. New
+  seed only changes the preview; use **Save as roll** to keep it.
 - **Copy seed** puts the current seed on the clipboard so you can reuse or
-  share that exact variation. The button swaps to a check mark briefly when
-  the copy succeeds.
+  share that exact variation. The button swaps to a check mark briefly and
+  shows “Seed copied. Paste it into Seed to get this exact piece back.”
 - **Save as roll** stores the current recipe with this exact seed.
 - **Re-roll** rolls a new seed and saves that variation as a child roll right
   away. That is different from **New seed**, which stays local until you save.
@@ -198,8 +198,8 @@ Select a layer row to show its inspector below the list. Layer and Layout are
 open to start. Open a section to see its fields. Sections stay open or closed
 as you switch layers or close and reopen Details in the same editor session.
 On wide screens, related fields such as minimum and maximum size share a row.
-**Save as roll**, **Re-roll**, **Export**, and **Seed** stay at the top as you
-scroll.
+**Save as roll**, **Re-roll**, and **Export** stay at the top as you scroll.
+**Seed** lives in **Piece → Variation**.
 
 ### Stackable design lists
 
