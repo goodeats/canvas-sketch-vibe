@@ -59,6 +59,34 @@ describe('saved-design service', () => {
     assert.equal(api.getJson(id).status, 404);
   });
 
+  it('rejects a conflicting create with 409 without propagating to live-linked recipes', () => {
+    store = openAppStore(':memory:');
+    store.saveRecipe(JSON.parse(readFileSync(greenField, 'utf8')));
+    const api = createSavedDesigns(store);
+
+    const created = api.createJson({ name: 'Race', colors: ['#aa0000'] });
+    assert.equal(created.kind, 'json');
+    assert.equal(created.status, 201);
+    const id = (created.body as { design: { id: string } }).design.id;
+
+    const applied = api.applyJson(id, { recipe: 'green-field', layerIndex: 0, mode: 'link' });
+    assert.equal(applied.status, 200);
+    const before = store.getRevision('green-field').revision;
+
+    const conflict = api.createJson({ name: 'Race', colors: ['#00aa00'] });
+    assert.equal(conflict.kind, 'json');
+    assert.equal(conflict.status, 409);
+    assert.match((conflict.body as { message: string }).message, /already exists/);
+    assert.deepEqual(api.list()[0]?.colors, ['#aa0000']);
+    assert.equal(store.getRevision('green-field').revision, before);
+
+    const overwritten = api.patchJson(id, { colors: ['#00aa00'] });
+    assert.equal(overwritten.kind, 'json');
+    assert.equal(overwritten.status, 200);
+    assert.equal((overwritten.body as { propagated: unknown[] }).propagated.length, 1);
+    assert.ok(store.getRevision('green-field').revision > before);
+  });
+
   it('lists, finds, renames, and deletes through the page helpers', () => {
     store = openAppStore(':memory:');
     const api = createSavedDesigns(store);

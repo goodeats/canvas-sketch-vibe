@@ -225,8 +225,11 @@ not call these Presets — presets are the built-in starting recipes.
   layer and does not stay linked. **Link live** keeps the layer pointed at the
   named palette in the store (the recipe needs a name). Apply is an action in
   Lab, not a separate page.
+- **Save as** is always available and only creates a new palette. If the name
+  is already taken it shows a conflict and leaves the existing palette alone.
 - **Overwrite** appears, with a confirmation, when this layer's palette came
-  from a named palette. **Save as** is always available.
+  from a named palette. It explicitly replaces that palette and pushes new
+  revisions to live-linked recipes.
 
 Manage names and deletes on [Saved designs](/saved-designs) (Library nav on
 desktop; under **More** on a phone). Lab does not use `?view=` for this flow.
