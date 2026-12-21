@@ -455,6 +455,8 @@ test('Lab action labels stay visible at desktop, iPad, and phone widths', async 
     await expect(page.locator('[data-lab-preview] img')).toBeVisible();
     await openControls(page);
     const panel = shown(page);
+    if (width < 768) await expect(panel.locator('[data-lab-save-bar]')).toBeVisible();
+    else await expect(panel.locator('[data-lab-save-bar]')).toHaveCount(0);
 
     for (const [name, label] of [
       ['Save as roll', 'Save'],
@@ -531,6 +533,47 @@ test('Seed lives in Piece Variation with plain-English copy and copied feedback'
   await expect(status).toHaveAttribute('aria-live', 'polite');
   await expect(status).toHaveText('Seed copied. Paste it into Seed to get this exact piece back.');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(currentSeed);
+});
+
+test('Lab phone Controls pins Save, Re-roll, and Export to the bottom above the keyboard', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/lab?preset=layered-stroke');
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  const panel = shown(page);
+  const bar = panel.locator('[data-lab-save-bar]');
+  await expect(bar).toBeVisible();
+
+  const panelBox = await panel.boundingBox();
+  const barBox = await bar.boundingBox();
+  if (!panelBox || !barBox) throw new Error('The phone Controls sheet and save bar must be visible');
+  expect(Math.round(panelBox.y + panelBox.height - (barBox.y + barBox.height))).toBeLessThanOrEqual(1);
+  for (const name of ['Save as roll', 'Re-roll', 'Export']) {
+    const button = bar.getByRole('button', { name, exact: true });
+    const label = name === 'Save as roll' ? 'Save' : name;
+    await expect(button.getByText(label, { exact: true })).toBeVisible();
+    const box = await button.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  }
+
+  const scroll = panel.locator('.lab-controls').locator('..');
+  await scroll.evaluate((element) => {
+    element.scrollTop = 300;
+  });
+  await expect.poll(async () => scroll.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  const scrolledBar = await bar.boundingBox();
+  expect(Math.round(scrolledBar?.y ?? 0)).toBe(Math.round(barBox.y));
+
+  await page.setViewportSize({ width: 390, height: 500 });
+  await expect.poll(async () => (await panel.boundingBox())?.height ?? 0).toBeLessThanOrEqual(500);
+  await expect(bar).toBeVisible();
+  for (const name of ['Save as roll', 'Re-roll', 'Export']) {
+    const box = await bar.getByRole('button', { name, exact: true }).boundingBox();
+    expect(box?.y ?? 0).toBeGreaterThanOrEqual(0);
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(500);
+  }
 });
 
 test('a roll thread plays as a looping flipbook of its stored stills', async ({ page, request }) => {

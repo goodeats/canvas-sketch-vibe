@@ -1,13 +1,22 @@
 import type { LabIssue } from '@shared/rolls/lab';
 import { Download, Repeat2, Save } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useAppPanelsPhoneLayout } from '@/components/layout/app-panels';
 import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
 import { SectionHeader } from '@/components/ui/section-header';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import type { ExportTarget } from '@/features/export/build-export-request';
 import { ExportSheet } from '@/features/export/export-sheet';
-import { REROLL_TOOLTIP, SAVE_REROLL_SR_HELP, SAVE_ROLL_TOOLTIP } from '@/lib/seed-copy';
+import {
+  EXPORT_LABEL,
+  REROLL_LABEL,
+  REROLL_TOOLTIP,
+  SAVE_REROLL_SR_HELP,
+  SAVE_ROLL_LABEL,
+  SAVE_ROLL_TOOLTIP
+} from '@/lib/seed-copy';
+import { cn } from '@/lib/utils';
 import { AspectPresets } from './controls/aspect-presets';
 import { ColorField, Field, NumberField } from './controls/field-helpers';
 import { InspectorScopeTabs } from './controls/inspector-scope-tabs';
@@ -91,6 +100,7 @@ export function LabControls({
 }) {
   const [exportOpen, setExportOpen] = useState(false);
   const saveHelpId = useId();
+  const phone = useAppPanelsPhoneLayout();
   const editing = recipe !== null;
   const root = useRef<HTMLDivElement>(null);
   const previousScope = useRef(scope);
@@ -98,6 +108,45 @@ export function LabControls({
     if (scope !== previousScope.current) root.current?.parentElement?.scrollTo({ top: 0 });
     previousScope.current = scope;
   }, [scope]);
+  const actions = (
+    <div className="flex gap-1.5">
+      <IconButton
+        variant="default"
+        className="lab-inspector-action flex-1"
+        label="Save as roll"
+        tooltip={SAVE_ROLL_TOOLTIP}
+        aria-describedby={saveHelpId}
+        disabled={!canSave || pending}
+        onClick={onSave}
+      >
+        <Save aria-hidden="true" />
+        <span className="lab-inspector-action-label">{SAVE_ROLL_LABEL}</span>
+      </IconButton>
+      <IconButton
+        variant="outline"
+        className="lab-inspector-action flex-1"
+        label="Re-roll"
+        tooltip={REROLL_TOOLTIP}
+        aria-describedby={saveHelpId}
+        disabled={!canSave || pending}
+        onClick={onReroll}
+      >
+        <Repeat2 aria-hidden="true" />
+        <span className="lab-inspector-action-label">{REROLL_LABEL}</span>
+      </IconButton>
+      <IconButton
+        variant="outline"
+        className="lab-inspector-action flex-1"
+        label="Export"
+        aria-haspopup="dialog"
+        disabled={!exportTarget || !canExport}
+        onClick={() => setExportOpen(true)}
+      >
+        <Download aria-hidden="true" />
+        <span className="lab-inspector-action-label">{EXPORT_LABEL}</span>
+      </IconButton>
+    </div>
+  );
 
   return (
     <Tabs
@@ -106,50 +155,14 @@ export function LabControls({
       onValueChange={(value) => {
         if (value === 'piece' || value === 'layers') onScopeChange(value);
       }}
-      className="lab-controls min-w-0 flex-col gap-0"
+      className={cn('lab-controls min-w-0 flex-col gap-0', phone && 'min-h-full')}
     >
       {editing ? (
         <div
           data-inspector-header
           className="sticky top-0 z-10 flex flex-col gap-1.5 border-b border-hairline bg-surface-raised/95 px-3 py-2 backdrop-blur-md"
         >
-          <div className="flex gap-1.5">
-            <IconButton
-              variant="default"
-              className="lab-inspector-action flex-1"
-              label="Save as roll"
-              tooltip={SAVE_ROLL_TOOLTIP}
-              aria-describedby={saveHelpId}
-              disabled={!canSave || pending}
-              onClick={onSave}
-            >
-              <Save aria-hidden="true" />
-              <span className="lab-inspector-action-label">Save</span>
-            </IconButton>
-            <IconButton
-              variant="outline"
-              className="lab-inspector-action flex-1"
-              label="Re-roll"
-              tooltip={REROLL_TOOLTIP}
-              aria-describedby={saveHelpId}
-              disabled={!canSave || pending}
-              onClick={onReroll}
-            >
-              <Repeat2 aria-hidden="true" />
-              <span className="lab-inspector-action-label">Re-roll</span>
-            </IconButton>
-            <IconButton
-              variant="outline"
-              className="lab-inspector-action flex-1"
-              label="Export"
-              aria-haspopup="dialog"
-              disabled={!exportTarget || !canExport}
-              onClick={() => setExportOpen(true)}
-            >
-              <Download aria-hidden="true" />
-              <span className="lab-inspector-action-label">Export</span>
-            </IconButton>
-          </div>
+          {phone ? null : actions}
           <p id={saveHelpId} className="sr-only">
             {SAVE_REROLL_SR_HELP}
           </p>
@@ -164,7 +177,7 @@ export function LabControls({
       {exportTarget ? (
         <ExportSheet open={exportOpen} onOpenChange={setExportOpen} target={exportTarget} />
       ) : null}
-      <div className="flex min-w-0 flex-col gap-4 p-3 pb-8">
+      <div className="flex min-w-0 flex-1 flex-col gap-4 p-3 pb-8">
         {editing && error ? (
           <p role="alert" className="max-h-24 overflow-auto whitespace-pre-wrap text-destructive text-sm">
             {error}
@@ -289,6 +302,14 @@ export function LabControls({
           </>
         ) : null}
       </div>
+      {editing && phone ? (
+        <div
+          data-lab-save-bar
+          className="sticky bottom-0 z-10 flex shrink-0 flex-col border-t border-hairline bg-surface-raised/95 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] backdrop-blur-md"
+        >
+          {actions}
+        </div>
+      ) : null}
     </Tabs>
   );
 }
