@@ -5,6 +5,8 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import type { AppPanelsLayout } from '@/components/layout/app-panels';
 import { EditorLayout } from '@/components/layout/editor-layout';
+import { ExportReadySheet } from '@/features/export/export-ready-sheet';
+import type { ReadyExport } from '@/features/export/share-export';
 import type { LabInspectorState } from './controls/layer-fields';
 import { serializeLabClipboard } from './lab-clipboard';
 import { LabComposer } from './lab-composer';
@@ -107,6 +109,7 @@ function LabSession({
   const [onionSkin, setOnionSkin] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [exportReady, setExportReady] = useState<ReadyExport | null>(null);
   const [forcedIssues, setForcedIssues] = useState<LabIssue[] | null>(null);
   const [forcedError, setForcedError] = useState<string | null>(null);
   const [, bumpHistory] = useReducer((value: number) => value + 1, 0);
@@ -435,6 +438,7 @@ function LabSession({
     selectedLayerIndex,
     exportTarget: labExportTarget,
     exportPending: pending,
+    onExportReady: setExportReady,
     onDuplicateLayer: duplicateLayerAt,
     onPasteLayer: pasteLayer,
     onPasteRecipe: pasteRecipe
@@ -584,6 +588,12 @@ function LabSession({
           {panel === 'flow' ? <div className="min-w-0 border-t">{controls}</div> : null}
         </div>
       )}
+      <ExportReadySheet
+        ready={exportReady}
+        onOpenChange={(open) => {
+          if (!open) setExportReady(null);
+        }}
+      />
     </EditorLayout>
   );
 }

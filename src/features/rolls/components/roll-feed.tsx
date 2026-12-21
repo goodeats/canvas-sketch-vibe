@@ -32,6 +32,8 @@ import {
 import { PageTitle } from '@/components/ui/section-header';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ExportReadySheet } from '@/features/export/export-ready-sheet';
+import { type ReadyExport, saveExportBlob } from '@/features/export/share-export';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { JustifiedGrid, JustifiedItem } from './justified-grid';
 import { RollArt } from './roll-art';
@@ -39,15 +41,6 @@ import { RollArt } from './roll-art';
 async function readError(response: Response): Promise<string> {
   const payload = (await response.json().catch(() => null)) as { message?: unknown } | null;
   return typeof payload?.message === 'string' ? payload.message : 'Request failed.';
-}
-
-function downloadBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
 }
 
 const skeletonRatios = [1.5, 1, 0.8, 1.25, 1, 0.7];
@@ -123,6 +116,7 @@ export function RollFeed({
   const [stars, setStars] = useState<Record<string, boolean>>({});
   const [pending, setPending] = useState<Record<string, boolean>>({});
   const [exportErrors, setExportErrors] = useState<Record<string, string>>({});
+  const [exportReady, setExportReady] = useState<ReadyExport | null>(null);
   const [status, setStatus] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [searchValue, setSearchValue] = useState(page.filters.q);
@@ -207,7 +201,11 @@ export function RollFeed({
       setExportErrors((current) => ({ ...current, [roll.id]: message }));
       return;
     }
-    downloadBlob(await response.blob(), rollDownloadName(roll.recipe, roll.seed, kind));
+    const outcome = await saveExportBlob(await response.blob(), {
+      filename: rollDownloadName(roll.recipe, roll.seed, kind),
+      title: roll.recipe
+    });
+    if (outcome.kind === 'ready') setExportReady(outcome);
   }
 
   async function onCopy(roll: RollFeedItem) {
@@ -501,6 +499,12 @@ export function RollFeed({
           </div>
         ) : null}
       </div>
+      <ExportReadySheet
+        ready={exportReady}
+        onOpenChange={(open) => {
+          if (!open) setExportReady(null);
+        }}
+      />
     </div>
   );
 }
