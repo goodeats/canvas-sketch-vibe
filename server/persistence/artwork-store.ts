@@ -378,6 +378,11 @@ export interface ArtworkDetailRow extends ArtworkRow {
   campaigns: CampaignIncomingLinkRow[];
 }
 
+interface PublicationLabelLookups {
+  offerNames: Map<string, string>;
+  rollLabels: Map<string, string>;
+}
+
 const now = () => new Date().toISOString();
 
 const listMaxLimit = 500;
@@ -685,11 +690,14 @@ export class ArtworkStore {
       .where(or(eq(publications.offerId, offerId), eq(publications.targetOfferId, offerId)))
       .orderBy(desc(publications.createdAt), desc(publications.id))
       .all();
+    const publicationLookups = this.publicationLookups(publicationRows);
     return {
       ...row,
       artworkCount,
       artworks,
-      publications: publicationRows.map((publication) => this.toPublicationSummary(publication)),
+      publications: publicationRows.map((publication) =>
+        this.toPublicationSummary(publication, publicationLookups)
+      ),
       campaigns: this.listCampaignSummariesForOffer(offerId)
     };
   }
@@ -788,19 +796,20 @@ export class ArtworkStore {
 
   /** Publications are channel listings and promos. All metrics are stored as typed numbers. */
   listPublications(): PublicationSummaryRow[] {
-    return this.db
+    const rows = this.db
       .select()
       .from(publications)
       .orderBy(desc(publications.createdAt), desc(publications.id))
-      .all()
-      .map((row) => this.toPublicationSummary(row));
+      .all();
+    const lookups = this.publicationLookups(rows);
+    return rows.map((row) => this.toPublicationSummary(row, lookups));
   }
 
   getPublication(publicationId: string): PublicationDetailRow {
     const row = this.db.select().from(publications).where(eq(publications.id, publicationId)).get();
     if (!row) throw new StoreError(`no publication with id "${publicationId}"`);
     return {
-      ...this.toPublicationSummary(row),
+      ...this.toPublicationSummary(row, this.publicationLookups([row])),
       campaigns: this.incomingCampaignsForPublication(publicationId)
     };
   }
@@ -1552,7 +1561,44 @@ export class ArtworkStore {
     }
   }
 
-  private toPublicationSummary(row: typeof publications.$inferSelect): PublicationSummaryRow {
+  /** Batch label lookups so publication lists cost a fixed number of queries regardless of length. */
+  private publicationLookups(rows: Array<typeof publications.$inferSelect>): PublicationLabelLookups {
+    const offerIds = new Set<string>();
+    const rollIds = new Set<string>();
+    for (const row of rows) {
+      if (row.offerId) offerIds.add(row.offerId);
+      if (row.targetOfferId) offerIds.add(row.targetOfferId);
+      if (!row.offerId && row.rollId) rollIds.add(row.rollId);
+    }
+    const offerNames = new Map<string, string>();
+    if (offerIds.size > 0) {
+      for (const offer of this.db
+        .select({ id: offers.id, name: offers.name })
+        .from(offers)
+        .where(inArray(offers.id, [...offerIds]))
+        .all()) {
+        offerNames.set(offer.id, offer.name);
+      }
+    }
+    const rollLabels = new Map<string, string>();
+    if (rollIds.size > 0) {
+      for (const roll of this.db
+        .select({ id: rolls.id, recipe: recipes.name, seed: rolls.seed })
+        .from(rolls)
+        .innerJoin(recipeRevisions, eq(rolls.revisionId, recipeRevisions.id))
+        .innerJoin(recipes, eq(recipeRevisions.recipeId, recipes.id))
+        .where(inArray(rolls.id, [...rollIds]))
+        .all()) {
+        rollLabels.set(roll.id, `${roll.recipe} · ${roll.seed}`);
+      }
+    }
+    return { offerNames, rollLabels };
+  }
+
+  private toPublicationSummary(
+    row: typeof publications.$inferSelect,
+    lookups: PublicationLabelLookups
+  ): PublicationSummaryRow {
     return {
       id: row.id,
       type: row.type,
@@ -1573,28 +1619,22 @@ export class ArtworkStore {
       rollId: row.rollId,
       offerId: row.offerId,
       targetOfferId: row.targetOfferId,
-      subjectLabel: this.publicationSubjectLabel(row.rollId, row.offerId),
-      targetOfferLabel: row.targetOfferId ? this.offerName(row.targetOfferId) : null,
+      subjectLabel: this.publicationSubjectLabel(row.rollId, row.offerId, lookups),
+      targetOfferLabel: row.targetOfferId
+        ? (lookups.offerNames.get(row.targetOfferId) ?? 'Unknown offer')
+        : null,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt
     };
   }
 
-  private publicationSubjectLabel(rollId: string | null, offerId: string | null): string {
-    if (offerId) {
-      const offer = this.db.select({ name: offers.name }).from(offers).where(eq(offers.id, offerId)).get();
-      return offer?.name ?? 'Unknown offer';
-    }
-    if (rollId) {
-      const roll = this.db
-        .select({ recipe: recipes.name, seed: rolls.seed })
-        .from(rolls)
-        .innerJoin(recipeRevisions, eq(rolls.revisionId, recipeRevisions.id))
-        .innerJoin(recipes, eq(recipeRevisions.recipeId, recipes.id))
-        .where(eq(rolls.id, rollId))
-        .get();
-      return roll ? `${roll.recipe} · ${roll.seed}` : 'Unknown artwork';
-    }
+  private publicationSubjectLabel(
+    rollId: string | null,
+    offerId: string | null,
+    lookups: PublicationLabelLookups
+  ): string {
+    if (offerId) return lookups.offerNames.get(offerId) ?? 'Unknown offer';
+    if (rollId) return lookups.rollLabels.get(rollId) ?? 'Unknown artwork';
     return 'Unknown item';
   }
 
