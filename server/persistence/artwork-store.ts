@@ -1,6 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { recipeRevisions, recipes, rolls, StoreError } from '@canvas-sketch-vibe/triangle-core/store';
-import { and, count, desc, eq, inArray, ne, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, ne } from 'drizzle-orm';
+import {
+  type ArtworkPublicationRow,
+  type LandingPublicationRow,
+  type PublicationDetailRow,
+  type PublicationInputRow,
+  PublicationStore,
+  type PublicationSummaryRow
+} from './publication-store.js';
 import {
   artworkVariants,
   campaigns,
@@ -9,8 +17,7 @@ import {
   collectionRolls,
   collections,
   offerRolls,
-  offers,
-  publications
+  offers
 } from './schema.js';
 import type { StoreDb } from './store-db.js';
 
@@ -137,49 +144,6 @@ export interface OfferInputRow {
   complianceStatus: string | null;
   basePriceCents: number | null;
   currency: string;
-}
-
-export interface ArtworkPublicationRow {
-  id: string;
-  type: 'sale' | 'promo';
-  channel: string;
-  status: 'draft' | 'live' | 'paused' | 'removed';
-  url: string | null;
-  publishedAt: string | null;
-  priceCents: number | null;
-  netCents: number | null;
-}
-
-/** Full publication row for /publications CRUD (PAT-185). */
-export interface PublicationSummaryRow {
-  id: string;
-  type: 'sale' | 'promo';
-  channel: string;
-  url: string | null;
-  status: 'draft' | 'live' | 'paused' | 'removed';
-  publishedAt: string | null;
-  priceCents: number | null;
-  feesCents: number | null;
-  netCents: number | null;
-  visits: number;
-  favorites: number;
-  orders: number;
-  clicks: number;
-  referralTag: string | null;
-  renewsAt: string | null;
-  notes: string | null;
-  rollId: string | null;
-  offerId: string | null;
-  targetOfferId: string | null;
-  subjectLabel: string;
-  targetOfferLabel: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface PublicationDetailRow extends PublicationSummaryRow {
-  /** Creative variants that link this publication (PAT-228). */
-  campaigns: CampaignIncomingLinkRow[];
 }
 
 /** Raw rows the Studio dashboard rollup needs (assembled in the publications service). */
@@ -321,34 +285,7 @@ export interface LandingBySlugRow {
   offerBasePriceCents: number | null;
   offerCurrency: string;
   /** Linked publications (any status); the landing service picks a live hop target. */
-  publications: Array<{
-    id: string;
-    status: 'draft' | 'live' | 'paused' | 'removed';
-    url: string | null;
-    referralTag: string | null;
-    channel: string;
-  }>;
-}
-
-export interface PublicationInputRow {
-  type: 'sale' | 'promo';
-  channel: string;
-  url: string | null;
-  status: 'draft' | 'live' | 'paused' | 'removed';
-  publishedAt: string | null;
-  priceCents: number | null;
-  feesCents: number | null;
-  netCents: number | null;
-  visits: number;
-  favorites: number;
-  orders: number;
-  clicks: number;
-  referralTag: string | null;
-  renewsAt: string | null;
-  notes: string | null;
-  rollId: string | null;
-  offerId: string | null;
-  targetOfferId: string | null;
+  publications: LandingPublicationRow[];
 }
 
 /** A roll as the sell-side catalog shows it. Identity fields come from the roll row, never a copy. */
@@ -399,7 +336,10 @@ function variantRows(db: StoreDb, rollIds: string[]): ArtworkVariantRow[] {
 
 /** Studio selling tables. A roll is the artwork; these rows only reference `rolls.id`. */
 export class ArtworkStore {
-  constructor(private readonly db: StoreDb) {}
+  constructor(
+    private readonly db: StoreDb,
+    private readonly publications = new PublicationStore(db)
+  ) {}
 
   /** Newest rolls first. Variants are attached so the catalog can summarize them. */
   listArtworks(options: { limit?: number } = {}): ArtworkRow[] {
@@ -469,27 +409,7 @@ export class ArtworkStore {
       .all();
 
     const offerIds = offerRows.map((offer) => offer.id);
-    const publicationFilters = [
-      eq(publications.rollId, rollId),
-      ...(offerIds.length > 0
-        ? [inArray(publications.offerId, offerIds), inArray(publications.targetOfferId, offerIds)]
-        : [])
-    ];
-    const publicationRows = this.db
-      .select({
-        id: publications.id,
-        type: publications.type,
-        channel: publications.channel,
-        status: publications.status,
-        url: publications.url,
-        publishedAt: publications.publishedAt,
-        priceCents: publications.priceCents,
-        netCents: publications.netCents
-      })
-      .from(publications)
-      .where(or(...publicationFilters))
-      .orderBy(desc(publications.createdAt), desc(publications.id))
-      .all();
+    const publicationRows = this.publications.listForRoll(rollId, offerIds);
 
     return {
       ...row,
@@ -679,17 +599,11 @@ export class ArtworkStore {
     const artworkCount =
       this.db.select({ n: count() }).from(offerRolls).where(eq(offerRolls.offerId, offerId)).get()?.n ?? 0;
     const artworks = this.listOfferArtworks(offerId);
-    const publicationRows = this.db
-      .select()
-      .from(publications)
-      .where(or(eq(publications.offerId, offerId), eq(publications.targetOfferId, offerId)))
-      .orderBy(desc(publications.createdAt), desc(publications.id))
-      .all();
     return {
       ...row,
       artworkCount,
       artworks,
-      publications: publicationRows.map((publication) => this.toPublicationSummary(publication)),
+      publications: this.publications.listForOffer(offerId),
       campaigns: this.listCampaignSummariesForOffer(offerId)
     };
   }
@@ -788,21 +702,11 @@ export class ArtworkStore {
 
   /** Publications are channel listings and promos. All metrics are stored as typed numbers. */
   listPublications(): PublicationSummaryRow[] {
-    return this.db
-      .select()
-      .from(publications)
-      .orderBy(desc(publications.createdAt), desc(publications.id))
-      .all()
-      .map((row) => this.toPublicationSummary(row));
+    return this.publications.listPublications();
   }
 
   getPublication(publicationId: string): PublicationDetailRow {
-    const row = this.db.select().from(publications).where(eq(publications.id, publicationId)).get();
-    if (!row) throw new StoreError(`no publication with id "${publicationId}"`);
-    return {
-      ...this.toPublicationSummary(row),
-      campaigns: this.incomingCampaignsForPublication(publicationId)
-    };
+    return this.publications.getPublication(publicationId);
   }
 
   /**
@@ -810,36 +714,7 @@ export class ArtworkStore {
    * targetOfferId. Deleting the publication later never deletes the offer or roll.
    */
   createPublication(input: PublicationInputRow): PublicationDetailRow {
-    this.assertPublicationLinks(input);
-    const id = randomUUID();
-    const timestamp = now();
-    this.db
-      .insert(publications)
-      .values({
-        id,
-        type: input.type,
-        channel: input.channel,
-        url: input.url,
-        status: input.status,
-        publishedAt: input.publishedAt,
-        priceCents: input.priceCents,
-        feesCents: input.feesCents,
-        netCents: input.netCents,
-        visits: input.visits,
-        favorites: input.favorites,
-        orders: input.orders,
-        clicks: input.clicks,
-        referralTag: input.referralTag,
-        renewsAt: input.renewsAt,
-        notes: input.notes,
-        rollId: input.rollId,
-        offerId: input.offerId,
-        targetOfferId: input.targetOfferId,
-        createdAt: timestamp,
-        updatedAt: timestamp
-      })
-      .run();
-    return this.getPublication(id);
+    return this.publications.createPublication(input);
   }
 
   updatePublication(
@@ -847,51 +722,12 @@ export class ArtworkStore {
     input: Omit<PublicationInputRow, 'clicks'>,
     clickCorrection?: { expected: number; value: number }
   ): PublicationDetailRow {
-    this.assertPublication(publicationId);
-    this.assertPublicationLinks(input);
-    const result = this.db
-      .update(publications)
-      .set({
-        type: input.type,
-        channel: input.channel,
-        url: input.url,
-        status: input.status,
-        publishedAt: input.publishedAt,
-        priceCents: input.priceCents,
-        feesCents: input.feesCents,
-        netCents: input.netCents,
-        visits: input.visits,
-        favorites: input.favorites,
-        orders: input.orders,
-        clicks: clickCorrection?.value,
-        referralTag: input.referralTag,
-        renewsAt: input.renewsAt,
-        notes: input.notes,
-        rollId: input.rollId,
-        offerId: input.offerId,
-        targetOfferId: input.targetOfferId,
-        updatedAt: now()
-      })
-      .where(
-        and(
-          eq(publications.id, publicationId),
-          clickCorrection && eq(publications.clicks, clickCorrection.expected)
-        )
-      )
-      .run();
-    if (result.changes === 0) {
-      this.assertPublication(publicationId);
-      throw new StoreError(
-        'The click count changed while you were editing. Review the current count and try again.'
-      );
-    }
-    return this.getPublication(publicationId);
+    return this.publications.updatePublication(publicationId, input, clickCorrection);
   }
 
   /** Delete the publication only. The linked offer and roll stay. */
   deletePublication(publicationId: string): void {
-    this.assertPublication(publicationId);
-    this.db.delete(publications).where(eq(publications.id, publicationId)).run();
+    this.publications.deletePublication(publicationId);
   }
 
   /** Campaigns are offer-angle tests. Metric values and winners stay hand-entered. */
@@ -1026,18 +862,7 @@ export class ArtworkStore {
       .get();
     if (!row || !row.landingSlug) return null;
 
-    const publicationRows = this.db
-      .select({
-        id: publications.id,
-        status: publications.status,
-        url: publications.url,
-        referralTag: publications.referralTag,
-        channel: publications.channel
-      })
-      .from(campaignVariantPublications)
-      .innerJoin(publications, eq(publications.id, campaignVariantPublications.publicationId))
-      .where(eq(campaignVariantPublications.variantId, row.variantId))
-      .all();
+    const publicationRows = this.publications.listForLandingVariant(row.variantId);
 
     return {
       variantId: row.variantId,
@@ -1068,14 +893,7 @@ export class ArtworkStore {
 
   /** First-party click count for `/go/:publicationId` (PAT-231). */
   incrementPublicationClicks(publicationId: string): number {
-    const row = this.db
-      .update(publications)
-      .set({ clicks: sql`${publications.clicks} + 1`, updatedAt: now() })
-      .where(eq(publications.id, publicationId))
-      .returning({ clicks: publications.clicks })
-      .get();
-    if (!row) throw new StoreError(`no publication with id "${publicationId}"`);
-    return row.clicks;
+    return this.publications.incrementPublicationClicks(publicationId);
   }
 
   createCampaignVariant(campaignId: string, input: CampaignVariantInputRow): CampaignDetailRow {
@@ -1171,7 +989,7 @@ export class ArtworkStore {
   linkCampaignPublication(campaignId: string, variantId: string, publicationId: string): CampaignDetailRow {
     this.assertCampaign(campaignId);
     this.assertVariantInCampaign(campaignId, variantId);
-    this.assertPublication(publicationId);
+    this.publications.assertPublication(publicationId);
     const linked = this.db
       .select({ variantId: campaignVariantPublications.variantId })
       .from(campaignVariantPublications)
@@ -1192,7 +1010,7 @@ export class ArtworkStore {
   unlinkCampaignPublication(campaignId: string, variantId: string, publicationId: string): CampaignDetailRow {
     this.assertCampaign(campaignId);
     this.assertVariantInCampaign(campaignId, variantId);
-    this.assertPublication(publicationId);
+    this.publications.assertPublication(publicationId);
     this.db
       .delete(campaignVariantPublications)
       .where(
@@ -1224,7 +1042,7 @@ export class ArtworkStore {
    * plus offer/collection membership for breakdowns.
    */
   getDashboardMetricsSource(): DashboardMetricsSource {
-    const publicationRows = this.listPublications();
+    const publicationRows = this.publications.listPublications();
     const offerRows = this.db.select({ id: offers.id, name: offers.name }).from(offers).all();
     const offerNames = Object.fromEntries(offerRows.map((row) => [row.id, row.name]));
     const offerRollRows = this.db
@@ -1313,24 +1131,7 @@ export class ArtworkStore {
       .where(eq(campaignVariants.campaignId, campaignId))
       .all();
     const variantIds = rows.map((row) => row.id);
-    const publicationLinks =
-      variantIds.length === 0
-        ? []
-        : this.db
-            .select({
-              variantId: campaignVariantPublications.variantId,
-              id: publications.id,
-              type: publications.type,
-              channel: publications.channel,
-              status: publications.status,
-              visits: publications.visits,
-              orders: publications.orders,
-              clicks: publications.clicks
-            })
-            .from(campaignVariantPublications)
-            .innerJoin(publications, eq(publications.id, campaignVariantPublications.publicationId))
-            .where(inArray(campaignVariantPublications.variantId, variantIds))
-            .all();
+    const publicationLinks = this.publications.listForVariants(variantIds);
     const pubsByVariant = new Map<string, CampaignVariantPublicationRow[]>();
     for (const link of publicationLinks) {
       const list = pubsByVariant.get(link.variantId) ?? [];
@@ -1415,27 +1216,6 @@ export class ArtworkStore {
       .from(campaignVariants)
       .innerJoin(campaigns, eq(campaigns.id, campaignVariants.campaignId))
       .where(eq(campaignVariants.featuredRollId, rollId))
-      .orderBy(campaigns.name, campaignVariants.angleName)
-      .all();
-  }
-
-  private incomingCampaignsForPublication(publicationId: string): CampaignIncomingLinkRow[] {
-    return this.db
-      .select({
-        campaignId: campaigns.id,
-        campaignName: campaigns.name,
-        campaignStatus: campaigns.status,
-        variantId: campaignVariants.id,
-        angleName: campaignVariants.angleName,
-        channel: campaignVariants.channel,
-        result: campaignVariants.result,
-        metricLabel: campaigns.metricLabel,
-        metricValue: campaignVariants.metricValue
-      })
-      .from(campaignVariantPublications)
-      .innerJoin(campaignVariants, eq(campaignVariants.id, campaignVariantPublications.variantId))
-      .innerJoin(campaigns, eq(campaigns.id, campaignVariants.campaignId))
-      .where(eq(campaignVariantPublications.publicationId, publicationId))
       .orderBy(campaigns.name, campaignVariants.angleName)
       .all();
   }
@@ -1552,86 +1332,11 @@ export class ArtworkStore {
     }
   }
 
-  private toPublicationSummary(row: typeof publications.$inferSelect): PublicationSummaryRow {
-    return {
-      id: row.id,
-      type: row.type,
-      channel: row.channel,
-      url: row.url,
-      status: row.status,
-      publishedAt: row.publishedAt,
-      priceCents: row.priceCents,
-      feesCents: row.feesCents,
-      netCents: row.netCents,
-      visits: row.visits,
-      favorites: row.favorites,
-      orders: row.orders,
-      clicks: row.clicks,
-      referralTag: row.referralTag,
-      renewsAt: row.renewsAt,
-      notes: row.notes,
-      rollId: row.rollId,
-      offerId: row.offerId,
-      targetOfferId: row.targetOfferId,
-      subjectLabel: this.publicationSubjectLabel(row.rollId, row.offerId),
-      targetOfferLabel: row.targetOfferId ? this.offerName(row.targetOfferId) : null,
-      createdAt: row.createdAt,
-      updatedAt: row.updatedAt
-    };
-  }
-
-  private publicationSubjectLabel(rollId: string | null, offerId: string | null): string {
-    if (offerId) {
-      const offer = this.db.select({ name: offers.name }).from(offers).where(eq(offers.id, offerId)).get();
-      return offer?.name ?? 'Unknown offer';
-    }
-    if (rollId) {
-      const roll = this.db
-        .select({ recipe: recipes.name, seed: rolls.seed })
-        .from(rolls)
-        .innerJoin(recipeRevisions, eq(rolls.revisionId, recipeRevisions.id))
-        .innerJoin(recipes, eq(recipeRevisions.recipeId, recipes.id))
-        .where(eq(rolls.id, rollId))
-        .get();
-      return roll ? `${roll.recipe} · ${roll.seed}` : 'Unknown artwork';
-    }
-    return 'Unknown item';
-  }
-
   private offerName(offerId: string): string {
     return (
       this.db.select({ name: offers.name }).from(offers).where(eq(offers.id, offerId)).get()?.name ??
       'Unknown offer'
     );
-  }
-
-  private assertPublication(publicationId: string): void {
-    const row = this.db
-      .select({ id: publications.id })
-      .from(publications)
-      .where(eq(publications.id, publicationId))
-      .get();
-    if (!row) throw new StoreError(`no publication with id "${publicationId}"`);
-  }
-
-  private assertPublicationLinks(
-    input: Pick<PublicationInputRow, 'rollId' | 'offerId' | 'type' | 'targetOfferId'>
-  ): void {
-    const hasRoll = Boolean(input.rollId);
-    const hasOffer = Boolean(input.offerId);
-    if (hasRoll === hasOffer) {
-      throw new StoreError('a publication needs exactly one of an artwork or an offer');
-    }
-    if (input.rollId) this.assertRoll(input.rollId);
-    if (input.offerId) this.assertOffer(input.offerId);
-    if (input.type === 'promo') {
-      if (!input.targetOfferId) {
-        throw new StoreError('a promo publication needs a target offer');
-      }
-      this.assertOffer(input.targetOfferId);
-    } else if (input.targetOfferId) {
-      throw new StoreError('only a promo publication can have a target offer');
-    }
   }
 
   private assertCollection(collectionId: string): void {
