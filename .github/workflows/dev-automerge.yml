@@ -16,6 +16,10 @@ name: Dev automerge
 # Do not read gates with `gh pr checks`. That command uses GraphQL statusCheckRollup
 # (it walks checkSuite.workflowRun), which the workflow GITHUB_TOKEN cannot read.
 # The script uses the REST check-runs and commit-status APIs instead.
+#
+# A squash merge via GITHUB_TOKEN does not fire `pull_request: closed`, so
+# close-linked-issue.yml never runs. scripts/dev-automerge.sh calls
+# close-linked-issue.ts right after merge (needs issues: write below).
 on:
   workflow_run:
     workflows: [CI, Branch flow, PR guard]
@@ -60,6 +64,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      issues: write
       actions: write
       checks: read
       statuses: read
