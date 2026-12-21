@@ -81,7 +81,8 @@ Overflow and panel toggles live in `e2e/responsive-shell.spec.ts`. Extend the UR
 
 Use `IconButton` for icon controls. Its label supplies the accessible name and
 the visible hint. Use `ControlTooltip` for a control with its own markup,
-such as a drag handle. Keep a visible text label on touch layouts when it fits.
+such as a drag handle. Lab actions keep visible text labels at every viewport;
+elsewhere keep one on touch layouts when it fits.
 Use shortcut text only for an existing action.
 
 The root tooltip provider uses 300 ms on hover, immediate keyboard focus,

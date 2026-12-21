@@ -130,6 +130,27 @@ test.describe('gallery screenshots', () => {
   }
 });
 
+for (const theme of ['light', 'dark'] as const) {
+  for (const [size, viewport] of [
+    ['laptop', { width: 1024, height: 768 }],
+    ['tablet', { width: 820, height: 1180 }]
+  ] as const) {
+    test(`/lab actions ${theme} ${size}`, async ({ page }) => {
+      await openThemed(page, 'http://localhost:5173/lab?preset=grid-minimal', theme, viewport);
+      await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+      if (viewport.width < 1024) await page.getByRole('button', { name: 'Open controls' }).click();
+      const details = page.locator(
+        '#app-details-docked:visible, #app-details-panel:visible, #app-details-sheet:visible'
+      );
+      await details.getByLabel('Seed', { exact: true }).fill('actions');
+      await settle(page);
+      await expect(details.getByRole('button', { name: 'Save as roll' }).getByText('Save')).toBeVisible();
+      await page.mouse.move(0, 0);
+      await expect(page).toHaveScreenshot(`lab-actions-${theme}-${size}.png`, { animations: 'disabled' });
+    });
+  }
+}
+
 for (const [size, viewport] of [['desktop', desktop], ['phone', phone]] as const) {
   test(`/lab selected layer inspector ${size}`, async ({ page }) => {
     await openThemed(page, 'http://localhost:5173/lab?preset=layered-stroke', 'light', viewport);
