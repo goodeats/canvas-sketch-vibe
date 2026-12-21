@@ -177,6 +177,13 @@ name (or **Layer N**), a design summary, and a **•••** menu.
 - If every layer is hidden, the preview shows **All layers hidden** instead of
   the last drawing. Turn an eye back on to preview again.
 
+Click **Opacity** to open a popover with an autofocused numeric input and a
+0–1 slider. Type a decimal such as `0.3` or drag the slider; the value updates
+the layer as you type. **Blend** sets how the layer mixes with the layers below:
+**Normal** draws over them, **Multiply** darkens like overlapping ink, and
+**Screen** lightens like overlapping light. The help control next to **Blend**
+explains the modes on hover or tap.
+
 ## Shape the piece
 
 Select a layer row to show its inspector below the list. Layer and Layout are

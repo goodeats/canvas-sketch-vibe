@@ -1,6 +1,7 @@
 import type { LabOpen } from '@shared/rolls/lab';
 import type { Meta, StoryObj } from '@storybook/react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
+import { BLEND_HELP_TEXT } from '@/lib/layer-copy';
 import layeredStroke from '../../../packages/triangle-core/fixtures/recipes/v1/layered-stroke.json';
 import { StoryDataRouter } from '../rolls/stories/story-data-router';
 import { defaultTone } from './lab-draft';
@@ -175,14 +176,66 @@ export const DesktopHistoryControls: Story = {
     await expect(undo.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     await expect(redo.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
 
+    const body = within(canvasElement.ownerDocument.body);
     const inspector = within(canvas.getByRole('region', { name: 'Selected layer inspector' }));
-    const opacity = inspector.getByLabelText('Opacity');
-    await userEvent.clear(opacity);
-    await userEvent.type(opacity, '0.5');
+    await userEvent.click(inspector.getByLabelText('Opacity'));
+    const opacityInput = await body.findByLabelText('Opacity value');
+    await expect(opacityInput).toHaveFocus();
+    await userEvent.clear(opacityInput);
+    await userEvent.type(opacityInput, '0.5');
+    await expect(opacityInput).toHaveValue('0.5');
     await expect(undo).toBeEnabled();
 
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(body.queryByRole('dialog')).not.toBeInTheDocument());
     await userEvent.hover(undo);
-    await expect(await canvas.findByText(/Undo/i)).toBeInTheDocument();
+    await expect(await body.findByText(/Undo/i)).toBeInTheDocument();
+  }
+};
+
+export const DesktopLayerOpacityAndBlend: Story = {
+  args: { layout: 'desktop', inspector: true },
+  globals: { theme: 'light' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const inspector = within(canvas.getByRole('region', { name: 'Selected layer inspector' }));
+
+    const trigger = inspector.getByLabelText('Opacity');
+    await userEvent.click(trigger);
+    const dialog = await body.findByRole('dialog');
+    const input = within(dialog).getByLabelText('Opacity value');
+    await expect(input).toHaveFocus();
+
+    await userEvent.keyboard('0.3');
+    await expect(input).toHaveValue('0.3');
+    await expect(trigger).toHaveTextContent('0.3');
+    await expect(canvas.queryByRole('alert')).not.toBeInTheDocument();
+
+    const slider = within(dialog).getByRole('slider', { name: 'Opacity slider' });
+    fireEvent.change(slider, { target: { value: '0.45' } });
+    await expect(trigger).toHaveTextContent('0.45');
+    await expect(input).toHaveValue('0.45');
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(body.queryByRole('dialog')).not.toBeInTheDocument());
+
+    const blendSelect = inspector.getByLabelText('Blend');
+    await expect(within(blendSelect).getByRole('option', { name: 'Default' })).toBeInTheDocument();
+    await expect(within(blendSelect).getByRole('option', { name: 'Normal' })).toBeInTheDocument();
+    await expect(within(blendSelect).getByRole('option', { name: 'Multiply' })).toBeInTheDocument();
+    await expect(within(blendSelect).getByRole('option', { name: 'Screen' })).toBeInTheDocument();
+
+    const blendHelp = inspector.getByRole('button', { name: 'About blend' });
+    blendHelp.focus();
+    await expect(await body.findByRole('tooltip')).toHaveTextContent(BLEND_HELP_TEXT);
+    await userEvent.click(blendHelp);
+    await expect(inspector.getByRole('button', { name: 'About blend' })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+    const helpDialog = await body.findByRole('dialog', { name: 'About blend' });
+    await expect(helpDialog).toHaveTextContent(BLEND_HELP_TEXT);
   }
 };
 

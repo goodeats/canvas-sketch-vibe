@@ -1,11 +1,12 @@
 import type { LabIssue } from '@shared/rolls/lab';
 import { Plus, Trash2 } from 'lucide-react';
-import { type ReactNode, useId, useRef } from 'react';
+import { type ChangeEvent, type FocusEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { ControlHelp } from '@/components/ui/control-help';
 import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { parseNumeric } from '../lab-draft';
+import { numberDraftCommit } from './number-draft';
 
 export const controlClass =
   'h-11 min-h-11 w-full min-w-0 rounded-lg border border-hairline bg-surface-raised px-2.5 text-base text-foreground outline-none transition-colors hover:border-hairline-strong focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50';
@@ -59,19 +60,30 @@ export function Field({
   path,
   issues,
   includeChildren = false,
+  help,
+  hideMessages = false,
   children
 }: {
   label: string;
   path: string;
   issues: LabIssue[];
   includeChildren?: boolean;
+  help?: { text: string; label: string };
+  hideMessages?: boolean;
   children: (id: string, invalid: boolean) => ReactNode;
 }) {
   const id = useId();
-  const messages = messagesFor(issues, path, includeChildren);
+  const messages = hideMessages ? [] : messagesFor(issues, path, includeChildren);
   return (
     <div className="flex min-w-0 flex-col gap-1.5" data-lab-path={path}>
-      <Label htmlFor={id}>{label}</Label>
+      {help ? (
+        <div className="flex min-w-0 items-center gap-1">
+          <Label htmlFor={id}>{label}</Label>
+          <ControlHelp text={help.text} label={help.label} className="-my-2.5 min-h-8 min-w-8" />
+        </div>
+      ) : (
+        <Label htmlFor={id}>{label}</Label>
+      )}
       {children(id, messages.length > 0)}
       {messages.map((message) => (
         <p key={message} role="alert" className="text-destructive text-sm">
@@ -80,6 +92,63 @@ export function Field({
       ))}
     </div>
   );
+}
+
+/**
+ * Keep a local string draft while a numeric input is focused so intermediate
+ * states like `""`, `"-"`, `"0."`, and `".3"` survive re-renders. The draft
+ * resyncs to the external value when it changes from undo, redo, or a preset.
+ */
+export function useNumberDraft(
+  value: number | string,
+  onChange: (value: number | string) => void,
+  options: { emptyValue?: number | string } = {}
+) {
+  const [draft, setDraft] = useState(() => String(value));
+  const [focused, setFocused] = useState(false);
+  const lastEmitted = useRef<number | string>(value);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const emptyValueRef = useRef(options.emptyValue);
+  emptyValueRef.current = options.emptyValue;
+
+  useEffect(() => {
+    if (Object.is(value, lastEmitted.current)) return;
+    lastEmitted.current = value;
+    setDraft(String(value));
+  }, [value]);
+
+  const commit = (raw: string, final: boolean) => {
+    const next = numberDraftCommit(raw, final);
+    if (!next.emit) return;
+    const emitted =
+      next.value === '' && emptyValueRef.current !== undefined ? emptyValueRef.current : next.value;
+    if (Object.is(emitted, lastEmitted.current)) return;
+    lastEmitted.current = emitted;
+    onChangeRef.current(emitted);
+  };
+
+  return {
+    focused,
+    inputProps: {
+      value: focused ? draft : String(value),
+      onChange: (event: ChangeEvent<HTMLInputElement>) => {
+        const raw = event.target.value;
+        setDraft(raw);
+        commit(raw, false);
+      },
+      onFocus: () => {
+        setFocused(true);
+        setDraft(String(value));
+      },
+      onBlur: (event: FocusEvent<HTMLInputElement>) => {
+        const raw = event.currentTarget.value;
+        setDraft(raw);
+        commit(raw, true);
+        setFocused(false);
+      }
+    }
+  };
 }
 
 export function NumberField({
@@ -95,8 +164,9 @@ export function NumberField({
   issues: LabIssue[];
   onChange: (value: number | string) => void;
 }) {
+  const { focused, inputProps } = useNumberDraft(value, onChange);
   return (
-    <Field label={label} path={path} issues={issues}>
+    <Field label={label} path={path} issues={issues} hideMessages={focused}>
       {(id, invalid) => (
         <Input
           id={id}
@@ -104,8 +174,7 @@ export function NumberField({
           autoComplete="off"
           aria-invalid={invalid || undefined}
           className="min-h-11 text-base"
-          value={String(value)}
-          onChange={(event) => onChange(parseNumeric(event.target.value))}
+          {...inputProps}
         />
       )}
     </Field>
@@ -118,6 +187,7 @@ export function SelectField({
   value,
   options,
   description,
+  help,
   issues,
   onChange
 }: {
@@ -126,11 +196,12 @@ export function SelectField({
   value: string;
   options: { value: string; label: string }[];
   description?: string;
+  help?: { text: string; label: string };
   issues: LabIssue[];
   onChange: (value: string) => void;
 }) {
   return (
-    <Field label={label} path={path} issues={issues}>
+    <Field label={label} path={path} issues={issues} help={help}>
       {(id, invalid) => (
         <>
           <select
