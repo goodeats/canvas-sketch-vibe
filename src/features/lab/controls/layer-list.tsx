@@ -6,6 +6,7 @@ import { parseLabClipboardText } from '../lab-clipboard';
 import type { LayerDraft, RecipeDraft } from '../lab-draft';
 import { LAB_EXPAND_LAYER_EVENT } from '../lab-focus';
 import { MAX_LAYERS } from '../lab-layers';
+import { blankLayerSwatchHidden, type LayerSwatchHidden, type SwatchField } from '../lab-swatches';
 import { type LabInspectorState, LayerFields, type LayerSection } from './layer-fields';
 import { LayerRow, layerTitle } from './layer-row';
 
@@ -28,6 +29,7 @@ export function LayerList({
   recipe,
   layerKeys,
   hidden,
+  swatchHidden,
   inspector: { selectedKey, openSections },
   onSelectLayer,
   onSectionToggle,
@@ -35,6 +37,7 @@ export function LayerList({
   recipeName,
   issues,
   onLayerChange,
+  onSwatchHiddenChange,
   onToggleHidden,
   onDuplicate,
   onCopyLayer,
@@ -46,6 +49,7 @@ export function LayerList({
   recipe: RecipeDraft;
   layerKeys: string[];
   hidden: boolean[];
+  swatchHidden: LayerSwatchHidden[];
   inspector: LabInspectorState;
   onSelectLayer: (key: string | null) => void;
   onSectionToggle: (section: LayerSection, open: boolean) => void;
@@ -53,6 +57,7 @@ export function LayerList({
   recipeName: string | null;
   issues: LabIssue[];
   onLayerChange: (index: number, layer: LayerDraft) => void;
+  onSwatchHiddenChange: (index: number, field: SwatchField, hidden: boolean[]) => void;
   onToggleHidden: (index: number) => void;
   onDuplicate: (index: number) => void;
   onCopyLayer: (index: number) => void;
@@ -225,6 +230,8 @@ export function LayerList({
             engineVersion={engineVersion}
             recipeName={recipeName}
             issues={issues}
+            swatchHidden={swatchHidden[selectedIndex] ?? blankLayerSwatchHidden()}
+            onSwatchHiddenChange={(field, hidden) => onSwatchHiddenChange(selectedIndex, field, hidden)}
             openSections={openSections}
             onSectionToggle={onSectionToggle}
             onChange={(next) => onLayerChange(selectedIndex, next)}

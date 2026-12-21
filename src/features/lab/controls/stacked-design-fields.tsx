@@ -33,6 +33,8 @@ export function StackedDesignFields({
   layer,
   issues,
   edit,
+  swatchHidden,
+  onSwatchHiddenChange,
   renderSingular
 }: LayerGroupProps & {
   kind: DesignStackKind;
@@ -40,7 +42,7 @@ export function StackedDesignFields({
   renderSingular: (props: LayerGroupProps) => ReactNode;
 }) {
   if (!engineSupportsDesignStack(kind, engineVersion)) {
-    return <>{renderSingular({ prefix, layer, issues, edit })}</>;
+    return <>{renderSingular({ prefix, layer, issues, edit, swatchHidden, onSwatchHiddenChange })}</>;
   }
 
   const emptyOptional = OPTIONAL_EMPTY_KINDS.includes(kind) && designStackIsEmpty(layer, kind);
@@ -83,13 +85,17 @@ export function StackedDesignFields({
                 prefix,
                 layer: viewLayer,
                 issues,
-                edit: stackEdit
+                edit: stackEdit,
+                swatchHidden,
+                onSwatchHiddenChange
               })}
             </>
           );
         }}
       />
-      {emptyOptional ? renderSingular({ prefix, layer, issues, edit }) : null}
+      {emptyOptional
+        ? renderSingular({ prefix, layer, issues, edit, swatchHidden, onSwatchHiddenChange })
+        : null}
     </>
   );
 }

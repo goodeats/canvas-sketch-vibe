@@ -16,6 +16,7 @@ import { RecipeJsonPane } from './controls/recipe-json-pane';
 import { editRecipe, type LayerDraft, type RecipeDraft } from './lab-draft';
 import type { LivePreviewCeiling } from './lab-item-estimate';
 import { LabSeedControl } from './lab-seed-control';
+import type { LayerSwatchHidden, SwatchField } from './lab-swatches';
 
 const formatCount = new Intl.NumberFormat('en-US');
 
@@ -33,11 +34,13 @@ export function LabControls({
   exportTarget,
   layerKeys,
   hidden,
+  swatchHidden,
   inspector,
   onSelectLayer,
   onSectionToggle,
   onRecipe,
   onLayerChange,
+  onSwatchHiddenChange,
   onToggleLayerHidden,
   onDuplicateLayer,
   onCopyLayer,
@@ -64,11 +67,13 @@ export function LabControls({
   exportTarget: Extract<ExportTarget, { kind: 'lab' }> | null;
   layerKeys: string[];
   hidden: boolean[];
+  swatchHidden: LayerSwatchHidden[];
   inspector: LabInspectorState;
   onSelectLayer: (key: string | null) => void;
   onSectionToggle: (section: LayerSection, open: boolean) => void;
   onRecipe: (recipe: RecipeDraft) => void;
   onLayerChange: (index: number, layer: LayerDraft) => void;
+  onSwatchHiddenChange: (index: number, field: SwatchField, hidden: boolean[]) => void;
   onToggleLayerHidden: (index: number) => void;
   onDuplicateLayer: (index: number) => void;
   onCopyLayer: (index: number) => void;
@@ -163,6 +168,7 @@ export function LabControls({
               recipe={recipe}
               layerKeys={layerKeys}
               hidden={hidden}
+              swatchHidden={swatchHidden}
               inspector={inspector}
               onSelectLayer={onSelectLayer}
               onSectionToggle={onSectionToggle}
@@ -170,6 +176,7 @@ export function LabControls({
               recipeName={typeof recipe.name === 'string' ? recipe.name : null}
               issues={issues}
               onLayerChange={onLayerChange}
+              onSwatchHiddenChange={onSwatchHiddenChange}
               onToggleHidden={onToggleLayerHidden}
               onDuplicate={onDuplicateLayer}
               onCopyLayer={onCopyLayer}

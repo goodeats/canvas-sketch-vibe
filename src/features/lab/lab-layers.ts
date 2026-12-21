@@ -1,5 +1,6 @@
 import type { LabIssue } from '@shared/rolls/lab';
 import { blankLayer, type RecipeDraft } from './lab-draft';
+import { filterLayerSwatches, type LayerSwatchHidden } from './lab-swatches';
 
 /** recipeV1 allows at least one layer and at most eight. */
 export const MIN_LAYERS = 1;
@@ -64,14 +65,20 @@ export interface VisibleRecipe {
   indexMap: number[];
 }
 
-/** Filter hidden layers out for previewing, keeping a map back to the full recipe. */
-export function visibleRecipe(recipe: RecipeDraft, hidden: boolean[]): VisibleRecipe {
+/** Filter hidden layers and muted swatches out for previewing, keeping a map back to the full recipe. */
+export function visibleRecipe(
+  recipe: RecipeDraft,
+  hidden: boolean[],
+  swatchHidden: LayerSwatchHidden[] = []
+): VisibleRecipe {
   const indexMap: number[] = [];
-  const layers = recipe.layers.filter((_layer, index) => {
-    if (hidden[index] === true) return false;
-    indexMap.push(index);
-    return true;
-  });
+  const layers = recipe.layers
+    .filter((_layer, index) => {
+      if (hidden[index] === true) return false;
+      indexMap.push(index);
+      return true;
+    })
+    .map((layer, visibleIndex) => filterLayerSwatches(layer, swatchHidden[indexMap[visibleIndex]]));
   return { recipe: { ...recipe, layers }, indexMap };
 }
 
