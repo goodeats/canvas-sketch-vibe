@@ -2,6 +2,7 @@ import type { LabIssue } from '@shared/rolls/lab';
 import type { ReactNode } from 'react';
 import { Input } from '@/components/ui/input';
 import type { LayerDraft } from '../lab-draft';
+import type { LayerSwatchHidden, SwatchField } from '../lab-swatches';
 import { Field, NumberField, SelectField } from './field-helpers';
 import { InspectorSection } from './inspector-section';
 import { LayerFillFields } from './layer-fill-fields';
@@ -44,6 +45,8 @@ export function LayerFields({
   engineVersion,
   recipeName,
   issues,
+  swatchHidden,
+  onSwatchHiddenChange,
   openSections,
   onSectionToggle,
   onChange
@@ -53,6 +56,8 @@ export function LayerFields({
   engineVersion: string;
   recipeName: string | null;
   issues: LabIssue[];
+  swatchHidden?: LayerSwatchHidden;
+  onSwatchHiddenChange?: (field: SwatchField, hidden: boolean[]) => void;
   openSections: LabInspectorState['openSections'];
   onSectionToggle: (section: LayerSection, open: boolean) => void;
   onChange: (layer: LayerDraft) => void;
@@ -63,7 +68,7 @@ export function LayerFields({
     change(next);
     onChange(next);
   };
-  const group = { prefix, layer, issues, edit };
+  const group = { prefix, layer, issues, edit, swatchHidden, onSwatchHiddenChange };
 
   function section(title: LayerSection, paths: string[], children: ReactNode) {
     const issueCount = issues.filter((issue) =>

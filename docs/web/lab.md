@@ -219,6 +219,17 @@ land on its edges and random triangles fill it. Negative and oversized values
 are allowed; the outer canvas still clips. Framed tessellate on engine 2.8.0+
 also clips to the frame. Percent bases for size and line still use the canvas.
 
+### Mute palette swatches
+
+Each palette swatch (and each Fill `match-stroke` color) has an eye toggle
+beside the trash button. Clicking it dims the row and mutes that color from the
+live preview without deleting it, so you can turn it back on in place. At least
+one swatch stays visible: the eye and trash buttons disable for the last visible
+swatch. Muted swatches follow the layer when you duplicate or reorder it, and
+stay muted while inspector sections are collapsed. Like the layer eye, the mute
+state is local to the Lab session: **Save as roll**, **Export**, and **Recipe
+JSON** still include every color.
+
 ### Saved palettes
 
 On the layer you are editing, **Apply palette**, **Save palette**, **Save as**,

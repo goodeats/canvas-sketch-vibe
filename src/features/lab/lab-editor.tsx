@@ -42,6 +42,14 @@ import {
 import { describeSaveFailure, missingNameFailure } from './lab-save-error';
 import { LabStage } from './lab-stage';
 import { LabStart } from './lab-start';
+import {
+  blankLayerSwatchHidden,
+  cloneLayerSwatchHidden,
+  type LayerSwatchHidden,
+  resizeSwatchHidden,
+  type SwatchField,
+  setSwatchHiddenField
+} from './lab-swatches';
 import { OnionSkinToggle } from './onion-skin';
 import { ThreadFlipbook } from './thread-flipbook';
 import { frameNeighbours } from './thread-frames';
@@ -107,6 +115,9 @@ function LabSession({
   const [hidden, setHidden] = useState<boolean[]>(() =>
     Array.from({ length: recipe?.layers.length ?? 0 }, () => false)
   );
+  const [swatchHidden, setSwatchHidden] = useState<LayerSwatchHidden[]>(() =>
+    Array.from({ length: recipe?.layers.length ?? 0 }, blankLayerSwatchHidden)
+  );
   const [seed, setSeed] = useState(source?.seed ?? '');
   const [engineVersion, setEngineVersion] = useState(source?.engineVersion ?? ENGINE_VERSION);
   const [parentRollId, setParentRollId] = useState<string | null>(source?.parentRollId ?? null);
@@ -118,7 +129,10 @@ function LabSession({
   const [forcedIssues, setForcedIssues] = useState<LabIssue[] | null>(null);
   const [forcedError, setForcedError] = useState<string | null>(null);
   const [, bumpHistory] = useReducer((value: number) => value + 1, 0);
-  const visible = useMemo(() => (recipe ? visibleRecipe(recipe, hidden) : null), [recipe, hidden]);
+  const visible = useMemo(
+    () => (recipe ? visibleRecipe(recipe, hidden, swatchHidden) : null),
+    [recipe, hidden, swatchHidden]
+  );
   const allHidden = Boolean(recipe) && (visible?.recipe.layers.length ?? 0) === 0;
   const preview = useLabPreview(
     startOpen || allHidden ? null : (visible?.recipe ?? null),
@@ -173,6 +187,7 @@ function LabSession({
       engineVersion,
       layerKeys,
       hidden,
+      swatchHidden,
       selectedLayerKey
     };
   }
@@ -191,6 +206,7 @@ function LabSession({
     setEngineVersion(snapshot.engineVersion);
     setLayerKeys(snapshot.layerKeys);
     setHidden(snapshot.hidden);
+    setSwatchHidden(snapshot.swatchHidden);
     setSelectedLayerKey(snapshot.selectedLayerKey);
     bumpHistory();
   }
@@ -226,6 +242,7 @@ function LabSession({
     setLayerKeys(nextKeys);
     setSelectedLayerKey(nextKeys[0] ?? null);
     setHidden(next.layers.map(() => false));
+    setSwatchHidden(Array.from({ length: next.layers.length }, blankLayerSwatchHidden));
     setEngineVersion(ENGINE_VERSION);
     setSeed(nextSeed);
     setStartOpen(false);
@@ -244,6 +261,7 @@ function LabSession({
     setLayerKeys(nextKeys);
     setSelectedLayerKey((key) => (key && !nextKeys.includes(key) ? (nextKeys[0] ?? null) : key));
     setHidden((values) => resizeHidden(values, next.layers.length));
+    setSwatchHidden((values) => resizeSwatchHidden(values, next.layers.length));
   }
 
   function setLayerAt(index: number, layer: LayerDraft) {
@@ -267,6 +285,7 @@ function LabSession({
     setRecipe(next);
     setLayerKeys((keys) => moveAt(keys, from, to));
     setHidden((values) => moveAt(values, from, to));
+    setSwatchHidden((values) => moveAt(values, from, to));
   }
 
   function duplicateLayerAt(index: number): boolean {
@@ -279,6 +298,9 @@ function LabSession({
     setLayerKeys((keys) => insertAt(keys, index + 1, crypto.randomUUID()));
     // A duplicate starts visible even when the original is hidden.
     setHidden((values) => insertAt(values, index + 1, false));
+    setSwatchHidden((values) =>
+      insertAt(values, index + 1, cloneLayerSwatchHidden(values[index] ?? blankLayerSwatchHidden()))
+    );
     return true;
   }
 
@@ -293,6 +315,7 @@ function LabSession({
     setLayerKeys(nextKeys);
     setSelectedLayerKey((key) => (key === layerKeys[index] ? (nextKeys[0] ?? null) : key));
     setHidden((values) => removeAt(values, index));
+    setSwatchHidden((values) => removeAt(values, index));
   }
 
   function addNewLayer() {
@@ -304,12 +327,28 @@ function LabSession({
     setRecipe(next);
     setLayerKeys((keys) => [...keys, crypto.randomUUID()]);
     setHidden((values) => [...values, false]);
+    setSwatchHidden((values) => [...values, blankLayerSwatchHidden()]);
   }
 
   function toggleLayerHidden(index: number) {
     recordChange(null);
     clearForced();
     setHidden((values) => toggleHidden(values, index));
+  }
+
+  function setLayerSwatchHidden(index: number, field: SwatchField, hidden: boolean[]) {
+    if (!recipe) return;
+    const current = swatchHidden[index]?.[field] ?? [];
+    if (
+      current.length === hidden.length &&
+      current.every((value, itemIndex) => value === hidden[itemIndex])
+    ) {
+      return;
+    }
+    const key = layerKeys[index] ?? `layer-${index}`;
+    recordChange(`layer:${key}`);
+    clearForced();
+    setSwatchHidden((values) => setSwatchHiddenField(values, index, field, hidden));
   }
 
   function pasteLayer(layer: LayerDraft, afterIndex: number | null) {
@@ -322,12 +361,14 @@ function LabSession({
     setRecipe(next);
     setLayerKeys((keys) => insertAt(keys, insertIndex, newKey));
     setHidden((values) => insertAt(values, insertIndex, false));
+    setSwatchHidden((values) => insertAt(values, insertIndex, blankLayerSwatchHidden()));
     setSelectedLayerKey(newKey);
   }
 
   function pasteRecipe(next: RecipeDraft) {
     recordChange(null);
     applyRecipe(next, null, { record: false });
+    setSwatchHidden(Array.from({ length: next.layers.length }, blankLayerSwatchHidden));
   }
 
   function copyLayerAt(index: number) {
@@ -466,6 +507,7 @@ function LabSession({
       exportTarget={labExportTarget}
       layerKeys={layerKeys}
       hidden={hidden}
+      swatchHidden={swatchHidden}
       inspector={{ selectedKey: selectedLayerKey, openSections }}
       onSelectLayer={setSelectedLayerKey}
       onSectionToggle={(section, open) =>
@@ -473,6 +515,7 @@ function LabSession({
       }
       onRecipe={applyRecipe}
       onLayerChange={setLayerAt}
+      onSwatchHiddenChange={setLayerSwatchHidden}
       onToggleLayerHidden={toggleLayerHidden}
       onDuplicateLayer={duplicateLayerAt}
       onCopyLayer={copyLayerAt}
