@@ -104,6 +104,8 @@ When shipping a new engine version:
 
 A major bump (same recipe + seed, different scene) still re-renders guide images. It does not edit an existing file under `test/__goldens__/` or `fixtures/` (`pr-guard`); add a new fixture and golden for the new behavior and leave the old pair byte-identical. Old engines keep their historical goldens.
 
+**Frozen snapshots stay the default (T-29; PAT-347).** Do not collapse, DRY, or delete historical engine files, compat fixtures, or goldens to reduce duplication. A future-only alternative (drop or stop freezing snapshots and let newer code handle old pins) is deferred and needs Pat's call plus the pinned recipe + seed compatibility evidence in `docs/tech-decisions.md` (T-29): stored pin inventory, exact scene JSON + SVG comparison across every released version, real stored revisions/rolls, a mismatch policy, and a measured cost. No implementation is authorized.
+
 ## Scene `sceneVersion`
 
 **Think about:** renderers (SVG, PNG, later Three.js) and MCP clients that read scene JSON.
