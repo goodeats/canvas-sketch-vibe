@@ -9,4 +9,6 @@ export type LayerGroupProps = {
   layer: LayerDraft;
   issues: LabIssue[];
   edit: EditLayer;
+  /** Lets the image stack's + button open the photo picker before an entry exists. */
+  registerImagePicker?: (open: (() => void) | null) => void;
 };
