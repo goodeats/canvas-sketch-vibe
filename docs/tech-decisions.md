@@ -468,6 +468,15 @@ One cap sits outside the tool, at the hosted transport (PAT-156, PAT-151, PAT-27
 - **Alternatives:** one static favicon (no generative mark); client `useEffect` generation (flash before the icon appears); a `/favicon.svg` route (extra request and cache semantics).
 - **Revisit when:** the favicon must be a cacheable URL, or non-share pages need a default social image.
 
+### T-55 Artwork store extraction boundary (88%) (PAT-345)
+
+- **Decision:** after PAT-334's publication persistence extraction, the next boundary is **collections** behind the existing `store.artwork.*` API: add `CollectionStore` in `server/persistence/collection-store.ts`, construct it on `AppStore`, and keep `ArtworkStore`'s seven collection methods as delegates. Offers, campaigns, landing reads, and dashboard reads stay in `ArtworkStore` for now. No schema or migration changes. Full map: [`docs/plans/artwork-store-extraction.md`](plans/artwork-store-extraction.md).
+- **Why:** collections are the smallest remaining domain (two tables, seven methods), have no publication/campaign dependencies, need no cross-domain transaction, and already have an isolated regression suite (`collection-store.test.ts`); offers and campaigns still share publication/offer/landing lookups and should wait.
+- **Alternatives:** extract offers next (pulls in publication/campaign detail reads and shared offer helpers); extract campaigns next (largest fan-out, six-table landing read); split landing or dashboard reads into stores (read-only, no write ownership); stop now (leaves the 1,707-line multi-domain class).
+- **Revisit when:** offers/campaigns extraction is scheduled, a shared roll-projection query is needed by a second extracted store, or the extraction touches services, routes, or schema.
+
+---
+
 ## Watchlist
 
 | Item | Why it matters | Check |
@@ -552,3 +561,4 @@ One cap sits outside the tool, at the hosted transport (PAT-156, PAT-151, PAT-27
 | 2026-12-12 | agent | T-52 (PAT-215): generative 3-triangle tab favicon from the root loader; `pageMeta()` for `trAIngles` titles + default description/OG; share/landing meta and static PWA icons unchanged. |
 | 2026-12-12 | agent | T-53 (PAT-233): shared surface/hairline/density tokens, shadcn density variants, and registry layouts `app-header`, `app-shell`, `library-layout`, `editor-layout`. `lab-sidebar` stays the older shell name. |
 | 2026-12-12 | agent | T-54 (PAT-266): shared photo normalize (HEIC/JPEG/WebP/PNG → ≤512 KiB PNG); Lab client-first + `heic-decode` server fallback; sketch HEIC intake. |
+| 2026-12-21 | agent | T-55 (PAT-345): plan next artwork-store extraction after publications — collections next behind existing store API (`CollectionStore`), offers/campaigns/landing/dashboard stay; transaction ownership, shared queries, callers, and regression tests documented in `docs/plans/artwork-store-extraction.md`. No code moves or schema changes. |
