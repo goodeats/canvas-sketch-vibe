@@ -157,6 +157,43 @@ export function isAllowedFrozenDiff(diff) {
   return changed && (addedThrow || (removedLivePngImport && addedFrozenPngImport));
 }
 
+// Advisory only. Never use a PR-controlled checkout to authorize a merge.
+export function classifyReviewRisk(files, labels = '') {
+  const paths = files.flatMap((file) => [file.path, file.oldPath].filter(Boolean));
+  if (
+    paths.some(
+      (path) =>
+        isInfraPath(path) ||
+        /^(?:\.github\/|scripts\/|AGENTS\.md$)|(?:^|\/)(?:package\.json$|auth|security|secrets?|deploy|\.env)/i.test(
+          path
+        )
+    )
+  ) {
+    return 'protected (infrastructure, policy or sensitive path)';
+  }
+  const tags = splitLabels(labels);
+  if (tags.includes('local-experiment')) return 'hold (local experiment)';
+  if (tags.includes('needs-review')) return 'independent (requested)';
+  if (
+    files.length &&
+    files.length <= 3 &&
+    files.every(
+      (file) =>
+        ['A', 'M'].includes(normalizeStatus(file.status)) &&
+        !file.oldPath &&
+        /^(?:README\.md|docs\/.+\.md|(?:packages|shared|src)\/.+\.test\.ts)$/.test(file.path)
+    )
+  ) {
+    return 'routine (small file set, docs or tests only)';
+  }
+  return 'independent (application, complex or unknown change)';
+}
+
+export function reviewHead(event) {
+  const sha = event?.pull_request?.head?.sha;
+  return typeof sha === 'string' && /^[a-f0-9]{40}$/.test(sha) ? sha : 'unknown';
+}
+
 function splitLabels(labels) {
   if (Array.isArray(labels)) return labels;
   return String(labels ?? '')
@@ -341,10 +378,24 @@ function main() {
   const files = args.filesJson
     ? filesFromApi(JSON.parse(readFileSync(args.filesJson, 'utf8')))
     : filesFromGit(process.env.BASE_REF || 'origin/dev');
+  const labels = args.labels ?? process.env.PR_LABELS ?? '';
+  if (args.mode !== 'merge-gate') {
+    let head = 'unknown';
+    if (process.env.GITHUB_EVENT_PATH) {
+      try {
+        head = reviewHead(JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')));
+      } catch {
+        // Missing event metadata must not affect the guard.
+      }
+    }
+    console.log(
+      `::notice title=Advisory review::${classifyReviewRisk(files, labels)} | head ${head} | ${files.length} files`
+    );
+  }
   const result = evaluatePrGuard({
     files,
     engineVersion,
-    labels: args.labels ?? process.env.PR_LABELS ?? '',
+    labels,
     author: args.author ?? process.env.PR_AUTHOR ?? '',
     mode: args.mode ?? 'ci'
   });

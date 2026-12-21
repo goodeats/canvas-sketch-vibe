@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  classifyReviewRisk,
   evaluatePrGuard,
   isAllowedFrozenDiff,
   isInfraPath,
   parseNameStatus,
-  readEngineVersion
+  readEngineVersion,
+  reviewHead
 } from './pr-guard.js';
 
 // CI checks out a shallow clone, so these are the real `git diff -U0 <rev>^ <rev>`
@@ -199,5 +201,51 @@ describe('pr-guard', () => {
       files: [{ status: 'modified', path: 'packages/triangle-core/src/engines/image-v1-4-0.ts', patch: null }]
     });
     expect(result.ok).toBe(false);
+  });
+});
+
+describe('advisory review routing', () => {
+  const docs = { status: 'modified', path: 'docs/help.md' };
+  it('only suggests routine for limited additions and edits', () => {
+    expect(classifyReviewRisk([docs, { status: 'A', path: 'packages/core/test/a.test.ts' }])).toMatch(
+      /^routine/
+    );
+    for (const path of [
+      'shared/templates/path-point.test.ts',
+      'src/features/rolls/components/roll-time.test.ts'
+    ]) {
+      expect(classifyReviewRisk([{ status: 'M', path }])).toMatch(/^routine/);
+    }
+    for (const files of [
+      [],
+      Array(4).fill(docs),
+      [{ ...docs, status: 'D' }],
+      [docs, { status: 'M', path: 'app/Button.tsx' }]
+    ]) {
+      expect(classifyReviewRisk(files)).toMatch(/^independent/);
+    }
+    expect(classifyReviewRisk([docs], 'automerge,needs-review')).toMatch(/^independent/);
+    expect(classifyReviewRisk([docs], 'local-experiment')).toMatch(/^hold/);
+  });
+  it('keeps protected paths visible through renames and labels', () => {
+    for (const path of [
+      'fly.toml',
+      'package-lock.json',
+      '.github/workflows/ci.yml',
+      'scripts/pr-guard.ts',
+      'src/auth.ts',
+      'AGENTS.md'
+    ]) {
+      expect(classifyReviewRisk(parseNameStatus(`R100\t${path}\tdocs/help.md`), 'automerge')).toMatch(
+        /^protected/
+      );
+      expect(classifyReviewRisk([docs, { status: 'A', path }])).toMatch(/^protected/);
+    }
+  });
+  it('reports only a validated PR head, never a synthetic merge SHA', () => {
+    const sha = 'a'.repeat(40);
+    expect(reviewHead({ pull_request: { head: { sha } } })).toBe(sha);
+    expect(reviewHead({ sha })).toBe('unknown');
+    expect(reviewHead({ pull_request: { head: { sha: `${sha}\n::error::` } } })).toBe('unknown');
   });
 });

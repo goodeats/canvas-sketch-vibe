@@ -59,6 +59,17 @@ The subshell and Git commands preserve the current branch, index and working tre
 
 During authorized work, verify the pushed SHA at each milestone and append a Linear ticket comment with the builder, time, branch, remote SHA, PR, checks and tested SHA, next action and ownership (active or released). Flag any unpushed work. Only the designated summary writer updates `CURRENT_STATE`, patching the revision and changes together. On conflict, reread and reconcile.
 
+### Advisory review routing
+
+The existing pr-guard CI job reports a suggestion, the PR event head SHA and file count. The active orchestrator (Grok or Codex) checks the actual diff and the pending reviews checklist below. The PR checkout can change its own report. Missing evidence, a stale head or a large change needs manual assessment.
+
+- **Protected** flags infrastructure, scripts, manifests, repository policy and sensitive path names on either side of a rename. Apply existing Pat approval rules and Dependabot exceptions.
+- **Independent** covers application changes, unknown scope and explicit `needs-review`. Route to an independent stronger reviewer and verify their verdict against the exact head.
+- **Routine** suggests up to three added or modified Markdown docs or TypeScript unit tests in known directories. File count says nothing about line count or behavior.
+- **Hold** signals `local-experiment`. The hold still applies when a protected path takes precedence.
+
+This pilot never dispatches a reviewer, changes labels or grants or blocks a merge. Any future enforcement must check the current head and independent evidence from trusted base code.
+
 ### Pending reviews
 
 **Resume is read-only.** Page through every open PR targeting `dev` on GitHub, including drafts and unlabeled PRs. Reconcile against Linear ticket comments, ORCHESTRATION_RULES and CURRENT_STATE. A previous orchestrator may have stopped before checkpointing. Report missing access or incomplete results explicitly. Never infer an empty queue from a failed lookup.
