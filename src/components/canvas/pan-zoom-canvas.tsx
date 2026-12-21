@@ -131,9 +131,10 @@ function CanvasZoomControls({
 
   return (
     <div
-      className="pointer-events-auto absolute right-3 bottom-3 flex max-w-[calc(100%-1.5rem)] items-center gap-0.5 rounded-full border border-border/70 bg-background/85 p-1 shadow-sm backdrop-blur"
+      className="pointer-events-auto absolute bottom-3 left-1/2 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-0.5 rounded-full border border-border/70 bg-background/85 p-1 shadow-sm backdrop-blur"
       role="toolbar"
       aria-label={ariaLabel}
+      data-zoom-toolbar=""
     >
       <IconButton
         type="button"

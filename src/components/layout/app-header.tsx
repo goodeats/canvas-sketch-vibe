@@ -1,7 +1,8 @@
-import { PanelLeft, PanelRight } from 'lucide-react';
+import { PanelLeft, PanelRight, SlidersHorizontal } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-import { IconButton } from '@/components/ui/icon-button';
+import { Button } from '@/components/ui/button';
+import { ControlTooltip, IconButton } from '@/components/ui/icon-button';
 
 /**
  * Unified single-row header for the signed-in shell.
@@ -21,6 +22,7 @@ export function AppHeader({
   onToggleLeft,
   hasRight,
   rightLabel,
+  rightPhoneLabel,
   rightExpanded,
   rightControls,
   onToggleRight
@@ -37,6 +39,8 @@ export function AppHeader({
   onToggleLeft: (button: HTMLButtonElement) => void;
   hasRight: boolean;
   rightLabel: string;
+  /** Visible phone label for the controls edge (e.g. "Controls" on Lab). */
+  rightPhoneLabel: string;
   rightExpanded: boolean;
   rightControls?: string;
   onToggleRight: (button: HTMLButtonElement) => void;
@@ -47,7 +51,7 @@ export function AppHeader({
       data-app-header="unified"
       className="app-topbar sticky top-0 z-30 flex shrink-0 flex-col justify-end border-b border-hairline bg-surface-raised/90 backdrop-blur-md"
     >
-      <div className="flex h-12 items-center gap-1.5 px-2">
+      <div className="flex h-12 items-center gap-1 px-2 md:gap-1.5">
         <IconButton
           type="button"
           variant="ghost"
@@ -60,7 +64,7 @@ export function AppHeader({
         >
           <PanelLeft />
         </IconButton>
-        <div className="app-top-mark min-w-0 items-center gap-2">{brand}</div>
+        <div className="app-top-mark min-w-0 shrink items-center gap-2">{brand}</div>
         <div
           ref={titleRef}
           data-app-header-title=""
@@ -68,23 +72,33 @@ export function AppHeader({
         >
           {title}
         </div>
-        <div className="ml-auto flex shrink-0 items-center gap-1">
-          <div ref={actionsRef} data-app-header-actions="" className="flex shrink-0 items-center gap-1">
+        <div className="ml-auto flex min-w-0 shrink-0 items-center gap-1">
+          <div
+            ref={actionsRef}
+            data-app-header-actions=""
+            className="flex min-w-0 shrink-0 items-center gap-1"
+          >
             {actions}
           </div>
           {hasRight ? (
-            <IconButton
-              type="button"
-              variant="ghost"
-              data-panel-toggle="right"
-              className="size-11"
-              label={rightLabel}
-              aria-expanded={rightExpanded}
-              aria-controls={rightControls}
-              onClick={(event) => onToggleRight(event.currentTarget)}
-            >
-              <PanelRight />
-            </IconButton>
+            <ControlTooltip label={rightLabel}>
+              <Button
+                type="button"
+                variant="outline"
+                data-panel-toggle="right"
+                className="min-h-11 shrink-0 gap-1.5 px-2.5 md:size-11 md:gap-0 md:border-transparent md:bg-transparent md:px-0 md:shadow-none md:hover:bg-accent"
+                aria-label={rightLabel}
+                aria-expanded={rightExpanded}
+                aria-controls={rightControls}
+                onClick={(event) => onToggleRight(event.currentTarget)}
+              >
+                <SlidersHorizontal className="size-4 md:hidden" aria-hidden="true" />
+                <PanelRight className="hidden size-4 md:inline" aria-hidden="true" />
+                <span className="font-medium text-sm md:hidden">
+                  {rightExpanded ? 'Close' : rightPhoneLabel}
+                </span>
+              </Button>
+            </ControlTooltip>
           ) : null}
         </div>
       </div>

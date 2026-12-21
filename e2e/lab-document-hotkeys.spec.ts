@@ -9,7 +9,7 @@ function shown(page: Page) {
 async function openControls(page: Page) {
   const save = shown(page).getByRole('button', { name: 'Save as roll' });
   if (await save.isVisible()) return;
-  await page.getByRole('button', { name: 'Open details' }).click();
+  await page.getByRole('button', { name: 'Open controls' }).click();
   await expect(shown(page).getByRole('button', { name: 'Save as roll' })).toBeVisible();
 }
 

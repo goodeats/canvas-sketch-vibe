@@ -169,6 +169,9 @@ function writeRightCookie(open: boolean) {
   document.cookie = `${PANEL_RIGHT_COOKIE}=${open}; path=/; max-age=${PANEL_COOKIE_MAX_AGE_SECONDS}`;
 }
 
+/** Right-edge chrome name: Lab uses controls; library detail keeps details. */
+export type AppPanelsRightEdge = 'details' | 'controls';
+
 export function AppPanels({
   left,
   right,
@@ -179,6 +182,7 @@ export function AppPanels({
   headerActions,
   defaultLeftOpen = true,
   defaultRightOpen = false,
+  rightEdge = 'details',
   layout = 'auto',
   className
 }: {
@@ -191,6 +195,8 @@ export function AppPanels({
   headerActions?: ReactNode;
   defaultLeftOpen?: boolean;
   defaultRightOpen?: boolean;
+  /** Accessible + phone label stem for the controls edge (PAT-352). */
+  rightEdge?: AppPanelsRightEdge;
   /** Stories pin a width. Production follows the viewport. */
   layout?: AppPanelsLayout;
   className?: string;
@@ -211,6 +217,7 @@ export function AppPanels({
         headerTitle={headerTitle}
         headerActions={headerActions}
         defaultRightOpen={defaultRightOpen}
+        rightEdge={rightEdge}
         layout={layout}
       >
         {children}
@@ -228,6 +235,7 @@ function AppPanelsFrame({
   headerTitle,
   headerActions,
   defaultRightOpen,
+  rightEdge,
   layout
 }: {
   left: ReactNode;
@@ -238,6 +246,7 @@ function AppPanelsFrame({
   headerTitle?: ReactNode;
   headerActions?: ReactNode;
   defaultRightOpen: boolean;
+  rightEdge: AppPanelsRightEdge;
   layout: AppPanelsLayout;
 }) {
   const { open: leftOpen, setOpen: setLeftOpen } = useSidebar();
@@ -372,7 +381,10 @@ function AppPanelsFrame({
   const leftExpanded = overlay ? leftOverlay : leftOpen;
   const rightExpanded = overlay ? rightOverlay : rightOpen;
   const leftLabel = leftExpanded ? 'Close navigation' : 'Open navigation';
-  const rightLabel = rightExpanded ? 'Close details' : 'Open details';
+  const rightTitle = rightEdge === 'controls' ? 'Controls' : 'Details';
+  const rightPhoneLabel = rightTitle;
+  const rightLabel = rightExpanded ? `Close ${rightEdge}` : `Open ${rightEdge}`;
+  const closeRightLabel = `Close ${rightEdge}`;
   const closeLeftSwipe = useSwipeClose('x', () => setLeftOverlay(false));
   const showDockedRight = hasRight && !overlay && rightOpen;
 
@@ -411,6 +423,7 @@ function AppPanelsFrame({
           onToggleLeft={toggleLeft}
           hasRight={hasRight}
           rightLabel={rightLabel}
+          rightPhoneLabel={rightPhoneLabel}
           rightExpanded={rightExpanded}
           rightControls={
             hasRight
@@ -432,7 +445,7 @@ function AppPanelsFrame({
       {showDockedRight ? (
         <aside
           id="app-details-docked"
-          aria-label="Details"
+          aria-label={rightTitle}
           data-panel="right"
           data-state="expanded"
           data-collapsible=""
@@ -493,12 +506,12 @@ function AppPanelsFrame({
           >
             <div className="flex h-full min-h-0 flex-col pt-[env(safe-area-inset-top,0px)]">
               <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b px-2">
-                <SheetTitle className="px-2">Details</SheetTitle>
+                <SheetTitle className="px-2">{rightTitle}</SheetTitle>
                 <IconButton
                   type="button"
                   variant="ghost"
                   className="size-11"
-                  label="Close details"
+                  label={closeRightLabel}
                   onClick={() => setRightOverlay(false)}
                 >
                   <X />
@@ -527,7 +540,7 @@ function AppPanelsFrame({
             aria-describedby={detailsTitleId}
           >
             <SheetHeader className="sr-only">
-              <SheetTitle>Details</SheetTitle>
+              <SheetTitle>{rightTitle}</SheetTitle>
               <SheetDescription id={detailsTitleId}>Context for this page.</SheetDescription>
             </SheetHeader>
             <div className="flex justify-end p-2">
@@ -535,7 +548,7 @@ function AppPanelsFrame({
                 type="button"
                 variant="ghost"
                 className="size-11"
-                label="Close details"
+                label={closeRightLabel}
                 onClick={() => setRightOverlay(false)}
               >
                 <X />

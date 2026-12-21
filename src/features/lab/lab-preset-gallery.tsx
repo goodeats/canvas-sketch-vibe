@@ -1,10 +1,10 @@
 import { ENGINE_VERSION } from '@canvas-sketch-vibe/triangle-core';
 import type { LabPresetOption } from '@shared/rolls/lab';
-import { ImageOff, LayoutGrid, Search, X } from 'lucide-react';
+import { ImageOff, Search, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
 import type { RecipeDraft } from './lab-draft';
@@ -173,23 +173,25 @@ export function LabPresetGallery({
   );
 }
 
-export function LabPresetDialog({ presets }: { presets: LabPresetOption[] }) {
-  const [open, setOpen] = useState(false);
+/** Controlled presets dialog. Callers own the open trigger (header button or More menu). */
+export function LabPresetDialog({
+  presets,
+  open,
+  onOpenChange
+}: {
+  presets: LabPresetOption[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <IconButton type="button" variant="outline" className="min-h-11 min-w-11" label="Presets">
-          <LayoutGrid aria-hidden="true" />
-          <span className="hidden sm:inline">Presets</span>
-        </IconButton>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className="max-h-[85svh] overflow-y-auto sm:max-w-3xl"
         aria-describedby={undefined}
         showCloseButton={false}
       >
         <DialogTitle className="pr-10">Presets</DialogTitle>
-        <LabPresetGallery presets={presets} onChoose={() => setOpen(false)} />
+        <LabPresetGallery presets={presets} onChoose={() => onOpenChange(false)} />
         <DialogClose asChild>
           <IconButton
             type="button"
