@@ -165,6 +165,44 @@ describe('publication store', () => {
     }
   });
 
+  it('keeps tracked increments when saving notes from an older publication form', () => {
+    const { store, offer } = seed();
+    try {
+      const input = { ...saleInput, offerId: offer.id, clicks: 4 };
+      const publication = store.artwork.createPublication(input);
+
+      expect(store.artwork.incrementPublicationClicks(publication.id)).toBe(5);
+      const saved = store.artwork.updatePublication(publication.id, { ...input, notes: 'Updated notes.' });
+      expect(saved).toMatchObject({ clicks: 5, notes: 'Updated notes.' });
+      expect(store.artwork.incrementPublicationClicks(publication.id)).toBe(6);
+      expect(store.artwork.getPublication(publication.id).clicks).toBe(6);
+    } finally {
+      store.close();
+    }
+  });
+
+  it('rejects a stale manual click correction before saving any changes', () => {
+    const { store, offer } = seed();
+    try {
+      const input = { ...saleInput, offerId: offer.id, clicks: 4 };
+      const publication = store.artwork.createPublication(input);
+      store.artwork.incrementPublicationClicks(publication.id);
+      const edited = { ...input, notes: 'Updated notes.' };
+
+      expect(() =>
+        store.artwork.updatePublication(publication.id, edited, { expected: 4, value: 0 })
+      ).toThrow(/click count changed/i);
+      expect(store.artwork.getPublication(publication.id)).toMatchObject({ clicks: 5, notes: input.notes });
+
+      expect(
+        store.artwork.updatePublication(publication.id, edited, { expected: 5, value: 0 })
+      ).toMatchObject({ clicks: 0, notes: 'Updated notes.' });
+      expect(store.artwork.incrementPublicationClicks(publication.id)).toBe(1);
+    } finally {
+      store.close();
+    }
+  });
+
   it('reports missing publications, offers, and rolls', () => {
     const { store, offer } = seed();
     try {

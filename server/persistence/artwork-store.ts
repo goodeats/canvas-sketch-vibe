@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { recipeRevisions, recipes, rolls, StoreError } from '@canvas-sketch-vibe/triangle-core/store';
-import { and, count, desc, eq, inArray, ne, or } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import {
   artworkVariants,
   campaigns,
@@ -842,10 +842,14 @@ export class ArtworkStore {
     return this.getPublication(id);
   }
 
-  updatePublication(publicationId: string, input: PublicationInputRow): PublicationDetailRow {
+  updatePublication(
+    publicationId: string,
+    input: Omit<PublicationInputRow, 'clicks'>,
+    clickCorrection?: { expected: number; value: number }
+  ): PublicationDetailRow {
     this.assertPublication(publicationId);
     this.assertPublicationLinks(input);
-    this.db
+    const result = this.db
       .update(publications)
       .set({
         type: input.type,
@@ -859,7 +863,7 @@ export class ArtworkStore {
         visits: input.visits,
         favorites: input.favorites,
         orders: input.orders,
-        clicks: input.clicks,
+        clicks: clickCorrection?.value,
         referralTag: input.referralTag,
         renewsAt: input.renewsAt,
         notes: input.notes,
@@ -868,8 +872,19 @@ export class ArtworkStore {
         targetOfferId: input.targetOfferId,
         updatedAt: now()
       })
-      .where(eq(publications.id, publicationId))
+      .where(
+        and(
+          eq(publications.id, publicationId),
+          clickCorrection && eq(publications.clicks, clickCorrection.expected)
+        )
+      )
       .run();
+    if (result.changes === 0) {
+      this.assertPublication(publicationId);
+      throw new StoreError(
+        'The click count changed while you were editing. Review the current count and try again.'
+      );
+    }
     return this.getPublication(publicationId);
   }
 
@@ -1054,18 +1069,13 @@ export class ArtworkStore {
   /** First-party click count for `/go/:publicationId` (PAT-231). */
   incrementPublicationClicks(publicationId: string): number {
     const row = this.db
-      .select({ clicks: publications.clicks })
-      .from(publications)
+      .update(publications)
+      .set({ clicks: sql`${publications.clicks} + 1`, updatedAt: now() })
       .where(eq(publications.id, publicationId))
+      .returning({ clicks: publications.clicks })
       .get();
     if (!row) throw new StoreError(`no publication with id "${publicationId}"`);
-    const next = row.clicks + 1;
-    this.db
-      .update(publications)
-      .set({ clicks: next, updatedAt: now() })
-      .where(eq(publications.id, publicationId))
-      .run();
-    return next;
+    return row.clicks;
   }
 
   createCampaignVariant(campaignId: string, input: CampaignVariantInputRow): CampaignDetailRow {
@@ -1604,7 +1614,9 @@ export class ArtworkStore {
     if (!row) throw new StoreError(`no publication with id "${publicationId}"`);
   }
 
-  private assertPublicationLinks(input: PublicationInputRow): void {
+  private assertPublicationLinks(
+    input: Pick<PublicationInputRow, 'rollId' | 'offerId' | 'type' | 'targetOfferId'>
+  ): void {
     const hasRoll = Boolean(input.rollId);
     const hasOffer = Boolean(input.offerId);
     if (hasRoll === hasOffer) {

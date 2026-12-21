@@ -328,8 +328,9 @@ export function PublicationDetailView({
                 className="min-h-11 text-base"
               />
             </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
+            <div key={`${publication.id}:${publication.clicks}`} className="flex min-w-0 flex-col gap-1.5">
               <Label htmlFor="publication-clicks">Clicks</Label>
+              <input type="hidden" name="clicksAtLoad" value={publication.clicks} />
               <Input
                 id="publication-clicks"
                 name="clicks"

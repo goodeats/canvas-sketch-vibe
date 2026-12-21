@@ -144,6 +144,38 @@ test('create a publication with manual fields, edit them, and reload the saved v
   await expect(page.getByLabel('Referral or UTM tag')).toHaveValue('utm_source=newsletter');
 });
 
+test('preserves tracked clicks and asks for a retry when a manual correction is stale', async ({ page }) => {
+  const channel = uniqueChannel('Tracked listing');
+  await createPublication(page, channel, {
+    status: 'live',
+    url: 'https://gumroad.com/l/example',
+    clicks: '4'
+  });
+  await openPublication(page, channel);
+  const publicationId = new URL(page.url()).pathname.split('/').pop();
+  const clicks = page.getByLabel('Clicks');
+  const save = page.getByRole('button', { name: 'Save publication' });
+
+  expect((await page.request.get(`/go/${publicationId}`, { maxRedirects: 0 })).status()).toBe(302);
+  await page.getByLabel('Notes').fill('Notes from the original form.');
+  await save.click();
+  await expect(page.getByRole('status')).toContainText('saved');
+  await expect(clicks).toHaveValue('5');
+
+  await clicks.fill('2');
+  expect((await page.request.get(`/go/${publicationId}`, { maxRedirects: 0 })).status()).toBe(302);
+  await save.click();
+  await expect(page.getByText('The click count changed while you were editing.', { exact: false })).toBeVisible();
+  await expect(clicks).toHaveValue('6');
+
+  await clicks.fill('2');
+  await save.click();
+  await expect(page.getByRole('status')).toContainText('saved');
+  await page.reload();
+  await expect(clicks).toHaveValue('2');
+  await expect(page.getByLabel('Notes')).toHaveValue('Notes from the original form.');
+});
+
 test('offer and artwork detail pages list linked publications', async ({ page }) => {
   const channel = uniqueChannel('Offer listing');
   await createPublication(page, channel, {
