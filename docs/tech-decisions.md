@@ -86,6 +86,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-52 | Page head + favicon | Root loader generates a 3-triangle SVG tab icon per document (data URI, first href kept across client navigation); non-share routes use `pageMeta()` for `trAIngles` titles + manifest description + `og:title`/`og:description`; share/landing meta and static PWA icons untouched; no default `og:image` | 88% | A real favicon URL must be cacheable, or share pages need a default social image |
 | T-53 | Signed-in design system | One surface ladder, hairline, and density scale in `src/styles.css`; `LibraryLayout` / `EditorLayout` on the existing shell; `lab-sidebar` stays the older registry name | 86% | A second product surface needs a different palette, or phone tap targets can shrink below 44px |
 | T-54 | Photo normalize for Lab/sketch | Client `createImageBitmap` + canvas fit to recipe PNG; desktop HEIC via `heic-decode` + `sharp` at `POST /api/lab/normalize-image` (15 MB raw). Shared `shared/photo/` accept list | 88% | Sharp builds ship HEVC decode, or AVIF intake |
+| T-55 | Local test selection | Targeted Vitest runs are a local inner-loop shortcut only; full `npm run verify` + `npm run build` stay the commit/CI/agent-loop gate. Config/unknown paths, zero-test selections, cross-project importers, and `app/`/route changes fall back to full verify; timings and missed-test examples in `docs/local-test-selection.md` | 88% | A tested dependency-graph selector exists, or local iteration still too slow after E2E hotspots move |
 
 ---
 
@@ -478,6 +479,15 @@ One cap sits outside the tool, at the hosted transport (PAT-156, PAT-151, PAT-27
 - **Alternatives:** one static favicon (no generative mark); client `useEffect` generation (flash before the icon appears); a `/favicon.svg` route (extra request and cache semantics).
 - **Revisit when:** the favicon must be a cacheable URL, or non-share pages need a default social image.
 
+---
+
+### T-55 Local changed-file test selection (88%) (PAT-348)
+
+- **Decision:** Targeted Vitest runs may shorten the local inner loop (~2–6s per file, ~16–20s with full `check:structure` + `lint` + `typecheck` vs ~221s full `npm run verify`), but they are never proof. `npm run verify` + `npm run build` remain the commit, CI, and agent-loop gate. Always fall back to full verification for config/manifest/workflow/infra/fixture/unknown paths, zero-test selections, cross-project importers (`shared/**`, `packages/triangle-core/**`, `server/app.ts` fan-out), and `app/`/route/E2E/story changes. Local server/UI unit tests need a fresh `npm run build` when `build/` already exists.
+- **Why:** measured on 4 vCPU/Node 24 (2026-12-21), full verify is dominated by MCP `server.e2e.test.ts` (~83s) and core E2E files, while a single unit file is ~2s; static import data shows single-file runs miss 8–88 dependents across projects and route files can have zero unit tests. Keeping `verify`/CI/agent-loop intact preserves PAT-305 failed-stage attribution, retry excerpts, and the operator-docs-only skip.
+- **Alternatives:** build a changed-file selector now (risk of stale build, missed cross-workspace dependents, and config paths); split/skip slow E2E in `verify` (loosens the gate). Both are left for PAT-143 or a later tested selector.
+- **Revisit when:** a tested dependency-graph selector with a full-verify fallback default exists, or E2E hotspots are optimized.
+
 ## Watchlist
 
 | Item | Why it matters | Check |
@@ -504,6 +514,7 @@ One cap sits outside the tool, at the hosted transport (PAT-156, PAT-151, PAT-27
 | 2026-10-18 | agent | Implemented T-16 (store slice): drizzle-orm 0.45.4, drizzle-kit 0.31.11, better-sqlite3 13.0.3. X-02 unchanged (no scene JSON stored yet). |
 | 2026-10-18 | agent | T-11 revised: MCP SDK v1 → v2 (`@modelcontextprotocol/server` 2.3.1) to target spec 2026-07-28; legacy clients still served. Added S-07 (contact sheet). `npm audit fix` applied (semver-compatible); dev-only leftovers on the watchlist. |
 | 2026-12-20 | agent | T-11 HOLD (PAT-316): bump `@modelcontextprotocol/server` and `@modelcontextprotocol/client` to ^2.6.0. No adoption of experimental `ext/skills`, `ext/events`, or `ext/tasks`. |
+| 2026-12-21 | agent | T-55 (PAT-348): document local changed-file test-selection timings, missed dependents, config/unrecognized fallback rules; verify/CI/agent-loop unchanged. |
 | 2026-10-18 | agent | Added T-22 (Fly.io + Litestream 0.5.17 → Tigris; `busy_timeout = 5000` on the store) and T-23 (Basic auth gate, `basic-auth` 3). GitHub Free: one repo-level `FLY_API_TOKEN` (no environments), and the production deploy checks that `main` came from `dev`. |
 | 2026-10-26 | owner + agent | T-23 revised: the Basic auth dialog is replaced by a full-page PIN login (`cookie-session` 2.1, `express-rate-limit` 8.7); `basic-auth` removed. |
 | 2026-11-07 | agent | T-11 + T-23: hosted Streamable HTTP MCP at `POST /mcp` (PAT-80). Static Bearer; browser gate does not apply to `/mcp`. |

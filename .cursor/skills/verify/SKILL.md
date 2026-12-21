@@ -19,6 +19,8 @@ npm run verify   # check:structure → lint → typecheck → test:unit → test
 
 `check:structure` (`scripts/check-structure.ts`) enforces kebab-case filenames, the headless boundary (`shared/`, `server/`, and `packages/` must not import `three`, React, or client aliases), and the languages/file-types allowlist (TypeScript-only sources; see `docs/languages-and-file-types.md`). Each failure prints a `fix:` line. Follow it.
 
+**Faster local inner loop:** while iterating you may run the full cheap gates (`npm run check:structure && npm run lint && npm run typecheck`) plus a single `npm run test:unit -- <file>` / `npm run test:core -- <file>` / `npm run test:mcp -- <file>` (~16–20s vs ~221s). This is not proof: fall back to full `npm run verify` + `npm run build` before commit when a config/manifest/workflow/unknown path changed, zero tests are selected, a shared/core module has cross-project importers, or `app/`/routes/E2E changed. Timings, missed-test examples, stale `build/` caveat, and the exact fallback table are in [`docs/local-test-selection.md`](../../../docs/local-test-selection.md).
+
 `lint` is Biome (`biome ci .`). Formatting failures: run `npm run lint:fix`. Lint errors: fix the code; don't add `biome-ignore` or relax `biome.json` to get green. Don't add new warnings either (legacy `src/` warnings are tolerated, not a pattern to copy). `typecheck` runs TypeScript 7's `tsc`; `tsc6` exists only to compare when TS 7 behaves unexpectedly.
 
 ## Feature map: what proves each area

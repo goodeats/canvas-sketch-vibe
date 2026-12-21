@@ -114,6 +114,8 @@ Linear Code is a separate paid option. This pilot uses the existing Codex subscr
 
 This is a starting policy. Once the stage 2 scoreboard is live ([PAT-142](https://linear.app/patndev/issue/PAT-142/stage-2-agent-loop-scoreboard-and-fixed-benchmark-ticket-set)), use its per-lane success and cost data to set the thresholds here. [PAT-143](https://linear.app/patndev/issue/PAT-143/stage-3-tighter-leash-and-faster-generate-verify-small-diffs-ci-as) should tighten the leash further with faster generate → verify and smaller diffs. Neither ticket is implemented here; this rubric only records the rule to align with them once the scoreboard is live.
 
+Local changed-file test selection was evaluated separately ([`docs/local-test-selection.md`](local-test-selection.md), PAT-348). Targeted runs are only a local inner-loop shortcut: the loop, CI, and the local wrapper still gate on full `npm run verify` + `npm run build` (operator docs only remains the single skip via `scripts/ci-docs-only.ts`).
+
 ## How to trigger
 
 1. Open a well-specified GitHub issue (or same-repo PR) whose title preferably includes a Linear id like `PAT-139`.
