@@ -23,7 +23,7 @@ import { focusLabTarget } from './lab-focus';
 import { LabHeaderActions } from './lab-header-actions';
 import { createLabHistory, type LabHistory, type LabHistorySnapshot } from './lab-history';
 import { consumePreserveLabHistory, preserveLabHistoryAcrossNavigation } from './lab-history-session';
-import { LAB_LIVE_PREVIEW_ITEM_CEILING, recipeItemCount } from './lab-item-estimate';
+import { LAB_INLINE_SVG_ITEM_CEILING, recipeItemCount } from './lab-item-estimate';
 import {
   addLayer,
   deleteLayer,
@@ -365,8 +365,8 @@ function LabSession({
     setSaveError(null);
     try {
       const parsed = parseLabDraft(recipe);
-      // PNG decoding and above-ceiling rendering happen on the server.
-      if (!hasLabImage(recipe) && recipeItemCount(parsed) <= LAB_LIVE_PREVIEW_ITEM_CEILING) {
+      // PNG decoding and high-density rendering happen on the server.
+      if (!hasLabImage(recipe) && recipeItemCount(parsed) <= LAB_INLINE_SVG_ITEM_CEILING) {
         generate(parsed, nextSeed, engineVersion);
       }
       clearForced();
@@ -451,7 +451,6 @@ function LabSession({
       pending={pending}
       canSave={fullValid && seed !== '' && !pending}
       canExport={Boolean(labExportTarget) && !pending}
-      overCeiling={preview.overCeiling}
       exportTarget={labExportTarget}
       layerKeys={layerKeys}
       hidden={hidden}
@@ -547,6 +546,8 @@ function LabSession({
               <LabStage
                 title={title}
                 svg={recipe ? preview.svg : null}
+                rasterSrc={recipe ? preview.rasterSrc : null}
+                rasterPending={preview.rasterPending}
                 error={error}
                 width={width}
                 height={height}

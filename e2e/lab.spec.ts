@@ -25,6 +25,39 @@ function idsOf(rolls: ListedRoll[]): string[] {
   return rolls.map((roll) => roll.id).sort();
 }
 
+/** 81-column tessellate plus a large random field: ~24,888 polygons on 1080×1920. */
+function denseLabRecipe({
+  width = 1080,
+  name = 'dense-lab'
+}: {
+  width?: number;
+  name?: string;
+} = {}) {
+  return {
+    schemaVersion: 1,
+    name,
+    canvas: { width, height: 1920, background: '#ffffff' },
+    layers: [
+      {
+        designs: {
+          layout: { style: 'tessellate', columns: 81 },
+          size: { min: 4, max: 12 },
+          palette: ['#111827', '#f8fafc'],
+          fill: { basis: 'palette-random' }
+        }
+      },
+      {
+        designs: {
+          layout: { style: 'random', count: 18_000 },
+          size: { min: 4, max: 12 },
+          palette: ['#111827', '#f8fafc'],
+          fill: { basis: 'palette-random' }
+        }
+      }
+    ]
+  };
+}
+
 function shown(page: Page) {
   return page.locator('#app-details-docked:visible, #app-details-panel:visible, #app-details-sheet:visible');
 }
@@ -1152,4 +1185,109 @@ test('Lab phone header does not overlap and Controls opens the inspector', async
     await panel.getByRole('button', { name: 'Close controls' }).click();
     await expect(panel).toHaveCount(0);
   }
+});
+
+/** PAT-366: dense recipes above 20k items update live via the server PNG preview. */
+test('Lab previews recipes above 20k items as a live raster and shows only the engine budget error', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/lab?preset=grid-minimal');
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  const panel = shown(page);
+  await panel.locator('details[data-lab-path="recipe-json"] summary').click();
+  const textarea = panel.locator('details[data-lab-path="recipe-json"] textarea');
+
+  const pngRequest = page.waitForRequest(
+    (request) =>
+      request.url().endsWith('/api/lab/export') &&
+      request.method() === 'POST' &&
+      (request.postDataJSON() as { format?: string } | null)?.format === 'png'
+  );
+  await textarea.fill(JSON.stringify(denseLabRecipe()));
+  const request = await pngRequest;
+  expect((request.postDataJSON() as { includeMetadata?: boolean }).includeMetadata).toBe(false);
+
+  const preview = page.locator('[data-lab-preview]');
+  const image = preview.locator('img');
+  await expect(preview).toHaveAttribute('data-preview-format', 'raster');
+  await expect(image).toHaveAttribute('src', /^blob:/);
+  await expect
+    .poll(() => image.evaluate((node: HTMLImageElement) => node.complete && node.naturalWidth > 0))
+    .toBe(true);
+  await expect(page.getByText(/above the live preview limit/)).toHaveCount(0);
+
+  // Pan/zoom still uses the same shared stage and recipe-pixel artboard.
+  await expect(preview).toHaveCSS('width', '1080px');
+  await expect(preview).toHaveCSS('height', '1920px');
+  const scale = page.locator('[data-zoom-scale]');
+  const scaleBefore = await scale.textContent();
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(scale).not.toHaveText(scaleBefore ?? '');
+
+  // The engine's real 200,000-item budget is still the only hard-limit error.
+  await textarea.fill(
+    JSON.stringify({
+      ...denseLabRecipe({ name: 'over-budget' }),
+      layers: [
+        denseLabRecipe().layers[0],
+        {
+          designs: {
+            layout: { style: 'random', count: 200_000 },
+            size: { min: 4, max: 12 },
+            palette: ['#111827', '#f8fafc'],
+            fill: { basis: 'palette-random' }
+          }
+        }
+      ]
+    })
+  );
+  await expect(panel.getByRole('alert')).toContainText(/exceeds 200000/i);
+  await expect(page.getByText(/above the live preview limit/)).toHaveCount(0);
+});
+
+test('Lab cancels stale high-density preview requests on rapid edits', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/lab?preset=grid-minimal');
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  const panel = shown(page);
+  await panel.locator('details[data-lab-path="recipe-json"] summary').click();
+  const textarea = panel.locator('details[data-lab-path="recipe-json"] textarea');
+
+  let pngRequests = 0;
+  let aborted = 0;
+  await page.route('**/api/lab/export', async (route) => {
+    const body = route.request().postDataJSON() as { format?: string } | null;
+    if (body?.format !== 'png') {
+      await route.continue();
+      return;
+    }
+    pngRequests += 1;
+    if (pngRequests === 1) {
+      // Keep the first response in flight while the draft changes again.
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+    }
+    await route.continue().catch(() => undefined);
+  });
+  page.on('requestfailed', (request) => {
+    if (request.url().endsWith('/api/lab/export')) aborted += 1;
+  });
+
+  await textarea.fill(JSON.stringify(denseLabRecipe({ width: 1440, name: 'first-edit' })));
+  await expect.poll(() => pngRequests).toBe(1);
+  await textarea.fill(JSON.stringify(denseLabRecipe({ width: 1000, name: 'second-edit' })));
+  await expect.poll(() => pngRequests).toBe(2);
+
+  const image = page.locator('[data-lab-preview] img');
+  await expect
+    .poll(() => image.evaluate((node: HTMLImageElement) => node.complete && node.naturalWidth))
+    .toBe(1000);
+  expect(aborted).toBeGreaterThanOrEqual(1);
+  // The stale first response must not replace the latest preview after it settles.
+  await page.waitForTimeout(1400);
+  await expect
+    .poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth))
+    .toBe(1000);
 });

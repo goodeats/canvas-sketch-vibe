@@ -74,13 +74,15 @@ The preview draws the current recipe with the current seed and engine pin. The
 the next save. A recipe that uses a newer field fails on an older pin; switch
 the pin or open the roll that already uses it. See [Engine pins](/docs/lab/engines).
 
-The browser renders recipes without an image. For recipes with an embedded
-PNG, Lab requests an SVG from the server. Lab stops previewing above **20,000
-items** (triangles summed across layers). The piece still saves and exports:
-**Save as roll** sends the recipe to the server, and **Export** renders the
-full-size PNG on the server. A status line in the controls says when the recipe
-is over the limit and leaves the last preview on screen. The engine itself still
-accepts up to 200,000 items.
+Lab draws recipes with up to **20,000 items** (polygons summed across layers) as
+an inline SVG in the browser, and recipes with an embedded PNG request a server
+SVG in that range. Above 20,000 items, Lab fetches a debounced server PNG
+(capped at 1080 px wide) and shows it in the same pan/zoom frame, so
+high-density recipes stay live up to the engine's 200,000-item budget. A small
+**Updating preview…** badge appears while the raster preview refreshes, and the
+last preview stays on screen. Recipes that exceed the engine's 200,000-item
+budget show the item-budget error instead. **Save as roll** and **Export** still
+render at the recipe's full canvas size on the server.
 
 - The **Seed** is the randomness key: the same recipe + seed + engine always
   draws the same piece. The help control next to the label explains this in

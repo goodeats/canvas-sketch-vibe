@@ -22,7 +22,8 @@ function PresetThumbnail({ name }: { name: string }) {
   const container = useRef<HTMLDivElement>(null);
   const [recipe, setRecipe] = useState<RecipeDraft | null>(null);
   const [failed, setFailed] = useState(false);
-  const { svg, error, overCeiling } = useLabPreview(recipe, thumbnailSeed, ENGINE_VERSION);
+  const { svg, rasterSrc, error } = useLabPreview(recipe, thumbnailSeed, ENGINE_VERSION);
+  const imageSrc = rasterSrc ?? (svg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` : null);
 
   useEffect(() => {
     const node = container.current;
@@ -49,14 +50,9 @@ function PresetThumbnail({ name }: { name: string }) {
 
   return (
     <div ref={container} className="grid aspect-[3/2] place-items-center overflow-hidden bg-muted/50">
-      {svg ? (
-        <img
-          alt=""
-          src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`}
-          className="size-full min-h-0 object-contain"
-          decoding="async"
-        />
-      ) : failed || error || overCeiling || !recipes[`${fixtureDirectory}/${name}.json`] ? (
+      {imageSrc ? (
+        <img alt="" src={imageSrc} className="size-full min-h-0 object-contain" decoding="async" />
+      ) : failed || error || !recipes[`${fixtureDirectory}/${name}.json`] ? (
         <div className="flex items-center gap-2 text-muted-foreground text-xs">
           <ImageOff aria-hidden="true" className="size-4" />
           Preview unavailable

@@ -1,19 +1,17 @@
 import { layerPaintedItemCount, parseRecipe, type Recipe } from '@canvas-sketch-vibe/triangle-core';
 
 /**
- * Lab stops drawing the live SVG above this item count. Saving and exporting still work:
- * the server re-validates and renders the PNG. The engine's own budget is 200,000.
+ * Lab draws recipes with up to this many polygons as an inline SVG in the browser.
+ * Above it, a debounced server PNG keeps the preview live up to the engine's
+ * 200,000-item budget.
  */
-export const LAB_LIVE_PREVIEW_ITEM_CEILING = 20_000;
+export const LAB_INLINE_SVG_ITEM_CEILING = 20_000;
 
-export interface LivePreviewCeiling {
-  items: number;
-  ceiling: number;
-}
+export type LabPreviewKind = 'svg' | 'raster';
 
 /**
  * Summed SVG polygons across layers. Singular fill+stroke layers count one polygon
- * per triangle. Paint lists count each visible paint, so the live-preview ceiling
+ * per triangle. Paint lists count each visible paint, so the live-preview threshold
  * tracks the elements the renderer will emit.
  */
 export function recipeItemCount(recipe: Recipe): number {
@@ -29,9 +27,7 @@ export function estimateRecipeItems(recipe: unknown): number | null {
   }
 }
 
-/** Non-null when a live preview would exceed the Lab ceiling. */
-export function livePreviewOverCeiling(items: number | null): LivePreviewCeiling | null {
-  return items !== null && items > LAB_LIVE_PREVIEW_ITEM_CEILING
-    ? { items, ceiling: LAB_LIVE_PREVIEW_ITEM_CEILING }
-    : null;
+/** Inline SVG up to the ceiling; a server-rendered PNG raster above it. */
+export function labPreviewKind(items: number | null): LabPreviewKind {
+  return items !== null && items > LAB_INLINE_SVG_ITEM_CEILING ? 'raster' : 'svg';
 }
