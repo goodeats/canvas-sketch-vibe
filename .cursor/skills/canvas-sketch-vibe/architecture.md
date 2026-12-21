@@ -53,7 +53,7 @@ Script mode (`evaluate-sketch-script.ts`):
 - `server/mcp-route.ts` — Streamable HTTP MCP (`POST /mcp`, Bearer `MCP_BEARER_TOKEN`) wrapping `packages/triangle-mcp`; streams the SDK body, exact Origin match, auth before parse
 - `src/routes/api.sketches*.ts` — sketch CRUD + asset upload/from-library (React Router resource routes)
 - `src/routes/api.generation.*.ts` — image generation catalog + proxy (React Router resource routes)
-- `server/persistence/` — `AppStore` composes domain stores (`auth`, `artwork`, `shares`, `savedDesigns`) over one SQLite file; the plan to split the remaining Studio selling domains out of `ArtworkStore` (publications first, then collections behind the existing `store.artwork.*` API) lives in [`docs/plans/artwork-store-extraction.md`](../../../docs/plans/artwork-store-extraction.md)
+- `server/persistence/` — `AppStore` composes domain stores (`auth`, `artwork`, `publications`, `shares`, `savedDesigns`) over one SQLite file; `PublicationStore` owns publication persistence and `ArtworkStore` keeps the existing `store.artwork.*` publication delegates; further Studio selling splits (collections next) are in [`docs/plans/artwork-store-extraction.md`](../../../docs/plans/artwork-store-extraction.md)
 - `server/services/` — business logic (`sketchService`, `imageGenerationService`, …)
 - `server/generation/providers/` — external vendor adapters (Hugging Face, …)
 - `server/repositories/` — filesystem I/O for sketches and assets
