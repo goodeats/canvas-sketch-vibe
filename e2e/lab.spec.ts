@@ -1412,8 +1412,7 @@ test('Lab previews recipes above 20k items as a live raster and shows only the e
   await openControls(page);
   const panel = shown(page);
   await page.getByRole('tab', { name: 'Piece', exact: true }).click();
-  await panel.locator('details[data-lab-path="recipe-json"] summary').click();
-  const textarea = panel.locator('details[data-lab-path="recipe-json"] textarea');
+  const textarea = panel.locator('[data-recipe-json-editor="inline"]');
 
   const pngRequest = page.waitForRequest(
     (request) =>
@@ -1470,8 +1469,7 @@ test('Lab cancels stale high-density preview requests on rapid edits', async ({ 
   await openControls(page);
   const panel = shown(page);
   await page.getByRole('tab', { name: 'Piece', exact: true }).click();
-  await panel.locator('details[data-lab-path="recipe-json"] summary').click();
-  const textarea = panel.locator('details[data-lab-path="recipe-json"] textarea');
+  const textarea = panel.locator('[data-recipe-json-editor="inline"]');
 
   let pngRequests = 0;
   let aborted = 0;
@@ -1509,6 +1507,124 @@ test('Lab cancels stale high-density preview requests on rapid edits', async ({ 
     .toBe(1000);
 });
 
+test('Lab Recipe JSON copies, expands, syncs edits, and reports invalid JSON in both editors', async ({
+  page
+}) => {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/lab?preset=grid-minimal');
+  await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  const panel = shown(page);
+  await page.getByRole('tab', { name: 'Piece', exact: true }).click();
+
+  const section = panel.locator('[data-lab-path="recipe-json"]');
+  const inline = section.locator('[data-recipe-json-editor="inline"]');
+  const inlineAlert = section.locator('[role="alert"]');
+  const expand = section.getByRole('button', { name: 'Expand', exact: true });
+  const inlineCopy = section.getByRole('button', { name: 'Copy', exact: true });
+  const initial = await inline.inputValue();
+
+  await inlineCopy.click();
+  await expect(section.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
+  await expect(section.getByRole('status')).toHaveText('Recipe copied.');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(initial);
+  await expect(inlineCopy).toBeVisible({ timeout: 3000 });
+
+  const invalid = '{"schemaVersion": 1,';
+  await inline.fill(invalid);
+  await expect(inlineAlert).toContainText('JSON error:');
+  await expect(inline).toHaveValue(invalid);
+
+  await expand.click();
+  const editor = page.getByRole('dialog', { name: 'Recipe JSON' });
+  await expect(editor).toHaveAttribute('data-slot', 'dialog-content');
+  const expanded = editor.locator('[data-recipe-json-editor="expanded"]');
+  await expect(expanded).toHaveValue(invalid);
+  await expect(editor.getByRole('alert')).toContainText('JSON error:');
+
+  const validEdit = JSON.stringify(
+    { ...JSON.parse(initial), name: 'edited-in-expanded' },
+    null,
+    4
+  );
+  await expanded.fill(validEdit);
+  await expect(inline).toHaveValue(validEdit);
+  await expect(editor.getByRole('alert')).toHaveCount(0);
+  await expect(inlineAlert).toHaveCount(0);
+  await expect(panel.getByLabel('Name', { exact: true })).toHaveValue('edited-in-expanded');
+
+  await expanded.fill(invalid);
+  await expect(inline).toHaveValue(invalid);
+  await expect(editor.getByRole('alert')).toContainText('JSON error:');
+  await expect(inlineAlert).toContainText('JSON error:');
+
+  await editor.getByRole('button', { name: 'Copy', exact: true }).click();
+  await expect(editor.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
+  await expect(editor.getByRole('status')).toHaveText('Recipe copied.');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(invalid);
+
+  await page.keyboard.press('Escape');
+  await expect(editor).toHaveCount(0);
+  await expect(expand).toBeFocused();
+  await expect(inline).toHaveValue(invalid);
+  await expect(inlineAlert).toContainText('JSON error:');
+});
+
+for (const [width, height] of [
+  [1440, 900],
+  [1024, 768],
+  [820, 1180],
+  [390, 844]
+]) {
+  test(`Lab Recipe JSON expands at ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/lab?preset=grid-minimal');
+    await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+    await openControls(page);
+    const panel = shown(page);
+    await page.getByRole('tab', { name: 'Piece', exact: true }).click();
+
+    const section = panel.locator('[data-lab-path="recipe-json"]');
+    const copy = section.getByRole('button', { name: 'Copy', exact: true });
+    const expand = section.getByRole('button', { name: 'Expand', exact: true });
+    await expand.scrollIntoViewIfNeeded();
+    await expect(copy).toBeVisible();
+    await expect(expand).toBeVisible();
+    if (width < 1024) {
+      expect((await copy.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      expect((await expand.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+
+    await expand.click();
+    const editor = page.getByRole('dialog', { name: 'Recipe JSON' });
+    await expect(editor).toBeVisible();
+    await expect(editor).toHaveAttribute('data-slot', width < 768 ? 'sheet-content' : 'dialog-content');
+    await editor.evaluate(async (element) => {
+      await Promise.all(element.getAnimations().map((animation) => animation.finished));
+    });
+    const box = await editor.boundingBox();
+    expect(box).toBeTruthy();
+    if (box) {
+      if (width < 768) {
+        expect(box.width).toBeGreaterThanOrEqual(width - 1);
+        expect(box.height).toBeGreaterThanOrEqual(height - 1);
+      } else {
+        const expectedWidth = Math.min(width * 0.9, 56 * 16);
+        expect(Math.abs(box.width - expectedWidth)).toBeLessThanOrEqual(2);
+        expect(Math.abs(box.height - height * 0.8)).toBeLessThanOrEqual(2);
+      }
+    }
+    await expect(editor.locator('[data-recipe-json-editor="expanded"]')).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(editor).toHaveCount(0);
+    await expect(expand).toBeFocused();
+    await assertNoOverflow(page);
+  });
+}
+
 for (const [width, height] of [
   [1440, 900],
   [1024, 768],
@@ -1533,7 +1649,7 @@ for (const [width, height] of [
     await expect(piece).toHaveAttribute('aria-selected', 'true');
     await expect(panel.getByLabel('Name', { exact: true })).toBeInViewport();
     await expect(panel.getByRole('region', { name: 'Selected layer inspector' })).toBeHidden();
-    await panel.locator('details[data-lab-path="recipe-json"] summary').scrollIntoViewIfNeeded();
+    await panel.locator('[data-lab-path="recipe-json"]').scrollIntoViewIfNeeded();
     await expect(layers).toBeInViewport({ ratio: 1 });
     if (width < 1024) expect((await layers.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await layers.click();

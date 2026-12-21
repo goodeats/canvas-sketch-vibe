@@ -277,13 +277,19 @@ Optional attachments add more:
 
 ## Edit the recipe JSON
 
-At the bottom of the controls, open **Recipe JSON** to edit the working recipe
+At the bottom of the Piece tab, **Recipe JSON** edits the working recipe
 directly. Valid JSON replaces the draft, so the preview and the grouped controls
 follow. Invalid JSON shows the parse error and leaves the recipe unchanged.
 Schema errors list under the textarea as `path: message` and still point at the
 matching field. Seed and engine are not in this JSON; they keep their own
 controls. Control edits refresh the textarea, except while it is focused with
 uncommitted typing.
+
+**Copy** copies the current text, including uncommitted edits, and confirms with
+**Copied**. **Expand** opens the same editor in a larger dialog on desktop and
+iPad, or a full-screen sheet on a phone, with the same validation messages,
+**Copy**, and **Close**. Both editors stay in sync; **Esc** closes the expanded
+view and returns focus to **Expand**.
 
 The exact recipe keys and ranges are in the [Recipe reference](/docs/recipes).
 Terms are defined in the [Glossary](/docs/glossary).
