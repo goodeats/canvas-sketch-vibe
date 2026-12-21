@@ -1,6 +1,7 @@
 # Design system
 
 Signed-in UI shares one set of tokens and a few layout primitives. Add a new page with those, not a fresh sidebar or a pile of one-off padding classes.
+Before adding labels, badges, decoration, or copy, read [`.cursor/skills/ui-anti-slop/SKILL.md`](../.cursor/skills/ui-anti-slop/SKILL.md).
 
 ## Tokens
 
