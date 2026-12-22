@@ -7,7 +7,7 @@ import {
   rollVisibility,
   StoreError
 } from '@canvas-sketch-vibe/triangle-core/store';
-import { and, count, desc, eq, inArray, ne } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, ne, or } from 'drizzle-orm';
 import {
   type ArtworkPublicationRow,
   type LandingPublicationRow,
@@ -701,6 +701,23 @@ export class ArtworkStore {
       this.db.select({ n: count() }).from(offerRolls).where(eq(offerRolls.offerId, offerId)).get()?.n ?? 0;
     if (artworkCount <= 1) {
       throw new StoreError('an offer needs at least one artwork');
+    }
+    const usage = this.db
+      .select({ campaign: campaigns.name, angle: campaignVariants.angleName })
+      .from(campaignVariants)
+      .innerJoin(campaigns, eq(campaigns.id, campaignVariants.campaignId))
+      .leftJoin(artworkVariants, eq(artworkVariants.id, campaignVariants.artworkVariantId))
+      .where(
+        and(
+          eq(campaigns.offerId, offerId),
+          or(eq(campaignVariants.featuredRollId, rollId), eq(artworkVariants.rollId, rollId))
+        )
+      )
+      .get();
+    if (usage) {
+      throw new StoreError(
+        `Change the artwork for "${usage.angle}" in campaign "${usage.campaign}" before removing it from this offer.`
+      );
     }
     this.db
       .delete(offerRolls)
