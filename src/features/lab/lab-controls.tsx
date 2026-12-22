@@ -109,11 +109,11 @@ export function LabControls({
     previousScope.current = scope;
   }, [scope]);
   const actions = (
-    <div className="flex gap-1.5">
+    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,0.9fr)] gap-1.5">
       <IconButton
         variant="default"
-        className="lab-inspector-action flex-1"
-        label="Save as roll"
+        className="lab-inspector-action w-full px-2"
+        label={SAVE_ROLL_LABEL}
         tooltip={SAVE_ROLL_TOOLTIP}
         aria-describedby={saveHelpId}
         disabled={!canSave || pending}
@@ -124,8 +124,8 @@ export function LabControls({
       </IconButton>
       <IconButton
         variant="outline"
-        className="lab-inspector-action flex-1"
-        label="Re-roll"
+        className="lab-inspector-action w-full px-2"
+        label={REROLL_LABEL}
         tooltip={REROLL_TOOLTIP}
         aria-describedby={saveHelpId}
         disabled={!canSave || pending}
@@ -136,7 +136,7 @@ export function LabControls({
       </IconButton>
       <IconButton
         variant="outline"
-        className="lab-inspector-action flex-1"
+        className="lab-inspector-action w-full px-2"
         label="Export"
         aria-haspopup="dialog"
         disabled={!exportTarget || !canExport}

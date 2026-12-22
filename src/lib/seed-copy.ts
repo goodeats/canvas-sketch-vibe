@@ -11,16 +11,16 @@ export const NEW_SEED_TOOLTIP = 'New variation — rolls a fresh seed without sa
 
 export const COPY_SEED_TOOLTIP = 'Copy seed key to reuse or share this exact variation';
 
-export const SAVE_ROLL_LABEL = 'Save';
-export const REROLL_LABEL = 'Re-roll';
+export const SAVE_ROLL_LABEL = 'Save roll';
+export const REROLL_LABEL = 'Save & re-roll';
 export const EXPORT_LABEL = 'Export';
 
-export const SAVE_ROLL_TOOLTIP = 'Save roll — keeps this exact seed';
+export const SAVE_ROLL_TOOLTIP = 'Saves this exact piece and seed as a new roll';
 
-export const REROLL_TOOLTIP = 'Save new variation — rolls a new seed and saves as a roll';
+export const REROLL_TOOLTIP = 'Picks a new seed and saves it as a new roll in this thread';
 
 export const SAVE_REROLL_SR_HELP =
-  'Save keeps this exact seed. Re-roll rolls a new seed and saves it as a roll.';
+  'Save roll saves this exact piece and seed as a new roll. Save & re-roll picks a new seed and saves it as a new roll in this thread.';
 
 /** How long the Copy control shows the Check icon and status announcement. */
 export const COPY_SEED_FEEDBACK_MS = 3000;

@@ -2,8 +2,8 @@
 
 [Lab](/lab) is the signed-in canvas where you make a piece. Open a preset, a
 stored recipe, or a saved roll, change the recipe and seed, and watch the
-preview. Lab changes nothing in the library until you choose **Save as roll** or
-**Re-roll**.
+preview. Lab changes nothing in the library until you choose **Save roll** or
+**Save & re-roll**.
 
 ## Open a starting point
 
@@ -81,7 +81,7 @@ SVG in that range. Above 20,000 items, Lab fetches a debounced server PNG
 high-density recipes stay live up to the engine's 200,000-item budget. A small
 **Updating preview…** badge appears while the raster preview refreshes, and the
 last preview stays on screen. Recipes that exceed the engine's 200,000-item
-budget show the item-budget error instead. **Save as roll** and **Export** still
+budget show the item-budget error instead. **Save roll** and **Export** still
 render at the recipe's full canvas size on the server.
 
 - The **Seed** is the variation number: same recipe + same seed always draws
@@ -89,12 +89,12 @@ render at the recipe's full canvas size on the server.
   the label explains this in one sentence (hover on desktop, tap on phone).
 - Type a seed to return to an arrangement you know.
 - **New seed** (dice) rolls a fresh seed in the editor without saving. New
-  seed only changes the preview; use **Save as roll** to keep it.
+  seed only changes the preview; use **Save roll** to keep it.
 - **Copy seed** puts the current seed on the clipboard so you can reuse or
   share that exact variation. The button swaps to a check mark briefly and
   shows “Seed copied. Paste it into Seed to get this exact piece back.”
-- **Save as roll** stores the current recipe with this exact seed.
-- **Re-roll** rolls a new seed and saves that variation as a child roll right
+- **Save roll** stores the current recipe with this exact seed.
+- **Save & re-roll** picks a new seed and saves that variation as a child roll right
   away. That is different from **New seed**, which stays local until you save.
 
 ## Document shortcuts
@@ -119,7 +119,7 @@ opening the layer menu never reads the clipboard. Menu **Paste** uses the last
 layer or recipe copied in Lab first, then falls back to the system clipboard.
 Inside inputs, textareas, and selected page text, Mod+C / Mod+V / Mod+Z keep
 native browser behavior. The undo stack is local to the Lab session (up to 100
-steps) and survives Save as roll.
+steps) and survives Save roll.
 
 ## Find a control
 
@@ -147,14 +147,14 @@ are typing in an input.
 
 ## Save and re-roll
 
-On a phone, **Save**, **Re-roll**, and **Export** stay pinned to the bottom of
+On a phone, **Save roll**, **Save & re-roll**, and **Export** stay pinned to the bottom of
 the **Controls** sheet, above the on-screen keyboard and the safe-area inset, so
 you never have to scroll back up to save.
 
-- **Save as roll** stores the current recipe, this exact seed, the pinned
+- **Save roll** stores the current recipe, this exact seed, the pinned
   engine, and a full-size PNG. The roll appears at the top of [Rolls](/rolls)
   straight away.
-- **Re-roll** rolls a new seed and saves a child roll immediately (a new
+- **Save & re-roll** picks a new seed and saves a child roll immediately (a new
   variation on the thread). Open the parent roll later to see the whole
   **thread**. Prefer **New seed** when you only want to preview another
   variation before saving.
@@ -184,7 +184,7 @@ name (or **Layer N**), a design summary, and a **•••** menu.
 - **Delete** removes the layer. It is disabled when only one layer remains.
   **Add layer** is disabled at eight layers.
 - The eye hides that layer from the live preview only. Hidden layers stay in
-  the recipe: **Save as roll**, **Export**, and **Recipe JSON** still use every
+  the recipe: **Save roll**, **Export**, and **Recipe JSON** still use every
   layer. A hidden layer still counts toward the eight-layer limit.
 - If every layer is hidden, the preview shows **All layers hidden** instead of
   the last drawing. Turn an eye back on to preview again.
@@ -202,7 +202,7 @@ Select a layer row to show its inspector below the list. Layer and Layout are
 open to start. Open a section to see its fields. Sections stay open or closed
 as you switch layers or close and reopen Details in the same editor session.
 On wide screens, related fields such as minimum and maximum size share a row.
-**Save as roll**, **Re-roll**, and **Export** stay at the top as you scroll.
+**Save roll**, **Save & re-roll**, and **Export** stay at the top as you scroll.
 **Seed** lives in **Piece → Variation**.
 
 ### Stackable design lists
@@ -240,7 +240,7 @@ live preview without deleting it, so you can turn it back on in place. At least
 one swatch stays visible: the eye and trash buttons disable for the last visible
 swatch. Muted swatches follow the layer when you duplicate or reorder it, and
 stay muted while inspector sections are collapsed. Like the layer eye, the mute
-state is local to the Lab session: **Save as roll**, **Export**, and **Recipe
+state is local to the Lab session: **Save roll**, **Export**, and **Recipe
 JSON** still include every color.
 
 ### Saved palettes
