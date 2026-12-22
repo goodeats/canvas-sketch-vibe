@@ -24,7 +24,28 @@ const inputSchema = z.object({
     .optional()
 });
 const maxAttempts = 3;
-const completion = z.object({ choices: z.array(z.object({ message: z.object({ content: z.string() }) })) });
+const completion = z.object({
+  choices: z.array(
+    z.object({
+      finish_reason: z.string().nullish(),
+      message: z.object({ content: z.string().nullish() })
+    })
+  )
+});
+
+function parseCompletion(content: string, reason: string): unknown {
+  const diagnostics = `finish_reason=${reason}, content length=${content.length}, snippet=${JSON.stringify(content.slice(0, 120))}`;
+  if (reason === 'length')
+    throw new Error(`Truncated JSON. Return a smaller, simpler recipe. ${diagnostics}`);
+  const trimmed = content.trim();
+  const json = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed)?.[1] ?? trimmed;
+  if (!json) throw new Error(`Empty response. ${diagnostics}`);
+  try {
+    return JSON.parse(json);
+  } catch (error) {
+    throw new Error(`Invalid JSON. ${diagnostics}. ${String(error).slice(0, 200)}`);
+  }
+}
 
 function failure(code: string, message: string, attempts: number) {
   return { ...result({ error: { code, message, attempts } }), isError: true };
@@ -59,7 +80,15 @@ async function generateRecipe(
         ENGINE_VERSION,
         recipeDescription,
         JSON.stringify(recipeJsonSchema),
-        dimensions ? JSON.stringify(listPresets()) : ''
+        dimensions
+          ? JSON.stringify(
+              listPresets()
+                .filter(({ name }) =>
+                  ['grid-minimal', 'tessellate-palette-loop', 'green-field'].includes(name)
+                )
+                .map(({ recipe }) => recipe)
+            )
+          : ''
       ].join('\n')
     },
     { role: 'user', content: JSON.stringify(payload) }
@@ -67,6 +96,7 @@ async function generateRecipe(
   let feedback = '';
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     let content: string;
+    let reason: string;
     try {
       const timeout = AbortSignal.timeout(45000);
       const response = await fetch('https://api.deepseek.com/chat/completions', {
@@ -74,17 +104,19 @@ async function generateRecipe(
         headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
         signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
         body: JSON.stringify({
-          model: 'deepseek-flash',
+          model: process.env.DEEPSEEK_MODEL?.trim() || 'deepseek-chat',
           messages,
           response_format: { type: 'json_object' },
-          max_tokens: 4096
+          max_tokens: 8192
         })
       });
       if (response.status === 429)
         return failure('rate_limited', 'DeepSeek rate limit reached. Retry later.', attempt);
       if (!response.ok)
         return failure('provider_error', `DeepSeek returned HTTP ${response.status}.`, attempt);
-      content = completion.parse(await response.json()).choices[0]?.message.content ?? '';
+      const choice = completion.parse(await response.json()).choices[0];
+      reason = choice?.finish_reason ?? 'unknown';
+      content = choice?.message.content ?? '';
     } catch {
       throwIfAborted(signal);
       return failure(
@@ -94,7 +126,7 @@ async function generateRecipe(
       );
     }
     try {
-      const parsed: unknown = JSON.parse(content);
+      const parsed = parseCompletion(content, reason);
       if (!dimensions) {
         const { recipe, summary } = editResponse.parse(parsed);
         return result({ ...validateRecipe(recipe), summary });
@@ -105,7 +137,7 @@ async function generateRecipe(
         return result({ recipe, warnings });
       feedback = `Expected canvas.width ${width} and canvas.height ${height}.`;
     } catch (error) {
-      feedback = error instanceof SyntaxError ? 'Invalid JSON' : String(error).slice(0, 1500);
+      feedback = String(error).slice(0, 1500);
     }
     messages.push(
       { role: 'assistant', content },
