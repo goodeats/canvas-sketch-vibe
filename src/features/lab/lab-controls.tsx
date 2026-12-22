@@ -109,7 +109,10 @@ export function LabControls({
       className="lab-controls min-w-0 flex-col gap-0"
     >
       {editing ? (
-        <div className="sticky top-0 z-10 flex flex-col gap-1.5 border-b border-hairline bg-surface-raised/95 px-3 py-2 backdrop-blur-md">
+        <div
+          data-inspector-header
+          className="sticky top-0 z-10 flex flex-col gap-1.5 border-b border-hairline bg-surface-raised/95 px-3 py-2 backdrop-blur-md"
+        >
           <div className="flex gap-1.5">
             <IconButton
               variant="default"

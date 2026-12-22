@@ -1,6 +1,7 @@
 import type { LabIssue } from '@shared/rolls/lab';
-import { Plus } from 'lucide-react';
+import { ArrowUp, Plus } from 'lucide-react';
 import { type PointerEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import type { LayerDraft, RecipeDraft } from '../lab-draft';
 import { LAB_EXPAND_LAYER_EVENT } from '../lab-focus';
@@ -68,6 +69,64 @@ export function LayerList({
   const [drop, setDrop] = useState<{ from: number; to: number } | null>(null);
   const [moved, setMoved] = useState<{ key: string; to: number; message: string } | null>(null);
   const rows = useRef<HTMLDivElement>(null);
+
+  const [chipHost, setChipHost] = useState<HTMLElement | null>(null);
+  const jump = useRef<{ section: number; offset: number } | null>(null);
+  const restore = useRef(false);
+  function sections() {
+    return Array.from(
+      rows.current?.parentElement?.querySelectorAll<HTMLElement>('[data-inspector-section]') ?? []
+    );
+  }
+
+  useLayoutEffect(() => {
+    const list = rows.current;
+    const scroller = scrollContainer(list);
+    const header = scroller?.querySelector<HTMLElement>('[data-inspector-header]');
+    if (!list || !scroller || !header) return;
+    const update = () => {
+      const past =
+        list.getClientRects().length > 0 &&
+        list.getBoundingClientRect().bottom <= header.getBoundingClientRect().bottom;
+      if (past) jump.current = null;
+      setChipHost(past ? header : null);
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(list);
+    observer.observe(header);
+    scroller.addEventListener('scroll', update);
+    update();
+    return () => {
+      observer.disconnect();
+      scroller.removeEventListener('scroll', update);
+    };
+  }, []);
+
+  function jumpToList() {
+    const scroller = scrollContainer(rows.current);
+    if (!scroller || !chipHost) return;
+    const top = chipHost.getBoundingClientRect().bottom;
+    const fields = sections();
+    const section = fields.findIndex((field) => field.getBoundingClientRect().bottom > top + 44);
+    if (section >= 0) jump.current = { section, offset: fields[section].getBoundingClientRect().top - top };
+    scroller.scrollTop = 0;
+    rows.current?.querySelector<HTMLButtonElement>('[aria-expanded=true]')?.focus({ preventScroll: true });
+  }
+
+  useLayoutEffect(() => {
+    if (!restore.current) return;
+    restore.current = false;
+    const saved = jump.current;
+    jump.current = null;
+    const scroller = scrollContainer(rows.current);
+    const header = scroller?.querySelector('[data-inspector-header]');
+    if (!saved || !scroller || !header) return;
+    const field = sections()[saved.section];
+    if (field)
+      scroller.scrollTop +=
+        field.getBoundingClientRect().top - header.getBoundingClientRect().bottom - saved.offset;
+  });
+
   const drag = useRef<LayerDrag | null>(null);
   const frame = useRef(0);
   const bodyId = useId();
@@ -157,6 +216,21 @@ export function LayerList({
 
   return (
     <section className="flex min-w-0 flex-col gap-3" aria-label="Layers">
+      {selected &&
+        chipHost &&
+        createPortal(
+          <Button
+            type="button"
+            variant="outline"
+            className="absolute inset-x-3 top-full h-11 justify-start bg-surface-raised lg:pointer-fine:h-9"
+            onClick={jumpToList}
+            title="Jump to layers"
+          >
+            <ArrowUp />
+            <span className="truncate">Editing: {layerTitle(selected, selectedIndex)}</span>
+          </Button>,
+          chipHost
+        )}
       <div
         ref={rows}
         className="flex flex-col gap-1.5"
@@ -181,7 +255,10 @@ export function LayerList({
                 drop?.to === index && drop.from !== index ? (drop.from < index ? 'after' : 'before') : null
               }
               moved={moved?.key === key}
-              onToggleExpanded={() => onSelectLayer(index === selectedIndex ? null : key)}
+              onToggleExpanded={() => {
+                restore.current = index !== selectedIndex;
+                onSelectLayer(index === selectedIndex ? null : key);
+              }}
               onToggleHidden={() => onToggleHidden(index)}
               onDuplicate={() => onDuplicate(index)}
               onCopy={() => onCopyLayer(index)}

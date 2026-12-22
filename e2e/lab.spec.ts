@@ -1410,3 +1410,33 @@ for (const [width, height] of [
     await expect(page).toHaveURL(url);
   });
 }
+
+for (const [width, height] of [
+  [1440, 900],
+  [1024, 768],
+  [820, 1180],
+  [390, 844]
+]) {
+  test(`Lab jumps back to Line after switching layers at ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/lab?preset=layered-stroke');
+    await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+    await openControls(page);
+    const panel = shown(page);
+    await panel.getByRole('button', { name: 'Add layer', exact: true }).click();
+    const line = panel.locator('details[data-lab-path$=".sections.line"]');
+    await line.locator('summary').evaluate((el: HTMLElement) => {
+      el.click();
+      el.scrollIntoView({ block: 'center' });
+    });
+    const chip = panel.getByRole('button', { name: /^Editing:/ });
+    await expect(chip).toBeInViewport();
+    await chip.click();
+    const row = panel.locator('[aria-label^="Layer "] button.flex-1[aria-expanded=false]').first();
+    await expect(row).toBeInViewport();
+    await row.click();
+    await expect(line).toHaveAttribute('open', '');
+    await expect(line.locator('summary')).toBeInViewport();
+    await expect(chip).toBeInViewport();
+  });
+}

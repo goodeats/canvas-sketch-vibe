@@ -339,3 +339,22 @@ export const PieceDesktop = pieceStory(1440, 900);
 export const PieceCompactDesktop = pieceStory(1024, 768);
 export const PieceTablet = pieceStory(820, 1180);
 export const PiecePhone = pieceStory(390, 844);
+
+function layerJumpStory(width: number, height: number): Story {
+  return {
+    ...pieceStory(width, height),
+    play: async ({ canvasElement }) => {
+      const canvas = within(canvasElement.ownerDocument.body);
+      const open = canvas.queryByRole('button', { name: 'Open controls' });
+      if (open) await userEvent.click(open);
+      const inspector = within(await canvas.findByRole('region', { name: 'Selected layer inspector' }));
+      const line = inspector.getByText('Line', { selector: 'summary' });
+      await userEvent.click(line);
+      line.scrollIntoView({ block: 'center' });
+      await expect(await canvas.findByRole('button', { name: /^Editing:/ })).toBeVisible();
+    }
+  };
+}
+export const LayerJumpDesktop = layerJumpStory(1440, 900);
+export const LayerJumpTablet = layerJumpStory(820, 1180);
+export const LayerJumpPhone = layerJumpStory(390, 844);
