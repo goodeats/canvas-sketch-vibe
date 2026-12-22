@@ -62,6 +62,7 @@ export function DesignStackRow({
         'relative min-w-0 rounded-lg border bg-card/30',
         expanded && 'border-ring/40 bg-muted/30',
         hidden && 'opacity-55',
+        mode === 'active' && !active && !hidden && 'opacity-70',
         dragging && 'opacity-40',
         mode === 'active' && active && !hidden && 'ring-1 ring-ring/60'
       )}
@@ -119,12 +120,9 @@ export function DesignStackRow({
             {summary.detail ? <span className="block truncate text-xs">{summary.detail}</span> : null}
           </span>
           {mode === 'active' && active && !hidden ? (
-            <span className="ml-auto shrink-0 rounded-sm bg-muted px-1.5 py-0.5 font-medium text-[10px] uppercase tracking-wide">
-              Active
+            <span className="ml-auto shrink-0 font-medium text-xs" title="This is the one the canvas uses">
+              In use<span className="sr-only">. This is the one the canvas uses</span>
             </span>
-          ) : null}
-          {mode === 'paint' && !hidden ? (
-            <span className="ml-auto shrink-0 font-medium text-[10px] uppercase tracking-wide">Pass</span>
           ) : null}
         </button>
         <IconButton

@@ -161,7 +161,9 @@ export function DesignStackList({
     <div className={cn('flex min-w-0 flex-col gap-1.5', className)} data-design-stack={kind}>
       <div className="flex items-center justify-between gap-2">
         <p className="text-muted-foreground text-xs">
-          {mode === 'paint' ? 'Visible paints stack bottom → top' : 'Topmost visible entry drives the canvas'}
+          {mode === 'paint'
+            ? 'All visible paints are drawn, bottom to top.'
+            : 'Only the top visible one is used. Others are saved alternatives.'}
         </p>
         <span data-design-stack-add={kind}>
           <IconButton

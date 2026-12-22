@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 export function InspectorSection({
   title,
+  count,
   open,
   onOpenChange,
   issueCount,
@@ -10,6 +11,7 @@ export function InspectorSection({
   children
 }: {
   title: string;
+  count?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   issueCount: number;
@@ -29,7 +31,8 @@ export function InspectorSection({
           aria-hidden="true"
           className="size-3.5 shrink-0 -rotate-90 group-open/inspector:rotate-0"
         />
-        {title}
+        <span>{title}</span>
+        {count && <span className="font-normal text-muted-foreground text-xs tabular-nums">· {count}</span>}
         {issueCount > 0 ? (
           <span className="ml-auto text-destructive text-xs">
             {issueCount} {issueCount === 1 ? 'issue' : 'issues'}

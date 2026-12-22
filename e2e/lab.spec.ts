@@ -668,7 +668,7 @@ test('lab saves a named palette from the current layer colors', async ({ page, r
   await openControls(page);
 
   const panel = shown(page);
-  await panel.locator('summary').filter({ hasText: /^Palette$/ }).click();
+  await panel.locator('summary').filter({ hasText: /^Palette(?:\s*·|$)/ }).click();
   await panel.getByLabel('Palette 1', { exact: true }).fill('#aa1122');
   await panel.getByRole('button', { name: 'Save palette' }).click();
   const dialog = page.getByRole('dialog', { name: 'Save palette' });
@@ -700,7 +700,7 @@ test('lab Save as shows a conflict without overwriting an existing palette', asy
   await openControls(page);
   const panel = shown(page);
 
-  await panel.locator('summary').filter({ hasText: /^Palette$/ }).click();
+  await panel.locator('summary').filter({ hasText: /^Palette(?:\s*·|$)/ }).click();
   await panel.getByLabel('Palette 1', { exact: true }).fill('#00ff00');
   await panel.getByRole('button', { name: 'Save as' }).click();
   const dialog = page.getByRole('dialog', { name: 'Save as' });
@@ -727,7 +727,7 @@ test('lab apply defaults to unlinked copy and can link live', async ({ page, req
   await openControls(page);
   const panel = shown(page);
 
-  await panel.locator('summary').filter({ hasText: /^Palette$/ }).click();
+  await panel.locator('summary').filter({ hasText: /^Palette(?:\s*·|$)/ }).click();
   await panel.getByRole('button', { name: 'Apply palette' }).click();
   const sheet = applySheet(page);
   await expect(sheet.getByRole('heading', { name: 'Apply palette' })).toBeVisible();
@@ -756,7 +756,7 @@ test('lab overwrite asks for confirmation before replacing a named palette', asy
   await openControls(page);
   const panel = shown(page);
 
-  await panel.locator('summary').filter({ hasText: /^Palette$/ }).click();
+  await panel.locator('summary').filter({ hasText: /^Palette(?:\s*·|$)/ }).click();
   await panel.getByLabel('Palette 1', { exact: true }).fill('#abcdef');
   await panel.getByRole('button', { name: 'Save palette' }).click();
   const saveDialog = page.getByRole('dialog', { name: 'Save palette' });
@@ -886,7 +886,7 @@ test('Lab starts a pixel-fill draft from a photo at phone width', async ({ page,
   expect((await jpegPreview).ok()).toBe(true);
   await expect(page.locator('[data-lab-preview] img')).toBeVisible();
   await openControls(page);
-  await shown(page).locator('summary').filter({ hasText: /^Image$/ }).click();
+  await shown(page).locator('summary').filter({ hasText: /^Image(?:\s*·|$)/ }).click();
   await expect(shown(page).getByAltText('Layer 1 attachment thumbnail')).toBeVisible();
   await expect(shown(page).locator('[data-lab-path="layers.0.designs.fill.basis"] select')).toHaveValue('pixel');
   expect(idsOf(await listRolls(request))).toEqual(idsOf(before));
@@ -975,16 +975,16 @@ test('Lab inspector fits two layers and pairs frame and size fields on desktop',
   const panel = shown(page);
   const inspector = panel.getByRole('region', { name: 'Selected layer inspector' });
   await expect(inspector.getByRole('heading', { name: 'fill', exact: true })).toBeVisible();
-  await expect(inspector.locator('summary')).toHaveText([
+  await expect(inspector.locator('summary > span:first-of-type')).toHaveText([
     'Layer',
     'Frame',
     'Layout',
     'Size',
     'Rotate',
+    'Palette',
     'Fill',
     'Stroke',
     'Line',
-    'Palette',
     'Image',
     'Tone',
     'Placement'
@@ -994,7 +994,7 @@ test('Lab inspector fits two layers and pairs frame and size fields on desktop',
 
   await inspector.locator('summary').filter({ hasText: /^Frame$/ }).click();
   await inspector.getByLabel('Frame', { exact: true }).selectOption('custom');
-  await inspector.locator('summary').filter({ hasText: /^Size$/ }).click();
+  await inspector.locator('summary').filter({ hasText: /^Size(?:\s*·|$)/ }).click();
   for (const [left, right] of [
     ['Frame x', 'Frame y'],
     ['Frame width', 'Frame height'],
@@ -1133,6 +1133,21 @@ test('Lab command palette scopes fill to layer 2 and jumps inside the phone shee
   await expect(inspector.getByLabel('Size max')).toBeVisible();
 });
 
+for (const [width, height] of [[1440, 900], [1024, 768], [820, 1180], [390, 844]] as const) {
+  test(`Lab design stacks explain usage at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/lab?preset=design-stack');
+    await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+    await openControls(page);
+    const inspector = shown(page).getByRole('region', { name: 'Selected layer inspector' });
+    await expect(inspector.locator('summary').filter({ hasText: /^Layout/ })).toContainText('1 of 3 used');
+    const layouts = inspector.locator('[data-design-stack="layouts"]');
+    await expect(layouts.getByTitle('This is the one the canvas uses')).toContainText('In use');
+    await layouts.getByRole('button', { name: /Show entry 2/ }).click();
+    await expect(layouts.locator('[data-design-stack-row="1"]')).toHaveCSS('opacity', '0.7');
+  });
+}
+
 test('Lab design stacks: add, hide, reorder, and duplicate preserve entries (desktop)', async ({
   page
 }) => {
@@ -1184,8 +1199,10 @@ test('Lab paint stacks hydrate and stay editable on a phone', async ({ page }) =
   const panel = shown(page);
   const inspector = panel.getByRole('region', { name: 'Selected layer inspector' });
 
-  await inspector.locator('summary').filter({ hasText: /^Fill$/ }).click();
+  await inspector.locator('summary').filter({ hasText: /^Fill(?:\s*·|$)/ }).click();
   const fills = inspector.locator('[data-design-stack="fills"]');
+  await expect(fills.getByText('All visible paints are drawn, bottom to top.')).toBeVisible();
+  await expect(fills.getByText(/^(pass|in use)/i)).toHaveCount(0);
   await fills.scrollIntoViewIfNeeded();
   await expect(fills.locator('[data-design-stack-row]')).toHaveCount(3);
   await expect(fills.locator('[data-design-stack-hidden="true"]')).toHaveCount(1);

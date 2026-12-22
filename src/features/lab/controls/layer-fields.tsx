@@ -6,6 +6,13 @@ import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { BLEND_HELP_TEXT } from '@/lib/layer-copy';
 import { cn } from '@/lib/utils';
+import {
+  type DesignStackKind,
+  designStackMode,
+  designStackRows,
+  designStackSpec,
+  engineSupportsDesignStack
+} from '../lab-design-stacks';
 import type { LayerDraft } from '../lab-draft';
 import type { LayerSwatchHidden, SwatchField } from '../lab-swatches';
 import { controlClass, Field, NumberField, SelectField, useNumberDraft } from './field-helpers';
@@ -177,7 +184,20 @@ export function LayerFields({
   };
   const group = { prefix, layer, issues, edit, swatchHidden, onSwatchHiddenChange };
 
-  function section(title: LayerSection, paths: string[], children: ReactNode) {
+  function section(title: LayerSection, source: string[] | DesignStackKind, children: ReactNode) {
+    const paths =
+      typeof source === 'string'
+        ? [`designs.${designStackSpec(source).singularKey}`, `designs.${source}`]
+        : source;
+    if (title === 'Rotate') paths.push('transform');
+    let count: string | undefined;
+    if (typeof source === 'string' && engineSupportsDesignStack(source, engineVersion)) {
+      const rows = designStackRows(layer, source);
+      count =
+        designStackMode(source) === 'paint'
+          ? String(rows.length)
+          : `${rows.some((row) => !row.hidden) ? 1 : 0} of ${rows.length} used`;
+    }
     const issueCount = issues.filter((issue) =>
       paths.some((path) => {
         const fullPath = `${prefix}.${path}`;
@@ -187,6 +207,7 @@ export function LayerFields({
     return (
       <InspectorSection
         title={title}
+        count={count}
         open={openSections[title] ?? (title === 'Layer' || title === 'Layout')}
         onOpenChange={(open) => onSectionToggle(title, open)}
         issueCount={issueCount}
@@ -199,6 +220,7 @@ export function LayerFields({
 
   return (
     <div className="lab-inspector-fields flex min-w-0 flex-col">
+      <h3 className="px-3 pb-1 pt-4 font-medium text-muted-foreground text-xs">Layer</h3>
       {section(
         'Layer',
         ['name', 'opacity', 'blend'],
@@ -254,10 +276,11 @@ export function LayerFields({
           </PairedField>
         </>
       )}
+      <h3 className="px-3 pb-1 pt-4 font-medium text-muted-foreground text-xs">Shape</h3>
       {section('Frame', ['frame'], <LayerFrameFields {...group} />)}
       {section(
         'Layout',
-        ['designs.layout', 'designs.layouts'],
+        'layouts',
         <StackedDesignFields
           {...group}
           kind="layouts"
@@ -267,7 +290,7 @@ export function LayerFields({
       )}
       {section(
         'Size',
-        ['designs.size', 'designs.sizes'],
+        'sizes',
         <StackedDesignFields
           {...group}
           kind="sizes"
@@ -277,7 +300,7 @@ export function LayerFields({
       )}
       {section(
         'Rotate',
-        ['transform', 'designs.rotate', 'designs.rotates'],
+        'rotates',
         <>
           <NumberField
             label="Layer rotate (°)"
@@ -299,9 +322,20 @@ export function LayerFields({
           />
         </>
       )}
+      <h3 className="px-3 pb-1 pt-4 font-medium text-muted-foreground text-xs">Color</h3>
+      {section(
+        'Palette',
+        'palettes',
+        <StackedDesignFields
+          {...group}
+          kind="palettes"
+          engineVersion={engineVersion}
+          renderSingular={(props) => <LayerPaletteFields {...props} index={index} recipeName={recipeName} />}
+        />
+      )}
       {section(
         'Fill',
-        ['designs.fill', 'designs.fills'],
+        'fills',
         <StackedDesignFields
           {...group}
           kind="fills"
@@ -311,7 +345,7 @@ export function LayerFields({
       )}
       {section(
         'Stroke',
-        ['designs.stroke', 'designs.strokes'],
+        'strokes',
         <StackedDesignFields
           {...group}
           kind="strokes"
@@ -321,7 +355,7 @@ export function LayerFields({
       )}
       {section(
         'Line',
-        ['designs.line', 'designs.lines'],
+        'lines',
         <StackedDesignFields
           {...group}
           kind="lines"
@@ -329,19 +363,10 @@ export function LayerFields({
           renderSingular={(props) => <LayerLineFields {...props} />}
         />
       )}
-      {section(
-        'Palette',
-        ['designs.palette', 'designs.palettes'],
-        <StackedDesignFields
-          {...group}
-          kind="palettes"
-          engineVersion={engineVersion}
-          renderSingular={(props) => <LayerPaletteFields {...props} index={index} recipeName={recipeName} />}
-        />
-      )}
+      <h3 className="px-3 pb-1 pt-4 font-medium text-muted-foreground text-xs">Image &amp; effects</h3>
       {section(
         'Image',
-        ['designs.image', 'designs.images'],
+        'images',
         <StackedDesignFields
           {...group}
           kind="images"
@@ -351,7 +376,7 @@ export function LayerFields({
       )}
       {section(
         'Tone',
-        ['designs.tone', 'designs.tones'],
+        'tones',
         <StackedDesignFields
           {...group}
           kind="tones"
@@ -361,7 +386,7 @@ export function LayerFields({
       )}
       {section(
         'Placement',
-        ['designs.placement', 'designs.placements'],
+        'placements',
         <StackedDesignFields
           {...group}
           kind="placements"
