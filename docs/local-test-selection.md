@@ -81,11 +81,14 @@ the number of test files that directly or transitively import the target. Dynami
 
 Two extra traps for targeted server/UI runs:
 
-- **Stale React Router build.** `server/test/ensure-react-router-build.ts` returns immediately
-  if `build/server/index.js` exists. After editing `app/`, `src/routes/`, or server request
-  handling, targeted unit tests that mount the React Router handler can exercise the old
-  build. `npm run build` (or deleting `build/`) before those tests is required; CI starts
-  without `build/`, so CI always builds the current tree.
+- **React Router build contract for CI and local runs.** Unit global setup runs before workers.
+  Each caller acquires the worktree lock before checking the server entry and its completion
+  stamp. The stamp hashes paths and contents under app, src, server, shared, package sources,
+  public, web docs and guides, plus manifests, lockfile and root TypeScript, Vite and router
+  configs. Missing or mismatched files trigger `npm run build`. Only a successful build with
+  stable inputs gets a stamp. An entry appearing mid-build cannot release waiting workers.
+  Start CI with a clean `build/` and installed locked dependencies. Keep build environment
+  and dependencies fixed across warm runs. Run standalone builds separately from tests.
 - **No unit tests under `app/`.** The `unit` project includes only `src/**`, `shared/**`,
   `server/**`, and `scripts/**` tests. `app/routes.ts`, root entries, and route modules are
   covered by typecheck/build/E2E, not by selecting "nearby" unit files.
@@ -128,8 +131,8 @@ every changed file is an operator doc. A new doc outside that list still runs fu
 4. **When in doubt, run the dependent projects or full verify.** A file extension or folder
    prefix is not a dependency graph; use the table and `grep`/imports to check cross-boundary
    consumers.
-5. **Build freshness:** for `app/`, route, or server request-handling changes, run
-   `npm run build` (or remove `build/`) before unit tests that mount React Router.
+5. **Build freshness** is automatic for route source edits. Remove `build/` after changing
+   build environment variables or installed dependencies outside the lockfile.
 6. **Do not add a naive changed-file shortcut to `verify`, CI, or the agent loop.** There is no
    dependency-graph runner with its own tests yet; if one is added later, it should be a typed
    pure selector with tests, default `false` (full verify), and reuse the operator-docs rule
