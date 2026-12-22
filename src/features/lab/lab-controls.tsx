@@ -153,7 +153,6 @@ export function LabControls({
           <p id={saveHelpId} className="sr-only">
             {SAVE_REROLL_SR_HELP}
           </p>
-          <LabSeedControl seed={seed} pending={pending} onSeed={onSeed} onDice={onDice} />
           <InspectorScopeTabs />
           {saveError ? (
             <p role="alert" className="text-destructive text-sm">
@@ -273,6 +272,10 @@ export function LabControls({
                       )
                     }
                   />
+                </section>
+                <section className="flex min-w-0 flex-col gap-3" aria-label="Variation">
+                  <SectionHeader title="Variation" />
+                  <LabSeedControl seed={seed} pending={pending} onSeed={onSeed} onDice={onDice} />
                 </section>
                 <LabEnginePicker
                   engineVersion={engineVersion}

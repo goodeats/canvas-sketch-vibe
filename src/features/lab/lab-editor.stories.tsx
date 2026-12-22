@@ -2,6 +2,7 @@ import type { LabOpen } from '@shared/rolls/lab';
 import type { Meta, StoryObj } from '@storybook/react';
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
 import { BLEND_HELP_TEXT } from '@/lib/layer-copy';
+import { SEED_PREVIEW_NOTE } from '@/lib/seed-copy';
 import layeredStroke from '../../../packages/triangle-core/fixtures/recipes/v1/layered-stroke.json';
 import { StoryDataRouter } from '../rolls/stories/story-data-router';
 import { defaultTone } from './lab-draft';
@@ -110,7 +111,18 @@ async function expectActionLabels(canvasElement: HTMLElement) {
   for (const [name, label] of [
     ['Save as roll', 'Save'],
     ['Re-roll', 'Re-roll'],
-    ['Export', 'Export'],
+    ['Export', 'Export']
+  ]) {
+    const button = panel.getByRole('button', { name });
+    const visibleLabel = [...button.querySelectorAll('.lab-inspector-action-label')].find(
+      (element) => element.textContent === label
+    );
+    await waitFor(() => expect(visibleLabel).toBeVisible());
+    expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  }
+
+  await userEvent.click(panel.getByRole('tab', { name: 'Piece' }));
+  for (const [name, label] of [
     ['New seed', 'New seed'],
     ['Copy seed', 'Copy seed']
   ]) {
@@ -121,6 +133,7 @@ async function expectActionLabels(canvasElement: HTMLElement) {
     await waitFor(() => expect(visibleLabel).toBeVisible());
     expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   }
+  await waitFor(() => expect(panel.getByText(SEED_PREVIEW_NOTE)).toBeVisible());
 }
 
 const meta = {
@@ -332,6 +345,9 @@ function pieceStory(width: number, height: number): Story {
       );
       await userEvent.click(canvas.getByRole('tab', { name: 'Piece' }));
       await expect(canvas.getByLabelText('Canvas width')).toBeVisible();
+      await expect(canvas.getByRole('heading', { name: 'Variation' })).toBeVisible();
+      await expect(canvas.getByLabelText('Seed')).toBeVisible();
+      await expect(canvas.getByText(SEED_PREVIEW_NOTE)).toBeVisible();
     }
   };
 }

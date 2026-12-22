@@ -72,11 +72,11 @@ test.describe('Lab document hotkeys (PAT-303)', () => {
     await page.keyboard.press('ControlOrMeta+KeyV');
     await expect(layerRows).toHaveCount(before + 1);
 
+    await page.getByRole('tab', { name: 'Piece', exact: true }).click();
     const seed = panel.getByRole('textbox', { name: 'Seed', exact: true });
     await seed.fill('hotkey-seed-text');
     await seed.selectText();
     await page.keyboard.press('ControlOrMeta+KeyC');
-    await page.getByRole('tab', { name: 'Piece', exact: true }).click();
     const name = panel.getByRole('textbox', { name: 'Name', exact: true });
     await name.fill('');
     await name.click();
