@@ -27,4 +27,12 @@ export {
   type StoredRevision,
   StoreError
 } from './recipe-store.js';
-export { recipeRevisions, recipes, rolls } from './schema.js';
+export {
+  type Batch,
+  type BatchRollQuery,
+  type CreateBatchInput,
+  type IncludeTriage,
+  rollVisibility,
+  type TriageStatus
+} from './roll-store.js';
+export { batches, type ParamDiff, recipeRevisions, recipes, rolls } from './schema.js';

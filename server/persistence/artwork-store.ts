@@ -1,5 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { recipeRevisions, recipes, rolls, StoreError } from '@canvas-sketch-vibe/triangle-core/store';
+import {
+  type IncludeTriage,
+  recipeRevisions,
+  recipes,
+  rolls,
+  rollVisibility,
+  StoreError
+} from '@canvas-sketch-vibe/triangle-core/store';
 import { and, count, desc, eq, inArray, ne } from 'drizzle-orm';
 import {
   type ArtworkPublicationRow,
@@ -342,8 +349,10 @@ export class ArtworkStore {
   ) {}
 
   /** Newest rolls first. Variants are attached so the catalog can summarize them. */
-  listArtworks(options: { limit?: number } = {}): ArtworkRow[] {
-    const query = this.baseQuery().orderBy(desc(rolls.createdAt), desc(rolls.id));
+  listArtworks(options: { includeTriage?: IncludeTriage; limit?: number } = {}): ArtworkRow[] {
+    const query = this.baseQuery()
+      .where(rollVisibility(options.includeTriage))
+      .orderBy(desc(rolls.createdAt), desc(rolls.id));
     const rows = (options.limit === undefined ? query : query.limit(clampLimit(options.limit))).all();
     const byRoll = new Map<string, ArtworkVariantRow[]>();
     for (const variant of variantRows(

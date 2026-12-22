@@ -25,7 +25,7 @@ import {
   users
 } from '../../../server/persistence/schema.js';
 import { ENGINE_VERSION, UNRESOLVED_ENGINE_PIN } from '../src/index.js';
-import { recipeRevisions, recipes, rolls } from '../src/store/schema.js';
+import { batches, recipeRevisions, recipes, rolls } from '../src/store/schema.js';
 
 const run = promisify(execFile);
 const packageRoot = join(import.meta.dirname, '..');
@@ -182,6 +182,7 @@ describe('recipe store via the CLI', () => {
       recipes,
       recipeRevisions,
       rolls,
+      batches,
       rollShares,
       users,
       connections,
@@ -332,9 +333,18 @@ describe('recipe store via the CLI', () => {
     const upgraded = new Database(dbPath, { readonly: true });
     expect(
       upgraded
-        .prepare('SELECT id, seed, engine_version, curation_notes FROM rolls WHERE id = ?')
+        .prepare(
+          'SELECT id, seed, engine_version, batch_id, triage_status, curation_notes FROM rolls WHERE id = ?'
+        )
         .get('kept-roll-id')
-    ).toEqual({ id: 'kept-roll-id', seed: 'kept-seed', engine_version: ENGINE_VERSION, curation_notes: '' });
+    ).toEqual({
+      id: 'kept-roll-id',
+      seed: 'kept-seed',
+      engine_version: ENGINE_VERSION,
+      batch_id: null,
+      triage_status: null,
+      curation_notes: ''
+    });
     for (const table of [
       rollShares,
       artworkVariants,
