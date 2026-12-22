@@ -174,6 +174,18 @@ describe('origin guard (PAT-110)', () => {
       body: '{}'
     });
     assert.equal(crossSite.status, 403);
+    for (const path of ['/api/batches/x/triage', '/api/rolls/x/triage']) {
+      assert.equal(
+        (
+          await fetch(base + path, {
+            method: 'POST',
+            headers: jsonHeaders(origin, { 'sec-fetch-site': 'cross-site' }),
+            body: '{}'
+          })
+        ).status,
+        403
+      );
+    }
   });
 
   it('falls back to Referer; allows Origin: null with same-origin; rejects null without it', async () => {

@@ -76,6 +76,12 @@ export default [
     ...prefix('api', [
       route('recipes', `${pages}/api.recipes.ts`),
       route('rolls', `${pages}/api.rolls.ts`),
+      route('batches', `${pages}/api.batches.ts`),
+      route('batches/:batchId', `${pages}/api.batches.$batchId.ts`),
+      route('batches/:batchId/rolls', `${pages}/api.batches.$batchId.rolls.ts`),
+      route('batches/:batchId/triage', `${pages}/api.batches.$batchId.triage.ts`),
+      route('rolls/:rollId/triage', `${pages}/api.rolls.$rollId.triage.ts`),
+      route('rolls/:rollId.thumb.webp', `${pages}/api.rolls.$rollId.thumb.webp.ts`),
       route('rolls/:rollId/star', `${pages}/api.rolls.$rollId.star.ts`),
       route('rolls/:rollId/share', `${pages}/api.rolls.$rollId.share.ts`),
       route('rolls/:rollId/thread', `${pages}/api.rolls.$rollId.thread.ts`),

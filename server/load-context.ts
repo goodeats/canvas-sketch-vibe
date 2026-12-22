@@ -4,6 +4,7 @@ import type { App } from './app.js';
 import { createAuthApi } from './auth/create-auth-api.js';
 import { authRequestMeta, type CookieSessionBag, signedIn } from './auth/flow.js';
 import { createArtworks } from './services/artwork-service.js';
+import { createBatches } from './services/batch-service.js';
 import { createCampaigns } from './services/campaign-service.js';
 import { createCollections } from './services/collection-service.js';
 import { imageGenerationService } from './services/image-generation-service.js';
@@ -47,6 +48,7 @@ export function createHostServices(app: App, request: Request) {
     sketchService,
     sketchAssetService,
     imageGenerationService,
+    batches: createBatches(app.store),
     rollFeed: createRollFeed(app.store),
     artworks: createArtworks(app.store),
     shares: createShares(app.store),
