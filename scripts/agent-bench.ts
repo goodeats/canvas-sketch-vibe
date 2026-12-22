@@ -418,6 +418,9 @@ export async function runAgentBench(args: Record<string, string | boolean>) {
               'skip-pr': true,
               'max-iterations': maxIterations,
               'max-usd': ticketUsdCap,
+              // Stage 1 caps committed diff vs origin/dev (default 1000). A bench
+              // branch can already exceed that before any model edit.
+              'max-diff-lines': args['max-diff-lines'] || 100_000,
               cwd: repoRoot
             })) as typeof loopSummary;
           } catch (err) {

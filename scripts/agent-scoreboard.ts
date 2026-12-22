@@ -339,6 +339,7 @@ export function statusFromLoopResult(result: string): ScoreboardStatus {
     case 'success':
       return 'pass';
     case 'escalate':
+    case 'escalated':
       return 'escalate';
     case 'capped':
     case 'failed':
