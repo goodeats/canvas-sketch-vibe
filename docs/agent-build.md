@@ -290,3 +290,21 @@ Submit one spec with `npm run --silent triangle -- batch spec.json` or pipe JSON
 The grid produces 24 combinations followed by one explicit variant of the base. For seeded sampling, change `mode` to `"random"` and add `"randomSample": { "count": 200, "seed": "s1" }`. Share the returned `reviewUrl` and counts. The command saves unreviewed rolls and prints one JSON line without images.
 
 See [Batch exploration in the CLI guide](recipes.md#batch-exploration) for seed policies, limits and local scripts.
+
+## Batch review HTTP API
+
+Use the signed-in session and same-origin requests. GET `/api/batches` and
+`/api/batches/:batchId/rolls` accept `limit` (default 50, maximum 500) and the
+previous page's `nextCursor` as `cursor`. The latter accepts `triage=all` (default),
+`unreviewed`, `kept`, or `rejected` and returns lightweight rows. GET
+`/api/batches/:batchId` returns metadata, the stored spec and counts.
+
+POST `/api/batches/:batchId/triage` with action `reject-unreviewed`,
+`keep-starred-reject-rest`, or `set` with 1–500 batch roll IDs in `rollIds` and a
+`status` of `unreviewed`, `kept`, or `rejected`. The response contains updated counts.
+POST `/api/rolls/:rollId/triage` accepts the same status or null to restore normal
+visibility. Linked offers, collections and publications prevent rejection (409).
+
+For review tiles use GET `/api/rolls/:rollId.thumb.webp?w=320` (160, 240, 320 or
+480 pixels wide, default 320). These private immutable images are for the UI.
+Agents should return the review URL without fetching thumbnails.

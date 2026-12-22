@@ -50,6 +50,7 @@ export type HostServices = {
     generateImage(input: unknown): Promise<GenerateImageResponse>;
     importLibraryItemToSketch(libraryId: string, sketchId: string): Promise<SketchAssetUploadResult>;
   };
+  batches: ReturnType<typeof import('../server/services/batch-service.js').createBatches>;
   rollFeed: RollFeedApi;
   artworks: ArtworksApi;
   shares: SharesApi;

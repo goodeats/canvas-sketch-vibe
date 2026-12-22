@@ -187,7 +187,8 @@ export class RollStore {
     if (!batch) throw new StoreError('No batch with id ' + id);
     return batch;
   }
-  listBatches() {
+  listBatches({ id, cursor, limit }: { id?: string; cursor?: string; limit?: number } = {}) {
+    const after = cursor ? decodeRollCursor(cursor) : undefined;
     const tally = (status: TriageStatus) =>
       sql<number>`count(*) filter (where ${rolls.triageStatus} = ${status})`;
     return this.db
@@ -202,18 +203,34 @@ export class RollStore {
       })
       .from(batches)
       .leftJoin(rolls, eq(rolls.batchId, batches.id))
+      .where(
+        and(
+          id ? eq(batches.id, id) : undefined,
+          after ? sql`(${batches.createdAt}, ${batches.id}) < (${after.createdAt}, ${after.id})` : undefined
+        )
+      )
       .groupBy(batches.id)
       .orderBy(desc(batches.createdAt), desc(batches.id))
+      .limit(limit ?? -1)
       .all();
   }
   listBatchRolls(batchId: string, { triage, ...page }: BatchRollQuery = {}) {
-    return this.rollPage({ ...page, includeTriage: triage ? [triage] : 'all' }, batchId);
+    return this.rollPage({ ...page, includeTriage: triage ? [triage] : 'all' }, this.feedQuery(), batchId);
   }
   setTriageStatus(rollId: string, status: TriageStatus | null) {
     if (!this.updateTriage(eq(rolls.id, rollId), status)) throw new StoreError('No roll with id ' + rollId);
     return this.getRollRow(rollId);
   }
-  setTriageStatusMany(rollIds: string[], status: TriageStatus) {
+  setTriageStatusMany(rollIds: string[], status: TriageStatus, batchId?: string) {
+    if (batchId) {
+      const ids = [...new Set(rollIds)];
+      const matches = this.db
+        .select({ id: rolls.id })
+        .from(rolls)
+        .where(and(eq(rolls.batchId, batchId), inArray(rolls.id, ids)))
+        .all();
+      if (matches.length !== ids.length) throw new StoreError('Roll outside batch', 400);
+    }
     return this.updateTriage(inArray(rolls.id, rollIds), status);
   }
   rejectUnreviewedInBatch(batchId: string) {
@@ -369,9 +386,15 @@ export class RollStore {
    * (`created_at`, `id`) as the hosted roll feed.
    */
   listRollPage(options: RollListQuery = {}): RollRowPage {
-    return this.rollPage(options);
+    return this.rollPage(options, this.rollQuery());
   }
-  private rollPage(options: RollListQuery, batchId?: string): RollRowPage {
+  private rollPage<T extends RollRow>(
+    options: RollListQuery,
+    query: {
+      where(filter: SQL | undefined): { orderBy(...columns: SQL[]): { limit(n: number): { all(): T[] } } };
+    },
+    batchId?: string
+  ) {
     const limit = clampListLimit(
       options.limit,
       ROLL_LIST_DEFAULT_LIMIT,
@@ -389,7 +412,7 @@ export class RollStore {
         ? undefined
         : sql`(${rolls.createdAt} < ${cursor.createdAt} or (${rolls.createdAt} = ${cursor.createdAt} and ${rolls.id} < ${cursor.id}))`
     ].filter((filter) => filter !== undefined);
-    const rows = this.rollQuery()
+    const rows = query
       .where(filters.length > 0 ? and(...filters) : undefined)
       .orderBy(desc(rolls.createdAt), desc(rolls.id))
       .limit(limit + 1)

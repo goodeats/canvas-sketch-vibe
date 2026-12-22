@@ -25,6 +25,7 @@ function isReactRouterApi(pathname: string): boolean {
   if (
     pathname === '/api/recipes' ||
     pathname === '/api/rolls' ||
+    /^\/api\/batches(?:\/[^/]+(?:\/(?:rolls|triage))?)?$/.test(pathname) ||
     pathname === '/api/saved-designs' ||
     pathname === '/api/lab/export' ||
     pathname === '/api/lab/normalize-image' ||
@@ -37,7 +38,7 @@ function isReactRouterApi(pathname: string): boolean {
     return true;
   }
   if (/^\/api\/rolls\/[^/]+(\.(png|svg|webp|jpg|json))?$/.test(pathname)) return true;
-  if (/^\/api\/rolls\/[^/]+\/(star|thread|reroll|share)$/.test(pathname)) return true;
+  if (/^\/api\/rolls\/[^/]+\/(star|thread|reroll|share|triage)$/.test(pathname)) return true;
   if (/^\/api\/saved-designs\/[^/]+$/.test(pathname)) return true;
   if (/^\/api\/saved-designs\/[^/]+\/apply$/.test(pathname)) return true;
   if (/^\/api\/generation\/library\/assets\/[^/]+$/.test(pathname)) return true;

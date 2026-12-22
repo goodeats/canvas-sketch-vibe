@@ -256,6 +256,8 @@ describe('hosted GitHub OAuth gate', () => {
 
     const api = await fetch(`${base}/api/sketches`, { headers: { accept: 'text/html' } });
     assert.equal(api.status, 401);
+    assert.equal((await fetch(`${base}/api/batches`)).status, 401);
+    assert.equal((await fetch(`${base}/api/rolls/x.thumb.webp?w=320`)).status, 401);
     assert.deepEqual(await api.json(), { error: 'Sign in required', login: '/login' });
 
     const loginPage = await fetch(`${base}/login?next=/sketches/abc`);

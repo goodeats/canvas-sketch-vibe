@@ -20,8 +20,13 @@ export async function pngToJpg(
 }
 
 /** Convert a PNG buffer to WebP. Alpha is preserved. */
-export async function pngToWebp(png: Uint8Array, options: { quality?: number } = {}): Promise<Uint8Array> {
+export async function pngToWebp(
+  png: Uint8Array,
+  options: { quality?: number; width?: number } = {}
+): Promise<Uint8Array> {
   const quality = options.quality ?? RASTER_QUALITY_DEFAULT;
-  const body = await sharp(Buffer.from(png)).webp({ quality }).toBuffer();
+  const image = sharp(png);
+  if (options.width) image.resize({ width: options.width, withoutEnlargement: true });
+  const body = await image.webp({ quality }).toBuffer();
   return new Uint8Array(body);
 }
