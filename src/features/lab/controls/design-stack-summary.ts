@@ -1,4 +1,5 @@
 import type { DesignStackKind, StackEntry } from '../lab-design-stacks';
+import { designLabel, readable } from './design-labels';
 
 export type DesignStackSummary = {
   title: string;
@@ -21,7 +22,7 @@ function paintSummary(entry: StackEntry, fallback: string): DesignStackSummary {
   const color = asString(entry.color);
   const from = asString(entry.from);
   const opacity = asNumber(entry.opacity);
-  let detail = basis;
+  let detail = designLabel(basis);
   let swatch: string | null | undefined;
   if (basis === 'defined' && color) {
     detail = color;
@@ -30,7 +31,6 @@ function paintSummary(entry: StackEntry, fallback: string): DesignStackSummary {
     detail = `${from} → ${asString(entry.to) ?? ''}`;
     swatch = from;
   } else if (basis === 'none') {
-    detail = 'none';
     swatch = null;
   }
   if (opacity !== undefined && opacity < 1) detail = `${detail} · ${Math.round(opacity * 100)}%`;
@@ -51,10 +51,10 @@ export function summarizeDesignStackEntry(
       return paintSummary(entry, label ?? `Stroke ${index + 1}`);
     case 'layouts': {
       const style = asString(entry.style) ?? 'layout';
-      let detail = style;
-      if (style === 'random') detail = `random · ${entry.count ?? '?'}`;
-      else if (style === 'grid') detail = `grid · ${entry.rows ?? '?'}×${entry.columns ?? '?'}`;
-      else if (style === 'tessellate') detail = `tessellate · ${entry.columns ?? '?'} cols`;
+      let detail = readable(style);
+      if (style === 'random') detail = `Random · ${entry.count ?? '?'}`;
+      else if (style === 'grid') detail = `Grid · ${entry.rows ?? '?'}×${entry.columns ?? '?'}`;
+      else if (style === 'tessellate') detail = `Tessellate · ${entry.columns ?? '?'} cols`;
       return { title: label ?? `Layout ${index + 1}`, detail };
     }
     case 'sizes': {
@@ -78,9 +78,9 @@ export function summarizeDesignStackEntry(
     }
     case 'rotates': {
       const basis = asString(entry.basis) ?? 'rotate';
-      let detail = basis;
+      let detail = designLabel(basis, true);
       if (basis === 'defined') detail = `${entry.value ?? 0}°`;
-      else if (basis === 'random') detail = `random ${entry.min ?? 0}–${entry.max ?? 360}`;
+      else if (basis === 'random') detail = `Random ${entry.min ?? 0}–${entry.max ?? 360}`;
       return { title: label ?? `Rotate ${index + 1}`, detail };
     }
     case 'lines': {
@@ -93,17 +93,17 @@ export function summarizeDesignStackEntry(
     }
     case 'tones': {
       const mode = asString(entry.mode) ?? 'tone';
-      return { title: label ?? `Tone ${index + 1}`, detail: `${mode} · ${entry.amount ?? '?'}` };
+      return { title: label ?? `Tone ${index + 1}`, detail: `${readable(mode)} · ${entry.amount ?? '?'}` };
     }
     case 'placements': {
       const action = asString(entry.action) ?? 'placement';
-      return { title: label ?? `Placement ${index + 1}`, detail: action };
+      return { title: label ?? `Placement ${index + 1}`, detail: readable(action) };
     }
     case 'images': {
       const fit = asString((entry as { fit?: unknown }).fit) ?? 'cover';
       const uri = (entry as { source?: { uri?: unknown } }).source?.uri;
       const hasImage = typeof uri === 'string' && uri.length > 0;
-      return { title: label ?? `Image ${index + 1}`, detail: hasImage ? fit : 'empty' };
+      return { title: label ?? `Image ${index + 1}`, detail: hasImage ? readable(fit) : 'Empty' };
     }
   }
 }

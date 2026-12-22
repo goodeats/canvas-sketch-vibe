@@ -110,7 +110,34 @@ To let future agents run `fly` without the login link, add a Fly token as `FLY_A
 | ---- | ------------ | ------- |
 | `art.sqlite` (recipes, revisions, rolls) | Litestream → Tigris, about 1 s behind; hourly snapshots kept 7 days | Automatic when the volume is empty. Point in time: `fly ssh console -C "litestream restore -config /app/litestream.yml -timestamp <RFC3339> -o /data/restored.sqlite /data/art.sqlite"`, then stop the app, swap the files, and start it |
 | Legacy editor files (`sketches/my`, uploads, `prompts`) | Fly volume snapshots, daily, kept 14 days (`snapshot_retention`) | `fly volumes snapshots list <volume-id>`, then `fly volumes create data --snapshot-id <id>` |
-| A local copy of the hosted store | You | `fly ssh console -C "sqlite3 /data/art.sqlite '.backup /tmp/art.sqlite'"`, then `fly ssh sftp get /tmp/art.sqlite` |
+| Pre-migration state | Five timestamped `art.sqlite.bak-…` files beside the database | Validate a copy as below before offline replacement |
+| Independent download | Signed-in GitHub owner | Open `/api/backup/art.sqlite` on the target app (GET). Auth-disabled servers refuse downloads. |
+
+Before pending migrations on an existing store, SQLite runs `VACUUM INTO` to include committed WAL writes. Snapshot failure stops migration. Allow room for a sixth copy before rotation. These files share the volume's failure domain. Litestream remains the off-volume backup. Downloads include private account and session data. Store them encrypted and keep them out of source control.
+
+### Monthly restore drill
+
+On the first business day each month, download a fresh copy from each app. From the download directory, restore into a private temporary directory on a trusted machine with SQLite installed.
+
+```sh
+drill=$(mktemp -d)
+sqlite3 -readonly art.sqlite ".backup '$drill/restored.sqlite'"
+sqlite3 -readonly "$drill/restored.sqlite" 'PRAGMA integrity_check; SELECT count(*) FROM rolls;'
+```
+
+Record date, app, integrity result and count. Require `ok` and compare the count with the expected library size and previous drill. Investigate unexpected drops before trusting the backup. Remove the temporary copy after inspection.
+
+### Bad write within retention
+
+Pause edits and download the current state first. Choose a UTC instant just before the write. Without SSH, use a trusted workstation with the image's Litestream version, the target app's existing Tigris read access and environment for `litestream.yml` (including `ART_DB_PATH=/data/art.sqlite`). From the repository root, set `BEFORE` to that RFC3339 timestamp and run:
+
+```sh
+drill=$(mktemp -d)
+litestream restore -config litestream.yml -timestamp "$BEFORE" -o "$drill/before.sqlite" /data/art.sqlite
+sqlite3 -readonly "$drill/before.sqlite" 'PRAGMA integrity_check; SELECT count(*) FROM rolls;'
+```
+
+Check affected rows too (unstarring leaves the count unchanged). Without bucket access use the Fly command above. Browser downloads capture only the present. Replacing hosted data still requires volume access. Stop writers and replication, preserve the original database together with its WAL and SHM, and install the validated copy without stale sidecars. Restart, check the affected rows and confirm replication resumed. A full rollback loses subsequent changes and may revive old sessions. Invalidate sessions after recovery.
 
 ## Risks and limits
 

@@ -25,6 +25,7 @@ export type AuthenticatedUser = {
 };
 
 export type HostServices = {
+  downloadBackup?: () => Promise<Response>;
   currentUser?: AuthenticatedUser;
   sketchService: {
     listSketches(): Promise<SketchListItem[]>;

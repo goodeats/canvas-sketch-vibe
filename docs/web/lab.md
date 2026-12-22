@@ -207,6 +207,13 @@ On wide screens, related fields such as minimum and maximum size share a row.
 **Save roll**, **Save & re-roll**, and **Export** stay at the top as you scroll.
 **Seed** lives in **Piece → Variation**.
 
+In **Rotate**, choose **Cycle list** to repeat angles in order. Enter one angle
+per row in degrees (45, 225) or compass directions (NE, SW). Switching to
+**Random from list** or **Cycle list (reverse)** keeps your angles.
+
+Palette modes in **Fill** and **Stroke** use the selected layer’s colors.
+Select **Uses this layer’s Palette** to open them.
+
 ### Stackable design lists
 
 On engine **2.11.0+** (fills and strokes) and **2.12.0+** (layout, size,

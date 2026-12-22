@@ -163,7 +163,7 @@ export function singularAsStackEntry(layer: LayerDraft, kind: DesignStackKind): 
       return designs.placement && isRecord(designs.placement)
         ? { ...designs.placement }
         : {
-            when: { match: { type: 'channel', channel: 'oklch-l', max: 0.35 } },
+            when: { match: { type: 'channel', channel: 'oklch-l', min: 0, max: 0.35 } },
             action: 'skip'
           };
     case 'images': {

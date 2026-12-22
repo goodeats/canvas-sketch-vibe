@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import http, { type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -268,6 +268,27 @@ describe('hosted GitHub OAuth gate', () => {
     assert.match(html, /name="next" value="\/sketches\/abc"/);
     assert.match(html, /name="website"/);
     assert.doesNotMatch(html, /name="csrf"/);
+  });
+
+  it('downloads a consistent private database only after sign-in', async () => {
+    const base = await serve();
+    const url = `${base}/api/backup/art.sqlite`;
+    assert.equal((await fetch(url)).status, 401);
+    const ok = await completeOAuth(base, await startOAuth(base, '/'));
+    const response = await fetch(url, { headers: { cookie: sessionCookie(ok) } });
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('cache-control') ?? '', /no-store/);
+    assert.match(response.headers.get('content-disposition') ?? '', /attachment/);
+    const path = `${dbPath}.restored`;
+    writeFileSync(path, Buffer.from(await response.arrayBuffer()));
+    const restored = new Database(path, { readonly: true });
+    try {
+      assert.equal(restored.pragma('integrity_check', { simple: true }), 'ok');
+      assert.equal(restored.prepare('select username from users').pluck().get(), owner.login);
+      assert.equal(restored.prepare('select count(*) from rolls').pluck().get(), 0);
+    } finally {
+      restored.close();
+    }
   });
 
   it('signs in the allowlisted GitHub user, keeps the session, and signs out', async () => {

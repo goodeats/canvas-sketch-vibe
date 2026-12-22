@@ -57,6 +57,7 @@ const tools = [
   'list_presets',
   'validate_recipe',
   'draft_recipe',
+  'tweak_recipe',
   'roll',
   'sequence',
   'save_recipe',
@@ -263,7 +264,8 @@ function mcpPostOversizedSlowWriter(
         const n = Math.min(chunk.length, declaredLength - written);
         req.write(chunk.subarray(0, n));
         written += n;
-        setImmediate(writeChunk);
+        // Give the client time to read the 413 before another write can trigger EPIPE.
+        setTimeout(writeChunk, 5);
       };
       writeChunk();
     }
@@ -673,7 +675,7 @@ describe('hosted Streamable HTTP MCP', () => {
     for (const tool of listed.tools) {
       assert.equal(
         tool.annotations?.openWorldHint,
-        tool.name === 'sequence' || tool.name === 'draft_recipe',
+        tool.name === 'sequence' || tool.name === 'draft_recipe' || tool.name === 'tweak_recipe',
         `${tool.name} openWorldHint`
       );
     }

@@ -40,8 +40,7 @@ New here? Read [Getting started](/docs/getting-started), then make something.
 - [Images and pixel fill](/docs/lab/images) — attach a PNG, choose a fit, and
   sample its pixels.
 - [Tone](/docs/lab/tone) — conditional lightness on fill or stroke.
-- [Placement (stub)](/docs/lab/placement) — what is in recipes today and what
-  engine 2.4.0 adds.
+- [Placement](/docs/lab/placement) — skip or retry triangles based on image pixels.
 - [Fields (stub)](/docs/lab/fields) — seeded fields are in engine 2.5.0; Lab
   controls are still coming.
 

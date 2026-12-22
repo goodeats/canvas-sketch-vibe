@@ -21,9 +21,12 @@ export class AppStore extends RecipeStore {
   readonly shares: ShareStore;
   readonly savedDesigns: SavedDesignStore;
 
+  readonly backup: Database.Database['backup'];
+
   constructor(db: StoreDb, sqlite: Database.Database) {
     // Full schema is a superset of the recipe/roll tables RecipeStore queries.
     super(db as unknown as RecipeSchemaDb, sqlite);
+    this.backup = sqlite.backup.bind(sqlite);
     this.auth = new AuthStore(db);
     this.publications = new PublicationStore(db);
     this.artwork = new ArtworkStore(db, this.publications);

@@ -1,6 +1,6 @@
 import type { RegisterTools } from '../server-helpers.js';
 import { registerBatch } from './batch.js';
-import { registerDraftRecipe } from './draft-recipe.js';
+import { registerDraftRecipe, registerTweakRecipe } from './draft-recipe.js';
 import {
   registerApplyPalette,
   registerDeletePalette,
@@ -34,6 +34,7 @@ export const registerTools: RegisterTools = (server, ctx) => {
   registerListPresets(server, ctx);
   registerValidateRecipe(server, ctx);
   registerDraftRecipe(server, ctx);
+  registerTweakRecipe(server, ctx);
   registerRoll(server, ctx);
   registerSequence(server, ctx);
   registerSaveRecipe(server, ctx);

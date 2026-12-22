@@ -117,6 +117,43 @@ describe('campaign store', () => {
     }
   });
 
+  it.each(['direct', 'variant-only'])('protects %s campaign artwork during offer edits', (link) => {
+    const { store, offer, alpha, beta } = seed();
+    try {
+      const direct = link === 'direct';
+      const variant = store.artwork.addVariant(alpha.id, { pixelWidth: 800, pixelHeight: 600 });
+      const campaign = store.artwork.createCampaign({ ...campaignInput, offerId: offer.id });
+      const linked = store.artwork.createCampaignVariant(campaign.id, {
+        angleName: 'calm',
+        channel: null,
+        positioning: null,
+        headline: null,
+        body: null,
+        ctaLabel: null,
+        cropMockupNotes: null,
+        featuredRollId: direct ? alpha.id : null,
+        artworkVariantId: direct ? null : variant.id,
+        startDate: null,
+        endDate: null,
+        metricValue: null,
+        result: 'pending',
+        landingSlug: null,
+        landingPublished: false,
+        storefrontUrl: null
+      });
+      const before = store.artwork.getOffer(offer.id);
+      expect(() => store.artwork.removeRollFromOffer(offer.id, alpha.id)).toThrow(
+        /change.*calm.*Nursery angle test/i
+      );
+      expect(store.artwork.getOffer(offer.id)).toEqual(before);
+      expect(store.artwork.getCampaign(campaign.id)).toEqual(linked);
+      const updated = store.artwork.removeRollFromOffer(offer.id, beta.id);
+      expect(updated.artworks.map((artwork) => artwork.id)).toEqual([alpha.id]);
+    } finally {
+      store.close();
+    }
+  });
+
   it('requires featured artwork on the campaign offer and keeps landing slugs unique', () => {
     const { store, offer, alpha, beta } = seed();
     try {
