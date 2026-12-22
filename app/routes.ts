@@ -18,6 +18,7 @@ export default [
   ]),
   layout(`${pages}/_app.tsx`, { id: 'app' }, [
     index(`${pages}/_index.tsx`),
+    route('settings/mcp', `${pages}/settings.mcp.tsx`),
     route('lab', `${pages}/lab.tsx`),
     route('docs', `${pages}/docs.tsx`),
     route('docs/getting-started', `${pages}/docs.getting-started.tsx`),

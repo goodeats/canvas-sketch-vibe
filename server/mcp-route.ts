@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { IncomingHttpHeaders, IncomingMessage, Server } from 'node:http';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -183,8 +183,12 @@ async function pipeMcp(request: Request, response: Response, handler: ReturnType
  * Unset `MCP_BEARER_TOKEN` fails closed (503) without crashing the app.
  * Origin and Bearer checks run before the body is read.
  */
-export function mountMcp(app: Express): { close: () => Promise<void> } {
+export function mountMcp(app: Express) {
   const expected = process.env.MCP_BEARER_TOKEN;
+  let temporary: { hash: Buffer; expiresAt: number } | undefined;
+  function acceptsTemporary(value: string) {
+    return temporary && Date.now() < temporary.expiresAt && timingSafeEqual(digest(value), temporary.hash);
+  }
   const extraOrigins = new Set(parseAllowedOrigins(process.env.MCP_ALLOWED_ORIGINS));
   const handler = expected ? createHttpHandler({ dbPath: process.env.ART_DB_PATH }) : undefined;
 
@@ -205,7 +209,12 @@ export function mountMcp(app: Express): { close: () => Promise<void> } {
 
   app.post('/mcp', guard, (request, response, next) => {
     const token = parseBearer(request.get('authorization'));
-    if (!expected || !handler || token === undefined || !bearerMatches(token, expected)) {
+    if (
+      !expected ||
+      !handler ||
+      token === undefined ||
+      (!bearerMatches(token, expected) && !acceptsTemporary(token))
+    ) {
       discardUnreadRequestBody(request);
       rejectAuth(response, 401, 'Unauthorized');
       return;
@@ -231,6 +240,20 @@ export function mountMcp(app: Express): { close: () => Promise<void> } {
   }) as Express['listen'];
 
   return {
+    manage(request: Request, response: Response) {
+      if (!handler) return response.sendStatus(503);
+      const origin = requestOrigin(request);
+      if (!origin || request.get('origin') !== origin) return response.sendStatus(403);
+      if (request.params.action === 'revoke') {
+        temporary = undefined;
+        return response.sendStatus(204);
+      }
+      if (request.params.action !== 'generate') return response.sendStatus(404);
+      const token = randomBytes(32).toString('base64url');
+      const expiresAt = Date.now() + 3600000;
+      temporary = { hash: digest(token), expiresAt };
+      return response.json({ token, expiresAt });
+    },
     close: async () => {
       await handler?.close();
     }
