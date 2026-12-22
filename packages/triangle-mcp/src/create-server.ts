@@ -17,6 +17,7 @@ import {
 import { z } from 'zod';
 import { type AppStore, openAppStore } from '../../../server/persistence/index.js';
 import { buildRollDownloadName } from '../../../shared/rolls/export.js';
+import { capabilities } from './capabilities.js';
 import { DOCS_RESOURCES, docResourceUri, readDocMarkdown } from './docs-resources.js';
 import {
   canonicalBaseUrl,
@@ -127,6 +128,18 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
       }
     );
   }
+  server.registerResource(
+    'capabilities',
+    'triangle://capabilities',
+    {
+      title: 'Engine capabilities',
+      description: 'Latest engine limits, layout styles, design types and recent features.',
+      mimeType: 'application/json'
+    },
+    (uri) => ({
+      contents: [{ uri: uri.href, mimeType: 'application/json' as const, text: JSON.stringify(capabilities) }]
+    })
+  );
   server.registerResource(
     'engines',
     'triangle://engines',
