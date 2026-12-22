@@ -265,3 +265,28 @@ scripts/agent-loop.sh --dry-run --ticket PAT-0 --title-file /tmp/ticket-title.tx
 ## Local agent setup
 
 For a repeatable local Mac setup, see [`docs/local-agent-setup.md`](local-agent-setup.md).
+
+## Batch exploration
+
+Submit one spec with `npm run --silent triangle -- batch spec.json` or pipe JSON to `batch -`. Start with `--dry-run` to check counts and sample diffs. This example assumes a stored recipe with a random rotation range and a defined fill color on its first layer.
+
+```json
+{
+  "name": "size-vs-rotation-night1",
+  "notes": "Compare size and angle at a fixed seed",
+  "base": "my-recipe",
+  "axes": [
+    { "path": "layers.0.designs.size.max", "values": [20, 40, 80] },
+    { "path": "layers.0.designs.rotate.max", "range": { "from": 0, "to": 90, "steps": 4 } },
+    { "path": "layers.0.designs.fill.color", "values": ["#ffffff", "#ff6600"] }
+  ],
+  "mode": "grid",
+  "seeds": { "mode": "fixed", "seed": "abc" },
+  "overrides": [{ "layers.0.designs.size.max": 60, "canvas.width": 1200 }],
+  "max": 300
+}
+```
+
+The grid produces 24 combinations followed by one explicit variant of the base. For seeded sampling, change `mode` to `"random"` and add `"randomSample": { "count": 200, "seed": "s1" }`. Share the returned `reviewUrl` and counts. The command saves unreviewed rolls and prints one JSON line without images.
+
+See [Batch exploration in the CLI guide](recipes.md#batch-exploration) for seed policies, limits and local scripts.

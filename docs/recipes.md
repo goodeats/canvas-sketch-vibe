@@ -427,3 +427,48 @@ Two oversized grids shifted apart (the top lattice is the same grid moved right 
 Unknown keys are rejected, so typos surface immediately (`validate_recipe` or `npm run triangle -- validate <file>` names the exact path).
 
 Presets to start from live in `packages/triangle-core/fixtures/recipes/v1/` (`list_presets` over MCP).
+
+## Batch exploration
+
+Submit one spec with `npm run --silent triangle -- batch spec.json` or pipe JSON to `batch -`. Start with `--dry-run` to check counts and sample diffs. This example assumes a stored recipe with a random rotation range and a defined fill color on its first layer.
+
+```json
+{
+  "name": "size-vs-rotation-night1",
+  "notes": "Compare size and angle at a fixed seed",
+  "base": "my-recipe",
+  "axes": [
+    { "path": "layers.0.designs.size.max", "values": [20, 40, 80] },
+    { "path": "layers.0.designs.rotate.max", "range": { "from": 0, "to": 90, "steps": 4 } },
+    { "path": "layers.0.designs.fill.color", "values": ["#ffffff", "#ff6600"] }
+  ],
+  "mode": "grid",
+  "seeds": { "mode": "fixed", "seed": "abc" },
+  "overrides": [{ "layers.0.designs.size.max": 60, "canvas.width": 1200 }],
+  "max": 300
+}
+```
+
+The grid produces 24 combinations followed by one explicit variant of the base. For seeded sampling, change `mode` to `"random"` and add `"randomSample": { "count": 200, "seed": "s1" }`. Share the returned `reviewUrl` and counts. The command saves unreviewed rolls and prints one JSON line without images.
+
+- Use a stored name, ID, revision such as `my-recipe@3`, or an inline recipe as `base`. Each path must already point to a scalar. Variants are saved as revisions of a separate recipe named `batch-<id>`.
+- `zip` pairs equal-length axes. Ranges include both endpoints for two or more steps. Random draws use replacement. Explicit overrides count toward the limit in every mode.
+- `{"mode":"list","values":["a","b"]}` cycles seeds by variant index. `{"mode":"perVariant"}` appends the index to an optional seed, falling back to the sampling seed or batch name.
+- `--name` and `--max` override the spec. The default limit is 200 and the maximum is 1000. Oversized runs fail before rendering. Invalid combinations are skipped with up to five reasons in the saved run summary.
+- `--ephemeral` writes numbered PNGs and a labeled contact sheet to a fresh directory. It opens the store only to read a stored base and prints the directory and count.
+
+From a TypeScript script at the repo root, run against local SQLite with the same spec.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { runBatch } from '@canvas-sketch-vibe/triangle-core/batch';
+import { openAppStore } from './server/persistence/index.js';
+
+const store = openAppStore('data/art.sqlite');
+try {
+  const spec = JSON.parse(readFileSync('spec.json', 'utf8'));
+  console.log(JSON.stringify(await runBatch(store, spec, { source: 'script' })));
+} finally {
+  store.close();
+}
+```
