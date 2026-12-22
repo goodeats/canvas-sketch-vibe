@@ -1,5 +1,6 @@
 import { Command } from 'commander';
 import { type AppStore, openAppStore } from '../../../server/persistence/index.js';
+import { registerBatchCommand } from './cli/batch.js';
 import { registerEncodeCommand } from './cli/encode.js';
 import { registerEnginesCommand } from './cli/engines.js';
 import { registerExportCommand } from './cli/export.js';
@@ -43,6 +44,7 @@ registerSaveCommand(program, db);
 registerRollCommand(program, db);
 registerSequenceCommand(program);
 registerLoopCommand(program);
+registerBatchCommand(program, db);
 registerSweepCommand(program, db);
 registerEncodeCommand(program);
 registerRecipesCommand(program, db);
