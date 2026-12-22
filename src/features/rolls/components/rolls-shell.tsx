@@ -44,7 +44,7 @@ export function RollsShell({
   className?: string;
 }) {
   const root = useRouteLoaderData('root') as
-    | { sidebarOpen?: boolean; panelRightOpen?: boolean | null }
+    | { currentUser?: unknown; sidebarOpen?: boolean; panelRightOpen?: boolean | null }
     | undefined;
   const leftOpen = defaultOpen ?? root?.sidebarOpen ?? true;
   const rightOpen = root?.panelRightOpen ?? defaultRightOpen;
@@ -107,6 +107,7 @@ export function RollsShell({
       }
       left={
         <RollSidebarBody
+          owner={Boolean(root?.currentUser)}
           section={section}
           recent={onFeed && !starred}
           starred={onFeed && starred}

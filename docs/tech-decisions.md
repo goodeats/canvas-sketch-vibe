@@ -91,6 +91,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-57 | Lab high-density preview | Up to 20,000 items: inline SVG (or server SVG for image recipes). Above 20,000 to the engine's 200,000 budget: debounced 400ms server PNG from `POST /api/lab/export` (`format: "png"`, max 1080 px wide, `AbortController`), same `PanZoomCanvas`, subtle updating badge; no dead-end 20k warning | 88% | Server PNG latency becomes a UX problem, or a browser-native raster path matches SVG/PNG output |
 | T-58 | Agent-bench scoreboard | Frozen `evals/agent-bench/` tickets + JSONL scoreboard; label/`workflow_dispatch` `eval-bench` (no cron); caps 8 / $2 / ticket, $8 / bench, $10 / month; baseline placeholders until paid `--write-baseline`; repro tolerance ±1 ticket or ±15% USD | 86% | Stage 6 self-improve (PAT-146) needs richer coverage_delta, or bench set grows past the $8 run cap |
 | T-59 | SQLite recovery (PAT-85) | Keep five WAL-aware pre-migration snapshots on volume for synchronous startup without bucket access. Use SQLite online backup for GitHub owner downloads and Litestream for volume loss. See [monthly drill](plans/deployment.md#monthly-restore-drill). | 90% | Revisit retention if volume headroom falls below one more snapshot. |
+| T-60 | SQLite contention (PAT-390) | Use WAL for file-backed stores and BEGIN IMMEDIATE for read-then-write transactions so the five-second busy timeout applies before the first read. | 95% | Revisit if writers routinely hold locks longer than five seconds. |
 
 ---
 

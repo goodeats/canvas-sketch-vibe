@@ -44,6 +44,7 @@ export type RollsSection =
   | 'feed'
   | 'detail'
   | 'lab'
+  | 'mcp'
   | 'docs'
   | 'guides'
   | 'studio'
@@ -82,11 +83,13 @@ export function RollSidebarBody({
   section,
   recent,
   starred,
-  staging
+  staging,
+  owner = false
 }: {
   section: RollsSection;
   recent: boolean;
   starred: boolean;
+  owner?: boolean;
   staging: boolean;
 }) {
   return (
@@ -286,6 +289,21 @@ export function RollSidebarBody({
           <SidebarGroupLabel>Learn</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
+              {owner ? (
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={section === 'mcp'}
+                    tooltip="MCP access"
+                    className={itemClass}
+                  >
+                    <Link to="/settings/mcp">
+                      <Link2 />
+                      <span>MCP access</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ) : null}
               <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={section === 'docs'} tooltip="Docs" className={itemClass}>
                   <Link to="/docs" aria-current={section === 'docs' ? 'page' : undefined}>
