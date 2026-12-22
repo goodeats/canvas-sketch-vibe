@@ -124,6 +124,7 @@ describe('triangle MCP server over stdio', () => {
     expect(tools.map((tool) => tool.name)).toEqual([
       'list_presets',
       'validate_recipe',
+      'draft_recipe',
       'roll',
       'sequence',
       'save_recipe',
@@ -143,9 +144,11 @@ describe('triangle MCP server over stdio', () => {
       'run_batch',
       'list_batches'
     ]);
-    // This server reads a closed art database; only sequence fetches arbitrary https frames.
+    // Sequence fetches remote frames and draft_recipe calls DeepSeek.
     for (const tool of tools) {
-      expect(tool.annotations?.openWorldHint, tool.name).toBe(tool.name === 'sequence');
+      expect(tool.annotations?.openWorldHint, tool.name).toBe(
+        tool.name === 'sequence' || tool.name === 'draft_recipe'
+      );
     }
     const roll = tools.find((tool) => tool.name === 'roll');
     expect(tools.find((tool) => tool.name === 'list_presets')?.description).toContain('triangle://docs/');
