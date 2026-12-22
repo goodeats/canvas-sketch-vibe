@@ -107,6 +107,8 @@ send no `Origin` header, such as Cursor and curl, are allowed.
 | `rename_palette` | Renames a named palette. Links stay by id. |
 | `delete_palette` | Deletes a named palette and its live links. Recipe hex snapshots stay. |
 | `apply_palette` | Copies a palette into a stored recipe layer. `mode: "copy"` (default) is unlinked; `mode: "link"` keeps a live reference outside the recipe schema. |
+| `run_batch` | Stores variations and returns a text summary and review URL. |
+| `list_batches` | Lists recent batches and review counts (limit 1–20). |
 
 ### Tool errors
 
@@ -137,6 +139,8 @@ text (not a JSON-RPC protocol error). A thrown `RecipeError` is remapped to
 | `rename_palette` | Existing name → new name | Unknown name |
 | `delete_palette` | Existing name | Unknown name |
 | `apply_palette` | Palette + stored recipe | Unknown palette or recipe |
+| `run_batch` | Grid within cap | Invalid spec or over-cap grid |
+| `list_batches` | Recent summaries | Limit outside 1–20 |
 
 Every tool sets `openWorldHint` explicitly: `false` for the closed art DB, except
 `sequence` (`true`) because it may fetch https frame URLs.
@@ -247,3 +251,30 @@ an exact engine pin. Positions stay put; only the sampled image changes.
 - [Presets](/docs/presets) — what `list_presets` returns.
 - [Engine pins](/docs/lab/engines) — why a roll keeps its engine version.
 - [Glossary](/docs/glossary) — recipe, roll, revision, pin, and base.
+
+## Batch exploration
+
+Call `run_batch` once for a sweep. Never loop `roll`. With a stored recipe named
+`green-field`, this grid renders nine variations with the same seed.
+
+```json
+{
+  "name": "Canvas sizes",
+  "base": "green-field",
+  "mode": "grid",
+  "axes": [
+    { "path": "canvas.width", "values": [256, 384, 512] },
+    { "path": "canvas.height", "values": [256, 384, 512] }
+  ],
+  "seeds": { "mode": "fixed", "seed": "spring" }
+}
+```
+
+Replace `base` with your stored name, revision (`name@2`), or inline recipe.
+Use dot paths for other fields. The default cap is 200. Set `max` up to 1000 for
+larger runs. The call waits for completion and returns one JSON text block
+with counts, sample skip reasons and a `reviewUrl`. Review there or use
+`list_batches` with `{"limit":5}` to find recent batches and review counts.
+For ids and diffs only, call `list_rolls` with `{"batchId":"...","limit":50}`
+and pass `nextCursor` as `cursor` for subsequent pages. This includes all
+review states. Ordinary roll lists hide unreviewed and rejected rolls.

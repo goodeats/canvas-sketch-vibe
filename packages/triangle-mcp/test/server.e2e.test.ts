@@ -139,7 +139,9 @@ describe('triangle MCP server over stdio', () => {
       'save_palette',
       'rename_palette',
       'delete_palette',
-      'apply_palette'
+      'apply_palette',
+      'run_batch',
+      'list_batches'
     ]);
     // This server reads a closed art database; only sequence fetches arbitrary https frames.
     for (const tool of tools) {

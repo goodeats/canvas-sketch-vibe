@@ -60,7 +60,9 @@ const TOOL_NAMES = [
   'save_palette',
   'rename_palette',
   'delete_palette',
-  'apply_palette'
+  'apply_palette',
+  'run_batch',
+  'list_batches'
 ] as const;
 
 const clients: Client[] = [];
@@ -106,6 +108,18 @@ describe('stdio MCP tool success/isError matrix', () => {
   it('covers success and isError for each tool (RecipeError → isError)', async () => {
     const { call } = await connect();
     const recipe = tinyRecipe('matrix-stdio');
+
+    const batch = await call('run_batch', {
+      name: 'sample',
+      base: recipe,
+      mode: 'grid',
+      seeds: { mode: 'fixed', seed: 'a' },
+      axes: [{ path: 'canvas.width', values: [128] }]
+    });
+    expect(JSON.parse(textOf(batch))).toMatchObject({ count: 1 });
+    expect((await call('run_batch', { mode: 'grid' })).isError).toBe(true);
+    expect(JSON.parse(textOf(await call('list_batches')))).toMatchObject([{ total: 1 }]);
+    expect((await call('list_batches', { limit: 21 })).isError).toBe(true);
 
     // list_presets — success only (no application failure path).
     const presets = await call('list_presets');

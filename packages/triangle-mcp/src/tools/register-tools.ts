@@ -1,4 +1,5 @@
 import type { RegisterTools } from '../server-helpers.js';
+import { registerBatch } from './batch.js';
 import {
   registerApplyPalette,
   registerDeletePalette,
@@ -47,4 +48,5 @@ export const registerTools: RegisterTools = (server, ctx) => {
   registerRenamePalette(server, ctx);
   registerDeletePalette(server, ctx);
   registerApplyPalette(server, ctx);
+  registerBatch(server, ctx);
 };
