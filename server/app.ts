@@ -23,6 +23,7 @@ export type App = express.Express & {
 /** Resource routes in app/routes.ts. Keep this list in step with that file. */
 function isReactRouterApi(pathname: string): boolean {
   if (
+    pathname === '/api/backup/art.sqlite' ||
     pathname === '/api/recipes' ||
     pathname === '/api/rolls' ||
     /^\/api\/batches(?:\/[^/]+(?:\/(?:rolls|triage))?)?$/.test(pathname) ||

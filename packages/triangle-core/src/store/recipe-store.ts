@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import { basename, dirname, resolve } from 'node:path';
 import Database from 'better-sqlite3';
 import { type BetterSQLite3Database, drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
@@ -62,7 +62,29 @@ export {
 } from './roll-store.js';
 export { StoreError };
 
-const now = () => new Date().toISOString();
+function snapshotBeforeMigration(file: string) {
+  const prefix = `${basename(file)}.bak-`;
+  const directory = dirname(file);
+  const destination = `${file}.bak-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+  const temporary = `${destination}.${randomUUID()}`;
+  const source = new Database(file, { readonly: true });
+  try {
+    // Include committed WAL pages without changing the synchronous store API.
+    source.prepare('VACUUM INTO ?').run(temporary);
+    renameSync(temporary, destination);
+  } finally {
+    source.close();
+    rmSync(temporary, { force: true });
+  }
+  const snapshots = readdirSync(directory)
+    .filter(
+      (name) =>
+        name.startsWith(prefix) &&
+        /^\d{4}(-\d{2}){2}T\d{2}(-\d{2}){2}-\d{3}Z$/.test(name.slice(prefix.length))
+    )
+    .sort();
+  for (const old of snapshots.slice(0, -5)) rmSync(resolve(directory, old));
+}
 
 function pendingMigrations(path: string): number {
   const journal = JSON.parse(readFileSync(resolve(migrationsFolder, 'meta', '_journal.json'), 'utf8')) as {
@@ -93,7 +115,7 @@ export function openMigratedSqlite(
   const file = path === ':memory:' ? path : resolve(path);
   if (file !== ':memory:') {
     if (existsSync(file) && pendingMigrations(file) > 0) {
-      copyFileSync(file, `${file}.bak-${now().replace(/[:.]/g, '-')}`);
+      snapshotBeforeMigration(file);
     }
     mkdirSync(dirname(file), { recursive: true });
   }

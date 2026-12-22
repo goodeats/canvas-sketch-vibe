@@ -264,7 +264,8 @@ function mcpPostOversizedSlowWriter(
         const n = Math.min(chunk.length, declaredLength - written);
         req.write(chunk.subarray(0, n));
         written += n;
-        setImmediate(writeChunk);
+        // Give the client time to read the 413 before another write can trigger EPIPE.
+        setTimeout(writeChunk, 5);
       };
       writeChunk();
     }

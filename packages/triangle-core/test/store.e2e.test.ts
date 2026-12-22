@@ -25,7 +25,38 @@ import {
   users
 } from '../../../server/persistence/schema.js';
 import { ENGINE_VERSION, UNRESOLVED_ENGINE_PIN } from '../src/index.js';
+import { openStore } from '../src/store/index.js';
 import { batches, recipeRevisions, recipes, rolls } from '../src/store/schema.js';
+
+it('snapshots committed WAL writes before migration and keeps five snapshots', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'migration-'));
+  const file = join(dir, 'art.sqlite');
+  for (let day = 1; day <= 5; day++) {
+    writeFileSync(`${file}.bak-2000-01-0${day}T00-00-00-000Z`, '');
+  }
+  const writer = new Database(file);
+  try {
+    writer.pragma('journal_mode=WAL');
+    writer.exec('CREATE TABLE probe(value); INSERT INTO probe VALUES (42)');
+    openStore(file).close();
+    const snapshots = readdirSync(dir)
+      .filter((name) => name.startsWith('art.sqlite.bak-'))
+      .sort();
+    expect(snapshots).toHaveLength(5);
+    expect(snapshots[0]).toContain('2000-01-02');
+    const latest = snapshots.at(-1);
+    if (!latest) throw new Error('Missing migration snapshot');
+    const copy = new Database(join(dir, latest), { readonly: true });
+    try {
+      expect(copy.prepare('SELECT value FROM probe').pluck().get()).toBe(42);
+      expect(copy.pragma('table_info(rolls)')).toHaveLength(0);
+    } finally {
+      copy.close();
+    }
+  } finally {
+    writer.close();
+  }
+});
 
 const run = promisify(execFile);
 const packageRoot = join(import.meta.dirname, '..');
