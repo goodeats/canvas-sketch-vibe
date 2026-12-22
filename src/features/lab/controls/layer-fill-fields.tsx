@@ -1,5 +1,5 @@
 import { setFillBasis } from '../lab-draft';
-import { basisOptions, ColorField, FILL_BASES, SelectField, Swatches } from './field-helpers';
+import { basisOptions, ColorField, FILL_BASES, PaletteHint, SelectField, Swatches } from './field-helpers';
 import type { LayerGroupProps } from './layer-group-props';
 
 export function LayerFillFields({
@@ -27,6 +27,7 @@ export function LayerFillFields({
           onSwatchHiddenChange?.('fill', []);
         }}
       />
+      {fill.basis?.startsWith('palette-') && <PaletteHint prefix={prefix} />}
       {fill.basis === 'defined' ? (
         <ColorField
           label="Fill color"

@@ -15,6 +15,7 @@ import {
   removeSwatchHidden,
   toggleSwatchHidden
 } from '../lab-swatches';
+import { designLabel, readable } from './design-labels';
 import { numberDraftCommit } from './number-draft';
 
 export const controlClass =
@@ -223,7 +224,7 @@ export function SelectField({
           >
             {options.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label}
+                {option.label === option.value ? readable(option.value) : option.label}
               </option>
             ))}
           </select>
@@ -375,5 +376,27 @@ export function Swatches({
 
 export function basisOptions(bases: readonly string[], current: string) {
   const values = bases.includes(current) ? bases : [...bases, current];
-  return values.map((value) => ({ value, label: value }));
+  return values.map((value) => ({ value, label: designLabel(value) }));
+}
+
+export function PaletteHint({ prefix }: { prefix: string }) {
+  return (
+    <Button
+      type="button"
+      variant="link"
+      className="min-h-11 justify-start px-0 text-muted-foreground text-xs"
+      onClick={() => {
+        const section = document.querySelector<HTMLDetailsElement>(
+          `details[data-lab-path="${prefix}.sections.palette"]`
+        );
+        if (section) {
+          section.open = true;
+          section.querySelector('summary')?.focus();
+          section.scrollIntoView({ block: 'start' });
+        }
+      }}
+    >
+      Uses this layer’s Palette
+    </Button>
+  );
 }

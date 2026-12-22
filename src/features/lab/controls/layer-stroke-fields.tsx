@@ -1,5 +1,5 @@
 import { setStrokeBasis } from '../lab-draft';
-import { basisOptions, ColorField, SelectField, STROKE_BASES } from './field-helpers';
+import { basisOptions, ColorField, PaletteHint, SelectField, STROKE_BASES } from './field-helpers';
 import type { LayerGroupProps } from './layer-group-props';
 
 export function LayerStrokeFields({ prefix, layer, issues, edit }: LayerGroupProps) {
@@ -17,6 +17,7 @@ export function LayerStrokeFields({ prefix, layer, issues, edit }: LayerGroupPro
         options={basisOptions(strokeBases, strokeBasis)}
         onChange={(value) => edit((next) => setStrokeBasis(next, value))}
       />
+      {strokeBasis?.startsWith('palette-') && <PaletteHint prefix={prefix} />}
       {strokeBasis === 'defined' ? (
         <ColorField
           label="Stroke color"
