@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { MemoryRouter } from 'react-router';
 import { fieldRoll, nightRoll, thumbnail } from '../stories/fixtures';
+import { StoryDataRouter } from '../stories/story-data-router';
 import { RollArt } from './roll-art';
 
 const meta = {
@@ -9,13 +9,13 @@ const meta = {
   parameters: { a11y: { test: 'error' } },
   decorators: [
     (Story) => (
-      <MemoryRouter>
+      <StoryDataRouter>
         <div className="w-64">
           <div style={{ aspectRatio: '3 / 2' }}>
             <Story />
           </div>
         </div>
-      </MemoryRouter>
+      </StoryDataRouter>
     )
   ],
   args: {

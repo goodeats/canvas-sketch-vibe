@@ -84,7 +84,7 @@ export function createBatches(store: RecipeStore) {
         const body = batchTriage.parse(input);
         switch (body.action) {
           case 'set':
-            store.setTriageStatusMany(body.rollIds, body.status, id);
+            store.setTriageStatusMany(body.rollIds, body.status, id, body.starred);
             break;
           case 'reject-unreviewed':
             store.rejectUnreviewedInBatch(id);

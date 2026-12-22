@@ -8,6 +8,7 @@ const config: StorybookConfig = {
     '../src/components/layout/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../src/components/sidebar/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../src/components/ui/**/*.stories.@(js|jsx|mjs|ts|tsx)',
+    '../src/features/batches/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../src/features/editor/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../src/features/generation/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../src/features/home/**/*.stories.@(js|jsx|mjs|ts|tsx)',
