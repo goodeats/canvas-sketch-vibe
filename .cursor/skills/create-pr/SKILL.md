@@ -78,12 +78,10 @@ Keep file paths and inline code exactly as written. Do not cut a sentence at a p
 
 ## Auto-merge into dev
 
-Routine PRs into `dev` opt in. They are not hand-merged. The `automerge` label wakes `.github/workflows/dev-automerge.yml` via same-repo `pull_request` (GitHub blocks `pull_request_target` on public repos by default).
+Routine PRs into `dev` opt in. They are not hand-merged. The `automerge` label wakes `.github/workflows/dev-automerge.yml` via same-repo `pull_request` (GitHub blocks `pull_request_target` on public repos by default). A separate GitHub approving review is not required once the four CI gates are green.
 
 ```bash
 GH_TOKEN="$GITHUB_MERGE_TOKEN" gh pr edit <n> --add-label automerge
-# once Settings → General → Allow auto-merge is on:
-GH_TOKEN="$GITHUB_MERGE_TOKEN" gh pr merge <n> --auto --squash
 ```
 
 Do not opt in when the diff touches a lockfile, `Dockerfile`, `fly.toml`, `.github/workflows/`, or `reference/` unless Pat has already added `infra-reviewed`. Do not add `infra-reviewed` yourself. Never opt in for a PR into `main` (release PRs stay a merge commit, Pat-only). Details: [`docs/shipping.md`](../../../docs/shipping.md).

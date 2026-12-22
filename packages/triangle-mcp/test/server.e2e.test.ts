@@ -4,8 +4,13 @@ import { join } from 'node:path';
 import {
   ENGINE_VERSION,
   generate,
+  ITEM_BUDGET,
+  MAX_PNG_BASE64_CHARS,
+  MAX_PNG_DECODED_BYTES,
+  MAX_PNG_EDGE,
   MCP_RERENDER_RECOVERY_HINT,
   parseRecipe,
+  recipeV1,
   renderSvg,
   type Scene
 } from '@canvas-sketch-vibe/triangle-core';
@@ -41,8 +46,14 @@ type RecipeJson = { layers: { designs: Record<string, unknown> }[] };
 type Preset = { name: string; recipe: RecipeJson };
 type Roll = { seed: string; rollId: string; recipe?: string; revision?: number; engineVersion?: string };
 type RollRow = { id: string; starred: boolean; engineVersion?: string };
+type CallTool = (name: string, args?: Record<string, unknown>) => Promise<ToolResult>;
 
 const structured = <T>(result: ToolResult) => result.structuredContent as T;
+
+async function listPresets(call: CallTool) {
+  const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+  return presets;
+}
 
 const clients: Client[] = [];
 
@@ -113,6 +124,7 @@ describe('triangle MCP server over stdio', () => {
     expect(tools.map((tool) => tool.name)).toEqual([
       'list_presets',
       'validate_recipe',
+      'draft_recipe',
       'roll',
       'sequence',
       'save_recipe',
@@ -128,11 +140,15 @@ describe('triangle MCP server over stdio', () => {
       'save_palette',
       'rename_palette',
       'delete_palette',
-      'apply_palette'
+      'apply_palette',
+      'run_batch',
+      'list_batches'
     ]);
-    // This server reads a closed art database; only sequence fetches arbitrary https frames.
+    // Sequence fetches remote frames and draft_recipe calls DeepSeek.
     for (const tool of tools) {
-      expect(tool.annotations?.openWorldHint, tool.name).toBe(tool.name === 'sequence');
+      expect(tool.annotations?.openWorldHint, tool.name).toBe(
+        tool.name === 'sequence' || tool.name === 'draft_recipe'
+      );
     }
     const roll = tools.find((tool) => tool.name === 'roll');
     expect(tools.find((tool) => tool.name === 'list_presets')?.description).toContain('triangle://docs/');
@@ -171,13 +187,13 @@ describe('triangle MCP server over stdio', () => {
   it('still serves 2025-era clients (initialize handshake)', async () => {
     const { client, call } = await connect('legacy');
     expect(client.getProtocolEra()).toBe('legacy');
-    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const presets = await listPresets(call);
     expect(presets.map((preset) => preset.name)).toContain('green-field');
   });
 
   it('rolls a preset into PNGs the model can see, with fresh seeds', async () => {
     const { call } = await connect('modern');
-    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const presets = await listPresets(call);
     const preset = presets.find((p) => p.name === 'green-field');
     const result = await call('roll', { recipe: preset?.recipe, count: 2, width: 256, save: false });
     expect(result.isError).toBeFalsy();
@@ -193,7 +209,7 @@ describe('triangle MCP server over stdio', () => {
 
   it('returns HTTPS resource links and serves them through resources/read, plus the make-art prompt', async () => {
     const { client, call } = await connect('modern');
-    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const presets = await listPresets(call);
     const preset = presets.find((p) => p.name === 'green-field');
     const rolled = await call('roll', { recipe: preset?.recipe, count: 1, width: 128 });
     const [roll] = structured<{ rolls: Roll[] }>(rolled).rolls;
@@ -245,7 +261,7 @@ describe('triangle MCP server over stdio', () => {
     const { client, call } = await connect('modern');
     const docUris = Object.values(IN_APP_DOC_FILES).map((doc) => `triangle://docs/${doc.slug}`);
     const catalogUri = 'triangle://engines';
-    const staticUris = [...docUris, catalogUri];
+    const staticUris = [...docUris, 'triangle://capabilities', catalogUri];
 
     const empty = await client.listResources();
     expect(empty.resources.map((resource) => resource.uri)).toEqual(staticUris);
@@ -269,6 +285,30 @@ describe('triangle MCP server over stdio', () => {
     expect((firstImage.contents[0] as { text?: string }).text).toBe(
       readFileSync(join(packageRoot, '..', '..', 'docs', 'guides', 'first-image', 'README.md'), 'utf8')
     );
+    const uri = 'triangle://capabilities';
+    const [summary] = (await client.readResource({ uri })).contents;
+    expect(summary).toMatchObject({ uri, mimeType: 'application/json' });
+    if (!summary || !('text' in summary)) throw new Error('Missing capabilities JSON');
+    expect(summary.text.length).toBeLessThanOrEqual(1500);
+    expect(JSON.parse(summary.text)).toMatchObject({
+      engineVersion: ENGINE_VERSION,
+      limits: {
+        maxItems: ITEM_BUDGET,
+        canvasWidthPx: { min: 1, max: recipeV1.shape.canvas.shape.width.maxValue },
+        canvasHeightPx: { min: 1, max: recipeV1.shape.canvas.shape.height.maxValue },
+        embeddedPng: {
+          maxDecodedBytes: MAX_PNG_DECODED_BYTES,
+          maxEdgePx: MAX_PNG_EDGE,
+          maxBase64Chars: MAX_PNG_BASE64_CHARS
+        }
+      },
+      layoutStyles: expect.arrayContaining(['grid', 'sierpinski']),
+      designTypes: expect.arrayContaining(['layout', 'fill']),
+      recentFeatures: expect.arrayContaining([
+        { version: ENGINE_VERSION, title: ENGINE_RELEASE_CATALOG.releases.at(-1)?.title }
+      ])
+    });
+
     const engineCatalog = await client.readResource({ uri: catalogUri });
     expect(engineCatalog.contents[0]).toMatchObject({
       uri: catalogUri,
@@ -276,7 +316,7 @@ describe('triangle MCP server over stdio', () => {
       text: JSON.stringify(ENGINE_RELEASE_CATALOG)
     });
 
-    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const presets = await listPresets(call);
     const rolled = await call('roll', {
       recipe: presets.find((preset) => preset.name === 'green-field')?.recipe,
       count: 1,
@@ -383,7 +423,7 @@ describe('triangle MCP server over stdio', () => {
 
   it('saves rolls, stars them, and re-renders a stored roll from its seed', async () => {
     const { call } = await connect('modern');
-    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const presets = await listPresets(call);
     const recipe = presets.find((p) => p.name === 'green-field')?.recipe;
     const saved = await call('roll', { recipe, save: true, width: 200 });
     const [roll] = structured<{ rolls: Roll[] }>(saved).rolls;
@@ -469,7 +509,7 @@ describe('triangle MCP server over stdio', () => {
 
   it('validates, saves, and rolls match-stroke recipes with CLI/MCP same-seed parity', async () => {
     const { call } = await connect('modern');
-    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const presets = await listPresets(call);
     const preset = presets.find((p) => p.name === 'cyan-outlines');
     expect(preset).toBeTruthy();
     const recipe = preset?.recipe;
@@ -499,7 +539,7 @@ describe('triangle MCP server over stdio', () => {
     expect(rollSchema).toContain('seed:layerN:placement');
     expect(rollSchema).toContain('skip');
 
-    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const presets = await listPresets(call);
     const preset = presets.find((p) => p.name === 'placement-skip-quadrant');
     expect(preset?.recipe.layers[0]?.designs.placement).toMatchObject({ action: 'skip' });
     const recipe = preset?.recipe;
@@ -559,7 +599,7 @@ describe('triangle MCP server over stdio', () => {
 
   it('validates and rolls a pixel mosaic with CLI/MCP same-seed parity', async () => {
     const { call } = await connect('modern');
-    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const presets = await listPresets(call);
     const preset = presets.find((p) => p.name === 'poster-mosaic-grid');
     expect(preset).toBeTruthy();
     const recipe = preset?.recipe;
@@ -588,7 +628,7 @@ describe('triangle MCP server over stdio', () => {
     expect(rollSchema).toContain('tessellate');
     expect(rollSchema).toContain('ignored under layout \\"tessellate\\"');
 
-    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const presets = await listPresets(call);
     const preset = presets.find((p) => p.name === 'tessellate-grout');
     expect(preset?.recipe.layers[0]?.designs.layout).toEqual({ style: 'tessellate', columns: 16 });
     const recipe = preset?.recipe;
@@ -620,7 +660,7 @@ describe('triangle MCP server over stdio', () => {
     expect(rollSchema).toContain('min');
     expect(rollSchema).toContain('max');
 
-    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const presets = await listPresets(call);
     const preset = presets.find((p) => p.name === 'stroke-width-range');
     expect(preset?.recipe.layers[0]?.designs.line).toEqual({
       width: { min: 0.5, max: 2 },
@@ -664,7 +704,7 @@ describe('triangle MCP server over stdio', () => {
     expect(rollSchema).toContain('OKLCH');
     expect(rollSchema).toContain('seed:layerN:fill');
 
-    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const presets = await listPresets(call);
     const preset = presets.find((p) => p.name === 'color-range');
     expect(preset?.recipe.layers[0]?.designs.fill).toEqual({
       basis: 'range',
@@ -703,7 +743,7 @@ describe('triangle MCP server over stdio', () => {
 
   it('rolls match-stroke recipes to the same PNG as the CLI golden SVG', async () => {
     const { call } = await connect('modern');
-    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const presets = await listPresets(call);
     for (const name of ['match-stroke-range', 'match-stroke-defined', 'match-stroke-palette-random']) {
       const recipe = presets.find((preset) => preset.name === name)?.recipe;
       expect(recipe?.layers[0]?.designs.fill).toMatchObject({ basis: 'match-stroke' });
@@ -727,7 +767,7 @@ describe('triangle MCP server over stdio', () => {
 
   it('rejects a rotated tessellate recipe with the rotate path', async () => {
     const { call } = await connect('modern');
-    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const presets = await listPresets(call);
     const recipe = structuredClone(presets.find((p) => p.name === 'tessellate-grout')?.recipe) as RecipeJson;
     const [layer] = recipe.layers;
     if (!layer) throw new Error('tessellate-grout has no layers');
@@ -739,7 +779,7 @@ describe('triangle MCP server over stdio', () => {
 
   it('rolls a multi-layer recipe with the same PNG as the core engine', async () => {
     const { call } = await connect('modern');
-    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const presets = await listPresets(call);
     const preset = presets.find((p) => p.name === 'layered-stroke');
     expect(preset).toBeTruthy();
     const recipe = preset?.recipe;
@@ -759,7 +799,7 @@ describe('triangle MCP server over stdio', () => {
 
   it('rolls a framed offset-grids recipe with the same PNG as the core engine', async () => {
     const { call } = await connect('modern');
-    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const presets = await listPresets(call);
     const preset = presets.find((p) => p.name === 'offset-grids');
     expect(preset).toBeTruthy();
     const recipe = preset?.recipe;
@@ -780,7 +820,7 @@ describe('triangle MCP server over stdio', () => {
 
   it('rolls a stored 1.0.0 revision by name on this engine', async () => {
     const { call, dbPath } = await connect('modern');
-    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const presets = await listPresets(call);
     const recipe = presets.find((p) => p.name === 'grid-minimal')?.recipe;
     expect((await call('save_recipe', { recipe, name: 'grid-minimal' })).isError).toBeFalsy();
     const sqlite = openRollsDb(dbPath);
@@ -831,7 +871,7 @@ describe('triangle MCP server over stdio', () => {
 
   it('get_roll_image resizes a 1.0.0-pinned roll from the frozen golden scene and rejects missing engines with isError', async () => {
     const { call, dbPath } = await connect('modern');
-    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const presets = await listPresets(call);
     const recipe = presets.find((p) => p.name === 'grid-minimal')?.recipe;
     const stored = await call('save_recipe', { recipe, name: 'grid-minimal' });
     expect(stored.isError).toBeFalsy();
@@ -883,7 +923,7 @@ describe('triangle MCP server over stdio', () => {
 
   it('legacy clients get the same missing-engine isError recovery', async () => {
     const { call, dbPath } = await connect('legacy');
-    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const presets = await listPresets(call);
     const recipe = presets.find((p) => p.name === 'grid-minimal')?.recipe;
     expect((await call('save_recipe', { recipe, name: 'grid-minimal' })).isError).toBeFalsy();
     const saved = await call('roll', { name: 'grid-minimal', save: true, seed: 'golden', width: 200 });
@@ -901,7 +941,7 @@ describe('triangle MCP server over stdio', () => {
 
   it('upgrade_recipe and upgrade_roll create new pins and leave originals unchanged', async () => {
     const { call, dbPath } = await connect('modern');
-    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const presets = await listPresets(call);
     const recipe = presets.find((p) => p.name === 'grid-minimal')?.recipe;
     expect((await call('save_recipe', { recipe, name: 'grid-minimal' })).isError).toBeFalsy();
     const saved = await call('roll', { name: 'grid-minimal', save: true, seed: 'golden', width: 200 });
@@ -954,7 +994,7 @@ describe('triangle MCP server over stdio', () => {
 
   it('resolves recipe.base.rollId and locks like an inline base scene', async () => {
     const { call, dbPath } = await connect('modern');
-    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const presets = await listPresets(call);
     const recipe = structuredClone(presets.find((preset) => preset.name === 'green-field')?.recipe);
     if (!recipe) throw new Error('green-field preset is missing');
 
@@ -1024,7 +1064,7 @@ describe('triangle MCP server over stdio', () => {
 
   it('rejects a resolved base on a pre-2.2.0 pin', async () => {
     const { call } = await connect('modern');
-    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const presets = await listPresets(call);
     const recipe = structuredClone(presets.find((preset) => preset.name === 'green-field')?.recipe);
     if (!recipe) throw new Error('green-field preset is missing');
 
@@ -1055,7 +1095,7 @@ describe('triangle MCP server over stdio', () => {
 
   it('accepts recipe.base.rollId in sequence', async () => {
     const { call } = await connect('modern');
-    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const presets = await listPresets(call);
     const recipe = structuredClone(presets.find((preset) => preset.name === 'green-field')?.recipe);
     if (!recipe) throw new Error('green-field preset is missing');
 
@@ -1091,7 +1131,7 @@ describe('triangle MCP server over stdio', () => {
 
   it('stores a child roll when parentRollId is set and save stays true', async () => {
     const { call } = await connect('modern');
-    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const presets = await listPresets(call);
     const recipe = presets.find((preset) => preset.name === 'grid-minimal')?.recipe;
     const saved = await call('roll', { recipe, save: true, seed: 'parent-seed', width: 128 });
     expect(saved.isError).toBeFalsy();
@@ -1140,7 +1180,7 @@ describe('triangle MCP server over stdio', () => {
 
   it('returns recipe errors the model can act on', async () => {
     const { call } = await connect('modern');
-    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const presets = await listPresets(call);
     const recipe = presets[0]?.recipe;
     if (!recipe) throw new Error('no presets');
     const broken = structuredClone(recipe);
@@ -1373,7 +1413,7 @@ describe('triangle MCP server over stdio', () => {
 
   it('rejects a roll preview over the documented count × width budget', async () => {
     const { call } = await connect('modern');
-    const { presets } = structured<{ presets: Preset[] }>(await call('list_presets'));
+    const presets = await listPresets(call);
     const recipe = presets.find((p) => p.name === 'green-field')?.recipe;
 
     const overBudget = await call('roll', { recipe, count: 8, width: 4096, save: false });

@@ -1,0 +1,16 @@
+{
+  "id": "BENCH-03",
+  "slug": "bench-03-parse-flag",
+  "title": "Fix parseFlag equals form",
+  "subject": "evals/agent-bench/subjects/parse-flag.ts",
+  "broken": "evals/agent-bench/tickets/bench-03-parse-flag/subject.broken.ts",
+  "passCommand": [
+    "npx",
+    "vitest",
+    "run",
+    "--project",
+    "unit",
+    "evals/agent-bench/subjects/parse-flag.test.ts"
+  ],
+  "notes": "Tiny argv helper. Does not touch triangle engines or production hosts."
+}

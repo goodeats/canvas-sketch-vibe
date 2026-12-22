@@ -109,13 +109,13 @@ function stepInto(cursor: unknown, segment: string | number, path: string): unkn
   throw new SweepError(`sweep: --param "${path}" cannot be read past "${String(segment)}"`);
 }
 
-function resolveTarget(recipe: JsonObject, segments: Array<string | number>, path: string): unknown {
+export function resolveTarget(recipe: JsonObject, segments: Array<string | number>, path: string): unknown {
   let cursor: unknown = recipe;
   for (const segment of segments) cursor = stepInto(cursor, segment, path);
   return cursor;
 }
 
-function setTarget(
+export function setTarget(
   recipe: JsonObject,
   segments: Array<string | number>,
   path: string,
@@ -196,7 +196,7 @@ function truncateLabel(text: string, maxCharacters: number): string {
   return `${text.slice(0, Math.max(1, maxCharacters - 2))}..`;
 }
 
-function buildContactSheet(
+export function buildContactSheet(
   frames: Array<{ value: SweepValue; svg: string }>,
   canvas: { width: number; height: number },
   options: { columns?: number; thumbnailWidth?: number }

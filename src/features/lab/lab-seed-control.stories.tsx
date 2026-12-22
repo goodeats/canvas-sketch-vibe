@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { useState } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
-import { NEW_SEED_TOOLTIP, SEED_HELP_TEXT } from '@/lib/seed-copy';
+import { NEW_SEED_TOOLTIP, SEED_COPIED_MESSAGE, SEED_HELP_TEXT, SEED_PREVIEW_NOTE } from '@/lib/seed-copy';
 
 import { LabSeedControl } from './lab-seed-control';
 
@@ -41,6 +41,8 @@ export const Default: Story = {
     await expect(canvas.getByRole('button', { name: 'New seed' })).toBeVisible();
     await expect(canvas.getByRole('button', { name: 'Copy seed' })).toBeVisible();
     await expect(canvas.getByRole('button', { name: 'About seed' })).toBeVisible();
+    await expect(canvas.getByText(SEED_PREVIEW_NOTE)).toBeVisible();
+    await expect(canvas.getByRole('status')).toHaveAttribute('aria-live', 'polite');
 
     canvas.getByRole('button', { name: 'New seed' }).focus();
     await expect(await body.findByRole('tooltip')).toHaveTextContent(NEW_SEED_TOOLTIP);
@@ -54,7 +56,8 @@ export const Copied: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('button', { name: 'Seed copied' })).toBeVisible();
-    await expect(canvas.getByRole('status')).toHaveTextContent('Seed copied.');
+    await expect(canvas.getByRole('status')).toHaveTextContent(SEED_COPIED_MESSAGE);
+    await expect(canvas.getByText(SEED_PREVIEW_NOTE)).toBeVisible();
   }
 };
 
@@ -92,6 +95,6 @@ export const CopyFeedback: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Copy seed' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('jrpi8n2a'));
     await expect(canvas.getByRole('button', { name: 'Seed copied' })).toBeVisible();
-    await expect(canvas.getByRole('status')).toHaveTextContent('Seed copied.');
+    await expect(canvas.getByRole('status')).toHaveTextContent(SEED_COPIED_MESSAGE);
   }
 };

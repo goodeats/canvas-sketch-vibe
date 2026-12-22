@@ -5,7 +5,8 @@ name: Close linked issue
 # by a `PAT-XXX` ticket in the body/title/branch against open issue titles.
 # GitHub already auto-closes when `Closes #N` is present and `dev` is the default
 # branch; this job is the backup for older agent PRs that only wrote
-# `Source issue: #N` / `Fixes PAT-XXX`.
+# `Source issue: #N` / `Fixes PAT-XXX`. It does not run for merges done with
+# GITHUB_TOKEN (dev-automerge); those call scripts/close-linked-issue.ts directly.
 on:
   pull_request:
     types: [closed]

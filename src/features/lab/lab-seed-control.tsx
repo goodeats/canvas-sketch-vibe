@@ -6,7 +6,14 @@ import { ControlHelp } from '@/components/ui/control-help';
 import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { COPY_SEED_FEEDBACK_MS, COPY_SEED_TOOLTIP, NEW_SEED_TOOLTIP, SEED_HELP_TEXT } from '@/lib/seed-copy';
+import {
+  COPY_SEED_FEEDBACK_MS,
+  COPY_SEED_TOOLTIP,
+  NEW_SEED_TOOLTIP,
+  SEED_COPIED_MESSAGE,
+  SEED_HELP_TEXT,
+  SEED_PREVIEW_NOTE
+} from '@/lib/seed-copy';
 
 export function LabSeedControl({
   seed,
@@ -43,10 +50,10 @@ export function LabSeedControl({
     });
   };
 
-  const statusText = pending ? 'Saving…' : copied ? 'Seed copied.' : (status ?? '');
+  const statusText = pending ? 'Saving…' : copied ? SEED_COPIED_MESSAGE : (status ?? '');
 
   return (
-    <div className="flex min-w-0 flex-col gap-1" data-lab-path="seed">
+    <div className="flex min-w-0 flex-col gap-2" data-lab-path="seed">
       <div className="flex min-w-0 items-center gap-1.5">
         <div className="flex shrink-0 items-center">
           <Label htmlFor={seedId} className="pr-0.5">
@@ -86,9 +93,15 @@ export function LabSeedControl({
           </IconButton>
         </ControlGroup>
       </div>
-      <p role="status" className="text-muted-foreground text-sm empty:sr-only">
+      <p
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="text-muted-foreground text-sm empty:sr-only"
+      >
         {statusText}
       </p>
+      <p className="text-muted-foreground text-sm">{SEED_PREVIEW_NOTE}</p>
     </div>
   );
 }

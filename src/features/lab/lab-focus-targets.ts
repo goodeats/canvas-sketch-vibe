@@ -488,3 +488,11 @@ export function focusTargetDisplay(target: FocusTarget): { title: string; hint?:
   }
   return { title: target.label, hint };
 }
+
+export type InspectorScope = 'piece' | 'layers';
+
+export function focusScope(target: FocusTarget): InspectorScope | undefined {
+  const value = target.path ?? target.anchor;
+  if (!value || value === 'seed') return;
+  return value.startsWith('layers.') ? 'layers' : 'piece';
+}

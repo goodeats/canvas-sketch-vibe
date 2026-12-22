@@ -8,6 +8,7 @@ import {
 import jpeg from 'jpeg-js';
 import { PNG } from 'pngjs';
 import { SafeFetchError, safeHttpsFetch } from './safe-https-fetch.js';
+import { throwIfAborted } from './server-helpers.js';
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const JPEG_SIGNATURE = Buffer.from([0xff, 0xd8, 0xff]);
@@ -86,8 +87,12 @@ function assertFrameSize(bytes: Buffer, label: string, remainingTotal: number): 
 /**
  * Resolve hosted MCP `frames` inputs (base64 / data URI / https URL) into PNG source buffers.
  * Enforces the hosted frame count, per-frame, and total decoded-byte caps.
+ * When `signal` is aborted (client disconnect / cancellation), stops before the next frame.
  */
-export async function resolveSequenceFrames(frames: string[]): Promise<SequenceSourceFrame[]> {
+export async function resolveSequenceFrames(
+  frames: string[],
+  options: { signal?: AbortSignal } = {}
+): Promise<SequenceSourceFrame[]> {
   if (!Array.isArray(frames) || frames.length === 0) {
     throw new SequenceFrameError('triangle sequence: pass at least one frame');
   }
@@ -101,6 +106,7 @@ export async function resolveSequenceFrames(frames: string[]): Promise<SequenceS
   let remainingTotal = HOSTED_SEQUENCE_TOTAL_MAX_BYTES;
 
   for (const [index, raw] of frames.entries()) {
+    throwIfAborted(options.signal);
     const label = `frame ${index}`;
     if (typeof raw !== 'string' || raw.trim().length === 0) {
       throw new SequenceFrameError(`triangle sequence: ${label} must be a non-empty string`);
@@ -111,7 +117,8 @@ export async function resolveSequenceFrames(frames: string[]): Promise<SequenceS
       try {
         original = await safeHttpsFetch(value, {
           maxBytes: Math.min(HOSTED_SEQUENCE_FRAME_MAX_BYTES, remainingTotal),
-          label
+          label,
+          signal: options.signal
         });
       } catch (error) {
         if (error instanceof SafeFetchError) throw new SequenceFrameError(error.message);

@@ -20,7 +20,7 @@ Report in that order with percentages: **Decided** (bullets), **Suggested** (bul
 
 For Linear operations use the authorized native connector or configured Barndoor gateway. Never bypass a denial. If access is denied or no authorized route is available, report the blocked operation and pause dependent work.
 
-When Pat says “Resume”, preserve local edits, fetch the latest `dev` instructions and read the Canvas Sketch Vibe Linear documents `CURRENT_STATE` and `ORCHESTRATION_RULES`. Follow the [handoff procedure](docs/agent-build.md#resume). If no clear handoff exists, report what is missing without claiming new work.
+When Pat says “Resume”, preserve local edits, fetch the latest `dev` instructions and read the Canvas Sketch Vibe Linear documents `CURRENT_STATE` and `ORCHESTRATION_RULES`. Follow the [handoff procedure](docs/agent-build.md#resume), including [pending reviews](docs/agent-build.md#pending-reviews) even when no builder is interrupted. If no clear handoff exists, report what is missing without claiming new work.
 
 ## Codex ticket pickup
 
@@ -50,6 +50,7 @@ npm run triangle -- rolls --starred                  # also: save, recipes, star
 npm run triangle -- sequence <frames-dir> <recipe.json> --engine <semver> --seed <seed>
 npm run triangle -- encode <sequence-dir> --gif/--mp4 [-o dir]   # GIF/MP4 from sequence frames
 npm run mcp              # triangle MCP server on stdio (Cursor: .cursor/mcp.json); test:mcp = its E2E
+npm run agent-bench -- --dry-run  # frozen BENCH-0N scoreboard harness (docs/agent-bench.md)
 npm run guide:render -- <guide>   # re-render a docs/guides/<guide> article's images from its manifest
 npm run backup           # snapshot art.sqlite + legacy sketches/assets to $ART_BACKUP_DIR (default data/backups)
 npm run stack:report     # dependency versions, latest, downloads
@@ -89,6 +90,7 @@ Skills live in `.cursor/skills/<name>/SKILL.md`. Read the ones that match. Don't
 | New sketch type (legacy editor) | `add-sketch-type` |
 | New route, page, API endpoint, external service | `add-route-page-api` |
 | New signed-in page, phone layout, or panels | `responsive-route` |
+| Any UI, component, Storybook, or user-facing copy change | `ui-anti-slop` |
 | PWA, Home Screen install, manifest, service worker, Apple icon | `pwa` |
 | Image upload, assets, pixel sampling | `image-upload` |
 | Porting controls from the original project | `port-pppaaattt-design-controls` |
@@ -100,6 +102,7 @@ Skills live in `.cursor/skills/<name>/SKILL.md`. Read the ones that match. Don't
 | Sentry, Grafana, incident-fix / self-heal PRs | `docs/plans/self-healing.md` |
 | Merging PRs, watching deploys, agent secrets | `docs/agent-access.md` |
 | Choosing a build lane (agent-build, Cursor, Codex) or running a labeled DeepSeek build | `docs/agent-build.md` (load-based routing rubric) |
+| Agent-loop scoreboard / `eval-bench` | `docs/agent-bench.md` |
 | Stress-testing a plan with the user | `grilling` |
 
 ## Subagents
@@ -131,7 +134,7 @@ When delegating:
 - **One nav edge, one controls edge** per page (a "sidebar" is whichever edge holds the controls for the current task). No per-page bespoke sidebars; real routes only, never `?view=`. Detail and the per-page model live in the `responsive-route` skill (T-45).
 - Branch from `dev` and open every PR **into `dev`**; never base a PR on another feature branch (it gets closed when that branch is deleted). `main` only takes release PRs from `dev`. Never delete `dev` or `main`. See [`docs/shipping.md`](docs/shipping.md); enforced by the `branch flow` check.
 - PR bodies include `Fixes PAT-xxx` so Linear marks the issue done on merge (`create-pr` skill). When a GitHub issue exists, also include `Closes #<github issue>` so GitHub closes it on merge to `dev` (backup: `.github/workflows/close-linked-issue.yml`).
-- Owner's standing permission: agents land work on `dev` by opting into squash auto-merge (label `automerge`, or `gh pr merge --auto --squash` once that setting is on) when every check is green. They do not hand-merge. They do not opt in when the diff touches a lockfile, `Dockerfile`, `fly.toml`, `.github/workflows/`, or `reference/` unless Pat has added `infra-reviewed`, and they never add that label themselves. Incident-fix / `self-heal` PRs (Sentry-triggered) never auto-merge — owner merges only ([`docs/plans/self-healing.md`](docs/plans/self-healing.md)). Merge into `main` only when the task says to release, and only with a merge commit. Never auto-merge `main`. Watch the deploy after every merge. Details: [`docs/agent-access.md`](docs/agent-access.md) and [`docs/shipping.md`](docs/shipping.md).
+- Owner's standing permission: agents land work on `dev` by opting into squash auto-merge (label `automerge` only; no separate GitHub approving review required) when every check is green. They do not hand-merge. They do not opt in when the diff touches a lockfile, `Dockerfile`, `fly.toml`, `.github/workflows/`, or `reference/` unless Pat has added `infra-reviewed`, and they never add that label themselves. Incident-fix / `self-heal` PRs (Sentry-triggered) never auto-merge — owner merges only ([`docs/plans/self-healing.md`](docs/plans/self-healing.md)). Merge into `main` only when the task says to release, and only with a merge commit. Never auto-merge `main`. Watch the deploy after every merge. Details: [`docs/agent-access.md`](docs/agent-access.md) and [`docs/shipping.md`](docs/shipping.md).
 
 ## Keeping this file useful
 

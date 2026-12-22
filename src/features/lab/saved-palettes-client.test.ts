@@ -6,6 +6,7 @@ import {
   defaultApplyMode,
   listSavedPalettes,
   namedPaletteExists,
+  overwriteNamedPalette,
   saveNamedPalette
 } from './saved-palettes-client';
 
@@ -63,6 +64,32 @@ describe('saved-palettes-client', () => {
     const saved = await saveNamedPalette({ name: 'Sunset', colors: ['#e85d4c', '#f4a261'] });
     assert.equal(saved.created, true);
     assert.equal(saved.design.name, 'Sunset');
+  });
+
+  it('overwrites explicitly with PATCH by id', async () => {
+    globalThis.fetch = async (input, init) => {
+      assert.equal(String(input), '/api/saved-designs/p1');
+      assert.equal(init?.method, 'PATCH');
+      const body = JSON.parse(String(init?.body)) as { colors: string[] };
+      assert.deepEqual(body, { colors: ['#010203'] });
+      return new Response(
+        JSON.stringify({
+          design: {
+            id: 'p1',
+            kind: 'palette',
+            name: 'Sunset',
+            colors: body.colors,
+            createdAt: 't',
+            updatedAt: 't',
+            linkCount: 1
+          },
+          propagated: []
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    };
+    const saved = await overwriteNamedPalette({ id: 'p1', colors: ['#010203'] });
+    assert.deepEqual(saved.design.colors, ['#010203']);
   });
 
   it('applies with link mode through the apply endpoint', async () => {

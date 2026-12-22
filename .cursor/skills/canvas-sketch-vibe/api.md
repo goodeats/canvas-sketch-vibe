@@ -91,9 +91,9 @@ Named palettes (`kind: "palette"` only in v1). Types in `@shared/saved-designs`.
 | Method | Path | Body | Response |
 |--------|------|------|----------|
 | GET | `/api/saved-designs` | optional `?kind=palette` | `{ designs: PaletteSummary[] }` |
-| POST | `/api/saved-designs` | `{ kind?: "palette", name, colors }` | 201 create / 200 overwrite `{ design, created, propagated }` |
+| POST | `/api/saved-designs` | `{ kind?: "palette", name, colors }` | 201 create `{ design, created, propagated }`; 409 if the name exists (never overwrites) |
 | GET | `/api/saved-designs/:id` | — | `{ design }` or JSON 404 |
-| PATCH | `/api/saved-designs/:id` | `{ name? and/or colors? }` | `{ design, propagated }` |
+| PATCH | `/api/saved-designs/:id` | `{ name? and/or colors? }` | `{ design, propagated }`. Colors are the explicit overwrite path and propagate to live links |
 | DELETE | `/api/saved-designs/:id` | — | 204 |
 | POST | `/api/saved-designs/:id/apply` | `{ recipe, layerIndex?=0, mode?="copy"\|"link" }` | `{ apply }` |
 

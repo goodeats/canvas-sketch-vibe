@@ -1,11 +1,12 @@
 import type { LabIssue } from '@shared/rolls/lab';
-import { Plus } from 'lucide-react';
+import { ArrowUp, Plus } from 'lucide-react';
 import { type PointerEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
-import { parseLabClipboardText } from '../lab-clipboard';
 import type { LayerDraft, RecipeDraft } from '../lab-draft';
 import { LAB_EXPAND_LAYER_EVENT } from '../lab-focus';
 import { MAX_LAYERS } from '../lab-layers';
+import { blankLayerSwatchHidden, type LayerSwatchHidden, type SwatchField } from '../lab-swatches';
 import { type LabInspectorState, LayerFields, type LayerSection } from './layer-fields';
 import { LayerRow, layerTitle } from './layer-row';
 
@@ -25,9 +26,12 @@ function scrollContainer(list: HTMLElement | null) {
 }
 
 export function LayerList({
+  pane,
+  pieceActive,
   recipe,
   layerKeys,
   hidden,
+  swatchHidden,
   inspector: { selectedKey, openSections },
   onSelectLayer,
   onSectionToggle,
@@ -35,6 +39,7 @@ export function LayerList({
   recipeName,
   issues,
   onLayerChange,
+  onSwatchHiddenChange,
   onToggleHidden,
   onDuplicate,
   onCopyLayer,
@@ -43,9 +48,12 @@ export function LayerList({
   onDelete,
   onAdd
 }: {
+  pane: HTMLElement | null;
+  pieceActive: boolean;
   recipe: RecipeDraft;
   layerKeys: string[];
   hidden: boolean[];
+  swatchHidden: LayerSwatchHidden[];
   inspector: LabInspectorState;
   onSelectLayer: (key: string | null) => void;
   onSectionToggle: (section: LayerSection, open: boolean) => void;
@@ -53,6 +61,7 @@ export function LayerList({
   recipeName: string | null;
   issues: LabIssue[];
   onLayerChange: (index: number, layer: LayerDraft) => void;
+  onSwatchHiddenChange: (index: number, field: SwatchField, hidden: boolean[]) => void;
   onToggleHidden: (index: number) => void;
   onDuplicate: (index: number) => void;
   onCopyLayer: (index: number) => void;
@@ -63,8 +72,70 @@ export function LayerList({
 }) {
   const [drop, setDrop] = useState<{ from: number; to: number } | null>(null);
   const [moved, setMoved] = useState<{ key: string; to: number; message: string } | null>(null);
-  const [pasteEnabled, setPasteEnabled] = useState(false);
   const rows = useRef<HTMLDivElement>(null);
+
+  const [chipHost, setChipHost] = useState<HTMLElement | null>(null);
+  const jump = useRef<{ section: number; offset: number } | null>(null);
+  const restore = useRef(false);
+  function sections() {
+    return Array.from(
+      rows.current?.parentElement?.parentElement?.querySelectorAll<HTMLElement>('[data-inspector-section]') ??
+        []
+    );
+  }
+
+  useLayoutEffect(() => {
+    if (pane) {
+      setChipHost(null);
+      return;
+    }
+    const list = rows.current;
+    const scroller = scrollContainer(list);
+    const header = scroller?.querySelector<HTMLElement>('[data-inspector-header]');
+    if (!list || !scroller || !header) return;
+    const update = () => {
+      const past =
+        list.getClientRects().length > 0 &&
+        list.getBoundingClientRect().bottom <= header.getBoundingClientRect().bottom;
+      if (past) jump.current = null;
+      setChipHost(past ? header : null);
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(list);
+    observer.observe(header);
+    scroller.addEventListener('scroll', update);
+    update();
+    return () => {
+      observer.disconnect();
+      scroller.removeEventListener('scroll', update);
+    };
+  }, [pane]);
+
+  function jumpToList() {
+    const scroller = scrollContainer(rows.current);
+    if (!scroller || !chipHost) return;
+    const top = chipHost.getBoundingClientRect().bottom;
+    const fields = sections();
+    const section = fields.findIndex((field) => field.getBoundingClientRect().bottom > top + 44);
+    if (section >= 0) jump.current = { section, offset: fields[section].getBoundingClientRect().top - top };
+    scroller.scrollTop = 0;
+    rows.current?.querySelector<HTMLButtonElement>('[aria-expanded=true]')?.focus({ preventScroll: true });
+  }
+
+  useLayoutEffect(() => {
+    if (!restore.current) return;
+    restore.current = false;
+    const saved = jump.current;
+    jump.current = null;
+    const scroller = scrollContainer(rows.current);
+    const header = scroller?.querySelector('[data-inspector-header]');
+    if (!saved || !scroller || !header) return;
+    const field = sections()[saved.section];
+    if (field)
+      scroller.scrollTop +=
+        field.getBoundingClientRect().top - header.getBoundingClientRect().bottom - saved.offset;
+  });
+
   const drag = useRef<LayerDrag | null>(null);
   const frame = useRef(0);
   const bodyId = useId();
@@ -152,8 +223,23 @@ export function LayerList({
     setDrop(null);
   }
 
-  return (
+  const list = (
     <section className="flex min-w-0 flex-col gap-3" aria-label="Layers">
+      {selected &&
+        chipHost &&
+        createPortal(
+          <Button
+            type="button"
+            variant="outline"
+            className="absolute inset-x-3 top-full h-11 justify-start bg-surface-raised lg:pointer-fine:h-9"
+            onClick={jumpToList}
+            title="Jump to layers"
+          >
+            <ArrowUp />
+            <span className="truncate">Editing: {layerTitle(selected, selectedIndex)}</span>
+          </Button>,
+          chipHost
+        )}
       <div
         ref={rows}
         className="flex flex-col gap-1.5"
@@ -171,25 +257,21 @@ export function LayerList({
               index={index}
               count={recipe.layers.length}
               hidden={hidden[index] === true}
-              expanded={index === selectedIndex}
+              expanded={!pieceActive && index === selectedIndex}
               bodyId={bodyId}
               dragging={drop?.from === index}
               dropSide={
                 drop?.to === index && drop.from !== index ? (drop.from < index ? 'after' : 'before') : null
               }
               moved={moved?.key === key}
-              onToggleExpanded={() => onSelectLayer(index === selectedIndex ? null : key)}
+              onToggleExpanded={() => {
+                restore.current = index !== selectedIndex;
+                onSelectLayer(!pieceActive && index === selectedIndex ? null : key);
+              }}
               onToggleHidden={() => onToggleHidden(index)}
               onDuplicate={() => onDuplicate(index)}
               onCopy={() => onCopyLayer(index)}
               onPaste={() => onPasteAt(index)}
-              pasteEnabled={pasteEnabled}
-              onActionsOpen={() => {
-                void navigator.clipboard
-                  .readText()
-                  .then((text) => setPasteEnabled(parseLabClipboardText(text, recipe).ok))
-                  .catch(() => setPasteEnabled(false));
-              }}
               onMoveUp={() => move(index, index - 1)}
               onMoveDown={() => move(index, index + 1)}
               onDelete={() => onDelete(index)}
@@ -211,6 +293,11 @@ export function LayerList({
       <div role="status" className="sr-only">
         {moved?.message}
       </div>
+    </section>
+  );
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      {pane ? createPortal(list, pane) : list}
       {selected ? (
         <section
           id={bodyId}
@@ -225,12 +312,14 @@ export function LayerList({
             engineVersion={engineVersion}
             recipeName={recipeName}
             issues={issues}
+            swatchHidden={swatchHidden[selectedIndex] ?? blankLayerSwatchHidden()}
+            onSwatchHiddenChange={(field, hidden) => onSwatchHiddenChange(selectedIndex, field, hidden)}
             openSections={openSections}
             onSectionToggle={onSectionToggle}
             onChange={(next) => onLayerChange(selectedIndex, next)}
           />
         </section>
       ) : null}
-    </section>
+    </div>
   );
 }

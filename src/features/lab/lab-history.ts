@@ -1,4 +1,5 @@
 import type { LayerDraft, RecipeDraft } from './lab-draft';
+import type { LayerSwatchHidden } from './lab-swatches';
 
 /** Working Lab document snapshot for undo/redo (PAT-303). */
 export type LabHistorySnapshot = {
@@ -7,6 +8,7 @@ export type LabHistorySnapshot = {
   engineVersion: string;
   layerKeys: string[];
   hidden: boolean[];
+  swatchHidden: LayerSwatchHidden[];
   selectedLayerKey: string | null;
 };
 

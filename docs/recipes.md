@@ -22,7 +22,9 @@ The repo ships `.cursor/mcp.json`, so the **triangle** server appears under Cust
 - "Save that recipe as `navy-pink` and save 6 rolls." → "Star the second and fifth."
 - "Show my starred rolls." / "Give me roll `<id>` at 3000px."
 
-Tools: `list_presets`, `validate_recipe`, `roll`, `sequence`, `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`, `upgrade_recipe`, `upgrade_roll`. `validate_recipe` returns `{ ok: true, schemaVersion, name, warnings }`; warnings flag footguns the schema allows (today: a `contain` image that letterboxes under `placement`). `roll` saves the revision and the rolls unless `save` is false. An inline recipe with no `name` is stored as `untitled-` plus a short hash of the parsed recipe, so the roll still shows up in the feed. `parentRollId` stores a child of that roll when save stays true. `upgrade_roll` keeps the source seed and sets `parentRollId` to the source. `roll` and `sequence` also accept `recipe.base: { rollId, lock, ids? }` instead of an inline `scene`: the hosted boundary loads that stored roll's saved scene before generate. Rolls saved before engine 2.2.0 have no stored scene; pinned engines before 2.2.0 reject `base`. `sequence` rotoscopes source frames through one layer at one seed and an exact required `engineVersion` (no latest-engine fallback); frames are ephemeral (not saved as rolls). Pass `frames` as base64 PNG/JPEG, data URIs, or https URLs (hosted decoded caps: 48 frames, 2 MB per frame, 32 MB total). The hosted HTTP request body is capped separately at 4 MiB, and inline base64 shares it with the JSON around it, so prefer https URL frames for larger sets: the server fetches them and the decoded caps still apply. `encode: "gif"` returns one GIF via `gifenc`; there is no hosted MP4. Recipes with `placement.action: "retry"` are refused. `list_recipes` and `list_rolls` are paged: pass `limit` (default 20, max 200) and the previous response's opaque `nextCursor` as `cursor`; the same cursors work over stdio and hosted HTTP, and an invalid or tampered cursor returns a tool error. `roll` has a response budget of `count × width` ≤ 8192 preview pixels (for example 8×512 or 4×1024); larger requests fail with `isError` — split them or save and use `get_roll_image`. Local previews default to 512px, remote (hosted) previews to 384px. `sequence` may return at most 8 MiB of rendered output per call (PNG frames or one GIF); over that it fails with `isError`, so use fewer frames, a smaller canvas, or `encode: "gif"` for long remote sequences. Previews come back as images in chat. Saved rolls are stored at full canvas size and show up at [https://traingles.com/rolls](https://traingles.com/rolls) and [https://staging.traingles.com/rolls](https://staging.traingles.com/rolls). Resize uses the roll's pinned engine; omit width if that engine is not retained.
+`draft_recipe` takes `prompt`, `width` and `height` in pixels. Optionally provide a `palette` of `#rrggbb` strings or a `referenceRollId`. The server sends these instructions and the referenced recipe (including embedded images) to DeepSeek using its `DEEPSEEK_API_KEY`. It makes up to three attempts and returns `{ recipe, warnings }` without saving. Failures include `error.code`, `error.message` and `error.attempts`.
+
+Tools: `list_presets`, `validate_recipe`, `draft_recipe`, `roll`, `sequence`, `save_recipe`, `list_recipes`, `get_recipe`, `list_rolls`, `star_roll`, `get_roll_image`, `upgrade_recipe`, `upgrade_roll`. `validate_recipe` returns `{ ok: true, schemaVersion, name, warnings }`; warnings flag footguns the schema allows (today: a `contain` image that letterboxes under `placement`). `roll` saves the revision and the rolls unless `save` is false. An inline recipe with no `name` is stored as `untitled-` plus a short hash of the parsed recipe, so the roll still shows up in the feed. `parentRollId` stores a child of that roll when save stays true. `upgrade_roll` keeps the source seed and sets `parentRollId` to the source. `roll` and `sequence` also accept `recipe.base: { rollId, lock, ids? }` instead of an inline `scene`: the hosted boundary loads that stored roll's saved scene before generate. Rolls saved before engine 2.2.0 have no stored scene; pinned engines before 2.2.0 reject `base`. `sequence` rotoscopes source frames through one layer at one seed and an exact required `engineVersion` (no latest-engine fallback); frames are ephemeral (not saved as rolls). Pass `frames` as base64 PNG/JPEG, data URIs, or https URLs (hosted decoded caps: 48 frames, 2 MB per frame, 32 MB total). The hosted HTTP request body is capped separately at 4 MiB, and inline base64 shares it with the JSON around it, so prefer https URL frames for larger sets: the server fetches them and the decoded caps still apply. `encode: "gif"` returns one GIF via `gifenc`; there is no hosted MP4. Recipes with `placement.action: "retry"` are refused. `list_recipes` and `list_rolls` are paged: pass `limit` (default 20, max 200) and the previous response's opaque `nextCursor` as `cursor`; the same cursors work over stdio and hosted HTTP, and an invalid or tampered cursor returns a tool error. `roll` has a response budget of `count × width` ≤ 8192 preview pixels (for example 8×512 or 4×1024); larger requests fail with `isError` — split them or save and use `get_roll_image`. Local previews default to 512px, remote (hosted) previews to 384px. `sequence` may return at most 8 MiB of rendered output per call (PNG frames or one GIF); over that it fails with `isError`, so use fewer frames, a smaller canvas, or `encode: "gif"` for long remote sequences. Previews come back as images in chat. Saved rolls are stored at full canvas size and show up at [https://traingles.com/rolls](https://traingles.com/rolls) and [https://staging.traingles.com/rolls](https://staging.traingles.com/rolls). Resize uses the roll's pinned engine; omit width if that engine is not retained.
 
 Recipe JSON is portable (`schemaVersion`, canvas, layers) and does **not** include `engineVersion`. The pin is store metadata on the revision and each roll (`get_recipe` returns it next to the JSON). Rolling a stored **name** uses that revision's pin, including after this binary's engine has moved on. Exporting JSON and `save`/`save_recipe` on another machine pins **that** host's current engine — use `upgrade_recipe` / `upgrade` to copy a stored pin forward. A revision whose pin could not be inferred from history is `unresolved` (for example a non-`match-stroke` recipe that already has 1.1.0 rolls) and will not generate until you upgrade it. Pre-pinning rows with no 1.1.0-only features and no 1.1.0 rolls backfill to 1.0.0 because #70 is not deployed without this pin.
 
@@ -74,7 +76,7 @@ npm run triangle -- palettes
 
 `npm run triangle -- --help` lists every command and option. Add `--db <file>` to use another database.
 
-Named palettes are saved designs (`kind: "palette"`) in SQLite. Apply always snapshots the hex list into the layer's `designs.palette` (so rolls stay reproducible). `--link` / MCP `mode: "link"` also stores a live binding outside the recipe schema; later `save-palette` overwrites can push a new revision onto linked recipes without rewriting already-saved rolls. HTTP: `/api/saved-designs`. Lab exposes Save / Apply / Overwrite on the layer being edited (unlinked copy is the default apply mode). Rename and delete live on `/saved-designs` and `/saved-designs/:id` (not Presets).
+Named palettes are saved designs (`kind: "palette"`) in SQLite. Apply always snapshots the hex list into the layer's `designs.palette` (so rolls stay reproducible). `--link` / MCP `mode: "link"` also stores a live binding outside the recipe schema; later `save-palette` overwrites can push a new revision onto linked recipes without rewriting already-saved rolls. HTTP: `/api/saved-designs` POST creates only and returns 409 on a name conflict; PATCH with `colors` is the explicit overwrite that propagates. Lab exposes Save / Apply / Overwrite on the layer being edited (unlinked copy is the default apply mode); Save as never overwrites. Rename and delete live on `/saved-designs` and `/saved-designs/:id` (not Presets).
 
 ### Print sizes
 
@@ -338,7 +340,7 @@ WebM is deferred.
 | Field | Options | Notes |
 | ----- | ------- | ----- |
 | `canvas` | `width`, `height` (px), `background` (`#rrggbb`) | |
-| `layers` | 1–8, each self-contained (no inheritance) | optional `name`; optional `opacity` (0–1, default 1); optional `blend` (`normal`, `multiply`, `screen`, default `normal`); optional `frame` (layout rectangle); optional `transform` (engine 2.10.0). Paint bottom to top. Streams are `seed:layerN:*` by **index**, so appending a layer never reshuffles earlier ones; reordering layers does. Engine 1.2.0 and later (new art, `validate`, save/upgrade onto those pins) cap the sum of drawn polygons across layers at 200,000. A singular fill and stroke is one polygon per triangle. On engine 2.11.0 each visible paint in `fills` or `strokes` adds a polygon, and Lab's 20,000 live-preview ceiling uses the same count. Pinned 1.0.0 / 1.1.0 revisions still load, roll, and resize historically valid grids (up to 1000×1000). |
+| `layers` | 1–8, each self-contained (no inheritance) | optional `name`; optional `opacity` (0–1, default 1); optional `blend` (`normal`, `multiply`, `screen`, default `normal`); optional `frame` (layout rectangle); optional `transform` (engine 2.10.0). Paint bottom to top. Streams are `seed:layerN:*` by **index**, so appending a layer never reshuffles earlier ones; reordering layers does. Engine 1.2.0 and later (new art, `validate`, save/upgrade onto those pins) cap the sum of drawn polygons across layers at 200,000. A singular fill and stroke is one polygon per triangle. On engine 2.11.0 each visible paint in `fills` or `strokes` adds a polygon, and Lab's 20,000-item inline-SVG threshold uses the same count; above it Lab previews a server PNG up to the 200,000 budget. Pinned 1.0.0 / 1.1.0 revisions still load, roll, and resize historically valid grids (up to 1000×1000). |
 | `frame` | `{ x, y, width, height, format }` | optional. Layout fills this rectangle instead of the canvas. `format` is `percent` (default, of canvas width/height) or `pixel`. Defaults: `x`/`y` 0, `width`/`height` 100. Negative and oversized values are allowed; a frame entirely off-canvas is valid and draws nothing visible. Only the outer canvas clips for most layouts — framed tessellate on engine 2.8.0+ and an explicit frame with a non-zero `transform.rotate` on engine 2.10.0+ also clip to the frame. Size and line percent bases still use the canvas. Engine 1.3.0. |
 | `transform` | `{ rotate }` | optional, engine 2.10.0. `rotate` is degrees clockwise from up, or a compass point (N=0). Rotates the layer content about the frame centre for any layout. Filling layouts generate over the rotated frame AABB then clip. **Adds** to tessellate `layout.angle`. Per-item `designs.rotate` (or a rotation field) is local in the rotated frame: final rotation is `localRotation + transform.rotate`. Omitted / 0 / N matches the unrotated layout. Older pins reject `transform.rotate`. Start from `layer-rotate-grid-45`, `layer-rotate-tessellate-45`, or `layer-rotate-scatter-45`. |
 | `layout` | `{ style: "random", count }`, `{ style: "grid", rows, columns }`, `{ style: "tessellate", columns, angle? }` (2–1000), or `{ style: "sierpinski", depth? }` | grid outer points lie on the layer's layout-frame edges; random points fill the frame. Omitted `frame` is the full canvas. `tessellate` (engine 1.5.0) tiles the frame edge to edge with alternating up/down equilateral triangles: side `s = 2 × frame width / columns`, rows `ceil(frame height / (s·√3/2))`, `(columns + 1) × rows` items in row-major order (≤ 200,000 per layer, validated). Edge tiles overhang the frame; engine 2.8.0+ clips framed tessellate to the frame (SVG `clipPath`), while unframed tessellate and other layouts stay canvas-clipped only. Engine 2.9.0 optional `angle` (degrees or compass, N=0) rotates the whole lattice about the frame centre; tiles generate over the rotated frame AABB then clip. It fixes side and rotation: `size` is ignored and `rotate` must be omitted or `{ basis: "defined", value: 0 }` (compass `N` equals 0). With stroke `none` it is gap-free; a stroke shrinks each tile (stroke-fit) and leaves grout. Positions use no random draws. Start from `tessellate-palette-random`, `tessellate-palette-loop`, `tessellate-grout`, `tessellate-framed`, `tessellate-angle-ne`, or `plot-tessellate` (one ink, line width 0, shared edges for `--plot`). `sierpinski` (engine 2.15.0) is a classic gasket fitted to the frame: depth-first cells, item count `3^depth` (default 4; depth above 11 exceeds 200k); fixes side and rotation like tessellate; older pins reject it. Start from `sierpinski-depth-0`, `sierpinski-depth-3`, or `sierpinski-palette-loop` |
@@ -427,3 +429,52 @@ Two oversized grids shifted apart (the top lattice is the same grid moved right 
 Unknown keys are rejected, so typos surface immediately (`validate_recipe` or `npm run triangle -- validate <file>` names the exact path).
 
 Presets to start from live in `packages/triangle-core/fixtures/recipes/v1/` (`list_presets` over MCP).
+
+## Batch exploration
+
+Submit one spec with `npm run --silent triangle -- batch spec.json` or pipe JSON to `batch -`. Start with `--dry-run` to check counts and sample diffs. This example assumes a stored recipe with a random rotation range and a defined fill color on its first layer.
+
+```json
+{
+  "name": "size-vs-rotation-night1",
+  "notes": "Compare size and angle at a fixed seed",
+  "base": "my-recipe",
+  "axes": [
+    { "path": "layers.0.designs.size.max", "values": [20, 40, 80] },
+    { "path": "layers.0.designs.rotate.max", "range": { "from": 0, "to": 90, "steps": 4 } },
+    { "path": "layers.0.designs.fill.color", "values": ["#ffffff", "#ff6600"] }
+  ],
+  "mode": "grid",
+  "seeds": { "mode": "fixed", "seed": "abc" },
+  "overrides": [{ "layers.0.designs.size.max": 60, "canvas.width": 1200 }],
+  "max": 300
+}
+```
+
+The grid produces 24 combinations followed by one explicit variant of the base. For seeded sampling, change `mode` to `"random"` and add `"randomSample": { "count": 200, "seed": "s1" }`. Share the returned `reviewUrl` and counts. The command saves unreviewed rolls and prints one JSON line without images.
+
+- Use a stored name, ID, revision such as `my-recipe@3`, or an inline recipe as `base`. Each path must already point to a scalar. Variants are saved as revisions of a separate recipe named `batch-<id>`.
+- `zip` pairs equal-length axes. Ranges include both endpoints for two or more steps. Random draws use replacement. Explicit overrides count toward the limit in every mode.
+- `{"mode":"list","values":["a","b"]}` cycles seeds by variant index. `{"mode":"perVariant"}` appends the index to an optional seed, falling back to the sampling seed or batch name.
+- `--name` and `--max` override the spec. The default limit is 200 and the maximum is 1000. Oversized runs fail before rendering. Invalid combinations are skipped with up to five reasons in the saved run summary.
+- `--ephemeral` writes numbered PNGs and a labeled contact sheet to a fresh directory. It opens the store only to read a stored base and prints the directory and count.
+
+From a TypeScript script at the repo root, run against local SQLite with the same spec.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { runBatch } from '@canvas-sketch-vibe/triangle-core/batch';
+import { openAppStore } from './server/persistence/index.js';
+
+const store = openAppStore('data/art.sqlite');
+try {
+  const spec = JSON.parse(readFileSync('spec.json', 'utf8'));
+  console.log(JSON.stringify(await runBatch(store, spec, { source: 'script' })));
+} finally {
+  store.close();
+}
+```
+
+### Reviewing a batch
+
+Submit one spec with `npm run --silent triangle -- batch spec.json` or MCP `run_batch`. Give the owner the returned review URL. Open /batches to resume review, keep with K, reject with X and undo with U. Kept rolls appear in Rolls and Artworks. Use the tile preview to re-roll in Lab.

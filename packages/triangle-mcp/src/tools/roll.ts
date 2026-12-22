@@ -14,6 +14,7 @@ import type { ResourceLink } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import {
   generationRecipeInput,
+  type ImageBlock,
   image,
   listCursor,
   MCP_LIST_DEFAULT_LIMIT,
@@ -25,8 +26,24 @@ import {
   rollAssetUrl,
   rollRow,
   storedName,
+  throwIfAborted,
   withRecipeErrors
 } from '../server-helpers.js';
+
+/**
+ * Multi-count roll loop with a cancellation check before every iteration.
+ * Exported so unit tests can prove a mid-loop abort stops further work.
+ */
+export function forEachRollIndex(
+  count: number,
+  signal: AbortSignal | undefined,
+  iterate: (index: number) => void
+): void {
+  for (let index = 0; index < count; index += 1) {
+    throwIfAborted(signal);
+    iterate(index);
+  }
+}
 
 export const registerRoll: RegisterTools = (server, ctx) => {
   const { db, defaultPreviewWidth, publicBaseUrl, resolveRecipe, rollLink } = ctx;
@@ -92,7 +109,9 @@ export const registerRoll: RegisterTools = (server, ctx) => {
         )
       })
     },
-    withRecipeErrors((args) => {
+    withRecipeErrors((args, ctx) => {
+      const signal = ctx.mcpReq.signal;
+      throwIfAborted(signal);
       const urlOnly = args.responseFormat === 'url';
       if (urlOnly && !args.save) {
         throw new Error('responseFormat "url" requires save=true so each roll has a stored PNG URL.');
@@ -113,10 +132,21 @@ export const registerRoll: RegisterTools = (server, ctx) => {
       const { recipe, stored: revision, engineVersion } = resolveRecipe(args);
       const stored = args.save ? revision : undefined;
 
-      const rolls = [];
-      const images = [];
+      const rolls: Array<
+        | { rollId: string; url: string }
+        | {
+            seed: string;
+            items: number;
+            engineVersion: string;
+            parentRollId: string | null;
+            rollId?: string;
+            recipe?: string;
+            revision?: number;
+          }
+      > = [];
+      const images: ImageBlock[] = [];
       const links: ResourceLink[] = [];
-      for (let index = 0; index < args.count; index += 1) {
+      forEachRollIndex(args.count, signal, () => {
         const seed = args.seed ?? newSeed();
         const scene = generate(recipe, seed, engineVersion);
         const png = urlOnly
@@ -151,7 +181,7 @@ export const registerRoll: RegisterTools = (server, ctx) => {
           : undefined;
         if (savedRoll && urlOnly) {
           rolls.push({ rollId: savedRoll.id, url: rollAssetUrl(publicBaseUrl, savedRoll.id, 'png') });
-          continue;
+          return;
         }
         if (savedRoll) links.push(rollLink(savedRoll.id, 'png'), rollLink(savedRoll.id, 'svg'));
         const saved = savedRoll
@@ -163,7 +193,7 @@ export const registerRoll: RegisterTools = (server, ctx) => {
             }
           : { parentRollId: null };
         rolls.push({ seed, items: scene.items.length, engineVersion: scene.engineVersion, ...saved });
-      }
+      });
       return result({ rolls }, images, links);
     })
   );
@@ -171,24 +201,46 @@ export const registerRoll: RegisterTools = (server, ctx) => {
 
 export const registerListRolls: RegisterTools = (server, ctx) => {
   const { db } = ctx;
+  const outputSchema = z.object({
+    rolls: z.array(rollRow).or(
+      z.array(
+        z.object({
+          id: z.string(),
+          paramDiff: z.array(z.object({ path: z.string(), base: z.unknown(), value: z.unknown() })).nullable()
+        })
+      )
+    ),
+    nextCursor: z.string().nullable()
+  });
   server.registerTool(
     'list_rolls',
     {
       title: 'List stored rolls',
       description: [
-        'Stored rolls, newest first, including children. parentRollId is null when the roll starts a thread. Filter by recipe and/or starred.',
+        'Stored rolls, newest first, including children. parentRollId is null when the roll starts a thread. Filter by recipe and/or starred. Alternatively pass batchId alone for ids and parameter diffs across all review states (max 50 per page).',
         `Paged: pass "limit" (1–${MCP_LIST_MAX_LIMIT}) and the previous response's opaque "nextCursor" as "cursor" until nextCursor is null. Cursors work the same over stdio and hosted HTTP; an invalid or tampered cursor returns isError.`
       ].join(' '),
       inputSchema: z.object({
         name: storedName.optional(),
         starred: z.boolean().optional(),
+        batchId: z.string().min(1).optional(),
         cursor: listCursor.optional(),
         limit: z.number().int().min(1).max(MCP_LIST_MAX_LIMIT).default(MCP_LIST_DEFAULT_LIMIT)
       }),
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-      outputSchema: z.object({ rolls: z.array(rollRow), nextCursor: z.string().nullable() })
+      outputSchema
     },
-    ({ name, starred, cursor, limit }) => result(db().listRollPage({ recipe: name, starred, cursor, limit }))
+    ({ name, starred, batchId, cursor, limit }) => {
+      if (batchId) {
+        if (name || starred !== undefined) throw new Error('Use batchId without name or starred');
+        const page = db().listBatchRolls(batchId, { cursor, limit: Math.min(limit, 50) });
+        return result({
+          rolls: page.rolls.map(({ id, paramDiff }) => ({ id, paramDiff })),
+          nextCursor: page.nextCursor
+        });
+      }
+      return result(outputSchema.parse(db().listRollPage({ recipe: name, starred, cursor, limit })));
+    }
   );
 };
 
@@ -208,7 +260,7 @@ export const registerStarRoll: RegisterTools = (server, ctx) => {
       },
       outputSchema: rollRow
     },
-    ({ rollId, starred }) => result(db().setStarred(rollId, starred))
+    ({ rollId, starred }) => result(rollRow.parse(db().setStarred(rollId, starred)))
   );
 };
 
@@ -281,7 +333,7 @@ export const registerGetRollImage: RegisterTools = (server, ctx) => {
         printOptions: size !== undefined ? { dpi, bleed, cropMarks } : undefined,
         format: 'png'
       })[0]!;
-      return result(roll, [image(artifact.data as Buffer)], links);
+      return result(rollRow.parse(roll), [image(artifact.data as Buffer)], links);
     })
   );
 };

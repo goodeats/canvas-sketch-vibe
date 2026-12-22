@@ -26,7 +26,7 @@ The server also exposes the allowlisted how-it-works docs as MCP resources at `t
 ## Rules
 
 - A seed only reproduces a roll with the same recipe revision **and** its pinned engine. Quote seeds and roll ids so the owner can come back to them. Recipe JSON does not store the pin — `get_recipe` returns `engineVersion` beside the JSON. Rolling a stored name uses that pin even after this engine has moved on. Resize (`get_roll_image` width / `export-roll --width`) runs that exact retained engine; a missing version fails — omit width to retrieve the stored PNG. To move artwork to a newer engine, use `upgrade_recipe` / `upgrade_roll` (CLI `upgrade` / `upgrade-roll`); originals stay unchanged. An `unresolved` pin will not generate until you upgrade it.
-- Large counts (> 20k) render slowly; preview with fewer, then save at the real count. New art and engine 1.2.0+ cap total drawn polygons across layers at 200,000 (one per triangle, or one per visible paint on engine 2.11.0 `fills` / `strokes`); a 1.0.0 / 1.1.0 pin may still hold a historically valid larger grid. Start from `paint-stack` for stacked fills and strokes with per-paint opacity and a hidden paint. Start from `design-stack` for stacked layout/size/palette/rotate variants (engine 2.12.0; topmost visible wins; hidden entries stay for toggling). Start from `weighted-palette` for dominant ground + rare accent colours via `{ color, weight }` (engine 2.13.0).
+- Large counts (> 20k) still render live in Lab through a debounced server PNG preview (above the inline SVG threshold), though edits refresh more slowly; preview with fewer while tuning, then save at the real count. New art and engine 1.2.0+ cap total drawn polygons across layers at 200,000 (one per triangle, or one per visible paint on engine 2.11.0 `fills` / `strokes`); a 1.0.0 / 1.1.0 pin may still hold a historically valid larger grid. Start from `paint-stack` for stacked fills and strokes with per-paint opacity and a hidden paint. Start from `design-stack` for stacked layout/size/palette/rotate variants (engine 2.12.0; topmost visible wins; hidden entries stay for toggling). Start from `weighted-palette` for dominant ground + rare accent colours via `{ color, weight }` (engine 2.13.0).
 - `sequence` returns at most 8 MiB of rendered output per call (PNG frames or one GIF); over that it fails with `isError`. Use fewer frames, a smaller canvas, or `encode: "gif"` for long remote sequences. Frames are ephemeral, not rolls. On hosted `/mcp`, `maxRequestBodySize` is set to 4 MiB (413 before `sequence` runs), and inline base64 frames share that budget with the JSON around them (~3 MiB decoded in practice); send https URL frames for larger sets. The 4 MiB body cap, the 32 MiB decoded-frame total (https-fetched), and the 8 MiB output budget are three separate limits. Tool arguments are also capped at 300000 structural elements (`maxToolInputElements`).
 - Image mosaics: set fill (or stroke) `basis` to `pixel` and add `designs.image` with an embedded PNG data URI (`poster-mosaic-grid` / `poster-mosaic-random`). Fit is `cover` (default), `contain`, or `fill`. PNG must be non-interlaced, ≤512 KiB decoded (engine 2.3.0+), ≤1024px. Sampling is deterministic from the triangle centre; it does not use a random stream. Image fit maps over the full canvas, not the layer `frame`. Pixel-conditional `tone` (engine 2.3.0) darkens/brightens fill/stroke where the image matches a condition (`tone-darken-quadrant`).
 - Keep triangles off part of that image with `designs.placement` (engine 2.1.0, presets `placement-skip-quadrant`, `placement-retry-subject`, `placement-sample-vertices`). `when` describes the pixels to avoid (invert: true flips it): a color (OKLab tolerance), a channel (`luminance`, `hsl-h`, `hsl-s`, `hsl-l`, `oklch-l`, `oklch-c`, `oklch-h`), and/or an alpha range. `skip` drops a match. `retry` (random layout only) moves it inside the layer frame, up to `maxAttempts` (default 4; use 8–16 when the subject covers about half the frame), using `seed:layerN:placement`. Engine 2.4.0 adds `sample` `centroid` | `vertices` | `all` so the whole triangle can stay inside the subject, and treats contain letterbox samples as transparent alpha 0. Example: scatter 3000 triangles and leave a white background empty with `{ "when": { "match": { "type": "color", "color": "#ffffff", "tolerance": 0.08 } }, "action": "retry", "maxAttempts": 8, "sample": "vertices" }`. An older pin rejects `placement`; pins before 2.4.0 reject `sample`.
@@ -42,3 +42,34 @@ The server also exposes the allowlisted how-it-works docs as MCP resources at `t
 - For an ambient animation, walk one periodic numeric value with `npm run triangle -- loop <recipe> --engine <exact-pin> --param layers.0.designs.fields.0.phase --frames 120 --fps 24 --seed <seed> -o loop`, then `npm run triangle -- encode loop --gif`. The default end-exclusive walk closes a wave phase 0→1 seamlessly back onto frame 0; `--no-loop` reaches the end for a finite ramp. Starter recipes and their exact pins live in `packages/triangle-core/fixtures/loops/`. See `docs/recipes.md`.
 - If the tools aren't available, use the CLI equivalents in `docs/recipes.md` and open the PNGs.
 - Hosted Cursor chats can use the same tools over Streamable HTTP at `POST /mcp` with `Authorization: Bearer` (`docs/recipes.md`). Rolls then land in the Fly `art.sqlite`, not the local file.
+
+## Batch exploration
+
+Call `run_batch` once for a sweep. Never loop `roll`. With a stored recipe named
+`green-field`, this grid renders nine variations with the same seed.
+
+```json
+{
+  "name": "Canvas sizes",
+  "base": "green-field",
+  "mode": "grid",
+  "axes": [
+    { "path": "canvas.width", "values": [256, 384, 512] },
+    { "path": "canvas.height", "values": [256, 384, 512] }
+  ],
+  "seeds": { "mode": "fixed", "seed": "spring" }
+}
+```
+
+Replace `base` with your stored name, revision (`name@2`), or inline recipe.
+Use dot paths for other fields. The default cap is 200. Set `max` up to 1000 for
+larger runs. The call waits for completion and returns one JSON text block
+with counts, sample skip reasons and a `reviewUrl`. Review there or use
+`list_batches` with `{"limit":5}` to find recent batches and review counts.
+For ids and diffs only, call `list_rolls` with `{"batchId":"...","limit":50}`
+and pass `nextCursor` as `cursor` for subsequent pages. This includes all
+review states. Ordinary roll lists hide unreviewed and rejected rolls.
+
+### Reviewing a batch
+
+Submit one spec with `npm run --silent triangle -- batch spec.json` or MCP `run_batch`. Give the owner the returned review URL. Open /batches to resume review, keep with K, reject with X and undo with U. Kept rolls appear in Rolls and Artworks. Use the tile preview to re-roll in Lab.

@@ -1,0 +1,164 @@
+name: Eval bench
+
+# Label `eval-bench` on an issue (or workflow_dispatch) reruns the full frozen agent-bench set.
+# No cron / schedule. Does not deploy production or add automerge.
+
+on:
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: eval (append scoreboard), write-baseline (pin DeepSeek Flash baseline), or oracle (harness-only)
+        required: true
+        type: choice
+        options:
+          - eval
+          - write-baseline
+          - oracle
+        default: eval
+      max_usd_bench:
+        description: Total USD cap for this full bench run
+        required: false
+        type: string
+        default: '8'
+
+concurrency:
+  group: eval-bench
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  bench:
+    name: Agent bench scoreboard
+    if: >-
+      (github.event_name == 'workflow_dispatch')
+      || (github.event_name == 'issues'
+        && github.event.action == 'labeled'
+        && github.event.label.name == 'eval-bench')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    permissions:
+      contents: write
+      issues: write
+    env:
+      DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+      GH_TOKEN: ${{ secrets.AGENT_BUILD_GITHUB_TOKEN || github.token }}
+      GH_REPO: ${{ github.repository }}
+      OPENCODE_CLI_VERSION: '2.3.2'
+      MAX_USD_BENCH: ${{ inputs.max_usd_bench || '8' }}
+    steps:
+      - name: Require collaborator (and secret for paid modes)
+        id: gate
+        env:
+          ACTOR: ${{ github.actor }}
+          EVENT_NAME: ${{ github.event_name }}
+          MODE_INPUT: ${{ inputs.mode || 'eval' }}
+        run: |
+          set -euo pipefail
+          MODE="$MODE_INPUT"
+          if [ "$EVENT_NAME" = issues ]; then
+            MODE=eval
+          fi
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          perm="$(gh api "repos/${GH_REPO}/collaborators/${ACTOR}/permission" --jq '.permission')"
+          case "$perm" in
+            admin|maintain|write) echo "actor ${ACTOR} permission=${perm}" ;;
+            *)
+              echo "::error::refusing eval-bench from ${ACTOR} (permission=${perm}); collaborators with write+ only"
+              exit 1
+              ;;
+          esac
+          if [ "$MODE" = oracle ]; then
+            echo "oracle mode: DEEPSEEK_API_KEY not required"
+          elif [ -z "${DEEPSEEK_API_KEY:-}" ]; then
+            echo "::error::DEEPSEEK_API_KEY repository secret is not set. Pat adds it; do not put it in the repo."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          ref: dev
+          fetch-depth: 0
+          token: ${{ secrets.AGENT_BUILD_GITHUB_TOKEN || github.token }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies and OpenCode CLI
+        run: |
+          set -euo pipefail
+          npm ci
+          MODE="${{ inputs.mode || 'eval' }}"
+          if [ "${{ github.event_name }}" = issues ]; then MODE=eval; fi
+          if [ "$MODE" != oracle ]; then
+            npm install --global "@opencode/cli@${OPENCODE_CLI_VERSION}"
+            opencode --version
+          fi
+
+      - name: Run agent bench
+        id: bench
+        run: |
+          set -euo pipefail
+          MODE="${{ inputs.mode || 'eval' }}"
+          if [ "${{ github.event_name }}" = issues ]; then MODE=eval; fi
+          mkdir -p /tmp/agent-bench
+          EXTRA=()
+          case "$MODE" in
+            write-baseline) EXTRA+=(--write-baseline) ;;
+            oracle) EXTRA+=(--oracle --skip-append) ;;
+            eval) EXTRA+=() ;;
+            *) echo "::error::unknown mode $MODE"; exit 1 ;;
+          esac
+          set +e
+          scripts/agent-bench.sh \
+            --run-id "${{ github.run_id }}" \
+            --max-usd-bench "${MAX_USD_BENCH}" \
+            --summary-out /tmp/agent-bench/summary.json \
+            --tsv-out /tmp/agent-bench/scoreboard.tsv \
+            --scoreboard-out evals/agent-bench/results/scoreboard.jsonl \
+            --baseline-file evals/agent-bench/results/baseline.jsonl \
+            "${EXTRA[@]}"
+          rc=$?
+          set -e
+          echo "bench_exit=$rc" >> "$GITHUB_OUTPUT"
+          if [ ! -f /tmp/agent-bench/summary.json ]; then
+            echo '{"error":"summary missing"}' > /tmp/agent-bench/summary.json
+          fi
+          cp evals/agent-bench/results/scoreboard.jsonl /tmp/agent-bench/scoreboard.jsonl 2>/dev/null || true
+          cp evals/agent-bench/results/baseline.jsonl /tmp/agent-bench/baseline.jsonl 2>/dev/null || true
+          exit "$rc"
+
+      - name: Upload scoreboard artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: agent-bench-${{ github.run_id }}
+          path: |
+            /tmp/agent-bench/summary.json
+            /tmp/agent-bench/scoreboard.tsv
+            /tmp/agent-bench/scoreboard.jsonl
+            /tmp/agent-bench/baseline.jsonl
+          if-no-files-found: warn
+
+      - name: Comment on issue with summary
+        if: always() && github.event_name == 'issues'
+        env:
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          if [ ! -f /tmp/agent-bench/summary.json ]; then
+            exit 0
+          fi
+          body="$(node --import tsx --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            import { formatBenchSummaryMarkdown } from "./scripts/agent-scoreboard.ts";
+            const summary = JSON.parse(readFileSync("/tmp/agent-bench/summary.json", "utf8"));
+            const md = formatBenchSummaryMarkdown(summary);
+            const artifact = `Artifact: agent-bench-${process.env.GITHUB_RUN_ID}`;
+            process.stdout.write(`${md}\n\n${artifact}\n`);
+          ')"
+          gh issue comment "$ISSUE_NUMBER" --body "$body"

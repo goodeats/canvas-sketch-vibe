@@ -61,11 +61,23 @@ public site.
 
 `triangle-core` versions are independent of app deploys. A roll stores the
 exact engine that made it; older pins stay frozen. Current engine:
-**2.15.0**. See [Engine pins](/docs/lab/engines) for why pins matter.
+**2.17.0**. See [Engine pins](/docs/lab/engines) for why pins matter.
 
 Newest first. Filenames in the repo use kebab SemVer (`v2-6-0.ts`).
 Dates use UTC and record when each retained implementation first landed on
 `dev`. The initial two implementations were retained together.
+
+### 2.17.0
+
+**Layer regions** · 2026-12-22
+
+Clip any layer to an inset box, circle, ellipse, polygon or band in canvas percentages. Set invert to keep the outside.
+
+### 2.16.0
+
+**Seeded cell skipping** · 2026-12-22
+
+Grid, tessellate and Sierpinski layouts can skip cells with skipRatio (0–1, default 0). Set the same skipSeed string and ratio on matching layouts to share gaps across layers and rolls. Omit skipSeed to vary gaps by roll and layer.
 
 ### 2.15.0
 
@@ -134,8 +146,8 @@ bottom) replace that side's singular slot. Visible paints draw bottom to top
 (fills, then strokes), each as its own polygon on one triangle inset by the
 widest visible stroke. Per-paint `opacity`, `hidden`, and optional `id` keep
 streams stable (`seed:layerN:fill:<id|index>`). Absent lists stay byte-identical
-to 2.10.0. The 200,000 item budget and Lab's live-preview ceiling count visible
-paint polygons. Older pins reject the lists.
+to 2.10.0. The 200,000 item budget and Lab's 20,000-item inline-SVG threshold
+count visible paint polygons. Older pins reject the lists.
 
 ### 2.10.0
 

@@ -1,11 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  automergeHold,
+  classifyReviewRisk,
   evaluatePrGuard,
   isAllowedFrozenDiff,
   isInfraPath,
   parseNameStatus,
-  readEngineVersion
+  readEngineVersion,
+  reviewHead
 } from './pr-guard.js';
 
 // CI checks out a shallow clone, so these are the real `git diff -U0 <rev>^ <rev>`
@@ -164,6 +167,7 @@ describe('pr-guard', () => {
 
     const gate = evaluatePrGuard({ ...workflow, mode: 'merge-gate' });
     expect(gate.ok).toBe(false);
+    expect(gate.errors.some((error) => error.includes('infra-reviewed'))).toBe(true);
 
     const dependabot = evaluatePrGuard({
       engineVersion: '2.0.0',
@@ -178,6 +182,21 @@ describe('pr-guard', () => {
     expect(isInfraPath('fly.toml')).toBe(true);
     expect(isInfraPath('fly.staging.toml')).toBe(true);
     expect(isInfraPath('src/app.ts')).toBe(false);
+  });
+
+  it('merge-gate passes a non-infra PR with zero approving reviews', () => {
+    const gate = evaluatePrGuard({
+      engineVersion: '2.0.0',
+      mode: 'merge-gate',
+      labels: ['automerge'],
+      files: [{ status: 'M', path: 'src/features/lab/lab-controls.tsx', patch: '+export {};' }]
+    });
+    expect(gate.ok).toBe(true);
+    expect(gate.errors).toEqual([]);
+    expect(gate.warnings).toEqual([]);
+
+    const sha = 'a'.repeat(40);
+    expect(automergeHold({ draft: false, labels: [{ name: 'automerge' }], head: { sha } })).toBeNull();
   });
 
   it('parses rename name-status lines', () => {
@@ -199,5 +218,84 @@ describe('pr-guard', () => {
       files: [{ status: 'modified', path: 'packages/triangle-core/src/engines/image-v1-4-0.ts', patch: null }]
     });
     expect(result.ok).toBe(false);
+  });
+});
+
+describe('advisory review routing', () => {
+  const docs = { status: 'modified', path: 'docs/help.md' };
+  it('only suggests routine for limited additions and edits', () => {
+    expect(classifyReviewRisk([docs, { status: 'A', path: 'packages/core/test/a.test.ts' }])).toMatch(
+      /^routine/
+    );
+    for (const path of [
+      'shared/templates/path-point.test.ts',
+      'src/features/rolls/components/roll-time.test.ts'
+    ]) {
+      expect(classifyReviewRisk([{ status: 'M', path }])).toMatch(/^routine/);
+    }
+    for (const files of [
+      [],
+      Array(4).fill(docs),
+      [{ ...docs, status: 'D' }],
+      [docs, { status: 'M', path: 'app/Button.tsx' }]
+    ]) {
+      expect(classifyReviewRisk(files)).toMatch(/^independent/);
+    }
+    expect(classifyReviewRisk([docs], 'automerge,needs-review')).toMatch(/^independent/);
+    expect(classifyReviewRisk([docs], 'local-experiment')).toMatch(/^hold/);
+  });
+  it('keeps protected paths visible through renames and labels', () => {
+    for (const path of [
+      'fly.toml',
+      'package-lock.json',
+      '.github/workflows/ci.yml',
+      'scripts/pr-guard.ts',
+      'src/auth.ts',
+      'AGENTS.md'
+    ]) {
+      expect(classifyReviewRisk(parseNameStatus(`R100\t${path}\tdocs/help.md`), 'automerge')).toMatch(
+        /^protected/
+      );
+      expect(classifyReviewRisk([docs, { status: 'A', path }])).toMatch(/^protected/);
+    }
+  });
+  it('reports only a validated PR head, never a synthetic merge SHA', () => {
+    const sha = 'a'.repeat(40);
+    expect(reviewHead({ pull_request: { head: { sha } } })).toBe(sha);
+    expect(reviewHead({ sha })).toBe('unknown');
+    expect(reviewHead({ pull_request: { head: { sha: `${sha}\n::error::` } } })).toBe('unknown');
+  });
+});
+
+describe('automerge hold (no review approval required)', () => {
+  const sha = 'a'.repeat(40);
+  const ready = { draft: false, labels: [{ name: 'automerge' }], head: { sha } };
+
+  it('lets a ready non-draft PR through with zero reviews', () => {
+    expect(automergeHold(ready)).toBeNull();
+    expect(automergeHold({ ...ready, labels: [] })).toBeNull();
+  });
+
+  it('holds drafts and builder/owner labels', () => {
+    expect(automergeHold({ ...ready, draft: true })).toMatch(/hold/);
+    expect(automergeHold({ ...ready, labels: [{ name: 'self-heal' }] })).toMatch(/hold/);
+    expect(automergeHold({ ...ready, labels: [{ name: 'local-experiment' }] })).toMatch(/hold/);
+  });
+
+  it('holds an incomplete head SHA', () => {
+    expect(automergeHold({ ...ready, head: { sha: 'short' } })).toMatch(/incomplete/);
+    expect(automergeHold({ ...ready, head: {} })).toMatch(/incomplete/);
+  });
+
+  it('still blocks infra merge-gate without infra-reviewed even when hold is clear', () => {
+    expect(automergeHold(ready)).toBeNull();
+    const gate = evaluatePrGuard({
+      engineVersion: '2.0.0',
+      mode: 'merge-gate',
+      labels: ['automerge'],
+      files: [{ status: 'M', path: 'package-lock.json', patch: '' }]
+    });
+    expect(gate.ok).toBe(false);
+    expect(gate.errors.some((error) => error.includes('infra-reviewed'))).toBe(true);
   });
 });

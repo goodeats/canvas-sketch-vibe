@@ -1,25 +1,37 @@
 import type { LabIssue } from '@shared/rolls/lab';
 import { Download, Repeat2, Save } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useContext, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useAppPanelsPhoneLayout, WideControlsContext } from '@/components/layout/app-panels';
 import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
 import { SectionHeader } from '@/components/ui/section-header';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
 import type { ExportTarget } from '@/features/export/build-export-request';
 import { ExportSheet } from '@/features/export/export-sheet';
-import { REROLL_TOOLTIP, SAVE_REROLL_SR_HELP, SAVE_ROLL_TOOLTIP } from '@/lib/seed-copy';
+import {
+  EXPORT_LABEL,
+  REROLL_LABEL,
+  REROLL_TOOLTIP,
+  SAVE_REROLL_SR_HELP,
+  SAVE_ROLL_LABEL,
+  SAVE_ROLL_TOOLTIP
+} from '@/lib/seed-copy';
+import { cn } from '@/lib/utils';
 import { AspectPresets } from './controls/aspect-presets';
 import { ColorField, Field, NumberField } from './controls/field-helpers';
+import { InspectorScopeTabs } from './controls/inspector-scope-tabs';
 import { LabEnginePicker } from './controls/lab-engine-picker';
 import type { LabInspectorState, LayerSection } from './controls/layer-fields';
 import { LayerList } from './controls/layer-list';
 import { RecipeJsonPane } from './controls/recipe-json-pane';
 import { editRecipe, type LayerDraft, type RecipeDraft } from './lab-draft';
-import type { LivePreviewCeiling } from './lab-item-estimate';
+import type { InspectorScope } from './lab-focus-targets';
 import { LabSeedControl } from './lab-seed-control';
-
-const formatCount = new Intl.NumberFormat('en-US');
+import type { LayerSwatchHidden, SwatchField } from './lab-swatches';
 
 export function LabControls({
+  scope,
+  onScopeChange,
   recipe,
   seed,
   engineVersion,
@@ -29,15 +41,16 @@ export function LabControls({
   pending,
   canSave,
   canExport,
-  overCeiling,
   exportTarget,
   layerKeys,
   hidden,
+  swatchHidden,
   inspector,
   onSelectLayer,
   onSectionToggle,
   onRecipe,
   onLayerChange,
+  onSwatchHiddenChange,
   onToggleLayerHidden,
   onDuplicateLayer,
   onCopyLayer,
@@ -51,6 +64,8 @@ export function LabControls({
   onSave,
   onReroll
 }: {
+  scope: InspectorScope;
+  onScopeChange: (scope: InspectorScope) => void;
   recipe: RecipeDraft | null;
   seed: string;
   engineVersion: string;
@@ -60,15 +75,16 @@ export function LabControls({
   pending: boolean;
   canSave: boolean;
   canExport: boolean;
-  overCeiling: LivePreviewCeiling | null;
   exportTarget: Extract<ExportTarget, { kind: 'lab' }> | null;
   layerKeys: string[];
   hidden: boolean[];
+  swatchHidden: LayerSwatchHidden[];
   inspector: LabInspectorState;
   onSelectLayer: (key: string | null) => void;
   onSectionToggle: (section: LayerSection, open: boolean) => void;
   onRecipe: (recipe: RecipeDraft) => void;
   onLayerChange: (index: number, layer: LayerDraft) => void;
+  onSwatchHiddenChange: (index: number, field: SwatchField, hidden: boolean[]) => void;
   onToggleLayerHidden: (index: number) => void;
   onDuplicateLayer: (index: number) => void;
   onCopyLayer: (index: number) => void;
@@ -82,55 +98,83 @@ export function LabControls({
   onSave: () => void;
   onReroll: () => void;
 }) {
+  const wide = useContext(WideControlsContext);
+  const [layerPane, setLayerPane] = useState<HTMLDivElement | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const saveHelpId = useId();
+  const phone = useAppPanelsPhoneLayout();
   const editing = recipe !== null;
+  const root = useRef<HTMLDivElement>(null);
+  const previousScope = useRef(scope);
+  useLayoutEffect(() => {
+    if (scope !== previousScope.current) {
+      const scroller = wide
+        ? root.current?.querySelector('.lab-inspector-body')
+        : root.current?.parentElement;
+      scroller?.scrollTo({ top: 0 });
+    }
+    previousScope.current = scope;
+  }, [scope, wide]);
+  const actions = (
+    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,0.9fr)] gap-1.5">
+      <IconButton
+        variant="default"
+        className="lab-inspector-action w-full px-2"
+        label={SAVE_ROLL_LABEL}
+        tooltip={SAVE_ROLL_TOOLTIP}
+        aria-describedby={saveHelpId}
+        disabled={!canSave || pending}
+        onClick={onSave}
+      >
+        <Save aria-hidden="true" />
+        <span className="lab-inspector-action-label">{SAVE_ROLL_LABEL}</span>
+      </IconButton>
+      <IconButton
+        variant="outline"
+        className="lab-inspector-action w-full px-2"
+        label={REROLL_LABEL}
+        tooltip={REROLL_TOOLTIP}
+        aria-describedby={saveHelpId}
+        disabled={!canSave || pending}
+        onClick={onReroll}
+      >
+        <Repeat2 aria-hidden="true" />
+        <span className="lab-inspector-action-label">{REROLL_LABEL}</span>
+      </IconButton>
+      <IconButton
+        variant="outline"
+        className="lab-inspector-action w-full px-2"
+        label="Export"
+        aria-haspopup="dialog"
+        disabled={!exportTarget || !canExport}
+        onClick={() => setExportOpen(true)}
+      >
+        <Download aria-hidden="true" />
+        <span className="lab-inspector-action-label">{EXPORT_LABEL}</span>
+      </IconButton>
+    </div>
+  );
 
   return (
-    <div className="lab-controls flex min-w-0 flex-col">
+    <Tabs
+      ref={root}
+      data-wide={wide || undefined}
+      value={scope}
+      onValueChange={(value) => {
+        if (value === 'piece' || value === 'layers') onScopeChange(value);
+      }}
+      className={cn('lab-controls min-w-0 flex-col gap-0', phone && 'min-h-full')}
+    >
       {editing ? (
-        <div className="sticky top-0 z-10 flex flex-col gap-1.5 border-b border-hairline bg-surface-raised/95 px-3 py-2 backdrop-blur-md">
-          <div className="flex gap-1.5">
-            <IconButton
-              variant="default"
-              className="lab-inspector-action flex-1"
-              label="Save as roll"
-              tooltip={SAVE_ROLL_TOOLTIP}
-              aria-describedby={saveHelpId}
-              disabled={!canSave || pending}
-              onClick={onSave}
-            >
-              <Save aria-hidden="true" />
-              <span className="lab-inspector-action-label">Save</span>
-            </IconButton>
-            <IconButton
-              variant="outline"
-              className="lab-inspector-action flex-1"
-              label="Re-roll"
-              tooltip={REROLL_TOOLTIP}
-              aria-describedby={saveHelpId}
-              disabled={!canSave || pending}
-              onClick={onReroll}
-            >
-              <Repeat2 aria-hidden="true" />
-              <span className="lab-inspector-action-label">Re-roll</span>
-            </IconButton>
-            <IconButton
-              variant="outline"
-              className="lab-inspector-action flex-1"
-              label="Export"
-              aria-haspopup="dialog"
-              disabled={!exportTarget || !canExport}
-              onClick={() => setExportOpen(true)}
-            >
-              <Download aria-hidden="true" />
-              <span className="lab-inspector-action-label">Export</span>
-            </IconButton>
-          </div>
+        <div
+          data-inspector-header
+          className="sticky top-0 z-10 flex flex-col gap-1.5 border-b border-hairline bg-surface-raised/95 px-3 py-2 backdrop-blur-md"
+        >
+          {phone ? null : actions}
           <p id={saveHelpId} className="sr-only">
             {SAVE_REROLL_SR_HELP}
           </p>
-          <LabSeedControl seed={seed} pending={pending} onSeed={onSeed} onDice={onDice} />
+          {!wide && <InspectorScopeTabs />}
           {saveError ? (
             <p role="alert" className="text-destructive text-sm">
               {saveError}
@@ -141,128 +185,153 @@ export function LabControls({
       {exportTarget ? (
         <ExportSheet open={exportOpen} onOpenChange={setExportOpen} target={exportTarget} />
       ) : null}
-      <div className="flex min-w-0 flex-col gap-4 p-3 pb-8">
-        {editing ? (
-          <>
-            {error ? (
-              <p role="alert" className="max-h-24 overflow-auto whitespace-pre-wrap text-destructive text-sm">
-                {error}
-              </p>
-            ) : null}
-            {overCeiling ? (
-              <p role="status" className="text-muted-foreground text-sm">
-                This recipe has about {formatCount.format(overCeiling.items)} items, which is above the live
-                preview limit of {formatCount.format(overCeiling.ceiling)}. Use Export (server PNG) to see it.
-              </p>
-            ) : null}
-          </>
+      {wide && recipe && (
+        <div className="flex min-h-0 flex-col border-r border-hairline text-sm">
+          <InspectorScopeTabs recipe={recipe} />
+          <div ref={setLayerPane} className="min-h-0 flex-1 overflow-y-auto p-2" />
+        </div>
+      )}
+      <div className="lab-inspector-body flex min-w-0 flex-1 flex-col gap-4 p-3 pb-8">
+        {editing && error ? (
+          <p role="alert" className="max-h-24 overflow-auto whitespace-pre-wrap text-destructive text-sm">
+            {error}
+          </p>
         ) : null}
         {editing && recipe ? (
           <>
-            <LayerList
-              recipe={recipe}
-              layerKeys={layerKeys}
-              hidden={hidden}
-              inspector={inspector}
-              onSelectLayer={onSelectLayer}
-              onSectionToggle={onSectionToggle}
-              engineVersion={engineVersion}
-              recipeName={typeof recipe.name === 'string' ? recipe.name : null}
-              issues={issues}
-              onLayerChange={onLayerChange}
-              onToggleHidden={onToggleLayerHidden}
-              onDuplicate={onDuplicateLayer}
-              onCopyLayer={onCopyLayer}
-              onPasteAt={onPasteAt}
-              onMove={onMoveLayer}
-              onDelete={onDeleteLayer}
-              onAdd={onAddLayer}
-            />
-            <section className="flex min-w-0 flex-col gap-3" aria-label="Canvas" data-lab-path="canvas">
-              <SectionHeader title="Canvas" />
-              <AspectPresets
-                width={recipe.canvas.width}
-                height={recipe.canvas.height}
-                onPick={(aspect) =>
-                  onRecipe(
-                    editRecipe(recipe, (draft) => {
-                      draft.canvas.width = aspect.width;
-                      draft.canvas.height = aspect.height;
-                    })
-                  )
-                }
+            <TabsContent value="layers" forceMount hidden={scope !== 'layers'}>
+              <LayerList
+                pane={layerPane}
+                pieceActive={wide && scope === 'piece'}
+                recipe={recipe}
+                layerKeys={layerKeys}
+                hidden={hidden}
+                swatchHidden={swatchHidden}
+                inspector={inspector}
+                onSelectLayer={(key) => {
+                  if (wide) onScopeChange('layers');
+                  onSelectLayer(key);
+                }}
+                onSectionToggle={onSectionToggle}
+                engineVersion={engineVersion}
+                recipeName={typeof recipe.name === 'string' ? recipe.name : null}
+                issues={issues}
+                onLayerChange={onLayerChange}
+                onSwatchHiddenChange={onSwatchHiddenChange}
+                onToggleHidden={onToggleLayerHidden}
+                onDuplicate={onDuplicateLayer}
+                onCopyLayer={onCopyLayer}
+                onPasteAt={onPasteAt}
+                onMove={onMoveLayer}
+                onDelete={onDeleteLayer}
+                onAdd={() => {
+                  if (wide) onScopeChange('layers');
+                  onAddLayer();
+                }}
               />
-              <Field label="Name" path="name" issues={issues}>
-                {(id, invalid) => (
-                  <Input
-                    id={id}
-                    autoComplete="off"
-                    aria-invalid={invalid || undefined}
-                    className="min-h-11 text-base"
-                    value={recipe.name ?? ''}
-                    onChange={(event) =>
+            </TabsContent>
+            <TabsContent value="piece" forceMount hidden={scope !== 'piece'}>
+              <div className="flex min-w-0 flex-col gap-4">
+                <Field label="Name" path="name" issues={issues}>
+                  {(id, invalid) => (
+                    <Input
+                      id={id}
+                      autoComplete="off"
+                      aria-invalid={invalid || undefined}
+                      className="min-h-11 text-base"
+                      value={recipe.name ?? ''}
+                      onChange={(event) =>
+                        onRecipe(
+                          editRecipe(recipe, (draft) => {
+                            if (event.target.value === '') delete draft.name;
+                            else draft.name = event.target.value;
+                          })
+                        )
+                      }
+                    />
+                  )}
+                </Field>
+                <section className="flex min-w-0 flex-col gap-3" aria-label="Canvas" data-lab-path="canvas">
+                  <SectionHeader title="Canvas" />
+                  <AspectPresets
+                    width={recipe.canvas.width}
+                    height={recipe.canvas.height}
+                    onPick={(aspect) =>
                       onRecipe(
                         editRecipe(recipe, (draft) => {
-                          if (event.target.value === '') delete draft.name;
-                          else draft.name = event.target.value;
+                          draft.canvas.width = aspect.width;
+                          draft.canvas.height = aspect.height;
                         })
                       )
                     }
                   />
-                )}
-              </Field>
-              <div className="grid min-w-0 grid-cols-2 gap-2">
-                <NumberField
-                  label="Canvas width"
-                  path="canvas.width"
-                  value={recipe.canvas.width}
+
+                  <div className="grid min-w-0 grid-cols-2 gap-2">
+                    <NumberField
+                      label="Canvas width"
+                      path="canvas.width"
+                      value={recipe.canvas.width}
+                      issues={issues}
+                      onChange={(value) =>
+                        onRecipe(
+                          editRecipe(recipe, (draft) => {
+                            draft.canvas.width = value;
+                          })
+                        )
+                      }
+                    />
+                    <NumberField
+                      label="Canvas height"
+                      path="canvas.height"
+                      value={recipe.canvas.height}
+                      issues={issues}
+                      onChange={(value) =>
+                        onRecipe(
+                          editRecipe(recipe, (draft) => {
+                            draft.canvas.height = value;
+                          })
+                        )
+                      }
+                    />
+                  </div>
+                  <ColorField
+                    label="Background"
+                    path="canvas.background"
+                    value={recipe.canvas.background}
+                    issues={issues}
+                    onChange={(value) =>
+                      onRecipe(
+                        editRecipe(recipe, (draft) => {
+                          draft.canvas.background = value;
+                        })
+                      )
+                    }
+                  />
+                </section>
+                <section className="flex min-w-0 flex-col gap-3" aria-label="Variation">
+                  <SectionHeader title="Variation" />
+                  <LabSeedControl seed={seed} pending={pending} onSeed={onSeed} onDice={onDice} />
+                </section>
+                <LabEnginePicker
+                  engineVersion={engineVersion}
+                  recipe={recipe}
                   issues={issues}
-                  onChange={(value) =>
-                    onRecipe(
-                      editRecipe(recipe, (draft) => {
-                        draft.canvas.width = value;
-                      })
-                    )
-                  }
+                  onEngine={onEngine}
                 />
-                <NumberField
-                  label="Canvas height"
-                  path="canvas.height"
-                  value={recipe.canvas.height}
-                  issues={issues}
-                  onChange={(value) =>
-                    onRecipe(
-                      editRecipe(recipe, (draft) => {
-                        draft.canvas.height = value;
-                      })
-                    )
-                  }
-                />
+                <RecipeJsonPane recipe={recipe} issues={issues} onRecipe={onRecipe} />
               </div>
-              <ColorField
-                label="Background"
-                path="canvas.background"
-                value={recipe.canvas.background}
-                issues={issues}
-                onChange={(value) =>
-                  onRecipe(
-                    editRecipe(recipe, (draft) => {
-                      draft.canvas.background = value;
-                    })
-                  )
-                }
-              />
-            </section>
-            <LabEnginePicker
-              engineVersion={engineVersion}
-              recipe={recipe}
-              issues={issues}
-              onEngine={onEngine}
-            />
-            <RecipeJsonPane recipe={recipe} issues={issues} onRecipe={onRecipe} />
+            </TabsContent>
           </>
         ) : null}
       </div>
-    </div>
+      {editing && phone ? (
+        <div
+          data-lab-save-bar
+          className="sticky bottom-0 z-10 flex shrink-0 flex-col border-t border-hairline bg-surface-raised/95 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] backdrop-blur-md"
+        >
+          {actions}
+        </div>
+      ) : null}
+    </Tabs>
   );
 }

@@ -519,6 +519,36 @@ export const ENGINE_FEATURE_GATES: readonly EngineFeatureGate[] = [
     minimum: WAVE_EASING_ENGINE_VERSION,
     applies: (engineVersion) => !engineVersionAtLeast(engineVersion, WAVE_EASING_ENGINE_VERSION),
     check: checkWaveEasing
+  },
+  {
+    id: 'layer-region',
+    minimum: '2.17.0',
+    applies: (version) => !engineVersionAtLeast(version, '2.17.0'),
+    check(recipe, version) {
+      for (const [i, layer] of recipe.layers.entries()) {
+        if (layer.region === undefined) continue;
+        const message = `Engine ${version} does not support layer regions. Use engine 2.17.0 or later.`;
+        throw new RecipeError(message, [{ code: 'custom', path: ['layers', i, 'region'], message }]);
+      }
+    }
+  },
+  {
+    id: 'cell-skip',
+    minimum: '2.16.0',
+    applies: (version) => !engineVersionAtLeast(version, '2.16.0'),
+    check(recipe, version) {
+      for (const [i, { designs }] of recipe.layers.entries()) {
+        for (const [j, layout] of [designs.layout, ...(designs.layouts ?? [])].entries()) {
+          if (layout.style === 'random') continue;
+          for (const key of ['skipRatio', 'skipSeed'] as const) {
+            if (layout[key] === undefined) continue;
+            const path = ['layers', i, 'designs', ...(j === 0 ? ['layout'] : ['layouts', j - 1]), key];
+            const message = `Engine ${version} does not support ${key}. Use engine 2.16.0 or later.`;
+            throw new RecipeError(message, [{ code: 'custom', path, message }]);
+          }
+        }
+      }
+    }
   }
 ];
 

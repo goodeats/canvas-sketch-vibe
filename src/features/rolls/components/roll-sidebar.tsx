@@ -1,9 +1,11 @@
+import { BATCHES_PATH } from '@shared/rolls/batches';
 import { ROLLS_PATH, STARRED_ROLLS_PATH } from '@shared/rolls/feed';
 import { SAVED_DESIGNS_PATH } from '@shared/saved-designs';
 import {
   BookOpen,
   FlaskConical,
   GraduationCap,
+  Grid2X2,
   Home,
   Images,
   Layers,
@@ -38,6 +40,7 @@ import { TriangleMark, Wordmark } from './wordmark';
 
 export type RollsSection =
   | 'home'
+  | 'batches'
   | 'feed'
   | 'detail'
   | 'lab'
@@ -123,6 +126,19 @@ export function RollSidebarBody({
                   <Link to={ROLLS_PATH} aria-current={recent ? 'page' : undefined}>
                     <Images />
                     <span>Recent</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'batches'}
+                  tooltip="Batches"
+                  className={itemClass}
+                >
+                  <Link to={BATCHES_PATH} aria-current={section === 'batches' ? 'page' : undefined}>
+                    <Grid2X2 />
+                    <span>Batches</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

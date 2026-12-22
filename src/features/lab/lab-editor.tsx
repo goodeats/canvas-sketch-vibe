@@ -1,16 +1,16 @@
 import { ENGINE_VERSION, generate, newSeed, RecipeError } from '@canvas-sketch-vibe/triangle-core';
 import type { LabIssue, LabOpen } from '@shared/rolls/lab';
-import { Play } from 'lucide-react';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import type { AppPanelsLayout } from '@/components/layout/app-panels';
+import { APP_PANELS_OPEN_DETAILS_EVENT } from '@/components/layout/app-panels';
 import { EditorLayout } from '@/components/layout/editor-layout';
-import { Button } from '@/components/ui/button';
-import { IconButton } from '@/components/ui/icon-button';
+import { ExportReadySheet } from '@/features/export/export-ready-sheet';
+import type { ReadyExport } from '@/features/export/share-export';
 import type { LabInspectorState } from './controls/layer-fields';
 import { serializeLabClipboard } from './lab-clipboard';
-import { LabComposer, LabComposerTrigger } from './lab-composer';
+import { LabComposer } from './lab-composer';
 import { LabControls } from './lab-controls';
 import {
   asDraft,
@@ -23,10 +23,11 @@ import {
   setImage
 } from './lab-draft';
 import { focusLabTarget } from './lab-focus';
+import { type FocusTarget, focusScope, type InspectorScope } from './lab-focus-targets';
+import { LabHeaderActions } from './lab-header-actions';
 import { createLabHistory, type LabHistory, type LabHistorySnapshot } from './lab-history';
-import { LabHistoryControls } from './lab-history-controls';
 import { consumePreserveLabHistory, preserveLabHistoryAcrossNavigation } from './lab-history-session';
-import { LAB_LIVE_PREVIEW_ITEM_CEILING, recipeItemCount } from './lab-item-estimate';
+import { LAB_INLINE_SVG_ITEM_CEILING, recipeItemCount } from './lab-item-estimate';
 import {
   addLayer,
   deleteLayer,
@@ -40,14 +41,26 @@ import {
   toggleHidden,
   visibleRecipe
 } from './lab-layers';
-import { LabPresetDialog } from './lab-preset-gallery';
 import { describeSaveFailure, missingNameFailure } from './lab-save-error';
 import { LabStage } from './lab-stage';
 import { LabStart } from './lab-start';
+import {
+  blankLayerSwatchHidden,
+  cloneLayerSwatchHidden,
+  type LayerSwatchHidden,
+  resizeSwatchHidden,
+  type SwatchField,
+  setSwatchHiddenField
+} from './lab-swatches';
 import { OnionSkinToggle } from './onion-skin';
 import { ThreadFlipbook } from './thread-flipbook';
 import { frameNeighbours } from './thread-frames';
-import { insertPastedLayer, pasteLabClipboard, useLabDocumentHotkeys } from './use-lab-document-hotkeys';
+import {
+  insertPastedLayer,
+  pasteLabClipboard,
+  rememberLabClipboard,
+  useLabDocumentHotkeys
+} from './use-lab-document-hotkeys';
 import { useLabPreview } from './use-lab-preview';
 
 function issuesOf(error: unknown): { issues: LabIssue[]; message: string } {
@@ -100,9 +113,18 @@ function LabSession({
   const [layerKeys, setLayerKeys] = useState<string[]>(() => createLayerKeys(recipe?.layers.length ?? 0));
   const [selectedLayerKey, setSelectedLayerKey] = useState<string | null>(() => layerKeys[0] ?? null);
   const [openSections, setOpenSections] = useState<LabInspectorState['openSections']>({});
+  const [scope, setScope] = useState<InspectorScope>('layers');
+  function focusControl(target: FocusTarget) {
+    const next = focusScope(target);
+    if (next) setScope(next);
+    focusLabTarget(target);
+  }
   const [composerOpen, setComposerOpen] = useState(false);
   const [hidden, setHidden] = useState<boolean[]>(() =>
     Array.from({ length: recipe?.layers.length ?? 0 }, () => false)
+  );
+  const [swatchHidden, setSwatchHidden] = useState<LayerSwatchHidden[]>(() =>
+    Array.from({ length: recipe?.layers.length ?? 0 }, blankLayerSwatchHidden)
   );
   const [seed, setSeed] = useState(source?.seed ?? '');
   const [engineVersion, setEngineVersion] = useState(source?.engineVersion ?? ENGINE_VERSION);
@@ -111,10 +133,14 @@ function LabSession({
   const [onionSkin, setOnionSkin] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [exportReady, setExportReady] = useState<ReadyExport | null>(null);
   const [forcedIssues, setForcedIssues] = useState<LabIssue[] | null>(null);
   const [forcedError, setForcedError] = useState<string | null>(null);
   const [, bumpHistory] = useReducer((value: number) => value + 1, 0);
-  const visible = useMemo(() => (recipe ? visibleRecipe(recipe, hidden) : null), [recipe, hidden]);
+  const visible = useMemo(
+    () => (recipe ? visibleRecipe(recipe, hidden, swatchHidden) : null),
+    [recipe, hidden, swatchHidden]
+  );
   const allHidden = Boolean(recipe) && (visible?.recipe.layers.length ?? 0) === 0;
   const preview = useLabPreview(
     startOpen || allHidden ? null : (visible?.recipe ?? null),
@@ -169,6 +195,7 @@ function LabSession({
       engineVersion,
       layerKeys,
       hidden,
+      swatchHidden,
       selectedLayerKey
     };
   }
@@ -187,6 +214,7 @@ function LabSession({
     setEngineVersion(snapshot.engineVersion);
     setLayerKeys(snapshot.layerKeys);
     setHidden(snapshot.hidden);
+    setSwatchHidden(snapshot.swatchHidden);
     setSelectedLayerKey(snapshot.selectedLayerKey);
     bumpHistory();
   }
@@ -222,6 +250,7 @@ function LabSession({
     setLayerKeys(nextKeys);
     setSelectedLayerKey(nextKeys[0] ?? null);
     setHidden(next.layers.map(() => false));
+    setSwatchHidden(Array.from({ length: next.layers.length }, blankLayerSwatchHidden));
     setEngineVersion(ENGINE_VERSION);
     setSeed(nextSeed);
     setStartOpen(false);
@@ -240,6 +269,7 @@ function LabSession({
     setLayerKeys(nextKeys);
     setSelectedLayerKey((key) => (key && !nextKeys.includes(key) ? (nextKeys[0] ?? null) : key));
     setHidden((values) => resizeHidden(values, next.layers.length));
+    setSwatchHidden((values) => resizeSwatchHidden(values, next.layers.length));
   }
 
   function setLayerAt(index: number, layer: LayerDraft) {
@@ -263,6 +293,7 @@ function LabSession({
     setRecipe(next);
     setLayerKeys((keys) => moveAt(keys, from, to));
     setHidden((values) => moveAt(values, from, to));
+    setSwatchHidden((values) => moveAt(values, from, to));
   }
 
   function duplicateLayerAt(index: number): boolean {
@@ -275,6 +306,9 @@ function LabSession({
     setLayerKeys((keys) => insertAt(keys, index + 1, crypto.randomUUID()));
     // A duplicate starts visible even when the original is hidden.
     setHidden((values) => insertAt(values, index + 1, false));
+    setSwatchHidden((values) =>
+      insertAt(values, index + 1, cloneLayerSwatchHidden(values[index] ?? blankLayerSwatchHidden()))
+    );
     return true;
   }
 
@@ -289,6 +323,7 @@ function LabSession({
     setLayerKeys(nextKeys);
     setSelectedLayerKey((key) => (key === layerKeys[index] ? (nextKeys[0] ?? null) : key));
     setHidden((values) => removeAt(values, index));
+    setSwatchHidden((values) => removeAt(values, index));
   }
 
   function addNewLayer() {
@@ -300,12 +335,28 @@ function LabSession({
     setRecipe(next);
     setLayerKeys((keys) => [...keys, crypto.randomUUID()]);
     setHidden((values) => [...values, false]);
+    setSwatchHidden((values) => [...values, blankLayerSwatchHidden()]);
   }
 
   function toggleLayerHidden(index: number) {
     recordChange(null);
     clearForced();
     setHidden((values) => toggleHidden(values, index));
+  }
+
+  function setLayerSwatchHidden(index: number, field: SwatchField, hidden: boolean[]) {
+    if (!recipe) return;
+    const current = swatchHidden[index]?.[field] ?? [];
+    if (
+      current.length === hidden.length &&
+      current.every((value, itemIndex) => value === hidden[itemIndex])
+    ) {
+      return;
+    }
+    const key = layerKeys[index] ?? `layer-${index}`;
+    recordChange(`layer:${key}`);
+    clearForced();
+    setSwatchHidden((values) => setSwatchHiddenField(values, index, field, hidden));
   }
 
   function pasteLayer(layer: LayerDraft, afterIndex: number | null) {
@@ -318,20 +369,24 @@ function LabSession({
     setRecipe(next);
     setLayerKeys((keys) => insertAt(keys, insertIndex, newKey));
     setHidden((values) => insertAt(values, insertIndex, false));
+    setSwatchHidden((values) => insertAt(values, insertIndex, blankLayerSwatchHidden()));
     setSelectedLayerKey(newKey);
   }
 
   function pasteRecipe(next: RecipeDraft) {
     recordChange(null);
     applyRecipe(next, null, { record: false });
+    setSwatchHidden(Array.from({ length: next.layers.length }, blankLayerSwatchHidden));
   }
 
   function copyLayerAt(index: number) {
     if (!recipe) return;
     const layer = recipe.layers[index];
     if (!layer) return;
+    const text = serializeLabClipboard('layer', engineVersion, layer);
+    rememberLabClipboard(text);
     void navigator.clipboard
-      .writeText(serializeLabClipboard('layer', engineVersion, layer))
+      .writeText(text)
       .then(() => toast.success('Layer copied'))
       .catch(() => toast.error('Could not copy to the clipboard.'));
   }
@@ -362,15 +417,15 @@ function LabSession({
       setSaveError(failure.message);
       setForcedIssues(failure.issues);
       setForcedError(null);
-      focusLabTarget({ key: 'name', label: 'Name', path: 'name' });
+      focusControl({ key: 'name', label: 'Name', path: 'name' });
       return;
     }
     setPending(true);
     setSaveError(null);
     try {
       const parsed = parseLabDraft(recipe);
-      // PNG decoding and above-ceiling rendering happen on the server.
-      if (!hasLabImage(recipe) && recipeItemCount(parsed) <= LAB_LIVE_PREVIEW_ITEM_CEILING) {
+      // PNG decoding and high-density rendering happen on the server.
+      if (!hasLabImage(recipe) && recipeItemCount(parsed) <= LAB_INLINE_SVG_ITEM_CEILING) {
         generate(parsed, nextSeed, engineVersion);
       }
       clearForced();
@@ -395,7 +450,7 @@ function LabSession({
         setSaveError(failure.message);
         setForcedIssues(failure.issues.length > 0 ? failure.issues : null);
         if (failure.focus) {
-          focusLabTarget({ key: 'name', label: 'Name', path: 'name' });
+          focusControl({ key: 'name', label: 'Name', path: 'name' });
         }
         return;
       }
@@ -439,6 +494,7 @@ function LabSession({
     selectedLayerIndex,
     exportTarget: labExportTarget,
     exportPending: pending,
+    onExportReady: setExportReady,
     onDuplicateLayer: duplicateLayerAt,
     onPasteLayer: pasteLayer,
     onPasteRecipe: pasteRecipe
@@ -446,6 +502,8 @@ function LabSession({
 
   const controls = (
     <LabControls
+      scope={scope}
+      onScopeChange={setScope}
       recipe={recipe}
       seed={seed}
       engineVersion={engineVersion}
@@ -455,10 +513,10 @@ function LabSession({
       pending={pending}
       canSave={fullValid && seed !== '' && !pending}
       canExport={Boolean(labExportTarget) && !pending}
-      overCeiling={preview.overCeiling}
       exportTarget={labExportTarget}
       layerKeys={layerKeys}
       hidden={hidden}
+      swatchHidden={swatchHidden}
       inspector={{ selectedKey: selectedLayerKey, openSections }}
       onSelectLayer={setSelectedLayerKey}
       onSectionToggle={(section, open) =>
@@ -466,6 +524,7 @@ function LabSession({
       }
       onRecipe={applyRecipe}
       onLayerChange={setLayerAt}
+      onSwatchHiddenChange={setLayerSwatchHidden}
       onToggleLayerHidden={toggleLayerHidden}
       onDuplicateLayer={duplicateLayerAt}
       onCopyLayer={copyLayerAt}
@@ -549,8 +608,14 @@ function LabSession({
           ) : (
             <>
               <LabStage
+                onOpenPiece={() => {
+                  setScope('piece');
+                  window.dispatchEvent(new Event(APP_PANELS_OPEN_DETAILS_EVENT));
+                }}
                 title={title}
                 svg={recipe ? preview.svg : null}
+                rasterSrc={recipe ? preview.rasterSrc : null}
+                rasterPending={preview.rasterPending}
                 error={error}
                 width={width}
                 height={height}
@@ -558,46 +623,19 @@ function LabSession({
                 onionSkin={onionSkin ? neighbours : undefined}
                 onionSkinToggle={neighbours.previous || neighbours.next ? onionSkinToggle : undefined}
                 action={
-                  <>
-                    <LabHistoryControls
-                      canUndo={history.canUndo()}
-                      canRedo={history.canRedo()}
-                      onUndo={undo}
-                      onRedo={redo}
-                    />
-                    <LabComposerTrigger onOpen={() => setComposerOpen(true)} />
-                    {source || open.error ? (
-                      <Button asChild variant="outline" size="comfortable">
-                        <Link to="/lab">New</Link>
-                      </Button>
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="comfortable"
-                        disabled={pending}
-                        onClick={() => setStartOpen(true)}
-                      >
-                        New
-                      </Button>
-                    )}
-                    <LabPresetDialog presets={open.presets} />
-                    <Button asChild variant="ghost" size="comfortable">
-                      <Link to="/guides">Help</Link>
-                    </Button>
-                    {threadFrames.length > 0 ? (
-                      <IconButton
-                        type="button"
-                        variant="outline"
-                        className="min-h-11 min-w-11 shrink-0"
-                        label="Play thread"
-                        onClick={openFlipbook}
-                      >
-                        <Play />
-                        <span className="sr-only sm:not-sr-only">Play thread</span>
-                      </IconButton>
-                    ) : null}
-                  </>
+                  <LabHeaderActions
+                    canUndo={history.canUndo()}
+                    canRedo={history.canRedo()}
+                    onUndo={undo}
+                    onRedo={redo}
+                    onOpenComposer={() => setComposerOpen(true)}
+                    onNew={() => setStartOpen(true)}
+                    newAsLink={Boolean(source || open.error)}
+                    pending={pending}
+                    presets={open.presets}
+                    hasThread={threadFrames.length > 0}
+                    onPlayThread={openFlipbook}
+                  />
                 }
               />
               <LabComposer
@@ -608,13 +646,19 @@ function LabSession({
                 recipe={recipe}
                 seed={seed}
                 engineVersion={engineVersion}
-                onFocusTarget={focusLabTarget}
+                onFocusTarget={focusControl}
               />
             </>
           )}
           {panel === 'flow' ? <div className="min-w-0 border-t">{controls}</div> : null}
         </div>
       )}
+      <ExportReadySheet
+        ready={exportReady}
+        onOpenChange={(open) => {
+          if (!open) setExportReady(null);
+        }}
+      />
     </EditorLayout>
   );
 }

@@ -85,6 +85,7 @@ npm run triangle -- roll packages/triangle-core/fixtures/recipes/v1/green-field.
 | [docs/recipes.md](docs/recipes.md) | Recipe engine reference |
 | [docs/guides/first-image/](docs/guides/first-image/README.md) | End-to-end make-an-image walkthrough |
 | [docs/shipping.md](docs/shipping.md) | Branch flow (`dev` → `main`) |
+| [docs/local-test-selection.md](docs/local-test-selection.md) | Targeted test runs vs full verify, fallback rules |
 | [SECURITY.md](SECURITY.md) | Vulnerability reporting |
 
 Agent-oriented detail lives in `AGENTS.md` and `.cursor/skills/`; humans can ignore those unless they are pairing with an agent.

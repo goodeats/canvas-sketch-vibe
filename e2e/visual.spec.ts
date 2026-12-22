@@ -93,11 +93,12 @@ test.describe('gallery screenshots', () => {
         if (!roll) throw new Error('seeded roll was not listed');
         await openThemed(page, `http://localhost:5173/lab?rollId=${roll.id}`, theme, viewport);
         await expect(page.locator('[data-lab-preview] img')).toBeVisible();
-        if (size === 'phone') await page.getByRole('button', { name: 'Open details' }).click();
+        if (size === 'phone') await page.getByRole('button', { name: 'Open controls' }).click();
         const details = page.locator(
           '#app-details-docked:visible, #app-details-panel:visible, #app-details-sheet:visible'
         );
-        await expect(details.getByRole('button', { name: 'Save as roll' })).toBeVisible();
+        await expect(details.getByRole('button', { name: 'Save roll' })).toBeVisible();
+        await details.getByRole('tab', { name: 'Piece', exact: true }).click();
         await expect(details.getByLabel('Seed', { exact: true })).toHaveValue('epsilon-seed');
         await expect(page).toHaveScreenshot(`lab-roll-${theme}-${size}.png`, { animations: 'disabled' });
       });
@@ -130,22 +131,46 @@ test.describe('gallery screenshots', () => {
   }
 });
 
+for (const theme of ['light', 'dark'] as const) {
+  for (const [size, viewport] of [
+    ['laptop', { width: 1024, height: 768 }],
+    ['tablet', { width: 820, height: 1180 }]
+  ] as const) {
+    test(`/lab actions ${theme} ${size}`, async ({ page }) => {
+      await openThemed(page, 'http://localhost:5173/lab?preset=grid-minimal', theme, viewport);
+      await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+      if (viewport.width < 1024) await page.getByRole('button', { name: 'Open controls' }).click();
+      const details = page.locator(
+        '#app-details-docked:visible, #app-details-panel:visible, #app-details-sheet:visible'
+      );
+      await details.getByRole('tab', { name: 'Piece', exact: true }).click();
+      await details.getByLabel('Seed', { exact: true }).fill('actions');
+      await settle(page);
+      await expect(details.getByRole('button', { name: 'Save roll' }).getByText('Save roll')).toBeVisible();
+      await page.mouse.move(0, 0);
+      await expect(page).toHaveScreenshot(`lab-actions-${theme}-${size}.png`, { animations: 'disabled' });
+    });
+  }
+}
+
 for (const [size, viewport] of [['desktop', desktop], ['phone', phone]] as const) {
   test(`/lab selected layer inspector ${size}`, async ({ page }) => {
     await openThemed(page, 'http://localhost:5173/lab?preset=layered-stroke', 'light', viewport);
     const preview = page.locator('[data-lab-preview] img');
     await expect(preview).toBeVisible();
     const originalPreview = await preview.getAttribute('src');
-    if (size === 'phone') await page.getByRole('button', { name: 'Open details' }).click();
+    if (size === 'phone') await page.getByRole('button', { name: 'Open controls' }).click();
     const details = page.locator('#app-details-docked:visible, #app-details-panel:visible');
+    await details.getByRole('tab', { name: 'Piece', exact: true }).click();
     await details.getByLabel('Seed', { exact: true }).fill('inspectr');
     await expect(preview).not.toHaveAttribute('src', originalPreview ?? '');
     await settle(page);
+    await details.getByRole('tab', { name: 'Layers', exact: true }).click();
     const layers = details.getByRole('region', { name: 'Layers', exact: true });
     await layers.getByRole('button', { name: /^stroke / }).click();
-    const inspector = layers.getByRole('region', { name: 'Selected layer inspector' });
-    if (size === 'phone') await inspector.locator('summary').filter({ hasText: /^Layout$/ }).click();
-    await inspector.locator('summary').filter({ hasText: /^Size$/ }).click();
+    const inspector = details.getByRole('region', { name: 'Selected layer inspector' });
+    if (size === 'phone') await inspector.locator('summary').filter({ hasText: /^Layout(?:\s*·|$)/ }).click();
+    await inspector.locator('summary').filter({ hasText: /^Size(?:\s*·|$)/ }).click();
     await expect(inspector.getByLabel('Size max')).toHaveValue('11');
     await page.mouse.move(0, 0);
     await expect(page).toHaveScreenshot(`lab-inspector-${size}.png`, { animations: 'disabled' });

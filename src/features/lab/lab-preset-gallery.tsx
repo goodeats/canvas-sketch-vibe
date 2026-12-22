@@ -1,10 +1,10 @@
 import { ENGINE_VERSION } from '@canvas-sketch-vibe/triangle-core';
 import type { LabPresetOption } from '@shared/rolls/lab';
-import { ImageOff, LayoutGrid, Search, X } from 'lucide-react';
+import { ImageOff, Search, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
 import type { RecipeDraft } from './lab-draft';
@@ -22,7 +22,8 @@ function PresetThumbnail({ name }: { name: string }) {
   const container = useRef<HTMLDivElement>(null);
   const [recipe, setRecipe] = useState<RecipeDraft | null>(null);
   const [failed, setFailed] = useState(false);
-  const { svg, error, overCeiling } = useLabPreview(recipe, thumbnailSeed, ENGINE_VERSION);
+  const { svg, rasterSrc, error } = useLabPreview(recipe, thumbnailSeed, ENGINE_VERSION);
+  const imageSrc = rasterSrc ?? (svg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` : null);
 
   useEffect(() => {
     const node = container.current;
@@ -49,14 +50,9 @@ function PresetThumbnail({ name }: { name: string }) {
 
   return (
     <div ref={container} className="grid aspect-[3/2] place-items-center overflow-hidden bg-muted/50">
-      {svg ? (
-        <img
-          alt=""
-          src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`}
-          className="size-full min-h-0 object-contain"
-          decoding="async"
-        />
-      ) : failed || error || overCeiling || !recipes[`${fixtureDirectory}/${name}.json`] ? (
+      {imageSrc ? (
+        <img alt="" src={imageSrc} className="size-full min-h-0 object-contain" decoding="async" />
+      ) : failed || error || !recipes[`${fixtureDirectory}/${name}.json`] ? (
         <div className="flex items-center gap-2 text-muted-foreground text-xs">
           <ImageOff aria-hidden="true" className="size-4" />
           Preview unavailable
@@ -173,23 +169,25 @@ export function LabPresetGallery({
   );
 }
 
-export function LabPresetDialog({ presets }: { presets: LabPresetOption[] }) {
-  const [open, setOpen] = useState(false);
+/** Controlled presets dialog. Callers own the open trigger (header button or More menu). */
+export function LabPresetDialog({
+  presets,
+  open,
+  onOpenChange
+}: {
+  presets: LabPresetOption[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <IconButton type="button" variant="outline" className="min-h-11 min-w-11" label="Presets">
-          <LayoutGrid aria-hidden="true" />
-          <span className="hidden sm:inline">Presets</span>
-        </IconButton>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className="max-h-[85svh] overflow-y-auto sm:max-w-3xl"
         aria-describedby={undefined}
         showCloseButton={false}
       >
         <DialogTitle className="pr-10">Presets</DialogTitle>
-        <LabPresetGallery presets={presets} onChoose={() => setOpen(false)} />
+        <LabPresetGallery presets={presets} onChoose={() => onOpenChange(false)} />
         <DialogClose asChild>
           <IconButton
             type="button"

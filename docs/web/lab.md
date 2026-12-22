@@ -2,8 +2,8 @@
 
 [Lab](/lab) is the signed-in canvas where you make a piece. Open a preset, a
 stored recipe, or a saved roll, change the recipe and seed, and watch the
-preview. Lab changes nothing in the library until you choose **Save as roll** or
-**Re-roll**.
+preview. Lab changes nothing in the library until you choose **Save roll** or
+**Save & re-roll**.
 
 ## Open a starting point
 
@@ -74,25 +74,27 @@ The preview draws the current recipe with the current seed and engine pin. The
 the next save. A recipe that uses a newer field fails on an older pin; switch
 the pin or open the roll that already uses it. See [Engine pins](/docs/lab/engines).
 
-The browser renders recipes without an image. For recipes with an embedded
-PNG, Lab requests an SVG from the server. Lab stops previewing above **20,000
-items** (triangles summed across layers). The piece still saves and exports:
-**Save as roll** sends the recipe to the server, and **Export** renders the
-full-size PNG on the server. A status line in the controls says when the recipe
-is over the limit and leaves the last preview on screen. The engine itself still
-accepts up to 200,000 items.
+Lab draws recipes with up to **20,000 items** (polygons summed across layers) as
+an inline SVG in the browser, and recipes with an embedded PNG request a server
+SVG in that range. Above 20,000 items, Lab fetches a debounced server PNG
+(capped at 1080 px wide) and shows it in the same pan/zoom frame, so
+high-density recipes stay live up to the engine's 200,000-item budget. A small
+**Updating preview…** badge appears while the raster preview refreshes, and the
+last preview stays on screen. Recipes that exceed the engine's 200,000-item
+budget show the item-budget error instead. **Save roll** and **Export** still
+render at the recipe's full canvas size on the server.
 
-- The **Seed** is the randomness key: the same recipe + seed + engine always
-  draws the same piece. The help control next to the label explains this in
-  one sentence (hover on desktop, tap on phone).
+- The **Seed** is the variation number: same recipe + same seed always draws
+  the same piece. It lives in **Piece → Variation**. The help control next to
+  the label explains this in one sentence (hover on desktop, tap on phone).
 - Type a seed to return to an arrangement you know.
-- **New seed** (dice) rolls a fresh seed in the editor without saving. Use it
-  to explore variations while you keep the rest of the recipe fixed.
+- **New seed** (dice) rolls a fresh seed in the editor without saving. New
+  seed only changes the preview; use **Save roll** to keep it.
 - **Copy seed** puts the current seed on the clipboard so you can reuse or
-  share that exact variation. The button swaps to a check mark briefly when
-  the copy succeeds.
-- **Save as roll** stores the current recipe with this exact seed.
-- **Re-roll** rolls a new seed and saves that variation as a child roll right
+  share that exact variation. The button swaps to a check mark briefly and
+  shows “Seed copied. Paste it into Seed to get this exact piece back.”
+- **Save roll** stores the current recipe with this exact seed.
+- **Save & re-roll** picks a new seed and saves that variation as a child roll right
   away. That is different from **New seed**, which stays local until you save.
 
 ## Document shortcuts
@@ -111,9 +113,13 @@ Lab uses classic document chords (Cmd on macOS, Ctrl elsewhere), registered in
 | Find a control | Mod+K (and `/` when not typing in a field) |
 
 Undo and Redo also appear as header buttons (≥44px) for touch. Copy and Paste
-are in each layer row’s **•••** menu. Inside inputs, textareas, and selected
-page text, Mod+C / Mod+V / Mod+Z keep native browser behavior. The undo stack
-is local to the Lab session (up to 100 steps) and survives Save as roll.
+are in each layer row’s **•••** menu. Mod+V uses the browser’s native `paste`
+event, so pasting a Lab layer or recipe never asks for clipboard-read permission;
+opening the layer menu never reads the clipboard. Menu **Paste** uses the last
+layer or recipe copied in Lab first, then falls back to the system clipboard.
+Inside inputs, textareas, and selected page text, Mod+C / Mod+V / Mod+Z keep
+native browser behavior. The undo stack is local to the Lab session (up to 100
+steps) and survives Save roll.
 
 ## Find a control
 
@@ -141,10 +147,14 @@ are typing in an input.
 
 ## Save and re-roll
 
-- **Save as roll** stores the current recipe, this exact seed, the pinned
+On a phone, **Save roll**, **Save & re-roll**, and **Export** stay pinned to the bottom of
+the **Controls** sheet, above the on-screen keyboard and the safe-area inset, so
+you never have to scroll back up to save.
+
+- **Save roll** stores the current recipe, this exact seed, the pinned
   engine, and a full-size PNG. The roll appears at the top of [Rolls](/rolls)
   straight away.
-- **Re-roll** rolls a new seed and saves a child roll immediately (a new
+- **Save & re-roll** picks a new seed and saves a child roll immediately (a new
   variation on the thread). Open the parent roll later to see the whole
   **thread**. Prefer **New seed** when you only want to preview another
   variation before saving.
@@ -158,6 +168,8 @@ is older than the app's engine. The original roll is not changed.
 
 ## Layers
 
+At 1280px and wider, the layer list stays beside the inspector. Select the piece name and background swatch above the list to edit Piece settings, or select a layer to edit it. On smaller screens, switch between the Piece and Layers tabs.
+
 Each layer has a compact row with a drag handle, an eye toggle, the layer
 name (or **Layer N**), a design summary, and a **•••** menu.
 
@@ -168,14 +180,23 @@ name (or **Layer N**), a design summary, and a **•••** menu.
 - **Duplicate** inserts a copy right after the layer, starting visible
   (also Mod+D).
 - **Copy layer** / **Paste** put a layer (or whole recipe) on the system
-  clipboard as versioned JSON, and paste it back after the row.
+  clipboard as versioned JSON, and paste it back after the row. Paste validates
+  the clipboard when you click it (not when the menu opens) and shows an error
+  toast if the text is not a Lab layer or recipe.
 - **Delete** removes the layer. It is disabled when only one layer remains.
   **Add layer** is disabled at eight layers.
 - The eye hides that layer from the live preview only. Hidden layers stay in
-  the recipe: **Save as roll**, **Export**, and **Recipe JSON** still use every
+  the recipe: **Save roll**, **Export**, and **Recipe JSON** still use every
   layer. A hidden layer still counts toward the eight-layer limit.
 - If every layer is hidden, the preview shows **All layers hidden** instead of
   the last drawing. Turn an eye back on to preview again.
+
+Click **Opacity** to open a popover with an autofocused numeric input and a
+0–1 slider. Type a decimal such as `0.3` or drag the slider; the value updates
+the layer as you type. **Blend** sets how the layer mixes with the layers below:
+**Normal** draws over them, **Multiply** darkens like overlapping ink, and
+**Screen** lightens like overlapping light. The help control next to **Blend**
+explains the modes on hover or tap.
 
 ## Shape the piece
 
@@ -183,8 +204,8 @@ Select a layer row to show its inspector below the list. Layer and Layout are
 open to start. Open a section to see its fields. Sections stay open or closed
 as you switch layers or close and reopen Details in the same editor session.
 On wide screens, related fields such as minimum and maximum size share a row.
-**Save as roll**, **Re-roll**, **Export**, and **Seed** stay at the top as you
-scroll.
+**Save roll**, **Save & re-roll**, and **Export** stay at the top as you scroll.
+**Seed** lives in **Piece → Variation**.
 
 ### Stackable design lists
 
@@ -213,6 +234,17 @@ land on its edges and random triangles fill it. Negative and oversized values
 are allowed; the outer canvas still clips. Framed tessellate on engine 2.8.0+
 also clips to the frame. Percent bases for size and line still use the canvas.
 
+### Mute palette swatches
+
+Each palette swatch (and each Fill `match-stroke` color) has an eye toggle
+beside the trash button. Clicking it dims the row and mutes that color from the
+live preview without deleting it, so you can turn it back on in place. At least
+one swatch stays visible: the eye and trash buttons disable for the last visible
+swatch. Muted swatches follow the layer when you duplicate or reorder it, and
+stay muted while inspector sections are collapsed. Like the layer eye, the mute
+state is local to the Lab session: **Save roll**, **Export**, and **Recipe
+JSON** still include every color.
+
 ### Saved palettes
 
 On the layer you are editing, **Apply palette**, **Save palette**, **Save as**,
@@ -225,8 +257,11 @@ not call these Presets — presets are the built-in starting recipes.
   layer and does not stay linked. **Link live** keeps the layer pointed at the
   named palette in the store (the recipe needs a name). Apply is an action in
   Lab, not a separate page.
+- **Save as** is always available and only creates a new palette. If the name
+  is already taken it shows a conflict and leaves the existing palette alone.
 - **Overwrite** appears, with a confirmation, when this layer's palette came
-  from a named palette. **Save as** is always available.
+  from a named palette. It explicitly replaces that palette and pushes new
+  revisions to live-linked recipes.
 
 Manage names and deletes on [Saved designs](/saved-designs) (Library nav on
 desktop; under **More** on a phone). Lab does not use `?view=` for this flow.
@@ -244,13 +279,19 @@ Optional attachments add more:
 
 ## Edit the recipe JSON
 
-At the bottom of the controls, open **Recipe JSON** to edit the working recipe
+At the bottom of the Piece tab, **Recipe JSON** edits the working recipe
 directly. Valid JSON replaces the draft, so the preview and the grouped controls
 follow. Invalid JSON shows the parse error and leaves the recipe unchanged.
 Schema errors list under the textarea as `path: message` and still point at the
 matching field. Seed and engine are not in this JSON; they keep their own
 controls. Control edits refresh the textarea, except while it is focused with
 uncommitted typing.
+
+**Copy** copies the current text, including uncommitted edits, and confirms with
+**Copied**. **Expand** opens the same editor in a larger dialog on desktop and
+iPad, or a full-screen sheet on a phone, with the same validation messages,
+**Copy**, and **Close**. Both editors stay in sync; **Esc** closes the expanded
+view and returns focus to **Expand**.
 
 The exact recipe keys and ranges are in the [Recipe reference](/docs/recipes).
 Terms are defined in the [Glossary](/docs/glossary).

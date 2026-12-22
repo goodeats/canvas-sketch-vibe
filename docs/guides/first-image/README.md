@@ -116,8 +116,8 @@ That's the recipe done: `recipes/04-rotation.json`. Four small edits from the pr
 
 Now let randomness do the work. Roll a batch, save the ones you like, and star the one that sings.
 
-1. In Lab, choose **Save as roll**.
-2. Choose **New seed**, then **Save as roll** again. Repeat until you have four rolls.
+1. In Lab, choose **Save roll**.
+2. Choose **New seed**, then **Save roll** again. Repeat until you have four rolls.
 3. Open [Rolls](/rolls). Each save is at the top of the feed.
 4. **Star** the one that works best for you.
 

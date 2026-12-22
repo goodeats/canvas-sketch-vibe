@@ -17,7 +17,7 @@ function StackPlayground({
   initial: LayerDraft;
   kind: 'fills' | 'layouts';
   engineVersion?: string;
-  layout: 'phone' | 'desktop';
+  layout: 'phone' | 'desktop' | 'ipad';
 }) {
   const [layer, setLayer] = useState(() => structuredClone(initial));
   const edit = (change: (next: LayerDraft) => void) => {
@@ -31,7 +31,9 @@ function StackPlayground({
       className={
         layout === 'phone'
           ? 'w-[390px] rounded-xl border bg-background p-3'
-          : 'w-[360px] rounded-xl border bg-background p-3'
+          : layout === 'ipad'
+            ? 'w-96 border bg-background p-3'
+            : 'w-[360px] rounded-xl border bg-background p-3'
       }
       data-layout={layout}
     >
@@ -74,7 +76,7 @@ export const PaintStackDesktop: Story = {
   render: () => <StackPlayground initial={paintLayer} kind="fills" layout="desktop" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Visible paints stack bottom → top')).toBeVisible();
+    await expect(canvas.getByText('All visible paints are drawn, bottom to top.')).toBeVisible();
     await expect(canvasElement.querySelectorAll('[data-design-stack-row]')).toHaveLength(3);
     await expect(canvasElement.querySelector('[data-design-stack-hidden="true"]')).toBeTruthy();
   }
@@ -95,7 +97,9 @@ export const ActiveTopmostDesktop: Story = {
   render: () => <StackPlayground initial={designLayer} kind="layouts" layout="desktop" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Topmost visible entry drives the canvas')).toBeVisible();
+    await expect(
+      canvas.getByText('Only the top visible one is used. Others are saved alternatives.')
+    ).toBeVisible();
     await expect(canvasElement.querySelector('[data-design-stack-active="true"]')).toBeTruthy();
     await userEvent.click(canvas.getByRole('button', { name: 'Add layout' }));
     await expect(canvasElement.querySelectorAll('[data-design-stack-row]')).toHaveLength(4);
@@ -105,6 +109,13 @@ export const ActiveTopmostDesktop: Story = {
 export const ActiveTopmostPhone: Story = {
   name: 'Active topmost (phone)',
   render: () => <StackPlayground initial={designLayer} kind="layouts" layout="phone" />
+};
+
+export const PaintStackIPad: Story = {
+  render: () => <StackPlayground initial={paintLayer} kind="fills" layout="ipad" />
+};
+export const ActiveTopmostIPad: Story = {
+  render: () => <StackPlayground initial={designLayer} kind="layouts" layout="ipad" />
 };
 
 export const OlderEngineSingular: Story = {

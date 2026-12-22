@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "name": "agent-bench",
+  "description": "Frozen, deterministic agent-loop benchmark tickets (PAT-142). No production deploy; does not touch engines 1.0.0–2.1.0.",
+  "model": "deepseek/deepseek-flash",
+  "opencodeCli": "2.3.2",
+  "caps": {
+    "maxIterationsPerTicket": 8,
+    "maxUsdPerTicket": 2,
+    "maxUsdPerBenchRun": 8,
+    "maxUsdPerMonth": 10
+  },
+  "reproducibilityTolerance": {
+    "ticketDelta": 1,
+    "usdRelative": 0.15,
+    "notes": "A later eval-bench run matches the pinned baseline within ±1 ticket pass/fail or ±15% total USD."
+  },
+  "tickets": [
+    "tickets/bench-01-hello-message/ticket.json",
+    "tickets/bench-02-sum-inclusive/ticket.json",
+    "tickets/bench-03-parse-flag/ticket.json",
+    "tickets/bench-04-clamp-unit/ticket.json"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "id": "BENCH-04",
+  "slug": "bench-04-clamp-unit",
+  "title": "Fix clampUnit upper bound",
+  "subject": "evals/agent-bench/subjects/clamp-unit.ts",
+  "broken": "evals/agent-bench/tickets/bench-04-clamp-unit/subject.broken.ts",
+  "passCommand": [
+    "npx",
+    "vitest",
+    "run",
+    "--project",
+    "unit",
+    "evals/agent-bench/subjects/clamp-unit.test.ts"
+  ],
+  "notes": "Unit interval clamp. Does not touch triangle engines or production hosts."
+}

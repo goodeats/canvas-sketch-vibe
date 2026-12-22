@@ -20,14 +20,15 @@ Each page gets at most **one navigation edge** and **one controls edge**. A "sid
 - **Cmd-K** on `/lab` opens the find-a-control command palette (PAT-263). It is not the primary way to move around the rest of the app — selection and real routes are. Lab document chords (undo/redo, copy/paste, duplicate, export, palette) are declared in `src/features/lab/lab-hotkeys.ts` and registered with TanStack Hotkeys — do not add hand-rolled `keydown` listeners for those actions.
 
 Reuse `AppPanels` / `RollsShell`. Do not copy a fixed left-rail width or docked-panel pair onto every new page — edges depend on the page model below. Phone breakpoints and safe-area rules still apply everywhere.
+Visual restraint, badges, and user-facing copy: follow [`ui-anti-slop`](../ui-anti-slop/SKILL.md).
 
 ## Per-page model
 
 | Kind | Routes | Nav edge | Controls edge |
 | ---- | ------ | -------- | ------------- |
 | **Library** | `/` (Home), `/rolls`, `/rolls/starred`, `/saved-designs`, `/saved-designs/:id` | Desktop: Slack-style left nav (real routes), with **Home** first in Library linking to `/` (PAT-217). Phone: bottom tabs **Rolls**, **Lab**, **Studio** (`/dashboard`), **More** — no phone Home tab unless requested. Docs and Guides stay in the More sheet and in the desktop **Learn** group (PAT-186). Studio destinations (Artworks, Collections, Offers, Publications, Campaigns) sit in the desktop Studio group and under **More** on phones — never a fifth phone tab (PAT-228). Saved designs sits in the Library group on desktop and under **More** on phones (PAT-213). The wordmark also links to `/` (PAT-232). | Page tools only when needed (e.g. roll detail metadata in the right panel on `/rolls/:rollId`). `/`, `/rolls`, and `/rolls/starred` omit the right inspector. Feed title + Search live in the unified `app-topbar` (PAT-232). |
-| **Lab** | `/lab` | Desktop nav collapses to an **icon rail**. | Right-side Figma-style layers + design panel (layer rows: drag handle, eye, menu — PAT-219). On phones: canvas on top, that panel as a **bottom sheet**. |
-| **Lab command palette** | `/lab` (same route) | — | Find-a-control overlay (Cmd/Ctrl-K, `/`, header search button). Centered dialog on desktop, bottom sheet on phone. No permanent bottom bar. Empty query shows recents + grouped suggestions; bare words scope to the selected layer first (`lab-composer.tsx`, `lab-focus-targets.ts`; PAT-263 rework of PAT-220). Choosing a suggestion opens Details on a phone, selects its layer and opens its inspector section before focusing the field. Later shared with PAT-111 chat. |
+| **Lab** | `/lab` | Desktop nav collapses to an **icon rail**. | Sticky Piece | Layers tabs in the right inspector. Layers opens by default with the stack and selected layer. Once the stack scrolls away, the Editing chip jumps to the list. Choosing another row restores the inspector position and open sections. Piece holds Name, Canvas, Background, Variation (Seed), Engine and Recipe JSON. The desktop and tablet title opens Piece. Find a control switches scope before focusing. Layer controls (layer rows: drag handle, eye, menu — PAT-219). On phones: canvas on top; open **Controls** (header) for the fullscreen, keyboard-safe inspector sheet (PAT-163 / T-32 — not a bottom drawer; keyboards and drawers fight). The phone sheet keeps the same Piece | Layers tabs, and pins Save / Re-roll / Export to a sticky bottom bar above the keyboard with `env(safe-area-inset-bottom)` (PAT-378); the desktop and tablet sticky top action bar stays put. Phone header keeps Undo/Redo + **More** (Find a control, New, Presets, Help, Play) so nothing overlaps the mark; zoom pill is centered in the canvas (PAT-352). |
+| **Lab command palette** | `/lab` (same route) | — | Find-a-control overlay (Cmd/Ctrl-K, `/`, desktop header search, phone **More → Find a control**). Centered dialog on desktop, bottom sheet on phone. No permanent bottom bar. Empty query shows recents + grouped suggestions; bare words scope to the selected layer first (`lab-composer.tsx`, `lab-focus-targets.ts`; PAT-263 rework of PAT-220). Choosing a suggestion opens Controls on a phone, selects its layer and opens its inspector section before focusing the field. Later shared with PAT-111 chat. |
 | **Docs / Guides** | `/docs/*`, `/guides/*` | Same shared app nav. Desktop also shows a **left contents** list (`DocsSectionNav`) in the reading well. Phone uses the top **"Docs menu"** drawer for section browsing — not a second bottom bar. | Sticky right **"On this page"** TOC on wide screens (`xl`, `DocsPageToc`). Phone uses the top **"On this page"** dropdown (`DocsOnThisPageMenu`). Shipped with PAT-189 part B. |
 | **Public landing** | `/o/:slug` | **Not** `RollsShell`. Wordmark-only top nav (`trAIngles`). Register outside `_app` in `app/routes.ts`. | Single CTA (`min-h-11`) through `/go/:publicationId`. No phone tab bar, no Studio links. Pattern: PAT-231 / T-49. |
 
@@ -80,7 +81,8 @@ Overflow and panel toggles live in `e2e/responsive-shell.spec.ts`. Extend the UR
 
 Use `IconButton` for icon controls. Its label supplies the accessible name and
 the visible hint. Use `ControlTooltip` for a control with its own markup,
-such as a drag handle. Keep a visible text label on touch layouts when it fits.
+such as a drag handle. Lab actions keep visible text labels at every viewport;
+elsewhere keep one on touch layouts when it fits.
 Use shortcut text only for an existing action.
 
 The root tooltip provider uses 300 ms on hover, immediate keyboard focus,

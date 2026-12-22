@@ -25,6 +25,39 @@ function idsOf(rolls: ListedRoll[]): string[] {
   return rolls.map((roll) => roll.id).sort();
 }
 
+/** 81-column tessellate plus a large random field: ~24,888 polygons on 1080×1920. */
+function denseLabRecipe({
+  width = 1080,
+  name = 'dense-lab'
+}: {
+  width?: number;
+  name?: string;
+} = {}) {
+  return {
+    schemaVersion: 1,
+    name,
+    canvas: { width, height: 1920, background: '#ffffff' },
+    layers: [
+      {
+        designs: {
+          layout: { style: 'tessellate', columns: 81 },
+          size: { min: 4, max: 12 },
+          palette: ['#111827', '#f8fafc'],
+          fill: { basis: 'palette-random' }
+        }
+      },
+      {
+        designs: {
+          layout: { style: 'random', count: 18_000 },
+          size: { min: 4, max: 12 },
+          palette: ['#111827', '#f8fafc'],
+          fill: { basis: 'palette-random' }
+        }
+      }
+    ]
+  };
+}
+
 function shown(page: Page) {
   return page.locator('#app-details-docked:visible, #app-details-panel:visible, #app-details-sheet:visible');
 }
@@ -34,10 +67,10 @@ function seedField(page: Page) {
 }
 
 async function openControls(page: Page) {
-  const save = shown(page).getByRole('button', { name: 'Save as roll' });
+  const save = shown(page).getByRole('button', { name: 'Save roll' });
   if (await save.isVisible()) return;
-  await page.getByRole('button', { name: 'Open details' }).click();
-  await expect(shown(page).getByRole('button', { name: 'Save as roll' })).toBeVisible();
+  await page.getByRole('button', { name: 'Open controls' }).click();
+  await expect(shown(page).getByRole('button', { name: 'Save roll' })).toBeVisible();
 }
 
 async function chooseBlankCanvas(page: Page) {
@@ -101,6 +134,7 @@ test('opening a roll loads its recipe and seed without saving', async ({ page, r
   await page.goto(`/lab?rollId=${roll.id}`);
   await expect(page.locator('[data-lab-preview] img')).toBeVisible();
   await openControls(page);
+  await page.getByRole('tab', { name: 'Piece', exact: true }).click();
   await expect(seedField(page)).toHaveValue('alpha-seed');
   await expect(shown(page).getByLabel('Name', { exact: true })).toHaveValue('field-notes');
   const after = await listRolls(request);
@@ -113,6 +147,7 @@ test('a stored recipe opens with a fresh seed and does not save', async ({ page,
   await page.goto('/lab?recipe=field-notes');
   await expect(page.locator('[data-lab-preview] img')).toBeVisible();
   await openControls(page);
+  await page.getByRole('tab', { name: 'Piece', exact: true }).click();
   await expect(shown(page).getByLabel('Name', { exact: true })).toHaveValue('field-notes');
   const seed = await seedField(page).inputValue();
   expect(seed).not.toBe('alpha-seed');
@@ -133,6 +168,7 @@ test('a preset opens from the picker without reading the filesystem in the brows
   await preset.click();
   await expect(page).toHaveURL(/preset=grid-minimal/);
   await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await page.getByRole('tab', { name: 'Piece', exact: true }).click();
   await expect(shown(page).getByLabel('Name', { exact: true })).toHaveValue('grid-minimal');
 });
 
@@ -166,6 +202,7 @@ test('lab opens blank at 1080×1920 and aspect chips write width and height only
   await expect(page.locator('[data-lab-preview] img')).toBeVisible();
   await openControls(page);
 
+  await page.getByRole('tab', { name: 'Piece', exact: true }).click();
   const width = shown(page).getByLabel('Canvas width', { exact: true });
   const height = shown(page).getByLabel('Canvas height', { exact: true });
   await expect(width).toHaveValue('1080');
@@ -245,6 +282,7 @@ test('lab preview fits, pans, zooms, and keeps the recipe pixel size', async ({ 
     .not.toBe(beforeDrag.x);
 
   // An aspect chip re-fits the new frame; the default chip fits it again.
+  await page.getByRole('tab', { name: 'Piece', exact: true }).click();
   await page.getByRole('button', { name: '1:1 (1080×1080)' }).click();
   await expect.poll(frameFitsStage).toBe(true);
   await page.getByRole('button', { name: 'New', exact: true }).click();
@@ -259,6 +297,7 @@ test('dice changes the seed and does not save', async ({ page, request }) => {
   await page.goto(`/lab?rollId=${roll.id}`);
   await expect(page.locator('[data-lab-preview] img')).toBeVisible();
   await openControls(page);
+  await page.getByRole('tab', { name: 'Piece', exact: true }).click();
   await shown(page).getByRole('button', { name: 'New seed' }).click();
   await expect(seedField(page)).not.toHaveValue('alpha-seed');
   await expect(page).toHaveURL(new RegExp(`rollId=${roll.id}`));
@@ -273,9 +312,10 @@ test('save stores a child of the opened roll', async ({ page, request }) => {
   await page.goto(`/lab?rollId=${roll.id}`);
   await expect(page.locator('[data-lab-preview] img')).toBeVisible();
   await openControls(page);
+  await page.getByRole('tab', { name: 'Piece', exact: true }).click();
   await shown(page).getByLabel('Background', { exact: true }).fill('#112233');
-  await expect(shown(page).getByRole('button', { name: 'Save as roll' })).toBeEnabled();
-  await shown(page).getByRole('button', { name: 'Save as roll' }).click();
+  await expect(shown(page).getByRole('button', { name: 'Save roll' })).toBeEnabled();
+  await shown(page).getByRole('button', { name: 'Save roll' }).click();
   await page.waitForURL((url) => {
     const id = url.searchParams.get('rollId');
     return Boolean(id && id !== roll.id);
@@ -303,14 +343,19 @@ test('saving a blank recipe without a name shows one inline error and focuses Na
   await openControls(page);
   const panel = shown(page);
   const nameField = panel.getByLabel('Name', { exact: true });
-  await expect(nameField).toHaveValue('');
-  await expect(seedField(page)).not.toHaveValue('');
+  await expect(panel.getByRole('tab', { name: 'Layers' })).toHaveAttribute('aria-selected', 'true');
 
-  await panel.getByRole('button', { name: 'Save as roll' }).click();
+  await panel.getByRole('button', { name: 'Save roll' }).click();
 
   const inline = panel.getByText('Add a name before saving.', { exact: true });
   await expect(inline).toHaveCount(1);
+  await expect(panel.getByRole('tab', { name: 'Piece', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  );
+  await expect(seedField(page)).not.toHaveValue('');
   await expect(nameField).toBeFocused();
+  await expect(nameField).toHaveValue('');
   await expect(nameField).toHaveAttribute('aria-invalid', 'true');
   await expect(panel.getByText(/recipe needs a name/i)).toHaveCount(0);
   await expect(panel.getByText(/Expected JSON/i)).toHaveCount(0);
@@ -318,7 +363,7 @@ test('saving a blank recipe without a name shows one inline error and focuses Na
 
   await nameField.fill(name);
   await expect(inline).toHaveCount(0);
-  await panel.getByRole('button', { name: 'Save as roll' }).click();
+  await panel.getByRole('button', { name: 'Save roll' }).click();
   await page.waitForURL((url) => {
     const id = url.searchParams.get('rollId');
     return Boolean(id && !before.some((roll) => roll.id === id));
@@ -338,11 +383,12 @@ test('re-roll saves a new seed as a child', async ({ page, request }) => {
   await page.goto(`/lab?rollId=${roll.id}`);
   await expect(page.locator('[data-lab-preview] img')).toBeVisible();
   await openControls(page);
-  await shown(page).getByRole('button', { name: 'Re-roll' }).click();
+  await shown(page).getByRole('button', { name: 'Save & re-roll' }).click();
   await page.waitForURL((url) => url.searchParams.get('rollId') !== roll.id);
   const childId = new URL(page.url()).searchParams.get('rollId');
   if (!childId) throw new Error('re-roll did not open the child');
   created.push(childId);
+  await page.getByRole('tab', { name: 'Piece', exact: true }).click();
   const seed = await seedField(page).inputValue();
   expect(seed).not.toBe('beta-seed');
   const child = (await listRolls(request)).find((item) => item.id === childId);
@@ -358,9 +404,10 @@ test('an invalid recipe shows the field error and does not save', async ({ page,
   await page.goto(`/lab?rollId=${roll.id}`);
   await expect(page.locator('[data-lab-preview] img')).toBeVisible();
   await openControls(page);
+  await page.getByRole('tab', { name: 'Piece', exact: true }).click();
   await shown(page).getByLabel('Canvas width', { exact: true }).fill('0');
   await expect(shown(page).getByRole('alert').first()).toBeVisible();
-  await expect(shown(page).getByRole('button', { name: 'Save as roll' })).toBeDisabled();
+  await expect(shown(page).getByRole('button', { name: 'Save roll' })).toBeDisabled();
   await expect(page.locator('[data-lab-preview] img')).toBeVisible();
   expect(idsOf(await listRolls(request))).toEqual(idsOf(before));
 });
@@ -375,9 +422,10 @@ test('lab has no horizontal overflow and reachable actions at phone and desktop'
     await expect(page.locator('[data-lab-preview] img')).toBeVisible();
     await openControls(page);
     await assertNoOverflow(page);
-    const save = shown(page).getByRole('button', { name: 'Save as roll' });
+    const save = shown(page).getByRole('button', { name: 'Save roll' });
     const box = await save.boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await page.getByRole('tab', { name: 'Piece', exact: true }).click();
     const dice = await shown(page).getByRole('button', { name: 'New seed' }).boundingBox();
     expect(dice?.height ?? 0).toBeGreaterThanOrEqual(44);
     const fontSize = await seedField(page).evaluate((element) =>
@@ -388,6 +436,149 @@ test('lab has no horizontal overflow and reachable actions at phone and desktop'
       .getByLabel('Canvas width', { exact: true })
       .evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
     expect(canvasWidth).toBeGreaterThanOrEqual(16);
+    await assertNoOverflow(page);
+  }
+});
+
+test('Lab action labels stay visible at desktop, iPad, and phone widths', async ({ page, request }) => {
+  const roll = (await listRolls(request)).find((item) => item.seed === 'epsilon-seed');
+  if (!roll) throw new Error('seeded roll was not listed');
+  for (const [width, height] of [
+    [1440, 900],
+    [1024, 768],
+    [820, 1180],
+    [390, 844]
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto(`/lab?rollId=${roll.id}`);
+    await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+    await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+    await openControls(page);
+    const panel = shown(page);
+    if (width < 768) await expect(panel.locator('[data-lab-save-bar]')).toBeVisible();
+    else await expect(panel.locator('[data-lab-save-bar]')).toHaveCount(0);
+
+    for (const [name, label] of [
+      ['Save roll', 'Save roll'],
+      ['Save & re-roll', 'Save & re-roll'],
+      ['Export', 'Export']
+    ] as const) {
+      const button = panel.getByRole('button', { name, exact: true });
+      const visible = button.getByText(label, { exact: true });
+      await expect(visible).toBeVisible();
+      const box = await button.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      const labelBox = await visible.boundingBox();
+      expect(labelBox?.x ?? 0).toBeGreaterThanOrEqual(box?.x ?? 0);
+      expect((labelBox?.x ?? 0) + (labelBox?.width ?? 0)).toBeLessThanOrEqual(
+        (box?.x ?? 0) + (box?.width ?? 0)
+      );
+    }
+
+    const save = await panel.getByRole('button', { name: 'Save roll' }).boundingBox();
+    const reroll = await panel.getByRole('button', { name: 'Save & re-roll' }).boundingBox();
+    expect(save?.y).toBe(reroll?.y);
+
+    await panel.getByRole('tab', { name: 'Piece', exact: true }).click();
+    for (const [name, label] of [
+      ['New seed', 'New seed'],
+      ['Copy seed', 'Copy seed']
+    ] as const) {
+      const button = panel.getByRole('button', { name, exact: true });
+      await expect(button.getByText(label, { exact: true })).toBeVisible();
+      const box = await button.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+    const seedInput = await seedField(page).boundingBox();
+    expect(seedInput?.width ?? 0).toBeGreaterThanOrEqual(44);
+    await assertNoOverflow(page);
+  }
+});
+
+test('Seed lives in Piece Variation with plain-English copy and copied feedback', async ({ page, request }) => {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  const roll = (await listRolls(request)).find((item) => item.seed === 'epsilon-seed');
+  if (!roll) throw new Error('seeded roll was not listed');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/lab?rollId=${roll.id}`);
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  const panel = shown(page);
+  const seed = panel.getByLabel('Seed', { exact: true });
+  await expect(seed).toBeHidden();
+
+  await panel.getByRole('tab', { name: 'Piece', exact: true }).click();
+  const variation = panel.getByRole('region', { name: 'Variation' });
+  await expect(variation.getByRole('heading', { name: 'Variation' })).toBeVisible();
+  await expect(seed).toBeVisible();
+  await expect(panel.locator('.sticky').getByLabel('Seed', { exact: true })).toHaveCount(0);
+  const order = await panel
+    .locator('[data-lab-path="canvas"], [data-lab-path="seed"], [data-lab-path="engineVersion"]')
+    .evaluateAll((elements) => elements.map((element) => element.getAttribute('data-lab-path')));
+  expect(order).toEqual(['canvas', 'seed', 'engineVersion']);
+  await expect(
+    variation.getByText('New seed only changes the preview. Use Save roll to keep it.')
+  ).toBeVisible();
+
+  const currentSeed = await seed.inputValue();
+  const copy = variation.getByRole('button', { name: 'Copy seed' });
+  await expect(copy).toBeVisible();
+  await expect(variation.getByRole('button', { name: 'New seed' })).toBeVisible();
+
+  const help = variation.getByRole('button', { name: 'About seed' });
+  await help.click();
+  const dialog = page.getByRole('dialog', { name: 'About seed' });
+  await expect(dialog).toContainText(
+    'The seed is the variation number. Same recipe + same seed always draws the same piece.'
+  );
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+
+  await copy.click();
+  const status = variation.getByRole('status');
+  await expect(status).toHaveAttribute('aria-live', 'polite');
+  await expect(status).toHaveText('Seed copied. Paste it into Seed to get this exact piece back.');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(currentSeed);
+});
+
+test('Lab phone Controls pins Save, Re-roll, and Export to the bottom above the keyboard', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/lab?preset=layered-stroke');
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  const panel = shown(page);
+  const bar = panel.locator('[data-lab-save-bar]');
+  await expect(bar).toBeVisible();
+
+  const panelBox = await panel.boundingBox();
+  const barBox = await bar.boundingBox();
+  if (!panelBox || !barBox) throw new Error('The phone Controls sheet and save bar must be visible');
+  expect(Math.round(panelBox.y + panelBox.height - (barBox.y + barBox.height))).toBeLessThanOrEqual(1);
+  for (const name of ['Save as roll', 'Re-roll', 'Export']) {
+    const button = bar.getByRole('button', { name, exact: true });
+    const label = name === 'Save as roll' ? 'Save' : name;
+    await expect(button.getByText(label, { exact: true })).toBeVisible();
+    const box = await button.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  }
+
+  const scroll = panel.locator('.lab-controls').locator('..');
+  await scroll.evaluate((element) => {
+    element.scrollTop = 300;
+  });
+  await expect.poll(async () => scroll.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  const scrolledBar = await bar.boundingBox();
+  expect(Math.round(scrolledBar?.y ?? 0)).toBe(Math.round(barBox.y));
+
+  await page.setViewportSize({ width: 390, height: 500 });
+  await expect.poll(async () => (await panel.boundingBox())?.height ?? 0).toBeLessThanOrEqual(500);
+  await expect(bar).toBeVisible();
+  for (const name of ['Save as roll', 'Re-roll', 'Export']) {
+    const box = await bar.getByRole('button', { name, exact: true }).boundingBox();
+    expect(box?.y ?? 0).toBeGreaterThanOrEqual(0);
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(500);
   }
 });
 
@@ -588,7 +779,7 @@ test('lab saves a named palette from the current layer colors', async ({ page, r
   await openControls(page);
 
   const panel = shown(page);
-  await panel.locator('summary').filter({ hasText: /^Palette$/ }).click();
+  await panel.locator('summary').filter({ hasText: /^Palette(?:\s*·|$)/ }).click();
   await panel.getByLabel('Palette 1', { exact: true }).fill('#aa1122');
   await panel.getByRole('button', { name: 'Save palette' }).click();
   const dialog = page.getByRole('dialog', { name: 'Save palette' });
@@ -600,6 +791,36 @@ test('lab saves a named palette from the current layer colors', async ({ page, r
   const saved = (await listPalettes(request)).find((item) => item.name === name);
   expect(saved?.colors[0]?.toLowerCase()).toBe('#aa1122');
   if (saved) createdPalettes.push(saved.id);
+});
+
+test('lab Save as shows a conflict without overwriting an existing palette', async ({
+  page,
+  request
+}) => {
+  const name = `lab-conflict-${Date.now()}`;
+  const create = await request.post('/api/saved-designs', {
+    data: { name, colors: ['#aa1122'] }
+  });
+  expect(create.status()).toBe(201);
+  const created = (await create.json()) as { design: ListedPalette };
+  createdPalettes.push(created.design.id);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/lab?recipe=field-notes');
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  const panel = shown(page);
+
+  await panel.locator('summary').filter({ hasText: /^Palette(?:\s*·|$)/ }).click();
+  await panel.getByLabel('Palette 1', { exact: true }).fill('#00ff00');
+  await panel.getByRole('button', { name: 'Save as' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Save as' });
+  await dialog.getByLabel('Name', { exact: true }).fill(name);
+  await dialog.getByRole('button', { name: 'Save palette' }).click();
+  await expect(dialog.getByRole('alert')).toContainText(/already exists/i);
+
+  const unchanged = (await listPalettes(request)).find((item) => item.name === name);
+  expect(unchanged?.colors[0]?.toLowerCase()).toBe('#aa1122');
 });
 
 test('lab apply defaults to unlinked copy and can link live', async ({ page, request }) => {
@@ -617,7 +838,7 @@ test('lab apply defaults to unlinked copy and can link live', async ({ page, req
   await openControls(page);
   const panel = shown(page);
 
-  await panel.locator('summary').filter({ hasText: /^Palette$/ }).click();
+  await panel.locator('summary').filter({ hasText: /^Palette(?:\s*·|$)/ }).click();
   await panel.getByRole('button', { name: 'Apply palette' }).click();
   const sheet = applySheet(page);
   await expect(sheet.getByRole('heading', { name: 'Apply palette' })).toBeVisible();
@@ -646,7 +867,7 @@ test('lab overwrite asks for confirmation before replacing a named palette', asy
   await openControls(page);
   const panel = shown(page);
 
-  await panel.locator('summary').filter({ hasText: /^Palette$/ }).click();
+  await panel.locator('summary').filter({ hasText: /^Palette(?:\s*·|$)/ }).click();
   await panel.getByLabel('Palette 1', { exact: true }).fill('#abcdef');
   await panel.getByRole('button', { name: 'Save palette' }).click();
   const saveDialog = page.getByRole('dialog', { name: 'Save palette' });
@@ -776,7 +997,7 @@ test('Lab starts a pixel-fill draft from a photo at phone width', async ({ page,
   expect((await jpegPreview).ok()).toBe(true);
   await expect(page.locator('[data-lab-preview] img')).toBeVisible();
   await openControls(page);
-  await shown(page).locator('summary').filter({ hasText: /^Image$/ }).click();
+  await shown(page).locator('summary').filter({ hasText: /^Image(?:\s*·|$)/ }).click();
   await expect(shown(page).getByAltText('Layer 1 attachment thumbnail')).toBeVisible();
   await expect(shown(page).locator('[data-lab-path="layers.0.designs.fill.basis"] select')).toHaveValue('pixel');
   expect(idsOf(await listRolls(request))).toEqual(idsOf(before));
@@ -789,8 +1010,8 @@ test('Lab icon tooltips share delayed hover, keyboard focus, and dismissal', asy
   await openControls(page);
   const tooltip = (text: string) => page.locator('[data-slot="tooltip-content"]').filter({ hasText: text });
 
-  await page.getByRole('button', { name: 'Close details', exact: true }).hover();
-  const headerHint = tooltip('Close details');
+  await page.getByRole('button', { name: 'Close controls', exact: true }).hover();
+  const headerHint = tooltip('Close controls');
   await expect(headerHint).toHaveAttribute('data-state', 'delayed-open');
   await expect(headerHint).toHaveCSS('pointer-events', 'none');
   await expect(headerHint).toBeInViewport({ ratio: 1 });
@@ -798,6 +1019,7 @@ test('Lab icon tooltips share delayed hover, keyboard focus, and dismissal', asy
   await expect(headerHint).toHaveCount(0);
 
   const panel = shown(page);
+  await panel.getByRole('tab', { name: 'Piece', exact: true }).click();
   await panel.getByRole('button', { name: 'New seed' }).focus();
   const seedHint = tooltip('New variation — rolls a fresh seed without saving');
   await expect(seedHint).toBeVisible();
@@ -823,6 +1045,9 @@ test('Lab phone controls have visible labels and tooltips can appear above Detai
 
   const panel = shown(page);
   await expect(page.locator('[data-slot="tooltip-content"]')).toHaveCount(0);
+  const layer = panel.getByRole('button', { name: 'Layer 1 actions' });
+  await expect(layer.getByText('Actions', { exact: true })).toBeVisible();
+  await panel.getByRole('tab', { name: 'Piece', exact: true }).click();
   await expect(panel.getByText('Seed', { exact: true })).toBeVisible();
   const copy = panel.getByRole('button', { name: 'Copy seed' });
   await expect(copy.getByText('Copy seed', { exact: true })).toBeVisible();
@@ -834,8 +1059,6 @@ test('Lab phone controls have visible labels and tooltips can appear above Detai
   await page.keyboard.press('Escape');
   await expect(hint).toHaveCount(0);
   await expect(panel).toBeVisible();
-  const layer = panel.getByRole('button', { name: 'Layer 1 actions' });
-  await expect(layer.getByText('Actions', { exact: true })).toBeVisible();
   await assertNoOverflow(page);
 });
 
@@ -844,6 +1067,7 @@ test('Lab shows engine release metadata, compatibility, and the matching release
   await page.goto('/lab?preset=layer-rotate-grid-17');
   await expect(page.locator('[data-lab-preview] img')).toBeVisible();
   await openControls(page);
+  await page.getByRole('tab', { name: 'Piece', exact: true }).click();
   const engine = shown(page).getByLabel('Engine', { exact: true });
   await expect(engine.getByRole('option', { name: /2\.9\.0.*Incompatible/ })).toBeEnabled();
   await expect(engine.getByRole('option', { name: /2\.10\.0 · Per-layer rotate · Dec 10, 2026/ })).toHaveCount(1);
@@ -864,16 +1088,16 @@ test('Lab inspector fits two layers and pairs frame and size fields on desktop',
   const panel = shown(page);
   const inspector = panel.getByRole('region', { name: 'Selected layer inspector' });
   await expect(inspector.getByRole('heading', { name: 'fill', exact: true })).toBeVisible();
-  await expect(inspector.locator('summary')).toHaveText([
+  await expect(inspector.locator('summary > span:first-of-type')).toHaveText([
     'Layer',
     'Frame',
     'Layout',
     'Size',
     'Rotate',
+    'Palette',
     'Fill',
     'Stroke',
     'Line',
-    'Palette',
     'Image',
     'Tone',
     'Placement'
@@ -883,7 +1107,7 @@ test('Lab inspector fits two layers and pairs frame and size fields on desktop',
 
   await inspector.locator('summary').filter({ hasText: /^Frame$/ }).click();
   await inspector.getByLabel('Frame', { exact: true }).selectOption('custom');
-  await inspector.locator('summary').filter({ hasText: /^Size$/ }).click();
+  await inspector.locator('summary').filter({ hasText: /^Size(?:\s*·|$)/ }).click();
   for (const [left, right] of [
     ['Frame x', 'Frame y'],
     ['Frame width', 'Frame height'],
@@ -896,8 +1120,9 @@ test('Lab inspector fits two layers and pairs frame and size fields on desktop',
     expect(first.x).toBeLessThan(second.x);
     expect(first.height).toBeGreaterThanOrEqual(32);
   }
+  await page.getByRole('tab', { name: 'Piece', exact: true }).click();
   await panel.getByLabel('Canvas height').scrollIntoViewIfNeeded();
-  await expect(panel.getByRole('button', { name: 'Save as roll' })).toBeInViewport({ ratio: 1 });
+  await expect(panel.getByRole('button', { name: 'Save roll' })).toBeInViewport({ ratio: 1 });
   await panel.getByRole('button', { name: 'Export', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Export' })).toBeVisible();
 });
@@ -949,6 +1174,11 @@ test('Lab command palette opens from the header and has no permanent bottom bar 
   const panel = shown(page);
   await panel.getByRole('button', { name: /^stroke / }).click();
   await expect(panel.getByRole('heading', { name: 'stroke', exact: true })).toBeVisible();
+  const widthSearch = await openLabComposer(page, 'shortcut');
+  await widthSearch.fill('Canvas width');
+  await widthSearch.press('Enter');
+  await expect(panel.getByLabel('Canvas width', { exact: true })).toBeFocused();
+  await panel.getByRole('tab', { name: 'Piece' }).focus();
   const viaSlash = await openLabComposer(page, 'slash');
   await viaSlash.fill('fill');
   await expect(page.getByRole('option').first()).toContainText(/Fill/i);
@@ -965,23 +1195,27 @@ test('Lab command palette scopes fill to layer 2 and jumps inside the phone shee
   await expect(page.locator('.lab-composer')).toHaveCount(0);
   await expect(page.getByRole('combobox', { name: 'Find a control' })).toHaveCount(0);
 
-  const trigger = page.getByRole('button', { name: 'Find a control' });
-  const triggerBox = await trigger.boundingBox();
-  expect(triggerBox?.height).toBeGreaterThanOrEqual(44);
-  const detailsToggle = page.getByRole('button', { name: /Open details|Close details/ });
-  const detailsBox = await detailsToggle.boundingBox();
-  if (triggerBox && detailsBox) {
-    expect(triggerBox.x + triggerBox.width).toBeLessThanOrEqual(detailsBox.x + 4);
+  const more = page.getByRole('button', { name: 'More Lab actions' });
+  await expect(more).toBeVisible();
+  const moreBox = await more.boundingBox();
+  expect(moreBox?.height).toBeGreaterThanOrEqual(44);
+  const controlsToggle = page.getByRole('button', { name: /Open controls|Close controls/ });
+  const controlsBox = await controlsToggle.boundingBox();
+  if (moreBox && controlsBox) {
+    expect(moreBox.x + moreBox.width).toBeLessThanOrEqual(controlsBox.x + 4);
   }
 
   await openControls(page);
   const panel = shown(page);
   await panel.getByRole('button', { name: /^stroke / }).click();
   await expect(panel.getByRole('heading', { name: 'stroke', exact: true })).toBeVisible();
-  await panel.getByRole('button', { name: 'Close details' }).click();
+  await panel.getByRole('button', { name: 'Close controls' }).click();
   await expect(panel).toHaveCount(0);
 
-  const composer = await openLabComposer(page, 'trigger');
+  await more.click();
+  await page.getByRole('menuitem', { name: 'Find a control' }).click();
+  const composer = page.getByRole('combobox', { name: 'Find a control' });
+  await expect(composer).toBeVisible();
   await expect(page.getByText('Selected layer', { exact: true }).first()).toBeVisible();
   await composer.fill('fill');
   const firstOption = page.getByRole('option').first();
@@ -998,7 +1232,7 @@ test('Lab command palette scopes fill to layer 2 and jumps inside the phone shee
   );
   await assertNoOverflow(page);
 
-  await sheet.getByRole('button', { name: 'Close details' }).click();
+  await sheet.getByRole('button', { name: 'Close controls' }).click();
   await expect(sheet).toHaveCount(0);
   const again = await openLabComposer(page, 'slash');
   await again.fill('layer 2 size max');
@@ -1007,10 +1241,25 @@ test('Lab command palette scopes fill to layer 2 and jumps inside the phone shee
   await expect(inspector.getByLabel('Size max')).toBeFocused();
   await expect(inspector.getByRole('heading', { name: 'stroke', exact: true })).toBeVisible();
 
-  await sheet.getByRole('button', { name: 'Close details' }).click();
+  await sheet.getByRole('button', { name: 'Close controls' }).click();
   await openControls(page);
   await expect(inspector.getByLabel('Size max')).toBeVisible();
 });
+
+for (const [width, height] of [[1440, 900], [1024, 768], [820, 1180], [390, 844]] as const) {
+  test(`Lab design stacks explain usage at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/lab?preset=design-stack');
+    await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+    await openControls(page);
+    const inspector = shown(page).getByRole('region', { name: 'Selected layer inspector' });
+    await expect(inspector.locator('summary').filter({ hasText: /^Layout/ })).toContainText('1 of 3 used');
+    const layouts = inspector.locator('[data-design-stack="layouts"]');
+    await expect(layouts.getByTitle('This is the one the canvas uses')).toContainText('In use');
+    await layouts.getByRole('button', { name: /Show entry 2/ }).click();
+    await expect(layouts.locator('[data-design-stack-row="1"]')).toHaveCSS('opacity', '0.7');
+  });
+}
 
 test('Lab design stacks: add, hide, reorder, and duplicate preserve entries (desktop)', async ({
   page
@@ -1063,8 +1312,10 @@ test('Lab paint stacks hydrate and stay editable on a phone', async ({ page }) =
   const panel = shown(page);
   const inspector = panel.getByRole('region', { name: 'Selected layer inspector' });
 
-  await inspector.locator('summary').filter({ hasText: /^Fill$/ }).click();
+  await inspector.locator('summary').filter({ hasText: /^Fill(?:\s*·|$)/ }).click();
   const fills = inspector.locator('[data-design-stack="fills"]');
+  await expect(fills.getByText('All visible paints are drawn, bottom to top.')).toBeVisible();
+  await expect(fills.getByText(/^(pass|in use)/i)).toHaveCount(0);
   await fills.scrollIntoViewIfNeeded();
   await expect(fills.locator('[data-design-stack-row]')).toHaveCount(3);
   await expect(fills.locator('[data-design-stack-hidden="true"]')).toHaveCount(1);
@@ -1074,4 +1325,401 @@ test('Lab paint stacks hydrate and stay editable on a phone', async ({ page }) =
   await add.click();
   await expect(fills.locator('[data-design-stack-row]')).toHaveCount(4);
   await assertNoOverflow(page);
+});
+
+/** PAT-352: phone header must not overlap; Controls sheet + centered zoom stay usable. */
+test('Lab phone header does not overlap and Controls opens the inspector', async ({ page }) => {
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 375, height: 667 }
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/lab?preset=grid-minimal');
+    await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+    await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+    await assertNoOverflow(page);
+
+    const header = page.locator('[data-app-header="unified"]');
+    await expect(header.getByRole('button', { name: 'Undo' })).toBeVisible();
+    await expect(header.getByRole('button', { name: 'Redo' })).toBeVisible();
+    await expect(header.getByRole('button', { name: 'More Lab actions' })).toBeVisible();
+    await expect(header.getByRole('button', { name: 'Open controls' })).toBeVisible();
+    await expect(header.getByRole('button', { name: 'New' })).toHaveCount(0);
+    await expect(header.getByRole('button', { name: 'Help' })).toHaveCount(0);
+    await expect(header.getByRole('button', { name: 'Find a control' })).toHaveCount(0);
+
+    const brand = header.locator('.app-top-mark a');
+    const undo = header.getByRole('button', { name: 'Undo' });
+    const more = header.getByRole('button', { name: 'More Lab actions' });
+    const controls = header.getByRole('button', { name: 'Open controls' });
+    const brandBox = await brand.boundingBox();
+    const undoBox = await undo.boundingBox();
+    const moreBox = await more.boundingBox();
+    const controlsBox = await controls.boundingBox();
+    expect(brandBox && undoBox && moreBox && controlsBox).toBeTruthy();
+    if (!(brandBox && undoBox && moreBox && controlsBox)) return;
+
+    // No horizontal overlap between brand, Undo, More, and Controls.
+    expect(brandBox.x + brandBox.width).toBeLessThanOrEqual(undoBox.x + 1);
+    expect(undoBox.x + undoBox.width).toBeLessThanOrEqual(moreBox.x + 1);
+    expect(moreBox.x + moreBox.width).toBeLessThanOrEqual(controlsBox.x + 1);
+    expect(controlsBox.x + controlsBox.width).toBeLessThanOrEqual(viewport.width + 1);
+    for (const box of [undoBox, moreBox, controlsBox]) {
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+    }
+
+    const zoom = page.locator('[data-zoom-toolbar]');
+    await expect(zoom).toBeVisible();
+    const zoomBox = await zoom.boundingBox();
+    const stage = await page.locator('[data-pan-zoom-canvas]').boundingBox();
+    expect(zoomBox && stage).toBeTruthy();
+    if (zoomBox && stage) {
+      const zoomCenter = zoomBox.x + zoomBox.width / 2;
+      const stageCenter = stage.x + stage.width / 2;
+      expect(Math.abs(zoomCenter - stageCenter)).toBeLessThanOrEqual(8);
+      expect(zoomBox.x).toBeGreaterThanOrEqual(stage.x - 1);
+      expect(zoomBox.x + zoomBox.width).toBeLessThanOrEqual(stage.x + stage.width + 1);
+    }
+
+    await more.click();
+    await expect(page.getByRole('menuitem', { name: 'Find a control' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'New' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Presets' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Help' })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await openControls(page);
+    const panel = shown(page);
+    await expect(panel.getByRole('button', { name: 'Save roll' })).toBeVisible();
+    await expect(panel.getByRole('region', { name: 'Layers', exact: true })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Export' })).toBeVisible();
+    await panel.getByRole('tab', { name: 'Piece', exact: true }).click();
+    await expect(panel.getByLabel('Seed', { exact: true })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'New seed' })).toBeVisible();
+    await panel.getByRole('button', { name: 'Close controls' }).click();
+    await expect(panel).toHaveCount(0);
+  }
+});
+
+/** PAT-366: dense recipes above 20k items update live via the server PNG preview. */
+test('Lab previews recipes above 20k items as a live raster and shows only the engine budget error', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/lab?preset=grid-minimal');
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  const panel = shown(page);
+  await page.getByRole('tab', { name: 'Piece', exact: true }).click();
+  const textarea = panel.locator('[data-recipe-json-editor="inline"]');
+
+  const pngRequest = page.waitForRequest(
+    (request) =>
+      request.url().endsWith('/api/lab/export') &&
+      request.method() === 'POST' &&
+      (request.postDataJSON() as { format?: string } | null)?.format === 'png'
+  );
+  await textarea.fill(JSON.stringify(denseLabRecipe()));
+  const request = await pngRequest;
+  expect((request.postDataJSON() as { includeMetadata?: boolean }).includeMetadata).toBe(false);
+
+  const preview = page.locator('[data-lab-preview]');
+  const image = preview.locator('img');
+  await expect(preview).toHaveAttribute('data-preview-format', 'raster');
+  await expect(image).toHaveAttribute('src', /^blob:/);
+  await expect
+    .poll(() => image.evaluate((node: HTMLImageElement) => node.complete && node.naturalWidth > 0))
+    .toBe(true);
+  await expect(page.getByText(/above the live preview limit/)).toHaveCount(0);
+
+  // Pan/zoom still uses the same shared stage and recipe-pixel artboard.
+  await expect(preview).toHaveCSS('width', '1080px');
+  await expect(preview).toHaveCSS('height', '1920px');
+  const scale = page.locator('[data-zoom-scale]');
+  const scaleBefore = await scale.textContent();
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(scale).not.toHaveText(scaleBefore ?? '');
+
+  // The engine's real 200,000-item budget is still the only hard-limit error.
+  await textarea.fill(
+    JSON.stringify({
+      ...denseLabRecipe({ name: 'over-budget' }),
+      layers: [
+        denseLabRecipe().layers[0],
+        {
+          designs: {
+            layout: { style: 'random', count: 200_000 },
+            size: { min: 4, max: 12 },
+            palette: ['#111827', '#f8fafc'],
+            fill: { basis: 'palette-random' }
+          }
+        }
+      ]
+    })
+  );
+  await expect(panel.getByRole('alert')).toContainText(/exceeds 200000/i);
+  await expect(page.getByText(/above the live preview limit/)).toHaveCount(0);
+});
+
+test('Lab cancels stale high-density preview requests on rapid edits', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/lab?preset=grid-minimal');
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  const panel = shown(page);
+  await page.getByRole('tab', { name: 'Piece', exact: true }).click();
+  const textarea = panel.locator('[data-recipe-json-editor="inline"]');
+
+  let pngRequests = 0;
+  let aborted = 0;
+  await page.route('**/api/lab/export', async (route) => {
+    const body = route.request().postDataJSON() as { format?: string } | null;
+    if (body?.format !== 'png') {
+      await route.continue();
+      return;
+    }
+    pngRequests += 1;
+    if (pngRequests === 1) {
+      // Keep the first response in flight while the draft changes again.
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+    }
+    await route.continue().catch(() => undefined);
+  });
+  page.on('requestfailed', (request) => {
+    if (request.url().endsWith('/api/lab/export')) aborted += 1;
+  });
+
+  await textarea.fill(JSON.stringify(denseLabRecipe({ width: 1440, name: 'first-edit' })));
+  await expect.poll(() => pngRequests).toBe(1);
+  await textarea.fill(JSON.stringify(denseLabRecipe({ width: 1000, name: 'second-edit' })));
+  await expect.poll(() => pngRequests).toBe(2);
+
+  const image = page.locator('[data-lab-preview] img');
+  await expect
+    .poll(() => image.evaluate((node: HTMLImageElement) => node.complete && node.naturalWidth))
+    .toBe(1000);
+  expect(aborted).toBeGreaterThanOrEqual(1);
+  // The stale first response must not replace the latest preview after it settles.
+  await page.waitForTimeout(1400);
+  await expect
+    .poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth))
+    .toBe(1000);
+});
+
+test('Lab Recipe JSON copies, expands, syncs edits, and reports invalid JSON in both editors', async ({
+  page
+}) => {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/lab?preset=grid-minimal');
+  await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  const panel = shown(page);
+  await page.getByRole('tab', { name: 'Piece', exact: true }).click();
+
+  const section = panel.locator('[data-lab-path="recipe-json"]');
+  const inline = section.locator('[data-recipe-json-editor="inline"]');
+  const inlineAlert = section.locator('[role="alert"]');
+  const expand = section.getByRole('button', { name: 'Expand', exact: true });
+  const inlineCopy = section.getByRole('button', { name: 'Copy', exact: true });
+  const initial = await inline.inputValue();
+
+  await inlineCopy.click();
+  await expect(section.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
+  await expect(section.getByRole('status')).toHaveText('Recipe copied.');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(initial);
+  await expect(inlineCopy).toBeVisible({ timeout: 3000 });
+
+  const invalid = '{"schemaVersion": 1,';
+  await inline.fill(invalid);
+  await expect(inlineAlert).toContainText('JSON error:');
+  await expect(inline).toHaveValue(invalid);
+
+  await expand.click();
+  const editor = page.getByRole('dialog', { name: 'Recipe JSON' });
+  await expect(editor).toHaveAttribute('data-slot', 'dialog-content');
+  const expanded = editor.locator('[data-recipe-json-editor="expanded"]');
+  await expect(expanded).toHaveValue(invalid);
+  await expect(editor.getByRole('alert')).toContainText('JSON error:');
+
+  const validEdit = JSON.stringify(
+    { ...JSON.parse(initial), name: 'edited-in-expanded' },
+    null,
+    4
+  );
+  await expanded.fill(validEdit);
+  await expect(inline).toHaveValue(validEdit);
+  await expect(editor.getByRole('alert')).toHaveCount(0);
+  await expect(inlineAlert).toHaveCount(0);
+  await expect(panel.getByLabel('Name', { exact: true })).toHaveValue('edited-in-expanded');
+
+  await expanded.fill(invalid);
+  await expect(inline).toHaveValue(invalid);
+  await expect(editor.getByRole('alert')).toContainText('JSON error:');
+  await expect(inlineAlert).toContainText('JSON error:');
+
+  await editor.getByRole('button', { name: 'Copy', exact: true }).click();
+  await expect(editor.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
+  await expect(editor.getByRole('status')).toHaveText('Recipe copied.');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(invalid);
+
+  await page.keyboard.press('Escape');
+  await expect(editor).toHaveCount(0);
+  await expect(expand).toBeFocused();
+  await expect(inline).toHaveValue(invalid);
+  await expect(inlineAlert).toContainText('JSON error:');
+});
+
+for (const [width, height] of [
+  [1440, 900],
+  [1024, 768],
+  [820, 1180],
+  [390, 844]
+]) {
+  test(`Lab Recipe JSON expands at ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/lab?preset=grid-minimal');
+    await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+    await openControls(page);
+    const panel = shown(page);
+    await page.getByRole('tab', { name: 'Piece', exact: true }).click();
+
+    const section = panel.locator('[data-lab-path="recipe-json"]');
+    const copy = section.getByRole('button', { name: 'Copy', exact: true });
+    const expand = section.getByRole('button', { name: 'Expand', exact: true });
+    await expand.scrollIntoViewIfNeeded();
+    await expect(copy).toBeVisible();
+    await expect(expand).toBeVisible();
+    if (width < 1024) {
+      expect((await copy.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      expect((await expand.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+
+    await expand.click();
+    const editor = page.getByRole('dialog', { name: 'Recipe JSON' });
+    await expect(editor).toBeVisible();
+    await expect(editor).toHaveAttribute('data-slot', width < 768 ? 'sheet-content' : 'dialog-content');
+    await editor.evaluate(async (element) => {
+      await Promise.all(element.getAnimations().map((animation) => animation.finished));
+    });
+    const box = await editor.boundingBox();
+    expect(box).toBeTruthy();
+    if (box) {
+      if (width < 768) {
+        expect(box.width).toBeGreaterThanOrEqual(width - 1);
+        expect(box.height).toBeGreaterThanOrEqual(height - 1);
+      } else {
+        const expectedWidth = Math.min(width * 0.9, 56 * 16);
+        expect(Math.abs(box.width - expectedWidth)).toBeLessThanOrEqual(2);
+        expect(Math.abs(box.height - height * 0.8)).toBeLessThanOrEqual(2);
+      }
+    }
+    await expect(editor.locator('[data-recipe-json-editor="expanded"]')).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(editor).toHaveCount(0);
+    await expect(expand).toBeFocused();
+    await assertNoOverflow(page);
+  });
+}
+
+for (const [width, height] of [
+  [1440, 900],
+  [1024, 768],
+  [820, 1180],
+  [390, 844]
+]) {
+  test(`Lab inspector scopes at ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/lab?preset=layered-stroke');
+    await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+    const url = page.url();
+    await openControls(page);
+    const panel = shown(page);
+    const layers = panel.getByRole('tab', { name: 'Layers', exact: true });
+    const piece = panel.getByRole('tab', { name: 'Piece', exact: true });
+    await expect(layers).toHaveAttribute('aria-selected', 'true');
+    await expect(panel.getByLabel('Canvas width', { exact: true })).toBeHidden();
+    if (width >= 768) {
+      if (width < 1024) await panel.getByRole('button', { name: 'Close controls' }).click();
+      await page.getByTitle('Open piece settings').click();
+    } else await piece.click();
+    await expect(piece).toHaveAttribute('aria-selected', 'true');
+    await expect(panel.getByLabel('Name', { exact: true })).toBeInViewport();
+    await expect(panel.getByRole('region', { name: 'Selected layer inspector' })).toBeHidden();
+    await panel.locator('[data-lab-path="recipe-json"]').scrollIntoViewIfNeeded();
+    await expect(layers).toBeInViewport({ ratio: 1 });
+    if (width < 1024) expect((await layers.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await layers.click();
+    await expect(panel.getByRole('region', { name: 'Selected layer inspector' })).toBeVisible();
+    await expect(page).toHaveURL(url);
+  });
+}
+
+for (const [width, height] of [
+  [1440, 900],
+  [1024, 768],
+  [820, 1180],
+  [390, 844]
+]) {
+  test(`Lab jumps back to Line after switching layers at ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/lab?preset=layered-stroke');
+    await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+    await openControls(page);
+    const panel = shown(page);
+    await panel.getByRole('button', { name: 'Add layer', exact: true }).click();
+    const line = panel.locator('details[data-lab-path$=".sections.line"]');
+    await line.locator('summary').evaluate((el: HTMLElement) => {
+      el.click();
+      el.scrollIntoView({ block: 'center' });
+    });
+    const chip = panel.getByRole('button', { name: /^Editing:/ });
+    if (width >= 1280) {
+      await expect(chip).toHaveCount(0);
+      const first = panel.locator('[aria-label^="Layer "] button.flex-1').first();
+      await expect(first).toBeInViewport();
+      await panel.getByRole('tab', { name: 'Piece' }).click();
+      await expect(first).toBeInViewport();
+      await first.click();
+      await expect(first).toHaveAttribute('aria-expanded', 'true');
+      await expect(line).toHaveAttribute('open', '');
+      return;
+    }
+    await expect(chip).toBeInViewport();
+    await chip.click();
+    const row = panel.locator('[aria-label^="Layer "] button.flex-1[aria-expanded=false]').first();
+    await expect(row).toBeInViewport();
+    await row.click();
+    await expect(line).toHaveAttribute('open', '');
+    await expect(line.locator('summary')).toBeInViewport();
+    await expect(chip).toBeInViewport();
+  });
+}
+
+test('Lab keeps the artwork size when controls split at 1280px', async ({ page }) => {
+  async function measure(width: number) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/lab?preset=layered-stroke');
+    await openControls(page);
+    const preview = page.locator('[data-lab-preview] img');
+    await expect(preview).toBeVisible();
+    const panel = shown(page);
+    const list = panel.getByRole('region', { name: 'Layers', exact: true });
+    const inspector = panel.getByRole('region', { name: 'Selected layer inspector' });
+    await expect(inspector).toBeVisible();
+    if (width >= 1280) {
+      await expect(panel.getByRole('tab', { name: 'Piece' })).toContainText('1:1 · 1080×1080');
+      const rows = await list.boundingBox();
+      expect(rows!.x + rows!.width).toBeLessThanOrEqual((await inspector.boundingBox())!.x);
+    } else {
+      await expect(panel.getByRole('tab', { name: 'Piece' })).toHaveText('Piece');
+    }
+    return preview.boundingBox();
+  }
+  const before = await measure(1279);
+  const after = await measure(1280);
+  expect(after!.width).toBeGreaterThanOrEqual(before!.width - 1);
 });

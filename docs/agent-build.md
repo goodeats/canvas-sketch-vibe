@@ -6,6 +6,8 @@ Cold-start overview (services, six-step loop, flowchart): in-app [`/docs/tech-st
 
 Parent roadmap: [PAT-140](https://linear.app/patndev/issue/PAT-140). This stage: [PAT-141](https://linear.app/patndev/issue/PAT-141).
 
+**Stage 2 scoreboard:** fixed bench tickets + JSONL results live in [`docs/agent-bench.md`](agent-bench.md) (`evals/agent-bench/`, label `eval-bench`). Use that yardstick to tell whether a harness change is actually better.
+
 ## Codex Cloud
 
 Use OpenAI Codex Cloud for heavier UX, feature, and refactor work routed to `builder:codex`. When Pat asks Codex to pick up its next ticket, follow [Codex ticket pickup](../AGENTS.md#codex-ticket-pickup). For an explicit GitHub handoff, use the steps below.
@@ -55,9 +57,34 @@ The subshell and Git commands preserve the current branch, index and working tre
 
 1. Read [CURRENT_STATE](https://linear.app/patndev/document/current-state-135d82fcf206), [ORCHESTRATION_RULES](https://linear.app/patndev/document/orchestration-rules-aa60f424a5c6) and the relevant Linear ticket comments using the access rules in [AGENTS.md](../AGENTS.md#resume). Check In Progress tickets against live GitHub evidence, including merged PRs and `dev` history. Verify acceptance criteria before treating a merged ticket as complete.
 2. Compare the last checkpoint with remote branches, open PRs, active runs and checks. Inspect any commits pushed since the checkpoint. If ownership is unclear, work diverged or a branch is missing, pause that ticket and report the gap. Continue the existing branch only after confirming the prior builder stopped or released it.
-3. Report the reconciled state, any blockers and the recommended next action. For orientation alone, skip builds, previews, browser automation, installs, tests, ticket claims and external writes. Use [manual pickup](#manual-codex-pickup) when Pat authorizes new work and the repository's verification workflow when implementing a change.
+3. Check [pending reviews](#pending-reviews) even when the checkout is clean. Report the reconciled state, any blockers and the recommended next action. For orientation alone, skip builds, previews, browser automation, installs, tests, ticket claims and external writes. Use [manual pickup](#manual-codex-pickup) when Pat authorizes new work and the repository's verification workflow when implementing a change.
 
 During authorized work, verify the pushed SHA at each milestone and append a Linear ticket comment with the builder, time, branch, remote SHA, PR, checks and tested SHA, next action and ownership (active or released). Flag any unpushed work. Only the designated summary writer updates `CURRENT_STATE`, patching the revision and changes together. On conflict, reread and reconcile.
+
+### Advisory review routing
+
+The existing pr-guard CI job reports a suggestion, the PR event head SHA and file count. The active orchestrator (Grok or Codex) checks the actual diff and the pending reviews checklist below. The PR checkout can change its own report. Missing evidence, a stale head or a large change needs manual assessment.
+
+- **Protected** flags infrastructure, scripts, manifests, repository policy and sensitive path names on either side of a rename. Apply existing Pat approval rules and Dependabot exceptions.
+- **Independent** covers application changes, unknown scope and explicit `needs-review`. Route to an independent stronger reviewer and verify their verdict against the exact head.
+- **Routine** suggests up to three added or modified Markdown docs or TypeScript unit tests in known directories. File count says nothing about line count or behavior.
+- **Hold** signals `local-experiment`. The hold still applies when a protected path takes precedence.
+
+CI remains advisory and never dispatches reviewers or changes labels. The [dev auto-merge workflow](shipping.md) does **not** require a GitHub approving review or `DEV_REVIEWER_BOT`. It squash-merges when `automerge` is set, the PR is non-draft, CI is green on the head, and `pr-guard` merge-gate passes (frozen engines/goldens intact; infra needs `infra-reviewed`). Protected and independent routes still guide Resume reporting; they do not block the label path. A local experiment or `self-heal` PR stays on hold.
+
+### Pending reviews
+
+**Resume is read-only.** Page through every open PR targeting `dev` on GitHub, including drafts and unlabeled PRs. Reconcile against Linear ticket comments, ORCHESTRATION_RULES and CURRENT_STATE. A previous orchestrator may have stopped before checkpointing. Report missing access or incomplete results explicitly. Never infer an empty queue from a failed lookup.
+
+- Inspect the current head SHA, changed paths, author, labels, checks and linked ticket. Review UI, complex logic and higher-risk work even without a `needs-review` label. Treat `local-experiment` as a builder hold. Flag premature `automerge` for immediate attention. Keep routine chores and the existing Dependabot process separate.
+- For each outstanding PR report its link, ticket, head, owner, checks, review evidence and next action. Distinguish **waiting for Pat** (including protected infrastructure and lockfiles under the existing approval rules), **builder or reviewer active**, **needs review**, and **review passed, awaiting checks or merge**. Report every applicable blocker. Drafts and disputed ownership stay on hold.
+- Match the latest independent verdict and supporting evidence to the exact PR and full head SHA. A new push invalidates approval. Green CI or a label alone cannot prove review. Flag later change requests, missing interaction evidence and uncertain ownership. Report only during Resume, without claiming, dispatching, changing labels or merging.
+
+**After Pat authorizes review**, the active orchestrator checks the writer and [claim procedure](#claim-confirmation-and-recovery). Confirm the builder released the work and no reviewer is active. Record a session-specific claim in Linear and reread it before acting. If the orchestrator built the change, route to an independent reviewer or leave it pending. An outage alone never releases ownership.
+
+Use the PR URL and full head SHA as the review key. Append a ticket comment at claim, handoff and verdict, for example
+`REVIEW · PR URL · SHA · reviewer/session · ET time · active/released · pending/pass/changes requested · evidence · next action`.
+Recheck the head and claims after fixes and before enabling auto-merge. Follow all existing approval gates. Hold changed heads for fresh review. Future event-driven dispatch should consult the same records and skip active or completed reviews for the same key.
 
 ### Manual Codex pickup
 
@@ -88,6 +115,8 @@ Linear Code is a separate paid option. This pilot uses the existing Codex subscr
 ### Keeping the rubric current
 
 This is a starting policy. Once the stage 2 scoreboard is live ([PAT-142](https://linear.app/patndev/issue/PAT-142/stage-2-agent-loop-scoreboard-and-fixed-benchmark-ticket-set)), use its per-lane success and cost data to set the thresholds here. [PAT-143](https://linear.app/patndev/issue/PAT-143/stage-3-tighter-leash-and-faster-generate-verify-small-diffs-ci-as) should tighten the leash further with faster generate → verify and smaller diffs. Neither ticket is implemented here; this rubric only records the rule to align with them once the scoreboard is live.
+
+Local changed-file test selection was evaluated separately ([`docs/local-test-selection.md`](local-test-selection.md), PAT-348). Targeted runs are only a local inner-loop shortcut: the loop, CI, and the local wrapper still gate on full `npm run verify` + `npm run build` (operator docs only remains the single skip via `scripts/ci-docs-only.ts`).
 
 ## How to trigger
 
@@ -203,7 +232,7 @@ Add the label **`resolve-conflicts`** to an open **same-repo** PR to run the sam
 | Estimated spend | $2 |
 | Job timeout | 90 minutes |
 | Same-check streak | stop after 2 consecutive failures on the same check (`typecheck`, `lint`, …) |
-| Diff lines | 400 additions plus deletions from the merge base with `origin/dev` across all commits, including inherited changes (`AGENT_MAX_DIFF_LINES`). On resume, `--max-diff-lines` limits only the cumulative repair since handoff (default 40). On ordinary runs it overrides the branch limit. |
+| Diff lines | 1000 additions plus deletions from the merge base with `origin/dev` across all commits, including inherited changes (`AGENT_MAX_DIFF_LINES`). On resume, `--max-diff-lines` limits only the cumulative repair since handoff (default 40). On ordinary runs it overrides the branch limit. |
 
 Estimated USD uses OpenCode `step_finish.cost` when present; otherwise DeepSeek Flash **peak** rates (cache-miss input $0.30 / cache-hit $0.006 / output $1.20 per 1M tokens) so the cap stays conservative during peak hours.
 
@@ -238,3 +267,50 @@ scripts/agent-loop.sh --dry-run --ticket PAT-0 --title-file /tmp/ticket-title.tx
 ## Local agent setup
 
 For a repeatable local Mac setup, see [`docs/local-agent-setup.md`](local-agent-setup.md).
+
+## Batch exploration
+
+Submit one spec with `npm run --silent triangle -- batch spec.json` or pipe JSON to `batch -`. Start with `--dry-run` to check counts and sample diffs. This example assumes a stored recipe with a random rotation range and a defined fill color on its first layer.
+
+```json
+{
+  "name": "size-vs-rotation-night1",
+  "notes": "Compare size and angle at a fixed seed",
+  "base": "my-recipe",
+  "axes": [
+    { "path": "layers.0.designs.size.max", "values": [20, 40, 80] },
+    { "path": "layers.0.designs.rotate.max", "range": { "from": 0, "to": 90, "steps": 4 } },
+    { "path": "layers.0.designs.fill.color", "values": ["#ffffff", "#ff6600"] }
+  ],
+  "mode": "grid",
+  "seeds": { "mode": "fixed", "seed": "abc" },
+  "overrides": [{ "layers.0.designs.size.max": 60, "canvas.width": 1200 }],
+  "max": 300
+}
+```
+
+The grid produces 24 combinations followed by one explicit variant of the base. For seeded sampling, change `mode` to `"random"` and add `"randomSample": { "count": 200, "seed": "s1" }`. Share the returned `reviewUrl` and counts. The command saves unreviewed rolls and prints one JSON line without images.
+
+See [Batch exploration in the CLI guide](recipes.md#batch-exploration) for seed policies, limits and local scripts.
+
+## Batch review HTTP API
+
+Use the signed-in session and same-origin requests. GET `/api/batches` and
+`/api/batches/:batchId/rolls` accept `limit` (default 50, maximum 500) and the
+previous page's `nextCursor` as `cursor`. The latter accepts `triage=all` (default),
+`unreviewed`, `kept`, or `rejected` and returns lightweight rows. GET
+`/api/batches/:batchId` returns metadata, the stored spec and counts.
+
+POST `/api/batches/:batchId/triage` with action `reject-unreviewed`,
+`keep-starred-reject-rest`, or `set` with 1–500 batch roll IDs in `rollIds` and a
+`status` of `unreviewed`, `kept`, or `rejected`. The optional boolean `starred` on `set` updates the star in the same write. The response contains updated counts.
+POST `/api/rolls/:rollId/triage` accepts the same status or null to restore normal
+visibility. Linked offers, collections and publications prevent rejection (409).
+
+For review tiles use GET `/api/rolls/:rollId.thumb.webp?w=320` (160, 240, 320 or
+480 pixels wide, default 320). These private immutable images are for the UI.
+Agents should return the review URL without fetching thumbnails.
+
+### Morning review
+
+Open the returned reviewUrl or choose a run in /batches. Compact density uses windowed thumbnails. Select a tile to inspect the seed and all changes. Arrows move, K or S keeps and stars, X or R rejects, U restores the last decision and Enter opens the roll. Press ? for shortcuts. Confirm bulk rejection after checking the remaining count. Keep starred & reject the rest applies to the entire batch. Kept rolls appear in /rolls and /artworks. Show rejected in Recent to restore discarded rolls.

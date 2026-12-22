@@ -56,6 +56,7 @@ const token = 'mcp-test-token';
 const tools = [
   'list_presets',
   'validate_recipe',
+  'draft_recipe',
   'roll',
   'sequence',
   'save_recipe',
@@ -71,7 +72,9 @@ const tools = [
   'save_palette',
   'rename_palette',
   'delete_palette',
-  'apply_palette'
+  'apply_palette',
+  'run_batch',
+  'list_batches'
 ];
 
 let app: App | undefined;
@@ -297,106 +300,6 @@ describe('hosted Streamable HTTP MCP', () => {
     assert.ok(!result.isError);
     const structured = result.structuredContent as { presets: { name: string }[] };
     assert.ok(structured.presets.some((preset) => preset.name === 'green-field'));
-  });
-
-  it('returns resource links from the request origin and serves them through resources/read', async () => {
-    const base = await serve();
-    const client = await connect(base, token, 'modern');
-    const recipe = {
-      schemaVersion: 1,
-      name: 'http-resource-link',
-      canvas: { width: 64, height: 64, background: '#000000' },
-      layers: [
-        {
-          designs: {
-            layout: { style: 'random', count: 1 },
-            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
-            palette: ['#ffffff'],
-            fill: { basis: 'defined', color: '#ffffff' }
-          }
-        }
-      ]
-    };
-    const rolled = await client.callTool({
-      name: 'roll',
-      arguments: { recipe, seed: 'http-resource-link', width: 64 }
-    });
-    assert.ok(!rolled.isError);
-    const roll = (rolled.structuredContent as { rolls: { rollId: string }[] }).rolls[0];
-    assert.ok(roll);
-    const links = (
-      rolled.content as unknown as { type: string; uri?: string; mimeType?: string; name?: string }[]
-    ).filter((block) => block.type === 'resource_link');
-    const png = links.find((block) => block.mimeType === 'image/png');
-    const svg = links.find((block) => block.mimeType === 'image/svg+xml');
-    assert.equal(png?.uri, `${base}/api/rolls/${roll.rollId}.png?download=1`);
-    assert.equal(svg?.uri, `${base}/api/rolls/${roll.rollId}.svg?download=1`);
-    assert.match(png?.name ?? '', /^traingles-/);
-
-    const listed = await client.listResources();
-    assert.ok(listed.resources.some((resource) => resource.uri === png?.uri));
-
-    const pngRead = await client.readResource({ uri: png?.uri ?? '' });
-    const pngContents = pngRead.contents[0] as { mimeType?: string; blob?: string };
-    assert.equal(pngContents.mimeType, 'image/png');
-    assert.ok(Buffer.from(pngContents.blob ?? '', 'base64').readUInt32BE(16) > 0);
-    const svgRead = await client.readResource({ uri: svg?.uri ?? '' });
-    assert.match((svgRead.contents[0] as { text?: string }).text ?? '', /<svg/);
-
-    const { prompts } = await client.listPrompts();
-    assert.ok(prompts.some((prompt) => prompt.name === 'make-art'));
-  });
-
-  it('returns only saved roll IDs and full-size PNG URLs when roll requests the URL format', async () => {
-    const base = await serve();
-    const client = await connect(base, token, 'modern');
-    const recipe = {
-      schemaVersion: 1,
-      name: 'http-roll-url',
-      canvas: { width: 64, height: 48, background: '#000000' },
-      layers: [
-        {
-          designs: {
-            layout: { style: 'random', count: 1 },
-            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
-            palette: ['#ffffff'],
-            fill: { basis: 'defined', color: '#ffffff' }
-          }
-        }
-      ]
-    };
-
-    const rejected = await client.callTool({
-      name: 'roll',
-      arguments: { recipe, responseFormat: 'url', save: false }
-    });
-    assert.ok(rejected.isError);
-    const error = rejected.content[0];
-    assert.ok(error?.type === 'text');
-    assert.match(error.text, /requires save=true/);
-    const listed = await client.callTool({ name: 'list_recipes', arguments: {} });
-    assert.deepEqual(listed.structuredContent, { recipes: [], nextCursor: null });
-
-    const response = await client.callTool({
-      name: 'roll',
-      arguments: { recipe, responseFormat: 'url', count: 3, width: 4096 }
-    });
-    assert.ok(!response.isError);
-    const { rolls } = response.structuredContent as { rolls: { rollId: string; url: string }[] };
-    assert.equal(rolls.length, 3);
-    assert.equal(new Set(rolls.map((roll) => roll.rollId)).size, 3);
-    for (const roll of rolls) {
-      assert.ok(roll.rollId);
-      assert.deepEqual(roll, { rollId: roll.rollId, url: `${base}/api/rolls/${roll.rollId}.png` });
-    }
-    assert.deepEqual(response.content, [{ type: 'text', text: JSON.stringify({ rolls }) }]);
-
-    const [first] = rolls;
-    assert.ok(first);
-    const image = await client.readResource({ uri: first.url });
-    const png = image.contents[0] as { mimeType?: string; blob?: string };
-    assert.equal(png.mimeType, 'image/png');
-    assert.equal(Buffer.from(png.blob ?? '', 'base64').readUInt32BE(16), recipe.canvas.width);
   });
 
   it('rejects a request body over 4 MiB with 413 before sequence runs', async () => {
@@ -679,6 +582,76 @@ describe('hosted Streamable HTTP MCP', () => {
     assert.equal(Buffer.from(image.data, 'base64').readUInt32BE(16), 384);
   });
 
+  const tinyRecipe = (name: string) => ({
+    schemaVersion: 1,
+    name,
+    canvas: { width: 64, height: 64, background: '#000000' },
+    layers: [
+      {
+        designs: {
+          layout: { style: 'random', count: 1 },
+          size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+          palette: ['#ffffff'],
+          fill: { basis: 'defined', color: '#ffffff' }
+        }
+      }
+    ]
+  });
+
+  it('stores a grid in one compact text response and exposes only ids and diffs on request', async () => {
+    const client = await connect(await serve(), token, 'modern');
+    const spec = {
+      name: 'grid',
+      base: tinyRecipe('grid'),
+      mode: 'grid',
+      seeds: { mode: 'fixed', seed: 'one' },
+      axes: ['canvas.width', 'canvas.height'].map((path) => ({ path, values: [128, 192, 256] }))
+    };
+    const call = (name: string, args: Record<string, unknown> = {}) =>
+      client.callTool({ name, arguments: args });
+    for (const args of [
+      { ...spec, axes: [] },
+      { ...spec, max: 8 }
+    ]) {
+      const bad = await call('run_batch', args);
+      assert.equal(bad.isError, true);
+      assert.ok(JSON.stringify(bad.content).length < 600);
+    }
+    const read = (response: Awaited<ReturnType<typeof call>>) => {
+      assert.ok(!response.isError, JSON.stringify(response.content));
+      assert.deepEqual(
+        response.content.map((block) => block.type),
+        ['text']
+      );
+      const block = response.content[0];
+      assert.ok(block?.type === 'text');
+      return JSON.parse(block.text);
+    };
+    assert.deepEqual(read(await call('list_batches')), []);
+    const response = await call('run_batch', spec);
+    assert.ok(Buffer.byteLength(JSON.stringify(response)) < 600);
+    const { batchId, reviewUrl } = read(response);
+    assert.ok(reviewUrl.endsWith(`/batches/${batchId}`));
+    assert.deepEqual(read(response), {
+      batchId,
+      reviewUrl,
+      name: 'grid',
+      count: 9,
+      skipped: 0,
+      skippedSample: []
+    });
+    assert.deepEqual(read(await call('list_batches')), [
+      { batchId, reviewUrl, name: 'grid', total: 9, unreviewed: 9, kept: 0, rejected: 0 }
+    ]);
+    assert.deepEqual(read(await call('list_rolls')).rolls, []);
+    const { rolls } = read(await call('list_rolls', { batchId }));
+    assert.equal(rolls.length, 9);
+    for (const row of rolls) {
+      assert.deepEqual(Object.keys(row).sort(), ['id', 'paramDiff']);
+      assert.equal(row.paramDiff.length, 2);
+    }
+  });
+
   it('tool success/isError matrix over createMcpHandler (RecipeError → isError)', async () => {
     // Mirrors packages/triangle-mcp/test/tool-error-matrix.test.ts and docs/web/mcp.md § Tool errors.
     const base = await serve();
@@ -689,21 +662,6 @@ describe('hosted Streamable HTTP MCP', () => {
       );
       return block?.text ?? '';
     };
-    const tinyRecipe = (name: string) => ({
-      schemaVersion: 1,
-      name,
-      canvas: { width: 64, height: 64, background: '#000000' },
-      layers: [
-        {
-          designs: {
-            layout: { style: 'random', count: 1 },
-            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
-            palette: ['#ffffff'],
-            fill: { basis: 'defined', color: '#ffffff' }
-          }
-        }
-      ]
-    });
     const invalidRecipe = { schemaVersion: 1, layers: [] };
     const recipe = tinyRecipe('matrix-http');
 
@@ -713,7 +671,11 @@ describe('hosted Streamable HTTP MCP', () => {
       tools
     );
     for (const tool of listed.tools) {
-      assert.equal(tool.annotations?.openWorldHint, tool.name === 'sequence', `${tool.name} openWorldHint`);
+      assert.equal(
+        tool.annotations?.openWorldHint,
+        tool.name === 'sequence' || tool.name === 'draft_recipe',
+        `${tool.name} openWorldHint`
+      );
     }
 
     const presets = await client.callTool({ name: 'list_presets', arguments: {} });

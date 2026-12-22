@@ -12,7 +12,7 @@ const serverBuildPath = path.join(projectRoot, 'build', 'server', 'index.js');
 
 let buildPromise: Promise<ServerBuild> | undefined;
 
-async function loadServerBuild(): Promise<ServerBuild> {
+export async function loadServerBuild(): Promise<ServerBuild> {
   await ensureReactRouterBuild();
   if (!existsSync(serverBuildPath)) {
     throw new Error(`React Router server build missing at ${serverBuildPath}`);

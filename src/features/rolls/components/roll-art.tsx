@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
+import { RejectItem } from './reject-item';
 import { formatRelativeTime, rollTransitionName } from './roll-time';
 
 export function RollArt({
@@ -121,6 +122,7 @@ export function RollArt({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            <RejectItem roll={roll} />
             <DropdownMenuItem className="min-h-11" onSelect={() => onExport('png')}>
               Download PNG
             </DropdownMenuItem>

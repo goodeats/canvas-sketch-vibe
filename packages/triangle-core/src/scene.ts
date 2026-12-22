@@ -69,6 +69,8 @@ export type SceneBlend = 'normal' | 'multiply' | 'screen';
 
 /** Present when the recipe has more than one layer or any non-default opacity/blend. */
 export interface SceneLayer {
+  /** Canvas-relative SVG/PNG clip, independent of the layout frame. */
+  region?: import('./recipe/parse-recipe.js').RecipeLayer['region'];
   index: number;
   name?: string;
   opacity: number;

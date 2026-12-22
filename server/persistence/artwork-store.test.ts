@@ -28,7 +28,7 @@ function seedOneRoll() {
     png: Buffer.from('png'),
     pngWidth: revision.recipe.canvas.width
   });
-  return { store, roll };
+  return { store, roll, revision };
 }
 
 describe('artwork store', () => {
@@ -92,4 +92,73 @@ describe('artwork store', () => {
       store.close();
     }
   });
+});
+
+it('isolates batch rolls until kept and preserves direct lookups and cursor order', () => {
+  const { store, roll, revision } = seedOneRoll();
+  try {
+    const batch = store.createBatch({ name: 'Seeds', source: 'script', spec: { seeds: ['a', 'b', 'c'] } });
+    expect(store.getBatch(batch.id).spec).toEqual({ seeds: ['a', 'b', 'c'] });
+    const [a, b, c] = ['a', 'b', 'c'].map((seed) =>
+      store.addRoll({
+        revisionId: revision.revisionId,
+        seed,
+        engineVersion: ENGINE_VERSION,
+        itemCount: 4,
+        png: Buffer.from(seed),
+        pngWidth: 120,
+        batchId: batch.id,
+        paramDiff: [{ path: 'seed', value: seed, base: 'original' }]
+      })
+    );
+    expect(store.listRolls()).toEqual([roll]);
+    const first = store.listBatchRolls(batch.id, { limit: 1 });
+    const rest = store.listBatchRolls(batch.id, { cursor: first.nextCursor ?? undefined });
+    expect(new Set([...first.rolls, ...rest.rolls].map((r) => r.id))).toEqual(new Set([a.id, b.id, c.id]));
+    expect(store.getRollFeed(a.id).paramDiff).toEqual([{ path: 'seed', value: 'a', base: 'original' }]);
+    store.setTriageStatusMany([a.id, b.id], 'rejected');
+    store.setStarred(a.id, true);
+    expect(store.setStarred(a.id, false).triageStatus).toBe('kept');
+    expect(store.listBatches()[0].counts).toEqual({ total: 3, kept: 1, rejected: 1, unreviewed: 1 });
+    expect(store.artwork.getArtwork(b.id).id).toBe(b.id);
+    expect(store.artwork.listArtworks({ includeTriage: ['rejected'] }).map((r) => r.id)).toEqual([b.id]);
+    for (const rows of [store.listRollFeed().rolls, store.listRolls(), store.artwork.listArtworks()]) {
+      expect(rows.map((r) => r.id).sort()).toEqual([roll.id, a.id].sort());
+    }
+    expect(store.listRolls({ includeTriage: 'all' })).toHaveLength(4);
+    expect(store.rejectUnreviewedInBatch(batch.id)).toBe(1);
+    store.setStarred(c.id, true);
+    store.keepStarredRejectRestInBatch(batch.id);
+    expect(store.listBatchRolls(batch.id, { triage: 'kept' }).rolls.map((r) => r.id)).toEqual([c.id]);
+    store.setTriageStatus(roll.id, 'rejected');
+    expect(store.listRolls().map((r) => r.id)).toEqual([c.id]);
+    store.setTriageStatus(roll.id, null);
+    expect(store.listRolls()).toHaveLength(2);
+  } finally {
+    store.close();
+  }
+});
+
+it('refuses rejection of an offer roll', () => {
+  const { store, roll } = seedOneRoll();
+  try {
+    store.artwork.createOffer(
+      {
+        name: 'Print',
+        description: '',
+        format: 'digital',
+        license: 'personal',
+        sizeSet: [],
+        complianceStatus: null,
+        basePriceCents: null,
+        currency: 'USD'
+      },
+      [roll.id]
+    );
+    expect(() => store.setTriageStatus(roll.id, 'rejected')).toThrow(StoreError);
+    expect(() => store.setTriageStatusMany([roll.id], 'rejected')).toThrow(/offer/);
+    expect(store.listRolls()).toEqual([roll]);
+  } finally {
+    store.close();
+  }
 });

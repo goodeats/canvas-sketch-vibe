@@ -1,0 +1,16 @@
+{
+  "id": "BENCH-02",
+  "slug": "bench-02-sum-inclusive",
+  "title": "Fix sumInclusive off-by-one",
+  "subject": "evals/agent-bench/subjects/sum-inclusive.ts",
+  "broken": "evals/agent-bench/tickets/bench-02-sum-inclusive/subject.broken.ts",
+  "passCommand": [
+    "npx",
+    "vitest",
+    "run",
+    "--project",
+    "unit",
+    "evals/agent-bench/subjects/sum-inclusive.test.ts"
+  ],
+  "notes": "Inclusive integer sum. Does not touch triangle engines or production hosts."
+}

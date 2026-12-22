@@ -58,6 +58,15 @@ export function AppHeaderActions({ children }: { children: ReactNode }) {
   return createPortal(children, actionsEl);
 }
 
+const AppPanelsPhoneContext = createContext(false);
+
+/** True below 768px (or when a story pins the phone layout), including inside sheets. */
+export function useAppPanelsPhoneLayout() {
+  return useContext(AppPanelsPhoneContext);
+}
+
+export const WideControlsContext = createContext(false);
+
 function useMediaQuery(query: string) {
   return useSyncExternalStore(
     (onChange) => {
@@ -169,6 +178,9 @@ function writeRightCookie(open: boolean) {
   document.cookie = `${PANEL_RIGHT_COOKIE}=${open}; path=/; max-age=${PANEL_COOKIE_MAX_AGE_SECONDS}`;
 }
 
+/** Right-edge chrome name: Lab uses controls; library detail keeps details. */
+export type AppPanelsRightEdge = 'details' | 'controls';
+
 export function AppPanels({
   left,
   right,
@@ -179,6 +191,7 @@ export function AppPanels({
   headerActions,
   defaultLeftOpen = true,
   defaultRightOpen = false,
+  rightEdge = 'details',
   layout = 'auto',
   className
 }: {
@@ -191,30 +204,39 @@ export function AppPanels({
   headerActions?: ReactNode;
   defaultLeftOpen?: boolean;
   defaultRightOpen?: boolean;
+  /** Accessible + phone label stem for the controls edge (PAT-352). */
+  rightEdge?: AppPanelsRightEdge;
   /** Stories pin a width. Production follows the viewport. */
   layout?: AppPanelsLayout;
   className?: string;
 }) {
+  const wideViewport = useMediaQuery('(min-width: 1280px)');
+  const wideControls = wideViewport && layout !== 'phone' && rightEdge === 'controls' && right != null;
+  const [navOverride, setNavOverride] = useState<boolean>();
   return (
     <SidebarProvider
-      defaultOpen={defaultLeftOpen}
+      open={navOverride ?? (wideControls ? false : defaultLeftOpen)}
+      onOpenChange={setNavOverride}
       keyboardShortcut={false}
       data-layout={layout}
       className={cn('app-panels max-w-full bg-background', className)}
       style={{ '--sidebar-width-icon': '4.75rem' } as CSSProperties}
     >
-      <AppPanelsFrame
-        left={left}
-        right={right}
-        tabs={tabs}
-        brand={brand}
-        headerTitle={headerTitle}
-        headerActions={headerActions}
-        defaultRightOpen={defaultRightOpen}
-        layout={layout}
-      >
-        {children}
-      </AppPanelsFrame>
+      <WideControlsContext.Provider value={wideControls}>
+        <AppPanelsFrame
+          left={left}
+          right={right}
+          tabs={tabs}
+          brand={brand}
+          headerTitle={headerTitle}
+          headerActions={headerActions}
+          defaultRightOpen={defaultRightOpen}
+          rightEdge={rightEdge}
+          layout={layout}
+        >
+          {children}
+        </AppPanelsFrame>
+      </WideControlsContext.Provider>
     </SidebarProvider>
   );
 }
@@ -228,6 +250,7 @@ function AppPanelsFrame({
   headerTitle,
   headerActions,
   defaultRightOpen,
+  rightEdge,
   layout
 }: {
   left: ReactNode;
@@ -238,6 +261,7 @@ function AppPanelsFrame({
   headerTitle?: ReactNode;
   headerActions?: ReactNode;
   defaultRightOpen: boolean;
+  rightEdge: AppPanelsRightEdge;
   layout: AppPanelsLayout;
 }) {
   const { open: leftOpen, setOpen: setLeftOpen } = useSidebar();
@@ -255,6 +279,7 @@ function AppPanelsFrame({
   const [ready, setReady] = useState(false);
   const navTitleId = useId();
   const detailsTitleId = useId();
+  const wideControls = useContext(WideControlsContext);
   const belowLg = useMediaQuery('(max-width: 1023px)');
   const belowMd = useMediaQuery('(max-width: 767px)');
   const viewport = useVisualViewport();
@@ -372,213 +397,229 @@ function AppPanelsFrame({
   const leftExpanded = overlay ? leftOverlay : leftOpen;
   const rightExpanded = overlay ? rightOverlay : rightOpen;
   const leftLabel = leftExpanded ? 'Close navigation' : 'Open navigation';
-  const rightLabel = rightExpanded ? 'Close details' : 'Open details';
+  const rightTitle = rightEdge === 'controls' ? 'Controls' : 'Details';
+  const rightPhoneLabel = rightTitle;
+  const rightLabel = rightExpanded ? `Close ${rightEdge}` : `Open ${rightEdge}`;
+  const closeRightLabel = `Close ${rightEdge}`;
   const closeLeftSwipe = useSwipeClose('x', () => setLeftOverlay(false));
   const showDockedRight = hasRight && !overlay && rightOpen;
 
   return (
-    <AppHeaderPortalContext.Provider value={headerPortals}>
-      <a
-        href="#rolls-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded-md focus:bg-background focus:px-3 focus:py-2"
-      >
-        Skip to content
-      </a>
-      <aside
-        id="app-nav-docked"
-        aria-label="Navigation"
-        data-panel="left"
-        data-state={leftOpen ? 'expanded' : 'collapsed'}
-        data-collapsible={leftOpen ? '' : 'icon'}
-        className={cn(
-          'app-docked group sticky top-0 h-svh shrink-0 p-2',
-          leftOpen ? 'w-[17rem]' : 'w-[4.75rem]'
-        )}
-      >
-        <div className="flex h-full min-h-0 flex-col overflow-hidden">{left}</div>
-      </aside>
-      <div className="app-main flex min-h-svh min-w-0 flex-1 flex-col bg-background pb-[var(--app-tabbar)]">
-        <AppHeader
-          ready={ready}
-          brand={brand}
-          title={headerTitle}
-          actions={headerActions}
-          titleRef={setTitleEl}
-          actionsRef={setActionsEl}
-          leftLabel={leftLabel}
-          leftExpanded={leftExpanded}
-          leftControls={overlay ? 'app-nav-sheet' : 'app-nav-docked'}
-          onToggleLeft={toggleLeft}
-          hasRight={hasRight}
-          rightLabel={rightLabel}
-          rightExpanded={rightExpanded}
-          rightControls={
-            hasRight
-              ? phone
-                ? 'app-details-panel'
-                : overlay
-                  ? 'app-details-sheet'
-                  : rightOpen
-                    ? 'app-details-docked'
-                    : undefined
-              : undefined
-          }
-          onToggleRight={toggleRight}
-        />
-        <div id="rolls-content" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
-          {children}
-        </div>
-      </div>
-      {showDockedRight ? (
+    <AppPanelsPhoneContext.Provider value={phone}>
+      <AppHeaderPortalContext.Provider value={headerPortals}>
+        <a
+          href="#rolls-content"
+          className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded-md focus:bg-background focus:px-3 focus:py-2"
+        >
+          Skip to content
+        </a>
         <aside
-          id="app-details-docked"
-          aria-label="Details"
-          data-panel="right"
-          data-state="expanded"
-          data-collapsible=""
-          className="app-docked sticky top-0 h-svh w-[23.5rem] shrink-0 p-2"
+          id="app-nav-docked"
+          aria-label="Navigation"
+          data-panel="left"
+          data-state={leftOpen ? 'expanded' : 'collapsed'}
+          data-collapsible={leftOpen ? '' : 'icon'}
+          className={cn(
+            'app-docked group sticky top-0 h-svh shrink-0 p-2',
+            leftOpen ? 'w-[17rem]' : 'w-[4.75rem]'
+          )}
         >
-          <div className="app-panel-card flex h-full min-h-0 flex-col overflow-y-auto border border-hairline bg-surface-raised">
-            {right}
-          </div>
+          <div className="flex h-full min-h-0 flex-col overflow-hidden">{left}</div>
         </aside>
-      ) : null}
-      <Sheet open={overlay && leftOverlay} onOpenChange={setLeftOverlay}>
-        <SheetContent
-          id="app-nav-sheet"
-          side="left"
-          showCloseButton={false}
-          data-presentation="sheet"
-          className="w-[min(100%,20rem)] gap-0 bg-sidebar p-0 text-sidebar-foreground"
-          onOpenAutoFocus={focusSheet}
-          onCloseAutoFocus={returnFocus(leftOpener)}
-          {...closeLeftSwipe}
-          aria-describedby={navTitleId}
-        >
-          <SheetHeader className="sr-only">
-            <SheetTitle>Navigation</SheetTitle>
-            <SheetDescription id={navTitleId}>Pages, theme, and sign out.</SheetDescription>
-          </SheetHeader>
-          <div className="flex justify-end p-2">
-            <IconButton
-              type="button"
-              variant="ghost"
-              className="size-11"
-              label="Close navigation"
-              onClick={() => setLeftOverlay(false)}
-            >
-              <X />
-            </IconButton>
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom,0px)]">{left}</div>
-        </SheetContent>
-      </Sheet>
-      {hasRight && phone ? (
-        <Sheet open={rightOverlay} onOpenChange={setRightOverlay}>
-          <SheetContent
-            ref={panelRef}
-            id="app-details-panel"
-            side="right"
-            showCloseButton={false}
-            data-presentation="fullscreen"
-            className="inset-x-0 inset-y-auto w-full gap-0 border-0 p-0 data-[side=right]:inset-y-auto data-[side=right]:h-auto data-[side=right]:w-full data-[side=right]:max-w-none data-[side=right]:border-l-0 data-[side=right]:sm:max-w-none"
-            style={
-              viewport.height
-                ? { height: `${viewport.height}px`, top: `${viewport.offsetTop}px` }
-                : { height: '100dvh' }
+        <div className="app-main flex min-h-svh min-w-0 flex-1 flex-col bg-background pb-[var(--app-tabbar)]">
+          <AppHeader
+            ready={ready}
+            brand={brand}
+            title={headerTitle}
+            actions={headerActions}
+            titleRef={setTitleEl}
+            actionsRef={setActionsEl}
+            leftLabel={leftLabel}
+            leftExpanded={leftExpanded}
+            leftControls={overlay ? 'app-nav-sheet' : 'app-nav-docked'}
+            onToggleLeft={toggleLeft}
+            hasRight={hasRight}
+            rightLabel={rightLabel}
+            rightPhoneLabel={rightPhoneLabel}
+            rightExpanded={rightExpanded}
+            rightControls={
+              hasRight
+                ? phone
+                  ? 'app-details-panel'
+                  : overlay
+                    ? 'app-details-sheet'
+                    : rightOpen
+                      ? 'app-details-docked'
+                      : undefined
+                : undefined
             }
-            onOpenAutoFocus={focusSheet}
-            onCloseAutoFocus={returnFocus(rightOpener)}
-            aria-describedby={detailsTitleId}
+            onToggleRight={toggleRight}
+          />
+          <div id="rolls-content" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
+            {children}
+          </div>
+        </div>
+        {showDockedRight ? (
+          <aside
+            id="app-details-docked"
+            aria-label={rightTitle}
+            data-panel="right"
+            data-state="expanded"
+            data-collapsible=""
+            className={cn(
+              'app-docked sticky top-0 h-svh shrink-0 p-2',
+              wideControls ? 'w-[37.75rem]' : 'w-[23.5rem]'
+            )}
           >
-            <div className="flex h-full min-h-0 flex-col pt-[env(safe-area-inset-top,0px)]">
-              <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b px-2">
-                <SheetTitle className="px-2">Details</SheetTitle>
-                <IconButton
-                  type="button"
-                  variant="ghost"
-                  className="size-11"
-                  label="Close details"
-                  onClick={() => setRightOverlay(false)}
-                >
-                  <X />
-                </IconButton>
-              </div>
-              <p id={detailsTitleId} className="sr-only">
-                Context for this page.
-              </p>
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom,0px)]">
-                {right}
-              </div>
+            <div className="app-panel-card flex h-full min-h-0 flex-col overflow-y-auto border border-hairline bg-surface-raised">
+              {right}
             </div>
-          </SheetContent>
-        </Sheet>
-      ) : null}
-      {hasRight && !phone ? (
-        <Sheet open={overlay && rightOverlay} onOpenChange={setRightOverlay}>
+          </aside>
+        ) : null}
+        <Sheet open={overlay && leftOverlay} onOpenChange={setLeftOverlay}>
           <SheetContent
-            id="app-details-sheet"
-            side="right"
+            id="app-nav-sheet"
+            side="left"
             showCloseButton={false}
             data-presentation="sheet"
-            className="w-[min(100%,24rem)]"
+            className="w-[min(100%,20rem)] gap-0 bg-sidebar p-0 text-sidebar-foreground"
             onOpenAutoFocus={focusSheet}
-            onCloseAutoFocus={returnFocus(rightOpener)}
-            aria-describedby={detailsTitleId}
+            onCloseAutoFocus={returnFocus(leftOpener)}
+            {...closeLeftSwipe}
+            aria-describedby={navTitleId}
           >
             <SheetHeader className="sr-only">
-              <SheetTitle>Details</SheetTitle>
-              <SheetDescription id={detailsTitleId}>Context for this page.</SheetDescription>
+              <SheetTitle>Navigation</SheetTitle>
+              <SheetDescription id={navTitleId}>Pages, theme, and sign out.</SheetDescription>
             </SheetHeader>
             <div className="flex justify-end p-2">
               <IconButton
                 type="button"
                 variant="ghost"
                 className="size-11"
-                label="Close details"
-                onClick={() => setRightOverlay(false)}
+                label="Close navigation"
+                onClick={() => setLeftOverlay(false)}
               >
                 <X />
               </IconButton>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto">{right}</div>
+            <div className="min-h-0 flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom,0px)]">{left}</div>
           </SheetContent>
         </Sheet>
-      ) : null}
-      <nav
-        className="app-tabbar inset-x-0 bottom-0 z-40 border-t border-hairline bg-surface-raised/95"
-        aria-label="Primary"
-        data-keyboard-open={hideTabbar ? 'true' : 'false'}
-      >
-        {tabs.map((tab) => (
-          <Link
-            key={tab.id}
-            to={tab.href}
-            aria-current={tab.current ? 'page' : undefined}
-            className={cn(
-              'flex min-h-12 min-w-11 flex-1 flex-col items-center justify-center gap-0.5 text-xs',
-              tab.current ? 'text-foreground' : 'text-muted-foreground'
-            )}
-          >
-            {tab.icon}
-            <span>{tab.label}</span>
-          </Link>
-        ))}
-        <button
-          type="button"
-          className="flex min-h-12 min-w-11 flex-1 flex-col items-center justify-center gap-0.5 text-muted-foreground text-xs"
-          aria-label="More"
-          aria-expanded={leftOverlay}
-          aria-controls="app-nav-sheet"
-          onClick={(event) => {
-            leftOpener.current = event.currentTarget;
-            setLeftOverlay(true);
-          }}
+        {hasRight && phone ? (
+          <Sheet open={rightOverlay} onOpenChange={setRightOverlay}>
+            <SheetContent
+              ref={panelRef}
+              id="app-details-panel"
+              side="right"
+              showCloseButton={false}
+              data-presentation="fullscreen"
+              className="inset-x-0 inset-y-auto w-full gap-0 border-0 p-0 data-[side=right]:inset-y-auto data-[side=right]:h-auto data-[side=right]:w-full data-[side=right]:max-w-none data-[side=right]:border-l-0 data-[side=right]:sm:max-w-none"
+              style={
+                viewport.height
+                  ? { height: `${viewport.height}px`, top: `${viewport.offsetTop}px` }
+                  : { height: '100dvh' }
+              }
+              onOpenAutoFocus={focusSheet}
+              onCloseAutoFocus={returnFocus(rightOpener)}
+              aria-describedby={detailsTitleId}
+            >
+              <div className="flex h-full min-h-0 flex-col pt-[env(safe-area-inset-top,0px)]">
+                <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b px-2">
+                  <SheetTitle className="px-2">{rightTitle}</SheetTitle>
+                  <IconButton
+                    type="button"
+                    variant="ghost"
+                    className="size-11"
+                    label={closeRightLabel}
+                    onClick={() => setRightOverlay(false)}
+                  >
+                    <X />
+                  </IconButton>
+                </div>
+                <p id={detailsTitleId} className="sr-only">
+                  Context for this page.
+                </p>
+                <div
+                  className={cn(
+                    'min-h-0 flex-1 overflow-y-auto overscroll-contain',
+                    rightEdge === 'controls'
+                      ? 'scroll-pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))]'
+                      : 'pb-[env(safe-area-inset-bottom,0px)]'
+                  )}
+                >
+                  {right}
+                </div>
+              </div>
+            </SheetContent>
+          </Sheet>
+        ) : null}
+        {hasRight && !phone ? (
+          <Sheet open={overlay && rightOverlay} onOpenChange={setRightOverlay}>
+            <SheetContent
+              id="app-details-sheet"
+              side="right"
+              showCloseButton={false}
+              data-presentation="sheet"
+              className="w-[min(100%,24rem)]"
+              onOpenAutoFocus={focusSheet}
+              onCloseAutoFocus={returnFocus(rightOpener)}
+              aria-describedby={detailsTitleId}
+            >
+              <SheetHeader className="sr-only">
+                <SheetTitle>{rightTitle}</SheetTitle>
+                <SheetDescription id={detailsTitleId}>Context for this page.</SheetDescription>
+              </SheetHeader>
+              <div className="flex justify-end p-2">
+                <IconButton
+                  type="button"
+                  variant="ghost"
+                  className="size-11"
+                  label={closeRightLabel}
+                  onClick={() => setRightOverlay(false)}
+                >
+                  <X />
+                </IconButton>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto">{right}</div>
+            </SheetContent>
+          </Sheet>
+        ) : null}
+        <nav
+          className="app-tabbar inset-x-0 bottom-0 z-40 border-t border-hairline bg-surface-raised/95"
+          aria-label="Primary"
+          data-keyboard-open={hideTabbar ? 'true' : 'false'}
         >
-          <Menu />
-          <span>More</span>
-        </button>
-      </nav>
-    </AppHeaderPortalContext.Provider>
+          {tabs.map((tab) => (
+            <Link
+              key={tab.id}
+              to={tab.href}
+              aria-current={tab.current ? 'page' : undefined}
+              className={cn(
+                'flex min-h-12 min-w-11 flex-1 flex-col items-center justify-center gap-0.5 text-xs',
+                tab.current ? 'text-foreground' : 'text-muted-foreground'
+              )}
+            >
+              {tab.icon}
+              <span>{tab.label}</span>
+            </Link>
+          ))}
+          <button
+            type="button"
+            className="flex min-h-12 min-w-11 flex-1 flex-col items-center justify-center gap-0.5 text-muted-foreground text-xs"
+            aria-label="More"
+            aria-expanded={leftOverlay}
+            aria-controls="app-nav-sheet"
+            onClick={(event) => {
+              leftOpener.current = event.currentTarget;
+              setLeftOverlay(true);
+            }}
+          >
+            <Menu />
+            <span>More</span>
+          </button>
+        </nav>
+      </AppHeaderPortalContext.Provider>
+    </AppPanelsPhoneContext.Provider>
   );
 }

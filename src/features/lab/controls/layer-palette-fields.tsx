@@ -10,7 +10,9 @@ export function LayerPaletteFields({
   index,
   recipeName,
   issues,
-  edit
+  edit,
+  swatchHidden,
+  onSwatchHiddenChange
 }: LayerGroupProps & { index: number; recipeName: string | null }) {
   const [paletteSource, setPaletteSource] = useState<LayerPaletteSource | null>(null);
   return (
@@ -21,22 +23,25 @@ export function LayerPaletteFields({
         path={`${prefix}.designs.palette`}
         colors={layer.designs.palette}
         issues={issues}
+        hidden={swatchHidden?.palette ?? []}
         onChange={(colors) =>
           edit((next) => {
             next.designs.palette = colors;
           })
         }
+        onHiddenChange={(hidden) => onSwatchHiddenChange?.('palette', hidden)}
       />
       <SavedPaletteActions
         colors={layer.designs.palette}
         layerIndex={index}
         recipeName={recipeName}
         source={paletteSource}
-        onColors={(colors) =>
+        onColors={(colors) => {
           edit((next) => {
             next.designs.palette = colors;
-          })
-        }
+          });
+          onSwatchHiddenChange?.('palette', []);
+        }}
         onSource={setPaletteSource}
       />
     </>

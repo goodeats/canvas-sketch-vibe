@@ -1,6 +1,7 @@
 # Design system
 
 Signed-in UI shares one set of tokens and a few layout primitives. Add a new page with those, not a fresh sidebar or a pile of one-off padding classes.
+Before adding labels, badges, decoration, or copy, read [`.cursor/skills/ui-anti-slop/SKILL.md`](../.cursor/skills/ui-anti-slop/SKILL.md).
 
 ## Tokens
 
@@ -45,8 +46,10 @@ Light is warm paper: the nav is one step darker than the content well. Dark keep
 - `.empty-state` — dashed well for an empty library section.
 - Lab **design stack rows** (`DesignStackList` / `DesignStackRow`) — grip, eye,
   summary, and − matching compact layer rows; `min-h-11` touch targets; paint
-  stacks mark every visible pass, single-valued stacks mark the topmost visible
-  entry as Active.
+  stacks show the total count and draw all visible entries bottom to top.
+  Single-valued stacks show usage against the total, mark the top visible entry
+  “In use” and dim visible alternatives. Group sections under Layer, Shape,
+  Color and Image & effects.
 
 ## Layouts
 

@@ -28,6 +28,7 @@ Only the paths listed in `PATH_ALLOWLIST` / `EXTENSIONLESS_ALLOWLIST` in
 `scripts/check-structure.ts` (mirrored in the doc) may stay non-TypeScript.
 `public/sw.js` is the sole hand-written JS file (browser service worker).
 Shell wrappers under `scripts/*.sh` stay bash because GitHub Actions / Fly
-invoke them as entrypoints; they must only call TypeScript.
+invoke them as entrypoints; they must only call TypeScript. Agent-bench
+scoreboard rows use `.jsonl` (see `ALLOWED_EXTENSIONS`).
 
 Enforced by `npm run check:structure`.
