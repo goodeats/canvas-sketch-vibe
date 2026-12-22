@@ -154,6 +154,11 @@ test.describe('responsive shell', () => {
     const field = await width.boundingBox();
     expect(field?.y ?? 0).toBeGreaterThanOrEqual(0);
     expect((field?.y ?? 0) + (field?.height ?? 0)).toBeLessThanOrEqual(500);
+    const saveButton = panel.getByRole('button', { name: 'Save as roll' });
+    await expect(saveButton).toBeVisible();
+    const saveBox = await saveButton.boundingBox();
+    expect(saveBox?.y ?? 0).toBeGreaterThanOrEqual(0);
+    expect((saveBox?.y ?? 0) + (saveBox?.height ?? 0)).toBeLessThanOrEqual(500);
 
     await panel.getByRole('button', { name: 'Close controls' }).click();
     await expect(panel).toBeHidden();

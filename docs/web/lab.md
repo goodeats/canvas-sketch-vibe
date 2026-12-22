@@ -147,6 +147,10 @@ are typing in an input.
 
 ## Save and re-roll
 
+On a phone, **Save**, **Re-roll**, and **Export** stay pinned to the bottom of
+the **Controls** sheet, above the on-screen keyboard and the safe-area inset, so
+you never have to scroll back up to save.
+
 - **Save as roll** stores the current recipe, this exact seed, the pinned
   engine, and a full-size PNG. The roll appears at the top of [Rolls](/rolls)
   straight away.

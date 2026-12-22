@@ -11,6 +11,10 @@ export const NEW_SEED_TOOLTIP = 'New variation — rolls a fresh seed without sa
 
 export const COPY_SEED_TOOLTIP = 'Copy seed key to reuse or share this exact variation';
 
+export const SAVE_ROLL_LABEL = 'Save';
+export const REROLL_LABEL = 'Re-roll';
+export const EXPORT_LABEL = 'Export';
+
 export const SAVE_ROLL_TOOLTIP = 'Save roll — keeps this exact seed';
 
 export const REROLL_TOOLTIP = 'Save new variation — rolls a new seed and saves as a roll';
