@@ -80,47 +80,50 @@ export class RecipeRevisionStore {
     assertReleasedEngine(engineVersion);
     assertEngineFeatureGates(recipe, engineVersion);
 
-    return this.db.transaction((tx) => {
-      const existing = tx.select().from(recipes).where(eq(recipes.name, name)).get();
-      const timestamp = now();
-      const recipeId = existing?.id ?? randomUUID();
-      if (!existing) {
-        tx.insert(recipes).values({ id: recipeId, name, createdAt: timestamp, updatedAt: timestamp }).run();
-      }
+    return this.db.transaction(
+      (tx) => {
+        const existing = tx.select().from(recipes).where(eq(recipes.name, name)).get();
+        const timestamp = now();
+        const recipeId = existing?.id ?? randomUUID();
+        if (!existing) {
+          tx.insert(recipes).values({ id: recipeId, name, createdAt: timestamp, updatedAt: timestamp }).run();
+        }
 
-      const latest = tx
-        .select()
-        .from(recipeRevisions)
-        .where(eq(recipeRevisions.recipeId, recipeId))
-        .orderBy(desc(recipeRevisions.revision))
-        .get();
-      if (latest && isDeepStrictEqual(JSON.parse(latest.recipeJson), input)) {
-        return { revision: this.toStored(name, latest), created: false };
-      }
+        const latest = tx
+          .select()
+          .from(recipeRevisions)
+          .where(eq(recipeRevisions.recipeId, recipeId))
+          .orderBy(desc(recipeRevisions.revision))
+          .get();
+        if (latest && isDeepStrictEqual(JSON.parse(latest.recipeJson), input)) {
+          return { revision: this.toStored(name, latest), created: false };
+        }
 
-      const row = {
-        id: randomUUID(),
-        recipeId,
-        revision: (latest?.revision ?? 0) + 1,
-        recipeJson: JSON.stringify(input),
-        engineVersion,
-        createdAt: timestamp
-      };
-      tx.insert(recipeRevisions).values(row).run();
-      tx.update(recipes).set({ updatedAt: timestamp }).where(eq(recipes.id, recipeId)).run();
-      return {
-        revision: {
+        const row = {
+          id: randomUUID(),
           recipeId,
-          name,
-          revisionId: row.id,
-          revision: row.revision,
+          revision: (latest?.revision ?? 0) + 1,
+          recipeJson: JSON.stringify(input),
           engineVersion,
-          json: input,
-          recipe
-        },
-        created: true
-      };
-    });
+          createdAt: timestamp
+        };
+        tx.insert(recipeRevisions).values(row).run();
+        tx.update(recipes).set({ updatedAt: timestamp }).where(eq(recipes.id, recipeId)).run();
+        return {
+          revision: {
+            recipeId,
+            name,
+            revisionId: row.id,
+            revision: row.revision,
+            engineVersion,
+            json: input,
+            recipe
+          },
+          created: true
+        };
+      },
+      { behavior: 'immediate' }
+    );
   }
 
   /**
@@ -134,10 +137,13 @@ export class RecipeRevisionStore {
     assertReleasedEngine(options.engineVersion);
     const original = this.getRevision(ref, options.revision);
     assertEngineFeatureGates(original.recipe, options.engineVersion);
-    return this.db.transaction((tx) => {
-      const { revision, created } = this.copyRevisionAtEngine(tx, original, options.engineVersion);
-      return { original, revision, created };
-    });
+    return this.db.transaction(
+      (tx) => {
+        const { revision, created } = this.copyRevisionAtEngine(tx, original, options.engineVersion);
+        return { original, revision, created };
+      },
+      { behavior: 'immediate' }
+    );
   }
 
   /**

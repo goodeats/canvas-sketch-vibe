@@ -123,6 +123,7 @@ export function openMigratedSqlite(
   sqlite.pragma('foreign_keys = ON');
   // Hosted deploys replicate with Litestream, which briefly holds write locks while it checkpoints.
   sqlite.pragma('busy_timeout = 5000');
+  if (file !== ':memory:') sqlite.pragma('journal_mode = WAL');
   const db = drizzle(sqlite, { schema });
   migrate(db, { migrationsFolder });
   return sqlite;
@@ -201,33 +202,36 @@ export class RecipeStore {
       input.scene !== undefined
         ? JSON.stringify(input.scene)
         : (input.sceneJson ?? this.rollStore.readSceneJson(input.rollId) ?? null);
-    return this.db.transaction((tx) => {
-      const { revision, created } = this.revisions.copyRevisionAtEngine(
-        tx,
-        originalRevision,
-        input.engineVersion
-      );
-      const id = randomUUID();
-      this.rollStore.assertParentLink(id, input.rollId, tx);
-      this.rollStore.insertRollRow(tx, {
-        id,
-        revisionId: revision.revisionId,
-        seed: original.seed,
-        engineVersion: input.engineVersion,
-        itemCount: input.itemCount,
-        png: input.png,
-        pngWidth: input.pngWidth,
-        sceneJson,
-        parentRollId: input.rollId
-      });
-      return {
-        original,
-        originalRevision,
-        revision,
-        createdRevision: created,
-        roll: this.rollStore.getRollRow(id, tx)
-      };
-    });
+    return this.db.transaction(
+      (tx) => {
+        const { revision, created } = this.revisions.copyRevisionAtEngine(
+          tx,
+          originalRevision,
+          input.engineVersion
+        );
+        const id = randomUUID();
+        this.rollStore.assertParentLink(id, input.rollId, tx);
+        this.rollStore.insertRollRow(tx, {
+          id,
+          revisionId: revision.revisionId,
+          seed: original.seed,
+          engineVersion: input.engineVersion,
+          itemCount: input.itemCount,
+          png: input.png,
+          pngWidth: input.pngWidth,
+          sceneJson,
+          parentRollId: input.rollId
+        });
+        return {
+          original,
+          originalRevision,
+          revision,
+          createdRevision: created,
+          roll: this.rollStore.getRollRow(id, tx)
+        };
+      },
+      { behavior: 'immediate' }
+    );
   }
 
   getRevision(ref: string, revision?: number): StoredRevision {

@@ -1,6 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { once } from 'node:events';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Worker } from 'node:worker_threads';
+import Database from 'better-sqlite3';
 import { expect, it } from 'vitest';
 import { type BatchSpec, runBatch } from '../src/batch/index.js';
 import { planBatch } from '../src/batch/run-batch.js';
@@ -135,5 +139,36 @@ it('stops between variants when the progress callback aborts', async () => {
     expect(batch && store.listBatchRolls(batch.id).rolls).toHaveLength(1);
   } finally {
     store.close();
+  }
+});
+
+it('waits for a competing writer and persists all 24 variants during periodic writes', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'batch-'));
+  const file = join(dir, 'art.sqlite');
+  const store = openStore(file);
+  const writer = new Worker(join(import.meta.dirname, 'concurrent-writer.ts'), { workerData: file });
+  try {
+    await once(writer, 'message');
+    const start = performance.now();
+    store.saveRecipe(base, { name: 'contended' });
+    expect(performance.now() - start).toBeGreaterThan(500);
+    const result = await runBatch(store, {
+      ...spec,
+      axes: [{ path: 'canvas.width', range: { from: 128, to: 151, steps: 24 } }]
+    });
+    expect(store.listBatchRolls(result.batchId).rolls).toHaveLength(24);
+    const reader = new Database(file, { readonly: true });
+    try {
+      expect(reader.pragma('journal_mode', { simple: true })).toBe('wal');
+      expect(
+        reader.prepare('SELECT count(*) FROM ticks WHERE roll_count BETWEEN 1 AND 23').pluck().get()
+      ).toBeGreaterThan(1);
+    } finally {
+      reader.close();
+    }
+  } finally {
+    await writer.terminate();
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
   }
 });
