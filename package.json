@@ -28,6 +28,7 @@
     "build-storybook": "storybook build",
     "postinstall": "tsx scripts/patch-radix-ui-exports.ts",
     "lint": "biome ci .",
+    "lint:warnings": "node --import tsx scripts/lint-warnings.ts",
     "lint:fix": "biome check --write .",
     "test:mcp": "npm run test --workspace packages/triangle-mcp",
     "mcp": "tsx packages/triangle-mcp/src/server.ts",
