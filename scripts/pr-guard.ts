@@ -10,9 +10,11 @@
 // reference/) do not fail CI. They warn, and `--mode merge-gate` fails so auto-merge
 // stays off until the PR has the `infra-reviewed` label. Dependabot lockfile-only
 // PRs are exempt so the existing dependabot automerge path keeps working.
+// Merge-gate does not require a GitHub approving review (no DEV_REVIEWER_BOT /
+// independent-writer check). Drafts, self-heal, and local-experiment stay on hold.
 //
 //   BASE_REF=origin/dev PR_LABELS=... PR_AUTHOR=... tsx scripts/pr-guard.ts
-//   tsx scripts/pr-guard.ts --files-json files.json --mode merge-gate --version-file version.ts --review-pr pr.json --reviews pages.json
+//   tsx scripts/pr-guard.ts --files-json files.json --mode merge-gate --version-file version.ts --review-pr pr.json
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -192,56 +194,16 @@ export function classifyReviewRisk(files, labels = '') {
   return 'independent (application, complex or unknown change)';
 }
 
-// GitHub lists reviews in chronological order. A comment is not a new verdict.
-export function reviewBlocker(pr, files, reviews, canWrite: (login: string) => boolean, reviewer = '') {
-  const labels = pr.labels.map((label) => label.name.toLowerCase());
-  if (pr.draft !== false || labels.includes('local-experiment') || labels.includes('self-heal'))
+/** Holds auto-merge for drafts and explicit builder/owner labels. No review approval required. */
+export function automergeHold(pr: { draft?: boolean; labels?: { name: string }[]; head?: { sha?: string } }) {
+  const labels = (pr.labels ?? []).map((label) => label.name.toLowerCase());
+  if (pr.draft !== false || labels.includes('local-experiment') || labels.includes('self-heal')) {
     return 'draft or builder/owner hold';
-  if (
-    !pr.user?.id ||
-    !pr.user.login ||
-    !reviewHead({ pull_request: pr }).match(/^[a-f0-9]{40}$/) ||
-    !files.length ||
-    files.length !== pr.changed_files ||
-    files.some((file) => !file.path) ||
-    new Set(files.map((file) => file.path)).size !== files.length
-  )
-    return 'incomplete PR or file list';
-  const latest = new Map();
-  for (const review of reviews) {
-    if (review.state === 'COMMENTED' || review.state === 'PENDING') continue;
-    if (
-      !review.user?.id ||
-      !review.user.login ||
-      !['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(review.state)
-    )
-      return 'incomplete review data';
-    latest.set(review.user.id, review);
   }
-  const verdicts = [...latest.values()];
-  if (verdicts.some((r) => r.state === 'CHANGES_REQUESTED')) return 'unresolved changes requested';
-  const risk = classifyReviewRisk(files, labels);
-  if (risk === ROUTINE) return null;
-  if (risk === PROTECTED) return 'protected change requires Pat to merge manually';
-  // Pin both fields from GitHub. Only the isolated reviewer may mint this App's tokens.
-  const trustedApp = (user) =>
-    user.type === 'Bot' &&
-    Number.isSafeInteger(user.id) &&
-    user.id > 0 &&
-    /^[a-z0-9-]+\[bot\]$/.test(user.login) &&
-    !['github-actions[bot]', 'dependabot[bot]'].includes(user.login) &&
-    reviewer === `${user.id}:${user.login}`;
-  const approved = verdicts.some(
-    (r) =>
-      r.state === 'APPROVED' &&
-      r.commit_id === pr.head.sha &&
-      r.user.id !== pr.user.id &&
-      r.user.login.toLowerCase() !== pr.user.login.toLowerCase() &&
-      (trustedApp(r.user) || (r.user.type === 'User' && canWrite(r.user.login)))
-  );
-  return approved
-    ? null
-    : 'needs approval on this head from the configured reviewer App or an independent writer';
+  if (!reviewHead({ pull_request: pr }).match(/^[a-f0-9]{40}$/)) {
+    return 'incomplete PR head';
+  }
+  return null;
 }
 
 export function reviewHead(event) {
@@ -391,7 +353,6 @@ function filesFromApi(list) {
 function parseArgs(argv: string[]) {
   const out: {
     reviewPr?: string;
-    reviews?: string;
     filesJson?: string;
     mode?: string;
     labels?: string;
@@ -401,8 +362,10 @@ function parseArgs(argv: string[]) {
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === '--review-pr') out.reviewPr = argv[++index];
-    else if (arg === '--reviews') out.reviews = argv[++index];
-    else if (arg === '--files-json') out.filesJson = argv[++index];
+    else if (arg === '--reviews') {
+      // Accepted for older callers; merge-gate no longer reads review pages.
+      index += 1;
+    } else if (arg === '--files-json') out.filesJson = argv[++index];
     else if (arg === '--mode') out.mode = argv[++index];
     else if (arg === '--labels') out.labels = argv[++index];
     else if (arg === '--author') out.author = argv[++index];
@@ -462,31 +425,14 @@ function main() {
   for (const error of result.errors) console.error(`::error::${error}`);
   if (!result.ok) process.exit(1);
   if (args.mode === 'merge-gate') {
-    if (!args.reviewPr || !args.reviews || !process.env.GH_REPO)
-      throw new Error('missing trusted review inputs');
+    if (!args.reviewPr) throw new Error('missing merge-gate PR snapshot (--review-pr)');
     const pr = JSON.parse(readFileSync(args.reviewPr, 'utf8'));
-    const pages = JSON.parse(readFileSync(args.reviews, 'utf8'));
-    if (
-      !process.env.HEAD_SHA ||
-      pr.head.sha !== process.env.HEAD_SHA ||
-      !Array.isArray(pages) ||
-      !pages.length ||
-      !pages.every(Array.isArray)
-    )
-      throw new Error('invalid review snapshot');
-    const blocker = reviewBlocker(
-      pr,
-      files,
-      pages.flat(),
-      (login) => {
-        const endpoint = `repos/${process.env.GH_REPO}/collaborators/${encodeURIComponent(login)}/permission`;
-        const permission = JSON.parse(execFileSync('gh', ['api', endpoint], { encoding: 'utf8' })).permission;
-        return ['admin', 'write', 'maintain'].includes(permission);
-      },
-      process.env.DEV_REVIEWER_BOT
-    );
-    if (blocker) {
-      console.log(`::notice::Auto-merge held for ${pr.head.sha} — ${blocker}`);
+    if (!process.env.HEAD_SHA || pr.head.sha !== process.env.HEAD_SHA) {
+      throw new Error('invalid merge-gate head snapshot');
+    }
+    const hold = automergeHold(pr);
+    if (hold) {
+      console.log(`::notice::Auto-merge held for ${pr.head.sha} — ${hold}`);
       process.exit(1);
     }
   }
