@@ -374,3 +374,62 @@ function layerJumpStory(width: number, height: number): Story {
 export const LayerJumpDesktop = layerJumpStory(1440, 900);
 export const LayerJumpTablet = layerJumpStory(820, 1180);
 export const LayerJumpPhone = layerJumpStory(390, 844);
+
+function recipeJsonStory(width: number, height: number, surface: 'dialog' | 'sheet'): Story {
+  return {
+    args: { layout: 'auto', inspector: true },
+    parameters: {
+      viewport: {
+        options: {
+          lab: { name: `${width} × ${height}`, styles: { width: `${width}px`, height: `${height}px` } }
+        }
+      }
+    },
+    globals: { viewport: { value: 'lab' } },
+    play: async ({ canvasElement }) => {
+      const body = within(canvasElement.ownerDocument.body);
+      const open = body.queryByRole('button', { name: 'Open controls' });
+      if (open?.getClientRects().length) await userEvent.click(open);
+      await userEvent.click(body.getByRole('tab', { name: 'Piece' }));
+
+      const sectionElement = canvasElement.ownerDocument.querySelector<HTMLElement>(
+        '[data-lab-path="recipe-json"]'
+      );
+      expect(sectionElement).toBeTruthy();
+      const section = within(sectionElement as HTMLElement);
+      const copy = section.getByRole('button', { name: 'Copy' });
+      const expand = section.getByRole('button', { name: 'Expand' });
+      await expect(copy).toBeVisible();
+      await expect(expand).toBeVisible();
+      if (width < 1024) {
+        expect(copy.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+        expect(expand.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      }
+
+      await userEvent.click(expand);
+      const editor = await body.findByRole('dialog', { name: 'Recipe JSON' });
+      await waitFor(() =>
+        expect(editor).toHaveAttribute('data-slot', surface === 'sheet' ? 'sheet-content' : 'dialog-content')
+      );
+      await waitFor(() =>
+        expect(within(editor).getByRole('textbox', { name: /Working recipe/ })).toBeVisible()
+      );
+      await waitFor(() => expect(within(editor).getByRole('button', { name: 'Copy' })).toBeVisible());
+      await waitFor(() => expect(within(editor).getByRole('button', { name: 'Close' })).toBeVisible());
+      if (surface === 'sheet') {
+        const rect = editor.getBoundingClientRect();
+        expect(rect.width).toBeGreaterThanOrEqual(width - 1);
+        expect(rect.height).toBeGreaterThanOrEqual(height - 1);
+      }
+
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() =>
+        expect(body.queryByRole('dialog', { name: 'Recipe JSON' })).not.toBeInTheDocument()
+      );
+      await expect(expand).toHaveFocus();
+    }
+  };
+}
+export const RecipeJsonDesktop = recipeJsonStory(1440, 900, 'dialog');
+export const RecipeJsonTablet = recipeJsonStory(820, 1180, 'dialog');
+export const RecipeJsonPhone = recipeJsonStory(390, 844, 'sheet');
