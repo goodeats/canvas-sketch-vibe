@@ -45,6 +45,7 @@ const invalidRecipe = { schemaVersion: 1, layers: [] };
 const TOOL_NAMES = [
   'list_presets',
   'validate_recipe',
+  'draft_recipe',
   'roll',
   'sequence',
   'save_recipe',
@@ -101,7 +102,9 @@ describe('stdio MCP tool success/isError matrix', () => {
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name)).toEqual([...TOOL_NAMES]);
     for (const tool of tools) {
-      expect(tool.annotations?.openWorldHint, tool.name).toBe(tool.name === 'sequence');
+      expect(tool.annotations?.openWorldHint, tool.name).toBe(
+        tool.name === 'sequence' || tool.name === 'draft_recipe'
+      );
     }
   });
 

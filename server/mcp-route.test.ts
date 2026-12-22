@@ -56,6 +56,7 @@ const token = 'mcp-test-token';
 const tools = [
   'list_presets',
   'validate_recipe',
+  'draft_recipe',
   'roll',
   'sequence',
   'save_recipe',
@@ -670,7 +671,11 @@ describe('hosted Streamable HTTP MCP', () => {
       tools
     );
     for (const tool of listed.tools) {
-      assert.equal(tool.annotations?.openWorldHint, tool.name === 'sequence', `${tool.name} openWorldHint`);
+      assert.equal(
+        tool.annotations?.openWorldHint,
+        tool.name === 'sequence' || tool.name === 'draft_recipe',
+        `${tool.name} openWorldHint`
+      );
     }
 
     const presets = await client.callTool({ name: 'list_presets', arguments: {} });
