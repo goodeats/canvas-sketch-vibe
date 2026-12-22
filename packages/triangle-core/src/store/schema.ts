@@ -51,10 +51,30 @@ export const recipeRevisions = sqliteTable(
   (table) => [uniqueIndex('recipe_revisions_recipe_revision').on(table.recipeId, table.revision)]
 );
 
+export type ParamDiff = { path: string; value: unknown; base: unknown }[];
+export const batches = sqliteTable(
+  'batches',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    notes: text('notes').notNull().default(''),
+    baseRecipeId: text('base_recipe_id').references(() => recipes.id),
+    baseRevision: integer('base_revision'),
+    spec: text('spec_json', { mode: 'json' }).notNull(),
+    source: text('source').notNull(),
+    agent: text('agent'),
+    createdAt: text('created_at').notNull()
+  },
+  (table) => [index('batches_created_at').on(table.createdAt)]
+);
+
 export const rolls = sqliteTable(
   'rolls',
   {
     id: text('id').primaryKey(),
+    batchId: text('batch_id').references(() => batches.id),
+    paramDiff: text('param_diff_json', { mode: 'json' }).$type<ParamDiff>(),
+    triageStatus: text('triage_status', { enum: ['unreviewed', 'kept', 'rejected'] }),
     revisionId: text('revision_id')
       .notNull()
       .references(() => recipeRevisions.id),
@@ -78,6 +98,8 @@ export const rolls = sqliteTable(
     curationNotes: text('curation_notes').notNull().default('')
   },
   (table) => [
+    index('rolls_batch_id').on(table.batchId),
+    index('rolls_triage_status').on(table.triageStatus),
     index('rolls_revision').on(table.revisionId),
     index('rolls_starred').on(table.starred),
     index('rolls_parent_roll_id').on(table.parentRollId)

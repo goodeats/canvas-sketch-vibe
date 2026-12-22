@@ -220,21 +220,33 @@ export class RecipeStore {
     return this.revisions.listRecipePage(options);
   }
 
-  addRoll(input: {
-    revisionId: string;
-    seed: string;
-    engineVersion: string;
-    itemCount: number;
-    png: Buffer;
-    pngWidth: number;
-    scene?: Scene;
-    sceneJson?: string | null;
-    parentRollId?: string | null;
-    id?: string;
-  }): RollRow {
-    return this.rollStore.addRoll(input);
+  createBatch(...args: Parameters<RollStore['createBatch']>) {
+    return this.rollStore.createBatch(...args);
   }
-
+  getBatch(...args: Parameters<RollStore['getBatch']>) {
+    return this.rollStore.getBatch(...args);
+  }
+  listBatches(...args: Parameters<RollStore['listBatches']>) {
+    return this.rollStore.listBatches(...args);
+  }
+  listBatchRolls(...args: Parameters<RollStore['listBatchRolls']>) {
+    return this.rollStore.listBatchRolls(...args);
+  }
+  setTriageStatus(...args: Parameters<RollStore['setTriageStatus']>) {
+    return this.rollStore.setTriageStatus(...args);
+  }
+  setTriageStatusMany(...args: Parameters<RollStore['setTriageStatusMany']>) {
+    return this.rollStore.setTriageStatusMany(...args);
+  }
+  rejectUnreviewedInBatch(...args: Parameters<RollStore['rejectUnreviewedInBatch']>) {
+    return this.rollStore.rejectUnreviewedInBatch(...args);
+  }
+  keepStarredRejectRestInBatch(...args: Parameters<RollStore['keepStarredRejectRestInBatch']>) {
+    return this.rollStore.keepStarredRejectRestInBatch(...args);
+  }
+  addRoll(...args: Parameters<RollStore['addRoll']>) {
+    return this.rollStore.addRoll(...args);
+  }
   getRollThread(rollId: string): RollThread {
     return this.rollStore.getRollThread(rollId);
   }

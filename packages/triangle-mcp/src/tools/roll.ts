@@ -201,6 +201,7 @@ export const registerRoll: RegisterTools = (server, ctx) => {
 
 export const registerListRolls: RegisterTools = (server, ctx) => {
   const { db } = ctx;
+  const outputSchema = z.object({ rolls: z.array(rollRow), nextCursor: z.string().nullable() });
   server.registerTool(
     'list_rolls',
     {
@@ -216,9 +217,10 @@ export const registerListRolls: RegisterTools = (server, ctx) => {
         limit: z.number().int().min(1).max(MCP_LIST_MAX_LIMIT).default(MCP_LIST_DEFAULT_LIMIT)
       }),
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-      outputSchema: z.object({ rolls: z.array(rollRow), nextCursor: z.string().nullable() })
+      outputSchema
     },
-    ({ name, starred, cursor, limit }) => result(db().listRollPage({ recipe: name, starred, cursor, limit }))
+    ({ name, starred, cursor, limit }) =>
+      result(outputSchema.parse(db().listRollPage({ recipe: name, starred, cursor, limit })))
   );
 };
 
@@ -238,7 +240,7 @@ export const registerStarRoll: RegisterTools = (server, ctx) => {
       },
       outputSchema: rollRow
     },
-    ({ rollId, starred }) => result(db().setStarred(rollId, starred))
+    ({ rollId, starred }) => result(rollRow.parse(db().setStarred(rollId, starred)))
   );
 };
 
@@ -311,7 +313,7 @@ export const registerGetRollImage: RegisterTools = (server, ctx) => {
         printOptions: size !== undefined ? { dpi, bleed, cropMarks } : undefined,
         format: 'png'
       })[0]!;
-      return result(roll, [image(artifact.data as Buffer)], links);
+      return result(rollRow.parse(roll), [image(artifact.data as Buffer)], links);
     })
   );
 };
