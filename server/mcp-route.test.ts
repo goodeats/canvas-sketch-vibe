@@ -71,7 +71,9 @@ const tools = [
   'save_palette',
   'rename_palette',
   'delete_palette',
-  'apply_palette'
+  'apply_palette',
+  'run_batch',
+  'list_batches'
 ];
 
 let app: App | undefined;
@@ -579,6 +581,76 @@ describe('hosted Streamable HTTP MCP', () => {
     assert.equal(Buffer.from(image.data, 'base64').readUInt32BE(16), 384);
   });
 
+  const tinyRecipe = (name: string) => ({
+    schemaVersion: 1,
+    name,
+    canvas: { width: 64, height: 64, background: '#000000' },
+    layers: [
+      {
+        designs: {
+          layout: { style: 'random', count: 1 },
+          size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+          palette: ['#ffffff'],
+          fill: { basis: 'defined', color: '#ffffff' }
+        }
+      }
+    ]
+  });
+
+  it('stores a grid in one compact text response and exposes only ids and diffs on request', async () => {
+    const client = await connect(await serve(), token, 'modern');
+    const spec = {
+      name: 'grid',
+      base: tinyRecipe('grid'),
+      mode: 'grid',
+      seeds: { mode: 'fixed', seed: 'one' },
+      axes: ['canvas.width', 'canvas.height'].map((path) => ({ path, values: [128, 192, 256] }))
+    };
+    const call = (name: string, args: Record<string, unknown> = {}) =>
+      client.callTool({ name, arguments: args });
+    for (const args of [
+      { ...spec, axes: [] },
+      { ...spec, max: 8 }
+    ]) {
+      const bad = await call('run_batch', args);
+      assert.equal(bad.isError, true);
+      assert.ok(JSON.stringify(bad.content).length < 600);
+    }
+    const read = (response: Awaited<ReturnType<typeof call>>) => {
+      assert.ok(!response.isError, JSON.stringify(response.content));
+      assert.deepEqual(
+        response.content.map((block) => block.type),
+        ['text']
+      );
+      const block = response.content[0];
+      assert.ok(block?.type === 'text');
+      return JSON.parse(block.text);
+    };
+    assert.deepEqual(read(await call('list_batches')), []);
+    const response = await call('run_batch', spec);
+    assert.ok(Buffer.byteLength(JSON.stringify(response)) < 600);
+    const { batchId, reviewUrl } = read(response);
+    assert.ok(reviewUrl.endsWith(`/batches/${batchId}`));
+    assert.deepEqual(read(response), {
+      batchId,
+      reviewUrl,
+      name: 'grid',
+      count: 9,
+      skipped: 0,
+      skippedSample: []
+    });
+    assert.deepEqual(read(await call('list_batches')), [
+      { batchId, reviewUrl, name: 'grid', total: 9, unreviewed: 9, kept: 0, rejected: 0 }
+    ]);
+    assert.deepEqual(read(await call('list_rolls')).rolls, []);
+    const { rolls } = read(await call('list_rolls', { batchId }));
+    assert.equal(rolls.length, 9);
+    for (const row of rolls) {
+      assert.deepEqual(Object.keys(row).sort(), ['id', 'paramDiff']);
+      assert.equal(row.paramDiff.length, 2);
+    }
+  });
+
   it('tool success/isError matrix over createMcpHandler (RecipeError → isError)', async () => {
     // Mirrors packages/triangle-mcp/test/tool-error-matrix.test.ts and docs/web/mcp.md § Tool errors.
     const base = await serve();
@@ -589,21 +661,6 @@ describe('hosted Streamable HTTP MCP', () => {
       );
       return block?.text ?? '';
     };
-    const tinyRecipe = (name: string) => ({
-      schemaVersion: 1,
-      name,
-      canvas: { width: 64, height: 64, background: '#000000' },
-      layers: [
-        {
-          designs: {
-            layout: { style: 'random', count: 1 },
-            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
-            palette: ['#ffffff'],
-            fill: { basis: 'defined', color: '#ffffff' }
-          }
-        }
-      ]
-    });
     const invalidRecipe = { schemaVersion: 1, layers: [] };
     const recipe = tinyRecipe('matrix-http');
 

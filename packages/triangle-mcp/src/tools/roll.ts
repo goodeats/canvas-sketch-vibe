@@ -201,26 +201,46 @@ export const registerRoll: RegisterTools = (server, ctx) => {
 
 export const registerListRolls: RegisterTools = (server, ctx) => {
   const { db } = ctx;
-  const outputSchema = z.object({ rolls: z.array(rollRow), nextCursor: z.string().nullable() });
+  const outputSchema = z.object({
+    rolls: z.array(rollRow).or(
+      z.array(
+        z.object({
+          id: z.string(),
+          paramDiff: z.array(z.object({ path: z.string(), base: z.unknown(), value: z.unknown() })).nullable()
+        })
+      )
+    ),
+    nextCursor: z.string().nullable()
+  });
   server.registerTool(
     'list_rolls',
     {
       title: 'List stored rolls',
       description: [
-        'Stored rolls, newest first, including children. parentRollId is null when the roll starts a thread. Filter by recipe and/or starred.',
+        'Stored rolls, newest first, including children. parentRollId is null when the roll starts a thread. Filter by recipe and/or starred. Alternatively pass batchId alone for ids and parameter diffs across all review states (max 50 per page).',
         `Paged: pass "limit" (1–${MCP_LIST_MAX_LIMIT}) and the previous response's opaque "nextCursor" as "cursor" until nextCursor is null. Cursors work the same over stdio and hosted HTTP; an invalid or tampered cursor returns isError.`
       ].join(' '),
       inputSchema: z.object({
         name: storedName.optional(),
         starred: z.boolean().optional(),
+        batchId: z.string().min(1).optional(),
         cursor: listCursor.optional(),
         limit: z.number().int().min(1).max(MCP_LIST_MAX_LIMIT).default(MCP_LIST_DEFAULT_LIMIT)
       }),
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
       outputSchema
     },
-    ({ name, starred, cursor, limit }) =>
-      result(outputSchema.parse(db().listRollPage({ recipe: name, starred, cursor, limit })))
+    ({ name, starred, batchId, cursor, limit }) => {
+      if (batchId) {
+        if (name || starred !== undefined) throw new Error('Use batchId without name or starred');
+        const page = db().listBatchRolls(batchId, { cursor, limit: Math.min(limit, 50) });
+        return result({
+          rolls: page.rolls.map(({ id, paramDiff }) => ({ id, paramDiff })),
+          nextCursor: page.nextCursor
+        });
+      }
+      return result(outputSchema.parse(db().listRollPage({ recipe: name, starred, cursor, limit })));
+    }
   );
 };
 

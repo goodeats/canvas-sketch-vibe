@@ -42,3 +42,30 @@ The server also exposes the allowlisted how-it-works docs as MCP resources at `t
 - For an ambient animation, walk one periodic numeric value with `npm run triangle -- loop <recipe> --engine <exact-pin> --param layers.0.designs.fields.0.phase --frames 120 --fps 24 --seed <seed> -o loop`, then `npm run triangle -- encode loop --gif`. The default end-exclusive walk closes a wave phase 0→1 seamlessly back onto frame 0; `--no-loop` reaches the end for a finite ramp. Starter recipes and their exact pins live in `packages/triangle-core/fixtures/loops/`. See `docs/recipes.md`.
 - If the tools aren't available, use the CLI equivalents in `docs/recipes.md` and open the PNGs.
 - Hosted Cursor chats can use the same tools over Streamable HTTP at `POST /mcp` with `Authorization: Bearer` (`docs/recipes.md`). Rolls then land in the Fly `art.sqlite`, not the local file.
+
+## Batch exploration
+
+Call `run_batch` once for a sweep. Never loop `roll`. With a stored recipe named
+`green-field`, this grid renders nine variations with the same seed.
+
+```json
+{
+  "name": "Canvas sizes",
+  "base": "green-field",
+  "mode": "grid",
+  "axes": [
+    { "path": "canvas.width", "values": [256, 384, 512] },
+    { "path": "canvas.height", "values": [256, 384, 512] }
+  ],
+  "seeds": { "mode": "fixed", "seed": "spring" }
+}
+```
+
+Replace `base` with your stored name, revision (`name@2`), or inline recipe.
+Use dot paths for other fields. The default cap is 200. Set `max` up to 1000 for
+larger runs. The call waits for completion and returns one JSON text block
+with counts, sample skip reasons and a `reviewUrl`. Review there or use
+`list_batches` with `{"limit":5}` to find recent batches and review counts.
+For ids and diffs only, call `list_rolls` with `{"batchId":"...","limit":50}`
+and pass `nextCursor` as `cursor` for subsequent pages. This includes all
+review states. Ordinary roll lists hide unreviewed and rejected rolls.
