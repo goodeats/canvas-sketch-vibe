@@ -51,6 +51,8 @@ handshake. Set `ART_DB_PATH` to choose another database file.
 
 ## Hosted (POST /mcp)
 
+Sign in as the owner and open [MCP access](/settings/mcp). Copy the URL and generate a one-hour token. Paste it only in the trusted client’s bearer field, never in chat. It grants full MCP access. Generating replaces the previous temporary token on this server. Revoke works even after leaving the page. Server restarts invalidate temporary access. Existing shared credentials are unaffected.
+
 The deployed app exposes the same server over Streamable HTTP at:
 
 ```text

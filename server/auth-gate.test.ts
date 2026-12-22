@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
-import { afterEach, describe, it } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
 import { type App, createApp } from './app.js';
 import { readAuthConfig } from './auth/config.js';
 import { GITHUB_TOKEN_URL, GITHUB_USER_URL } from './auth/github.js';
@@ -13,6 +13,7 @@ import { authPageHeaders } from './auth/pages.js';
 import { reactRouterAfterRoutes } from './test/react-router-handler.js';
 
 const envKeys = [
+  'MCP_BEARER_TOKEN',
   'NODE_ENV',
   'GITHUB_CLIENT_ID',
   'GITHUB_CLIENT_SECRET',
@@ -723,4 +724,46 @@ describe('hosted GitHub OAuth gate', () => {
     const response = await fetch(`${base}/api/sketches`);
     assert.equal(response.status, 200);
   });
+});
+
+it('restricts temporary MCP access to same-origin owner actions and enforces bearer lifetime', async () => {
+  const base = await serve({ MCP_BEARER_TOKEN: 'shared-test-value' });
+  const post = (action: string, cookie = '', origin = base) =>
+    fetch(`${base}/api/mcp-token/${action}`, { method: 'POST', headers: { cookie, origin } });
+  assert.equal((await post('generate')).status, 401);
+  const cookie = sessionCookie(await completeOAuth(base, await startOAuth(base)));
+  const page = await fetch(`${base}/settings/mcp`, { headers: { cookie } });
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.ok(html.includes('Generate token') && !html.includes('shared-test-value'));
+  for (const action of ['generate', 'revoke'])
+    assert.equal((await post(action, cookie, 'https://example.org')).status, 403);
+  const ping = async (token: string) =>
+    (
+      await fetch(`${base}/mcp`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${token}`,
+          accept: 'application/json, text/event-stream',
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' })
+      })
+    ).status;
+  const issued = await post('generate', cookie);
+  assert.equal(issued.headers.get('cache-control'), 'no-store');
+  const { token, expiresAt } = (await issued.json()) as { token: string; expiresAt: number };
+  assert.ok(token.length >= 42 && token !== 'shared-test-value');
+  assert.equal(await ping(token), 200);
+  assert.equal((await post('revoke', cookie)).status, 204);
+  assert.equal(await ping(token), 401);
+  assert.equal(await ping('shared-test-value'), 200);
+  const next = (await (await post('generate', cookie)).json()) as { token: string; expiresAt: number };
+  assert.ok(next.token !== token && expiresAt - Date.now() <= 3600000);
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(next.expiresAt);
+  try {
+    assert.equal(await ping(next.token), 401);
+  } finally {
+    clock.mockRestore();
+  }
 });

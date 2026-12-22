@@ -94,6 +94,10 @@ export function createApp(options: CreateAppOptions = {}): App {
   mountRegistry(app, projectRoot);
 
   // After /healthz, Sentry public GETs, /mcp, and /r so those contracts stay unchanged. Covers route actions, /api, and auth POSTs.
+  app.use(['/api/mcp-token', '/settings/mcp', '/settings/mcp.data'], (_request, response, next) => {
+    response.set('Cache-Control', 'no-store');
+    next();
+  });
   app.use(originGuard(readOriginConfig(process.env, isProduction)));
 
   for (const middleware of options.beforeAuth ?? []) {
@@ -117,6 +121,7 @@ export function createApp(options: CreateAppOptions = {}): App {
     );
   }
 
+  if (auth) app.post('/api/mcp-token/:action', mcp.manage);
   // Leave React Router resource routes unread by express.json() so their POST bodies stay readable.
   // Every other /api path is a JSON 404 before the SPA handler. All /api resources are RR now.
   app.use((request, response, next) => {
