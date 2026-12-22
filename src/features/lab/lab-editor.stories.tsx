@@ -367,6 +367,11 @@ function layerJumpStory(width: number, height: number): Story {
       const line = inspector.getByText('Line', { selector: 'summary' });
       await userEvent.click(line);
       line.scrollIntoView({ block: 'center' });
+      if (canvasElement.querySelector('.lab-controls[data-wide]')) {
+        await expect(canvas.getByRole('button', { name: 'Add layer' })).toBeVisible();
+        await expect(canvas.queryByRole('button', { name: /^Editing:/ })).toBeNull();
+        return;
+      }
       await expect(await canvas.findByRole('button', { name: /^Editing:/ })).toBeVisible();
     }
   };

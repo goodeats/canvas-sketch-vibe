@@ -26,6 +26,8 @@ function scrollContainer(list: HTMLElement | null) {
 }
 
 export function LayerList({
+  pane,
+  pieceActive,
   recipe,
   layerKeys,
   hidden,
@@ -46,6 +48,8 @@ export function LayerList({
   onDelete,
   onAdd
 }: {
+  pane: HTMLElement | null;
+  pieceActive: boolean;
   recipe: RecipeDraft;
   layerKeys: string[];
   hidden: boolean[];
@@ -75,11 +79,16 @@ export function LayerList({
   const restore = useRef(false);
   function sections() {
     return Array.from(
-      rows.current?.parentElement?.querySelectorAll<HTMLElement>('[data-inspector-section]') ?? []
+      rows.current?.parentElement?.parentElement?.querySelectorAll<HTMLElement>('[data-inspector-section]') ??
+        []
     );
   }
 
   useLayoutEffect(() => {
+    if (pane) {
+      setChipHost(null);
+      return;
+    }
     const list = rows.current;
     const scroller = scrollContainer(list);
     const header = scroller?.querySelector<HTMLElement>('[data-inspector-header]');
@@ -100,7 +109,7 @@ export function LayerList({
       observer.disconnect();
       scroller.removeEventListener('scroll', update);
     };
-  }, []);
+  }, [pane]);
 
   function jumpToList() {
     const scroller = scrollContainer(rows.current);
@@ -214,7 +223,7 @@ export function LayerList({
     setDrop(null);
   }
 
-  return (
+  const list = (
     <section className="flex min-w-0 flex-col gap-3" aria-label="Layers">
       {selected &&
         chipHost &&
@@ -248,7 +257,7 @@ export function LayerList({
               index={index}
               count={recipe.layers.length}
               hidden={hidden[index] === true}
-              expanded={index === selectedIndex}
+              expanded={!pieceActive && index === selectedIndex}
               bodyId={bodyId}
               dragging={drop?.from === index}
               dropSide={
@@ -257,7 +266,7 @@ export function LayerList({
               moved={moved?.key === key}
               onToggleExpanded={() => {
                 restore.current = index !== selectedIndex;
-                onSelectLayer(index === selectedIndex ? null : key);
+                onSelectLayer(!pieceActive && index === selectedIndex ? null : key);
               }}
               onToggleHidden={() => onToggleHidden(index)}
               onDuplicate={() => onDuplicate(index)}
@@ -284,6 +293,11 @@ export function LayerList({
       <div role="status" className="sr-only">
         {moved?.message}
       </div>
+    </section>
+  );
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      {pane ? createPortal(list, pane) : list}
       {selected ? (
         <section
           id={bodyId}
@@ -306,6 +320,6 @@ export function LayerList({
           />
         </section>
       ) : null}
-    </section>
+    </div>
   );
 }

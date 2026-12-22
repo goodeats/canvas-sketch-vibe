@@ -1677,6 +1677,17 @@ for (const [width, height] of [
       el.scrollIntoView({ block: 'center' });
     });
     const chip = panel.getByRole('button', { name: /^Editing:/ });
+    if (width >= 1280) {
+      await expect(chip).toHaveCount(0);
+      const first = panel.locator('[aria-label^="Layer "] button.flex-1').first();
+      await expect(first).toBeInViewport();
+      await panel.getByRole('tab', { name: 'Piece' }).click();
+      await expect(first).toBeInViewport();
+      await first.click();
+      await expect(first).toHaveAttribute('aria-expanded', 'true');
+      await expect(line).toHaveAttribute('open', '');
+      return;
+    }
     await expect(chip).toBeInViewport();
     await chip.click();
     const row = panel.locator('[aria-label^="Layer "] button.flex-1[aria-expanded=false]').first();
@@ -1687,3 +1698,28 @@ for (const [width, height] of [
     await expect(chip).toBeInViewport();
   });
 }
+
+test('Lab keeps the artwork size when controls split at 1280px', async ({ page }) => {
+  async function measure(width: number) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/lab?preset=layered-stroke');
+    await openControls(page);
+    const preview = page.locator('[data-lab-preview] img');
+    await expect(preview).toBeVisible();
+    const panel = shown(page);
+    const list = panel.getByRole('region', { name: 'Layers', exact: true });
+    const inspector = panel.getByRole('region', { name: 'Selected layer inspector' });
+    await expect(inspector).toBeVisible();
+    if (width >= 1280) {
+      await expect(panel.getByRole('tab', { name: 'Piece' })).toContainText('1:1 · 1080×1080');
+      const rows = await list.boundingBox();
+      expect(rows!.x + rows!.width).toBeLessThanOrEqual((await inspector.boundingBox())!.x);
+    } else {
+      await expect(panel.getByRole('tab', { name: 'Piece' })).toHaveText('Piece');
+    }
+    return preview.boundingBox();
+  }
+  const before = await measure(1279);
+  const after = await measure(1280);
+  expect(after!.width).toBeGreaterThanOrEqual(before!.width - 1);
+});

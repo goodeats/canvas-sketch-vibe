@@ -1,7 +1,7 @@
 import type { LabIssue } from '@shared/rolls/lab';
 import { Download, Repeat2, Save } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { useAppPanelsPhoneLayout } from '@/components/layout/app-panels';
+import { useContext, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useAppPanelsPhoneLayout, WideControlsContext } from '@/components/layout/app-panels';
 import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
 import { SectionHeader } from '@/components/ui/section-header';
@@ -98,6 +98,8 @@ export function LabControls({
   onSave: () => void;
   onReroll: () => void;
 }) {
+  const wide = useContext(WideControlsContext);
+  const [layerPane, setLayerPane] = useState<HTMLDivElement | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const saveHelpId = useId();
   const phone = useAppPanelsPhoneLayout();
@@ -105,9 +107,14 @@ export function LabControls({
   const root = useRef<HTMLDivElement>(null);
   const previousScope = useRef(scope);
   useLayoutEffect(() => {
-    if (scope !== previousScope.current) root.current?.parentElement?.scrollTo({ top: 0 });
+    if (scope !== previousScope.current) {
+      const scroller = wide
+        ? root.current?.querySelector('.lab-inspector-body')
+        : root.current?.parentElement;
+      scroller?.scrollTo({ top: 0 });
+    }
     previousScope.current = scope;
-  }, [scope]);
+  }, [scope, wide]);
   const actions = (
     <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,0.9fr)] gap-1.5">
       <IconButton
@@ -151,6 +158,7 @@ export function LabControls({
   return (
     <Tabs
       ref={root}
+      data-wide={wide || undefined}
       value={scope}
       onValueChange={(value) => {
         if (value === 'piece' || value === 'layers') onScopeChange(value);
@@ -166,7 +174,7 @@ export function LabControls({
           <p id={saveHelpId} className="sr-only">
             {SAVE_REROLL_SR_HELP}
           </p>
-          <InspectorScopeTabs />
+          {!wide && <InspectorScopeTabs />}
           {saveError ? (
             <p role="alert" className="text-destructive text-sm">
               {saveError}
@@ -177,7 +185,13 @@ export function LabControls({
       {exportTarget ? (
         <ExportSheet open={exportOpen} onOpenChange={setExportOpen} target={exportTarget} />
       ) : null}
-      <div className="flex min-w-0 flex-1 flex-col gap-4 p-3 pb-8">
+      {wide && recipe && (
+        <div className="flex min-h-0 flex-col border-r border-hairline text-sm">
+          <InspectorScopeTabs recipe={recipe} />
+          <div ref={setLayerPane} className="min-h-0 flex-1 overflow-y-auto p-2" />
+        </div>
+      )}
+      <div className="lab-inspector-body flex min-w-0 flex-1 flex-col gap-4 p-3 pb-8">
         {editing && error ? (
           <p role="alert" className="max-h-24 overflow-auto whitespace-pre-wrap text-destructive text-sm">
             {error}
@@ -187,12 +201,17 @@ export function LabControls({
           <>
             <TabsContent value="layers" forceMount hidden={scope !== 'layers'}>
               <LayerList
+                pane={layerPane}
+                pieceActive={wide && scope === 'piece'}
                 recipe={recipe}
                 layerKeys={layerKeys}
                 hidden={hidden}
                 swatchHidden={swatchHidden}
                 inspector={inspector}
-                onSelectLayer={onSelectLayer}
+                onSelectLayer={(key) => {
+                  if (wide) onScopeChange('layers');
+                  onSelectLayer(key);
+                }}
                 onSectionToggle={onSectionToggle}
                 engineVersion={engineVersion}
                 recipeName={typeof recipe.name === 'string' ? recipe.name : null}
@@ -205,7 +224,10 @@ export function LabControls({
                 onPasteAt={onPasteAt}
                 onMove={onMoveLayer}
                 onDelete={onDeleteLayer}
-                onAdd={onAddLayer}
+                onAdd={() => {
+                  if (wide) onScopeChange('layers');
+                  onAddLayer();
+                }}
               />
             </TabsContent>
             <TabsContent value="piece" forceMount hidden={scope !== 'piece'}>

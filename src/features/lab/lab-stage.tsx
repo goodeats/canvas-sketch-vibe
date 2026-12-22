@@ -1,7 +1,7 @@
 import { Loader2Icon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useContext } from 'react';
 import { PanZoomCanvas } from '@/components/canvas/pan-zoom-canvas';
-import { AppHeaderActions, AppHeaderTitle } from '@/components/layout/app-panels';
+import { AppHeaderActions, AppHeaderTitle, WideControlsContext } from '@/components/layout/app-panels';
 import { PageTitle } from '@/components/ui/section-header';
 import { OnionSkin } from './onion-skin';
 import type { FrameNeighbours } from './thread-frames';
@@ -37,6 +37,7 @@ export function LabStage({
   onionSkin?: FrameNeighbours;
   onionSkinToggle?: ReactNode;
 }) {
+  const wide = useContext(WideControlsContext);
   const previewWidth = Number.isFinite(width) && width > 0 ? width : 1;
   const previewHeight = Number.isFinite(height) && height > 0 ? height : 1;
   const imageSrc = rasterSrc ?? (svg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` : null);
@@ -58,7 +59,7 @@ export function LabStage({
         </PageTitle>
       </AppHeaderTitle>
       {action ? <AppHeaderActions>{action}</AppHeaderActions> : null}
-      <div className="relative flex min-h-0 min-w-0 flex-1 p-4 md:p-6">
+      <div className={`relative flex min-h-0 min-w-0 flex-1 p-4 md:py-6 ${wide ? 'md:px-2' : 'md:px-6'}`}>
         {imageSrc && !allHidden ? (
           <PanZoomCanvas
             className="max-h-[calc(100svh-var(--app-topbar)-var(--app-tabbar)-5rem)] min-h-0 w-full flex-1 rounded-2xl border border-hairline bg-surface-sunken bg-[radial-gradient(circle,var(--hairline)_1px,transparent_1px)] [background-size:18px_18px]"

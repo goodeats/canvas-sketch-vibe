@@ -936,3 +936,19 @@ a {
 .app-panels[data-layout="phone"] .app-detail-title-inline {
   display: block;
 }
+
+.lab-controls[data-wide] {
+  display: grid;
+  height: 100%;
+  min-height: 0;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.lab-controls[data-wide] > [data-inspector-header] {
+  grid-column: 1 / -1;
+}
+
+.lab-controls[data-wide] > .lab-inspector-body {
+  overflow-y: auto;
+}
