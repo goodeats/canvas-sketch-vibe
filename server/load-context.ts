@@ -4,6 +4,7 @@ import type { App } from './app.js';
 import { createAuthApi } from './auth/create-auth-api.js';
 import { authRequestMeta, type CookieSessionBag, signedIn } from './auth/flow.js';
 import { createArtworks } from './services/artwork-service.js';
+import { downloadBackup } from './services/backup-service.js';
 import { createBatches } from './services/batch-service.js';
 import { createCampaigns } from './services/campaign-service.js';
 import { createCollections } from './services/collection-service.js';
@@ -37,6 +38,7 @@ export function createHostServices(app: App, request: Request) {
   const sessionBag = request.session as CookieSessionBag | undefined;
   const session = app.authConfig ? signedIn(app.store, sessionBag) : undefined;
   const services = {
+    downloadBackup: session ? () => downloadBackup(app.store) : undefined,
     currentUser: session
       ? {
           id: session.user.id,

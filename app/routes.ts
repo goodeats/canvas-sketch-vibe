@@ -76,6 +76,7 @@ export default [
       route(':id', `${pages}/saved-designs.$id.tsx`)
     ]),
     ...prefix('api', [
+      route('backup/art.sqlite', `${pages}/api.backup.art.sqlite.ts`),
       route('recipes', `${pages}/api.recipes.ts`),
       route('rolls', `${pages}/api.rolls.ts`),
       route('batches', `${pages}/api.batches.ts`),
