@@ -95,3 +95,37 @@ it('rejects missing rolls before calling DeepSeek', async ({ onTestFinished }) =
   });
   expect(request).not.toHaveBeenCalled();
 });
+
+function completionResponse(content: string, finish_reason = 'stop') {
+  return Response.json({ choices: [{ message: { content }, finish_reason }] });
+}
+
+it('accepts a fenced recipe with surrounding whitespace', async () => {
+  mockProvider().mockResolvedValueOnce(
+    completionResponse('  ```json\n' + JSON.stringify(recipe) + '\n```  ')
+  );
+  expect((await draftRecipe(input)).structuredContent).toMatchObject({ recipe });
+});
+
+it('requests a smaller draft on length even if the object parses', async () => {
+  const request = mockProvider(recipe).mockResolvedValueOnce(
+    completionResponse(JSON.stringify(recipe), 'length')
+  );
+  expect((await draftRecipe(input)).structuredContent).toMatchObject({ recipe });
+  const retry = JSON.parse(String(request.mock.calls[1]?.[1].body));
+  expect(retry.messages.at(-1).content).toMatch(/smaller.*finish_reason=length/);
+});
+
+it.each([
+  ['', 'Empty response'],
+  ['{bad', 'Invalid JSON']
+])('diagnoses %s in retries and final errors', async (content, problem) => {
+  const request = mockProvider().mockImplementation(async () => completionResponse(content));
+  const response = await draftRecipe(input);
+  const details = `finish_reason=stop, content length=${content.length}, snippet=${JSON.stringify(content)}`;
+  expect(JSON.parse(String(request.mock.calls[1]?.[1].body)).messages.at(-1).content).toContain(details);
+  expect(response.structuredContent).toMatchObject({
+    error: { attempts: 3, message: expect.stringContaining(problem) }
+  });
+  expect(response.structuredContent).toMatchObject({ error: { message: expect.stringContaining(details) } });
+});
