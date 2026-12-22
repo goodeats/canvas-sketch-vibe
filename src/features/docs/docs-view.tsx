@@ -189,10 +189,11 @@ export function DocsView({ doc, staging }: { doc: InAppDocKey; staging: boolean 
       section={isGuideDoc(doc) ? 'guides' : 'docs'}
       starred={false}
       staging={staging}
+      headerTitle={<span className="page-title">{navItem.title}</span>}
       right={<LearnPanel current={isGuideDoc(doc) ? 'guides' : doc} />}
     >
-      <main className="flex min-w-0 flex-col gap-4 p-4 md:flex-row md:items-start md:p-6">
-        <aside className="sticky top-[var(--app-topbar,0px)] hidden w-56 shrink-0 md:block lg:w-64">
+      <main className="library-page md:flex-row md:items-start">
+        <aside className="sticky top-[var(--app-topbar,0px)] hidden w-56 shrink-0 border-hairline md:block md:border-r md:pr-4 lg:w-64">
           <div className="max-h-[calc(100dvh-var(--app-topbar,0px)-1.5rem)] overflow-y-auto pr-2">
             <DocsSectionNav current={doc} />
           </div>

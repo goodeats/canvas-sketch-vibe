@@ -30,8 +30,8 @@ name.
 
 [Lab](/lab) is the signed-in canvas where you make a new piece.
 
-1. Pick a **preset** such as `green-field` or `grid-minimal`, or open one of
-   your stored recipes.
+1. Choose **From a preset** and select `green-field` or `grid-minimal`. You can
+   also start with a blank canvas or a PNG, or open a saved recipe.
 2. The preview updates as you change the recipe and the seed.
 3. Use the dice button for a new seed, or type one to go back to a roll you
    liked. **Copy seed** saves it to the clipboard.
@@ -41,11 +41,11 @@ seed is worth keeping.
 
 ## 4. Save a roll
 
-When the preview looks right, choose **Save as roll**. The roll keeps the
+When the preview looks right, choose **Save roll**. The roll keeps the
 recipe, the seed, the pinned engine, and a full-size PNG. It appears at the top
 of [Rolls](/rolls) straight away.
 
-**Re-roll** makes a new roll with a new seed and stores it as a child of the
+**Save & re-roll** makes a new roll with a new seed and stores it as a child of the
 current one. Open the parent roll later to see the whole **thread**.
 
 To start from a roll you already saved, open it and choose **Open in Lab**. Lab

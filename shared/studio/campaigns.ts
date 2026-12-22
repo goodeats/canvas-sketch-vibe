@@ -371,5 +371,5 @@ export function campaignVariantCount(count: number): string {
 
 export function formatMetricValue(value: number | null): string {
   if (value === null) return '—';
-  return Number.isInteger(value) ? String(value) : String(value);
+  return String(value);
 }

@@ -45,6 +45,7 @@ const invalidRecipe = { schemaVersion: 1, layers: [] };
 const TOOL_NAMES = [
   'list_presets',
   'validate_recipe',
+  'draft_recipe',
   'roll',
   'sequence',
   'save_recipe',
@@ -60,7 +61,9 @@ const TOOL_NAMES = [
   'save_palette',
   'rename_palette',
   'delete_palette',
-  'apply_palette'
+  'apply_palette',
+  'run_batch',
+  'list_batches'
 ] as const;
 
 const clients: Client[] = [];
@@ -99,13 +102,27 @@ describe('stdio MCP tool success/isError matrix', () => {
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name)).toEqual([...TOOL_NAMES]);
     for (const tool of tools) {
-      expect(tool.annotations?.openWorldHint, tool.name).toBe(tool.name === 'sequence');
+      expect(tool.annotations?.openWorldHint, tool.name).toBe(
+        tool.name === 'sequence' || tool.name === 'draft_recipe'
+      );
     }
   });
 
   it('covers success and isError for each tool (RecipeError → isError)', async () => {
     const { call } = await connect();
     const recipe = tinyRecipe('matrix-stdio');
+
+    const batch = await call('run_batch', {
+      name: 'sample',
+      base: recipe,
+      mode: 'grid',
+      seeds: { mode: 'fixed', seed: 'a' },
+      axes: [{ path: 'canvas.width', values: [128] }]
+    });
+    expect(JSON.parse(textOf(batch))).toMatchObject({ count: 1 });
+    expect((await call('run_batch', { mode: 'grid' })).isError).toBe(true);
+    expect(JSON.parse(textOf(await call('list_batches')))).toMatchObject([{ total: 1 }]);
+    expect((await call('list_batches', { limit: 21 })).isError).toBe(true);
 
     // list_presets — success only (no application failure path).
     const presets = await call('list_presets');

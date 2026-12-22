@@ -2,9 +2,10 @@ import { ROLLS_PATH } from '@shared/rolls/feed';
 import { Images, LayoutDashboard, PenTool } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useRouteLoaderData } from 'react-router';
-import { AppPanels, type AppPanelsLayout, type AppPanelTab } from '@/components/layout/app-panels';
+import type { AppPanelsLayout, AppPanelsRightEdge, AppPanelTab } from '@/components/layout/app-panels';
+import { AppShell } from '@/components/layout/app-shell';
 import { RollSidebarBody, type RollsSection } from './roll-sidebar';
-import { Wordmark } from './wordmark';
+import { TriangleMark, Wordmark } from './wordmark';
 
 const STUDIO_SECTIONS = new Set<RollsSection>([
   'studio',
@@ -21,6 +22,7 @@ export function RollsShell({
   staging,
   defaultOpen,
   defaultRightOpen = false,
+  rightEdge = 'details',
   layout = 'auto',
   headerTitle,
   headerActions,
@@ -33,6 +35,7 @@ export function RollsShell({
   staging: boolean;
   defaultOpen?: boolean;
   defaultRightOpen?: boolean;
+  rightEdge?: AppPanelsRightEdge;
   layout?: AppPanelsLayout;
   headerTitle?: ReactNode;
   headerActions?: ReactNode;
@@ -72,11 +75,12 @@ export function RollsShell({
   ];
 
   return (
-    <AppPanels
+    <AppShell
       layout={layout}
       className={className}
       defaultLeftOpen={leftOpen}
       defaultRightOpen={rightOpen}
+      rightEdge={rightEdge}
       tabs={tabs}
       headerTitle={headerTitle}
       headerActions={headerActions}
@@ -85,8 +89,19 @@ export function RollsShell({
           to="/"
           className="flex min-w-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Wordmark className="text-foreground" />
-          <span className="sr-only"> home</span>
+          {section === 'lab' ? (
+            <>
+              <TriangleMark className="text-brand md:hidden" />
+              <Wordmark className="hidden text-foreground md:inline" />
+              <span className="sr-only md:hidden">trAIngles home</span>
+              <span className="sr-only hidden md:inline"> home</span>
+            </>
+          ) : (
+            <>
+              <Wordmark className="text-foreground" />
+              <span className="sr-only"> home</span>
+            </>
+          )}
           {staging ? <span className="text-muted-foreground text-xs">Staging</span> : null}
         </Link>
       }
@@ -101,6 +116,6 @@ export function RollsShell({
       right={right}
     >
       {children}
-    </AppPanels>
+    </AppShell>
   );
 }

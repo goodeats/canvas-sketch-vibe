@@ -79,9 +79,10 @@ Resource routes (React Router loaders, session + the existing origin check, no H
 | GET | `/api/rolls/:rollId.webp` / `.jpg` | — | Rasterized from PNG via sharp (quality default 90; JPG flattens on canvas background). Defaults to attachment |
 | GET | `/api/rolls/:rollId.json` | — | Recipe sidecar JSON (`{ recipe, seed, engineVersion, rollId, exportedAt }`), always attachment |
 | POST | `/api/lab/export` | Lab preview body (`recipe`, `seed`, `engineVersion`, format/scale/print options) | In-memory export without creating a roll. Used by Lab Export Sheet and Cmd/Ctrl+S |
+| POST | `/api/lab/normalize-image` | multipart photo (`file`, optional `maxBytes` / `maxEdge`) | Desktop HEIC fallback for Lab/sketch: returns `{ uri, width, height, … }` PNG data URI within recipe or sketch limits (raw upload up to 15 MB) |
 | GET | `/api/recipes` | — | `{ recipes }` for the filter control |
 
-Filenames follow `shared/rolls/export.ts` (`buildRollDownloadName`). Express `isReactRouterApi` must allow `/api/lab/export`, `/api/generation/*`, `/api/sketches/*`, and the roll extensions or they 404 before React Router. A missing pinned engine returns JSON 409 and leaves the width-less PNG download working. `/api` paths that are not a resource route stay JSON 404.
+Filenames follow `shared/rolls/export.ts` (`buildRollDownloadName`). Express `isReactRouterApi` must allow `/api/lab/export`, `/api/lab/normalize-image`, `/api/generation/*`, `/api/sketches/*`, and the roll extensions or they 404 before React Router. A missing pinned engine returns JSON 409 and leaves the width-less PNG download working. `/api` paths that are not a resource route stay JSON 404.
 
 ## Saved designs API
 
@@ -90,9 +91,9 @@ Named palettes (`kind: "palette"` only in v1). Types in `@shared/saved-designs`.
 | Method | Path | Body | Response |
 |--------|------|------|----------|
 | GET | `/api/saved-designs` | optional `?kind=palette` | `{ designs: PaletteSummary[] }` |
-| POST | `/api/saved-designs` | `{ kind?: "palette", name, colors }` | 201 create / 200 overwrite `{ design, created, propagated }` |
+| POST | `/api/saved-designs` | `{ kind?: "palette", name, colors }` | 201 create `{ design, created, propagated }`; 409 if the name exists (never overwrites) |
 | GET | `/api/saved-designs/:id` | — | `{ design }` or JSON 404 |
-| PATCH | `/api/saved-designs/:id` | `{ name? and/or colors? }` | `{ design, propagated }` |
+| PATCH | `/api/saved-designs/:id` | `{ name? and/or colors? }` | `{ design, propagated }`. Colors are the explicit overwrite path and propagate to live links |
 | DELETE | `/api/saved-designs/:id` | — | 204 |
 | POST | `/api/saved-designs/:id/apply` | `{ recipe, layerIndex?=0, mode?="copy"\|"link" }` | `{ apply }` |
 

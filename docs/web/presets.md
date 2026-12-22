@@ -5,6 +5,15 @@ change the seed, and edit the layers. Presets are starting points, not locked
 templates. A blank Lab canvas defaults to **1080×1920 (9:16 iPhone portrait)**;
 presets keep their own canvas size.
 
+Choose **From a preset** on the Lab start screen or **Presets** in the editor
+to open the gallery. **Featured** shows a small set of starting points. Browse
+by category or search across every preset by title, fixture name, or
+description. **More** includes presets outside the curated categories.
+
+Thumbnails draw with a fixed seed and the latest engine, which Lab also uses
+when opening a preset. The editor starts with a fresh seed. A preset without
+a thumbnail is still available to open.
+
 The names below are the files in
 `packages/triangle-core/fixtures/recipes/v1/`; MCP `list_presets` returns the
 same list. The version in parentheses is the **oldest** pin that accepts the
@@ -67,6 +76,12 @@ it to modulate size, rotation, fill lightness, or density (engine 2.5.0).
   triangle is left with an empty interior (2.0.0).
 - **stroke-width-range** — outline weight varies per triangle from 0.5% to 2% of
   the canvas width (1.6.0, `line` range).
+- **paint-stack** — two fills and two strokes stacked on each triangle, with a
+  hidden paint that is not drawn (2.11.0, `fills` / `strokes`).
+- **design-stack** — stacked layout, size, palette, and rotate variants with
+  hidden entries ready to toggle (2.12.0); topmost visible wins.
+- **weighted-palette** — dominant cool ground with rare warm accents via
+  `{ color, weight }` palette entries (2.13.0); no hex repetition.
 
 ## Tiling
 

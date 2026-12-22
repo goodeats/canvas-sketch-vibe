@@ -1,17 +1,17 @@
-import { usePostHog } from '@posthog/react';
+import { BATCHES_PATH } from '@shared/rolls/batches';
 import { ROLLS_PATH, STARRED_ROLLS_PATH } from '@shared/rolls/feed';
 import { SAVED_DESIGNS_PATH } from '@shared/saved-designs';
 import {
   BookOpen,
   FlaskConical,
   GraduationCap,
+  Grid2X2,
   Home,
   Images,
   Layers,
   LayoutDashboard,
   LayoutTemplate,
   Link2,
-  LogOut,
   Megaphone,
   Package,
   Palette,
@@ -21,7 +21,6 @@ import {
   SwatchBook
 } from 'lucide-react';
 import { Link } from 'react-router';
-import { ModeToggle } from '@/components/mode-toggle';
 import { Badge } from '@/components/ui/badge';
 import {
   Sidebar,
@@ -36,10 +35,12 @@ import {
   SidebarMenuItem,
   SidebarRail
 } from '@/components/ui/sidebar';
+import { SidebarAccountMenu } from './sidebar-account-menu';
 import { TriangleMark, Wordmark } from './wordmark';
 
 export type RollsSection =
   | 'home'
+  | 'batches'
   | 'feed'
   | 'detail'
   | 'lab'
@@ -88,8 +89,6 @@ export function RollSidebarBody({
   starred: boolean;
   staging: boolean;
 }) {
-  const posthog = usePostHog();
-
   return (
     <>
       <SidebarHeader>
@@ -127,6 +126,19 @@ export function RollSidebarBody({
                   <Link to={ROLLS_PATH} aria-current={recent ? 'page' : undefined}>
                     <Images />
                     <span>Recent</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'batches'}
+                  tooltip="Batches"
+                  className={itemClass}
+                >
+                  <Link to={BATCHES_PATH} aria-current={section === 'batches' ? 'page' : undefined}>
+                    <Grid2X2 />
+                    <span>Batches</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -378,25 +390,9 @@ export function RollSidebarBody({
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter>
+      <SidebarFooter className="p-1">
         <SidebarMenu>
-          <SidebarMenuItem>
-            <div className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
-              <ModeToggle />
-            </div>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <form method="post" action="/logout" onSubmit={() => posthog.reset()}>
-              <SidebarMenuButton
-                type="submit"
-                tooltip="Sign out"
-                className="min-h-11 group-data-[collapsible=icon]:[&>span]:sr-only"
-              >
-                <LogOut />
-                <span>Sign out</span>
-              </SidebarMenuButton>
-            </form>
-          </SidebarMenuItem>
+          <SidebarAccountMenu />
         </SidebarMenu>
       </SidebarFooter>
     </>

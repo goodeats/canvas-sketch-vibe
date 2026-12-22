@@ -1,16 +1,30 @@
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, getTableColumns, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import type { Scene } from '../scene.js';
 import { summarizeRollChange } from './roll-thread-summary.js';
 import type * as schema from './schema.js';
-import { recipeRevisions, recipes, rolls } from './schema.js';
+import { batches, recipeRevisions, recipes, rolls } from './schema.js';
 import { clampListLimit, decodeKeysetCursor, encodeKeysetCursor } from './store-cursors.js';
 import { StoreError } from './store-error.js';
 
 type StoreDb = BetterSQLite3Database<typeof schema>;
 
-export interface RollRow {
+export type Batch = typeof batches.$inferSelect;
+export type CreateBatchInput = Omit<typeof batches.$inferInsert, 'id' | 'createdAt'>;
+export type TriageStatus = NonNullable<typeof rolls.$inferSelect.triageStatus>;
+export type IncludeTriage = 'all' | 'with-rejected' | TriageStatus[];
+export type BatchRollQuery = { cursor?: string; limit?: number; triage?: TriageStatus };
+export function rollVisibility(include?: IncludeTriage) {
+  if (include === 'all') return undefined;
+  if (include === 'with-rejected')
+    return or(isNull(rolls.triageStatus), inArray(rolls.triageStatus, ['kept', 'rejected']));
+  return include
+    ? inArray(rolls.triageStatus, include)
+    : or(isNull(rolls.triageStatus), eq(rolls.triageStatus, 'kept'));
+}
+type RollMetadata = Pick<typeof rolls.$inferSelect, 'batchId' | 'paramDiff' | 'triageStatus'>;
+export interface RollRow extends RollMetadata {
   id: string;
   recipe: string;
   revision: number;
@@ -68,6 +82,7 @@ export interface RollFeedItem extends RollRow {
 }
 
 export interface RollFeedQuery {
+  includeTriage?: IncludeTriage;
   recipe?: string;
   starred?: boolean;
   /** Exact engine SemVer. Omitted or blank does not filter. */
@@ -94,6 +109,7 @@ export interface RollRowPage {
 }
 
 export interface RollListQuery {
+  includeTriage?: IncludeTriage;
   recipe?: string;
   starred?: boolean;
   /** Opaque keyset cursor from a previous page. Invalid values throw StoreError. */
@@ -118,22 +134,27 @@ function clampFeedLimit(limit: number | undefined): number {
   return Math.min(ROLL_FEED_MAX_LIMIT, Math.max(1, Math.trunc(limit)));
 }
 
-function toFeedItem(row: {
-  id: string;
-  recipe: string;
-  revision: number;
-  seed: string;
-  engineVersion: string;
-  itemCount: number;
-  starred: boolean;
-  pngWidth: number;
-  canvasWidth: number | null;
-  canvasHeight: number | null;
-  createdAt: string;
-  parentRollId: string | null;
-}): RollFeedItem {
+function toFeedItem(
+  row: RollMetadata & {
+    id: string;
+    recipe: string;
+    revision: number;
+    seed: string;
+    engineVersion: string;
+    itemCount: number;
+    starred: boolean;
+    pngWidth: number;
+    canvasWidth: number | null;
+    canvasHeight: number | null;
+    createdAt: string;
+    parentRollId: string | null;
+  }
+): RollFeedItem {
   return {
     id: row.id,
+    batchId: row.batchId,
+    paramDiff: row.paramDiff,
+    triageStatus: row.triageStatus,
     recipe: row.recipe,
     revision: row.revision,
     seed: row.seed,
@@ -156,40 +177,107 @@ const now = () => new Date().toISOString();
 export class RollStore {
   constructor(private readonly db: StoreDb) {}
 
-  addRoll(input: {
-    revisionId: string;
-    seed: string;
-    engineVersion: string;
-    itemCount: number;
-    png: Buffer;
-    pngWidth: number;
-    /** Resolved scene to persist beside the PNG (PAT-134). Serialized to `scene_json`. */
-    scene?: Scene;
-    sceneJson?: string | null;
-    /** Child of this roll. Omit for a root. A new roll is inserted; the parent row is not changed. */
-    parentRollId?: string | null;
-    /** Omit to let the store assign an id. Tests pass one to prove a self-parent is rejected. */
-    id?: string;
-  }): RollRow {
+  createBatch(input: CreateBatchInput) {
+    return this.db
+      .insert(batches)
+      .values({ ...input, id: randomUUID(), createdAt: now() })
+      .returning()
+      .get();
+  }
+  getBatch(id: string) {
+    const batch = this.db.select().from(batches).where(eq(batches.id, id)).get();
+    if (!batch) throw new StoreError('No batch with id ' + id);
+    return batch;
+  }
+  listBatches({ id, cursor, limit }: { id?: string; cursor?: string; limit?: number } = {}) {
+    const after = cursor ? decodeRollCursor(cursor) : undefined;
+    const tally = (status: TriageStatus) =>
+      sql<number>`count(*) filter (where ${rolls.triageStatus} = ${status})`;
+    return this.db
+      .select({
+        ...getTableColumns(batches),
+        counts: {
+          total: count(rolls.id),
+          unreviewed: tally('unreviewed'),
+          kept: tally('kept'),
+          rejected: tally('rejected')
+        }
+      })
+      .from(batches)
+      .leftJoin(rolls, eq(rolls.batchId, batches.id))
+      .where(
+        and(
+          id ? eq(batches.id, id) : undefined,
+          after ? sql`(${batches.createdAt}, ${batches.id}) < (${after.createdAt}, ${after.id})` : undefined
+        )
+      )
+      .groupBy(batches.id)
+      .orderBy(desc(batches.createdAt), desc(batches.id))
+      .limit(limit ?? -1)
+      .all();
+  }
+  listBatchRolls(batchId: string, { triage, ...page }: BatchRollQuery = {}) {
+    return this.rollPage({ ...page, includeTriage: triage ? [triage] : 'all' }, this.feedQuery(), batchId);
+  }
+  setTriageStatus(rollId: string, status: TriageStatus | null) {
+    if (!this.updateTriage(eq(rolls.id, rollId), status)) throw new StoreError('No roll with id ' + rollId);
+    return this.getRollRow(rollId);
+  }
+  setTriageStatusMany(rollIds: string[], status: TriageStatus, batchId?: string, starred?: boolean) {
+    if (batchId) {
+      const ids = [...new Set(rollIds)];
+      const matches = this.db
+        .select({ id: rolls.id })
+        .from(rolls)
+        .where(and(eq(rolls.batchId, batchId), inArray(rolls.id, ids)))
+        .all();
+      if (matches.length !== ids.length) throw new StoreError('Roll outside batch', 400);
+    }
+    return this.updateTriage(inArray(rolls.id, rollIds), status, starred);
+  }
+  rejectUnreviewedInBatch(batchId: string) {
+    return this.updateTriage(
+      sql`${rolls.batchId} = ${batchId} and ${rolls.triageStatus} = 'unreviewed'`,
+      'rejected'
+    );
+  }
+  keepStarredRejectRestInBatch(batchId: string) {
+    return this.updateTriage(
+      eq(rolls.batchId, batchId),
+      sql`case when ${rolls.starred} then 'kept' else 'rejected' end`
+    );
+  }
+  private updateTriage(where: SQL, status: TriageStatus | null | SQL, starred?: boolean) {
+    try {
+      return this.db.update(rolls).set({ triageStatus: status, starred }).where(where).run().changes;
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('Cannot reject a roll'))
+        throw new StoreError(error.message, 409);
+      throw error;
+    }
+  }
+  addRoll(
+    input: Partial<RollMetadata> & {
+      revisionId: string;
+      seed: string;
+      engineVersion: string;
+      itemCount: number;
+      png: Buffer;
+      pngWidth: number;
+      /** Resolved scene to persist beside the PNG (PAT-134). Serialized to `scene_json`. */
+      scene?: Scene;
+      sceneJson?: string | null;
+      /** Child of this roll. Omit for a root. A new roll is inserted; the parent row is not changed. */
+      parentRollId?: string | null;
+      /** Omit to let the store assign an id. Tests pass one to prove a self-parent is rejected. */
+      id?: string;
+    }
+  ): RollRow {
     const id = input.id ?? randomUUID();
     const parentRollId = input.parentRollId ?? null;
     if (parentRollId !== null) this.assertParentLink(id, parentRollId);
     const sceneJson = input.scene !== undefined ? JSON.stringify(input.scene) : (input.sceneJson ?? null);
-    this.db
-      .insert(rolls)
-      .values({
-        id,
-        revisionId: input.revisionId,
-        seed: input.seed,
-        engineVersion: input.engineVersion,
-        itemCount: input.itemCount,
-        png: input.png,
-        pngWidth: input.pngWidth,
-        sceneJson,
-        parentRollId,
-        createdAt: now()
-      })
-      .run();
+    this.insertRollRow(this.db, { ...input, id, parentRollId, sceneJson });
     return this.getRollRow(id);
   }
 
@@ -300,9 +388,24 @@ export class RollStore {
    * (`created_at`, `id`) as the hosted roll feed.
    */
   listRollPage(options: RollListQuery = {}): RollRowPage {
-    const limit = clampListLimit(options.limit, ROLL_LIST_DEFAULT_LIMIT, ROLL_LIST_MAX_LIMIT);
+    return this.rollPage(options, this.rollQuery());
+  }
+  private rollPage<T extends RollRow>(
+    options: RollListQuery,
+    query: {
+      where(filter: SQL | undefined): { orderBy(...columns: SQL[]): { limit(n: number): { all(): T[] } } };
+    },
+    batchId?: string
+  ) {
+    const limit = clampListLimit(
+      options.limit,
+      ROLL_LIST_DEFAULT_LIMIT,
+      batchId === undefined ? ROLL_LIST_MAX_LIMIT : 500
+    );
     const cursor = options.cursor === undefined ? undefined : decodeRollCursor(options.cursor);
     const filters = [
+      batchId === undefined ? undefined : eq(rolls.batchId, batchId),
+      rollVisibility(options.includeTriage),
       options.recipe === undefined
         ? undefined
         : or(eq(recipes.name, options.recipe), eq(recipes.id, options.recipe)),
@@ -311,7 +414,7 @@ export class RollStore {
         ? undefined
         : sql`(${rolls.createdAt} < ${cursor.createdAt} or (${rolls.createdAt} = ${cursor.createdAt} and ${rolls.id} < ${cursor.id}))`
     ].filter((filter) => filter !== undefined);
-    const rows = this.rollQuery()
+    const rows = query
       .where(filters.length > 0 ? and(...filters) : undefined)
       .orderBy(desc(rolls.createdAt), desc(rolls.id))
       .limit(limit + 1)
@@ -334,6 +437,7 @@ export class RollStore {
     const needle = options.q?.trim().toLowerCase();
     const engine = options.engine?.trim();
     const filters = [
+      rollVisibility(options.includeTriage),
       options.recipe === undefined || options.recipe === ''
         ? undefined
         : or(eq(recipes.name, options.recipe), eq(recipes.id, options.recipe)),
@@ -377,7 +481,16 @@ export class RollStore {
   }
 
   setStarred(rollId: string, starred: boolean): RollRow {
-    const result = this.db.update(rolls).set({ starred }).where(eq(rolls.id, rollId)).run();
+    const result = this.db
+      .update(rolls)
+      .set({
+        starred,
+        triageStatus: starred
+          ? sql`case when ${rolls.triageStatus} is null then null else 'kept' end`
+          : undefined
+      })
+      .where(eq(rolls.id, rollId))
+      .run();
     if (result.changes === 0) throw new StoreError(`no roll with id "${rollId}"`);
     return this.getRollRow(rollId);
   }
@@ -443,7 +556,7 @@ export class RollStore {
 
   insertRollRow(
     tx: StoreDb,
-    values: {
+    values: Partial<RollMetadata> & {
       id: string;
       revisionId: string;
       seed: string;
@@ -458,6 +571,7 @@ export class RollStore {
     tx.insert(rolls)
       .values({
         ...values,
+        triageStatus: values.triageStatus ?? (values.batchId != null ? 'unreviewed' : null),
         createdAt: now()
       })
       .run();
@@ -474,6 +588,9 @@ export class RollStore {
         itemCount: rolls.itemCount,
         starred: rolls.starred,
         pngWidth: rolls.pngWidth,
+        batchId: rolls.batchId,
+        paramDiff: rolls.paramDiff,
+        triageStatus: rolls.triageStatus,
         canvasWidth: recipeRevisions.canvasWidth,
         canvasHeight: recipeRevisions.canvasHeight,
         createdAt: rolls.createdAt,
@@ -497,6 +614,9 @@ export class RollStore {
         itemCount: rolls.itemCount,
         starred: rolls.starred,
         pngWidth: rolls.pngWidth,
+        batchId: rolls.batchId,
+        paramDiff: rolls.paramDiff,
+        triageStatus: rolls.triageStatus,
         createdAt: rolls.createdAt,
         parentRollId: rolls.parentRollId
       })

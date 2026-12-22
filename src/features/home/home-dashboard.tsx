@@ -1,4 +1,3 @@
-import { RollsShell } from '@features/rolls/components/rolls-shell';
 import { ROLLS_PATH, STARRED_ROLLS_PATH } from '@shared/rolls/feed';
 import { SAVED_DESIGNS_PATH } from '@shared/saved-designs';
 import type { LucideIcon } from 'lucide-react';
@@ -19,6 +18,8 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router';
 import type { AppPanelsLayout } from '@/components/layout/app-panels';
+import { LibraryLayout } from '@/components/layout/library-layout';
+import { PageTitle, SectionHeader } from '@/components/ui/section-header';
 
 export type HomeCounts = {
   rolls: number;
@@ -145,7 +146,7 @@ function LinkRow({ item }: { item: HomeLink }) {
     <li className="min-w-0">
       <Link
         to={item.to}
-        className="hover:bg-muted/60 focus-visible:ring-ring/50 flex min-h-11 min-w-0 items-center gap-3 rounded-lg px-3 py-2 outline-none focus-visible:ring-3"
+        className="flex min-h-11 min-w-0 items-center gap-3 rounded-lg px-3 py-2 outline-none hover:bg-state-hover focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <Icon aria-hidden="true" className="text-muted-foreground size-5 shrink-0" />
         <span className="min-w-0 flex-1">
@@ -163,8 +164,8 @@ function LinkRow({ item }: { item: HomeLink }) {
 function LinkGroup({ title, items }: { title: string; items: HomeLink[] }) {
   return (
     <section className="flex min-w-0 flex-col gap-2">
-      <h2 className="text-sm font-medium">{title}</h2>
-      <ul className="divide-border divide-y rounded-xl ring-1 ring-foreground/10">
+      <SectionHeader title={title} />
+      <ul className="surface-group divide-y divide-hairline">
         {items.map((item) => (
           <LinkRow key={item.to} item={item} />
         ))}
@@ -183,15 +184,9 @@ export function HomeDashboard({
   layout?: AppPanelsLayout;
 }) {
   return (
-    <RollsShell
-      section="home"
-      starred={false}
-      staging={staging}
-      layout={layout}
-      headerTitle={<h1 className="min-w-0 truncate font-semibold text-lg tracking-tight">Home</h1>}
-    >
-      <main className="flex min-w-0 flex-col gap-6 p-4 md:p-6">
-        <p className="text-muted-foreground max-w-xl text-sm leading-6">
+    <LibraryLayout section="home" staging={staging} layout={layout} title={<PageTitle>Home</PageTitle>}>
+      <main className="library-page">
+        <p className="max-w-xl text-sm leading-6 text-muted-foreground">
           Counts come from rolls, shares, saved designs, and studio lists already in the app. Open a
           destination to keep working.
         </p>
@@ -202,6 +197,6 @@ export function HomeDashboard({
           <LinkGroup title="Learn" items={learnLinks} />
         </div>
       </main>
-    </RollsShell>
+    </LibraryLayout>
   );
 }

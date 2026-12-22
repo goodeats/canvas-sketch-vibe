@@ -11,7 +11,8 @@ import {
   type PublicationDetail,
   type PublicationSummary,
   type PublicationsApi,
-  parsePublicationInput
+  parsePublicationInput,
+  parsePublicationMetric
 } from '../../shared/studio/publications.js';
 import type { AppStore, PublicationDetailRow, PublicationSummaryRow } from '../persistence/index.js';
 import { captureServerEvent } from '../posthog.js';
@@ -106,7 +107,17 @@ export function createPublications(store: AppStore): PublicationsApi {
       } catch (error) {
         if (!(error instanceof StoreError)) throw error;
       }
-      const updated = toDetail(store.artwork.updatePublication(publicationId, parsePublicationInput(form)));
+      const { clicks, ...input } = parsePublicationInput(form);
+      // Older forms have no baseline, so their submitted click count cannot identify a correction.
+      const expectedClicks =
+        form.clicksAtLoad == null
+          ? undefined
+          : parsePublicationMetric(form.clicksAtLoad, 'Original click count');
+      const correction =
+        expectedClicks !== undefined && clicks !== expectedClicks
+          ? { expected: expectedClicks, value: clicks }
+          : undefined;
+      const updated = toDetail(store.artwork.updatePublication(publicationId, input, correction));
       maybeCaptureOrderLogged(updated, prevOrders);
       return updated;
     },

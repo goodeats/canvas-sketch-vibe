@@ -38,7 +38,7 @@ Update checkboxes when shipped; add new rows as ideas emerge.
 
 ### Formats & quality
 
-- [ ] **HEIC / AVIF intake** — decode client-side before compress (iOS photos)
+- [x] **HEIC intake** — Lab + sketch via shared normalize (browser decode; desktop HEIC → `heic-decode` server fallback). AVIF still open.
 - [ ] **Smarter compress threshold** — compress when dimensions exceed canvas even if bytes < 3MB
 - [ ] **Lossless PNG path** — skip JPEG re-encode when transparency matters
 - [ ] **Server-side fallback resize** — safety net if client compression bypassed (curl uploads)

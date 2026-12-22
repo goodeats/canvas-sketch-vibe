@@ -3,14 +3,22 @@ import { parseRecipe, RELEASED_ENGINE_VERSIONS } from '@canvas-sketch-vibe/trian
 import { DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH } from '@shared/sketch';
 import { describe, it } from 'vitest';
 import {
+  asDraft,
+  blankFrame,
   blankLayer,
   blankRecipe,
   defaultTone,
   engineSupportsTone,
+  frameDraft,
+  frameMode,
   MAX_IMAGE_DECODED_BYTES,
+  parseRecipeJson,
   pngFileError,
   removeImage,
   setFillBasis,
+  setFrameFormat,
+  setFrameMode,
+  setFrameNumber,
   setImage,
   setImageFit,
   setStrokeBasis,
@@ -128,19 +136,25 @@ describe('lab draft image helpers', () => {
     assert.equal(layer.designs.stroke?.basis, 'defined');
   });
 
-  it('pngFileError accepts PNGs at or under the decoded cap', () => {
+  it('pngFileError accepts common phone photo types including empty-MIME HEIC', () => {
     assert.equal(pngFileError({ type: 'image/png', name: 'photo.png', size: 100 }), null);
-    assert.equal(pngFileError({ type: '', name: 'photo.PNG', size: 100 }), null);
-    assert.equal(pngFileError({ type: 'image/png', name: 'edge.png', size: MAX_IMAGE_DECODED_BYTES }), null);
+    assert.equal(pngFileError({ type: 'image/jpeg', name: 'photo.jpg', size: 100 }), null);
+    assert.equal(pngFileError({ type: 'image/webp', name: 'photo.webp', size: 100 }), null);
+    assert.equal(pngFileError({ type: '', name: 'IMG_0001.HEIC', size: 2_000_000 }), null);
+    assert.equal(
+      pngFileError({ type: 'image/png', name: 'edge.png', size: MAX_IMAGE_DECODED_BYTES + 1 }),
+      null
+    );
   });
 
-  it('pngFileError rejects non-PNG files and oversized PNGs', () => {
-    assert.match(pngFileError({ type: 'image/jpeg', name: 'photo.jpg', size: 100 }) ?? '', /PNG/);
-    assert.match(pngFileError({ type: 'image/webp', name: 'photo.webp', size: 100 }) ?? '', /PNG/);
-    assert.match(pngFileError({ type: 'image/jpeg', name: 'photo.png', size: 100 }) ?? '', /PNG/);
+  it('pngFileError rejects unsupported types', () => {
     assert.match(
-      pngFileError({ type: 'image/png', name: 'big.png', size: MAX_IMAGE_DECODED_BYTES + 1 }) ?? '',
-      /512/
+      pngFileError({ type: 'image/gif', name: 'photo.gif', size: 100 }) ?? '',
+      /HEIC|JPEG|WebP|PNG/
+    );
+    assert.match(
+      pngFileError({ type: 'text/plain', name: 'notes.txt', size: 100 }) ?? '',
+      /HEIC|JPEG|WebP|PNG/
     );
   });
 });
@@ -268,5 +282,106 @@ describe('lab draft tone helpers', () => {
     tone.when.match = { type: 'color', color: '#ffffff', tolerance: 0 };
     assert.equal(tonePresetOf(tone), 'custom');
     assert.doesNotThrow(() => parseRecipe(recipeWith(layer)));
+  });
+});
+
+describe('lab draft frame helpers', () => {
+  it('starts on the full canvas and writes percent defaults for Custom', () => {
+    const layer = blankLayer();
+    assert.equal(frameMode(layer), 'full');
+    assert.deepEqual(blankFrame(), { x: 0, y: 0, width: 100, height: 100, format: 'percent' });
+
+    setFrameMode(layer, 'custom');
+    assert.deepEqual(layer.frame, blankFrame());
+    assert.equal(frameMode(layer), 'custom');
+    assert.doesNotThrow(() => parseRecipe(recipeWith(layer)));
+  });
+
+  it('Custom edits numbers and units, and Full canvas deletes the frame', () => {
+    const layer = blankLayer();
+    setFrameMode(layer, 'custom');
+    setFrameNumber(layer, 'x', 10);
+    setFrameNumber(layer, 'y', 20);
+    setFrameNumber(layer, 'width', 50);
+    setFrameNumber(layer, 'height', 40);
+    setFrameFormat(layer, 'pixel');
+
+    assert.deepEqual(layer.frame, { x: 10, y: 20, width: 50, height: 40, format: 'pixel' });
+    assert.doesNotThrow(() => parseRecipe(recipeWith(layer)));
+
+    setFrameMode(layer, 'full');
+    assert.equal(layer.frame, undefined);
+    assert.equal(frameMode(layer), 'full');
+    assert.doesNotThrow(() => parseRecipe(recipeWith(layer)));
+  });
+
+  it('starts a fresh default rectangle after Full canvas', () => {
+    const layer = blankLayer();
+    setFrameMode(layer, 'custom');
+    setFrameNumber(layer, 'width', 60);
+    setFrameMode(layer, 'full');
+    setFrameMode(layer, 'custom');
+
+    assert.deepEqual(layer.frame, blankFrame());
+  });
+
+  it('fills defaults around a partial imported frame', () => {
+    const drafted = asDraft({
+      ...recipeWith(blankLayer()),
+      layers: [{ ...blankLayer(), frame: { x: 10 } }]
+    });
+    const layer = drafted.layers[0];
+
+    assert.deepEqual(frameDraft(layer), { ...blankFrame(), x: 10 });
+    setFrameMode(layer, 'custom');
+    assert.deepEqual(layer.frame, { ...blankFrame(), x: 10 });
+  });
+
+  it('Zod points at the frame field for an out-of-range percent value', () => {
+    const layer = blankLayer();
+    setFrameMode(layer, 'custom');
+    setFrameNumber(layer, 'x', 2000);
+
+    assert.throws(() => parseRecipe(recipeWith(layer)), /percent frame x/);
+  });
+});
+
+describe('lab recipe JSON parse', () => {
+  it('accepts a full draft', () => {
+    const recipe = blankRecipe();
+    const parsed = parseRecipeJson(JSON.stringify(recipe));
+
+    assert.equal(parsed.ok, true);
+    if (parsed.ok) assert.deepEqual(parsed.draft, recipe);
+  });
+
+  it('reports a JSON syntax error and leaves the recipe to the caller', () => {
+    const parsed = parseRecipeJson('{ "schemaVersion": 1, ');
+
+    assert.equal(parsed.ok, false);
+    if (!parsed.ok) assert.match(parsed.message, /JSON|Unexpected|end of/i);
+  });
+
+  it('rejects JSON that is not a recipe draft', () => {
+    assert.equal(parseRecipeJson('null').ok, false);
+    assert.equal(parseRecipeJson('{ "schemaVersion": 1 }').ok, false);
+    assert.equal(parseRecipeJson('{ "canvas": {}, "layers": [] }').ok, false);
+  });
+
+  it('rejects layers the grouped controls cannot render', () => {
+    const recipe = { ...blankRecipe(), layers: [{ name: 'no designs' }] };
+    const parsed = parseRecipeJson(JSON.stringify(recipe));
+
+    assert.equal(parsed.ok, false);
+    if (!parsed.ok) assert.match(parsed.message, /designs/);
+  });
+
+  it('keeps a schema-invalid but shaped draft for Zod to report', () => {
+    const recipe = blankRecipe();
+    recipe.layers[0].designs.layout = { style: 'random', count: 0 };
+    const parsed = parseRecipeJson(JSON.stringify(recipe));
+
+    assert.equal(parsed.ok, true);
+    if (parsed.ok) assert.throws(() => parseRecipe(parsed.draft));
   });
 });

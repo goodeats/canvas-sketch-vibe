@@ -1,7 +1,16 @@
 import { SketchWorkspace } from '@features/sketches/components/sketch-workspace';
-import { type ActionFunctionArgs, type LoaderFunctionArgs, useLoaderData } from 'react-router';
+import {
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  type MetaFunction,
+  useLoaderData
+} from 'react-router';
+import { pageMeta } from '@/lib/page-meta';
 import { notFound } from './http-data.server';
 import { handleSketchAction } from './sketch-action.server';
+
+export const meta: MetaFunction<typeof loader> = ({ data: loaded }) =>
+  pageMeta(loaded?.sketch.name ?? 'Sketch');
 
 export async function loader({ context, params }: LoaderFunctionArgs) {
   const sketchId = params.sketchId;

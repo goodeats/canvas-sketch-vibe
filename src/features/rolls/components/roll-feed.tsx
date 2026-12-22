@@ -19,8 +19,8 @@ import {
   DrawerTitle,
   DrawerTrigger
 } from '@/components/ui/drawer';
+import { FieldRow } from '@/components/ui/field-row';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
   Popover,
   PopoverContent,
@@ -29,8 +29,11 @@ import {
   PopoverTitle,
   PopoverTrigger
 } from '@/components/ui/popover';
+import { PageTitle } from '@/components/ui/section-header';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ExportReadySheet } from '@/features/export/export-ready-sheet';
+import { type ReadyExport, saveExportBlob } from '@/features/export/share-export';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { JustifiedGrid, JustifiedItem } from './justified-grid';
 import { RollArt } from './roll-art';
@@ -38,15 +41,6 @@ import { RollArt } from './roll-art';
 async function readError(response: Response): Promise<string> {
   const payload = (await response.json().catch(() => null)) as { message?: unknown } | null;
   return typeof payload?.message === 'string' ? payload.message : 'Request failed.';
-}
-
-function downloadBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
 }
 
 const skeletonRatios = [1.5, 1, 0.8, 1.25, 1, 0.7];
@@ -122,6 +116,7 @@ export function RollFeed({
   const [stars, setStars] = useState<Record<string, boolean>>({});
   const [pending, setPending] = useState<Record<string, boolean>>({});
   const [exportErrors, setExportErrors] = useState<Record<string, string>>({});
+  const [exportReady, setExportReady] = useState<ReadyExport | null>(null);
   const [status, setStatus] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [searchValue, setSearchValue] = useState(page.filters.q);
@@ -169,6 +164,7 @@ export function RollFeed({
     setFiltersOpen(false);
     navigate(
       rollFeedHref({
+        rejected: filters.rejected,
         starred: filters.starred,
         q: searchValue.trim(),
         recipe: recipeValue,
@@ -206,7 +202,11 @@ export function RollFeed({
       setExportErrors((current) => ({ ...current, [roll.id]: message }));
       return;
     }
-    downloadBlob(await response.blob(), rollDownloadName(roll.recipe, roll.seed, kind));
+    const outcome = await saveExportBlob(await response.blob(), {
+      filename: rollDownloadName(roll.recipe, roll.seed, kind),
+      title: roll.recipe
+    });
+    if (outcome.kind === 'ready') setExportReady(outcome);
   }
 
   async function onCopy(roll: RollFeedItem) {
@@ -255,11 +255,11 @@ export function RollFeed({
 
   const filterFields = (
     <div className="grid gap-3">
-      <div className="grid gap-1.5">
-        <Label htmlFor="roll-search">Search</Label>
+      <FieldRow label="Search" htmlFor="roll-search">
         <Input
           ref={searchRef}
           id="roll-search"
+          density="touch"
           value={searchValue}
           onChange={(event) => setSearchValue(event.target.value)}
           onKeyDown={(event) => {
@@ -268,11 +268,9 @@ export function RollFeed({
             applyFilters();
           }}
           placeholder="Name, seed, or id"
-          className="h-11 text-base"
         />
-      </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor="roll-recipe-filter">Recipe</Label>
+      </FieldRow>
+      <FieldRow label="Recipe" htmlFor="roll-recipe-filter">
         <Select
           value={recipeValue || 'all'}
           onValueChange={(value) => setRecipeValue(value === 'all' ? '' : value)}
@@ -281,7 +279,8 @@ export function RollFeed({
             type="button"
             id="roll-recipe-filter"
             aria-label="Recipe"
-            className="h-11! w-full text-base"
+            size="touch"
+            className="w-full text-base"
           >
             <SelectValue placeholder="All recipes" />
           </SelectTrigger>
@@ -294,9 +293,8 @@ export function RollFeed({
             ))}
           </SelectContent>
         </Select>
-      </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor="roll-engine-filter">Engine</Label>
+      </FieldRow>
+      <FieldRow label="Engine" htmlFor="roll-engine-filter">
         <Select
           value={engineValue || 'all'}
           onValueChange={(value) => setEngineValue(value === 'all' ? '' : value)}
@@ -305,7 +303,8 @@ export function RollFeed({
             type="button"
             id="roll-engine-filter"
             aria-label="Engine"
-            className="h-11! w-full text-base"
+            size="touch"
+            className="w-full text-base"
           >
             <SelectValue placeholder="All engines" />
           </SelectTrigger>
@@ -318,14 +317,14 @@ export function RollFeed({
             ))}
           </SelectContent>
         </Select>
-      </div>
+      </FieldRow>
       <div className="flex items-center justify-between gap-2 pt-0.5">
         <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
           <Link to={rollFeedHref({ starred: filters.starred })} onClick={() => setFiltersOpen(false)}>
             Clear
           </Link>
         </Button>
-        <Button type="button" onClick={() => formRef.current?.requestSubmit()} className="min-h-10">
+        <Button type="button" size="comfortable" onClick={() => formRef.current?.requestSubmit()}>
           Apply
         </Button>
       </div>
@@ -372,13 +371,23 @@ export function RollFeed({
   );
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="library-page gap-4">
       <AppHeaderTitle>
-        <h1 className="min-w-0 truncate font-semibold text-lg tracking-tight">
-          {filters.starred ? 'Starred' : 'Recent'}
-        </h1>
+        <PageTitle>{filters.starred ? 'Starred' : 'Recent'}</PageTitle>
       </AppHeaderTitle>
-      <AppHeaderActions>{searchControls}</AppHeaderActions>
+      <AppHeaderActions>
+        {!filters.starred && (
+          <Button asChild variant={filters.rejected ? 'secondary' : 'outline'} className="min-h-11">
+            <Link
+              aria-pressed={!!filters.rejected}
+              to={rollFeedHref({ ...filters, rejected: !filters.rejected, cursor: '', prev: '' })}
+            >
+              Show rejected
+            </Link>
+          </Button>
+        )}
+        {searchControls}
+      </AppHeaderActions>
       <form
         ref={formRef}
         method="get"
@@ -426,13 +435,13 @@ export function RollFeed({
         <input type="hidden" name="engine" defaultValue={filters.engine} />
       </form>
       {chips.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-1.5 px-3 sm:px-4">
+        <div className="flex flex-wrap items-center gap-1.5">
           {chips.map((chip) => (
             <Link
               key={chip.key}
               to={chip.href}
               aria-label={`Remove ${chip.label} ${chip.key} filter`}
-              className="border-border/70 text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-xs"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-hairline bg-surface-sunken px-3 text-xs text-label hover:text-foreground"
             >
               {chip.label}
               <span aria-hidden="true">×</span>
@@ -446,7 +455,7 @@ export function RollFeed({
           </Link>
         </div>
       ) : null}
-      <div className="flex min-w-0 flex-col gap-4 px-3 pb-6 sm:px-4">
+      <div className="flex min-w-0 flex-col gap-4">
         <p role="status" className="sr-only">
           {status}
         </p>
@@ -503,6 +512,12 @@ export function RollFeed({
           </div>
         ) : null}
       </div>
+      <ExportReadySheet
+        ready={exportReady}
+        onOpenChange={(open) => {
+          if (!open) setExportReady(null);
+        }}
+      />
     </div>
   );
 }

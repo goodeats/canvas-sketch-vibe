@@ -78,6 +78,13 @@
       "when": 1796142818638,
       "tag": "0010_studio-campaigns",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1797922301297,
+      "tag": "0011_batches",
+      "breakpoints": true
     }
   ]
 }

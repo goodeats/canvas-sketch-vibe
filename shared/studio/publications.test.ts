@@ -174,6 +174,10 @@ describe('money and metric helpers', () => {
     expect(formatPublicationMoney(1299)).toBe('$12.99');
     expect(formatPublicationDateInput('2026-03-15')).toBe('2026-03-15');
     expect(formatPublicationDateInput('2026-03-15T12:00:00.000Z')).toBe('2026-03-15');
+    // Test edge cases
+    expect(formatPublicationDateInput(null)).toBe('');
+    expect(formatPublicationDateInput('not-a-date')).toBe('');
+    expect(formatPublicationDateInput('2026-03-15T23:30:00-04:00')).toBe('2026-03-16');
     expect(parsePublicationDate('2026-03-15', 'Published date')).toBe('2026-03-15');
     expect(() => parsePublicationDate('March 15', 'Published date')).toThrow(/date/);
   });

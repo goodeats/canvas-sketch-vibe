@@ -14,6 +14,7 @@ import type { ResourceLink } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import {
   generationRecipeInput,
+  type ImageBlock,
   image,
   listCursor,
   MCP_LIST_DEFAULT_LIMIT,
@@ -22,13 +23,30 @@ import {
   previewWidth,
   type RegisterTools,
   result,
+  rollAssetUrl,
   rollRow,
   storedName,
+  throwIfAborted,
   withRecipeErrors
 } from '../server-helpers.js';
 
+/**
+ * Multi-count roll loop with a cancellation check before every iteration.
+ * Exported so unit tests can prove a mid-loop abort stops further work.
+ */
+export function forEachRollIndex(
+  count: number,
+  signal: AbortSignal | undefined,
+  iterate: (index: number) => void
+): void {
+  for (let index = 0; index < count; index += 1) {
+    throwIfAborted(signal);
+    iterate(index);
+  }
+}
+
 export const registerRoll: RegisterTools = (server, ctx) => {
-  const { db, defaultPreviewWidth, resolveRecipe, rollLink } = ctx;
+  const { db, defaultPreviewWidth, publicBaseUrl, resolveRecipe, rollLink } = ctx;
 
   server.registerTool(
     'roll',
@@ -39,8 +57,10 @@ export const registerRoll: RegisterTools = (server, ctx) => {
         'Pass an inline "recipe" or the "name" of a stored one. Each roll gets a fresh random seed unless "seed" is given (same recipe + seed + pinned engineVersion = same image). Stored recipes generate with that revision\'s pinned engine; inline recipes use this engine.',
         "Lock traits from a stored roll with recipe.base: { rollId, lock, ids? } instead of an inline base.scene (exactly one). The hosted boundary loads that roll's saved scene before generate; rolls saved before engine 2.2.0 have none, and pinned engines before 2.2.0 reject base.",
         'Each roll is saved so it shows up in the hosted /rolls feed. An inline recipe with no "name" is stored as untitled-<hash> of its parsed JSON (same recipe, same name). Pass save=false for a throwaway preview that is not stored. "width" only sizes the preview; stored PNGs stay at full canvas size. Pass parentRollId to store the roll as a child in that roll\'s thread. parentRollId is only kept when save is true.',
-        'Every stored roll also comes back with resource_link blocks for its HTTPS PNG and SVG (the same /api/rolls/:id.png and .svg paths as the app); read them with resources/read. A save=false preview has no stored asset, so it has no link.',
-        `Response budget: count × width must be ≤ ${MCP_ROLL_PREVIEW_WIDTH_BUDGET} px (for example 8×512 or 4×1024). Larger previews fail with isError; split the request, lower width, or save the rolls and fetch them with get_roll_image.`
+        'In the default image response, a stored roll includes resource_link blocks for its PNG and SVG (the same /api/rolls/:id.png and .svg paths as the app); read them with resources/read. A save=false preview has no stored asset, so it has no link.',
+        'Pass responseFormat: "url" to return only { rollId, url } per roll. The URL points to the stored full-size PNG. URL responses require save=true and skip rendering and sending inline previews.',
+        `Image response budget: count × width must be ≤ ${MCP_ROLL_PREVIEW_WIDTH_BUDGET} px (for example 8×512 or 4×1024). Larger previews fail with isError; split the request, lower width, or use responseFormat: "url" and fetch images with resources/read.`,
+        'How-it-works docs are MCP resources at triangle://docs/<slug>: read triangle://docs/recipes for fields and triangle://docs/first-image for the worked make-art loop.'
       ].join(' '),
       inputSchema: z.object({
         recipe: generationRecipeInput.optional(),
@@ -48,6 +68,10 @@ export const registerRoll: RegisterTools = (server, ctx) => {
         seed: z.string().min(1).optional().describe('Reproduce one specific roll'),
         count: z.number().int().min(1).max(8).default(1).describe('Number of rolls with fresh seeds'),
         width: previewWidth.default(defaultPreviewWidth),
+        responseFormat: z
+          .enum(['image', 'url'])
+          .default('image')
+          .describe('Return inline PNG previews, or only a stored roll id and PNG URL per roll.'),
         save: z
           .boolean()
           .default(true)
@@ -70,21 +94,30 @@ export const registerRoll: RegisterTools = (server, ctx) => {
       },
       outputSchema: z.object({
         rolls: z.array(
-          z.object({
-            seed: z.string(),
-            items: z.number(),
-            engineVersion: z.string(),
-            parentRollId: z.string().nullable(),
-            rollId: z.string().optional(),
-            recipe: z.string().optional(),
-            revision: z.number().optional()
-          })
+          z.union([
+            z.object({
+              seed: z.string(),
+              items: z.number(),
+              engineVersion: z.string(),
+              parentRollId: z.string().nullable(),
+              rollId: z.string().optional(),
+              recipe: z.string().optional(),
+              revision: z.number().optional()
+            }),
+            z.object({ rollId: z.string(), url: z.url() })
+          ])
         )
       })
     },
-    withRecipeErrors((args) => {
+    withRecipeErrors((args, ctx) => {
+      const signal = ctx.mcpReq.signal;
+      throwIfAborted(signal);
+      const urlOnly = args.responseFormat === 'url';
+      if (urlOnly && !args.save) {
+        throw new Error('responseFormat "url" requires save=true so each roll has a stored PNG URL.');
+      }
       const previewPixels = args.count * args.width;
-      if (previewPixels > MCP_ROLL_PREVIEW_WIDTH_BUDGET) {
+      if (!urlOnly && previewPixels > MCP_ROLL_PREVIEW_WIDTH_BUDGET) {
         throw new Error(
           `roll response budget exceeded: count × width is ${args.count} × ${args.width} = ${previewPixels} px, over the ${MCP_ROLL_PREVIEW_WIDTH_BUDGET} px budget. Lower count or width and call again, split the rolls across calls, or save them and fetch each with get_roll_image.`
         );
@@ -99,21 +132,33 @@ export const registerRoll: RegisterTools = (server, ctx) => {
       const { recipe, stored: revision, engineVersion } = resolveRecipe(args);
       const stored = args.save ? revision : undefined;
 
-      const rolls = [];
-      const images = [];
+      const rolls: Array<
+        | { rollId: string; url: string }
+        | {
+            seed: string;
+            items: number;
+            engineVersion: string;
+            parentRollId: string | null;
+            rollId?: string;
+            recipe?: string;
+            revision?: number;
+          }
+      > = [];
+      const images: ImageBlock[] = [];
       const links: ResourceLink[] = [];
-      for (let index = 0; index < args.count; index += 1) {
+      forEachRollIndex(args.count, signal, () => {
         const seed = args.seed ?? newSeed();
         const scene = generate(recipe, seed, engineVersion);
-        const preview = exportRoll({
-          scene,
-          canvasWidth: recipe.canvas.width,
-          canvasHeight: recipe.canvas.height,
-          width: args.width,
-          format: 'png'
-        })[0]!;
-        const png = preview.data as Buffer;
-        images.push(image(png));
+        const png = urlOnly
+          ? undefined
+          : (exportRoll({
+              scene,
+              canvasWidth: recipe.canvas.width,
+              canvasHeight: recipe.canvas.height,
+              width: args.width,
+              format: 'png'
+            })[0]!.data as Buffer);
+        if (png) images.push(image(png));
         const savedRoll = stored
           ? db().addRoll({
               revisionId: stored.revisionId,
@@ -121,7 +166,7 @@ export const registerRoll: RegisterTools = (server, ctx) => {
               engineVersion: scene.engineVersion,
               itemCount: scene.items.length,
               png:
-                args.width === recipe.canvas.width
+                png && args.width === recipe.canvas.width
                   ? png
                   : (exportRoll({
                       scene,
@@ -134,6 +179,10 @@ export const registerRoll: RegisterTools = (server, ctx) => {
               parentRollId: args.parentRollId
             })
           : undefined;
+        if (savedRoll && urlOnly) {
+          rolls.push({ rollId: savedRoll.id, url: rollAssetUrl(publicBaseUrl, savedRoll.id, 'png') });
+          return;
+        }
         if (savedRoll) links.push(rollLink(savedRoll.id, 'png'), rollLink(savedRoll.id, 'svg'));
         const saved = savedRoll
           ? {
@@ -144,7 +193,7 @@ export const registerRoll: RegisterTools = (server, ctx) => {
             }
           : { parentRollId: null };
         rolls.push({ seed, items: scene.items.length, engineVersion: scene.engineVersion, ...saved });
-      }
+      });
       return result({ rolls }, images, links);
     })
   );
@@ -152,24 +201,46 @@ export const registerRoll: RegisterTools = (server, ctx) => {
 
 export const registerListRolls: RegisterTools = (server, ctx) => {
   const { db } = ctx;
+  const outputSchema = z.object({
+    rolls: z.array(rollRow).or(
+      z.array(
+        z.object({
+          id: z.string(),
+          paramDiff: z.array(z.object({ path: z.string(), base: z.unknown(), value: z.unknown() })).nullable()
+        })
+      )
+    ),
+    nextCursor: z.string().nullable()
+  });
   server.registerTool(
     'list_rolls',
     {
       title: 'List stored rolls',
       description: [
-        'Stored rolls, newest first, including children. parentRollId is null when the roll starts a thread. Filter by recipe and/or starred.',
+        'Stored rolls, newest first, including children. parentRollId is null when the roll starts a thread. Filter by recipe and/or starred. Alternatively pass batchId alone for ids and parameter diffs across all review states (max 50 per page).',
         `Paged: pass "limit" (1–${MCP_LIST_MAX_LIMIT}) and the previous response's opaque "nextCursor" as "cursor" until nextCursor is null. Cursors work the same over stdio and hosted HTTP; an invalid or tampered cursor returns isError.`
       ].join(' '),
       inputSchema: z.object({
         name: storedName.optional(),
         starred: z.boolean().optional(),
+        batchId: z.string().min(1).optional(),
         cursor: listCursor.optional(),
         limit: z.number().int().min(1).max(MCP_LIST_MAX_LIMIT).default(MCP_LIST_DEFAULT_LIMIT)
       }),
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-      outputSchema: z.object({ rolls: z.array(rollRow), nextCursor: z.string().nullable() })
+      outputSchema
     },
-    ({ name, starred, cursor, limit }) => result(db().listRollPage({ recipe: name, starred, cursor, limit }))
+    ({ name, starred, batchId, cursor, limit }) => {
+      if (batchId) {
+        if (name || starred !== undefined) throw new Error('Use batchId without name or starred');
+        const page = db().listBatchRolls(batchId, { cursor, limit: Math.min(limit, 50) });
+        return result({
+          rolls: page.rolls.map(({ id, paramDiff }) => ({ id, paramDiff })),
+          nextCursor: page.nextCursor
+        });
+      }
+      return result(outputSchema.parse(db().listRollPage({ recipe: name, starred, cursor, limit })));
+    }
   );
 };
 
@@ -189,7 +260,7 @@ export const registerStarRoll: RegisterTools = (server, ctx) => {
       },
       outputSchema: rollRow
     },
-    ({ rollId, starred }) => result(db().setStarred(rollId, starred))
+    ({ rollId, starred }) => result(rollRow.parse(db().setStarred(rollId, starred)))
   );
 };
 
@@ -203,7 +274,7 @@ export const registerGetRollImage: RegisterTools = (server, ctx) => {
         'Return the PNG stored with a roll plus resource_link blocks for its HTTPS PNG and SVG at /api/rolls/:id.png and .svg (read either with resources/read).',
         'Pass "width" to re-render at another pixel size from its recipe revision and seed using the roll\'s exact pinned engine.',
         `Pass "size" for an export-only physical print: a preset (${PRINT_PRESET_IDS.join(', ')}) or custom WxH such as 8.5x11 or 210x297mm, with optional units, orientation, dpi (default 300), bleed, and cropMarks. It fits the same frozen composition onto the trim; the stored recipe, scene, and PNG are unchanged. "size" and "width" are mutually exclusive.`,
-        'A missing engine fails with isError (omit width and size to retrieve stored PNG). This does not upgrade or rewrite the stored roll.'
+        'A missing engine fails with isError (omit width and size to retrieve stored PNG). This does not upgrade or rewrite the stored roll. Print sizes and bleed are covered by the triangle://docs/export-and-print resource.'
       ].join(' '),
       inputSchema: z.object({
         rollId: z.string().min(1),
@@ -262,7 +333,7 @@ export const registerGetRollImage: RegisterTools = (server, ctx) => {
         printOptions: size !== undefined ? { dpi, bleed, cropMarks } : undefined,
         format: 'png'
       })[0]!;
-      return result(roll, [image(artifact.data as Buffer)], links);
+      return result(rollRow.parse(roll), [image(artifact.data as Buffer)], links);
     })
   );
 };

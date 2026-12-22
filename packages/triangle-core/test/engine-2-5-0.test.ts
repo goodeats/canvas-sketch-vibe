@@ -7,11 +7,13 @@ import {
   ENGINE_VERSION,
   generate,
   isReleasedEngine,
+  layerUsesWeightedPalettes,
   parseRecipe,
   renderSvg,
   type Scene
 } from '../src/index.js';
 import { applyToneHex } from '../src/tone.js';
+import { usesSierpinski } from './layout-helpers.js';
 import { quadrant2x2Uri } from './png-uri.js';
 
 const recipesRoot = join(import.meta.dirname, '..', 'fixtures', 'recipes', 'v1');
@@ -93,7 +95,6 @@ function densityDraws(seed: string, layerIndex: number, fieldCount: number, slot
 
 describe('engine 2.5.0 fields → size, rotation, colour, and density', () => {
   it('is a released pin and generates through the current engine default', () => {
-    expect(ENGINE_VERSION).toBe('2.10.0');
     expect(isReleasedEngine('2.5.0')).toBe(true);
   });
 
@@ -104,7 +105,7 @@ describe('engine 2.5.0 fields → size, rotation, colour, and density', () => {
       })
     );
     const scene = generate(recipe, goldenSeed);
-    expect(scene.engineVersion).toBe('2.10.0');
+    expect(scene.engineVersion).toBe(ENGINE_VERSION);
     // angle 180 ramps down the canvas: top row 10, middle 20, bottom 30.
     expect(sizes(scene).map((size) => Math.round(size * 1e6) / 1e6)).toEqual([
       10, 10, 10, 20, 20, 20, 30, 30, 30
@@ -200,7 +201,7 @@ describe('engine 2.5.0 fields → size, rotation, colour, and density', () => {
       })
     );
     const scene = generate(recipe, goldenSeed);
-    expect(scene.engineVersion).toBe('2.10.0');
+    expect(scene.engineVersion).toBe(ENGINE_VERSION);
     // Field output is the angle in degrees clockwise from up: top row 0,
     // middle row 90, bottom row 180. The rotate draw is replaced, not offset.
     expect(rotations(scene).map(round)).toEqual([0, 0, 0, 90, 90, 90, 180, 180, 180]);
@@ -627,6 +628,7 @@ describe('engine 2.5.0 without fields is byte-identical to 2.4.0', () => {
     let checked = 0;
     for (const { file, input } of fixtures) {
       const recipe = parseRecipe(input);
+      if (usesSierpinski(recipe)) continue;
       if (recipe.layers.some((layer) => layer.designs.fields !== undefined)) continue;
       if (
         recipe.layers.some(
@@ -647,6 +649,25 @@ describe('engine 2.5.0 without fields is byte-identical to 2.4.0', () => {
       }
       // PAT-251 layer transform.rotate fixtures require engine 2.10.0.
       if (recipe.layers.some((layer) => layer.transform?.rotate !== undefined)) continue;
+      // PAT-262 paint-list fixtures require engine 2.11.0.
+      if (
+        recipe.layers.some(
+          (layer) =>
+            layer.designs.fills !== undefined ||
+            layer.designs.strokes !== undefined ||
+            layer.designs.layouts !== undefined ||
+            layer.designs.sizes !== undefined ||
+            layer.designs.palettes !== undefined ||
+            layer.designs.rotates !== undefined ||
+            layer.designs.lines !== undefined ||
+            layer.designs.tones !== undefined ||
+            layer.designs.placements !== undefined ||
+            layer.designs.images !== undefined ||
+            layerUsesWeightedPalettes(layer)
+        )
+      ) {
+        continue;
+      }
       const oldScene = generate(recipe, goldenSeed, '2.4.0');
       const newScene = generate(recipe, goldenSeed, '2.5.0');
       expect({ ...newScene, engineVersion: '2.4.0' }, file).toEqual(oldScene);

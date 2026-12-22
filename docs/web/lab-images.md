@@ -1,20 +1,21 @@
 # Images and pixel fill
 
-Lab can attach one PNG per layer. The image is embedded in the recipe, not
-uploaded as a separate file. [Tone](/docs/lab/tone) and a recipe's `placement`
-read the same image, and the `pixel` fill and stroke bases sample its colours.
+Lab can attach one photo per layer. The image is embedded in the recipe as a
+PNG data URI, not uploaded as a separate file. [Tone](/docs/lab/tone) and a
+recipe's `placement` read the same image, and the `pixel` fill and stroke bases
+sample its colours.
 
-## Attach a PNG
+## Attach a photo
 
 1. Open a layer in the Lab controls.
-2. In **Image**, choose **Attach PNG** and pick a file.
-3. **Replace PNG** swaps it; **Remove** clears it and the controls that need an
-   image.
+2. In **Image**, choose **Attach photo** and pick a file.
+3. **Replace photo** swaps it; **Remove** clears it and the controls that need
+   an image.
 
-The app accepts a non-interlaced PNG at most 1024×1024 px and at most 512 KiB
-decoded. Lab checks the file type and encoded size before attaching; a recipe
-that breaks the image limits shows an error in the preview. A thumbnail appears
-after the image attaches.
+Pick HEIC, JPEG, WebP, or PNG (including iPhone Photos library files). The app
+converts and resizes to a non-interlaced PNG at most 1024×1024 px and at most
+512 KiB decoded before embedding. A recipe that still breaks the image limits
+shows an error in the preview. A thumbnail appears after the image attaches.
 
 ## Choose a fit
 

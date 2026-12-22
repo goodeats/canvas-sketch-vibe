@@ -7,6 +7,7 @@ import {
   type SavedDesignActionResult
 } from '@shared/saved-designs';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, useActionData, useLoaderData } from 'react-router';
+import { pageMeta } from '@/lib/page-meta';
 
 export function loader({ request, context }: LoaderFunctionArgs) {
   const designs: PaletteSummary[] = context.savedDesigns.list();
@@ -46,7 +47,7 @@ export async function action({ request, context }: ActionFunctionArgs): Promise<
 }
 
 export function meta() {
-  return [{ title: 'Saved designs · Canvas Sketch Vibe' }];
+  return pageMeta('Saved designs');
 }
 
 export function SavedDesignsIndexRoute() {

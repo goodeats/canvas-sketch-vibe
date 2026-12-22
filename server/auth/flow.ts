@@ -99,8 +99,14 @@ function oauthCallbackRejectReason(
 }
 
 export type StartGithubResult =
-  | { kind: 'honeypot'; next: string }
-  | { kind: 'redirect'; authorizeUrl: string };
+  | {
+      kind: 'honeypot';
+      next: string;
+    }
+  | {
+      kind: 'redirect';
+      authorizeUrl: string;
+    };
 
 export function startGithubOAuth(options: {
   store: AppStore;
@@ -137,9 +143,18 @@ export function startGithubOAuth(options: {
 }
 
 export type CompleteGithubResult =
-  | { kind: 'redirect'; to: string }
-  | { kind: 'denied' }
-  | { kind: 'error'; status: number; message: string };
+  | {
+      kind: 'redirect';
+      to: string;
+    }
+  | {
+      kind: 'denied';
+    }
+  | {
+      kind: 'error';
+      status: number;
+      message: string;
+    };
 
 export async function completeGithubOAuth(options: {
   store: AppStore;

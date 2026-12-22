@@ -7,9 +7,10 @@
 #   HEAD_SHA is required. PR_NUMBER may be empty; the commit's open PR into dev is used.
 #
 # Eligible: label `automerge`, base dev, head in this repo, head still HEAD_SHA,
-# trusted pr-guard merge-gate (frozen engines, goldens, infra without
-# `infra-reviewed`), the four named gates in success (not this job, and not a
-# skipped or neutral result), last staging deploy not red.
+# non-draft, not self-heal/local-experiment, trusted pr-guard merge-gate
+# (frozen engines, goldens, infra without `infra-reviewed`), the four named
+# gates in success (not this job, and not a skipped or neutral result), last
+# staging deploy not red. No GitHub approving review is required.
 #
 # Gates are read from the REST check-runs and combined-status endpoints. `gh pr checks`
 # is not used: it queries GraphQL statusCheckRollup, which this workflow's
@@ -57,21 +58,6 @@ has_label automerge || skip "no automerge label"
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-raw='Accept: application/vnd.github.raw+json'
-gh api -H "$raw" "repos/${GH_REPO}/contents/packages/triangle-core/src/version.ts?ref=${HEAD_SHA}" >"$work/version.ts"
-gh api --paginate "repos/${GH_REPO}/pulls/${PR_NUMBER}/files?per_page=100" --slurp >"$work/pages.json"
-jq '[.[][]] | map({filename, status, previous_filename, patch})' "$work/pages.json" >"$work/files.json"
-
-labels="$(jq -r '[.labels[].name] | join(",")' <<<"$pr")"
-author="$(field .user.login)"
-set +e
-# No npm ci in this workflow; Node strip-types runs the TypeScript gate.
-node --experimental-strip-types "$here/pr-guard.ts" --files-json "$work/files.json" --mode merge-gate \
-  --labels "$labels" --author "$author" --version-file "$work/version.ts"
-guard_rc=$?
-set -e
-[ "$guard_rc" -eq 0 ] || skip "pr-guard blocked it (frozen engine, golden/fixture, or infra without infra-reviewed)"
-
 last_deploy="$(gh run list --workflow deploy.yml --branch dev --limit 1 --json conclusion --jq '.[0].conclusion // ""')"
 [ "$last_deploy" != failure ] || skip "the last staging deploy failed; fix dev first"
 
@@ -165,6 +151,25 @@ if [ "$status" != pass ]; then
   exit 1
 fi
 
+raw='Accept: application/vnd.github.raw+json'
+gh api -H "$raw" "repos/${GH_REPO}/contents/packages/triangle-core/src/version.ts?ref=${HEAD_SHA}" >"$work/version.ts"
+gh api --paginate "repos/${GH_REPO}/pulls/${PR_NUMBER}/files?per_page=100" --slurp >"$work/pages.json"
+jq '[.[][]] | map({filename, status, previous_filename, patch})' "$work/pages.json" >"$work/files.json"
+
+# A check read may have retried for minutes. Reject any intervening head, base or label change.
+gh api "repos/${GH_REPO}/pulls/${PR_NUMBER}" >"$work/pr.json"
+snapshot='. | [.state,.base.ref,.base.sha,.head.sha,.head.repo.full_name,.labels,.draft,.changed_files]'
+[ "$(jq -c "$snapshot" "$work/pr.json")" = "$(field "$snapshot" | jq -c .)" ] || skip "PR changed during checks"
+labels="$(jq -r '[.labels[].name | select(contains(",") | not)] | join(",")' <<<"$pr")"
+author="$(field .user.login)"
+set +e
+# No npm ci in this workflow; Node strip-types runs the TypeScript gate.
+node --experimental-strip-types "$here/pr-guard.ts" --files-json "$work/files.json" --mode merge-gate \
+  --review-pr "$work/pr.json" --labels "$labels" --author "$author" --version-file "$work/version.ts"
+guard_rc=$?
+set -e
+[ "$guard_rc" -eq 0 ] || skip "pr-guard blocked it (see guard output above)"
+
 if [ -n "$DRY_RUN" ]; then
   echo "DRY RUN: PR #${PR_NUMBER} would be squash-merged into dev and staging deployed"
   exit 0
@@ -173,4 +178,9 @@ fi
 gh pr merge "$PR_NUMBER" --squash --match-head-commit "$HEAD_SHA"
 # A merge made with GITHUB_TOKEN does not start the push-based Deploy workflow.
 gh workflow run deploy.yml --ref dev
+# GITHUB_TOKEN squash merges do not emit pull_request: closed, so close-linked-issue.yml
+# never runs. Invoke the same helper directly (failures are warnings only — merge already happened).
+if ! PR_NUMBER="$PR_NUMBER" PR_MERGED=true node --experimental-strip-types "$here/close-linked-issue.ts"; then
+  echo "::warning::PR #${PR_NUMBER} merged but closing linked issues failed (see log above)"
+fi
 echo "Merged PR #${PR_NUMBER} and started the staging deploy"

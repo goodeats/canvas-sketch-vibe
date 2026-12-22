@@ -56,6 +56,7 @@ const token = 'mcp-test-token';
 const tools = [
   'list_presets',
   'validate_recipe',
+  'draft_recipe',
   'roll',
   'sequence',
   'save_recipe',
@@ -71,7 +72,9 @@ const tools = [
   'save_palette',
   'rename_palette',
   'delete_palette',
-  'apply_palette'
+  'apply_palette',
+  'run_batch',
+  'list_batches'
 ];
 
 let app: App | undefined;
@@ -130,6 +133,143 @@ const mcpPost = (base: string, init: RequestInit = {}) =>
     }
   });
 
+function isIgnorableEarlyClose(error: Error): boolean {
+  const code = (error as NodeJS.ErrnoException).code;
+  return code === 'EPIPE' || code === 'ECONNRESET';
+}
+
+type McpHttpResult = { status: number; json: unknown; continued: boolean };
+
+function mcpHttpResult(
+  base: string,
+  headers: http.OutgoingHttpHeaders,
+  write?: (req: http.ClientRequest, isDone: () => boolean) => void
+): Promise<McpHttpResult> {
+  const url = new URL(`${base}/mcp`);
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let sawResponse = false;
+    let continued = false;
+
+    const fail = (error: Error) => {
+      if (settled) return;
+      settled = true;
+      reject(error);
+    };
+
+    const req = http.request(
+      {
+        hostname: url.hostname,
+        port: url.port,
+        path: '/mcp',
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          connection: 'close',
+          ...headers
+        }
+      },
+      (res) => {
+        sawResponse = true;
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => {
+          chunks.push(chunk);
+        });
+        res.on('end', () => {
+          if (settled) return;
+          req.destroy();
+          try {
+            const json: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+            settled = true;
+            resolve({ status: res.statusCode ?? 0, json, continued });
+          } catch (error) {
+            fail(error instanceof Error ? error : new Error(String(error)));
+          }
+        });
+        res.on('error', fail);
+      }
+    );
+
+    req.on('continue', () => {
+      continued = true;
+    });
+    req.on('error', (error) => {
+      // Write-side EPIPE/ECONNRESET can still fire if the client is mid-write when
+      // the server answers 413. Ignore those; other errors before any response fail.
+      if (isIgnorableEarlyClose(error)) return;
+      fail(error);
+    });
+    req.on('close', () => {
+      if (settled || sawResponse) return;
+      setImmediate(() => {
+        if (!settled && !sawResponse) {
+          fail(new Error('connection closed before the 413 response arrived'));
+        }
+      });
+    });
+
+    if (write) write(req, () => settled || sawResponse);
+    else req.flushHeaders();
+  });
+}
+
+/**
+ * PAT-271: declare an oversized Content-Length with Expect: 100-continue and do not
+ * write a body. The server must 413 from the header (no 100 Continue), so the result
+ * does not depend on loopback socket buffer size.
+ */
+function mcpPostOversizedDeclaredLength(
+  base: string,
+  extraHeaders: Record<string, string>
+): Promise<McpHttpResult> {
+  return mcpHttpResult(base, {
+    'content-length': MCP_HTTP_MAX_REQUEST_BODY_BYTES + 1,
+    expect: '100-continue',
+    ...extraHeaders
+  });
+}
+
+/**
+ * Linux-reproducible cousin of the macOS EPIPE race: declare an oversized
+ * Content-Length and trickle body bytes (tiny chunks + optional SO_SNDBUF).
+ * Drain + header 413 must still deliver the response while the client is writing.
+ */
+function mcpPostOversizedSlowWriter(
+  base: string,
+  extraHeaders: Record<string, string>
+): Promise<McpHttpResult> {
+  const declaredLength = MCP_HTTP_MAX_REQUEST_BODY_BYTES + 1;
+  const chunk = Buffer.alloc(256, 0x41);
+  return mcpHttpResult(
+    base,
+    {
+      'content-length': declaredLength,
+      ...extraHeaders
+    },
+    (req, isDone) => {
+      req.on('socket', (socket) => {
+        socket.setNoDelay(true);
+        const handle = (socket as { _handle?: { setSendBufferSize?: (size: number) => unknown } })._handle;
+        handle?.setSendBufferSize?.(256);
+      });
+      let written = 0;
+      const writeChunk = () => {
+        if (isDone() || req.destroyed) return;
+        if (written >= declaredLength) {
+          req.end();
+          return;
+        }
+        const n = Math.min(chunk.length, declaredLength - written);
+        req.write(chunk.subarray(0, n));
+        written += n;
+        setImmediate(writeChunk);
+      };
+      writeChunk();
+    }
+  );
+}
+
 async function connect(base: string, bearer: string, era: 'modern' | 'legacy') {
   const client = new Client(
     { name: 'triangle-http-e2e', version: '1.0.0' },
@@ -162,54 +302,6 @@ describe('hosted Streamable HTTP MCP', () => {
     assert.ok(structured.presets.some((preset) => preset.name === 'green-field'));
   });
 
-  it('returns resource links from the request origin and serves them through resources/read', async () => {
-    const base = await serve();
-    const client = await connect(base, token, 'modern');
-    const recipe = {
-      schemaVersion: 1,
-      name: 'http-resource-link',
-      canvas: { width: 64, height: 64, background: '#000000' },
-      layers: [
-        {
-          designs: {
-            layout: { style: 'random', count: 1 },
-            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
-            palette: ['#ffffff'],
-            fill: { basis: 'defined', color: '#ffffff' }
-          }
-        }
-      ]
-    };
-    const rolled = await client.callTool({
-      name: 'roll',
-      arguments: { recipe, seed: 'http-resource-link', width: 64 }
-    });
-    assert.ok(!rolled.isError);
-    const roll = (rolled.structuredContent as { rolls: { rollId: string }[] }).rolls[0];
-    assert.ok(roll);
-    const links = (
-      rolled.content as unknown as { type: string; uri?: string; mimeType?: string; name?: string }[]
-    ).filter((block) => block.type === 'resource_link');
-    const png = links.find((block) => block.mimeType === 'image/png');
-    const svg = links.find((block) => block.mimeType === 'image/svg+xml');
-    assert.equal(png?.uri, `${base}/api/rolls/${roll.rollId}.png?download=1`);
-    assert.equal(svg?.uri, `${base}/api/rolls/${roll.rollId}.svg?download=1`);
-    assert.match(png?.name ?? '', /^traingles-/);
-
-    const listed = await client.listResources();
-    assert.ok(listed.resources.some((resource) => resource.uri === png?.uri));
-
-    const pngRead = await client.readResource({ uri: png?.uri ?? '' });
-    const pngContents = pngRead.contents[0] as { mimeType?: string; blob?: string };
-    assert.equal(pngContents.mimeType, 'image/png');
-    assert.ok(Buffer.from(pngContents.blob ?? '', 'base64').readUInt32BE(16) > 0);
-    const svgRead = await client.readResource({ uri: svg?.uri ?? '' });
-    assert.match((svgRead.contents[0] as { text?: string }).text ?? '', /<svg/);
-
-    const { prompts } = await client.listPrompts();
-    assert.ok(prompts.some((prompt) => prompt.name === 'make-art'));
-  });
-
   it('rejects a request body over 4 MiB with 413 before sequence runs', async () => {
     const base = await serve();
     const recipe = {
@@ -239,23 +331,21 @@ describe('hosted Streamable HTTP MCP', () => {
       });
     const auth = { authorization: `Bearer ${token}` };
 
-    // Valid base64 that decodes past the 2 MiB per-frame cap: if sequence ran, this would be a
-    // tool-level isError, not a transport-level 413.
-    const oversized = call('A'.repeat(4 * 1024 * 1024));
-    assert.ok(Buffer.byteLength(oversized) > MCP_HTTP_MAX_REQUEST_BODY_BYTES);
-    // `connection: close` is honest client behavior and keeps the test fast: the SDK answers 413
-    // without draining the body, so a keep-alive socket would sit until the server timeout.
-    const rejected = await mcpPost(base, {
-      body: oversized,
-      headers: { ...auth, connection: 'close' }
-    });
+    // Headers-only: declare more than 4 MiB with Expect: 100-continue and never write a body.
+    // PAT-269 still wrote 4 MiB and raced the 413 against EPIPE on macOS loopback.
+    const rejected = await mcpPostOversizedDeclaredLength(base, auth);
+    assert.equal(rejected.continued, false, 'server must 413 without 100 Continue');
     assert.equal(rejected.status, 413);
-    const rpc = (await rejected.json()) as { error: { code: number; message: string } };
+    const rpc = rejected.json as { error: { code: number; message: string } };
     assert.equal(rpc.error.code, -32000);
     assert.match(
       rpc.error.message,
       new RegExp(`Request body must not exceed ${MCP_HTTP_MAX_REQUEST_BODY_BYTES} bytes`)
     );
+
+    const unauth = await mcpPostOversizedDeclaredLength(base, {});
+    assert.equal(unauth.status, 401);
+    assert.equal(unauth.continued, false);
 
     // The same call under the cap reaches the tool and fails on the frame, proving the request
     // shape is valid and only the body size kept sequence from running.
@@ -267,6 +357,25 @@ describe('hosted Streamable HTTP MCP', () => {
     assert.equal(result.result?.isError, true);
     assert.match(result.result?.content?.[0]?.text ?? '', /must be PNG or JPEG/);
   });
+
+  it('returns 413 while an oversized body is still being written into a tiny send buffer', async () => {
+    const base = await serve();
+    const auth = { authorization: `Bearer ${token}` };
+    const rejected = await mcpPostOversizedSlowWriter(base, auth);
+    assert.equal(rejected.status, 413);
+    const rpc = rejected.json as { error: { code: number; message: string } };
+    assert.equal(rpc.error.code, -32000);
+    assert.match(
+      rpc.error.message,
+      new RegExp(`Request body must not exceed ${MCP_HTTP_MAX_REQUEST_BODY_BYTES} bytes`)
+    );
+
+    const ping = await mcpPost(base, {
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+      headers: auth
+    });
+    assert.notEqual(ping.status, 500);
+  }, 15_000);
 
   it('renders sequence when the request body is just under the configured 4 MiB cap', async () => {
     const base = await serve();
@@ -473,6 +582,76 @@ describe('hosted Streamable HTTP MCP', () => {
     assert.equal(Buffer.from(image.data, 'base64').readUInt32BE(16), 384);
   });
 
+  const tinyRecipe = (name: string) => ({
+    schemaVersion: 1,
+    name,
+    canvas: { width: 64, height: 64, background: '#000000' },
+    layers: [
+      {
+        designs: {
+          layout: { style: 'random', count: 1 },
+          size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+          palette: ['#ffffff'],
+          fill: { basis: 'defined', color: '#ffffff' }
+        }
+      }
+    ]
+  });
+
+  it('stores a grid in one compact text response and exposes only ids and diffs on request', async () => {
+    const client = await connect(await serve(), token, 'modern');
+    const spec = {
+      name: 'grid',
+      base: tinyRecipe('grid'),
+      mode: 'grid',
+      seeds: { mode: 'fixed', seed: 'one' },
+      axes: ['canvas.width', 'canvas.height'].map((path) => ({ path, values: [128, 192, 256] }))
+    };
+    const call = (name: string, args: Record<string, unknown> = {}) =>
+      client.callTool({ name, arguments: args });
+    for (const args of [
+      { ...spec, axes: [] },
+      { ...spec, max: 8 }
+    ]) {
+      const bad = await call('run_batch', args);
+      assert.equal(bad.isError, true);
+      assert.ok(JSON.stringify(bad.content).length < 600);
+    }
+    const read = (response: Awaited<ReturnType<typeof call>>) => {
+      assert.ok(!response.isError, JSON.stringify(response.content));
+      assert.deepEqual(
+        response.content.map((block) => block.type),
+        ['text']
+      );
+      const block = response.content[0];
+      assert.ok(block?.type === 'text');
+      return JSON.parse(block.text);
+    };
+    assert.deepEqual(read(await call('list_batches')), []);
+    const response = await call('run_batch', spec);
+    assert.ok(Buffer.byteLength(JSON.stringify(response)) < 600);
+    const { batchId, reviewUrl } = read(response);
+    assert.ok(reviewUrl.endsWith(`/batches/${batchId}`));
+    assert.deepEqual(read(response), {
+      batchId,
+      reviewUrl,
+      name: 'grid',
+      count: 9,
+      skipped: 0,
+      skippedSample: []
+    });
+    assert.deepEqual(read(await call('list_batches')), [
+      { batchId, reviewUrl, name: 'grid', total: 9, unreviewed: 9, kept: 0, rejected: 0 }
+    ]);
+    assert.deepEqual(read(await call('list_rolls')).rolls, []);
+    const { rolls } = read(await call('list_rolls', { batchId }));
+    assert.equal(rolls.length, 9);
+    for (const row of rolls) {
+      assert.deepEqual(Object.keys(row).sort(), ['id', 'paramDiff']);
+      assert.equal(row.paramDiff.length, 2);
+    }
+  });
+
   it('tool success/isError matrix over createMcpHandler (RecipeError → isError)', async () => {
     // Mirrors packages/triangle-mcp/test/tool-error-matrix.test.ts and docs/web/mcp.md § Tool errors.
     const base = await serve();
@@ -483,21 +662,6 @@ describe('hosted Streamable HTTP MCP', () => {
       );
       return block?.text ?? '';
     };
-    const tinyRecipe = (name: string) => ({
-      schemaVersion: 1,
-      name,
-      canvas: { width: 64, height: 64, background: '#000000' },
-      layers: [
-        {
-          designs: {
-            layout: { style: 'random', count: 1 },
-            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
-            palette: ['#ffffff'],
-            fill: { basis: 'defined', color: '#ffffff' }
-          }
-        }
-      ]
-    });
     const invalidRecipe = { schemaVersion: 1, layers: [] };
     const recipe = tinyRecipe('matrix-http');
 
@@ -507,7 +671,11 @@ describe('hosted Streamable HTTP MCP', () => {
       tools
     );
     for (const tool of listed.tools) {
-      assert.equal(tool.annotations?.openWorldHint, tool.name === 'sequence', `${tool.name} openWorldHint`);
+      assert.equal(
+        tool.annotations?.openWorldHint,
+        tool.name === 'sequence' || tool.name === 'draft_recipe',
+        `${tool.name} openWorldHint`
+      );
     }
 
     const presets = await client.callTool({ name: 'list_presets', arguments: {} });

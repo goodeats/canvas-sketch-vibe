@@ -25,6 +25,24 @@ const tessellateAngle = rotation.describe(
   'Optional lattice angle for tessellate (engine 2.9.0). Degrees clockwise from up, or a compass direction (N=0, NE=45, …). The mesh and every tile rotate together about the layer frame centre; omitted or 0 matches the axis-aligned lattice. Older pins reject angle.'
 );
 
+export const cellSkip = {
+  skipRatio: z
+    .number()
+    .min(0)
+    .max(1)
+    .optional()
+    .describe(
+      'Probability of hiding each cell (default 0, engine 2.16.0+). Surviving cells retain their indices and paints.'
+    ),
+  skipSeed: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'Share a mask across matching layouts with the same seed and ratio. Defaults to the roll seed and layer index.'
+    )
+};
+
 export const layoutDesign = z.discriminatedUnion('style', [
   z.strictObject({
     style: z.literal('random'),
@@ -33,6 +51,7 @@ export const layoutDesign = z.discriminatedUnion('style', [
   z
     .strictObject({
       style: z.literal('grid'),
+      ...cellSkip,
       rows: z.int().min(2).max(1000),
       columns: z.int().min(2).max(1000),
       jitter: layoutJitter.optional()
@@ -43,12 +62,22 @@ export const layoutDesign = z.discriminatedUnion('style', [
   z
     .strictObject({
       style: z.literal('tessellate'),
+      ...cellSkip,
       columns: z.int().min(2).max(1000),
       jitter: layoutJitter.optional(),
       angle: tessellateAngle.optional()
     })
     .describe(
       'Edge-to-edge tessellation: an edge-sharing mesh of alternating up/down equilateral triangles filling the layer frame (engine 1.5.0+). Side s = 2 × frame width / columns; rows = ceil(frame height / (s·√3/2)); (columns + 1) × rows items, at most 200000. Triangle index N maps to a stable mesh cell across frames and, at jitter 0, across seeds. Fixes side and rotation: size is ignored and rotate must be omitted or {basis:"defined", value:0} (compass "N" is accepted as 0). Optional jitter (engine 2.6.0) moves the centre, not the cell index. Engine 2.8.0 clips framed tessellate layers to the layer frame so overhanging edge tiles do not spill past it; unframed tessellate and other layouts stay unclipped. Engine 2.9.0 optional angle (degrees or compass, N=0) rotates the whole lattice about the frame centre; tiles are generated over the rotated frame AABB then clipped.'
+    ),
+  z
+    .strictObject({
+      style: z.literal('sierpinski'),
+      ...cellSkip,
+      depth: z.int().min(0).default(4)
+    })
+    .describe(
+      'Classic Sierpinski gasket (engine 2.15.0): one equilateral triangle fitted to the layer frame and centered; connect midpoints, drop the middle, recurse on the three corners. Depth 0 is the root alone; item count is 3^depth (at most 200000, so depth above 11 is rejected). Triangle index N is depth-first over top, bottom-left, bottom-right so N stays stable. No RNG draws. Fixes side and rotation: size is ignored and rotate must be omitted or {basis:"defined", value:0} (compass "N" is accepted as 0). Older pins reject sierpinski.'
     )
 ]);
 export const sizeDesign = z
@@ -60,5 +89,5 @@ export const sizeDesign = z
   })
   .refine((size) => size.max >= size.min, { message: 'max must be >= min', path: ['max'] })
   .describe(
-    'Triangle side length range. Required and validated for every layout, but ignored under layout "tessellate", where the lattice fixes every side.'
+    'Triangle side length range. Required and validated for every layout, but ignored under layout "tessellate" and "sierpinski", where the lattice fixes every side.'
   );

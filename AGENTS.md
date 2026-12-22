@@ -16,6 +16,22 @@ Applies to every decision (technical, design, product, process), not only librar
 
 Report in that order with percentages: **Decided** (bullets), **Suggested** (bullets), **Trade-offs**, then the recommended next step. Lasting technical decisions also go in [`docs/tech-decisions.md`](docs/tech-decisions.md) with stable IDs; other lasting decisions go in the relevant plan's decision log.
 
+## Resume
+
+For Linear operations use the authorized native connector or configured Barndoor gateway. Never bypass a denial. If access is denied or no authorized route is available, report the blocked operation and pause dependent work.
+
+When Pat says “Resume”, preserve local edits, fetch the latest `dev` instructions and read the Canvas Sketch Vibe Linear documents `CURRENT_STATE` and `ORCHESTRATION_RULES`. Follow the [handoff procedure](docs/agent-build.md#resume), including [pending reviews](docs/agent-build.md#pending-reviews) even when no builder is interrupted. If no clear handoff exists, report what is missing without claiming new work.
+
+## Codex ticket pickup
+
+When Pat says “pick up your next ticket” or makes a similar request, start this workflow.
+
+1. Query Linear for workspace `patndev`, team `Patn`, project `Canvas Sketch Vibe`, status `Backlog`, and label `builder:codex`. Page through candidates and consider them in Linear priority order, with unprioritized issues last. Skip issues with an unresolved `blocked by` link or marked “do not build without Pat.” Confirm the current status and eligibility before claiming an issue.
+2. Read the full ticket body and apply the 90/75/50 confidence rule for pickup. Above 75%, act. From 50% through 75%, choose a sensible, reversible default and record it and the reason in a Linear comment. Below 50%, or at any confidence if the work touches production, auth, money, or an unapproved new dependency, comment why on the ticket, leave it in Backlog, and try the next eligible issue. If none can be picked up, report why and stop.
+3. Follow [claim confirmation and recovery](docs/agent-build.md#claim-confirmation-and-recovery) before implementation. Follow the repo rules below: TypeScript only, real route paths (never `?view=`), and no edits to frozen engines. Update `.cursor/skills/` or `docs/` when relevant. Run `npm run verify` and any applicable checks and tests from the verification skill.
+4. Open a PR into `dev` beginning with a plain-English **What this does** summary, a Markdown link to the Linear issue, a separate `Fixes PAT-XXX` line with the real ID, and `Closes #<github issue>` whenever a GitHub issue exists for the work. For ticket pickup, never add `automerge` or otherwise opt into auto-merge when the diff touches infrastructure, workflows, or lockfiles. The other repo shipping rules still apply.
+5. Comment on the Linear issue with the PR link and any defaults or notes, then report the PR link and a short summary to Pat.
+
 ## Commands
 
 ```bash
@@ -49,6 +65,15 @@ npm run stack:report     # dependency versions, latest, downloads
 
 Tests: E2E over unit. Unit tests are fine while developing and can be deleted once E2E covers the behavior. Technical choices follow `docs/tech-decisions.md` (confidence rubric: > 75% decide, 50–75% suggest, < 50% trade-offs).
 
+Test quality (details in `.cursor/rules/testing.mdc`):
+
+- A test must fail if the behavior it names breaks. If you cannot name a one-line regression that turns it red, delete it.
+- No tautological tests: do not assert that a constant, enum list, type, or mock equals the literal you just wrote, and do not re-implement the function under test inside the test. Use real inputs and assert real outputs.
+- Do not mock the unit under test. Prefer real in-process collaborators and stub only external boundaries (network, clock, filesystem).
+- Do not pin values that change on every release or edit. Import `ENGINE_VERSION` instead of hardcoding the current version, and do not copy lists of routes or sections. Golden fixtures are the intended exception.
+- Every test needs a real assertion. A test that only saves a screenshot does not count; use `toHaveScreenshot` or assert visibility and behavior.
+- Local lane (`agent-local`): add tests only for pure functions with real input/output tables. Never add tests for constants, type shapes, or mocks, and before opening the PR name one concrete breakage each new test would catch.
+
 ## Load only what the task needs
 
 Skills live in `.cursor/skills/<name>/SKILL.md`. Read the ones that match. Don't preload the rest.
@@ -65,6 +90,7 @@ Skills live in `.cursor/skills/<name>/SKILL.md`. Read the ones that match. Don't
 | New sketch type (legacy editor) | `add-sketch-type` |
 | New route, page, API endpoint, external service | `add-route-page-api` |
 | New signed-in page, phone layout, or panels | `responsive-route` |
+| Any UI, component, Storybook, or user-facing copy change | `ui-anti-slop` |
 | PWA, Home Screen install, manifest, service worker, Apple icon | `pwa` |
 | Image upload, assets, pixel sampling | `image-upload` |
 | Porting controls from the original project | `port-pppaaattt-design-controls` |
@@ -75,7 +101,7 @@ Skills live in `.cursor/skills/<name>/SKILL.md`. Read the ones that match. Don't
 | Sentry exceptions (hosted) | `docs/ops-sentry.md` |
 | Sentry, Grafana, incident-fix / self-heal PRs | `docs/plans/self-healing.md` |
 | Merging PRs, watching deploys, agent secrets | `docs/agent-access.md` |
-| Labeled DeepSeek / OpenCode Ralph builds | `docs/agent-build.md` |
+| Choosing a build lane (agent-build, Cursor, Codex) or running a labeled DeepSeek build | `docs/agent-build.md` (load-based routing rubric) |
 | Agent-loop scoreboard / `eval-bench` | `docs/agent-bench.md` |
 | Stress-testing a plan with the user | `grilling` |
 
@@ -107,8 +133,8 @@ When delegating:
 - Spike scope: don't make drastic changes to the current editor while building the engine.
 - **One nav edge, one controls edge** per page (a "sidebar" is whichever edge holds the controls for the current task). No per-page bespoke sidebars; real routes only, never `?view=`. Detail and the per-page model live in the `responsive-route` skill (T-45).
 - Branch from `dev` and open every PR **into `dev`**; never base a PR on another feature branch (it gets closed when that branch is deleted). `main` only takes release PRs from `dev`. Never delete `dev` or `main`. See [`docs/shipping.md`](docs/shipping.md); enforced by the `branch flow` check.
-- PR bodies include `Fixes PAT-xxx` so Linear marks the issue done on merge (`create-pr` skill).
-- Owner's standing permission: agents land work on `dev` by opting into squash auto-merge (label `automerge`, or `gh pr merge --auto --squash` once that setting is on) when every check is green. They do not hand-merge. They do not opt in when the diff touches a lockfile, `Dockerfile`, `fly.toml`, `.github/workflows/`, or `reference/` unless Pat has added `infra-reviewed`, and they never add that label themselves. Incident-fix / `self-heal` PRs (Sentry-triggered) never auto-merge — owner merges only ([`docs/plans/self-healing.md`](docs/plans/self-healing.md)). Merge into `main` only when the task says to release, and only with a merge commit. Never auto-merge `main`. Watch the deploy after every merge. Details: [`docs/agent-access.md`](docs/agent-access.md) and [`docs/shipping.md`](docs/shipping.md).
+- PR bodies include `Fixes PAT-xxx` so Linear marks the issue done on merge (`create-pr` skill). When a GitHub issue exists, also include `Closes #<github issue>` so GitHub closes it on merge to `dev` (backup: `.github/workflows/close-linked-issue.yml`).
+- Owner's standing permission: agents land work on `dev` by opting into squash auto-merge (label `automerge` only; no separate GitHub approving review required) when every check is green. They do not hand-merge. They do not opt in when the diff touches a lockfile, `Dockerfile`, `fly.toml`, `.github/workflows/`, or `reference/` unless Pat has added `infra-reviewed`, and they never add that label themselves. Incident-fix / `self-heal` PRs (Sentry-triggered) never auto-merge — owner merges only ([`docs/plans/self-healing.md`](docs/plans/self-healing.md)). Merge into `main` only when the task says to release, and only with a merge commit. Never auto-merge `main`. Watch the deploy after every merge. Details: [`docs/agent-access.md`](docs/agent-access.md) and [`docs/shipping.md`](docs/shipping.md).
 
 ## Keeping this file useful
 

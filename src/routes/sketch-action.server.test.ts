@@ -34,6 +34,7 @@ function args(intent: string, payload?: unknown, sketchId?: string) {
       generateImage: async () => ({}) as never,
       importLibraryItemToSketch: async () => ({}) as never
     },
+    batches: {} as HostServices['batches'],
     rollFeed: {} as HostServices['rollFeed'],
     artworks: {} as HostServices['artworks'],
     shares: {} as HostServices['shares'],

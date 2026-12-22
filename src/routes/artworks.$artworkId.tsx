@@ -13,6 +13,7 @@ import {
   useLoaderData
 } from 'react-router';
 import { GalleryErrorPage, GeneralErrorBoundary } from '@/components/error-boundary';
+import { pageMeta } from '@/lib/page-meta';
 
 export function loader({ params, request, context }: LoaderFunctionArgs) {
   const artworkId = params.artworkId;
@@ -82,9 +83,7 @@ export async function action({ request, params, context }: ActionFunctionArgs): 
   }
 }
 
-export const meta: MetaFunction<typeof loader> = ({ data }) => [
-  { title: `${data?.artwork.recipe ?? 'Artwork'} · Canvas Sketch Vibe` }
-];
+export const meta: MetaFunction<typeof loader> = ({ data }) => pageMeta(data?.artwork.recipe ?? 'Artwork');
 
 export function ArtworkDetailRoute() {
   const { staging, artwork, collections, offers } = useLoaderData<typeof loader>();

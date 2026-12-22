@@ -18,7 +18,7 @@ export const registerListPresets: RegisterTools = (server) => {
     {
       title: 'List preset recipes',
       description:
-        'Starting-point recipes to copy and modify. Returns each preset name, description, and full recipe JSON.',
+        'Starting-point recipes to copy and modify. Returns each preset name, description, and full recipe JSON. How-it-works docs (presets, recipes, Lab, guides) are MCP resources at triangle://docs/<slug>; resources/list lists them, starting with triangle://docs/index.',
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
       outputSchema: z.object({
         presets: z.array(
@@ -36,7 +36,7 @@ export const registerValidateRecipe: RegisterTools = (server) => {
     {
       title: 'Validate a recipe',
       description:
-        'Check a recipe against the schema and the current engine item budget without rendering. Errors name the exact path to fix (e.g. layers[0].designs.fill.color). Warnings flag footguns that still render, such as a contain-fit image that letterboxes under placement.',
+        'Check a recipe against the schema and the current engine item budget without rendering. Errors name the exact path to fix (e.g. layers[0].designs.fill.color). Warnings flag footguns that still render, such as a contain-fit image that letterboxes under placement. Field reference and engine gates: read the triangle://docs/recipes resource.',
       inputSchema: z.object({ recipe: z.unknown().describe('Recipe JSON to check') }),
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
       outputSchema: z.object({

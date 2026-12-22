@@ -5,11 +5,16 @@ import type { RollThread } from '@shared/rolls/thread';
 import {
   data,
   type LoaderFunctionArgs,
+  type MetaFunction,
   useLoaderData,
   useOutletContext,
   useSearchParams
 } from 'react-router';
 import { GalleryErrorPage, GeneralErrorBoundary } from '@/components/error-boundary';
+import { pageMeta } from '@/lib/page-meta';
+
+export const meta: MetaFunction<typeof loader> = ({ data: loaded }) =>
+  pageMeta(loaded?.roll.recipe ?? 'Roll');
 
 export function loader({ params, context }: LoaderFunctionArgs) {
   const rollId = params.rollId;

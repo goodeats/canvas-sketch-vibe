@@ -44,6 +44,7 @@ export const ROLLS_PATH = '/rolls';
 export const STARRED_ROLLS_PATH = '/rolls/starred';
 
 export interface RollFilters {
+  rejected?: boolean;
   /** The Starred route, not a query param. */
   starred: boolean;
   recipe: string;
@@ -56,6 +57,8 @@ export interface RollFilters {
 }
 
 export interface RollFeedItem {
+  triageStatus?: import('./batches.js').TriageStatus | null;
+  batchId?: string | null;
   id: string;
   recipe: string;
   revision: number;
@@ -169,6 +172,7 @@ export function parseRollFilters(url: URL): RollFilters {
     if (Number.isInteger(parsed) && parsed >= 1 && parsed <= ROLL_FEED_MAX_LIMIT) limit = parsed;
   }
   return {
+    ...(url.searchParams.get('rejected') === 'true' ? { rejected: true } : {}),
     starred: isStarredFeedHref(url.pathname) || url.searchParams.get('starred') === 'true',
     recipe: url.searchParams.get('recipe')?.trim() ?? '',
     engine: url.searchParams.get('engine')?.trim() ?? '',
@@ -182,6 +186,7 @@ export function parseRollFilters(url: URL): RollFilters {
 /** Same-origin feed URL. The Starred channel is the path, so it never adds a channel param. */
 export function rollFeedHref(filters: Partial<RollFilters>, pathname?: string): string {
   const params = new URLSearchParams();
+  if (filters.rejected) params.set('rejected', 'true');
   if (filters.recipe) params.set('recipe', filters.recipe);
   if (filters.engine) params.set('engine', filters.engine);
   if (filters.q) params.set('q', filters.q);

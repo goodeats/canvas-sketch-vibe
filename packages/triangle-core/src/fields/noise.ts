@@ -24,7 +24,7 @@ function hashLattice(seed: number, x: number, y: number): number {
 }
 
 /** Quintic smoothstep, so noise has a continuous first derivative across cells. */
-function smootherstep(value: number): number {
+export function smootherstep(value: number): number {
   return value * value * value * (value * (value * 6 - 15) + 10);
 }
 

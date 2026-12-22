@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "name": "sierpinski-palette-loop",
+  "description": "Sierpinski gasket at default depth 4 (engine 2.15.0): 81 triangles with palette-loop colors. Size is ignored; rotate stays defined 0.",
+  "canvas": { "width": 1000, "height": 1000, "background": "#1b1b1f" },
+  "layers": [
+    {
+      "name": "gasket",
+      "designs": {
+        "layout": { "style": "sierpinski" },
+        "size": { "min": 1, "max": 1 },
+        "palette": ["#e8d5b7", "#d9a46c", "#b56b45", "#8c3b2e"],
+        "fill": { "basis": "palette-loop" }
+      }
+    }
+  ]
+}

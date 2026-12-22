@@ -1,6 +1,11 @@
 import { LabEditor } from '@features/lab/lab-editor';
 import type { LoaderFunctionArgs } from 'react-router';
 import { useLoaderData } from 'react-router';
+import { pageMeta } from '@/lib/page-meta';
+
+export function meta() {
+  return pageMeta('Lab');
+}
 
 export function loader({ request, context }: LoaderFunctionArgs) {
   const url = new URL(request.url);

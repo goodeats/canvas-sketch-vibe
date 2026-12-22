@@ -1,3 +1,4 @@
+import { triangleFaviconDataUri } from '@shared/favicon';
 import { isInstallableHost } from '@shared/pwa/install-host';
 import { pwaThemeColors } from '@shared/pwa/theme-colors';
 import {
@@ -8,6 +9,7 @@ import {
   themeBootScript,
   themeClassName
 } from '@shared/theme';
+import { HotkeysProvider } from '@tanstack/react-hotkeys';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import {
@@ -24,6 +26,8 @@ import { PostHogPageviewAttribution } from '@/components/posthog-pageview-attrib
 import { ThemeProvider } from '@/components/theme-provider';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { appHotkeys } from '@/features/lab/lab-hotkeys';
+import { pageMeta } from '@/lib/page-meta';
 import { RegisterPwa } from '@/pwa/register-pwa';
 import '@/styles.css';
 import './load-context';
@@ -33,6 +37,7 @@ export type RootData = {
   sidebarOpen: boolean;
   panelRightOpen: boolean | null;
   pwa: boolean;
+  faviconHref: string;
   currentUser: {
     id: string;
     username: string;
@@ -48,12 +53,22 @@ export function loader({ request, context }: LoaderFunctionArgs) {
     sidebarOpen: readSidebarOpen(cookie),
     panelRightOpen: readPanelRightOpen(cookie),
     pwa: isInstallableHost(new URL(request.url).hostname),
+    faviconHref: triangleFaviconDataUri(),
     currentUser: context.currentUser ?? null
   } satisfies RootData;
 }
 
 export function meta() {
-  return [{ title: 'Canvas Sketch Vibe' }];
+  return pageMeta();
+}
+
+/**
+ * A generated icon per document load. Loader data can refresh on client-side
+ * navigation, so keep the first href for the lifetime of this layout.
+ */
+function GeneratedFavicon({ href }: { href: string }) {
+  const [documentHref] = useState(href);
+  return <link rel="icon" type="image/svg+xml" href={documentHref} />;
 }
 
 export function Layout({ children }: { children: ReactNode }) {
@@ -70,6 +85,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <meta name="color-scheme" content="light dark" />
         <meta name="theme-color" media="(prefers-color-scheme: light)" content={pwaThemeColors.light} />
         <meta name="theme-color" media="(prefers-color-scheme: dark)" content={pwaThemeColors.dark} />
+        {data?.faviconHref ? <GeneratedFavicon href={data.faviconHref} /> : null}
         {data?.pwa ? (
           <>
             <link rel="manifest" href="/manifest.webmanifest" />
@@ -100,15 +116,17 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider theme={data?.theme ?? 'system'}>
         <TooltipProvider>
-          <PostHogPageviewAttribution />
-          <Outlet />
-          <RegisterPwa enabled={data?.pwa ?? false} />
-          <Toaster
-            richColors
-            position="bottom-center"
-            offset="calc(var(--app-tabbar, 0px) + 1rem)"
-            mobileOffset="calc(var(--app-tabbar, 0px) + 1rem)"
-          />
+          <HotkeysProvider appHotkeys={appHotkeys}>
+            <PostHogPageviewAttribution />
+            <Outlet />
+            <RegisterPwa enabled={data?.pwa ?? false} />
+            <Toaster
+              richColors
+              position="bottom-center"
+              offset="calc(var(--app-tabbar, 0px) + 1rem)"
+              mobileOffset="calc(var(--app-tabbar, 0px) + 1rem)"
+            />
+          </HotkeysProvider>
         </TooltipProvider>
       </ThemeProvider>
     </QueryClientProvider>

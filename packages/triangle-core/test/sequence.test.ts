@@ -239,6 +239,136 @@ describe('triangle sequence', () => {
     ).toBe(true);
   });
 
+  it('defaults to stable and matches explicit stable byte for byte', () => {
+    const frames = join(out, 'frames');
+    mkdirSync(frames);
+    const red = solidPng(8, 8, [255, 0, 0, 255]);
+    writeFileSync(join(frames, 'a.png'), red);
+    writeFileSync(join(frames, 'b.png'), solidPng(8, 8, [0, 0, 255, 255]));
+    const recipe = parseRecipe(pixelRecipe(`data:image/png;base64,${red.toString('base64')}`));
+    const base = {
+      framesPath: frames,
+      recipe,
+      seed: 'lock',
+      engineVersion: '1.4.0',
+      layer: 0,
+      fps: 12,
+      maxFrames: 240
+    };
+
+    const implicit = runSequence({ ...base, outDir: join(out, 'implicit') });
+    const explicit = runSequence({ ...base, outDir: join(out, 'explicit'), seedMode: 'stable' });
+
+    expect(implicit.manifest.seedMode).toBeUndefined();
+    expect(explicit.manifest.seedMode).toBeUndefined();
+    expect(geometry(implicit.scenes[0] as Scene)).toEqual(geometry(implicit.scenes[1] as Scene));
+    expect(implicit.framePngs).toEqual(explicit.framePngs);
+    expect(readFileSync(implicit.manifestPath)).toEqual(readFileSync(explicit.manifestPath));
+  });
+
+  it('boil re-rolls geometry per frame and is deterministic across runs', () => {
+    const frames = join(out, 'frames');
+    mkdirSync(frames);
+    const red = solidPng(8, 8, [255, 0, 0, 255]);
+    writeFileSync(join(frames, 'a.png'), red);
+    writeFileSync(join(frames, 'b.png'), solidPng(8, 8, [0, 0, 255, 255]));
+    const recipe = parseRecipe(pixelRecipe(`data:image/png;base64,${red.toString('base64')}`));
+    const base = {
+      framesPath: frames,
+      recipe,
+      seed: 'lock',
+      engineVersion: '1.4.0',
+      layer: 0,
+      fps: 12,
+      maxFrames: 240,
+      seedMode: 'boil' as const
+    };
+
+    const first = runSequence({ ...base, outDir: join(out, 'first') });
+    const second = runSequence({ ...base, outDir: join(out, 'second') });
+
+    expect(geometry(first.scenes[0] as Scene)).not.toEqual(geometry(first.scenes[1] as Scene));
+    expect(first.manifest.seed).toBe('lock');
+    expect(first.manifest.seedMode).toBe('boil');
+    expect(first.manifest.frames.map((frame) => frame.seed)).toEqual(['lock:boil:0', 'lock:boil:1']);
+    expect(second.framePngs).toEqual(first.framePngs);
+    expect(readFileSync(second.manifestPath, 'utf8')).toBe(readFileSync(first.manifestPath, 'utf8'));
+  });
+
+  it('refuses boil together with chain-base or lock', () => {
+    const frames = join(out, 'frames');
+    mkdirSync(frames);
+    const red = solidPng(2, 2, [255, 0, 0, 255]);
+    writeFileSync(join(frames, 'a.png'), red);
+    const recipe = parseRecipe(pixelRecipe(`data:image/png;base64,${red.toString('base64')}`));
+    const base = {
+      framesPath: frames,
+      recipe,
+      seed: 'lock',
+      engineVersion: '1.4.0',
+      layer: 0,
+      fps: 12,
+      maxFrames: 240,
+      outDir: join(out, 'guarded'),
+      seedMode: 'boil' as const
+    };
+
+    expect(() => runSequence({ ...base, chainBase: 'first', lock: ['position'] })).toThrow(
+      /--seed-mode boil cannot be combined with --chain-base\/--lock/
+    );
+    expect(() => runSequence({ ...base, lock: ['position'] })).toThrow(
+      /--seed-mode boil cannot be combined with --chain-base\/--lock/
+    );
+  });
+
+  it('CLI writes seedMode boil and rejects an invalid mode', async () => {
+    const frames = join(out, 'frames');
+    mkdirSync(frames);
+    const red = solidPng(8, 8, [255, 0, 0, 255]);
+    writeFileSync(join(frames, 'a.png'), red);
+    writeFileSync(join(frames, 'b.png'), solidPng(8, 8, [0, 0, 255, 255]));
+    const recipePath = join(out, 'recipe.json');
+    writeFileSync(recipePath, JSON.stringify(pixelRecipe(`data:image/png;base64,${red.toString('base64')}`)));
+    const rendered = join(out, 'boil');
+
+    const boiled = await triangle([
+      'sequence',
+      frames,
+      recipePath,
+      '--engine',
+      '1.4.0',
+      '--seed',
+      'lock',
+      '--seed-mode',
+      'boil',
+      '--out',
+      rendered
+    ]);
+    expect(boiled.code, boiled.stderr).toBe(0);
+    const summary = JSON.parse(boiled.stdout) as { seedMode: string; seed: string };
+    expect(summary).toMatchObject({ seedMode: 'boil', seed: 'lock' });
+    const manifest = JSON.parse(readFileSync(join(rendered, 'sequence.json'), 'utf8')) as SequenceManifest;
+    expect(manifest.seedMode).toBe('boil');
+    expect(manifest.frames.map((frame) => frame.seed)).toEqual(['lock:boil:0', 'lock:boil:1']);
+
+    const invalid = await triangle([
+      'sequence',
+      frames,
+      recipePath,
+      '--engine',
+      '1.4.0',
+      '--seed',
+      'lock',
+      '--seed-mode',
+      'wobble',
+      '--out',
+      join(out, 'invalid')
+    ]);
+    expect(invalid.code).toBe(1);
+    expect(invalid.stderr).toMatch(/expected stable or boil/);
+    expect(existsSync(join(out, 'invalid', 'sequence.json'))).toBe(false);
+  });
+
   it('caps a directory at --max-frames and rejects a cap above 240', async () => {
     const frames = join(out, 'frames');
     mkdirSync(frames);

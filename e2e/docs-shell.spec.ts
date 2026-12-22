@@ -88,7 +88,7 @@ test.describe('docs shell', () => {
 
   test('guide articles render with real paths and images', async ({ page }) => {
     for (const [path, heading, text] of [
-      ['/guides/first-image', 'Make your first image in Lab', 'Save as roll'],
+      ['/guides/first-image', 'Make your first image in Lab', 'Save roll'],
       ['/guides/connect-mcp', 'Connect the triangle MCP server', 'Bearer token'],
       ['/guides/export-and-print', 'Export and print', 'Custom width']
     ] as const) {
@@ -136,7 +136,7 @@ test.describe('docs shell', () => {
 
   test('lab and rolls reference pages render with the current UI words', async ({ page }) => {
     for (const [path, heading, text] of [
-      ['/docs/lab', 'Lab', 'Save as roll'],
+      ['/docs/lab', 'Lab', 'Save roll'],
       ['/docs/lab/engines', 'Engine pins', 'Why old rolls stay frozen'],
       ['/docs/lab/images', 'Images and pixel fill', 'Attach PNG'],
       ['/docs/lab/tone', 'Tone', 'Tone needs engine 2.3.0 or later'],

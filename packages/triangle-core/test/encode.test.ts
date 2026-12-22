@@ -202,6 +202,39 @@ describe('triangle encode', () => {
     expect(sha256(a)).toBe(readFileSync(goldenHashPath, 'utf8').trim());
   });
 
+  it('writes a ping-pong GIF in forward then backward order without rewriting the sequence', async () => {
+    const sequence = join(out, 'sequence');
+    const frames = [
+      solidPng(4, 4, [255, 0, 0, 255]),
+      solidPng(4, 4, [0, 255, 0, 255]),
+      solidPng(4, 4, [0, 0, 255, 255]),
+      solidPng(4, 4, [255, 255, 255, 255])
+    ];
+    writeSequence(sequence, frames, { fps: 12 });
+    const before = readFileSync(join(sequence, 'sequence.json'), 'utf8');
+
+    const result = await triangle(['encode', sequence, '--gif', '--ping-pong', '-o', join(out, 'ping-pong')]);
+    expect(result.code, result.stderr).toBe(0);
+    const summary = JSON.parse(result.stdout) as { frameCount: number; gif: string };
+    expect(summary.frameCount).toBe(6);
+
+    // 4 frames play 0,1,2,3,2,1: endpoints are not repeated.
+    const gif = readFileSync(summary.gif);
+    expect(gifTiming(gif).frameCount).toBe(6);
+
+    // A plain encode of the physically reordered frames must produce the same GIF.
+    const reordered = join(out, 'reordered');
+    writeSequence(reordered, [frames[0]!, frames[1]!, frames[2]!, frames[3]!, frames[2]!, frames[1]!], {
+      fps: 12
+    });
+    const plain = await triangle(['encode', reordered, '--gif']);
+    expect(plain.code, plain.stderr).toBe(0);
+    expect(sha256(gif)).toBe(sha256(readFileSync(join(reordered, 'sequence.gif'))));
+
+    // Encoding never rewrites the manifest or the source PNGs.
+    expect(readFileSync(join(sequence, 'sequence.json'), 'utf8')).toBe(before);
+  });
+
   it('writes a GIF with no ffmpeg on PATH', async () => {
     const sequence = join(out, 'sequence');
     writeSequence(sequence, [solidPng(2, 2, [10, 20, 30, 255]), solidPng(2, 2, [40, 50, 60, 255])]);

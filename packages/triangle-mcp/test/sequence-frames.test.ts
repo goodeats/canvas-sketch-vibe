@@ -28,7 +28,15 @@ vi.mock('../src/safe-https-fetch.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/safe-https-fetch.js')>();
   return {
     ...actual,
-    safeHttpsFetch: async (url: string, options: { maxBytes: number; label?: string }) => {
+    safeHttpsFetch: async (
+      url: string,
+      options: { maxBytes: number; label?: string; signal?: AbortSignal }
+    ) => {
+      if (options.signal?.aborted) {
+        throw options.signal.reason instanceof Error
+          ? options.signal.reason
+          : new DOMException('This operation was aborted', 'AbortError');
+      }
       const fixture = urlFrameFixtures.get(url);
       if (fixture === undefined) return actual.safeHttpsFetch(url, options);
       if (fixture.byteLength > options.maxBytes) {

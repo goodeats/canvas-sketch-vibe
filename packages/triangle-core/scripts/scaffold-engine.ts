@@ -13,6 +13,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { type EngineReleaseInfo, formatEngineReleaseLead } from '../src/engine-info.js';
 
 const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)$/;
 
@@ -181,17 +182,25 @@ function registerInEnginesTs(source: string, from: string, to: string): string {
   return next;
 }
 
-function registerInEngineInfo(source: string, from: string, to: string): string {
-  const fromLine = `  '${from}'`;
-  if (!source.includes(fromLine)) {
+function registerInEngineInfo(source: string, from: string, release: EngineReleaseInfo): string {
+  if (!source.includes(`version: '${from}'`)) {
     throw new ScaffoldEngineError(`engine-info.ts does not list source version ${from}`);
   }
-  if (source.includes(`  '${to}'`)) {
-    throw new ScaffoldEngineError(`engine-info.ts already lists ${to}`);
+  if (source.includes(`version: '${release.version}'`)) {
+    throw new ScaffoldEngineError(`engine-info.ts already lists ${release.version}`);
   }
-  // When `from` is the last entry it has no trailing comma; restore one before appending.
-  const withComma = source.replace(`${fromLine}\n] as const`, `${fromLine},\n] as const`);
-  return insertAfterLineContaining(withComma, fromLine, `  '${to}'`);
+  const end = /\n\] as const satisfies readonly EngineReleaseInfo\[\];/;
+  if (!end.test(source)) throw new ScaffoldEngineError('engine-info.ts is missing the release catalog');
+  const entry = [
+    '  {',
+    `    version: '${release.version}',`,
+    `    title: '${release.title}',`,
+    `    summary: '${release.summary}',`,
+    `    date: '${release.date}',`,
+    '    gates: []',
+    '  }'
+  ].join('\n');
+  return source.replace(end, (closing) => `,\n${entry}${closing}`);
 }
 
 function updateVersionTs(source: string, to: string): string {
@@ -214,22 +223,22 @@ function updateCurrentEngine(source: string, to: string): string {
   return source.replace(pattern, `$1${to}$2`);
 }
 
-function stubReleasesDoc(source: string, to: string): string {
-  if (source.includes(`### ${to} —`)) {
-    throw new ScaffoldEngineError(`releases.md already has a heading for ${to}`);
+function stubReleasesDoc(source: string, release: EngineReleaseInfo): string {
+  if (source.includes(`\n### ${release.version}\n`)) {
+    throw new ScaffoldEngineError(`releases.md already has a heading for ${release.version}`);
   }
   const marker = 'Newest first. Filenames in the repo use kebab SemVer';
   const markerIndex = source.indexOf(marker);
   if (markerIndex < 0) {
     throw new ScaffoldEngineError('releases.md is missing the Engine and library "Newest first" marker');
   }
-  const afterMarkerNewline = source.indexOf('\n', markerIndex);
+  const afterMarkerNewline = source.indexOf('\n\n', markerIndex);
   if (afterMarkerNewline < 0) {
     throw new ScaffoldEngineError('releases.md marker line is malformed');
   }
-  const stub = `\n### ${to} — TODO\n\nDescribe this engine minor before merging.\n`;
+  const stub = `\n${formatEngineReleaseLead(release)}\n`;
   const next = `${source.slice(0, afterMarkerNewline + 1)}${stub}${source.slice(afterMarkerNewline + 1)}`;
-  return updateCurrentEngine(next, to);
+  return updateCurrentEngine(next, release.version);
 }
 
 function planEngineCopies(input: { enginesDir: string; from: string; to: string }): PlannedWrite[] {
@@ -286,6 +295,13 @@ export function scaffoldEngine(options: ScaffoldEngineOptions): ScaffoldEngineRe
   const engineInfoPath = join(packageRoot, 'src', 'engine-info.ts');
   const versionPath = join(packageRoot, 'src', 'version.ts');
   const releasesPath = join(repoRoot, 'docs', 'web', 'releases.md');
+  const release: EngineReleaseInfo = {
+    version: to,
+    title: 'TODO',
+    summary: 'Describe this engine release before merging.',
+    date: new Date().toISOString().slice(0, 10),
+    gates: []
+  };
 
   const writes: PlannedWrite[] = [
     ...engineWrites,
@@ -296,7 +312,7 @@ export function scaffoldEngine(options: ScaffoldEngineOptions): ScaffoldEngineRe
     },
     {
       path: engineInfoPath,
-      content: registerInEngineInfo(readText(engineInfoPath), from, to),
+      content: registerInEngineInfo(readText(engineInfoPath), from, release),
       kind: 'registry'
     },
     {
@@ -313,7 +329,7 @@ export function scaffoldEngine(options: ScaffoldEngineOptions): ScaffoldEngineRe
     }
     writes.push({
       path: releasesPath,
-      content: stubReleasesDoc(readText(releasesPath), to),
+      content: stubReleasesDoc(readText(releasesPath), release),
       kind: 'releases'
     });
   }
@@ -322,8 +338,9 @@ export function scaffoldEngine(options: ScaffoldEngineOptions): ScaffoldEngineRe
     `Add fixtures/goldens for ${to} on the feature ticket (not this scaffold).`,
     `Record provenance under fixtures/engines/${to}/ and fixtures/engine-compat/${to}/ when the feature lands.`,
     'Edit the new frozen files for the feature; do not touch older engine files.',
+    'Complete the title, summary, UTC landing date, and gate ids in src/engine-info.ts.',
     wantReleases
-      ? `Replace the TODO blurb under ### ${to} in docs/web/releases.md before merge.`
+      ? `Mirror the completed metadata under ### ${to} in docs/web/releases.md and run npm run sync:doc-markdown.`
       : 'Add a newest-first Engine and library row in docs/web/releases.md before merge.'
   ];
 

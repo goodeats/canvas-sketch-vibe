@@ -17,6 +17,7 @@ import {
   useLoaderData
 } from 'react-router';
 import { GalleryErrorPage, GeneralErrorBoundary } from '@/components/error-boundary';
+import { pageMeta } from '@/lib/page-meta';
 
 export function loader({ params, request, context }: LoaderFunctionArgs) {
   const collectionId = params.collectionId;
@@ -76,9 +77,8 @@ export async function action({
   }
 }
 
-export const meta: MetaFunction<typeof loader> = ({ data: loaderData }) => [
-  { title: `${loaderData?.collection.name ?? 'Collection'} · Canvas Sketch Vibe` }
-];
+export const meta: MetaFunction<typeof loader> = ({ data: loaderData }) =>
+  pageMeta(loaderData?.collection.name ?? 'Collection');
 
 export function CollectionDetailRoute() {
   const { staging, collection, artworks } = useLoaderData<typeof loader>();

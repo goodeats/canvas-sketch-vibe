@@ -1,24 +1,66 @@
-import {
-  ENGINE_VERSION,
-  generate,
-  newSeed,
-  parseRecipe,
-  RecipeError
-} from '@canvas-sketch-vibe/triangle-core';
+import { ENGINE_VERSION, generate, newSeed, RecipeError } from '@canvas-sketch-vibe/triangle-core';
 import type { LabIssue, LabOpen } from '@shared/rolls/lab';
-import { Play } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import type { AppPanelsLayout } from '@/components/layout/app-panels';
-import { Button } from '@/components/ui/button';
-import { downloadExport, toastExportSuccess } from '@/features/export/download-export';
-import { loadExportPreset } from '@/features/export/use-export-preset';
-import { RollsShell } from '@/features/rolls/components/rolls-shell';
+import { APP_PANELS_OPEN_DETAILS_EVENT } from '@/components/layout/app-panels';
+import { EditorLayout } from '@/components/layout/editor-layout';
+import { ExportReadySheet } from '@/features/export/export-ready-sheet';
+import type { ReadyExport } from '@/features/export/share-export';
+import type { LabInspectorState } from './controls/layer-fields';
+import { serializeLabClipboard } from './lab-clipboard';
+import { LabComposer } from './lab-composer';
 import { LabControls } from './lab-controls';
-import { asDraft, blankRecipe, type RecipeDraft } from './lab-draft';
+import {
+  asDraft,
+  blankRecipe,
+  editRecipe,
+  hasLabImage,
+  type LayerDraft,
+  parseLabDraft,
+  type RecipeDraft,
+  setImage
+} from './lab-draft';
+import { focusLabTarget } from './lab-focus';
+import { type FocusTarget, focusScope, type InspectorScope } from './lab-focus-targets';
+import { LabHeaderActions } from './lab-header-actions';
+import { createLabHistory, type LabHistory, type LabHistorySnapshot } from './lab-history';
+import { consumePreserveLabHistory, preserveLabHistoryAcrossNavigation } from './lab-history-session';
+import { LAB_INLINE_SVG_ITEM_CEILING, recipeItemCount } from './lab-item-estimate';
+import {
+  addLayer,
+  deleteLayer,
+  duplicateLayer,
+  insertAt,
+  mapLayerIssues,
+  moveAt,
+  moveLayer,
+  removeAt,
+  resizeHidden,
+  toggleHidden,
+  visibleRecipe
+} from './lab-layers';
+import { describeSaveFailure, missingNameFailure } from './lab-save-error';
 import { LabStage } from './lab-stage';
+import { LabStart } from './lab-start';
+import {
+  blankLayerSwatchHidden,
+  cloneLayerSwatchHidden,
+  type LayerSwatchHidden,
+  resizeSwatchHidden,
+  type SwatchField,
+  setSwatchHiddenField
+} from './lab-swatches';
+import { OnionSkinToggle } from './onion-skin';
 import { ThreadFlipbook } from './thread-flipbook';
+import { frameNeighbours } from './thread-frames';
+import {
+  insertPastedLayer,
+  pasteLabClipboard,
+  rememberLabClipboard,
+  useLabDocumentHotkeys
+} from './use-lab-document-hotkeys';
 import { useLabPreview } from './use-lab-preview';
 
 function issuesOf(error: unknown): { issues: LabIssue[]; message: string } {
@@ -34,12 +76,23 @@ function issuesOf(error: unknown): { issues: LabIssue[]; message: string } {
   return { issues: [], message: error instanceof Error ? error.message : 'Could not preview.' };
 }
 
+function createLayerKeys(count: number): string[] {
+  return Array.from({ length: count }, () => crypto.randomUUID());
+}
+
+function resizeKeys(keys: string[], count: number): string[] {
+  if (keys.length === count) return keys;
+  if (keys.length > count) return keys.slice(0, count);
+  return [...keys, ...createLayerKeys(count - keys.length)];
+}
+
 function LabSession({
   open,
   staging,
   layout,
   className,
-  panel = 'dock'
+  panel = 'dock',
+  history
 }: {
   open: LabOpen;
   staging: boolean;
@@ -47,27 +100,81 @@ function LabSession({
   className?: string;
   /** Phone stories keep the controls in the page so they are visible without the panel portal. */
   panel?: 'dock' | 'flow';
+  history: LabHistory;
 }) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const source = open.source;
   const threadFrames = open.threadFrames ?? [];
+  const [startOpen, setStartOpen] = useState(!source && !open.error);
   const [recipe, setRecipe] = useState<RecipeDraft | null>(() =>
-    source ? asDraft(source.recipe) : blankRecipe()
+    source ? asDraft(source.recipe) : open.error ? blankRecipe() : null
+  );
+  const [layerKeys, setLayerKeys] = useState<string[]>(() => createLayerKeys(recipe?.layers.length ?? 0));
+  const [selectedLayerKey, setSelectedLayerKey] = useState<string | null>(() => layerKeys[0] ?? null);
+  const [openSections, setOpenSections] = useState<LabInspectorState['openSections']>({});
+  const [scope, setScope] = useState<InspectorScope>('layers');
+  function focusControl(target: FocusTarget) {
+    const next = focusScope(target);
+    if (next) setScope(next);
+    focusLabTarget(target);
+  }
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [hidden, setHidden] = useState<boolean[]>(() =>
+    Array.from({ length: recipe?.layers.length ?? 0 }, () => false)
+  );
+  const [swatchHidden, setSwatchHidden] = useState<LayerSwatchHidden[]>(() =>
+    Array.from({ length: recipe?.layers.length ?? 0 }, blankLayerSwatchHidden)
   );
   const [seed, setSeed] = useState(source?.seed ?? '');
   const [engineVersion, setEngineVersion] = useState(source?.engineVersion ?? ENGINE_VERSION);
   const [parentRollId, setParentRollId] = useState<string | null>(source?.parentRollId ?? null);
   const flipbook = searchParams.get('flipbook') === '1' && threadFrames.length > 0;
+  const [onionSkin, setOnionSkin] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [exportReady, setExportReady] = useState<ReadyExport | null>(null);
   const [forcedIssues, setForcedIssues] = useState<LabIssue[] | null>(null);
   const [forcedError, setForcedError] = useState<string | null>(null);
-  const preview = useLabPreview(recipe ?? { schemaVersion: 1 }, seed, engineVersion);
-  const issues = forcedIssues ?? preview.issues;
-  const error = forcedError ?? preview.error ?? open.error;
+  const [, bumpHistory] = useReducer((value: number) => value + 1, 0);
+  const visible = useMemo(
+    () => (recipe ? visibleRecipe(recipe, hidden, swatchHidden) : null),
+    [recipe, hidden, swatchHidden]
+  );
+  const allHidden = Boolean(recipe) && (visible?.recipe.layers.length ?? 0) === 0;
+  const preview = useLabPreview(
+    startOpen || allHidden ? null : (visible?.recipe ?? null),
+    seed,
+    engineVersion
+  );
+  const fullIssues = useMemo(() => {
+    if (!recipe) return null;
+    try {
+      parseLabDraft(recipe);
+      return null;
+    } catch (caught) {
+      return issuesOf(caught);
+    }
+  }, [recipe]);
+  const fullValid = Boolean(recipe) && fullIssues === null;
+  const issues =
+    forcedIssues ??
+    (fullIssues ? fullIssues.issues : mapLayerIssues(preview.issues, visible?.indexMap ?? []));
+  const error = forcedError ?? (fullIssues ? fullIssues.message : preview.error) ?? open.error;
   const width = typeof recipe?.canvas.width === 'number' ? recipe.canvas.width : 1;
   const height = typeof recipe?.canvas.height === 'number' ? recipe.canvas.height : 1;
+  const selectedLayerIndex = useMemo(() => {
+    if (!selectedLayerKey) return 0;
+    const index = layerKeys.indexOf(selectedLayerKey);
+    return Math.max(index, 0);
+  }, [layerKeys, selectedLayerKey]);
+
+  // A fresh Lab has no server seed. Draw one after mount so SSR and hydration
+  // agree (the CSPRNG differs between the server and the browser).
+  useEffect(() => {
+    if (startOpen || seed !== '') return;
+    setSeed(newSeed());
+  }, [startOpen, seed]);
 
   function noteFailure(caught: unknown) {
     const failed = issuesOf(caught);
@@ -80,13 +187,247 @@ function LabSession({
     setForcedError(null);
   }
 
+  function currentSnapshot(): LabHistorySnapshot | null {
+    if (!recipe) return null;
+    return {
+      recipe,
+      seed,
+      engineVersion,
+      layerKeys,
+      hidden,
+      swatchHidden,
+      selectedLayerKey
+    };
+  }
+
+  function recordChange(coalesceKey?: string | null) {
+    const snapshot = currentSnapshot();
+    if (!snapshot) return;
+    history.push(snapshot, { coalesceKey: coalesceKey ?? null });
+    bumpHistory();
+  }
+
+  function applySnapshot(snapshot: LabHistorySnapshot) {
+    clearForced();
+    setRecipe(snapshot.recipe);
+    setSeed(snapshot.seed);
+    setEngineVersion(snapshot.engineVersion);
+    setLayerKeys(snapshot.layerKeys);
+    setHidden(snapshot.hidden);
+    setSwatchHidden(snapshot.swatchHidden);
+    setSelectedLayerKey(snapshot.selectedLayerKey);
+    bumpHistory();
+  }
+
+  function undo() {
+    const snapshot = currentSnapshot();
+    if (!snapshot) return;
+    const previous = history.undo(snapshot);
+    if (previous) applySnapshot(previous);
+  }
+
+  function redo() {
+    const snapshot = currentSnapshot();
+    if (!snapshot) return;
+    const next = history.redo(snapshot);
+    if (next) applySnapshot(next);
+  }
+
+  function startCanvas(imageUri?: string) {
+    history.clear();
+    bumpHistory();
+    const next = blankRecipe();
+    const nextSeed = newSeed();
+    const nextKeys = createLayerKeys(next.layers.length);
+    const layer = next.layers[0];
+    if (imageUri && layer) {
+      setImage(layer, imageUri);
+      layer.designs.fill = { basis: 'pixel' };
+    }
+    clearForced();
+    setSaveError(null);
+    setRecipe(next);
+    setLayerKeys(nextKeys);
+    setSelectedLayerKey(nextKeys[0] ?? null);
+    setHidden(next.layers.map(() => false));
+    setSwatchHidden(Array.from({ length: next.layers.length }, blankLayerSwatchHidden));
+    setEngineVersion(ENGINE_VERSION);
+    setSeed(nextSeed);
+    setStartOpen(false);
+  }
+
+  /** Keep the perpendicular key/hidden arrays the same length as the edited recipe. */
+  function applyRecipe(
+    next: RecipeDraft,
+    coalesceKey: string | null = 'recipe',
+    options: { record?: boolean } = {}
+  ) {
+    if (options.record !== false) recordChange(coalesceKey);
+    const nextKeys = resizeKeys(layerKeys, next.layers.length);
+    clearForced();
+    setRecipe(next);
+    setLayerKeys(nextKeys);
+    setSelectedLayerKey((key) => (key && !nextKeys.includes(key) ? (nextKeys[0] ?? null) : key));
+    setHidden((values) => resizeHidden(values, next.layers.length));
+    setSwatchHidden((values) => resizeSwatchHidden(values, next.layers.length));
+  }
+
+  function setLayerAt(index: number, layer: LayerDraft) {
+    if (!recipe) return;
+    const key = layerKeys[index] ?? `layer-${index}`;
+    recordChange(`layer:${key}`);
+    clearForced();
+    setRecipe(
+      editRecipe(recipe, (draft) => {
+        draft.layers[index] = layer;
+      })
+    );
+  }
+
+  function moveLayerTo(from: number, to: number) {
+    if (!recipe) return;
+    const next = moveLayer(recipe, from, to);
+    if (next === recipe) return;
+    recordChange(null);
+    clearForced();
+    setRecipe(next);
+    setLayerKeys((keys) => moveAt(keys, from, to));
+    setHidden((values) => moveAt(values, from, to));
+    setSwatchHidden((values) => moveAt(values, from, to));
+  }
+
+  function duplicateLayerAt(index: number): boolean {
+    if (!recipe) return false;
+    const next = duplicateLayer(recipe, index);
+    if (next === recipe) return false;
+    recordChange(null);
+    clearForced();
+    setRecipe(next);
+    setLayerKeys((keys) => insertAt(keys, index + 1, crypto.randomUUID()));
+    // A duplicate starts visible even when the original is hidden.
+    setHidden((values) => insertAt(values, index + 1, false));
+    setSwatchHidden((values) =>
+      insertAt(values, index + 1, cloneLayerSwatchHidden(values[index] ?? blankLayerSwatchHidden()))
+    );
+    return true;
+  }
+
+  function deleteLayerAt(index: number) {
+    if (!recipe) return;
+    const next = deleteLayer(recipe, index);
+    if (next === recipe) return;
+    recordChange(null);
+    const nextKeys = removeAt(layerKeys, index);
+    clearForced();
+    setRecipe(next);
+    setLayerKeys(nextKeys);
+    setSelectedLayerKey((key) => (key === layerKeys[index] ? (nextKeys[0] ?? null) : key));
+    setHidden((values) => removeAt(values, index));
+    setSwatchHidden((values) => removeAt(values, index));
+  }
+
+  function addNewLayer() {
+    if (!recipe) return;
+    const next = addLayer(recipe);
+    if (next === recipe) return;
+    recordChange(null);
+    clearForced();
+    setRecipe(next);
+    setLayerKeys((keys) => [...keys, crypto.randomUUID()]);
+    setHidden((values) => [...values, false]);
+    setSwatchHidden((values) => [...values, blankLayerSwatchHidden()]);
+  }
+
+  function toggleLayerHidden(index: number) {
+    recordChange(null);
+    clearForced();
+    setHidden((values) => toggleHidden(values, index));
+  }
+
+  function setLayerSwatchHidden(index: number, field: SwatchField, hidden: boolean[]) {
+    if (!recipe) return;
+    const current = swatchHidden[index]?.[field] ?? [];
+    if (
+      current.length === hidden.length &&
+      current.every((value, itemIndex) => value === hidden[itemIndex])
+    ) {
+      return;
+    }
+    const key = layerKeys[index] ?? `layer-${index}`;
+    recordChange(`layer:${key}`);
+    clearForced();
+    setSwatchHidden((values) => setSwatchHiddenField(values, index, field, hidden));
+  }
+
+  function pasteLayer(layer: LayerDraft, afterIndex: number | null) {
+    if (!recipe) return;
+    recordChange(null);
+    const next = insertPastedLayer(recipe, layer, afterIndex);
+    const insertIndex = afterIndex === null ? recipe.layers.length : afterIndex + 1;
+    const newKey = crypto.randomUUID();
+    clearForced();
+    setRecipe(next);
+    setLayerKeys((keys) => insertAt(keys, insertIndex, newKey));
+    setHidden((values) => insertAt(values, insertIndex, false));
+    setSwatchHidden((values) => insertAt(values, insertIndex, blankLayerSwatchHidden()));
+    setSelectedLayerKey(newKey);
+  }
+
+  function pasteRecipe(next: RecipeDraft) {
+    recordChange(null);
+    applyRecipe(next, null, { record: false });
+    setSwatchHidden(Array.from({ length: next.layers.length }, blankLayerSwatchHidden));
+  }
+
+  function copyLayerAt(index: number) {
+    if (!recipe) return;
+    const layer = recipe.layers[index];
+    if (!layer) return;
+    const text = serializeLabClipboard('layer', engineVersion, layer);
+    rememberLabClipboard(text);
+    void navigator.clipboard
+      .writeText(text)
+      .then(() => toast.success('Layer copied'))
+      .catch(() => toast.error('Could not copy to the clipboard.'));
+  }
+
+  function pasteAt(index: number) {
+    if (!recipe) return;
+    // Temporarily select this row so paste inserts after it.
+    const previousKey = selectedLayerKey;
+    setSelectedLayerKey(layerKeys[index] ?? null);
+    void pasteLabClipboard({
+      recipe,
+      selectedLayerKey: layerKeys[index] ?? null,
+      selectedLayerIndex: index,
+      onPasteLayer: pasteLayer,
+      onPasteRecipe: (next) => {
+        setSelectedLayerKey(previousKey);
+        pasteRecipe(next);
+      }
+    }).then((ok) => {
+      if (!ok) setSelectedLayerKey(previousKey);
+    });
+  }
+
   async function persist(nextSeed: string) {
     if (!recipe) return;
+    if (!recipe.name?.trim()) {
+      const failure = missingNameFailure();
+      setSaveError(failure.message);
+      setForcedIssues(failure.issues);
+      setForcedError(null);
+      focusControl({ key: 'name', label: 'Name', path: 'name' });
+      return;
+    }
     setPending(true);
     setSaveError(null);
     try {
-      const parsed = parseRecipe(recipe);
-      generate(parsed, nextSeed, engineVersion);
+      const parsed = parseLabDraft(recipe);
+      // PNG decoding and high-density rendering happen on the server.
+      if (!hasLabImage(recipe) && recipeItemCount(parsed) <= LAB_INLINE_SVG_ITEM_CEILING) {
+        generate(parsed, nextSeed, engineVersion);
+      }
       clearForced();
       const response = await fetch('/api/rolls', {
         method: 'POST',
@@ -105,11 +446,16 @@ function LabSession({
         roll?: { id: string };
       };
       if (!response.ok || !body.roll) {
-        setSaveError(body.message ?? 'Could not save.');
-        if (body.issues?.length) setForcedIssues(body.issues);
+        const failure = describeSaveFailure(body);
+        setSaveError(failure.message);
+        setForcedIssues(failure.issues.length > 0 ? failure.issues : null);
+        if (failure.focus) {
+          focusControl({ key: 'name', label: 'Name', path: 'name' });
+        }
         return;
       }
       setParentRollId(body.roll.id);
+      preserveLabHistoryAcrossNavigation();
       navigate(`/lab?rollId=${body.roll.id}`);
     } catch (caught) {
       noteFailure(caught);
@@ -119,7 +465,7 @@ function LabSession({
   }
 
   const labExportTarget =
-    recipe && preview.ready
+    recipe && fullValid && seed !== ''
       ? {
           kind: 'lab' as const,
           recipe,
@@ -131,24 +477,33 @@ function LabSession({
         }
       : null;
 
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 's') return;
-      event.preventDefault();
-      if (!labExportTarget || pending) return;
-      const preset = loadExportPreset();
-      void downloadExport(labExportTarget, preset)
-        .then((filename) => toastExportSuccess(filename, preset))
-        .catch((error) => {
-          toast.error(error instanceof Error ? error.message : 'Could not export.');
-        });
-    }
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [labExportTarget, pending]);
+  useLabDocumentHotkeys({
+    enabled: !startOpen,
+    paletteEnabled: !startOpen && !flipbook,
+    paletteOpen: composerOpen,
+    onOpenPalette: () => setComposerOpen(true),
+    canUndo: history.canUndo(),
+    canRedo: history.canRedo(),
+    onUndo: undo,
+    onRedo: redo,
+    recipe,
+    seed,
+    engineVersion,
+    selectedLayerKey,
+    layerKeys,
+    selectedLayerIndex,
+    exportTarget: labExportTarget,
+    exportPending: pending,
+    onExportReady: setExportReady,
+    onDuplicateLayer: duplicateLayerAt,
+    onPasteLayer: pasteLayer,
+    onPasteRecipe: pasteRecipe
+  });
 
   const controls = (
     <LabControls
+      scope={scope}
+      onScopeChange={setScope}
       recipe={recipe}
       seed={seed}
       engineVersion={engineVersion}
@@ -156,24 +511,39 @@ function LabSession({
       error={error}
       saveError={saveError}
       pending={pending}
-      canSave={Boolean(recipe) && preview.ready && !pending}
+      canSave={fullValid && seed !== '' && !pending}
       canExport={Boolean(labExportTarget) && !pending}
       exportTarget={labExportTarget}
-      presets={open.presets}
-      recipes={open.recipes}
-      onRecipe={(next) => {
-        clearForced();
-        setRecipe(next);
-      }}
+      layerKeys={layerKeys}
+      hidden={hidden}
+      swatchHidden={swatchHidden}
+      inspector={{ selectedKey: selectedLayerKey, openSections }}
+      onSelectLayer={setSelectedLayerKey}
+      onSectionToggle={(section, open) =>
+        setOpenSections((current) => (current[section] === open ? current : { ...current, [section]: open }))
+      }
+      onRecipe={applyRecipe}
+      onLayerChange={setLayerAt}
+      onSwatchHiddenChange={setLayerSwatchHidden}
+      onToggleLayerHidden={toggleLayerHidden}
+      onDuplicateLayer={duplicateLayerAt}
+      onCopyLayer={copyLayerAt}
+      onPasteAt={pasteAt}
+      onMoveLayer={moveLayerTo}
+      onDeleteLayer={deleteLayerAt}
+      onAddLayer={addNewLayer}
       onSeed={(next) => {
+        recordChange('seed');
         clearForced();
         setSeed(next);
       }}
       onEngine={(next) => {
+        recordChange(null);
         clearForced();
         setEngineVersion(next);
       }}
       onDice={() => {
+        recordChange(null);
         clearForced();
         setSeed(newSeed());
       }}
@@ -189,6 +559,11 @@ function LabSession({
   );
 
   const title = recipe?.name || source?.name || 'Lab';
+  const focusedIndex = threadFrames.findIndex((frame) => frame.id === source?.parentRollId);
+  const neighbours = frameNeighbours(threadFrames, focusedIndex);
+  const onionSkinToggle = (
+    <OnionSkinToggle pressed={onionSkin} onToggle={() => setOnionSkin((value) => !value)} />
+  );
 
   function openFlipbook() {
     const next = new URLSearchParams(searchParams);
@@ -204,38 +579,87 @@ function LabSession({
   }
 
   return (
-    <RollsShell
-      section="lab"
-      starred={false}
+    <EditorLayout
       staging={staging}
       layout={layout}
-      defaultRightOpen
       className={className}
-      right={panel === 'dock' ? controls : undefined}
+      title={startOpen ? <span className="page-title">Lab</span> : undefined}
+      right={!startOpen && panel === 'dock' ? controls : undefined}
     >
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {flipbook && threadFrames.length > 0 ? (
-          <ThreadFlipbook frames={threadFrames} title={title} onClose={closeFlipbook} />
-        ) : (
-          <LabStage
-            title={title}
-            svg={recipe ? preview.svg : null}
-            error={error}
-            width={width}
-            height={height}
-            action={
-              threadFrames.length > 0 ? (
-                <Button type="button" variant="outline" className="min-h-11 shrink-0" onClick={openFlipbook}>
-                  <Play />
-                  Play thread
-                </Button>
-              ) : undefined
-            }
-          />
-        )}
-        {panel === 'flow' ? <div className="min-w-0 border-t">{controls}</div> : null}
-      </div>
-    </RollsShell>
+      {startOpen ? (
+        <LabStart
+          presets={open.presets}
+          recipes={open.recipes}
+          canResume={recipe !== null}
+          onBlank={() => startCanvas()}
+          onImage={startCanvas}
+          onResume={() => setStartOpen(false)}
+        />
+      ) : (
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {flipbook && threadFrames.length > 0 ? (
+            <ThreadFlipbook
+              frames={threadFrames}
+              title={title}
+              onClose={closeFlipbook}
+              onionSkin={onionSkin}
+              onionSkinToggle={onionSkinToggle}
+            />
+          ) : (
+            <>
+              <LabStage
+                onOpenPiece={() => {
+                  setScope('piece');
+                  window.dispatchEvent(new Event(APP_PANELS_OPEN_DETAILS_EVENT));
+                }}
+                title={title}
+                svg={recipe ? preview.svg : null}
+                rasterSrc={recipe ? preview.rasterSrc : null}
+                rasterPending={preview.rasterPending}
+                error={error}
+                width={width}
+                height={height}
+                allHidden={allHidden}
+                onionSkin={onionSkin ? neighbours : undefined}
+                onionSkinToggle={neighbours.previous || neighbours.next ? onionSkinToggle : undefined}
+                action={
+                  <LabHeaderActions
+                    canUndo={history.canUndo()}
+                    canRedo={history.canRedo()}
+                    onUndo={undo}
+                    onRedo={redo}
+                    onOpenComposer={() => setComposerOpen(true)}
+                    onNew={() => setStartOpen(true)}
+                    newAsLink={Boolean(source || open.error)}
+                    pending={pending}
+                    presets={open.presets}
+                    hasThread={threadFrames.length > 0}
+                    onPlayThread={openFlipbook}
+                  />
+                }
+              />
+              <LabComposer
+                open={composerOpen}
+                onOpenChange={setComposerOpen}
+                layerCount={recipe?.layers.length ?? 0}
+                selectedLayerIndex={selectedLayerIndex}
+                recipe={recipe}
+                seed={seed}
+                engineVersion={engineVersion}
+                onFocusTarget={focusControl}
+              />
+            </>
+          )}
+          {panel === 'flow' ? <div className="min-w-0 border-t">{controls}</div> : null}
+        </div>
+      )}
+      <ExportReadySheet
+        ready={exportReady}
+        onOpenChange={(open) => {
+          if (!open) setExportReady(null);
+        }}
+      />
+    </EditorLayout>
   );
 }
 
@@ -256,6 +680,16 @@ export function LabEditor({
   const sourceKey = source
     ? `${source.kind}:${source.parentRollId ?? ''}:${source.name}:${source.seed}:${source.engineVersion}`
     : `picker:${open.error ?? ''}`;
+  const historyRef = useRef(createLabHistory());
+  const prevSourceKeyRef = useRef(sourceKey);
+
+  if (prevSourceKeyRef.current !== sourceKey) {
+    if (!consumePreserveLabHistory()) {
+      historyRef.current = createLabHistory();
+    }
+    prevSourceKeyRef.current = sourceKey;
+  }
+
   return (
     <LabSession
       key={sourceKey}
@@ -264,6 +698,7 @@ export function LabEditor({
       layout={layout}
       className={className}
       panel={panel}
+      history={historyRef.current}
     />
   );
 }

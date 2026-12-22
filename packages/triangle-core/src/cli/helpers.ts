@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { InvalidArgumentError } from 'commander';
 import { RecipeError } from '../index.js';
+import { MAX_LOOP_HOURS, MAX_LOOP_REPEATS } from '../sequence/encode-youtube.js';
 import { SEQUENCE_FRAME_CAP } from '../sequence/run-sequence.js';
+import type { SeedMode } from '../sequence/seed-mode.js';
 
 export function readJson(file: string): unknown {
   try {
@@ -28,6 +30,20 @@ export function layerIndex(value: string): number {
 export function positiveFps(value: string): number {
   const parsed = Number(value);
   if (!Number.isFinite(parsed) || parsed <= 0) throw new InvalidArgumentError('expected a positive number');
+  return parsed;
+}
+
+export function loopHoursArg(value: string): number {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed <= 0 || parsed > MAX_LOOP_HOURS) {
+    throw new InvalidArgumentError(`expected hours above 0 and at most ${MAX_LOOP_HOURS}`);
+  }
+  return parsed;
+}
+
+export function loopRepeatsArg(value: string): number {
+  const parsed = positiveInt(value);
+  if (parsed > MAX_LOOP_REPEATS) throw new InvalidArgumentError(`cannot exceed ${MAX_LOOP_REPEATS}`);
   return parsed;
 }
 
@@ -62,6 +78,11 @@ export function parseLockList(value: string): Array<(typeof LOCK_TRAITS)[number]
     }
   }
   return parts as Array<(typeof LOCK_TRAITS)[number]>;
+}
+
+export function seedModeArg(value: string): SeedMode {
+  if (value === 'stable' || value === 'boil') return value;
+  throw new InvalidArgumentError('expected stable or boil');
 }
 
 export function chainBaseMode(value: string): 'first' | 'previous' {

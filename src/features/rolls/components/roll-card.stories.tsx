@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { MemoryRouter } from 'react-router';
 import { fieldRoll, thumbnail } from '../stories/fixtures';
+import { StoryDataRouter } from '../stories/story-data-router';
 import { RollCard } from './roll-card';
 
 const meta = {
@@ -9,11 +9,11 @@ const meta = {
   parameters: { a11y: { test: 'error' } },
   decorators: [
     (Story) => (
-      <MemoryRouter>
+      <StoryDataRouter>
         <div className="max-w-sm">
           <Story />
         </div>
-      </MemoryRouter>
+      </StoryDataRouter>
     )
   ],
   args: {

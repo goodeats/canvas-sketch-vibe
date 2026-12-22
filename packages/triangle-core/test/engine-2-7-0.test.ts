@@ -2,8 +2,15 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { TESSELLATE_SEAM_HAIRLINE_PX } from '../src/engines/v2-7-0.js';
-import { ENGINE_VERSION, generate, isReleasedEngine, parseRecipe, renderSvg } from '../src/index.js';
+import {
+  generate,
+  isReleasedEngine,
+  layerUsesWeightedPalettes,
+  parseRecipe,
+  renderSvg
+} from '../src/index.js';
 import { artwork } from './artwork.js';
+import { usesSierpinski } from './layout-helpers.js';
 
 const recipesRoot = join(import.meta.dirname, '..', 'fixtures', 'recipes', 'v1');
 const goldenSeed = 'golden';
@@ -28,7 +35,6 @@ function structuredRecipe(layout: Record<string, unknown>) {
 
 describe('engine 2.7.0 tessellate seam hairline (PAT-121)', () => {
   it('remains a released engine after 2.8.0', () => {
-    expect(ENGINE_VERSION).toBe('2.10.0');
     expect(isReleasedEngine('2.7.0')).toBe(true);
   });
 
@@ -70,6 +76,7 @@ describe('engine 2.7.0 tessellate seam hairline (PAT-121)', () => {
       { style: 'random', count: 12 }
     ] as const) {
       const recipe = parseRecipe(structuredRecipe(layout));
+      if (usesSierpinski(recipe)) continue;
       const previous = generate(recipe, goldenSeed, '2.6.0');
       const current = generate(recipe, goldenSeed, '2.7.0');
       expect(artwork(current)).toEqual(artwork(previous));
@@ -88,8 +95,28 @@ describe('engine 2.7.0 tessellate seam hairline (PAT-121)', () => {
       );
       if (hasTessellate) continue;
       const recipe = parseRecipe(JSON.parse(readFileSync(join(recipesRoot, file), 'utf8')));
+      if (usesSierpinski(recipe)) continue;
       // PAT-251 layer transform.rotate fixtures require engine 2.10.0.
       if (recipe.layers.some((layer) => layer.transform?.rotate !== undefined)) continue;
+      // PAT-262 paint-list fixtures require engine 2.11.0.
+      if (
+        recipe.layers.some(
+          (layer) =>
+            layer.designs.fills !== undefined ||
+            layer.designs.strokes !== undefined ||
+            layer.designs.layouts !== undefined ||
+            layer.designs.sizes !== undefined ||
+            layer.designs.palettes !== undefined ||
+            layer.designs.rotates !== undefined ||
+            layer.designs.lines !== undefined ||
+            layer.designs.tones !== undefined ||
+            layer.designs.placements !== undefined ||
+            layer.designs.images !== undefined ||
+            layerUsesWeightedPalettes(layer)
+        )
+      ) {
+        continue;
+      }
       const previous = generate(recipe, goldenSeed, '2.6.0');
       const current = generate(recipe, goldenSeed, '2.7.0');
       expect({ ...current, engineVersion: '2.6.0' }, file).toEqual(previous);
@@ -106,6 +133,7 @@ describe('engine 2.7.0 tessellate seam hairline (PAT-121)', () => {
       'tessellate-jitter'
     ] as const) {
       const recipe = parseRecipe(JSON.parse(readFileSync(join(recipesRoot, `${name}.json`), 'utf8')));
+      if (usesSierpinski(recipe)) continue;
       const scene = generate(recipe, goldenSeed, '2.7.0');
       expect(scene.engineVersion).toBe('2.7.0');
       expect(scene.items.every((item) => item.stroke === item.fill && item.lineWidth === 0.5)).toBe(true);

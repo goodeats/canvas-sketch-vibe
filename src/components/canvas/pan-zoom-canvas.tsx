@@ -2,7 +2,7 @@ import { MaximizeIcon, RotateCcwIcon, ZoomInIcon, ZoomOutIcon } from 'lucide-rea
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactZoomPanPinchRef } from 'react-zoom-pan-pinch';
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch';
-import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
 import { cn } from '@/lib/utils';
 
 const ANIMATION_MS = 180;
@@ -131,61 +131,66 @@ function CanvasZoomControls({
 
   return (
     <div
-      className="pointer-events-auto absolute right-3 bottom-3 flex max-w-[calc(100%-1.5rem)] items-center gap-0.5 rounded-full border border-border/70 bg-background/85 p-1 shadow-sm backdrop-blur"
+      className="pointer-events-auto absolute bottom-3 left-1/2 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-0.5 rounded-full border border-border/70 bg-background/85 p-1 shadow-sm backdrop-blur"
       role="toolbar"
       aria-label={ariaLabel}
+      data-zoom-toolbar=""
     >
-      <Button
+      <IconButton
         type="button"
         variant="ghost"
         size="icon"
-        className="size-11 rounded-full"
+        className="size-11 flex-col gap-0 rounded-full"
+        tooltipSide="top"
         onClick={onZoomOut}
-        aria-label="Zoom out"
-        title="Zoom out"
+        label="Zoom out"
       >
         <ZoomOutIcon />
-      </Button>
+        <span className="font-normal text-[10px] leading-none sm:hidden">Out</span>
+      </IconButton>
       <span
         className="min-w-12 text-center font-mono text-muted-foreground text-xs tabular-nums"
         data-zoom-scale
       >
         {percent}%
       </span>
-      <Button
+      <IconButton
         type="button"
         variant="ghost"
         size="icon"
-        className="size-11 rounded-full"
+        className="size-11 flex-col gap-0 rounded-full"
+        tooltipSide="top"
         onClick={onZoomIn}
-        aria-label="Zoom in"
-        title="Zoom in"
+        label="Zoom in"
       >
         <ZoomInIcon />
-      </Button>
+        <span className="font-normal text-[10px] leading-none sm:hidden">In</span>
+      </IconButton>
       <span className="mx-0.5 h-6 w-px bg-border" aria-hidden="true" />
-      <Button
+      <IconButton
         type="button"
         variant="ghost"
         size="icon"
-        className="size-11 rounded-full"
+        className="size-11 flex-col gap-0 rounded-full"
+        tooltipSide="top"
         onClick={onFit}
-        aria-label="Fit to view"
-        title="Fit to view (double-click)"
+        label="Fit to view"
       >
         <MaximizeIcon />
-      </Button>
-      <Button
+        <span className="font-normal text-[10px] leading-none sm:hidden">Fit</span>
+      </IconButton>
+      <IconButton
         type="button"
         variant="ghost"
         size="icon"
-        className="size-11 rounded-full"
+        className="size-11 flex-col gap-0 rounded-full"
+        tooltipSide="top"
         onClick={onReset}
-        aria-label="Reset to 100%"
-        title="Reset to 100%"
+        label="Reset to 100%"
       >
         <RotateCcwIcon />
-      </Button>
+        <span className="font-normal text-[10px] leading-none sm:hidden">Reset</span>
+      </IconButton>
     </div>
   );
 }

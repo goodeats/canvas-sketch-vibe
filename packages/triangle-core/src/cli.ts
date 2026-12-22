@@ -1,8 +1,12 @@
 import { Command } from 'commander';
 import { type AppStore, openAppStore } from '../../../server/persistence/index.js';
+import { registerBatchCommand } from './cli/batch.js';
 import { registerEncodeCommand } from './cli/encode.js';
+import { registerEnginesCommand } from './cli/engines.js';
 import { registerExportCommand } from './cli/export.js';
 import { registerExportRollCommand } from './cli/export-roll.js';
+import { registerImportCommand } from './cli/import.js';
+import { registerLoopCommand } from './cli/loop.js';
 import { registerPaletteCommands } from './cli/palette.js';
 import { registerRecipesCommand } from './cli/recipes.js';
 import { registerRollCommand } from './cli/roll.js';
@@ -34,9 +38,13 @@ const db: GetStore = () => {
 };
 
 registerValidateCommand(program);
+registerEnginesCommand(program);
+registerImportCommand(program, db);
 registerSaveCommand(program, db);
 registerRollCommand(program, db);
 registerSequenceCommand(program);
+registerLoopCommand(program);
+registerBatchCommand(program, db);
 registerSweepCommand(program, db);
 registerEncodeCommand(program);
 registerRecipesCommand(program, db);

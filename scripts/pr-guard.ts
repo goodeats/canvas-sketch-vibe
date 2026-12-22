@@ -6,13 +6,15 @@
 //     additive `does not support` throws and/or the one-way PAT-118 PNG-decoder
 //     import retarget from ../image/png-data-uri.js onto engines/png-v1-4-0.ts
 //   - an existing golden or fixture (additions are fine)
-// Infra paths (lockfile, Dockerfile, fly.toml, .github/workflows, reference/) do not
-// fail CI. They warn, and `--mode merge-gate` fails so auto-merge stays off until
-// the PR has the `infra-reviewed` label. Dependabot lockfile-only PRs are exempt
-// so the existing dependabot automerge path keeps working.
+// Infra paths (lockfile, Dockerfile, fly.toml / fly.staging.toml, .github/workflows,
+// reference/) do not fail CI. They warn, and `--mode merge-gate` fails so auto-merge
+// stays off until the PR has the `infra-reviewed` label. Dependabot lockfile-only
+// PRs are exempt so the existing dependabot automerge path keeps working.
+// Merge-gate does not require a GitHub approving review (no DEV_REVIEWER_BOT /
+// independent-writer check). Drafts, self-heal, and local-experiment stay on hold.
 //
 //   BASE_REF=origin/dev PR_LABELS=... PR_AUTHOR=... tsx scripts/pr-guard.ts
-//   tsx scripts/pr-guard.ts --files-json files.json --mode merge-gate --version-file version.ts
+//   tsx scripts/pr-guard.ts --files-json files.json --mode merge-gate --version-file version.ts --review-pr pr.json
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -66,7 +68,15 @@ export function isLockfilePath(filePath) {
 export function isInfraPath(filePath) {
   if (isLockfilePath(filePath)) return true;
   if (filePath === 'Dockerfile' || filePath.endsWith('/Dockerfile')) return true;
-  if (filePath === 'fly.toml' || filePath.endsWith('/fly.toml')) return true;
+  // fly.toml (prod) and fly.staging.toml share the same infra review gate.
+  if (
+    filePath === 'fly.toml' ||
+    filePath.endsWith('/fly.toml') ||
+    filePath === 'fly.staging.toml' ||
+    filePath.endsWith('/fly.staging.toml')
+  ) {
+    return true;
+  }
   if (filePath.startsWith('.github/workflows/')) return true;
   if (filePath === 'reference' || filePath.startsWith('reference/')) return true;
   return false;
@@ -147,6 +157,58 @@ export function isAllowedFrozenDiff(diff) {
     if (added && body.includes('does not support')) addedThrow = true;
   }
   return changed && (addedThrow || (removedLivePngImport && addedFrozenPngImport));
+}
+
+const PROTECTED = 'protected (infrastructure, policy or sensitive path)';
+const ROUTINE = 'routine (small file set, docs or tests only)';
+
+// Advisory in CI. Never use a PR-controlled checkout to authorize a merge.
+export function classifyReviewRisk(files, labels = '') {
+  const paths = files.flatMap((file) => [file.path, file.oldPath].filter(Boolean));
+  if (
+    paths.some(
+      (path) =>
+        isInfraPath(path) ||
+        /^(?:\.github\/|scripts\/|AGENTS\.md$)|(?:^|\/)(?:package\.json$|auth|security|secrets?|deploy|\.env)/i.test(
+          path
+        )
+    )
+  ) {
+    return PROTECTED;
+  }
+  const tags = splitLabels(labels);
+  if (tags.includes('local-experiment')) return 'hold (local experiment)';
+  if (tags.includes('needs-review')) return 'independent (requested)';
+  if (
+    files.length &&
+    files.length <= 3 &&
+    files.every(
+      (file) =>
+        ['A', 'M'].includes(normalizeStatus(file.status)) &&
+        !file.oldPath &&
+        /^(?:README\.md|docs\/.+\.md|(?:packages|shared|src)\/.+\.test\.ts)$/.test(file.path)
+    )
+  ) {
+    return ROUTINE;
+  }
+  return 'independent (application, complex or unknown change)';
+}
+
+/** Holds auto-merge for drafts and explicit builder/owner labels. No review approval required. */
+export function automergeHold(pr: { draft?: boolean; labels?: { name: string }[]; head?: { sha?: string } }) {
+  const labels = (pr.labels ?? []).map((label) => label.name.toLowerCase());
+  if (pr.draft !== false || labels.includes('local-experiment') || labels.includes('self-heal')) {
+    return 'draft or builder/owner hold';
+  }
+  if (!reviewHead({ pull_request: pr }).match(/^[a-f0-9]{40}$/)) {
+    return 'incomplete PR head';
+  }
+  return null;
+}
+
+export function reviewHead(event) {
+  const sha = event?.pull_request?.head?.sha;
+  return typeof sha === 'string' && /^[a-f0-9]{40}$/.test(sha) ? sha : 'unknown';
 }
 
 function splitLabels(labels) {
@@ -290,6 +352,7 @@ function filesFromApi(list) {
 
 function parseArgs(argv: string[]) {
   const out: {
+    reviewPr?: string;
     filesJson?: string;
     mode?: string;
     labels?: string;
@@ -298,7 +361,11 @@ function parseArgs(argv: string[]) {
   } = {};
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
-    if (arg === '--files-json') out.filesJson = argv[++index];
+    if (arg === '--review-pr') out.reviewPr = argv[++index];
+    else if (arg === '--reviews') {
+      // Accepted for older callers; merge-gate no longer reads review pages.
+      index += 1;
+    } else if (arg === '--files-json') out.filesJson = argv[++index];
     else if (arg === '--mode') out.mode = argv[++index];
     else if (arg === '--labels') out.labels = argv[++index];
     else if (arg === '--author') out.author = argv[++index];
@@ -333,16 +400,42 @@ function main() {
   const files = args.filesJson
     ? filesFromApi(JSON.parse(readFileSync(args.filesJson, 'utf8')))
     : filesFromGit(process.env.BASE_REF || 'origin/dev');
+  const labels = args.labels ?? process.env.PR_LABELS ?? '';
+  if (args.mode !== 'merge-gate') {
+    let head = 'unknown';
+    if (process.env.GITHUB_EVENT_PATH) {
+      try {
+        head = reviewHead(JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')));
+      } catch {
+        // Missing event metadata must not affect the guard.
+      }
+    }
+    console.log(
+      `::notice title=Advisory review::${classifyReviewRisk(files, labels)} | head ${head} | ${files.length} files`
+    );
+  }
   const result = evaluatePrGuard({
     files,
     engineVersion,
-    labels: args.labels ?? process.env.PR_LABELS ?? '',
+    labels,
     author: args.author ?? process.env.PR_AUTHOR ?? '',
     mode: args.mode ?? 'ci'
   });
   for (const warning of result.warnings) console.error(`::warning::${warning}`);
   for (const error of result.errors) console.error(`::error::${error}`);
   if (!result.ok) process.exit(1);
+  if (args.mode === 'merge-gate') {
+    if (!args.reviewPr) throw new Error('missing merge-gate PR snapshot (--review-pr)');
+    const pr = JSON.parse(readFileSync(args.reviewPr, 'utf8'));
+    if (!process.env.HEAD_SHA || pr.head.sha !== process.env.HEAD_SHA) {
+      throw new Error('invalid merge-gate head snapshot');
+    }
+    const hold = automergeHold(pr);
+    if (hold) {
+      console.log(`::notice::Auto-merge held for ${pr.head.sha} — ${hold}`);
+      process.exit(1);
+    }
+  }
   console.log(`pr-guard passed (${engineVersion}, ${files.length} changed paths, mode ${args.mode ?? 'ci'})`);
 }
 

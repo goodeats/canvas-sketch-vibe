@@ -91,14 +91,14 @@ send no `Origin` header, such as Cursor and curl, are allowed.
 | ---- | ------------ |
 | `list_presets` | The same starting recipes as [Presets](/docs/presets). |
 | `validate_recipe` | Returns `{ ok, schemaVersion, name, warnings }`. Warnings flag footguns the schema allows, such as a `contain` image that letterboxes under `placement`. |
-| `roll` | Rolls a recipe. It saves the revision and the rolls unless `save` is false. Accepts an inline recipe, a stored name, or `recipe.base: { rollId, lock, ids? }` to start from a saved roll's scene. Saved rolls come back with `resource_link` blocks for their PNG and SVG. |
+| `roll` | Rolls a recipe. It saves the revision and the rolls unless `save` is false. Accepts an inline recipe, a stored name, or `recipe.base: { rollId, lock, ids? }` to start from a saved roll's scene. Pass `responseFormat: "url"` to get only a roll ID and PNG URL for each saved roll. |
 | `sequence` | Rotoscopes frames through one layer at one seed and an exact `engineVersion`. Frames are ephemeral and are not saved as rolls. |
 | `save_recipe` | Saves or updates a recipe by name. Identical JSON adds no revision. |
 | `list_recipes` | Lists stored recipes, newest first. |
 | `get_recipe` | Returns a stored recipe and its pin. |
 | `list_rolls` | Lists rolls. |
 | `star_roll` | Adds or removes a roll from Starred. |
-| `get_roll_image` | Returns a roll's PNG plus `resource_link` blocks for its HTTPS PNG and SVG. Omit `width` to get the stored image; a width re-renders with the roll's pinned engine. Pass `size` (preset or custom `WxH`, plus optional `units`, `orientation`, `dpi`, `bleed`, `cropMarks`) for an export-only physical print. |
+| `get_roll_image` | Returns a roll's PNG plus `resource_link` blocks for its HTTPS PNG and SVG. Omit `width` to get the stored image; a width re-renders with the roll's pinned engine. Pass `size` (Printful / paper preset such as `18x24`, `24x36`, `mug-11oz`, `iphone-case`, `sticker-5x5`, or custom `WxH`, plus optional `units`, `orientation`, `dpi`, `bleed`, `cropMarks`) for an export-only physical print. |
 | `upgrade_recipe` | Copies a revision onto a newer pin. The original stays. |
 | `upgrade_roll` | Copies a roll onto a newer pin, keeps the source seed, and sets `parentRollId` to the source. |
 | `list_palettes` | Lists saved named palettes (`kind: "palette"`). |
@@ -107,6 +107,8 @@ send no `Origin` header, such as Cursor and curl, are allowed.
 | `rename_palette` | Renames a named palette. Links stay by id. |
 | `delete_palette` | Deletes a named palette and its live links. Recipe hex snapshots stay. |
 | `apply_palette` | Copies a palette into a stored recipe layer. `mode: "copy"` (default) is unlinked; `mode: "link"` keeps a live reference outside the recipe schema. |
+| `run_batch` | Stores variations and returns a text summary and review URL. |
+| `list_batches` | Lists recent batches and review counts (limit 1–20). |
 
 ### Tool errors
 
@@ -137,6 +139,8 @@ text (not a JSON-RPC protocol error). A thrown `RecipeError` is remapped to
 | `rename_palette` | Existing name → new name | Unknown name |
 | `delete_palette` | Existing name | Unknown name |
 | `apply_palette` | Palette + stored recipe | Unknown palette or recipe |
+| `run_batch` | Grid within cap | Invalid spec or over-cap grid |
+| `list_batches` | Recent summaries | Limit outside 1–20 |
 
 Every tool sets `openWorldHint` explicitly: `false` for the closed art DB, except
 `sequence` (`true`) because it may fetch https frame URLs.
@@ -160,22 +164,31 @@ A few behaviours worth knowing:
 - `list_recipes` and `list_rolls` are paged: pass `limit` (default 20, max 200)
   and the previous response's opaque `nextCursor` as `cursor`. An invalid or
   tampered cursor returns a tool error.
-- `roll` has a response budget of `count × width` ≤ 8192 preview pixels, such as
+- `roll` has an image response budget of `count × width` ≤ 8192 preview pixels, such as
   8×512 or 4×1024. Larger requests fail with `isError`; save the rolls and use
   `get_roll_image` instead. Local previews default to 512 px wide and hosted
   previews to 384 px. Saved rolls are still stored at full canvas size.
+- With `responseFormat: "url"`, `roll` returns `{ rolls: [{ rollId, url }] }`
+  in the structured result and its text copy. Each URL points to the full-size
+  stored PNG. Leave `save` on. URL responses skip preview rendering, so the
+  preview width and image response budget do not apply.
 
 ## Prompts
 
 The server advertises one prompt, **`make-art`**. Its arguments are `idea` (what
 the piece should look like) and `preset` (where to start; default `green-field`).
 It returns the same loop as the [`make-art` skill](../../.cursor/skills/make-art/SKILL.md)
-and the [first-image guide](../guides/first-mvp-image/README.md): start from a
+and the [first-image guide](../guides/first-image/README.md): start from a
 preset, edit the fewest fields, roll 3–4 previews and look at them, keep and star
 a keeper, then export. Its text is plain guidance; it does not call tools for
 you.
 
 ## Resources
+
+Read `triangle://capabilities` for a compact JSON summary of the latest engine version, canvas and item limits, embedded PNG bounds, layout styles, design types, and five recent release titles.
+
+Read `triangle://engines` for the JSON engine catalog with version pins, titles,
+UTC dates, and feature gates. It matches `npm run triangle -- engines --json`.
 
 Roll images are MCP resources at the **same HTTPS paths the app already serves**:
 
@@ -190,10 +203,23 @@ stored recipes; `resources/read` accepts any stored roll id, not only the listed
 page. Recipe resources use `triangle://recipes/<recipeId>` and return the saved
 recipe JSON.
 
-Every saved `roll` result and every `get_roll_image` result includes
+The allowlisted how-it-works Markdown from [`/docs`](/docs) and
+[`/guides`](/guides) is also a resource set, listed **ahead of** the rolls:
+
+```text
+triangle://docs/<slug>      # e.g. triangle://docs/recipes
+```
+
+Read `triangle://docs/index` for the docs home, `triangle://docs/recipes` for
+the full field reference, and `triangle://docs/first-image` for the worked
+make-art example. Each resource returns `text/markdown` with the exact bytes the
+app renders; operator docs and skills are never exposed. `resources/list` lists
+the whole small set, so an agent can discover it without a `get_guide` tool.
+
+Saved `roll` results in the default image format and all `get_roll_image` results include
 [`resource_link`](https://modelcontextprotocol.io/specification/2026-07-28/server/resources)
-content blocks pointing at the HTTPS PNG and SVG. A client can pass either URI
-straight to `resources/read` to get the bytes over MCP. The direct URL is behind
+content blocks pointing at the HTTPS PNG and SVG. A client can pass either URI,
+or the PNG URL from a URL-format response, to `resources/read` over MCP. The direct URL is behind
 the app's GitHub session, so opening it in a browser still needs the owner's
 login. A `save: false` preview has no stored roll, so it has no link. Links use
 `APP_ORIGIN` when it is set (the deploy's canonical public origin); otherwise
@@ -208,9 +234,11 @@ an exact engine pin. Positions stay put; only the sampled image changes.
 - Pass `frames` as base64 PNG/JPEG, data URIs, or HTTPS URLs. Hosted decoded
   caps are 48 frames, 2 MB per frame, and 32 MB total (https-fetched frames).
 - The hosted request body is capped at 4 MiB (`maxRequestBodySize`, set
-  explicitly). Inline base64 shares that budget with the JSON around it
-  (~3 MiB decoded in practice), so prefer HTTPS URLs for larger sets; the
-  server fetches them and the decoded caps still apply.
+  explicitly). A declared `Content-Length` over that is 413 before the body
+  is read, and `Expect: 100-continue` is not continued, so the cap does not
+  depend on socket buffer size. Inline base64 shares that budget with the
+  JSON around it (~3 MiB decoded in practice), so prefer HTTPS URLs for
+  larger sets; the server fetches them and the decoded caps still apply.
 - At most 8 MiB of rendered output comes back per call. Over that, use fewer
   frames, a smaller canvas, or `encode: "gif"`.
 - `encode: "gif"` returns one GIF. There is no hosted MP4.
@@ -223,3 +251,34 @@ an exact engine pin. Positions stay put; only the sampled image changes.
 - [Presets](/docs/presets) — what `list_presets` returns.
 - [Engine pins](/docs/lab/engines) — why a roll keeps its engine version.
 - [Glossary](/docs/glossary) — recipe, roll, revision, pin, and base.
+
+## Batch exploration
+
+Call `run_batch` once for a sweep. Never loop `roll`. With a stored recipe named
+`green-field`, this grid renders nine variations with the same seed.
+
+```json
+{
+  "name": "Canvas sizes",
+  "base": "green-field",
+  "mode": "grid",
+  "axes": [
+    { "path": "canvas.width", "values": [256, 384, 512] },
+    { "path": "canvas.height", "values": [256, 384, 512] }
+  ],
+  "seeds": { "mode": "fixed", "seed": "spring" }
+}
+```
+
+Replace `base` with your stored name, revision (`name@2`), or inline recipe.
+Use dot paths for other fields. The default cap is 200. Set `max` up to 1000 for
+larger runs. The call waits for completion and returns one JSON text block
+with counts, sample skip reasons and a `reviewUrl`. Review there or use
+`list_batches` with `{"limit":5}` to find recent batches and review counts.
+For ids and diffs only, call `list_rolls` with `{"batchId":"...","limit":50}`
+and pass `nextCursor` as `cursor` for subsequent pages. This includes all
+review states. Ordinary roll lists hide unreviewed and rejected rolls.
+
+### Reviewing a batch
+
+Submit one spec with `npm run --silent triangle -- batch spec.json` or MCP `run_batch`. Give the owner the returned review URL. Open /batches to resume review, keep with K, reject with X and undo with U. Kept rolls appear in Rolls and Artworks. Use the tile preview to re-roll in Lab.

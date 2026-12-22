@@ -8,6 +8,7 @@ import {
   parsePublicationId
 } from '@shared/studio/publications';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, useActionData, useLoaderData } from 'react-router';
+import { pageMeta } from '@/lib/page-meta';
 
 export function loader({ request, context }: LoaderFunctionArgs) {
   const publications: PublicationSummary[] = context.publications.list();
@@ -46,7 +47,7 @@ export async function action({ request, context }: ActionFunctionArgs): Promise<
 }
 
 export function meta() {
-  return [{ title: 'Publications · Canvas Sketch Vibe' }];
+  return pageMeta('Publications');
 }
 
 export function PublicationsIndexRoute() {

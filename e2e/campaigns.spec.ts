@@ -88,3 +88,55 @@ test('missing campaign id shows a clear 404', async ({ page }) => {
     '/campaigns'
   );
 });
+
+test('edit a variant, cancel restores defaults, and invalid metric shows an error', async ({ page }) => {
+  const name = uniqueName('Variant editor');
+  await createCampaign(page, name, {
+    hypothesis: 'Extracted editor keeps save and cancel.',
+    metricLabel: 'clicks',
+    offerName: 'nursery-digital-pack',
+    status: 'active'
+  });
+
+  await openCampaign(page, name);
+  await page.getByLabel('Angle name').fill('calm nursery');
+  await page.getByLabel('Channel').fill('Gumroad');
+  await page.getByRole('button', { name: 'Add variant' }).click();
+  await expect(page.getByRole('status')).toContainText('Variant added');
+
+  const variantRow = page.getByRole('listitem').filter({ hasText: 'calm nursery' }).first();
+  const angleInput = variantRow.getByLabel('Angle name');
+  const channelInput = variantRow.getByLabel('Channel');
+  const metricInput = variantRow.getByLabel('clicks');
+
+  await expect(angleInput).toHaveValue('calm nursery');
+  await expect(channelInput).toHaveValue('Gumroad');
+
+  await angleInput.fill('bold graphic');
+  await channelInput.fill('Etsy');
+  await metricInput.fill('12');
+  await variantRow.getByRole('button', { name: 'Save variant' }).click();
+  await expect(page.getByRole('status')).toContainText('Variant saved');
+  await expect(page.getByRole('table')).toContainText('bold graphic');
+  await expect(page.getByRole('table')).toContainText('Etsy');
+  await expect(page.getByRole('table')).toContainText('12');
+
+  await page.reload();
+  await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+  const savedRow = page.getByRole('listitem').filter({ hasText: 'bold graphic' }).first();
+  await expect(savedRow.getByLabel('Angle name')).toHaveValue('bold graphic');
+  await expect(savedRow.getByLabel('Channel')).toHaveValue('Etsy');
+  await expect(savedRow.getByLabel('clicks')).toHaveValue('12');
+
+  await savedRow.getByLabel('Angle name').fill('should not stick');
+  await savedRow.getByLabel('Channel').fill('should not stick');
+  await savedRow.getByRole('button', { name: 'Cancel' }).click();
+  await expect(savedRow.getByLabel('Angle name')).toHaveValue('bold graphic');
+  await expect(savedRow.getByLabel('Channel')).toHaveValue('Etsy');
+
+  await savedRow.getByLabel('clicks').fill('not-a-number');
+  await savedRow.getByRole('button', { name: 'Save variant' }).click();
+  await expect(page.getByRole('alert')).toContainText('Metric value must be a number.');
+  await expect(savedRow.getByLabel('Angle name')).toHaveValue('bold graphic');
+  await expect(page.getByRole('table')).toContainText('bold graphic');
+});

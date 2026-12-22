@@ -20,7 +20,7 @@ canonical lists live in that file (`ALLOWED_EXTENSIONS`, `PATH_ALLOWLIST`,
 | Config | `.json`, `.jsonl`, `.yml`, `.yaml`, `.toml` | Includes Actions workflows, Fly, and agent-bench scoreboard rows |
 | Env examples | `.example` | e.g. `.env.example` |
 | SQL migrations | `.sql` | Drizzle migrations only |
-| Assets / goldens | `.svg`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.ico` | Fixtures and guide images |
+| Assets / goldens | `.svg`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.heic`, `.heif`, `.ico` | Fixtures and guide images (HEIC/HEIF for photo-normalize tests) |
 | Golden digests | `.sha256` | Hash sidecars for non-text goldens |
 | PR-guard fixtures | `.diff` | Checked-in unified diffs under `scripts/fixtures/` |
 | PWA | `.html`, `.webmanifest` | `public/offline.html`, `public/manifest.webmanifest` |

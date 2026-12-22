@@ -19,6 +19,13 @@ export const PRINT_CROP_MARK_INCHES = 0.125;
  */
 export const PRINT_MAX_DIMENSION = 20_000;
 
+/**
+ * Soft ceiling for in-process PNG rasterization (~1 GB Fly RAM). SVG print export
+ * is uncapped aside from PRINT_MAX_DIMENSION. 24×36 @ 300 DPI is ~78 MP and stays
+ * under this; a higher DPI or bleed that exceeds it fails with a clear message.
+ */
+export const PRINT_PNG_MAX_PIXELS = 80_000_000;
+
 export type PrintPresetUnit = 'in' | 'mm';
 export type PrintOrientation = 'portrait' | 'landscape';
 
@@ -30,15 +37,45 @@ export interface PrintPreset {
   units: PrintPresetUnit;
 }
 
-export type PrintPresetId = '8x10' | '11x14' | '12x18' | '16x20' | '18x24' | 'a4' | 'a3';
+export type PrintPresetId =
+  | '8x10'
+  | '11x14'
+  | '12x18'
+  | '16x20'
+  | '18x24'
+  | '24x36'
+  | 'mug-11oz'
+  | 'iphone-case'
+  | 'sticker-5x5'
+  | 'a4'
+  | 'a3';
 
-/** Portrait presets, in the order the roll export UI lists them. */
+/**
+ * Physical presets, paper first then Printful product sizes.
+ * Mug / case / sticker inches are exact 300 DPI masters (2700×1100, 1800×3200, 1500×1500).
+ */
 export const PRINT_PRESETS: readonly PrintPreset[] = [
   { id: '8x10', label: '8 × 10 in', width: 8, height: 10, units: 'in' },
   { id: '11x14', label: '11 × 14 in', width: 11, height: 14, units: 'in' },
   { id: '12x18', label: '12 × 18 in', width: 12, height: 18, units: 'in' },
   { id: '16x20', label: '16 × 20 in', width: 16, height: 20, units: 'in' },
   { id: '18x24', label: '18 × 24 in', width: 18, height: 24, units: 'in' },
+  { id: '24x36', label: '24 × 36 in', width: 24, height: 36, units: 'in' },
+  {
+    id: 'mug-11oz',
+    label: '11 oz mug wrap · 9 × 3.67 in',
+    width: 9,
+    height: 11 / 3,
+    units: 'in'
+  },
+  {
+    id: 'iphone-case',
+    label: 'iPhone case · 6 × 10.67 in',
+    width: 6,
+    height: 32 / 3,
+    units: 'in'
+  },
+  { id: 'sticker-5x5', label: '5 × 5 in sticker', width: 5, height: 5, units: 'in' },
   { id: 'a4', label: 'A4 · 210 × 297 mm', width: 210, height: 297, units: 'mm' },
   { id: 'a3', label: 'A3 · 297 × 420 mm', width: 297, height: 420, units: 'mm' }
 ];

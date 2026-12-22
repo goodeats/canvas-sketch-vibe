@@ -1,7 +1,16 @@
 import { PromptWorkspace } from '@features/generation/components/prompt-workspace';
-import { type ActionFunctionArgs, type LoaderFunctionArgs, useLoaderData } from 'react-router';
+import {
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  type MetaFunction,
+  useLoaderData
+} from 'react-router';
+import { pageMeta } from '@/lib/page-meta';
 import { notFound } from './http-data.server';
 import { handlePromptAction } from './prompt-action.server';
+
+export const meta: MetaFunction<typeof loader> = ({ data: loaded }) =>
+  pageMeta(loaded?.item.name ?? 'Prompt');
 
 export async function loader({ context, params }: LoaderFunctionArgs) {
   const promptId = params.promptId;

@@ -29,19 +29,18 @@ import {
   type ApplyPaletteMode,
   applyNamedPalette,
   canOverwritePalette,
+  createNamedPalette,
   defaultApplyMode,
   type LayerPaletteSource,
   listSavedPalettes,
-  namedPaletteExists,
-  saveNamedPalette
+  overwriteNamedPalette
 } from './saved-palettes-client';
 
-function PaletteSwatches({ colors, name }: { colors: string[]; name: string }) {
+function PaletteSwatches({ colors }: { colors: string[] }) {
   return (
     <div
       className="flex h-8 w-full min-w-0 shrink-0 overflow-hidden rounded-md border border-input"
       aria-hidden
-      title={name}
     >
       {colors.map((color, index) => (
         <span
@@ -142,7 +141,7 @@ function ApplyPaletteBody({
                   {pendingId === design.id ? 'Applying…' : `${design.colors.length} colors`}
                 </span>
               </span>
-              <PaletteSwatches colors={design.colors} name={design.name} />
+              <PaletteSwatches colors={design.colors} />
             </Button>
           </li>
         ))}
@@ -320,11 +319,7 @@ export function SavedPaletteActions({
     setSavePending(true);
     setSaveError(null);
     try {
-      if (await namedPaletteExists(name)) {
-        setSaveError(`A palette named “${name}” already exists. Use Overwrite to replace it.`);
-        return;
-      }
-      const saved = await saveNamedPalette({ name, colors });
+      const saved = await createNamedPalette({ name, colors });
       onSource({ id: saved.design.id, name: saved.design.name, linked: source?.linked ?? false });
       if (asNew) setSaveAsOpen(false);
       else setSaveOpen(false);
@@ -340,7 +335,7 @@ export function SavedPaletteActions({
     setSavePending(true);
     setActionError(null);
     try {
-      const saved = await saveNamedPalette({ name: source.name, colors });
+      const saved = await overwriteNamedPalette({ id: source.id, colors });
       onSource({ id: saved.design.id, name: saved.design.name, linked: source.linked });
       setOverwriteOpen(false);
     } catch (caught) {
