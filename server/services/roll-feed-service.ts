@@ -110,6 +110,7 @@ function pageOf(
     };
   }
   const page = store.listRollFeed({
+    includeTriage: filters.rejected ? 'with-rejected' : undefined,
     recipe: filters.recipe || undefined,
     starred: filters.starred ? true : undefined,
     engine: filters.engine || undefined,

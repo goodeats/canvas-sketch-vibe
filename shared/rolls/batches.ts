@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+export const BATCHES_PATH = '/batches';
 const status = z.enum(['unreviewed', 'kept', 'rejected']);
 export type TriageStatus = z.infer<typeof status>;
 export type BatchCounts = { total: number; unreviewed: number; kept: number; rejected: number };
@@ -16,7 +17,14 @@ export const rollTriage = z.object({ status: status.nullable() }).strict();
 export const batchTriage = z.discriminatedUnion('action', [
   z.object({ action: z.literal('reject-unreviewed') }).strict(),
   z.object({ action: z.literal('keep-starred-reject-rest') }).strict(),
-  z.object({ action: z.literal('set'), rollIds: z.array(z.string().min(1)).min(1).max(500), status }).strict()
+  z
+    .object({
+      action: z.literal('set'),
+      rollIds: z.array(z.string().min(1)).min(1).max(500),
+      starred: z.boolean().optional(),
+      status
+    })
+    .strict()
 ]);
 export const batchPage = z.object({
   limit: z

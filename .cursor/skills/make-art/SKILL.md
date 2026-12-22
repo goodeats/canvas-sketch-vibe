@@ -69,3 +69,7 @@ with counts, sample skip reasons and a `reviewUrl`. Review there or use
 For ids and diffs only, call `list_rolls` with `{"batchId":"...","limit":50}`
 and pass `nextCursor` as `cursor` for subsequent pages. This includes all
 review states. Ordinary roll lists hide unreviewed and rejected rolls.
+
+### Reviewing a batch
+
+Submit one spec with `npm run --silent triangle -- batch spec.json` or MCP `run_batch`. Give the owner the returned review URL. Open /batches to resume review, keep with K, reject with X and undo with U. Kept rolls appear in Rolls and Artworks. Use the tile preview to re-roll in Lab.

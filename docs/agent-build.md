@@ -301,10 +301,14 @@ previous page's `nextCursor` as `cursor`. The latter accepts `triage=all` (defau
 
 POST `/api/batches/:batchId/triage` with action `reject-unreviewed`,
 `keep-starred-reject-rest`, or `set` with 1–500 batch roll IDs in `rollIds` and a
-`status` of `unreviewed`, `kept`, or `rejected`. The response contains updated counts.
+`status` of `unreviewed`, `kept`, or `rejected`. The optional boolean `starred` on `set` updates the star in the same write. The response contains updated counts.
 POST `/api/rolls/:rollId/triage` accepts the same status or null to restore normal
 visibility. Linked offers, collections and publications prevent rejection (409).
 
 For review tiles use GET `/api/rolls/:rollId.thumb.webp?w=320` (160, 240, 320 or
 480 pixels wide, default 320). These private immutable images are for the UI.
 Agents should return the review URL without fetching thumbnails.
+
+### Morning review
+
+Open the returned reviewUrl or choose a run in /batches. Compact density uses windowed thumbnails. Select a tile to inspect the seed and all changes. Arrows move, K or S keeps and stars, X or R rejects, U restores the last decision and Enter opens the roll. Press ? for shortcuts. Confirm bulk rejection after checking the remaining count. Keep starred & reject the rest applies to the entire batch. Kept rolls appear in /rolls and /artworks. Show rejected in Recent to restore discarded rolls.

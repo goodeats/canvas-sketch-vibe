@@ -40,6 +40,8 @@ export default [
     route('guides/connect-mcp', `${pages}/guides.connect-mcp.tsx`),
     route('guides/export-and-print', `${pages}/guides.export-and-print.tsx`),
     route('dashboard', `${pages}/dashboard.tsx`),
+    route('batches', `${pages}/batches._index.tsx`),
+    route('batches/:batchId', `${pages}/batches.$batchId.tsx`),
     route('shares', `${pages}/shares.tsx`),
     ...prefix('rolls', [
       layout(`${pages}/rolls.tsx`, [

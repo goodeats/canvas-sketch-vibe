@@ -13,10 +13,12 @@ type StoreDb = BetterSQLite3Database<typeof schema>;
 export type Batch = typeof batches.$inferSelect;
 export type CreateBatchInput = Omit<typeof batches.$inferInsert, 'id' | 'createdAt'>;
 export type TriageStatus = NonNullable<typeof rolls.$inferSelect.triageStatus>;
-export type IncludeTriage = 'all' | TriageStatus[];
+export type IncludeTriage = 'all' | 'with-rejected' | TriageStatus[];
 export type BatchRollQuery = { cursor?: string; limit?: number; triage?: TriageStatus };
 export function rollVisibility(include?: IncludeTriage) {
   if (include === 'all') return undefined;
+  if (include === 'with-rejected')
+    return or(isNull(rolls.triageStatus), inArray(rolls.triageStatus, ['kept', 'rejected']));
   return include
     ? inArray(rolls.triageStatus, include)
     : or(isNull(rolls.triageStatus), eq(rolls.triageStatus, 'kept'));
@@ -221,7 +223,7 @@ export class RollStore {
     if (!this.updateTriage(eq(rolls.id, rollId), status)) throw new StoreError('No roll with id ' + rollId);
     return this.getRollRow(rollId);
   }
-  setTriageStatusMany(rollIds: string[], status: TriageStatus, batchId?: string) {
+  setTriageStatusMany(rollIds: string[], status: TriageStatus, batchId?: string, starred?: boolean) {
     if (batchId) {
       const ids = [...new Set(rollIds)];
       const matches = this.db
@@ -231,7 +233,7 @@ export class RollStore {
         .all();
       if (matches.length !== ids.length) throw new StoreError('Roll outside batch', 400);
     }
-    return this.updateTriage(inArray(rolls.id, rollIds), status);
+    return this.updateTriage(inArray(rolls.id, rollIds), status, starred);
   }
   rejectUnreviewedInBatch(batchId: string) {
     return this.updateTriage(
@@ -245,9 +247,9 @@ export class RollStore {
       sql`case when ${rolls.starred} then 'kept' else 'rejected' end`
     );
   }
-  private updateTriage(where: SQL, status: TriageStatus | null | SQL) {
+  private updateTriage(where: SQL, status: TriageStatus | null | SQL, starred?: boolean) {
     try {
-      return this.db.update(rolls).set({ triageStatus: status }).where(where).run().changes;
+      return this.db.update(rolls).set({ triageStatus: status, starred }).where(where).run().changes;
     } catch (error) {
       if (error instanceof Error && error.message.includes('Cannot reject a roll'))
         throw new StoreError(error.message, 409);

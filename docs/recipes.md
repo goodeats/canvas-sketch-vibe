@@ -472,3 +472,7 @@ try {
   store.close();
 }
 ```
+
+### Reviewing a batch
+
+Submit one spec with `npm run --silent triangle -- batch spec.json` or MCP `run_batch`. Give the owner the returned review URL. Open /batches to resume review, keep with K, reject with X and undo with U. Kept rolls appear in Rolls and Artworks. Use the tile preview to re-roll in Lab.

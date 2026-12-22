@@ -164,6 +164,7 @@ export function RollFeed({
     setFiltersOpen(false);
     navigate(
       rollFeedHref({
+        rejected: filters.rejected,
         starred: filters.starred,
         q: searchValue.trim(),
         recipe: recipeValue,
@@ -374,7 +375,19 @@ export function RollFeed({
       <AppHeaderTitle>
         <PageTitle>{filters.starred ? 'Starred' : 'Recent'}</PageTitle>
       </AppHeaderTitle>
-      <AppHeaderActions>{searchControls}</AppHeaderActions>
+      <AppHeaderActions>
+        {!filters.starred && (
+          <Button asChild variant={filters.rejected ? 'secondary' : 'outline'} className="min-h-11">
+            <Link
+              aria-pressed={!!filters.rejected}
+              to={rollFeedHref({ ...filters, rejected: !filters.rejected, cursor: '', prev: '' })}
+            >
+              Show rejected
+            </Link>
+          </Button>
+        )}
+        {searchControls}
+      </AppHeaderActions>
       <form
         ref={formRef}
         method="get"

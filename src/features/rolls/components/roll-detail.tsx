@@ -16,6 +16,7 @@ import {
 import type { ExportTarget } from '@/features/export/build-export-request';
 import { ExportSheetTrigger } from '@/features/export/export-sheet';
 import { cn } from '@/lib/utils';
+import { RejectItem } from './reject-item';
 import { RollShareControls } from './roll-share-controls';
 import { emptyThread, RerollButton, RollThread as RollThreadPanel } from './roll-thread';
 import { formatCreated, rollTransitionName } from './roll-time';
@@ -310,6 +311,7 @@ export function RollDetailStage() {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            <RejectItem roll={roll} />
             <DropdownMenuItem asChild className="min-h-11">
               <Link to={`/lab?rollId=${encodeURIComponent(roll.id)}`}>Open in Lab</Link>
             </DropdownMenuItem>
