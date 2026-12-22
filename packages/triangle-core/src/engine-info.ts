@@ -183,6 +183,14 @@ export const ENGINE_RELEASES = [
       'Adds layout style sierpinski: a classic recursive gasket fitted to the layer frame, with stable depth-first cell indices and no extra RNG.',
     date: '2026-12-19',
     gates: ['sierpinski']
+  },
+  {
+    version: '2.16.0',
+    title: 'Seeded cell skipping',
+    summary:
+      'Grid, tessellate and Sierpinski layouts can skip cells with skipRatio (0–1, default 0). Set the same skipSeed string and ratio on matching layouts to share gaps across layers and rolls. Omit skipSeed to vary gaps by roll and layer.',
+    date: '2026-12-22',
+    gates: ['cell-skip']
   }
 ] as const satisfies readonly EngineReleaseInfo[];
 

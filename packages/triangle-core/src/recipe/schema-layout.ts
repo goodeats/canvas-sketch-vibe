@@ -25,6 +25,24 @@ const tessellateAngle = rotation.describe(
   'Optional lattice angle for tessellate (engine 2.9.0). Degrees clockwise from up, or a compass direction (N=0, NE=45, …). The mesh and every tile rotate together about the layer frame centre; omitted or 0 matches the axis-aligned lattice. Older pins reject angle.'
 );
 
+export const cellSkip = {
+  skipRatio: z
+    .number()
+    .min(0)
+    .max(1)
+    .optional()
+    .describe(
+      'Probability of hiding each cell (default 0, engine 2.16.0+). Surviving cells retain their indices and paints.'
+    ),
+  skipSeed: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'Share a mask across matching layouts with the same seed and ratio. Defaults to the roll seed and layer index.'
+    )
+};
+
 export const layoutDesign = z.discriminatedUnion('style', [
   z.strictObject({
     style: z.literal('random'),
@@ -33,6 +51,7 @@ export const layoutDesign = z.discriminatedUnion('style', [
   z
     .strictObject({
       style: z.literal('grid'),
+      ...cellSkip,
       rows: z.int().min(2).max(1000),
       columns: z.int().min(2).max(1000),
       jitter: layoutJitter.optional()
@@ -43,6 +62,7 @@ export const layoutDesign = z.discriminatedUnion('style', [
   z
     .strictObject({
       style: z.literal('tessellate'),
+      ...cellSkip,
       columns: z.int().min(2).max(1000),
       jitter: layoutJitter.optional(),
       angle: tessellateAngle.optional()
@@ -53,6 +73,7 @@ export const layoutDesign = z.discriminatedUnion('style', [
   z
     .strictObject({
       style: z.literal('sierpinski'),
+      ...cellSkip,
       depth: z.int().min(0).default(4)
     })
     .describe(
