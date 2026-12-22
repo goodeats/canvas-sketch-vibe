@@ -168,7 +168,7 @@ for (const [size, viewport] of [['desktop', desktop], ['phone', phone]] as const
     await details.getByRole('tab', { name: 'Layers', exact: true }).click();
     const layers = details.getByRole('region', { name: 'Layers', exact: true });
     await layers.getByRole('button', { name: /^stroke / }).click();
-    const inspector = layers.getByRole('region', { name: 'Selected layer inspector' });
+    const inspector = details.getByRole('region', { name: 'Selected layer inspector' });
     if (size === 'phone') await inspector.locator('summary').filter({ hasText: /^Layout(?:\s*·|$)/ }).click();
     await inspector.locator('summary').filter({ hasText: /^Size(?:\s*·|$)/ }).click();
     await expect(inspector.getByLabel('Size max')).toHaveValue('11');

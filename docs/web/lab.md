@@ -168,6 +168,8 @@ is older than the app's engine. The original roll is not changed.
 
 ## Layers
 
+At 1280px and wider, the layer list stays beside the inspector. Select the piece name and background swatch above the list to edit Piece settings, or select a layer to edit it. On smaller screens, switch between the Piece and Layers tabs.
+
 Each layer has a compact row with a drag handle, an eye toggle, the layer
 name (or **Layer N**), a design summary, and a **•••** menu.
 

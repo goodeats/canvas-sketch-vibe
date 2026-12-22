@@ -65,6 +65,8 @@ export function useAppPanelsPhoneLayout() {
   return useContext(AppPanelsPhoneContext);
 }
 
+export const WideControlsContext = createContext(false);
+
 function useMediaQuery(query: string) {
   return useSyncExternalStore(
     (onChange) => {
@@ -208,27 +210,33 @@ export function AppPanels({
   layout?: AppPanelsLayout;
   className?: string;
 }) {
+  const wideViewport = useMediaQuery('(min-width: 1280px)');
+  const wideControls = wideViewport && layout !== 'phone' && rightEdge === 'controls' && right != null;
+  const [navOverride, setNavOverride] = useState<boolean>();
   return (
     <SidebarProvider
-      defaultOpen={defaultLeftOpen}
+      open={navOverride ?? (wideControls ? false : defaultLeftOpen)}
+      onOpenChange={setNavOverride}
       keyboardShortcut={false}
       data-layout={layout}
       className={cn('app-panels max-w-full bg-background', className)}
       style={{ '--sidebar-width-icon': '4.75rem' } as CSSProperties}
     >
-      <AppPanelsFrame
-        left={left}
-        right={right}
-        tabs={tabs}
-        brand={brand}
-        headerTitle={headerTitle}
-        headerActions={headerActions}
-        defaultRightOpen={defaultRightOpen}
-        rightEdge={rightEdge}
-        layout={layout}
-      >
-        {children}
-      </AppPanelsFrame>
+      <WideControlsContext.Provider value={wideControls}>
+        <AppPanelsFrame
+          left={left}
+          right={right}
+          tabs={tabs}
+          brand={brand}
+          headerTitle={headerTitle}
+          headerActions={headerActions}
+          defaultRightOpen={defaultRightOpen}
+          rightEdge={rightEdge}
+          layout={layout}
+        >
+          {children}
+        </AppPanelsFrame>
+      </WideControlsContext.Provider>
     </SidebarProvider>
   );
 }
@@ -271,6 +279,7 @@ function AppPanelsFrame({
   const [ready, setReady] = useState(false);
   const navTitleId = useId();
   const detailsTitleId = useId();
+  const wideControls = useContext(WideControlsContext);
   const belowLg = useMediaQuery('(max-width: 1023px)');
   const belowMd = useMediaQuery('(max-width: 767px)');
   const viewport = useVisualViewport();
@@ -457,7 +466,10 @@ function AppPanelsFrame({
             data-panel="right"
             data-state="expanded"
             data-collapsible=""
-            className="app-docked sticky top-0 h-svh w-[23.5rem] shrink-0 p-2"
+            className={cn(
+              'app-docked sticky top-0 h-svh shrink-0 p-2',
+              wideControls ? 'w-[37.75rem]' : 'w-[23.5rem]'
+            )}
           >
             <div className="app-panel-card flex h-full min-h-0 flex-col overflow-y-auto border border-hairline bg-surface-raised">
               {right}
