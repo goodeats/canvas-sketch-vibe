@@ -181,6 +181,8 @@ you.
 
 ## Resources
 
+Read `triangle://capabilities` for a compact JSON summary of the latest engine version, canvas and item limits, embedded PNG bounds, layout styles, design types, and five recent release titles.
+
 Read `triangle://engines` for the JSON engine catalog with version pins, titles,
 UTC dates, and feature gates. It matches `npm run triangle -- engines --json`.
 

@@ -4,8 +4,13 @@ import { join } from 'node:path';
 import {
   ENGINE_VERSION,
   generate,
+  ITEM_BUDGET,
+  MAX_PNG_BASE64_CHARS,
+  MAX_PNG_DECODED_BYTES,
+  MAX_PNG_EDGE,
   MCP_RERENDER_RECOVERY_HINT,
   parseRecipe,
+  recipeV1,
   renderSvg,
   type Scene
 } from '@canvas-sketch-vibe/triangle-core';
@@ -251,7 +256,7 @@ describe('triangle MCP server over stdio', () => {
     const { client, call } = await connect('modern');
     const docUris = Object.values(IN_APP_DOC_FILES).map((doc) => `triangle://docs/${doc.slug}`);
     const catalogUri = 'triangle://engines';
-    const staticUris = [...docUris, catalogUri];
+    const staticUris = [...docUris, 'triangle://capabilities', catalogUri];
 
     const empty = await client.listResources();
     expect(empty.resources.map((resource) => resource.uri)).toEqual(staticUris);
@@ -275,6 +280,30 @@ describe('triangle MCP server over stdio', () => {
     expect((firstImage.contents[0] as { text?: string }).text).toBe(
       readFileSync(join(packageRoot, '..', '..', 'docs', 'guides', 'first-image', 'README.md'), 'utf8')
     );
+    const uri = 'triangle://capabilities';
+    const [summary] = (await client.readResource({ uri })).contents;
+    expect(summary).toMatchObject({ uri, mimeType: 'application/json' });
+    if (!summary || !('text' in summary)) throw new Error('Missing capabilities JSON');
+    expect(summary.text.length).toBeLessThanOrEqual(1500);
+    expect(JSON.parse(summary.text)).toMatchObject({
+      engineVersion: ENGINE_VERSION,
+      limits: {
+        maxItems: ITEM_BUDGET,
+        canvasWidthPx: { min: 1, max: recipeV1.shape.canvas.shape.width.maxValue },
+        canvasHeightPx: { min: 1, max: recipeV1.shape.canvas.shape.height.maxValue },
+        embeddedPng: {
+          maxDecodedBytes: MAX_PNG_DECODED_BYTES,
+          maxEdgePx: MAX_PNG_EDGE,
+          maxBase64Chars: MAX_PNG_BASE64_CHARS
+        }
+      },
+      layoutStyles: expect.arrayContaining(['grid', 'sierpinski']),
+      designTypes: expect.arrayContaining(['layout', 'fill']),
+      recentFeatures: expect.arrayContaining([
+        { version: ENGINE_VERSION, title: ENGINE_RELEASE_CATALOG.releases.at(-1)?.title }
+      ])
+    });
+
     const engineCatalog = await client.readResource({ uri: catalogUri });
     expect(engineCatalog.contents[0]).toMatchObject({
       uri: catalogUri,
