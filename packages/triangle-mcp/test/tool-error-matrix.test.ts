@@ -46,6 +46,7 @@ const TOOL_NAMES = [
   'list_presets',
   'validate_recipe',
   'draft_recipe',
+  'tweak_recipe',
   'roll',
   'sequence',
   'save_recipe',
@@ -103,7 +104,7 @@ describe('stdio MCP tool success/isError matrix', () => {
     expect(tools.map((tool) => tool.name)).toEqual([...TOOL_NAMES]);
     for (const tool of tools) {
       expect(tool.annotations?.openWorldHint, tool.name).toBe(
-        tool.name === 'sequence' || tool.name === 'draft_recipe'
+        tool.name === 'sequence' || tool.name === 'draft_recipe' || tool.name === 'tweak_recipe'
       );
     }
   });

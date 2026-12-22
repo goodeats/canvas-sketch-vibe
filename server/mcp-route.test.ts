@@ -57,6 +57,7 @@ const tools = [
   'list_presets',
   'validate_recipe',
   'draft_recipe',
+  'tweak_recipe',
   'roll',
   'sequence',
   'save_recipe',
@@ -673,7 +674,7 @@ describe('hosted Streamable HTTP MCP', () => {
     for (const tool of listed.tools) {
       assert.equal(
         tool.annotations?.openWorldHint,
-        tool.name === 'sequence' || tool.name === 'draft_recipe',
+        tool.name === 'sequence' || tool.name === 'draft_recipe' || tool.name === 'tweak_recipe',
         `${tool.name} openWorldHint`
       );
     }
