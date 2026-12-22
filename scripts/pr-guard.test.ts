@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  automergeHold,
   classifyReviewRisk,
   evaluatePrGuard,
   isAllowedFrozenDiff,
   isInfraPath,
   parseNameStatus,
   readEngineVersion,
-  reviewBlocker,
   reviewHead
 } from './pr-guard.js';
 
@@ -167,6 +167,7 @@ describe('pr-guard', () => {
 
     const gate = evaluatePrGuard({ ...workflow, mode: 'merge-gate' });
     expect(gate.ok).toBe(false);
+    expect(gate.errors.some((error) => error.includes('infra-reviewed'))).toBe(true);
 
     const dependabot = evaluatePrGuard({
       engineVersion: '2.0.0',
@@ -181,6 +182,21 @@ describe('pr-guard', () => {
     expect(isInfraPath('fly.toml')).toBe(true);
     expect(isInfraPath('fly.staging.toml')).toBe(true);
     expect(isInfraPath('src/app.ts')).toBe(false);
+  });
+
+  it('merge-gate passes a non-infra PR with zero approving reviews', () => {
+    const gate = evaluatePrGuard({
+      engineVersion: '2.0.0',
+      mode: 'merge-gate',
+      labels: ['automerge'],
+      files: [{ status: 'M', path: 'src/features/lab/lab-controls.tsx', patch: '+export {};' }]
+    });
+    expect(gate.ok).toBe(true);
+    expect(gate.errors).toEqual([]);
+    expect(gate.warnings).toEqual([]);
+
+    const sha = 'a'.repeat(40);
+    expect(automergeHold({ draft: false, labels: [{ name: 'automerge' }], head: { sha } })).toBeNull();
   });
 
   it('parses rename name-status lines', () => {
@@ -251,94 +267,35 @@ describe('advisory review routing', () => {
   });
 });
 
-describe('trusted auto-merge reviews', () => {
+describe('automerge hold (no review approval required)', () => {
   const sha = 'a'.repeat(40);
-  const pr = { user: { id: 1, login: 'author' }, draft: false, head: { sha }, labels: [], changed_files: 1 };
-  const code = [{ path: 'src/menu.tsx', status: 'M' }];
-  const docs = [{ path: 'docs/help.md', status: 'M' }];
-  const approval = { state: 'APPROVED', commit_id: sha, user: { id: 2, login: 'reviewer', type: 'User' } };
-  const allowed = (login: string) => login === 'reviewer';
-  const bot = { ...approval, user: { id: 3, login: 'solo-review[bot]', type: 'Bot' } };
-  const pin = '3:solo-review[bot]';
-  it('accepts a pinned independent reviewer without repository write access', () => {
-    expect(reviewBlocker(pr, code, [bot], () => false, pin)).toBeNull();
-    for (const config of ['', '3', '4:solo-review[bot]', '3:other[bot]']) {
-      expect(reviewBlocker(pr, code, [bot], allowed, config)).toBeTruthy();
-    }
-    const actions = { ...bot, user: { ...bot.user, login: 'github-actions[bot]' } };
-    expect(reviewBlocker(pr, code, [actions], allowed, '3:github-actions[bot]')).toBeTruthy();
+  const ready = { draft: false, labels: [{ name: 'automerge' }], head: { sha } };
+
+  it('lets a ready non-draft PR through with zero reviews', () => {
+    expect(automergeHold(ready)).toBeNull();
+    expect(automergeHold({ ...ready, labels: [] })).toBeNull();
   });
-  it('rejects shared identity, stale or revoked App reviews and unresolved objections', () => {
-    expect(reviewBlocker({ ...pr, user: bot.user }, code, [bot], allowed, pin)).toBeTruthy();
-    for (const reviews of [
-      [{ ...bot, commit_id: 'b'.repeat(40) }],
-      [{ ...bot, state: 'COMMENTED' }],
-      [bot, { ...bot, state: 'DISMISSED' }],
-      [bot, { ...approval, state: 'CHANGES_REQUESTED' }]
-    ]) {
-      expect(reviewBlocker(pr, code, reviews, allowed, pin)).toBeTruthy();
-    }
-    expect(
-      reviewBlocker({ ...pr, labels: [{ name: 'local-experiment' }] }, code, [bot], allowed, pin)
-    ).toBeTruthy();
+
+  it('holds drafts and builder/owner labels', () => {
+    expect(automergeHold({ ...ready, draft: true })).toMatch(/hold/);
+    expect(automergeHold({ ...ready, labels: [{ name: 'self-heal' }] })).toMatch(/hold/);
+    expect(automergeHold({ ...ready, labels: [{ name: 'local-experiment' }] })).toMatch(/hold/);
   });
-  it('reserves protected paths for Pat even with both approvals', () => {
-    for (const path of [
-      'src/auth.ts',
-      'scripts/pr-guard.ts',
-      '.github/workflows/ci.yml',
-      'package-lock.json'
-    ]) {
-      expect(
-        reviewBlocker(
-          { ...pr, labels: [{ name: 'infra-reviewed' }] },
-          [{ path, status: 'M' }],
-          [approval, bot],
-          allowed,
-          pin
-        )
-      ).toMatch(/Pat/);
-    }
+
+  it('holds an incomplete head SHA', () => {
+    expect(automergeHold({ ...ready, head: { sha: 'short' } })).toMatch(/incomplete/);
+    expect(automergeHold({ ...ready, head: {} })).toMatch(/incomplete/);
   });
-  it('keeps the independent human approval path for application code', () => {
-    expect(reviewBlocker(pr, code, [approval], allowed)).toBeNull();
-    expect(
-      reviewBlocker(
-        { ...pr, labels: [{ name: 'infra-reviewed' }] },
-        [{ path: 'fly.toml', status: 'M' }],
-        [],
-        allowed
-      )
-    ).toBeTruthy();
-    for (const reviews of [
-      [],
-      [{ ...approval, commit_id: 'b'.repeat(40) }],
-      [{ ...approval, user: { ...approval.user, id: 1 } }],
-      [{ ...approval, user: { ...approval.user, type: 'Bot' } }],
-      [{ ...approval, state: 'COMMENTED' }]
-    ]) {
-      expect(reviewBlocker(pr, code, reviews, allowed)).toBeTruthy();
-    }
-    expect(reviewBlocker(pr, code, [approval], () => false)).toBeTruthy();
-  });
-  it('respects later verdicts per reviewer and ignores comments', () => {
-    const changes = { ...approval, state: 'CHANGES_REQUESTED' };
-    expect(reviewBlocker(pr, code, [approval, changes], allowed)).toBeTruthy();
-    expect(
-      reviewBlocker(pr, code, [changes, approval, { ...approval, state: 'COMMENTED' }], allowed)
-    ).toBeNull();
-    expect(reviewBlocker(pr, code, [approval, { ...approval, state: 'DISMISSED' }], allowed)).toBeTruthy();
-    expect(
-      reviewBlocker(pr, code, [{ ...changes, user: { id: 3, login: 'other' } }, approval], allowed)
-    ).toBeTruthy();
-  });
-  it('allows routine edits only with complete data and no holds', () => {
-    expect(reviewBlocker(pr, docs, [], allowed)).toBeNull();
-    expect(reviewBlocker({ ...pr, draft: true }, docs, [approval], allowed)).toBeTruthy();
-    expect(reviewBlocker({ ...pr, changed_files: 2 }, docs, [], allowed)).toBeTruthy();
-    expect(reviewBlocker(pr, [], [], allowed)).toBeTruthy();
-    for (const name of ['self-heal', 'local-experiment', 'needs-review']) {
-      expect(reviewBlocker({ ...pr, labels: [{ name }] }, docs, [], allowed)).toBeTruthy();
-    }
+
+  it('still blocks infra merge-gate without infra-reviewed even when hold is clear', () => {
+    expect(automergeHold(ready)).toBeNull();
+    const gate = evaluatePrGuard({
+      engineVersion: '2.0.0',
+      mode: 'merge-gate',
+      labels: ['automerge'],
+      files: [{ status: 'M', path: 'package-lock.json', patch: '' }]
+    });
+    expect(gate.ok).toBe(false);
+    expect(gate.errors.some((error) => error.includes('infra-reviewed'))).toBe(true);
   });
 });

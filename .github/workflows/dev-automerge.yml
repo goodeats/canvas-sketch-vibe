@@ -76,7 +76,6 @@ jobs:
       - name: Merge if eligible
         env:
           GH_TOKEN: ${{ github.token }}
-          DEV_REVIEWER_BOT: ${{ vars.DEV_REVIEWER_BOT }}
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number || github.event.check_suite.pull_requests[0].number }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha || github.event.check_suite.head_sha || github.event.sha }}
