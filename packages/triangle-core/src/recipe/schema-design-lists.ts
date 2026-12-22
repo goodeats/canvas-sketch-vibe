@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { imageDesign } from './schema-image.js';
-import type { layoutDesign, sizeDesign } from './schema-layout.js';
+import { cellSkip, type layoutDesign, type sizeDesign } from './schema-layout.js';
 import { paletteColors } from './schema-palette.js';
 import { placementDesign } from './schema-placement.js';
 import { rotation } from './schema-primitives.js';
@@ -67,6 +67,7 @@ export const layoutStackEntry = z.discriminatedUnion('style', [
   }),
   z.strictObject({
     style: z.literal('grid'),
+    ...cellSkip,
     rows: z.int().min(2).max(1000),
     columns: z.int().min(2).max(1000),
     jitter: layoutJitter.optional(),
@@ -74,6 +75,7 @@ export const layoutStackEntry = z.discriminatedUnion('style', [
   }),
   z.strictObject({
     style: z.literal('tessellate'),
+    ...cellSkip,
     columns: z.int().min(2).max(1000),
     jitter: layoutJitter.optional(),
     angle: tessellateAngle.optional(),
@@ -81,6 +83,7 @@ export const layoutStackEntry = z.discriminatedUnion('style', [
   }),
   z.strictObject({
     style: z.literal('sierpinski'),
+    ...cellSkip,
     depth: z.int().min(0).default(4),
     ...designListMeta
   })
