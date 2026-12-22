@@ -325,11 +325,42 @@ export const layoutFrame = z
     message: 'pixel frame height must be at most 200000'
   });
 
+const percent = z.number().min(0).max(100);
+const radius = percent.positive();
+const center = { x: percent, y: percent };
+const invert = z.boolean().optional();
+const region = z
+  .discriminatedUnion('shape', [
+    z.strictObject({ shape: z.literal('inset'), margin: percent.lt(50), invert }),
+    z.strictObject({ shape: z.literal('circle'), ...center, radius, invert }),
+    z.strictObject({ shape: z.literal('ellipse'), ...center, rx: radius, ry: radius, invert }),
+    z.strictObject({
+      shape: z.literal('polygon'),
+      points: z
+        .array(z.tuple([percent, percent]))
+        .min(3)
+        .max(256),
+      invert
+    }),
+    z.strictObject({
+      shape: z.literal('band'),
+      axis: z.enum(['x', 'y']),
+      start: percent,
+      end: percent,
+      invert
+    })
+  ])
+  .refine((r) => r.shape !== 'band' || r.start < r.end, 'Band start must be less than end')
+  .describe(
+    'Layer clip in canvas percentages. Circle radius uses the shorter side. Polygon points are [x,y]. Invert to keep the outside. Engine 2.17.0+.'
+  );
+
 export const layer = z.strictObject({
   name: z.string().min(1).optional(),
   opacity: z.number().finite().min(0).max(1).optional(),
   blend: layerBlend.optional(),
   frame: layoutFrame.optional(),
+  region: region.optional(),
   transform: layerTransform.optional(),
   designs
 });

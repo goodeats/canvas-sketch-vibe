@@ -30,6 +30,8 @@ The engine was built alongside the editor as a spike. The editor still works but
 
 ## Making art
 
+A **region** (engine 2.17.0+) clips a layer in SVG and PNG. Use `inset` for equal percentage margins, `circle` for a round window, `ellipse` for separate radii, `polygon` for three or more points or `band` for a strip along x or y. Set `invert` to show the outside. Coordinates are percentages of the canvas.
+
 | Term | Means | In code |
 | ---- | ----- | ------- |
 | **recipe** | JSON describing a piece by rules and ranges, not by positions. The thing you edit. | `recipeV1` in `src/recipe/schema-v1.ts`; `parseRecipe()` |
