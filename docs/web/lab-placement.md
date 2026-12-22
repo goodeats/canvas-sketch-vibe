@@ -1,37 +1,32 @@
-# Placement (stub)
+# Placement
 
-> **Stub.** This page records what is already in recipes. Lab has no placement
-> controls yet, and the Lab follow-ups for engine 2.4.0 are still coming. It is
-> not a full placement guide.
+Placement uses an image to decide where triangles land. Attach a PNG under
+**Image**, then open **Placement** and enable it or add a stack entry.
 
-## What is in recipes today
+## Choose pixels to avoid
 
-Since engine **2.1.0**, a layer can carry optional `designs.placement` next to
-its `image`. It looks at the image and decides what to do with a triangle that
-lands on matching pixels:
+- Choose **Channel** to set minimum and maximum values. Hue wraps through zero,
+  so 330 to 30 selects reds.
+- Choose **Color** to pick a color and set how close a pixel must be to match.
+  A larger tolerance includes more colors.
+- Use **Filter by alpha** to limit either match to an opacity range from
+  0 (transparent) to 255 (opaque). Choose **Alpha only** to ignore color.
+- Turn on **Invert condition** to keep triangles on matching pixels.
 
-- `action: "skip"` drops the triangle.
-- `action: "retry"` (random layout only) draws a new centre a few times before
-  skipping.
-- `when` describes the pixels to match, and `invert` flips the rule.
+## Choose what happens on a match
 
-Placement needs an attached image. The exact keys and conditions are under
-`placement` in the [Glossary](/docs/glossary). Until Lab has controls, edit the
-recipe JSON or use MCP/CLI. Lab keeps a placement block it finds in a recipe it
-opens, but it does not show the block.
+**Skip** drops the triangle. With a random layout, **Retry** draws a new
+position. Set **Max attempts** from 1 to 16. The default is 4.
 
-## What engine 2.4.0 adds
+Placement requires engine **2.1.0** or later. From **2.4.0**, **Sample** can
+test the centroid, the vertices, or all four points. A match at any sampled
+point triggers the action. With **Contain**, points outside the image count
+as transparent from **2.4.0** onward.
 
-The current engine pin is **2.5.0**. Engine 2.4.0 added `placement.sample`
-(`centroid`, `vertices`, or `all`) so the whole triangle can be tested inside the
-subject, and `contain` letterbox points now count as transparent. Recipes
-without `sample` keep their earlier output.
-
-The engine changes have landed; the Lab follow-ups that expose them are not
-shipped. Do not expect a placement panel in the app yet.
+Use **Remove placement** to clear the rule and keep the image.
 
 ## Related
 
-- [Lab](/docs/lab) — the controls that do exist today.
-- [Images and pixel fill](/docs/lab/images) — attach the image placement reads.
-- [Glossary](/docs/glossary) — the schema fields.
+- [Images and pixel fill](/docs/lab/images)
+- [Tone](/docs/lab/tone)
+- [Glossary](/docs/glossary)

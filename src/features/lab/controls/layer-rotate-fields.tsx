@@ -1,4 +1,7 @@
-import { messagesFor, NumberField, SelectField } from './field-helpers';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { designLabel } from './design-labels';
+import { Field, messagesFor, NumberField, SelectField, useRowKeys } from './field-helpers';
 import type { LayerGroupProps } from './layer-group-props';
 import { PairedField } from './paired-field';
 
@@ -8,7 +11,7 @@ function setRotateBasis(
 ) {
   if (basis === 'defined') layer.designs.rotate = { basis: 'defined', value: 0 };
   else if (basis === 'random') layer.designs.rotate = { basis: 'random', min: 0, max: 360 };
-  else layer.designs.rotate = { basis, values: [0, 90, 180, 270] };
+  else layer.designs.rotate = { basis, values: layer.designs.rotate?.values ?? [0, 90, 180, 270] };
 }
 
 /** Per-triangle rotate (`designs.rotate` / `rotates[]`). Layer transform stays separate. */
@@ -16,6 +19,13 @@ export function LayerRotateDesignFields({ prefix, layer, issues, edit }: LayerGr
   const rotate = layer.designs.rotate ?? { basis: 'defined', value: 0 };
   const basis = rotate.basis ?? 'defined';
 
+  const values = rotate.values ?? [];
+  const keys = useRowKeys(values.length);
+  function update(values: (number | string)[]) {
+    edit((next) => {
+      if (next.designs.rotate) next.designs.rotate.values = values;
+    });
+  }
   return (
     <>
       <SelectField
@@ -23,13 +33,9 @@ export function LayerRotateDesignFields({ prefix, layer, issues, edit }: LayerGr
         path={`${prefix}.designs.rotate.basis`}
         value={basis}
         issues={issues}
-        options={[
-          { value: 'defined', label: 'defined' },
-          { value: 'random', label: 'random' },
-          { value: 'values-random', label: 'values-random' },
-          { value: 'values-loop', label: 'values-loop' },
-          { value: 'values-loop-reverse', label: 'values-loop-reverse' }
-        ]}
+        options={['defined', 'random', 'values-random', 'values-loop', 'values-loop-reverse'].map(
+          (value) => ({ value, label: designLabel(value, true) })
+        )}
         onChange={(value) =>
           edit((next) =>
             setRotateBasis(
@@ -39,6 +45,54 @@ export function LayerRotateDesignFields({ prefix, layer, issues, edit }: LayerGr
           )
         }
       />
+
+      {basis.startsWith('values-') && (
+        <Field label="Angles" path={prefix + '.designs.rotate.values'} issues={issues} includeChildren>
+          {(id, invalid) => (
+            <div className="grid gap-2">
+              <p className="text-muted-foreground text-xs">Enter degrees or compass directions (NE, SW).</p>
+              {values.map((value, index) => (
+                <div key={keys[index]} className="flex gap-2">
+                  <Input
+                    id={index === 0 ? id : undefined}
+                    aria-label={'Angle ' + (index + 1)}
+                    aria-invalid={invalid || undefined}
+                    className="min-h-11 text-base"
+                    value={value}
+                    onChange={(event) => {
+                      const raw = event.target.value;
+                      const next = values.slice();
+                      next[index] =
+                        raw.trim() && Number.isFinite(Number(raw)) && !raw.endsWith('.')
+                          ? Number(raw)
+                          : raw.toUpperCase();
+                      update(next);
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="min-h-11"
+                    disabled={values.length <= 1}
+                    aria-label={'Remove angle ' + (index + 1)}
+                    onClick={() => update(values.filter((_, i) => i !== index))}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              ))}
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                onClick={() => update([...values, 0])}
+              >
+                Add angle
+              </Button>
+            </div>
+          )}
+        </Field>
+      )}
       {basis === 'defined' ? (
         <NumberField
           label="Angle (°)"

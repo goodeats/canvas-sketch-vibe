@@ -3,11 +3,13 @@ import {
   commitStackEntryFromView,
   type DesignStackKind,
   designStackIsEmpty,
+  designStackSpec,
   engineSupportsDesignStack,
   ensureDesignStack,
   getDesignStack,
   hasDesignStack,
   layerViewForStackEntry,
+  removeDesignStackEntry,
   type StackEntry,
   setPaintOpacity
 } from '../lab-design-stacks';
@@ -68,6 +70,10 @@ export function StackedDesignFields({
               if (!hasDesignStack(next, kind)) ensureDesignStack(next, kind);
               const view = layerViewForStackEntry(next, kind, index);
               change(view);
+              if (kind === 'placements' && !view.designs.placement) {
+                removeDesignStackEntry(next, kind, index);
+                return;
+              }
               commitStackEntryFromView(next, kind, index, view);
             });
           };
@@ -91,7 +97,13 @@ export function StackedDesignFields({
               {renderSingular({
                 prefix,
                 layer: viewLayer,
-                issues,
+                issues: issues.map((issue) => ({
+                  ...issue,
+                  path: issue.path.replace(
+                    prefix + '.designs.' + kind + '.' + index + '.',
+                    prefix + '.designs.' + designStackSpec(kind).singularKey + '.'
+                  )
+                })),
                 edit: stackEdit,
                 swatchHidden,
                 onSwatchHiddenChange

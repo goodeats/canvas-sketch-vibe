@@ -44,4 +44,4 @@ in the [Glossary](/docs/glossary).
 ## Related
 
 - [Tone](/docs/lab/tone) — conditionally shift the sampled colours.
-- [Placement](/docs/lab/placement) — stub for restricting where triangles land.
+- [Placement](/docs/lab/placement) — restrict where triangles land.

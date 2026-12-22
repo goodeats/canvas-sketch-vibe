@@ -2,7 +2,6 @@ import {
   engineSupportsTone,
   setTone,
   setToneAmount,
-  setToneHueRange,
   setToneMode,
   setTonePreset,
   setToneTarget,
@@ -12,9 +11,9 @@ import {
   type ToneTarget,
   tonePresetOf
 } from '../lab-draft';
-import { Field, messagesFor, NumberField, SelectField } from './field-helpers';
+import { Field, messagesFor, SelectField } from './field-helpers';
 import type { LayerGroupProps } from './layer-group-props';
-import { PairedField } from './paired-field';
+import { PixelConditionFields } from './pixel-condition-fields';
 
 export function LayerToneFields({
   prefix,
@@ -32,8 +31,12 @@ export function LayerToneFields({
   const toneReady = engineSupportsTone(engineVersion);
   const tonePath = `${prefix}.designs.tone`;
   const toneMatch = tone?.when.match;
-  const tonePreset: TonePreset | 'custom' = tone ? tonePresetOf(tone) : 'shadows';
-  const toneHue = toneMatch?.type === 'channel' && toneMatch.channel === 'oklch-h';
+  const tonePreset: TonePreset | 'custom' = tone
+    ? toneMatch?.type === 'channel' && !['luminance', 'oklch-h'].includes(toneMatch.channel)
+      ? 'custom'
+      : tonePresetOf(tone)
+    : 'shadows';
+
   const targets = tone?.targets ?? ['fill'];
   const amount = Number(tone?.amount);
 
@@ -81,24 +84,16 @@ export function LayerToneFields({
               edit((next) => setTonePreset(next, value as TonePreset));
             }}
           />
-          {toneHue && toneMatch?.type === 'channel' ? (
-            <PairedField>
-              <NumberField
-                label="Hue min"
-                path={`${tonePath}.when.match.min`}
-                value={toneMatch.min}
-                issues={issues}
-                onChange={(value) => edit((next) => setToneHueRange(next, 'min', value))}
-              />
-              <NumberField
-                label="Hue max"
-                path={`${tonePath}.when.match.max`}
-                value={toneMatch.max}
-                issues={issues}
-                onChange={(value) => edit((next) => setToneHueRange(next, 'max', value))}
-              />
-            </PairedField>
-          ) : null}
+          <PixelConditionFields
+            when={tone.when}
+            path={tonePath + '.when'}
+            issues={issues}
+            onChange={(when) =>
+              edit((next) => {
+                if (next.designs.tone) next.designs.tone.when = when;
+              })
+            }
+          />
           <div className="flex min-w-0 flex-col gap-1.5">
             <span className="font-medium text-sm">Targets</span>
             <fieldset

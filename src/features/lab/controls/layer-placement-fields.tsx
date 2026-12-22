@@ -1,8 +1,11 @@
+import { Button } from '@/components/ui/button';
+import type { ToneCondition } from '../lab-draft';
 import { SelectField } from './field-helpers';
 import type { LayerGroupProps } from './layer-group-props';
+import { PixelConditionFields } from './pixel-condition-fields';
 
 type PlacementDraft = {
-  when?: { match?: { type?: string; channel?: string; max?: number; min?: number }; invert?: boolean };
+  when: ToneCondition;
   action?: 'skip' | 'retry';
   maxAttempts?: number | string;
   sample?: 'centroid' | 'vertices' | 'all';
@@ -29,7 +32,7 @@ export function LayerPlacementFields({ prefix, layer, issues, edit }: LayerGroup
         onClick={() =>
           edit((next) => {
             next.designs.placement = {
-              when: { match: { type: 'channel', channel: 'oklch-l', max: 0.35 } },
+              when: { match: { type: 'channel', channel: 'oklch-l', min: 0, max: 0.35 } },
               action: 'skip'
             };
           })
@@ -53,18 +56,31 @@ export function LayerPlacementFields({ prefix, layer, issues, edit }: LayerGroup
         ]}
         onChange={(value) =>
           edit((next) => {
-            const current = placementOf(next) ?? {
-              when: { match: { type: 'channel', channel: 'oklch-l', max: 0.35 } },
-              action: 'skip' as const
-            };
-            next.designs.placement = {
-              ...current,
-              action: value as 'skip' | 'retry',
-              ...(value === 'skip' ? { maxAttempts: undefined } : {})
-            };
+            const current = placementOf(next);
+            if (!current) return;
+            current.action = value as 'retry' | 'skip';
+            if (value === 'skip') delete current.maxAttempts;
           })
         }
       />
+      {placement.action === 'retry' && (
+        <SelectField
+          label="Max attempts"
+          path={prefix + '.designs.placement.maxAttempts'}
+          issues={issues}
+          value={String(placement.maxAttempts ?? 4)}
+          options={Array.from({ length: 16 }, (_, index) => ({
+            value: String(index + 1),
+            label: String(index + 1)
+          }))}
+          onChange={(value) =>
+            edit((next) => {
+              const current = placementOf(next);
+              if (current) current.maxAttempts = Number(value);
+            })
+          }
+        />
+      )}
       <SelectField
         label="Sample"
         path={`${prefix}.designs.placement.sample`}
@@ -91,6 +107,29 @@ export function LayerPlacementFields({ prefix, layer, issues, edit }: LayerGroup
           })
         }
       />
+      <PixelConditionFields
+        when={placement.when ?? {}}
+        path={prefix + '.designs.placement.when'}
+        issues={issues}
+        onChange={(when) =>
+          edit((next) => {
+            const current = placementOf(next);
+            if (current) current.when = when;
+          })
+        }
+      />
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-11"
+        onClick={() =>
+          edit((next) => {
+            delete next.designs.placement;
+          })
+        }
+      >
+        Remove placement
+      </Button>
     </>
   );
 }

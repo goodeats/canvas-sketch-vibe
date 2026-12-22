@@ -17,9 +17,9 @@ With an older engine pin, the Tone box is disabled and says **Tone needs engine
 
 ## Choose what to change
 
-- **Condition** — `Shadows`, `Highlights`, or `Hue range`. An imported condition
-  that Lab does not recognise appears as **Custom condition**; Lab keeps it but
-  does not edit its extra parts.
+- **Condition** — start with Shadows, Highlights, or Hue range. Edit any
+  condition, including imported custom rules, with the same channel, color,
+  alpha, and invert fields as [Placement](/docs/lab/placement).
 - **Targets** — `fill`, `stroke`, or both. At least one stays on.
 - **Mode** — `shift` adds the amount directly to OKLCH lightness.
   `proportional` scales the shift by the sampled pixel's lightness, so darker
