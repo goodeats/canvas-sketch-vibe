@@ -143,12 +143,16 @@ describe('triangle MCP server over stdio', () => {
       'delete_palette',
       'apply_palette',
       'run_batch',
-      'list_batches'
+      'list_batches',
+      'submit_feedback'
     ]);
     // Sequence fetches remote frames and draft_recipe and tweak_recipe call DeepSeek.
     for (const tool of tools) {
       expect(tool.annotations?.openWorldHint, tool.name).toBe(
-        tool.name === 'sequence' || tool.name === 'draft_recipe' || tool.name === 'tweak_recipe'
+        tool.name === 'submit_feedback' ||
+          tool.name === 'sequence' ||
+          tool.name === 'draft_recipe' ||
+          tool.name === 'tweak_recipe'
       );
     }
     const roll = tools.find((tool) => tool.name === 'roll');

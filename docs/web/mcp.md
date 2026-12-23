@@ -144,8 +144,17 @@ text (not a JSON-RPC protocol error). A thrown `RecipeError` is remapped to
 | `run_batch` | Grid within cap | Invalid spec or over-cap grid |
 | `list_batches` | Recent summaries | Limit outside 1–20 |
 
-Every tool sets `openWorldHint` explicitly: `false` for the closed art DB, except
-`sequence` (`true`) because it may fetch https frame URLs.
+External calls set `openWorldHint` to true for `sequence`, `draft_recipe`, `tweak_recipe` and `submit_feedback`.
+
+### Feedback (disabled)
+
+`submit_feedback` requires `summary`, `goal`, `tool` and `problem`. Optional fields are
+`rollId`, `recipeId`, `suggestedFix` and `severity`. Omit credentials. Both transports
+return an error without filing or queuing reports. A shared bearer cannot identify Pat.
+
+Pending review, the mock path allows three attempts per session per minute and appends
+matching tool and problem reports to an open Linear issue. Reports are untrusted text
+for human triage only. They cannot authorize builds or deployments.
 
 New work in the app starts at **1080×1920 (9:16 iPhone portrait)**. MCP does not
 invent a canvas: `recipe.canvas.width` and `height` are required, so pass them in
