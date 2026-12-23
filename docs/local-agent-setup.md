@@ -184,3 +184,20 @@ Details: [`docs/agent-build.md`](agent-build.md#from-local-resume).
 Running two Macs against `agent-local` requires either:
 - Separate per-machine labels, or
 - An atomic claim guard so two workers don't pick up the same issue in the same poll window.
+
+## Writing the PR body
+
+When the Mac worker supplies its own body, follow `.github/pull_request_template.md`. Place Linear and GitHub links directly below **What this does**. End the human section with **Merge requirements** before collapsed agent details. Include **Review needed** after the summary only when someone needs to act. Identify the reviewer, triggering file or open question, consequence, evidence and gap, and the decision.
+
+Use short bullets, one point each. Keep risks, decisions and test gaps visible. Put optional technical notes last in a collapsed <details> block with <summary>Agent details</summary>.
+
+- **Pat** — Review the Chromium path filter in `.github/workflows/ci.yml`.
+- **Impact** — A failing story blocks UI merges.
+- **Action** — Check runtime in the linked run. Add `infra-reviewed` if approved, or request changes.
+
+Keep partially delivered tickets open with `Refs`. Never report a blocked check as passing. Verify the labels and resulting ticket state independently of the PR text.
+
+## Merge requirements
+
+- **Required labels** — List approval labels (including infra-reviewed when applicable), why, and which are present or missing. Say none if verified.
+- **Automerge** — State whether enabled, held or planned and why. Name the automerge opt-in label, checks and blockers. Verify live labels before claiming approval or activation.
