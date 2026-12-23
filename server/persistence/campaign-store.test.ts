@@ -212,6 +212,11 @@ describe('campaign store', () => {
         landingPublished: false,
         storefrontUrl: null
       });
+      expect(store.artwork.getLandingBySlug('missing-slug')).toBeNull();
+      expect(store.artwork.getLandingBySlug(' CALM-NURSERY ')).toMatchObject({
+        landingSlug: 'calm-nursery',
+        landingPublished: false
+      });
       expect(first.variants[0]).toMatchObject({
         angleName: 'calm',
         featuredRollId: alpha.id,

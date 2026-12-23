@@ -887,7 +887,7 @@ export class ArtworkStore {
       .leftJoin(recipeRevisions, eq(rolls.revisionId, recipeRevisions.id))
       .where(eq(campaignVariants.landingSlug, normalized))
       .get();
-    if (!row || !row.landingSlug) return null;
+    if (!row?.landingSlug) return null;
 
     const publicationRows = this.publications.listForLandingVariant(row.variantId);
 
