@@ -75,7 +75,8 @@ const tools = [
   'delete_palette',
   'apply_palette',
   'run_batch',
-  'list_batches'
+  'list_batches',
+  'submit_feedback'
 ];
 
 let app: App | undefined;
@@ -298,6 +299,20 @@ describe('hosted Streamable HTTP MCP', () => {
       tools
     );
 
+    const feedback = listed.tools.find((tool) => tool.name === 'submit_feedback');
+    assert.deepEqual(feedback?.annotations, {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true
+    });
+    assert.ok(feedback?.inputSchema.required?.includes('problem'));
+    const denied = await client.callTool({
+      name: 'submit_feedback',
+      arguments: { summary: 'Missing preview', goal: 'Inspect', problem: 'Missing image', tool: 'roll' }
+    });
+    assert.equal(denied.isError, true);
+    assert.match(JSON.stringify(denied.content), /filing unavailable/);
     const result = await client.callTool({ name: 'list_presets', arguments: {} });
     assert.ok(!result.isError);
     const structured = result.structuredContent as { presets: { name: string }[] };
@@ -675,7 +690,10 @@ describe('hosted Streamable HTTP MCP', () => {
     for (const tool of listed.tools) {
       assert.equal(
         tool.annotations?.openWorldHint,
-        tool.name === 'sequence' || tool.name === 'draft_recipe' || tool.name === 'tweak_recipe',
+        tool.name === 'submit_feedback' ||
+          tool.name === 'sequence' ||
+          tool.name === 'draft_recipe' ||
+          tool.name === 'tweak_recipe',
         `${tool.name} openWorldHint`
       );
     }
