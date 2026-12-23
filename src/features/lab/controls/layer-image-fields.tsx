@@ -84,7 +84,11 @@ export function LayerImageFields({
               <img
                 src={imageUri}
                 alt={`Layer ${index + 1} attachment thumbnail`}
-                className="size-16 rounded-lg border border-input object-cover"
+                className="size-16 rounded-lg border border-input bg-muted object-contain"
+                style={{
+                  backgroundImage: 'repeating-conic-gradient(var(--border) 0 25%, transparent 0 50%)',
+                  backgroundSize: '12px 12px'
+                }}
               />
             ) : null}
           </div>
