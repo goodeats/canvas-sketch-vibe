@@ -78,12 +78,13 @@ export const LOCAL_FAILURE_TRUSTED_AUTHORS = Object.freeze(['goodeats']);
  */
 export const DEFAULT_PR_TEMPLATE = `## What this does
 
+Linear: [PAT-xxx](https://linear.app/patndev/issue/PAT-xxx)
+
+Fixes PAT-xxx
+
+<!-- Add Closes #number when applicable. For partial work use Refs instead of closing keywords. -->
+
 <!-- Explain the impact in plain English. Use short bullets, one point each. Keep risks, decisions and test gaps visible. Put optional technical notes last in a collapsed <details> block with <summary>Agent details</summary>. -->
-
-## Merge requirements
-
-- **Required labels** — List approval labels (including infra-reviewed when applicable), why, and which are present or missing. Say none if verified.
-- **Automerge** — State whether enabled, held or planned and why. Name the automerge opt-in label, checks and blockers. Verify live labels before claiming approval or activation.
 
 ## Review needed
 
@@ -92,14 +93,6 @@ export const DEFAULT_PR_TEMPLATE = `## What this does
 ## Why
 
 <!-- What problem does this solve? What remains out of scope? -->
-
-## Linear
-
-Linear: [PAT-xxx](https://linear.app/patndev/issue/PAT-xxx)
-
-Fixes PAT-xxx
-
-<!-- Add Closes #number when applicable. For partial work use Refs instead of closing keywords. -->
 
 ## How it was tested
 
@@ -111,6 +104,11 @@ Fixes PAT-xxx
 ## Skills & docs
 
 <!-- Name updated files or explain why no change was needed. -->
+
+## Merge requirements
+
+- **Required labels** — List approval labels (including infra-reviewed when applicable), why, and which are present or missing. Say none if verified.
+- **Automerge** — State whether enabled, held or planned and why. Name the automerge opt-in label, checks and blockers. Verify live labels before claiming approval or activation.
 `;
 
 export const PR_TEMPLATE_PATHS = ['.github/pull_request_template.md', '.github/PULL_REQUEST_TEMPLATE.md'];
@@ -761,6 +759,13 @@ export function parseFilledPrSections(markdown) {
       }
       continue;
     }
+    if (
+      current === 'whatThisDoes' &&
+      /^(Linear:|Source issue:|(?:Fixes|Closes|Refs) (?:PAT-\d+|#\d+))/i.test(line.trim())
+    ) {
+      buckets.linear.push(line);
+      continue;
+    }
     if (current) buckets[current].push(line);
   }
 
@@ -890,7 +895,7 @@ ${diff}
 1. Reply with the filled markdown template only. No preamble, no explanation, and no wrapping code fence.
 2. "What this does": 1-3 short plain-English bullets, understandable without reading the diff. Do not cut a sentence at a period inside a file path.
 3. "Why": one short bullet explaining the problem or motivation.
-4. "Linear": keep a single link to ${ticket} and leave the "Fixes ${ticket}" line in place.
+4. Immediately below "What this does", keep a single link to ${ticket} and leave the "Fixes ${ticket}" line in place.
 5. "How it was tested": state the checks that actually passed (the loop ran \`npm run verify\` and \`npm run build\`). Add manual checks only if the diff makes them obvious.
 6. Keep file paths (e.g. \`scripts/agent-loop.ts\`) and inline code exactly as written, including backticks.
 7. Use concise bullets throughout. Leave the final Agent details block to the automation. Fill Skills & docs. Only include Review needed for a specific human decision. Explain impact and what to inspect. Never claim approval or add labels.
@@ -1004,26 +1009,7 @@ export function buildAgentPrBody(input) {
     review.push('- Pat can add `infra-reviewed` after review or request changes.');
   }
   if (sections.review) review.push(bullet(sections.review));
-  const lines = [
-    '## What this does',
-    '',
-    bullet(whatThisDoes),
-    '',
-    '## Merge requirements',
-    '',
-    '- **Required approval labels** — ' + approval,
-    '- **Automerge** — ' + mergePlan,
-    '',
-    ...(review.length ? ['## Review needed', '', ...review, ''] : []),
-    '## Why',
-    '',
-    bullet(why),
-    '',
-    '## Linear',
-    '',
-    ...linearLines,
-    ''
-  ];
+  const lines = ['## What this does', '', ...linearLines, ''];
   if (ticket) {
     lines.push(`Fixes ${ticket}`, '');
   }
@@ -1032,10 +1018,26 @@ export function buildAgentPrBody(input) {
   if (issueNumber) {
     lines.push(`Closes #${issueNumber}`, '');
   }
+  lines.push(
+    bullet(whatThisDoes),
+    '',
+    ...(review.length ? ['## Review needed', '', ...review, ''] : []),
+    '## Why',
+    '',
+    bullet(why),
+    ''
+  );
   lines.push('## How it was tested', '', howTested, '');
 
   lines.push('## Skills & docs', '', sections.docs || 'Documentation impact was not recorded.', '');
 
+  lines.push(
+    '## Merge requirements',
+    '',
+    '- **Required approval labels** — ' + approval,
+    '- **Automerge** — ' + mergePlan,
+    ''
+  );
   const detailLines = [
     '<details>',
     '<summary>Agent details</summary>',

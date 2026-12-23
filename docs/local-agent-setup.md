@@ -187,7 +187,7 @@ Running two Macs against `agent-local` requires either:
 
 ## Writing the PR body
 
-When the Mac worker supplies its own body, follow `.github/pull_request_template.md`. Put **Review needed** after the merge requirements only when someone needs to act. Identify the reviewer, triggering file or open question, consequence, evidence and gap, and the decision.
+When the Mac worker supplies its own body, follow `.github/pull_request_template.md`. Place Linear and GitHub links directly below **What this does**. End the human section with **Merge requirements** before collapsed agent details. Include **Review needed** after the summary only when someone needs to act. Identify the reviewer, triggering file or open question, consequence, evidence and gap, and the decision.
 
 Use short bullets, one point each. Keep risks, decisions and test gaps visible. Put optional technical notes last in a collapsed <details> block with <summary>Agent details</summary>.
 

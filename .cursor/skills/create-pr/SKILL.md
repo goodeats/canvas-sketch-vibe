@@ -45,12 +45,13 @@ Avoid: `Update files` or a laundry list of paths.
 ```markdown
 ## What this does
 
+Linear: [PAT-xxx](https://linear.app/patndev/issue/PAT-xxx)
+
+Fixes PAT-xxx
+
+Closes #<github-issue>
+
 [Use short bullets, one point each. Keep risks, decisions and test gaps visible. Put optional technical notes last in a collapsed <details> block with <summary>Agent details</summary>.]
-
-## Merge requirements
-
-- **Required labels** — List approval labels (including infra-reviewed when applicable), why, and which are present or missing. Say none if verified.
-- **Automerge** — State whether enabled, held or planned and why. Name the automerge opt-in label, checks and blockers. Verify live labels before claiming approval or activation.
 
 ## Review needed
 
@@ -59,14 +60,6 @@ Avoid: `Update files` or a laundry list of paths.
 ## Why
 
 [The problem or motivation.]
-
-## Linear
-
-Linear: [PAT-xxx](https://linear.app/patndev/issue/PAT-xxx)
-
-Fixes PAT-xxx
-
-Closes #<github-issue>
 
 ## Skills & docs
 
@@ -77,6 +70,11 @@ Closes #<github-issue>
 - [ ] `npm run verify` (CI runs it too; the PR can't merge red)
 - [ ] [Route or flow to click through]
 - [ ] [Preview/export or API check if relevant]
+
+## Merge requirements
+
+- **Required labels** — List approval labels (including infra-reviewed when applicable), why, and which are present or missing. Say none if verified.
+- **Automerge** — State whether enabled, held or planned and why. Name the automerge opt-in label, checks and blockers. Verify live labels before claiming approval or activation.
 ```
 
 `Fixes PAT-xxx` is the line Linear's GitHub integration reads. Verify the resulting Linear status after merge. For partial work use Refs and keep both issues open. Omit it only when the PR has no Linear issue. Keep the id exact (`Fixes PAT-128`).
@@ -113,12 +111,13 @@ Create:
 gh pr create --base dev --title "..." --body "$(cat <<'EOF'
 ## What this does
 
+Linear: [PAT-xxx](https://linear.app/patndev/issue/PAT-xxx)
+
+Fixes PAT-xxx
+
+Closes #<github-issue>
+
 ...
-
-## Merge requirements
-
-- **Required labels** — List approval labels (including infra-reviewed when applicable), why, and which are present or missing. Say none if verified.
-- **Automerge** — State whether enabled, held or planned and why. Name the automerge opt-in label, checks and blockers. Verify live labels before claiming approval or activation.
 
 ## Review needed
 
@@ -127,14 +126,6 @@ gh pr create --base dev --title "..." --body "$(cat <<'EOF'
 ## Why
 
 ...
-
-## Linear
-
-Linear: [PAT-xxx](https://linear.app/patndev/issue/PAT-xxx)
-
-Fixes PAT-xxx
-
-Closes #<github-issue>
 
 ## Skills & docs
 
@@ -145,6 +136,10 @@ Closes #<github-issue>
 - [ ] `npm run verify`
 - [ ] ...
 
+## Merge requirements
+
+- **Required labels** — List approval labels (including infra-reviewed when applicable), why, and which are present or missing. Say none if verified.
+- **Automerge** — State whether enabled, held or planned and why. Name the automerge opt-in label, checks and blockers. Verify live labels before claiming approval or activation.
 EOF
 )"
 ```

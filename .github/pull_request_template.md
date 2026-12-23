@@ -1,11 +1,12 @@
 ## What this does
 
+Linear: [PAT-xxx](https://linear.app/patndev/issue/PAT-xxx)
+
+Fixes PAT-xxx
+
+<!-- Add Closes #number when applicable. For partial work use Refs instead of closing keywords. -->
+
 <!-- Explain the impact in plain English. Use short bullets, one point each. Keep risks, decisions and test gaps visible. Put optional technical notes last in a collapsed <details> block with <summary>Agent details</summary>. -->
-
-## Merge requirements
-
-- **Required labels** — List approval labels (including infra-reviewed when applicable), why, and which are present or missing. Say none if verified.
-- **Automerge** — State whether enabled, held or planned and why. Name the automerge opt-in label, checks and blockers. Verify live labels before claiming approval or activation.
 
 ## Review needed
 
@@ -14,14 +15,6 @@
 ## Why
 
 <!-- What problem does this solve? What remains out of scope? -->
-
-## Linear
-
-Linear: [PAT-xxx](https://linear.app/patndev/issue/PAT-xxx)
-
-Fixes PAT-xxx
-
-<!-- Add Closes #number when applicable. For partial work use Refs instead of closing keywords. -->
 
 ## How it was tested
 
@@ -33,3 +26,8 @@ Fixes PAT-xxx
 ## Skills & docs
 
 <!-- Name updated files or explain why no change was needed. -->
+
+## Merge requirements
+
+- **Required labels** — List approval labels (including infra-reviewed when applicable), why, and which are present or missing. Say none if verified.
+- **Automerge** — State whether enabled, held or planned and why. Name the automerge opt-in label, checks and blockers. Verify live labels before claiming approval or activation.
