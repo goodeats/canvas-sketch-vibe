@@ -8,16 +8,8 @@ import {
 } from '@shared/studio/campaigns';
 import { type OfferSummary, offerPath } from '@shared/studio/offers';
 import {
-  formatPublicationDateInput,
-  formatPublicationPriceInput,
-  PUBLICATION_CHANNEL_MAX,
   PUBLICATION_FEE_HELP,
-  PUBLICATION_NOTES_MAX,
-  PUBLICATION_REFERRAL_TAG_MAX,
   PUBLICATION_STATUS_LABELS,
-  PUBLICATION_STATUSES,
-  PUBLICATION_TYPES,
-  PUBLICATION_URL_MAX,
   PUBLICATIONS_PATH,
   type PublicationActionResult,
   type PublicationDetail
@@ -26,9 +18,7 @@ import { ArrowLeft, Trash2 } from 'lucide-react';
 import { Form, Link, useNavigation } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
+import { PublicationFields } from './publication-fields';
 
 export function PublicationDetailView({
   publication,
@@ -43,7 +33,6 @@ export function PublicationDetailView({
 }) {
   const navigation = useNavigation();
   const busy = navigation.state !== 'idle';
-  const subject = publication.offerId ? 'offer' : 'artwork';
 
   return (
     <main className="flex min-w-0 flex-col gap-6 p-4 md:p-6">
@@ -124,233 +113,7 @@ export function PublicationDetailView({
         </div>
         <Form method="post" className="flex min-w-0 flex-col gap-3">
           <input type="hidden" name="intent" value="save" />
-          <div className="grid min-w-0 gap-3 md:grid-cols-2">
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <Label htmlFor="publication-channel">Channel</Label>
-              <Input
-                id="publication-channel"
-                name="channel"
-                required
-                maxLength={PUBLICATION_CHANNEL_MAX}
-                defaultValue={publication.channel}
-                className="min-h-11 text-base"
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <Label htmlFor="publication-type">Type</Label>
-              <select
-                id="publication-type"
-                name="type"
-                defaultValue={publication.type}
-                className="border-input bg-background min-h-11 w-full min-w-0 rounded-lg border px-2 text-base"
-              >
-                {PUBLICATION_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {type}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <Label htmlFor="publication-subject">Published item</Label>
-              <select
-                id="publication-subject"
-                name="subject"
-                defaultValue={subject}
-                className="border-input bg-background min-h-11 w-full min-w-0 rounded-lg border px-2 text-base"
-              >
-                <option value="offer" disabled={offers.length === 0}>
-                  Offer
-                </option>
-                <option value="artwork" disabled={artworks.length === 0}>
-                  Artwork
-                </option>
-              </select>
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <Label htmlFor="publication-offer">Offer</Label>
-              <select
-                id="publication-offer"
-                name="offerId"
-                defaultValue={publication.offerId ?? offers[0]?.id ?? ''}
-                className="border-input bg-background min-h-11 w-full min-w-0 rounded-lg border px-2 text-base"
-              >
-                {offers.map((offer) => (
-                  <option key={offer.id} value={offer.id}>
-                    {offer.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <Label htmlFor="publication-artwork">Artwork</Label>
-              <select
-                id="publication-artwork"
-                name="rollId"
-                defaultValue={publication.rollId ?? artworks[0]?.id ?? ''}
-                className="border-input bg-background min-h-11 w-full min-w-0 rounded-lg border px-2 text-base"
-              >
-                {artworks.map((artwork) => (
-                  <option key={artwork.id} value={artwork.id}>
-                    {artwork.recipe} · {artwork.seed}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <Label htmlFor="publication-target-offer">Promo target offer</Label>
-              <select
-                id="publication-target-offer"
-                name="targetOfferId"
-                defaultValue={publication.targetOfferId ?? ''}
-                className="border-input bg-background min-h-11 w-full min-w-0 rounded-lg border px-2 text-base"
-              >
-                <option value="">None</option>
-                {offers.map((offer) => (
-                  <option key={offer.id} value={offer.id}>
-                    {offer.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <Label htmlFor="publication-status">Status</Label>
-              <select
-                id="publication-status"
-                name="status"
-                defaultValue={publication.status}
-                className="border-input bg-background min-h-11 w-full min-w-0 rounded-lg border px-2 text-base"
-              >
-                {PUBLICATION_STATUSES.map((status) => (
-                  <option key={status} value={status}>
-                    {PUBLICATION_STATUS_LABELS[status]}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <Label htmlFor="publication-url">URL</Label>
-              <Input
-                id="publication-url"
-                name="url"
-                maxLength={PUBLICATION_URL_MAX}
-                defaultValue={publication.url ?? ''}
-                className="min-h-11 text-base"
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <Label htmlFor="publication-published-at">Published date</Label>
-              <Input
-                id="publication-published-at"
-                name="publishedAt"
-                type="date"
-                defaultValue={formatPublicationDateInput(publication.publishedAt)}
-                className="min-h-11 text-base"
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <Label htmlFor="publication-renews-at">Renewal or expiry date</Label>
-              <Input
-                id="publication-renews-at"
-                name="renewsAt"
-                type="date"
-                defaultValue={formatPublicationDateInput(publication.renewsAt)}
-                className="min-h-11 text-base"
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <Label htmlFor="publication-price">Price (USD)</Label>
-              <Input
-                id="publication-price"
-                name="price"
-                inputMode="decimal"
-                defaultValue={formatPublicationPriceInput(publication.priceCents)}
-                className="min-h-11 text-base"
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <Label htmlFor="publication-fees">Fees (USD)</Label>
-              <Input
-                id="publication-fees"
-                name="fees"
-                inputMode="decimal"
-                defaultValue={formatPublicationPriceInput(publication.feesCents)}
-                className="min-h-11 text-base"
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <Label htmlFor="publication-net">Net (USD)</Label>
-              <Input
-                id="publication-net"
-                name="net"
-                inputMode="decimal"
-                defaultValue={formatPublicationPriceInput(publication.netCents)}
-                className="min-h-11 text-base"
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <Label htmlFor="publication-referral">Referral or UTM tag</Label>
-              <Input
-                id="publication-referral"
-                name="referralTag"
-                maxLength={PUBLICATION_REFERRAL_TAG_MAX}
-                defaultValue={publication.referralTag ?? ''}
-                className="min-h-11 text-base"
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <Label htmlFor="publication-visits">Visits / views</Label>
-              <Input
-                id="publication-visits"
-                name="visits"
-                inputMode="numeric"
-                defaultValue={String(publication.visits)}
-                className="min-h-11 text-base"
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <Label htmlFor="publication-favorites">Favorites</Label>
-              <Input
-                id="publication-favorites"
-                name="favorites"
-                inputMode="numeric"
-                defaultValue={String(publication.favorites)}
-                className="min-h-11 text-base"
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <Label htmlFor="publication-orders">Orders</Label>
-              <Input
-                id="publication-orders"
-                name="orders"
-                inputMode="numeric"
-                defaultValue={String(publication.orders)}
-                className="min-h-11 text-base"
-              />
-            </div>
-            <div key={`${publication.id}:${publication.clicks}`} className="flex min-w-0 flex-col gap-1.5">
-              <Label htmlFor="publication-clicks">Clicks</Label>
-              <input type="hidden" name="clicksAtLoad" value={publication.clicks} />
-              <Input
-                id="publication-clicks"
-                name="clicks"
-                inputMode="numeric"
-                defaultValue={String(publication.clicks)}
-                className="min-h-11 text-base"
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5 md:col-span-2">
-              <Label htmlFor="publication-notes">Notes</Label>
-              <Textarea
-                id="publication-notes"
-                name="notes"
-                rows={3}
-                maxLength={PUBLICATION_NOTES_MAX}
-                defaultValue={publication.notes ?? ''}
-                className="text-base"
-              />
-            </div>
-          </div>
+          <PublicationFields offers={offers} artworks={artworks} publication={publication} />
           <div>
             <Button type="submit" className="min-h-11" disabled={busy}>
               Save publication
