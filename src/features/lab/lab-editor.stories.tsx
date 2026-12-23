@@ -192,7 +192,7 @@ export const DesktopInspector: Story = {
     const canvas = within(canvasElement);
     const inspector = within(canvas.getByRole('region', { name: 'Selected layer inspector' }));
     await expect(inspector.getByRole('heading', { name: 'fill' })).toBeInTheDocument();
-    await userEvent.click(inspector.getByText('Frame', { selector: 'summary' }));
+    await userEvent.click(inspector.getByText('Frame', { selector: 'summary > span' }));
     await userEvent.selectOptions(inspector.getByLabelText('Frame', { selector: 'select' }), 'custom');
     const x = inspector.getByLabelText('Frame x').getBoundingClientRect();
     const y = inspector.getByLabelText('Frame y').getBoundingClientRect();
@@ -364,7 +364,7 @@ function layerJumpStory(width: number, height: number): Story {
       const open = canvas.queryByRole('button', { name: 'Open controls' });
       if (open) await userEvent.click(open);
       const inspector = within(await canvas.findByRole('region', { name: 'Selected layer inspector' }));
-      const line = inspector.getByText('Line', { selector: 'summary' });
+      const line = inspector.getByText('Line', { selector: 'summary > span' });
       await userEvent.click(line);
       line.scrollIntoView({ block: 'center' });
       if (canvasElement.querySelector('.lab-controls[data-wide]')) {
@@ -427,7 +427,7 @@ function recipeJsonStory(width: number, height: number, surface: 'dialog' | 'she
         expect(rect.height).toBeGreaterThanOrEqual(height - 1);
       }
 
-      await userEvent.keyboard('{Escape}');
+      fireEvent.keyDown(editor, { key: 'Escape', code: 'Escape' });
       await waitFor(() =>
         expect(body.queryByRole('dialog', { name: 'Recipe JSON' })).not.toBeInTheDocument()
       );
