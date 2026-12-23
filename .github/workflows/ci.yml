@@ -56,3 +56,26 @@ jobs:
         run: npm run verify
       - if: steps.docs.outputs.docs_only != 'true'
         run: npm run build
+      - name: Select Storybook regression checks
+        if: steps.docs.outputs.docs_only != 'true'
+        id: stories
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          selected=true
+          if [[ -n "$BASE_SHA" && -n "$HEAD_SHA" ]]; then
+            if git diff --quiet --no-renames "$BASE_SHA...$HEAD_SHA" -- \
+              src/components/ .storybook/ '*.stories.*' '*.css' '*.scss' \
+              'src/**/*.tsx' 'app/**/*.tsx' 'vite.config.*' 'vitest.config.*' \
+              package.json package-lock.json .github/workflows/ci.yml; then
+              selected=false
+            fi
+          fi
+          echo "selected=$selected" >> "$GITHUB_OUTPUT"
+      - name: Install Chromium
+        if: steps.stories.outputs.selected == 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Run Storybook regression checks
+        if: steps.stories.outputs.selected == 'true'
+        run: time npm run test:stories

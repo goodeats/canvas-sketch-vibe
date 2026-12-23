@@ -11,12 +11,12 @@ export function InspectorScopeTabs({ recipe }: { recipe?: RecipeDraft }) {
         className="h-auto w-full flex-col items-stretch gap-1 rounded-none bg-transparent p-2 pb-0"
       >
         <TabsTrigger
-          aria-label="Piece"
           value="piece"
           className="min-h-14 justify-start gap-2 border-hairline data-active:bg-muted"
         >
           <span className="size-7 shrink-0 rounded-md border" style={{ backgroundColor: background }} />
           <span className="min-w-0 text-left">
+            {recipe.name && <span className="sr-only">Piece </span>}
             <span className="block truncate">{recipe.name || 'Piece'}</span>
             <span className="block truncate text-xs text-muted-foreground">
               {aspectPresetFor(width, height)?.value ?? 'Custom'} · {width}×{height}
