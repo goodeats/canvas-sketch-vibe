@@ -26,6 +26,9 @@ export const registerBatch: RegisterTools = (server, { db, publicBaseUrl }) => {
       return compact({ ...summary, reviewUrl: reviewUrl(summary.batchId) });
     }
   );
+};
+export const registerListBatches: RegisterTools = (server, { db, publicBaseUrl }) => {
+  const reviewUrl = (id: string) => `${publicBaseUrl}/batches/${id}`;
   server.registerTool(
     'list_batches',
     {

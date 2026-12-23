@@ -1,11 +1,15 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import type { IncomingHttpHeaders, IncomingMessage, Server } from 'node:http';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web';
+import { DEFAULT_DB_PATH } from '@canvas-sketch-vibe/triangle-core/store';
 import { MCP_HTTP_MAX_REQUEST_BODY_BYTES } from '@canvas-sketch-vibe/triangle-mcp';
 import { createHttpHandler } from '@canvas-sketch-vibe/triangle-mcp/http';
 import type { Express, Request, Response } from 'express';
+import type { Scope } from '../shared/mcp-grants.js';
+import type { AuthConfig } from './auth/config.js';
+import { personalTokens } from './personal-tokens.js';
 
 const bearerChallenge = 'Bearer';
 const hopByHop = new Set(['connection', 'keep-alive', 'transfer-encoding']);
@@ -180,17 +184,25 @@ async function pipeMcp(request: Request, response: Response, handler: ReturnType
 
 /**
  * Mount stateless Streamable HTTP MCP at POST `/mcp`, in front of the browser auth gate.
- * Unset `MCP_BEARER_TOKEN` fails closed (503) without crashing the app.
+ * A configured owner can issue personal grants without a shared secret.
  * Origin and Bearer checks run before the body is read.
  */
-export function mountMcp(app: Express) {
+export function mountMcp(app: Express, auth?: AuthConfig) {
   const expected = process.env.MCP_BEARER_TOKEN;
-  let temporary: { hash: Buffer; expiresAt: number } | undefined;
-  function acceptsTemporary(value: string) {
-    return temporary && Date.now() < temporary.expiresAt && timingSafeEqual(digest(value), temporary.hash);
+  const dbPath = process.env.ART_DB_PATH ?? DEFAULT_DB_PATH;
+  const grants = auth
+    ? personalTokens(dbPath === ':memory:' ? dbPath : dbPath + '.mcp.sqlite', auth)
+    : undefined;
+  const handlers = new Map<string, ReturnType<typeof createHttpHandler>>();
+  function forScopes(scopes?: Scope[]) {
+    const key = scopes?.slice().sort().join(',') ?? 'operator';
+    const existing = handlers.get(key);
+    if (existing) return existing;
+    const handler = createHttpHandler({ dbPath, scopes });
+    handlers.set(key, handler);
+    return handler;
   }
   const extraOrigins = new Set(parseAllowedOrigins(process.env.MCP_ALLOWED_ORIGINS));
-  const handler = expected ? createHttpHandler({ dbPath: process.env.ART_DB_PATH }) : undefined;
 
   const guard = (request: Request, response: Response, next: () => void) => {
     const origin = request.get('origin');
@@ -199,7 +211,7 @@ export function mountMcp(app: Express) {
       response.status(403).json({ error: 'Origin not allowed' });
       return;
     }
-    if (!expected || !handler) {
+    if (!expected && !grants) {
       discardUnreadRequestBody(request);
       rejectAuth(response, 503, 'MCP is not configured');
       return;
@@ -209,12 +221,9 @@ export function mountMcp(app: Express) {
 
   app.post('/mcp', guard, (request, response, next) => {
     const token = parseBearer(request.get('authorization'));
-    if (
-      !expected ||
-      !handler ||
-      token === undefined ||
-      (!bearerMatches(token, expected) && !acceptsTemporary(token))
-    ) {
+    const operator = token && expected && bearerMatches(token, expected);
+    const scopes = token && !operator ? grants?.authorize(token) : undefined;
+    if (!operator && !scopes) {
       discardUnreadRequestBody(request);
       rejectAuth(response, 401, 'Unauthorized');
       return;
@@ -224,7 +233,7 @@ export function mountMcp(app: Express) {
       rejectMcpBodyTooLarge(request, response);
       return;
     }
-    void pipeMcp(request, response, handler).catch(next);
+    void pipeMcp(request, response, forScopes(scopes)).catch(next);
   });
 
   app.all('/mcp', guard, (request, response) => {
@@ -241,21 +250,22 @@ export function mountMcp(app: Express) {
 
   return {
     manage(request: Request, response: Response) {
-      if (!handler) return response.sendStatus(503);
+      if (!grants) return response.sendStatus(503);
       const origin = requestOrigin(request);
       if (!origin || request.get('origin') !== origin) return response.sendStatus(403);
+      if (request.params.action === 'list') return response.json(grants.list());
       if (request.params.action === 'revoke') {
-        temporary = undefined;
-        return response.sendStatus(204);
+        if (typeof request.body?.id !== 'string') return response.sendStatus(400);
+        grants.revoke(request.body.id);
+        return response.json({ tokens: grants.list() });
       }
       if (request.params.action !== 'generate') return response.sendStatus(404);
-      const token = randomBytes(32).toString('base64url');
-      const expiresAt = Date.now() + 3600000;
-      temporary = { hash: digest(token), expiresAt };
-      return response.json({ token, expiresAt });
+      const grant = grants.issue(request.body);
+      return grant ? response.json({ grant, tokens: grants.list() }) : response.sendStatus(400);
     },
     close: async () => {
-      await handler?.close();
+      grants?.close();
+      await Promise.all([...handlers.values()].map((handler) => handler.close()));
     }
   };
 }

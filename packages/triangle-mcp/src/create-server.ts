@@ -52,6 +52,7 @@ export {
 
 export interface CreateServerOptions {
   /** SQLite file; defaults to $ART_DB_PATH or data/art.sqlite. Opened on first use. */
+  scopes?: readonly import('../../../shared/mcp-grants.js').Scope[];
   dbPath?: string;
   /**
    * Streamable HTTP / remote client. Uses a smaller `roll` preview width by default and
@@ -358,7 +359,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     resolveRecipe
   };
 
-  registerTools(server, ctx);
+  registerTools(server, ctx, options.scopes);
 
   return server;
 }
