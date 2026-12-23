@@ -427,11 +427,18 @@ function recipeJsonStory(width: number, height: number, surface: 'dialog' | 'she
         expect(rect.height).toBeGreaterThanOrEqual(height - 1);
       }
 
-      fireEvent.keyDown(editor, { key: 'Escape', code: 'Escape' });
+      await userEvent.keyboard('{Escape}');
+      // Radix keeps the closed dialog mounted until its exit animation ends.
+      await waitFor(() => {
+        if (editor.isConnected) expect(editor).toHaveAttribute('data-state', 'closed');
+      });
+      for (const animation of editor.getAnimations()) {
+        if (animation instanceof CSSAnimation) animation.finish();
+      }
       await waitFor(() =>
         expect(body.queryByRole('dialog', { name: 'Recipe JSON' })).not.toBeInTheDocument()
       );
-      await expect(expand).toHaveFocus();
+      await waitFor(() => expect(expand).toHaveFocus());
     }
   };
 }
