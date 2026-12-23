@@ -42,6 +42,7 @@ import {
   visibleRecipe
 } from './lab-layers';
 import { describeSaveFailure, missingNameFailure } from './lab-save-error';
+import { OVERALL, remapLayers } from './lab-shared';
 import { LabStage } from './lab-stage';
 import { LabStart } from './lab-start';
 import {
@@ -267,7 +268,9 @@ function LabSession({
     clearForced();
     setRecipe(next);
     setLayerKeys(nextKeys);
-    setSelectedLayerKey((key) => (key && !nextKeys.includes(key) ? (nextKeys[0] ?? null) : key));
+    setSelectedLayerKey((key) =>
+      key && key !== OVERALL && !nextKeys.includes(key) ? (nextKeys[0] ?? null) : key
+    );
     setHidden((values) => resizeHidden(values, next.layers.length));
     setSwatchHidden((values) => resizeSwatchHidden(values, next.layers.length));
   }
@@ -279,7 +282,18 @@ function LabSession({
     clearForced();
     setRecipe(
       editRecipe(recipe, (draft) => {
-        draft.layers[index] = layer;
+        if (index < 0) {
+          if (Object.keys(layer.designs).length) draft.designs = layer.designs;
+          else delete draft.designs;
+        } else {
+          draft.layers[index] = layer;
+          if (recipe.layers[index].name !== layer.name)
+            draft.layers = remapLayers(
+              recipe,
+              draft.layers,
+              draft.layers.map((_, i) => i)
+            ).layers;
+        }
       })
     );
   }
@@ -489,7 +503,7 @@ function LabSession({
     recipe,
     seed,
     engineVersion,
-    selectedLayerKey,
+    selectedLayerKey: selectedLayerKey === OVERALL ? null : selectedLayerKey,
     layerKeys,
     selectedLayerIndex,
     exportTarget: labExportTarget,

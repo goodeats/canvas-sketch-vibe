@@ -1,5 +1,6 @@
 import type { LabIssue } from '@shared/rolls/lab';
-import { blankLayer, type RecipeDraft } from './lab-draft';
+import { blankLayer, type LayerDraft, type RecipeDraft } from './lab-draft';
+import { expandedLayers, remapLayers } from './lab-shared';
 import { filterLayerSwatches, type LayerSwatchHidden } from './lab-swatches';
 
 /** recipeV1 allows at least one layer and at most eight. */
@@ -37,26 +38,31 @@ export function toggleHidden(hidden: boolean[], index: number): boolean[] {
 /** Reorder layers without mutating the draft. Invalid or no-op moves return the same recipe. */
 export function moveLayer(recipe: RecipeDraft, from: number, to: number): RecipeDraft {
   const layers = moveAt(recipe.layers, from, to);
-  return layers === recipe.layers ? recipe : { ...recipe, layers };
+  return layers === recipe.layers ? recipe : remapLayers(recipe, layers);
 }
 
 /** Copy a layer and insert it right after the original. Returns the same recipe at the cap. */
 export function duplicateLayer(recipe: RecipeDraft, index: number): RecipeDraft {
   const layer = recipe.layers[index];
   if (!layer || recipe.layers.length >= MAX_LAYERS) return recipe;
-  return { ...recipe, layers: insertAt(recipe.layers, index + 1, structuredClone(layer)) };
+  return remapLayers(recipe, insertAt(recipe.layers, index + 1, structuredClone(layer)));
 }
 
 /** Remove a layer. Returns the same recipe when the last layer would be removed. */
 export function deleteLayer(recipe: RecipeDraft, index: number): RecipeDraft {
   if (recipe.layers.length <= MIN_LAYERS || !recipe.layers[index]) return recipe;
-  return { ...recipe, layers: removeAt(recipe.layers, index) };
+  return remapLayers(recipe, removeAt(recipe.layers, index));
 }
 
 /** Append a blank layer. Returns the same recipe at the cap. */
 export function addLayer(recipe: RecipeDraft): RecipeDraft {
   if (recipe.layers.length >= MAX_LAYERS) return recipe;
-  return { ...recipe, layers: [...recipe.layers, blankLayer()] };
+  const layer = blankLayer();
+  for (const key of Object.keys(layer.designs)) {
+    if (recipe.designs && (key in recipe.designs || `${key}s` in recipe.designs))
+      Reflect.deleteProperty(layer.designs, key);
+  }
+  return { ...recipe, layers: [...recipe.layers, layer] };
 }
 
 export interface VisibleRecipe {
@@ -72,14 +78,20 @@ export function visibleRecipe(
   swatchHidden: LayerSwatchHidden[] = []
 ): VisibleRecipe {
   const indexMap: number[] = [];
-  const layers = recipe.layers
-    .filter((_layer, index) => {
-      if (hidden[index] === true) return false;
-      indexMap.push(index);
-      return true;
-    })
-    .map((layer, visibleIndex) => filterLayerSwatches(layer, swatchHidden[indexMap[visibleIndex]]));
-  return { recipe: { ...recipe, layers }, indexMap };
+  const layers = recipe.layers.filter((_layer, index) => {
+    if (hidden[index] === true) return false;
+    indexMap.push(index);
+    return true;
+  });
+  const visible = remapLayers(recipe, layers, indexMap);
+  let expanded: LayerDraft[] | undefined;
+  visible.layers = visible.layers.map((layer, i) => {
+    const muted = swatchHidden[indexMap[i]];
+    if (!muted?.palette.some(Boolean) && !muted?.fill.some(Boolean)) return layer;
+    expanded ??= expandedLayers(visible);
+    return filterLayerSwatches(expanded[i], muted);
+  });
+  return { recipe: visible, indexMap };
 }
 
 /** Point issues from the filtered preview (`layers.N...`) back at the original layer index. */

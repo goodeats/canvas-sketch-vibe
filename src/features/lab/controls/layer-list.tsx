@@ -1,3 +1,4 @@
+import { engineVersionAtLeast } from '@canvas-sketch-vibe/triangle-core';
 import type { LabIssue } from '@shared/rolls/lab';
 import { ArrowUp, Plus } from 'lucide-react';
 import { type PointerEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -6,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import type { LayerDraft, RecipeDraft } from '../lab-draft';
 import { LAB_EXPAND_LAYER_EVENT } from '../lab-focus';
 import { MAX_LAYERS } from '../lab-layers';
+import { editorLayer, expandedLayers, OVERALL } from '../lab-shared';
 import { blankLayerSwatchHidden, type LayerSwatchHidden, type SwatchField } from '../lab-swatches';
 import { type LabInspectorState, LayerFields, type LayerSection } from './layer-fields';
 import { LayerRow, layerTitle } from './layer-row';
@@ -141,7 +143,13 @@ export function LayerList({
   const bodyId = useId();
   const keys = recipe.layers.map((_, index) => layerKeys[index] ?? `layer-${index}`);
   const selectedIndex = selectedKey === null ? -1 : keys.indexOf(selectedKey);
-  const selected = recipe.layers[selectedIndex];
+  const shared = engineVersionAtLeast(engineVersion, '2.19.0');
+  const overall = shared && selectedKey === OVERALL;
+  const views = expandedLayers(recipe).map(editorLayer);
+  const selected = overall
+    ? editorLayer({ designs: recipe.designs as LayerDraft['designs'] })
+    : views[selectedIndex];
+  const title = overall ? 'Overall' : selected ? layerTitle(selected, selectedIndex) : '';
 
   useEffect(() => {
     function onExpand(event: Event) {
@@ -236,10 +244,21 @@ export function LayerList({
             title="Jump to layers"
           >
             <ArrowUp />
-            <span className="truncate">Editing: {layerTitle(selected, selectedIndex)}</span>
+            <span className="truncate">Editing: {title}</span>
           </Button>,
           chipHost
         )}
+      {shared && (
+        <Button
+          type="button"
+          variant={overall && !pieceActive ? 'secondary' : 'outline'}
+          className="min-h-11 justify-start"
+          aria-pressed={overall && !pieceActive}
+          onClick={() => onSelectLayer(overall && !pieceActive ? null : OVERALL)}
+        >
+          Overall
+        </Button>
+      )}
       <div
         ref={rows}
         className="flex flex-col gap-1.5"
@@ -248,7 +267,7 @@ export function LayerList({
         onPointerCancel={(event) => endDrag(event, false)}
         onLostPointerCapture={(event) => endDrag(event, false)}
       >
-        {recipe.layers.map((layer, index) => {
+        {views.map((layer, index) => {
           const key = keys[index];
           return (
             <LayerRow
@@ -305,15 +324,19 @@ export function LayerList({
           aria-label="Selected layer inspector"
           className="flex min-w-0 flex-col rounded-xl border bg-card/40"
         >
-          <h2 className="px-3 py-2 font-medium text-sm">{layerTitle(selected, selectedIndex)}</h2>
+          <h2 className="px-3 py-2 font-medium text-sm">{title}</h2>
           <LayerFields
+            recipe={shared ? recipe : undefined}
+            views={views}
             layer={selected}
             index={selectedIndex}
             engineVersion={engineVersion}
             recipeName={recipeName}
             issues={issues}
             swatchHidden={swatchHidden[selectedIndex] ?? blankLayerSwatchHidden()}
-            onSwatchHiddenChange={(field, hidden) => onSwatchHiddenChange(selectedIndex, field, hidden)}
+            onSwatchHiddenChange={
+              overall ? undefined : (field, hidden) => onSwatchHiddenChange(selectedIndex, field, hidden)
+            }
             openSections={openSections}
             onSectionToggle={onSectionToggle}
             onChange={(next) => onLayerChange(selectedIndex, next)}

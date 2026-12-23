@@ -72,7 +72,7 @@ function validateLayerPayload(layer: unknown, host: RecipeDraft): LabClipboardPa
   }
   const candidate: RecipeDraft = {
     ...host,
-    layers: [layer as LayerDraft]
+    layers: [...host.layers, layer as LayerDraft]
   };
   try {
     parseLabDraft(candidate);

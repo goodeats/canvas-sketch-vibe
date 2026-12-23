@@ -14,6 +14,7 @@ import {
 import type { LayerDraft, RecipeDraft } from './lab-draft';
 import { appHotkeys } from './lab-hotkeys';
 import { insertAt, MAX_LAYERS } from './lab-layers';
+import { remapLayers } from './lab-shared';
 
 export type LabExportTarget = {
   kind: 'lab';
@@ -316,5 +317,5 @@ export function insertPastedLayer(
   afterIndex: number | null
 ): RecipeDraft {
   const index = afterIndex === null ? recipe.layers.length : afterIndex + 1;
-  return { ...recipe, layers: insertAt(recipe.layers, index, structuredClone(layer)) };
+  return remapLayers(recipe, insertAt(recipe.layers, index, structuredClone(layer)));
 }
