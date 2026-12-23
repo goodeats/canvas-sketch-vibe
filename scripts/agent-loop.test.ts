@@ -670,6 +670,8 @@ Fixes PAT-157
 
   it('returns empty sections for empty input', () => {
     expect(parseFilledPrSections('')).toEqual({
+      review: '',
+      docs: '',
       whatThisDoes: '',
       why: '',
       linear: '',
@@ -712,6 +714,31 @@ describe('buildPrBodyPrompt', () => {
 });
 
 describe('buildAgentPrBody', () => {
+  it('explains gated paths even without a model response', () => {
+    const body = buildAgentPrBody({
+      changedPaths: ['.github/workflows/ci.yml', 'package-lock.json'],
+      iterations: 1,
+      tokens: {},
+      estimatedUsd: 0
+    });
+    expect(body).toContain('## Review needed');
+    expect(body).toContain('.github/workflows/ci.yml');
+    expect(body).toContain('permissions');
+    expect(body).toContain('transitive');
+    expect(body).toContain('infra-reviewed');
+    expect(body.indexOf('## Review needed')).toBeLessThan(body.indexOf('## Why'));
+  });
+
+  it('preserves specific review decisions and docs from the template', () => {
+    const sections = parseFilledPrSections(
+      '## Review needed\nConfirm the default.\n## Skills & docs\nUpdated the guide.'
+    );
+    const body = buildAgentPrBody({ sections, iterations: 1, tokens: {}, estimatedUsd: 0 });
+    expect(body).toContain('Confirm the default.');
+    expect(body).toContain('## Skills & docs\n\nUpdated the guide.');
+    expect(body).not.toContain('infra-reviewed');
+  });
+
   it('renders the template sections, Linear link, Fixes line, and collapsed stats', () => {
     const body = buildAgentPrBody({
       ticket: 'PAT-150',
@@ -731,7 +758,7 @@ describe('buildAgentPrBody', () => {
       true
     );
     expect(body).toContain('## Why\n\nCursors leaked open-world hints.');
-    expect(body).toContain('## Linear\n\n[PAT-150](https://linear.app/patndev/issue/PAT-150)');
+    expect(body).toContain('## Linear\n\nLinear: [PAT-150](https://linear.app/patndev/issue/PAT-150)');
     expect(body).toContain('Source issue: #84');
     expect(body).toContain('Fixes PAT-150');
     expect(body).toContain('Closes #84');
@@ -758,6 +785,7 @@ describe('buildAgentPrBody', () => {
     expect(body).toContain('Fixes PAT-150');
     expect(body).not.toContain('Closes #');
     expect(body).not.toContain('Source issue:');
+    expect(body).not.toContain('## Review needed');
   });
 
   it('strips model-supplied Closes and Source issue lines before re-adding them', () => {

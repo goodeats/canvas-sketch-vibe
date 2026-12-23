@@ -184,3 +184,9 @@ Details: [`docs/agent-build.md`](agent-build.md#from-local-resume).
 Running two Macs against `agent-local` requires either:
 - Separate per-machine labels, or
 - An atomic claim guard so two workers don't pick up the same issue in the same poll window.
+
+## Writing the PR body
+
+When the Mac worker supplies its own body, follow `.github/pull_request_template.md`. Put **Review needed** immediately after the plain-English summary only when someone needs to act. Identify the reviewer, triggering file or open question, consequence, evidence and gap, and the decision. For example, “Pat, this changes when Chromium runs in `.github/workflows/ci.yml`. A failing story will block UI merges. Check the path filter and runtime in the linked run. Add `infra-reviewed` if you accept that tradeoff, or leave it off and request changes.”
+
+Keep partially delivered tickets open with `Refs`. Never report a blocked check as passing. Verify the labels and resulting ticket state independently of the PR text.

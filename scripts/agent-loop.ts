@@ -47,6 +47,7 @@ import {
   postMergeConflictFailureComment,
   resolveMergeConflictsBounded
 } from './merge-conflict-resolver.js';
+import { isInfraPath } from './pr-guard.js';
 
 export const OPENCODE_CLI_VERSION = '2.3.2';
 export const OPENCODE_MODEL = 'deepseek/deepseek-flash';
@@ -77,24 +78,34 @@ export const LOCAL_FAILURE_TRUSTED_AUTHORS = Object.freeze(['goodeats']);
  */
 export const DEFAULT_PR_TEMPLATE = `## What this does
 
-<!-- 2-4 complete sentences in plain English. -->
+<!-- Explain what changes for the user or operator in 2–4 plain-English sentences. -->
+
+## Review needed
+
+<!-- Omit this section for routine PRs. Otherwise name the reviewer, exact file or blocked decision, impact and evidence. State what to check and how to approve or request changes. For infrastructure, only Pat adds infra-reviewed. Never infer approval from passing CI. -->
 
 ## Why
 
-<!-- The problem or motivation. -->
+<!-- What problem does this solve? What remains out of scope? -->
 
 ## Linear
 
-<!-- [PAT-123](https://linear.app/patndev/issue/PAT-123) -->
+Linear: [PAT-xxx](https://linear.app/patndev/issue/PAT-xxx)
 
 Fixes PAT-xxx
 
-<!-- When a GitHub issue exists: Closes #<github issue> -->
+<!-- Add Closes #number when applicable. For partial work use Refs instead of closing keywords. -->
 
 ## How it was tested
 
+<!-- State observed results, reproduction steps and anything unverified. Link the run when available. -->
+
 - [ ] \`npm run verify\`
 - [ ] \`npm run build\`
+
+## Skills & docs
+
+<!-- Name updated files or explain why no change was needed. -->
 `;
 
 export const PR_TEMPLATE_PATHS = ['.github/pull_request_template.md', '.github/PULL_REQUEST_TEMPLATE.md'];
@@ -685,6 +696,8 @@ export function readPrTemplate(repoRoot) {
 
 const PR_SECTION_ALIASES = [
   { key: 'whatThisDoes', re: /^what this does$/i },
+  { key: 'review', re: /^review needed$/i },
+  { key: 'docs', re: /^skills & docs$/i },
   { key: 'why', re: /^why$/i },
   { key: 'linear', re: /^linear$/i },
   { key: 'howTested', re: /^how (?:it|this) was tested$/i }
@@ -719,7 +732,7 @@ function cleanSectionText(lines) {
  * @returns {{ whatThisDoes: string, why: string, linear: string, howTested: string }}
  */
 export function parseFilledPrSections(markdown) {
-  const sections = { whatThisDoes: '', why: '', linear: '', howTested: '' };
+  const sections = { review: '', docs: '', whatThisDoes: '', why: '', linear: '', howTested: '' };
   const text = String(markdown ?? '')
     .replace(/\r\n/g, '\n')
     .trim();
@@ -727,7 +740,7 @@ export function parseFilledPrSections(markdown) {
 
   // Some models still wrap the whole answer in a fence; unwrap one layer.
   const unfenced = text.replace(/^```(?:markdown|md)?\s*\n([\s\S]*?)\n```$/i, '$1').trim();
-  const buckets = { whatThisDoes: [], why: [], linear: [], howTested: [] };
+  const buckets = { review: [], docs: [], whatThisDoes: [], why: [], linear: [], howTested: [] };
   let current = null;
   let sawKnownHeading = false;
 
@@ -875,7 +888,8 @@ ${diff}
 4. "Linear": keep a single link to ${ticket} and leave the "Fixes ${ticket}" line in place.
 5. "How it was tested": state the checks that actually passed (the loop ran \`npm run verify\` and \`npm run build\`). Add manual checks only if the diff makes them obvious.
 6. Keep file paths (e.g. \`scripts/agent-loop.ts\`) and inline code exactly as written, including backticks.
-7. Do not modify files or run tools. This call only writes the PR description.`;
+7. Fill Skills & docs. Only include Review needed for a specific human decision. Explain impact and what to inspect. Never claim approval or add labels.
+8. Do not modify files or run tools. This call only writes the PR description.`;
 }
 
 /**
@@ -885,7 +899,9 @@ ${diff}
  *
  * @param {{
  *   ticket: string,
- *   sections?: { whatThisDoes?: string, why?: string, linear?: string, howTested?: string } | null,
+ *   pathCheckFailed?: boolean,
+ *   changedPaths?: string[],
+ *   sections?: { review?: string, docs?: string, whatThisDoes?: string, why?: string, linear?: string, howTested?: string } | null,
  *   issueBody?: string | null,
  *   issueTitle?: string | null,
  *   diffStat?: string | null,
@@ -938,7 +954,7 @@ export function buildAgentPrBody(input) {
   const linearLines = [];
   if (/^PAT-\d+$/i.test(ticket)) {
     const key = ticket.toUpperCase();
-    linearLines.push(`[${key}](https://linear.app/patndev/issue/${key})`);
+    linearLines.push(`Linear: [${key}](https://linear.app/patndev/issue/${key})`);
   } else if (linearFromModel) {
     linearLines.push(linearFromModel);
   }
@@ -949,11 +965,34 @@ export function buildAgentPrBody(input) {
     linearLines.push('No linked ticket.');
   }
 
+  const paths = input.changedPaths ?? [];
+  const infra = paths.filter(isInfraPath);
+  const review = [];
+  if (input.pathCheckFailed)
+    review.push(
+      'Changed files could not be listed. Inspect the diff for infrastructure changes before merging.'
+    );
+  if (infra.length) {
+    review.push('**Pat’s review required** — these files trigger the infrastructure gate.');
+    for (const path of infra) {
+      const check = path.startsWith('.github/workflows/')
+        ? 'Check triggers, permissions and which failures block merges.'
+        : path.startsWith('reference')
+          ? 'Confirm the reference changes are intentional.'
+          : path.includes('Dockerfile') || path.endsWith('.toml')
+            ? 'Check runtime changes, deployment targets and rollback.'
+            : 'Verify dependency versions and unexpected transitive changes.';
+      review.push('- `' + path.replace(/[^a-zA-Z0-9._/-]/g, '?') + '` — ' + check);
+    }
+    review.push('', 'If approved, add `infra-reviewed`. Otherwise leave it off and request changes.');
+  }
+  if (sections.review) review.push(sections.review);
   const lines = [
     '## What this does',
     '',
     whatThisDoes,
     '',
+    ...(review.length ? ['## Review needed', '', ...review, ''] : []),
     '## Why',
     '',
     why,
@@ -972,6 +1011,8 @@ export function buildAgentPrBody(input) {
     lines.push(`Closes #${issueNumber}`, '');
   }
   lines.push('## How it was tested', '', howTested, '');
+
+  lines.push('## Skills & docs', '', sections.docs || 'Documentation impact was not recorded.', '');
 
   const detailLines = [
     '<details>',
@@ -2188,7 +2229,12 @@ export async function runAgentLoop(args) {
             }
           }
           const prTitle = formatAgentPrTitle(ticket, title);
+          const paths = run('git', ['diff', '--name-only', '--no-renames', '-z', `${baseRef}...HEAD`], {
+            cwd: repoRoot
+          });
           const prBody = buildAgentPrBody({
+            pathCheckFailed: paths.status !== 0,
+            changedPaths: paths.stdout.split('\0').filter(Boolean),
             ticket,
             sections,
             issueBody: body,

@@ -47,13 +47,17 @@ Avoid: `Update files` or a laundry list of paths.
 
 [2-4 complete sentences in plain English; a reviewer should understand it cold.]
 
+## Review needed
+
+[Remove for routine changes. Otherwise name who must decide, the triggering file or unresolved choice, impact, checks and gaps, and the precise action. For infrastructure ask Pat to add `infra-reviewed` only after reviewing the diff.]
+
 ## Why
 
 [The problem or motivation.]
 
 ## Linear
 
-[PAT-xxx](https://linear.app/patndev/issue/PAT-xxx)
+Linear: [PAT-xxx](https://linear.app/patndev/issue/PAT-xxx)
 
 Fixes PAT-xxx
 
@@ -70,7 +74,7 @@ Closes #<github-issue>
 - [ ] [Preview/export or API check if relevant]
 ```
 
-`Fixes PAT-xxx` is the line Linear's GitHub integration reads. On merge it moves that issue to Done. Omit it only when the PR has no Linear issue. Keep the id exact (`Fixes PAT-128`).
+`Fixes PAT-xxx` is the line Linear's GitHub integration reads. Verify the resulting Linear status after merge. For partial work use Refs and keep both issues open. Omit it only when the PR has no Linear issue. Keep the id exact (`Fixes PAT-128`).
 
 When a GitHub issue exists for the same work, also include `Closes #<github-issue>` (for example `Closes #84`). `dev` is the default branch, so GitHub auto-closes that issue on merge. The `close-linked-issue` workflow is the backup when a PR only has `Source issue: #N` or a `PAT-XXX` title match. Omit `Closes #…` when there is no GitHub issue.
 
@@ -106,13 +110,17 @@ gh pr create --base dev --title "..." --body "$(cat <<'EOF'
 
 ...
 
+## Review needed
+
+[Remove for routine changes. Otherwise name who must decide, the triggering file or unresolved choice, impact, checks and gaps, and the precise action. For infrastructure ask Pat to add `infra-reviewed` only after reviewing the diff.]
+
 ## Why
 
 ...
 
 ## Linear
 
-[PAT-xxx](https://linear.app/patndev/issue/PAT-xxx)
+Linear: [PAT-xxx](https://linear.app/patndev/issue/PAT-xxx)
 
 Fixes PAT-xxx
 
