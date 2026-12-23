@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express, { type RequestHandler } from 'express';
 import { type AuthConfig, readAuthConfig } from './auth/config.js';
+import { signedIn } from './auth/flow.js';
 import { readOriginConfig } from './auth/origins.js';
 import { mountMcp } from './mcp-route.js';
 import { authGate } from './middleware/auth-gate.js';
@@ -88,7 +89,9 @@ export function createApp(options: CreateAppOptions = {}): App {
   mountSentryHookRoutes(app, { fetchImpl: options.fetch ?? fetch });
 
   // Remote MCP is Bearer-auth'd, not the browser session. Mount before the gate so /mcp never redirects.
-  const mcp = mountMcp(app);
+  const auth = readAuthConfig(process.env, isProduction);
+  const store = openAppStore();
+  const mcp = mountMcp(app, auth);
 
   // Private shadcn registry (@traingles). Bearer-only; before the GitHub gate so the CLI gets 401 JSON, not a login redirect.
   mountRegistry(app, projectRoot);
@@ -105,8 +108,6 @@ export function createApp(options: CreateAppOptions = {}): App {
   }
 
   const fetchImpl = options.fetch ?? fetch;
-  const auth = readAuthConfig(process.env, isProduction);
-  const store = openAppStore();
 
   // Public storefront click-out. Needs the store; stays before the GitHub gate so ads can hit it signed-out.
   mountGoRoutes(app, store);
@@ -121,7 +122,13 @@ export function createApp(options: CreateAppOptions = {}): App {
     );
   }
 
-  if (auth) app.post('/api/mcp-token/:action', mcp.manage);
+  if (auth)
+    app.post('/api/mcp-token/:action', express.json({ limit: '4kb' }), (request, response) => {
+      const session = signedIn(store, request.session);
+      const owner = store.auth.findConnection('github', auth.allowedGitHubUserId);
+      if (!owner || session?.userId !== owner.userId) return response.sendStatus(403);
+      return mcp.manage(request, response);
+    });
   // Leave React Router resource routes unread by express.json() so their POST bodies stay readable.
   // Every other /api path is a JSON 404 before the SPA handler. All /api resources are RR now.
   app.use((request, response, next) => {

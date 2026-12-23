@@ -726,10 +726,19 @@ describe('hosted GitHub OAuth gate', () => {
   });
 });
 
-it('restricts temporary MCP access to same-origin owner actions and enforces bearer lifetime', async () => {
-  const base = await serve({ MCP_BEARER_TOKEN: 'shared-test-value' });
-  const post = (action: string, cookie = '', origin = base) =>
-    fetch(`${base}/api/mcp-token/${action}`, { method: 'POST', headers: { cookie, origin } });
+it('restricts personal MCP access to same-origin owner actions and enforces bearer lifetime', async () => {
+  const base = await serve({ MCP_BEARER_TOKEN: undefined });
+  const post = (
+    action: string,
+    cookie = '',
+    origin = base,
+    payload: object = { name: 'reader', scopes: ['read'], expiresAt: Date.now() + 3600000 }
+  ) =>
+    fetch(`${base}/api/mcp-token/${action}`, {
+      method: 'POST',
+      headers: { cookie, origin, 'content-type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
   assert.equal((await post('generate')).status, 401);
   const cookie = sessionCookie(await completeOAuth(base, await startOAuth(base)));
   const page = await fetch(`${base}/settings/mcp`, { headers: { cookie } });
@@ -752,14 +761,48 @@ it('restricts temporary MCP access to same-origin owner actions and enforces bea
     ).status;
   const issued = await post('generate', cookie);
   assert.equal(issued.headers.get('cache-control'), 'no-store');
-  const { token, expiresAt } = (await issued.json()) as { token: string; expiresAt: number };
-  assert.ok(token.length >= 42 && token !== 'shared-test-value');
-  assert.equal(await ping(token), 200);
-  assert.equal((await post('revoke', cookie)).status, 204);
-  assert.equal(await ping(token), 401);
-  assert.equal(await ping('shared-test-value'), 200);
-  const next = (await (await post('generate', cookie)).json()) as { token: string; expiresAt: number };
-  assert.ok(next.token !== token && expiresAt - Date.now() <= 3600000);
+  type Issued = {
+    grant: { id: string; token: string; expiresAt: number };
+    tokens: { lastUsed: number | null }[];
+  };
+  const { grant } = (await issued.json()) as Issued;
+  assert.equal(await ping(grant.token), 200);
+  const call = async (token: string, method: string, params: object = {}) => {
+    const result = await fetch(base + '/mcp', {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer ' + token,
+        accept: 'application/json, text/event-stream',
+        'content-type': 'application/json'
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 2, method, params })
+    });
+    assert.equal(result.status, 200);
+    return result.text();
+  };
+  const tools = await call(grant.token, 'tools/list');
+  assert.match(tools, /list_batches/);
+  assert.doesNotMatch(tools, /"(delete_palette|run_batch|roll|draft_recipe|save_recipe|star_roll)"/);
+  assert.match(
+    await call(grant.token, 'tools/call', { name: 'run_batch', arguments: {} }),
+    /not found|unknown tool|not available/i
+  );
+  const { grant: next, tokens } = (await (
+    await post('generate', cookie, base, {
+      name: 'batch',
+      scopes: ['read', 'batch'],
+      expiresAt: Date.now() + 86400000 * 90
+    })
+  ).json()) as Issued;
+  assert.equal(tokens.length, 2);
+  assert.ok(tokens[1].lastUsed);
+  assert.match(await call(next.token, 'tools/list'), /run_batch/);
+  assert.doesNotMatch(await call(grant.token, 'tools/list'), /run_batch/);
+  const metadata = await (await post('list', cookie)).text();
+  assert.ok(!metadata.includes(grant.token) && !metadata.includes(next.token) && !metadata.includes('hash'));
+  assert.equal((await post('revoke', cookie, base, { id: grant.id })).status, 200);
+  assert.equal(await ping(grant.token), 401);
+  assert.equal(await ping(next.token), 200);
   const clock = vi.spyOn(Date, 'now').mockReturnValue(next.expiresAt);
   try {
     assert.equal(await ping(next.token), 401);

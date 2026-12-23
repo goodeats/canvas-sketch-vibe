@@ -9,15 +9,21 @@ const meta = {
 } satisfies Meta<typeof AccessControls>;
 export default meta;
 
-export const TemporaryAccess: StoryObj<typeof meta> = {
+export const PersonalAccess: StoryObj<typeof meta> = {
   play: async ({ canvasElement }) => {
     const screen = within(canvasElement);
     const token = 'test-only-placeholder';
-    const request = spyOn(window, 'fetch').mockResolvedValue(
-      Response.json({ token, expiresAt: Date.now() + 3600000 })
-    );
+    const request = spyOn(window, 'fetch')
+      .mockResolvedValueOnce(
+        Response.json({
+          grant: { token, expiresAt: Date.now() + 3600000 },
+          tokens: [{ name: 'Studio', id: '1', scopes: ['read'], expiresAt: Date.now() + 3600000 }]
+        })
+      )
+      .mockResolvedValueOnce(Response.json({ tokens: [] }));
     const clipboard = spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
     try {
+      await userEvent.type(screen.getByLabelText('Token name'), 'Studio');
       await userEvent.click(screen.getByText('Generate token'));
       await userEvent.click(await screen.findByText('Copy token'));
       await expect(clipboard).toHaveBeenCalledWith(token);
@@ -26,7 +32,7 @@ export const TemporaryAccess: StoryObj<typeof meta> = {
       await expect(screen.getByText(token)).toBeVisible();
       await userEvent.click(screen.getByText('Hide'));
       await expect(screen.queryByText(token)).toBeNull();
-      await userEvent.click(screen.getByText('Revoke'));
+      await userEvent.click(screen.getByText('Revoke Studio'));
       await expect(screen.queryByText('Copy token')).toBeNull();
     } finally {
       clipboard.mockRestore();
