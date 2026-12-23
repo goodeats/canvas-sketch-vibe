@@ -55,8 +55,7 @@ nonzero exit with the tooltip assertion failure. Undo that edit and rerun to con
 The existing CI classifier can be exercised with
 `node scripts/ci-docs-only.ts --files docs/shipping.md` (true) and
 `node scripts/ci-docs-only.ts --files src/components/ui/icon-button.tsx` (false).
-This selects the verify/build path only. CI does not yet select stories for components,
-`src/styles.css`, `.storybook/` or the browser project in `vite.config.ts`.
+After verify and build, CI runs Chromium stories for component, TSX, story, CSS/SCSS, Storybook, Vite/Vitest, package and CI workflow changes. Operator docs alone skip Chromium. Merge groups and manual runs include stories. The Actions step records elapsed time.
 
 The PAT-350 sandbox run exited after 9.3 seconds with `listen EPERM` before any stories
 ran. Measuring suite runtime and checking the assertion require a host allowing loopback.
