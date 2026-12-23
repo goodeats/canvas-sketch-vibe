@@ -2,6 +2,11 @@
 
 <!-- Explain the impact in plain English. Use short bullets, one point each. Keep risks, decisions and test gaps visible. Put optional technical notes last in a collapsed <details> block with <summary>Agent details</summary>. -->
 
+## Merge requirements
+
+- **Required labels** — List approval labels (including infra-reviewed when applicable), why, and which are present or missing. Say none if verified.
+- **Automerge** — State whether enabled, held or planned and why. Name the automerge opt-in label, checks and blockers. Verify live labels before claiming approval or activation.
+
 ## Review needed
 
 <!-- Omit this section for routine PRs. Otherwise name the reviewer, exact file or blocked decision, impact and evidence. State what to check and how to approve or request changes. For infrastructure, only Pat adds infra-reviewed. Never infer approval from passing CI. -->

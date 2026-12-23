@@ -187,7 +187,7 @@ Running two Macs against `agent-local` requires either:
 
 ## Writing the PR body
 
-When the Mac worker supplies its own body, follow `.github/pull_request_template.md`. Put **Review needed** immediately after the plain-English summary only when someone needs to act. Identify the reviewer, triggering file or open question, consequence, evidence and gap, and the decision.
+When the Mac worker supplies its own body, follow `.github/pull_request_template.md`. Put **Review needed** after the merge requirements only when someone needs to act. Identify the reviewer, triggering file or open question, consequence, evidence and gap, and the decision.
 
 Use short bullets, one point each. Keep risks, decisions and test gaps visible. Put optional technical notes last in a collapsed <details> block with <summary>Agent details</summary>.
 
@@ -196,3 +196,8 @@ Use short bullets, one point each. Keep risks, decisions and test gaps visible. 
 - **Action** — Check runtime in the linked run. Add `infra-reviewed` if approved, or request changes.
 
 Keep partially delivered tickets open with `Refs`. Never report a blocked check as passing. Verify the labels and resulting ticket state independently of the PR text.
+
+## Merge requirements
+
+- **Required labels** — List approval labels (including infra-reviewed when applicable), why, and which are present or missing. Say none if verified.
+- **Automerge** — State whether enabled, held or planned and why. Name the automerge opt-in label, checks and blockers. Verify live labels before claiming approval or activation.

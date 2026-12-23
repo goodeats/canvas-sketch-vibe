@@ -47,6 +47,11 @@ Avoid: `Update files` or a laundry list of paths.
 
 [Use short bullets, one point each. Keep risks, decisions and test gaps visible. Put optional technical notes last in a collapsed <details> block with <summary>Agent details</summary>.]
 
+## Merge requirements
+
+- **Required labels** — List approval labels (including infra-reviewed when applicable), why, and which are present or missing. Say none if verified.
+- **Automerge** — State whether enabled, held or planned and why. Name the automerge opt-in label, checks and blockers. Verify live labels before claiming approval or activation.
+
 ## Review needed
 
 [Remove for routine changes. Otherwise name who must decide, the triggering file or unresolved choice, impact, checks and gaps, and the precise action. For infrastructure ask Pat to add `infra-reviewed` only after reviewing the diff.]
@@ -109,6 +114,11 @@ gh pr create --base dev --title "..." --body "$(cat <<'EOF'
 ## What this does
 
 ...
+
+## Merge requirements
+
+- **Required labels** — List approval labels (including infra-reviewed when applicable), why, and which are present or missing. Say none if verified.
+- **Automerge** — State whether enabled, held or planned and why. Name the automerge opt-in label, checks and blockers. Verify live labels before claiming approval or activation.
 
 ## Review needed
 

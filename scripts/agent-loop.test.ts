@@ -729,6 +729,17 @@ describe('buildAgentPrBody', () => {
     expect(body.indexOf('## Review needed')).toBeLessThan(body.indexOf('## Why'));
   });
 
+  it('distinguishes approval labels from automatic merge plans and holds', () => {
+    const input = { changedPaths: ['src/page.tsx'], iterations: 1, tokens: {}, estimatedUsd: 0 };
+    const body = buildAgentPrBody(input);
+    expect(body).toContain('**Required approval labels** — None');
+    expect(body).toContain('requests `automerge` after syncing');
+    expect(buildAgentPrBody({ ...input, localExperiment: true })).toContain('`local-experiment` blocks');
+    expect(buildAgentPrBody({ ...input, pathCheckFailed: true })).toContain(
+      '**Required approval labels** — Unknown'
+    );
+  });
+
   it('preserves specific review decisions and docs from the template', () => {
     const sections = parseFilledPrSections(
       '## Review needed\nConfirm the default.\n## Skills & docs\nUpdated the guide.'

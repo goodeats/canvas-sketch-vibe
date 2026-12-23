@@ -80,6 +80,11 @@ export const DEFAULT_PR_TEMPLATE = `## What this does
 
 <!-- Explain the impact in plain English. Use short bullets, one point each. Keep risks, decisions and test gaps visible. Put optional technical notes last in a collapsed <details> block with <summary>Agent details</summary>. -->
 
+## Merge requirements
+
+- **Required labels** — List approval labels (including infra-reviewed when applicable), why, and which are present or missing. Say none if verified.
+- **Automerge** — State whether enabled, held or planned and why. Name the automerge opt-in label, checks and blockers. Verify live labels before claiming approval or activation.
+
 ## Review needed
 
 <!-- Omit this section for routine PRs. Otherwise name the reviewer, exact file or blocked decision, impact and evidence. State what to check and how to approve or request changes. For infrastructure, only Pat adds infra-reviewed. Never infer approval from passing CI. -->
@@ -899,6 +904,7 @@ ${diff}
  *
  * @param {{
  *   ticket: string,
+ *   localExperiment?: boolean,
  *   pathCheckFailed?: boolean,
  *   changedPaths?: string[],
  *   sections?: { review?: string, docs?: string, whatThisDoes?: string, why?: string, linear?: string, howTested?: string } | null,
@@ -968,6 +974,16 @@ export function buildAgentPrBody(input) {
   const bullet = (value: string) => (/^([-*+]|\d+[.)])\s/.test(value) ? value : '- ' + value);
   const paths = input.changedPaths ?? [];
   const infra = paths.filter(isInfraPath);
+  const approval = infra.length
+    ? 'Pat’s `infra-reviewed` is required for the infrastructure files below.'
+    : input.pathCheckFailed || !paths.length
+      ? 'Unknown. Check the diff for infrastructure before merging.'
+      : 'None. No infrastructure files changed.';
+  const mergePlan = input.localExperiment
+    ? 'Held for manual review because `local-experiment` blocks automatic merges.'
+    : infra.length || input.pathCheckFailed || !paths.length
+      ? 'Check infrastructure approval first. Automatic merge requires `automerge` and passing checks.'
+      : 'No infrastructure gate. The worker requests `automerge` after syncing `dev`. Checks must pass.';
   const review = [];
   if (input.pathCheckFailed)
     review.push(
@@ -985,13 +1001,18 @@ export function buildAgentPrBody(input) {
             : 'Verify dependency versions and unexpected transitive changes.';
       review.push('- `' + path.replace(/[^a-zA-Z0-9._/-]/g, '?') + '` — ' + check);
     }
-    review.push('- If approved, add `infra-reviewed`. Otherwise leave it off and request changes.');
+    review.push('- Pat can add `infra-reviewed` after review or request changes.');
   }
   if (sections.review) review.push(bullet(sections.review));
   const lines = [
     '## What this does',
     '',
     bullet(whatThisDoes),
+    '',
+    '## Merge requirements',
+    '',
+    '- **Required approval labels** — ' + approval,
+    '- **Automerge** — ' + mergePlan,
     '',
     ...(review.length ? ['## Review needed', '', ...review, ''] : []),
     '## Why',
@@ -2234,6 +2255,7 @@ export async function runAgentLoop(args) {
             cwd: repoRoot
           });
           const prBody = buildAgentPrBody({
+            localExperiment: !addAutomergeLabel,
             pathCheckFailed: paths.status !== 0,
             changedPaths: paths.stdout.split('\0').filter(Boolean),
             ticket,
