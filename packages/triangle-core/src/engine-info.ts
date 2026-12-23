@@ -207,6 +207,13 @@ export const ENGINE_RELEASES = [
       'Set skip to true on individual fills or strokes to add an empty slot to palette loops and random draws. For random draws, skipWeight defaults to 1.',
     date: '2026-12-23',
     gates: ['palette-skip']
+  },
+  {
+    version: '2.19.0',
+    title: 'Shared layer designs',
+    summary: 'Recipes can share design defaults and reference another layer by name or index.',
+    date: '2026-12-23',
+    gates: ['shared-designs']
   }
 ] as const satisfies readonly EngineReleaseInfo[];
 
