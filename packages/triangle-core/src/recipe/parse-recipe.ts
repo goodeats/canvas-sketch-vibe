@@ -521,6 +521,28 @@ export const ENGINE_FEATURE_GATES: readonly EngineFeatureGate[] = [
     check: checkWaveEasing
   },
   {
+    id: 'palette-skip',
+    minimum: '2.18.0',
+    applies: (version) => !engineVersionAtLeast(version, '2.18.0'),
+    check(recipe, version) {
+      for (const [i, { designs }] of recipe.layers.entries()) {
+        for (const key of ['fill', 'stroke', 'fills', 'strokes'] as const) {
+          const value = designs[key];
+          const paints = Array.isArray(value) ? value : [value];
+          for (const [j, paint] of paints.entries()) {
+            if (!paint) continue;
+            const field =
+              'skipWeight' in paint ? 'skipWeight' : 'skip' in paint && paint.skip ? 'skip' : undefined;
+            if (!field) continue;
+            const message = `Engine ${version} does not support palette skips. Use engine 2.18.0 or later.`;
+            const path = ['layers', i, 'designs', key, ...(Array.isArray(value) ? [j] : []), field];
+            throw new RecipeError(message, [{ code: 'custom', path, message }]);
+          }
+        }
+      }
+    }
+  },
+  {
     id: 'layer-region',
     minimum: '2.17.0',
     applies: (version) => !engineVersionAtLeast(version, '2.17.0'),
