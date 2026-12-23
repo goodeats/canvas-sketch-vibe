@@ -13,8 +13,10 @@ import {
   designStackSpec,
   engineSupportsDesignStack
 } from '../lab-design-stacks';
-import type { LayerDraft } from '../lab-draft';
+import type { LayerDraft, RecipeDraft } from '../lab-draft';
+import { authoredEdit, slots, target } from '../lab-shared';
 import type { LayerSwatchHidden, SwatchField } from '../lab-swatches';
+import { DesignSource } from './design-source';
 import { controlClass, Field, NumberField, SelectField, useNumberDraft } from './field-helpers';
 import { InspectorSection } from './inspector-section';
 import { LayerFillFields } from './layer-fill-fields';
@@ -154,6 +156,8 @@ function OpacityField({
 }
 
 export function LayerFields({
+  recipe,
+  views,
   layer,
   index,
   engineVersion,
@@ -165,6 +169,8 @@ export function LayerFields({
   onSectionToggle,
   onChange
 }: {
+  recipe?: RecipeDraft;
+  views: LayerDraft[];
   layer: LayerDraft;
   index: number;
   engineVersion: string;
@@ -180,7 +186,9 @@ export function LayerFields({
   const edit: EditLayer = (change) => {
     const next = structuredClone(layer);
     change(next);
-    onChange(next);
+    const authored =
+      index < 0 ? { designs: (recipe?.designs ?? {}) as LayerDraft['designs'] } : recipe?.layers[index];
+    onChange(authored ? authoredEdit(authored, layer, next) : next);
   };
   const group = { prefix, layer, issues, edit, swatchHidden, onSwatchHiddenChange };
 
@@ -198,9 +206,18 @@ export function LayerFields({
           ? String(rows.length)
           : `${rows.some((row) => !row.hidden) ? 1 : 0} of ${rows.length} used`;
     }
+    if (recipe && typeof source === 'string') {
+      const key = designStackSpec(source).singularKey;
+      const local = slots(recipe.layers[index]);
+      const defaults = recipe.designs;
+      const shared = defaults && (key in defaults || source in defaults);
+      if (index < 0) count = shared ? 'Shared' : 'Not set';
+      else if ((target(recipe, local[key]) ?? target(recipe, local[source])) !== undefined) count = 'Linked';
+      else if (shared) count = key in local || source in local ? 'Custom' : 'Overall';
+    }
     const issueCount = issues.filter((issue) =>
       paths.some((path) => {
-        const fullPath = `${prefix}.${path}`;
+        const fullPath = index < 0 ? path : `${prefix}.${path}`;
         return issue.path === fullPath || issue.path.startsWith(`${fullPath}.`);
       })
     ).length;
@@ -213,71 +230,95 @@ export function LayerFields({
         issueCount={issueCount}
         anchor={`${prefix}.sections.${title.toLowerCase()}`}
       >
-        {children}
+        {title === 'Rotate' && index >= 0 && (
+          <NumberField
+            label="Layer rotate (°)"
+            path={`${prefix}.transform.rotate`}
+            value={typeof layer.transform?.rotate === 'number' ? layer.transform.rotate : 0}
+            issues={issues}
+            onChange={(value) =>
+              edit((next) => {
+                if (value === 0) delete next.transform;
+                else next.transform = { rotate: value };
+              })
+            }
+          />
+        )}
+        {recipe && typeof source === 'string' ? (
+          <DesignSource recipe={recipe} views={views} index={index} kind={source} onChange={onChange}>
+            {children}
+          </DesignSource>
+        ) : (
+          children
+        )}
       </InspectorSection>
     );
   }
 
   return (
     <div className="lab-inspector-fields flex min-w-0 flex-col">
-      <h3 className="px-3 pb-1 pt-4 font-medium text-muted-foreground text-xs">Layer</h3>
-      {section(
-        'Layer',
-        ['name', 'opacity', 'blend'],
+      {index >= 0 && (
         <>
-          <Field label="Layer name" path={`${prefix}.name`} issues={issues}>
-            {(id, invalid) => (
-              <Input
-                id={id}
-                autoComplete="off"
-                aria-invalid={invalid || undefined}
-                className="min-h-11 text-base"
-                value={layer.name ?? ''}
-                onChange={(event) =>
-                  edit((next) => {
-                    if (event.target.value === '') delete next.name;
-                    else next.name = event.target.value;
-                  })
-                }
-              />
-            )}
-          </Field>
-          <PairedField>
-            <OpacityField
-              path={`${prefix}.opacity`}
-              value={layer.opacity ?? 1}
-              issues={issues}
-              onChange={(value) =>
-                edit((next) => {
-                  if (value === '') delete next.opacity;
-                  else next.opacity = value;
-                })
-              }
-            />
-            <SelectField
-              label="Blend"
-              path={`${prefix}.blend`}
-              value={layer.blend ?? ''}
-              issues={issues}
-              help={{ text: BLEND_HELP_TEXT, label: 'About blend' }}
-              options={[
-                { value: '', label: 'Default' },
-                { value: 'normal', label: 'Normal' },
-                { value: 'multiply', label: 'Multiply' },
-                { value: 'screen', label: 'Screen' }
-              ]}
-              onChange={(value) =>
-                edit((next) => {
-                  if (value === '') delete next.blend;
-                  else next.blend = value as LayerDraft['blend'];
-                })
-              }
-            />
-          </PairedField>
+          <h3 className="px-3 pb-1 pt-4 font-medium text-muted-foreground text-xs">Layer</h3>
+          {section(
+            'Layer',
+            ['name', 'opacity', 'blend'],
+            <>
+              <Field label="Layer name" path={`${prefix}.name`} issues={issues}>
+                {(id, invalid) => (
+                  <Input
+                    id={id}
+                    autoComplete="off"
+                    aria-invalid={invalid || undefined}
+                    className="min-h-11 text-base"
+                    value={layer.name ?? ''}
+                    onChange={(event) =>
+                      edit((next) => {
+                        if (event.target.value === '') delete next.name;
+                        else next.name = event.target.value;
+                      })
+                    }
+                  />
+                )}
+              </Field>
+              <PairedField>
+                <OpacityField
+                  path={`${prefix}.opacity`}
+                  value={layer.opacity ?? 1}
+                  issues={issues}
+                  onChange={(value) =>
+                    edit((next) => {
+                      if (value === '') delete next.opacity;
+                      else next.opacity = value;
+                    })
+                  }
+                />
+                <SelectField
+                  label="Blend"
+                  path={`${prefix}.blend`}
+                  value={layer.blend ?? ''}
+                  issues={issues}
+                  help={{ text: BLEND_HELP_TEXT, label: 'About blend' }}
+                  options={[
+                    { value: '', label: 'Default' },
+                    { value: 'normal', label: 'Normal' },
+                    { value: 'multiply', label: 'Multiply' },
+                    { value: 'screen', label: 'Screen' }
+                  ]}
+                  onChange={(value) =>
+                    edit((next) => {
+                      if (value === '') delete next.blend;
+                      else next.blend = value as LayerDraft['blend'];
+                    })
+                  }
+                />
+              </PairedField>
+            </>
+          )}
+          <h3 className="px-3 pb-1 pt-4 font-medium text-muted-foreground text-xs">Shape</h3>
+          {section('Frame', ['frame'], <LayerFrameFields {...group} />)}
         </>
       )}
-      <h3 className="px-3 pb-1 pt-4 font-medium text-muted-foreground text-xs">Shape</h3>
-      {section('Frame', ['frame'], <LayerFrameFields {...group} />)}
       {section(
         'Layout',
         'layouts',
@@ -301,26 +342,12 @@ export function LayerFields({
       {section(
         'Rotate',
         'rotates',
-        <>
-          <NumberField
-            label="Layer rotate (°)"
-            path={`${prefix}.transform.rotate`}
-            value={typeof layer.transform?.rotate === 'number' ? layer.transform.rotate : 0}
-            issues={issues}
-            onChange={(value) =>
-              edit((next) => {
-                if (value === 0) delete next.transform;
-                else next.transform = { rotate: value };
-              })
-            }
-          />
-          <StackedDesignFields
-            {...group}
-            kind="rotates"
-            engineVersion={engineVersion}
-            renderSingular={(props) => <LayerRotateDesignFields {...props} />}
-          />
-        </>
+        <StackedDesignFields
+          {...group}
+          kind="rotates"
+          engineVersion={engineVersion}
+          renderSingular={(props) => <LayerRotateDesignFields {...props} />}
+        />
       )}
       <h3 className="px-3 pb-1 pt-4 font-medium text-muted-foreground text-xs">Color</h3>
       {section(
@@ -340,7 +367,7 @@ export function LayerFields({
           {...group}
           kind="fills"
           engineVersion={engineVersion}
-          renderSingular={(props) => <LayerFillFields {...props} />}
+          renderSingular={(props) => <LayerFillFields {...props} engineVersion={engineVersion} />}
         />
       )}
       {section(
@@ -350,7 +377,7 @@ export function LayerFields({
           {...group}
           kind="strokes"
           engineVersion={engineVersion}
-          renderSingular={(props) => <LayerStrokeFields {...props} />}
+          renderSingular={(props) => <LayerStrokeFields {...props} engineVersion={engineVersion} />}
         />
       )}
       {section(

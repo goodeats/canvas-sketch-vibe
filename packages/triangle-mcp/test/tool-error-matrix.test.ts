@@ -64,7 +64,8 @@ const TOOL_NAMES = [
   'delete_palette',
   'apply_palette',
   'run_batch',
-  'list_batches'
+  'list_batches',
+  'submit_feedback'
 ] as const;
 
 const clients: Client[] = [];
@@ -104,7 +105,10 @@ describe('stdio MCP tool success/isError matrix', () => {
     expect(tools.map((tool) => tool.name)).toEqual([...TOOL_NAMES]);
     for (const tool of tools) {
       expect(tool.annotations?.openWorldHint, tool.name).toBe(
-        tool.name === 'sequence' || tool.name === 'draft_recipe' || tool.name === 'tweak_recipe'
+        tool.name === 'submit_feedback' ||
+          tool.name === 'sequence' ||
+          tool.name === 'draft_recipe' ||
+          tool.name === 'tweak_recipe'
       );
     }
   });

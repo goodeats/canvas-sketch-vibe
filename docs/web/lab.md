@@ -307,3 +307,11 @@ Terms are defined in the [Glossary](/docs/glossary).
 
 - [Rolls](/docs/rolls) — the feed, stars, filters, detail, and export.
 - [Getting started](/docs/getting-started) — the first walkthrough.
+
+## Shared designs
+
+On engine 2.19.0 and later, select **Overall** above the layers to edit shared designs.
+New layers inherit these defaults. Existing local settings stay in place until you choose
+**Reset to Overall** in a section. Choose **Override** to edit an independent copy,
+or **Link to layer** to follow another layer. Moving or hiding the source keeps the link.
+Deleting the source keeps its last design as a local copy.

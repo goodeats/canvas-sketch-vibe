@@ -1,3 +1,4 @@
+import { expandDesigns, preserveSource } from '../../../packages/triangle-core/src/recipe/shared-designs';
 /** Working recipe JSON. Numbers may be strings while a field is mid-edit so Zod can point at it. */
 
 import { parseRecipe, RecipeError, recipeV1 } from '@canvas-sketch-vibe/triangle-core';
@@ -67,18 +68,32 @@ export interface RecipeDraft {
   name?: string;
   description?: string;
   canvas: { width: number | string; height: number | string; background: string };
+  designs?: Partial<DesignsDraft>;
   layers: LayerDraft[];
 }
 
 export function hasLabImage(recipe: RecipeDraft): boolean {
-  return recipe.layers.some((layer) => layer?.designs?.image !== undefined);
+  return !!(
+    recipe.designs?.image ||
+    recipe.designs?.images ||
+    recipe.layers.some((layer) => layer?.designs?.image || layer?.designs?.images)
+  );
 }
 
 /** The server's renderer validates embedded PNG data. The browser checks the rest of the draft. */
 export function parseLabDraft(recipe: RecipeDraft) {
   if (!hasLabImage(recipe)) return parseRecipe(recipe);
-  const result = recipeV1.safeParse(recipe);
+  const input = { ...recipe };
+  let expanded;
+  try {
+    expanded = expandDesigns(input);
+  } catch (error) {
+    if (error instanceof z.ZodError) throw new RecipeError(z.prettifyError(error), error.issues);
+    throw error;
+  }
+  const result = recipeV1.safeParse(expanded);
   if (!result.success) throw new RecipeError(z.prettifyError(result.error), result.error.issues);
+  if (expanded !== input) preserveSource(result.data, input);
   return result.data;
 }
 
@@ -401,7 +416,14 @@ export function parseRecipeJson(text: string): RecipeJsonResult {
   }
   try {
     const draft = asDraft(value);
-    if (!draft.layers.every(isEditableLayerDraft)) {
+    if (
+      draft.designs ||
+      draft.layers.some((layer) =>
+        Object.values(layer?.designs ?? {}).some((v) => isRecord(v) && '$ref' in v)
+      )
+    )
+      parseLabDraft(draft);
+    else if (!draft.layers.every(isEditableLayerDraft)) {
       return {
         ok: false,
         message: 'Each layer needs designs with layout, size, palette, and fill.'

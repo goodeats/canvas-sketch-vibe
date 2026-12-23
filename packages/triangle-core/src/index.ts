@@ -91,6 +91,7 @@ export {
   type RecipeV1Input,
   recipeV1
 } from './recipe/schema-v1.js';
+export type { SharedRecipeInput } from './recipe/shared-designs.js';
 export {
   type RecipeValidation,
   type RecipeWarning,

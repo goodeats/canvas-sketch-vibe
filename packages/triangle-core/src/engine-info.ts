@@ -199,6 +199,21 @@ export const ENGINE_RELEASES = [
       'Clip any layer to an inset box, circle, ellipse, polygon or band in canvas percentages. Set invert to keep the outside.',
     date: '2026-12-22',
     gates: ['layer-region']
+  },
+  {
+    version: '2.18.0',
+    title: 'Independent palette skips',
+    summary:
+      'Set skip to true on individual fills or strokes to add an empty slot to palette loops and random draws. For random draws, skipWeight defaults to 1.',
+    date: '2026-12-23',
+    gates: ['palette-skip']
+  },
+  {
+    version: '2.19.0',
+    title: 'Shared layer designs',
+    summary: 'Recipes can share design defaults and reference another layer by name or index.',
+    date: '2026-12-23',
+    gates: ['shared-designs']
   }
 ] as const satisfies readonly EngineReleaseInfo[];
 

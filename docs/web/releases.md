@@ -61,11 +61,27 @@ public site.
 
 `triangle-core` versions are independent of app deploys. A roll stores the
 exact engine that made it; older pins stay frozen. Current engine:
-**2.17.0**. See [Engine pins](/docs/lab/engines) for why pins matter.
+**2.19.0**. See [Engine pins](/docs/lab/engines) for why pins matter.
 
 Newest first. Filenames in the repo use kebab SemVer (`v2-6-0.ts`).
 Dates use UTC and record when each retained implementation first landed on
 `dev`. The initial two implementations were retained together.
+
+### 2.19.0
+
+**Shared layer designs** · 2026-12-23
+
+Recipes can share design defaults and reference another layer by name or index.
+
+Set `designs` at the recipe root to supply defaults. A local singular design replaces an inherited stack. A local stack uses the shared singular fallback when all entries are hidden. Fill and stroke lists replace their singular paints.
+
+Use `"palette": {"$ref": {"layer": "base"}}` to copy the visible palette of a uniquely named layer, or use a zero-based layer index. Use `palettes` to reference the stack itself. References can chain. Missing targets, self-references and cycles are errors. Edit the source JSON and parse again to change inherited values.
+
+### 2.18.0
+
+**Independent palette skips** · 2026-12-23
+
+Set skip to true on individual fills or strokes to add an empty slot to palette loops and random draws. For random draws, skipWeight defaults to 1.
 
 ### 2.17.0
 

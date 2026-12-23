@@ -1,8 +1,9 @@
-import { setStrokeBasis } from '../lab-draft';
 import { basisOptions, ColorField, PaletteHint, SelectField, STROKE_BASES } from './field-helpers';
-import type { LayerGroupProps } from './layer-group-props';
+import { changePaintBasis } from './paint-skip';
+import { type PaintFieldsProps, PaintSkipFields } from './paint-skip-fields';
 
-export function LayerStrokeFields({ prefix, layer, issues, edit }: LayerGroupProps) {
+export function LayerStrokeFields(props: PaintFieldsProps) {
+  const { prefix, layer, issues, edit } = props;
   const strokeBasis = layer.designs.stroke?.basis ?? 'none';
   const image = layer.designs.image;
   const strokeBases = image ? STROKE_BASES : STROKE_BASES.filter((basis) => basis !== 'pixel');
@@ -15,9 +16,14 @@ export function LayerStrokeFields({ prefix, layer, issues, edit }: LayerGroupPro
         value={strokeBasis}
         issues={issues}
         options={basisOptions(strokeBases, strokeBasis)}
-        onChange={(value) => edit((next) => setStrokeBasis(next, value))}
+        onChange={(value) =>
+          edit((next) => {
+            changePaintBasis(next, 'stroke', value, props.engineVersion);
+          })
+        }
       />
       {strokeBasis?.startsWith('palette-') && <PaletteHint prefix={prefix} />}
+      <PaintSkipFields {...props} kind="stroke" />
       {strokeBasis === 'defined' ? (
         <ColorField
           label="Stroke color"

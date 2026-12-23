@@ -41,7 +41,7 @@ function issuesOf(error: unknown): { issues: LabIssue[]; message: string } {
   return { issues: [], message: error instanceof Error ? error.message : 'Could not preview.' };
 }
 
-function preparePreview(recipeKey: string): PreparedPreview {
+export function preparePreview(recipeKey: string): PreparedPreview {
   if (recipeKey === 'null') return { kind: 'none' };
   try {
     const draft = JSON.parse(recipeKey) as RecipeDraft;
