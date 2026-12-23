@@ -340,7 +340,7 @@ export function LayerFields({
           {...group}
           kind="fills"
           engineVersion={engineVersion}
-          renderSingular={(props) => <LayerFillFields {...props} />}
+          renderSingular={(props) => <LayerFillFields {...props} engineVersion={engineVersion} />}
         />
       )}
       {section(
@@ -350,7 +350,7 @@ export function LayerFields({
           {...group}
           kind="strokes"
           engineVersion={engineVersion}
-          renderSingular={(props) => <LayerStrokeFields {...props} />}
+          renderSingular={(props) => <LayerStrokeFields {...props} engineVersion={engineVersion} />}
         />
       )}
       {section(
