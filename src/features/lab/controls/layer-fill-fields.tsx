@@ -1,15 +1,9 @@
-import { setFillBasis } from '../lab-draft';
 import { basisOptions, ColorField, FILL_BASES, PaletteHint, SelectField, Swatches } from './field-helpers';
-import type { LayerGroupProps } from './layer-group-props';
+import { changePaintBasis } from './paint-skip';
+import { type PaintFieldsProps, PaintSkipFields } from './paint-skip-fields';
 
-export function LayerFillFields({
-  prefix,
-  layer,
-  issues,
-  edit,
-  swatchHidden,
-  onSwatchHiddenChange
-}: LayerGroupProps) {
+export function LayerFillFields(props: PaintFieldsProps) {
+  const { prefix, layer, issues, edit, swatchHidden, onSwatchHiddenChange } = props;
   const fill = layer.designs.fill;
   const image = layer.designs.image;
   const fillBases = image ? FILL_BASES : FILL_BASES.filter((basis) => basis !== 'pixel');
@@ -23,11 +17,14 @@ export function LayerFillFields({
         issues={issues}
         options={basisOptions(fillBases, fill.basis)}
         onChange={(value) => {
-          edit((next) => setFillBasis(next, value));
+          edit((next) => {
+            changePaintBasis(next, 'fill', value, props.engineVersion);
+          });
           onSwatchHiddenChange?.('fill', []);
         }}
       />
       {fill.basis?.startsWith('palette-') && <PaletteHint prefix={prefix} />}
+      <PaintSkipFields {...props} kind="fill" />
       {fill.basis === 'defined' ? (
         <ColorField
           label="Fill color"
