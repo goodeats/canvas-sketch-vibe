@@ -15,14 +15,17 @@ const rangeColorDesign = z
     "Per-triangle color on the OKLCH segment from `from` to `to` (engine 1.7.0). t is uniform on [0, 1) from seed:layerN:fill or seed:layerN:stroke, and that draw happens only when this basis is used. Hue takes the short arc; an endpoint with chroma below 1e-4 uses the other endpoint's hue. Gamut: linear sRGB clip to [0, 1], then nearest 8-bit lowercase hex. t=0 is `from` and t=1 is `to`. Equal endpoints stay that color. Engines before 1.7.0 reject this basis."
   );
 
+const paletteSkip = { skip: z.boolean().optional() };
+const randomPaletteSkip = { ...paletteSkip, skipWeight: z.number().positive().optional() };
+
 const sharedColorDesigns = [
   z.strictObject({ basis: z.literal('none') }),
   z.strictObject({ basis: z.literal('defined'), color: hexColor }),
   z.strictObject({ basis: z.literal('random') }),
   z.strictObject({ basis: z.literal('palette-selected') }),
-  z.strictObject({ basis: z.literal('palette-random') }),
-  z.strictObject({ basis: z.literal('palette-loop') }),
-  z.strictObject({ basis: z.literal('palette-loop-reverse') }),
+  z.strictObject({ basis: z.literal('palette-random'), ...randomPaletteSkip }),
+  z.strictObject({ basis: z.literal('palette-loop'), ...paletteSkip }),
+  z.strictObject({ basis: z.literal('palette-loop-reverse'), ...paletteSkip }),
   z.strictObject({ basis: z.literal('pixel') }),
   rangeColorDesign
 ] as const;
@@ -103,9 +106,9 @@ export const fillPaint = z.discriminatedUnion('basis', [
   z.strictObject({ basis: z.literal('defined'), color: hexColor, ...paintMeta }),
   z.strictObject({ basis: z.literal('random'), ...paintMeta }),
   z.strictObject({ basis: z.literal('palette-selected'), ...paintMeta }),
-  z.strictObject({ basis: z.literal('palette-random'), ...paintMeta }),
-  z.strictObject({ basis: z.literal('palette-loop'), ...paintMeta }),
-  z.strictObject({ basis: z.literal('palette-loop-reverse'), ...paintMeta }),
+  z.strictObject({ basis: z.literal('palette-random'), ...randomPaletteSkip, ...paintMeta }),
+  z.strictObject({ basis: z.literal('palette-loop'), ...paletteSkip, ...paintMeta }),
+  z.strictObject({ basis: z.literal('palette-loop-reverse'), ...paletteSkip, ...paintMeta }),
   z.strictObject({ basis: z.literal('pixel'), ...paintMeta }),
   z.strictObject({ basis: z.literal('range'), from: hexColor, to: hexColor, ...paintMeta }),
   z.strictObject({
@@ -126,10 +129,21 @@ export const strokePaint = z.discriminatedUnion('basis', [
   }),
   z.strictObject({ basis: z.literal('random'), line: lineDesign.optional(), ...paintMeta }),
   z.strictObject({ basis: z.literal('palette-selected'), line: lineDesign.optional(), ...paintMeta }),
-  z.strictObject({ basis: z.literal('palette-random'), line: lineDesign.optional(), ...paintMeta }),
-  z.strictObject({ basis: z.literal('palette-loop'), line: lineDesign.optional(), ...paintMeta }),
+  z.strictObject({
+    basis: z.literal('palette-random'),
+    ...randomPaletteSkip,
+    line: lineDesign.optional(),
+    ...paintMeta
+  }),
+  z.strictObject({
+    basis: z.literal('palette-loop'),
+    ...paletteSkip,
+    line: lineDesign.optional(),
+    ...paintMeta
+  }),
   z.strictObject({
     basis: z.literal('palette-loop-reverse'),
+    ...paletteSkip,
     line: lineDesign.optional(),
     ...paintMeta
   }),
