@@ -78,7 +78,7 @@ export const LOCAL_FAILURE_TRUSTED_AUTHORS = Object.freeze(['goodeats']);
  */
 export const DEFAULT_PR_TEMPLATE = `## What this does
 
-<!-- Explain what changes for the user or operator in 2–4 plain-English sentences. -->
+<!-- Explain the impact in plain English. Use short bullets, one point each. Keep risks, decisions and test gaps visible. Put optional technical notes last in a collapsed <details> block with <summary>Agent details</summary>. -->
 
 ## Review needed
 
@@ -883,12 +883,12 @@ ${diff}
 ## Rules
 
 1. Reply with the filled markdown template only. No preamble, no explanation, and no wrapping code fence.
-2. "What this does": 2-4 complete sentences in plain English, understandable without reading the diff. Do not cut a sentence at a period inside a file path.
-3. "Why": 1-3 sentences explaining the problem or motivation.
+2. "What this does": 1-3 short plain-English bullets, understandable without reading the diff. Do not cut a sentence at a period inside a file path.
+3. "Why": one short bullet explaining the problem or motivation.
 4. "Linear": keep a single link to ${ticket} and leave the "Fixes ${ticket}" line in place.
 5. "How it was tested": state the checks that actually passed (the loop ran \`npm run verify\` and \`npm run build\`). Add manual checks only if the diff makes them obvious.
 6. Keep file paths (e.g. \`scripts/agent-loop.ts\`) and inline code exactly as written, including backticks.
-7. Fill Skills & docs. Only include Review needed for a specific human decision. Explain impact and what to inspect. Never claim approval or add labels.
+7. Use concise bullets throughout. Leave the final Agent details block to the automation. Fill Skills & docs. Only include Review needed for a specific human decision. Explain impact and what to inspect. Never claim approval or add labels.
 8. Do not modify files or run tools. This call only writes the PR description.`;
 }
 
@@ -965,12 +965,13 @@ export function buildAgentPrBody(input) {
     linearLines.push('No linked ticket.');
   }
 
+  const bullet = (value: string) => (/^([-*+]|\d+[.)])\s/.test(value) ? value : '- ' + value);
   const paths = input.changedPaths ?? [];
   const infra = paths.filter(isInfraPath);
   const review = [];
   if (input.pathCheckFailed)
     review.push(
-      'Changed files could not be listed. Inspect the diff for infrastructure changes before merging.'
+      '- Changed files could not be listed. Inspect the diff for infrastructure changes before merging.'
     );
   if (infra.length) {
     review.push('**Pat’s review required** — these files trigger the infrastructure gate.');
@@ -984,18 +985,18 @@ export function buildAgentPrBody(input) {
             : 'Verify dependency versions and unexpected transitive changes.';
       review.push('- `' + path.replace(/[^a-zA-Z0-9._/-]/g, '?') + '` — ' + check);
     }
-    review.push('', 'If approved, add `infra-reviewed`. Otherwise leave it off and request changes.');
+    review.push('- If approved, add `infra-reviewed`. Otherwise leave it off and request changes.');
   }
-  if (sections.review) review.push(sections.review);
+  if (sections.review) review.push(bullet(sections.review));
   const lines = [
     '## What this does',
     '',
-    whatThisDoes,
+    bullet(whatThisDoes),
     '',
     ...(review.length ? ['## Review needed', '', ...review, ''] : []),
     '## Why',
     '',
-    why,
+    bullet(why),
     '',
     '## Linear',
     '',
@@ -1016,7 +1017,7 @@ export function buildAgentPrBody(input) {
 
   const detailLines = [
     '<details>',
-    '<summary>Agent-build details</summary>',
+    '<summary>Agent details</summary>',
     '',
     `- Iterations: ${input.iterations}`,
     `- Tokens in/out: ${tokensIn} / ${tokensOut}`,

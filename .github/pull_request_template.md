@@ -1,6 +1,6 @@
 ## What this does
 
-<!-- Explain what changes for the user or operator in 2–4 plain-English sentences. -->
+<!-- Explain the impact in plain English. Use short bullets, one point each. Keep risks, decisions and test gaps visible. Put optional technical notes last in a collapsed <details> block with <summary>Agent details</summary>. -->
 
 ## Review needed
 

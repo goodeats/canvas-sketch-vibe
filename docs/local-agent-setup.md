@@ -187,6 +187,12 @@ Running two Macs against `agent-local` requires either:
 
 ## Writing the PR body
 
-When the Mac worker supplies its own body, follow `.github/pull_request_template.md`. Put **Review needed** immediately after the plain-English summary only when someone needs to act. Identify the reviewer, triggering file or open question, consequence, evidence and gap, and the decision. For example, “Pat, this changes when Chromium runs in `.github/workflows/ci.yml`. A failing story will block UI merges. Check the path filter and runtime in the linked run. Add `infra-reviewed` if you accept that tradeoff, or leave it off and request changes.”
+When the Mac worker supplies its own body, follow `.github/pull_request_template.md`. Put **Review needed** immediately after the plain-English summary only when someone needs to act. Identify the reviewer, triggering file or open question, consequence, evidence and gap, and the decision.
+
+Use short bullets, one point each. Keep risks, decisions and test gaps visible. Put optional technical notes last in a collapsed <details> block with <summary>Agent details</summary>.
+
+- **Pat** — Review the Chromium path filter in `.github/workflows/ci.yml`.
+- **Impact** — A failing story blocks UI merges.
+- **Action** — Check runtime in the linked run. Add `infra-reviewed` if approved, or request changes.
 
 Keep partially delivered tickets open with `Refs`. Never report a blocked check as passing. Verify the labels and resulting ticket state independently of the PR text.

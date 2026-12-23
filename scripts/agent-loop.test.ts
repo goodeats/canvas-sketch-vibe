@@ -754,16 +754,16 @@ describe('buildAgentPrBody', () => {
       estimatedUsd: 0.0123,
       runUrl: 'https://github.com/goodeats/canvas-sketch-vibe/actions/runs/1'
     });
-    expect(body.startsWith('## What this does\n\nAdvertise closed-world MCP tools except sequence.')).toBe(
+    expect(body.startsWith('## What this does\n\n- Advertise closed-world MCP tools except sequence.')).toBe(
       true
     );
-    expect(body).toContain('## Why\n\nCursors leaked open-world hints.');
+    expect(body).toContain('## Why\n\n- Cursors leaked open-world hints.');
     expect(body).toContain('## Linear\n\nLinear: [PAT-150](https://linear.app/patndev/issue/PAT-150)');
     expect(body).toContain('Source issue: #84');
     expect(body).toContain('Fixes PAT-150');
     expect(body).toContain('Closes #84');
     expect(body).toContain('## How it was tested\n\n- [x] `npm run test:mcp`');
-    expect(body).toContain('<summary>Agent-build details</summary>');
+    expect(body).toContain('<summary>Agent details</summary>');
     expect(body).toContain('Iterations: 2');
     expect(body).toContain('Tokens in/out: 100 / 25');
     expect(body).toContain('$0.0123');
@@ -804,6 +804,18 @@ describe('buildAgentPrBody', () => {
     expect(body).toContain('Closes #9');
     expect(body.match(/Source issue: #9/g)?.length).toBe(1);
     expect(body.match(/Closes #9/g)?.length).toBe(1);
+  });
+
+  it('preserves short bullets and ends with collapsed agent details', () => {
+    const body = buildAgentPrBody({
+      ticket: 'PAT-394',
+      sections: { whatThisDoes: '- Show risks.\n- Name reviewers.' },
+      iterations: 1,
+      tokens: { input: 1, output: 1 },
+      estimatedUsd: 0
+    });
+    expect(body.startsWith('## What this does\n\n- Show risks.\n- Name reviewers.')).toBe(true);
+    expect(body.trimEnd().endsWith('</details>')).toBe(true);
   });
 
   it('keeps a dotted path and inline code intact with no mid-sentence cut', () => {

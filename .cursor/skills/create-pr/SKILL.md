@@ -45,7 +45,7 @@ Avoid: `Update files` or a laundry list of paths.
 ```markdown
 ## What this does
 
-[2-4 complete sentences in plain English; a reviewer should understand it cold.]
+[Use short bullets, one point each. Keep risks, decisions and test gaps visible. Put optional technical notes last in a collapsed <details> block with <summary>Agent details</summary>.]
 
 ## Review needed
 
