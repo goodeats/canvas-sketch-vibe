@@ -98,7 +98,7 @@ test.describe('gallery screenshots', () => {
           '#app-details-docked:visible, #app-details-panel:visible, #app-details-sheet:visible'
         );
         await expect(details.getByRole('button', { name: 'Save roll' })).toBeVisible();
-        await details.getByRole('tab', { name: 'Piece', exact: true }).click();
+        await details.getByRole('tab', { name: /^Piece\b/ }).click();
         await expect(details.getByLabel('Seed', { exact: true })).toHaveValue('epsilon-seed');
         await expect(page).toHaveScreenshot(`lab-roll-${theme}-${size}.png`, { animations: 'disabled' });
       });
@@ -143,7 +143,7 @@ for (const theme of ['light', 'dark'] as const) {
       const details = page.locator(
         '#app-details-docked:visible, #app-details-panel:visible, #app-details-sheet:visible'
       );
-      await details.getByRole('tab', { name: 'Piece', exact: true }).click();
+      await details.getByRole('tab', { name: /^Piece\b/ }).click();
       await details.getByLabel('Seed', { exact: true }).fill('actions');
       await settle(page);
       await expect(details.getByRole('button', { name: 'Save roll' }).getByText('Save roll')).toBeVisible();
@@ -161,7 +161,7 @@ for (const [size, viewport] of [['desktop', desktop], ['phone', phone]] as const
     const originalPreview = await preview.getAttribute('src');
     if (size === 'phone') await page.getByRole('button', { name: 'Open controls' }).click();
     const details = page.locator('#app-details-docked:visible, #app-details-panel:visible');
-    await details.getByRole('tab', { name: 'Piece', exact: true }).click();
+    await details.getByRole('tab', { name: /^Piece\b/ }).click();
     await details.getByLabel('Seed', { exact: true }).fill('inspectr');
     await expect(preview).not.toHaveAttribute('src', originalPreview ?? '');
     await settle(page);

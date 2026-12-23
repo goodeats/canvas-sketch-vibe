@@ -121,7 +121,7 @@ async function expectActionLabels(canvasElement: HTMLElement) {
     expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   }
 
-  await userEvent.click(panel.getByRole('tab', { name: 'Piece' }));
+  await userEvent.click(panel.getByRole('tab', { name: /^Piece\b/ }));
   for (const [name, label] of [
     ['New seed', 'New seed'],
     ['Copy seed', 'Copy seed']
@@ -343,7 +343,7 @@ function pieceStory(width: number, height: number): Story {
         'aria-selected',
         'true'
       );
-      await userEvent.click(canvas.getByRole('tab', { name: 'Piece' }));
+      await userEvent.click(canvas.getByRole('tab', { name: /^Piece\b/ }));
       await expect(canvas.getByLabelText('Canvas width')).toBeVisible();
       await expect(canvas.getByRole('heading', { name: 'Variation' })).toBeVisible();
       await expect(canvas.getByLabelText('Seed')).toBeVisible();
@@ -395,7 +395,7 @@ function recipeJsonStory(width: number, height: number, surface: 'dialog' | 'she
       const body = within(canvasElement.ownerDocument.body);
       const open = body.queryByRole('button', { name: 'Open controls' });
       if (open?.getClientRects().length) await userEvent.click(open);
-      await userEvent.click(body.getByRole('tab', { name: 'Piece' }));
+      await userEvent.click(body.getByRole('tab', { name: /^Piece\b/ }));
 
       const sectionElement = canvasElement.ownerDocument.querySelector<HTMLElement>(
         '[data-lab-path="recipe-json"]'
