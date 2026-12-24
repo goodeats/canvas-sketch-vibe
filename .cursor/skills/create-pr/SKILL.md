@@ -45,19 +45,21 @@ Avoid: `Update files` or a laundry list of paths.
 ```markdown
 ## What this does
 
-[2-4 complete sentences in plain English; a reviewer should understand it cold.]
-
-## Why
-
-[The problem or motivation.]
-
-## Linear
-
-[PAT-xxx](https://linear.app/patndev/issue/PAT-xxx)
+Linear: [PAT-xxx](https://linear.app/patndev/issue/PAT-xxx)
 
 Fixes PAT-xxx
 
 Closes #<github-issue>
+
+[Use short bullets, one point each. Keep risks, decisions and test gaps visible. Put optional technical notes last in a collapsed <details> block with <summary>Agent details</summary>.]
+
+## Review needed
+
+[Remove for routine changes. Otherwise name who must decide, the triggering file or unresolved choice, impact, checks and gaps, and the precise action. For infrastructure ask Pat to add `infra-reviewed` only after reviewing the diff.]
+
+## Why
+
+[The problem or motivation.]
 
 ## Skills & docs
 
@@ -68,9 +70,14 @@ Closes #<github-issue>
 - [ ] `npm run verify` (CI runs it too; the PR can't merge red)
 - [ ] [Route or flow to click through]
 - [ ] [Preview/export or API check if relevant]
+
+## Merge requirements
+
+- **Required labels** — List approval labels (including infra-reviewed when applicable), why, and which are present or missing. Say none if verified.
+- **Automerge** — State whether enabled, held or planned and why. Name the automerge opt-in label, checks and blockers. Verify live labels before claiming approval or activation.
 ```
 
-`Fixes PAT-xxx` is the line Linear's GitHub integration reads. On merge it moves that issue to Done. Omit it only when the PR has no Linear issue. Keep the id exact (`Fixes PAT-128`).
+`Fixes PAT-xxx` is the line Linear's GitHub integration reads. Verify the resulting Linear status after merge. For partial work use Refs and keep both issues open. Omit it only when the PR has no Linear issue. Keep the id exact (`Fixes PAT-128`).
 
 When a GitHub issue exists for the same work, also include `Closes #<github-issue>` (for example `Closes #84`). `dev` is the default branch, so GitHub auto-closes that issue on merge. The `close-linked-issue` workflow is the backup when a PR only has `Source issue: #N` or a `PAT-XXX` title match. Omit `Closes #…` when there is no GitHub issue.
 
@@ -104,19 +111,21 @@ Create:
 gh pr create --base dev --title "..." --body "$(cat <<'EOF'
 ## What this does
 
-...
-
-## Why
-
-...
-
-## Linear
-
-[PAT-xxx](https://linear.app/patndev/issue/PAT-xxx)
+Linear: [PAT-xxx](https://linear.app/patndev/issue/PAT-xxx)
 
 Fixes PAT-xxx
 
 Closes #<github-issue>
+
+...
+
+## Review needed
+
+[Remove for routine changes. Otherwise name who must decide, the triggering file or unresolved choice, impact, checks and gaps, and the precise action. For infrastructure ask Pat to add `infra-reviewed` only after reviewing the diff.]
+
+## Why
+
+...
 
 ## Skills & docs
 
@@ -127,6 +136,10 @@ Closes #<github-issue>
 - [ ] `npm run verify`
 - [ ] ...
 
+## Merge requirements
+
+- **Required labels** — List approval labels (including infra-reviewed when applicable), why, and which are present or missing. Say none if verified.
+- **Automerge** — State whether enabled, held or planned and why. Name the automerge opt-in label, checks and blockers. Verify live labels before claiming approval or activation.
 EOF
 )"
 ```

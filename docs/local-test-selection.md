@@ -40,6 +40,26 @@ container because Chromium is not installed: the one-spec Playwright run failed 
 their timings are not part of the baseline. Per the `verify` skill, UI changes still need the
 matching E2E/story checks when a browser is available.
 
+### Reproduce the Chromium story check (PAT-350)
+
+After `npm ci`, run `npx playwright install chromium` once. On a fresh Ubuntu runner use
+`npx playwright install --with-deps chromium` once for both Storybook and any Playwright
+smoke tests in the same job. Time the suite separately with `time npm run test:stories`.
+
+To check failure reporting, start with a passing run. In
+`src/components/ui/icon-button.stories.tsx`, temporarily change the Toolbar tooltip
+expectation from `New seed` to `Wrong seed`. Run
+`npm run test:stories -- src/components/ui/icon-button.stories.tsx` and check for a
+nonzero exit with the tooltip assertion failure. Undo that edit and rerun to confirm recovery.
+
+The existing CI classifier can be exercised with
+`node scripts/ci-docs-only.ts --files docs/shipping.md` (true) and
+`node scripts/ci-docs-only.ts --files src/components/ui/icon-button.tsx` (false).
+After verify and build, CI runs Chromium stories for component, TSX, story, CSS/SCSS, Storybook, Vite/Vitest, package and CI workflow changes. Operator docs alone skip Chromium. Merge groups and manual runs include stories. The Actions step records elapsed time.
+
+The PAT-350 sandbox run exited after 9.3 seconds with `listen EPERM` before any stories
+ran. Measuring suite runtime and checking the assertion require a host allowing loopback.
+
 ### Targeted runs
 
 | Area | Command | Time | What it actually proves |

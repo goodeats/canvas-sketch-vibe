@@ -121,7 +121,7 @@ async function expectActionLabels(canvasElement: HTMLElement) {
     expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   }
 
-  await userEvent.click(panel.getByRole('tab', { name: 'Piece' }));
+  await userEvent.click(panel.getByRole('tab', { name: /^Piece\b/ }));
   for (const [name, label] of [
     ['New seed', 'New seed'],
     ['Copy seed', 'Copy seed']
@@ -192,7 +192,7 @@ export const DesktopInspector: Story = {
     const canvas = within(canvasElement);
     const inspector = within(canvas.getByRole('region', { name: 'Selected layer inspector' }));
     await expect(inspector.getByRole('heading', { name: 'fill' })).toBeInTheDocument();
-    await userEvent.click(inspector.getByText('Frame', { selector: 'summary' }));
+    await userEvent.click(inspector.getByText('Frame', { selector: 'summary > span' }));
     await userEvent.selectOptions(inspector.getByLabelText('Frame', { selector: 'select' }), 'custom');
     const x = inspector.getByLabelText('Frame x').getBoundingClientRect();
     const y = inspector.getByLabelText('Frame y').getBoundingClientRect();
@@ -343,7 +343,7 @@ function pieceStory(width: number, height: number): Story {
         'aria-selected',
         'true'
       );
-      await userEvent.click(canvas.getByRole('tab', { name: 'Piece' }));
+      await userEvent.click(canvas.getByRole('tab', { name: /^Piece\b/ }));
       await expect(canvas.getByLabelText('Canvas width')).toBeVisible();
       await expect(canvas.getByRole('heading', { name: 'Variation' })).toBeVisible();
       await expect(canvas.getByLabelText('Seed')).toBeVisible();
@@ -364,7 +364,7 @@ function layerJumpStory(width: number, height: number): Story {
       const open = canvas.queryByRole('button', { name: 'Open controls' });
       if (open) await userEvent.click(open);
       const inspector = within(await canvas.findByRole('region', { name: 'Selected layer inspector' }));
-      const line = inspector.getByText('Line', { selector: 'summary' });
+      const line = inspector.getByText('Line', { selector: 'summary > span' });
       await userEvent.click(line);
       line.scrollIntoView({ block: 'center' });
       if (canvasElement.querySelector('.lab-controls[data-wide]')) {
@@ -395,7 +395,7 @@ function recipeJsonStory(width: number, height: number, surface: 'dialog' | 'she
       const body = within(canvasElement.ownerDocument.body);
       const open = body.queryByRole('button', { name: 'Open controls' });
       if (open?.getClientRects().length) await userEvent.click(open);
-      await userEvent.click(body.getByRole('tab', { name: 'Piece' }));
+      await userEvent.click(body.getByRole('tab', { name: /^Piece\b/ }));
 
       const sectionElement = canvasElement.ownerDocument.querySelector<HTMLElement>(
         '[data-lab-path="recipe-json"]'
@@ -428,10 +428,17 @@ function recipeJsonStory(width: number, height: number, surface: 'dialog' | 'she
       }
 
       await userEvent.keyboard('{Escape}');
+      // Radix keeps the closed dialog mounted until its exit animation ends.
+      await waitFor(() => {
+        if (editor.isConnected) expect(editor).toHaveAttribute('data-state', 'closed');
+      });
+      for (const animation of editor.getAnimations()) {
+        if (animation instanceof CSSAnimation) animation.finish();
+      }
       await waitFor(() =>
         expect(body.queryByRole('dialog', { name: 'Recipe JSON' })).not.toBeInTheDocument()
       );
-      await expect(expand).toHaveFocus();
+      await waitFor(() => expect(expand).toHaveFocus());
     }
   };
 }

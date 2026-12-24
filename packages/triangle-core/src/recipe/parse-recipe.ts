@@ -8,6 +8,7 @@ import {
 } from './schema-design-lists.js';
 import { asPaletteEntries, paletteHasWeightedEntries } from './schema-palette.js';
 import { type RecipeV1, recipeV1 } from './schema-v1.js';
+import { expandDesigns, hasSharedDesigns, preserveSource } from './shared-designs.js';
 
 export {
   DESIGN_LIST_LIMIT,
@@ -461,6 +462,17 @@ export interface EngineFeatureGate {
  */
 export const ENGINE_FEATURE_GATES: readonly EngineFeatureGate[] = [
   {
+    id: 'shared-designs',
+    minimum: '2.19.0',
+    applies: (version) => !engineVersionAtLeast(version, '2.19.0'),
+    check(recipe, version) {
+      if (hasSharedDesigns(recipe))
+        throw new RecipeError(
+          `Engine ${version} does not support shared designs. Use engine 2.19.0 or later.`
+        );
+    }
+  },
+  {
     id: 'item-budget',
     minimum: '1.2.0',
     applies: engineAppliesItemBudget,
@@ -519,6 +531,28 @@ export const ENGINE_FEATURE_GATES: readonly EngineFeatureGate[] = [
     minimum: WAVE_EASING_ENGINE_VERSION,
     applies: (engineVersion) => !engineVersionAtLeast(engineVersion, WAVE_EASING_ENGINE_VERSION),
     check: checkWaveEasing
+  },
+  {
+    id: 'palette-skip',
+    minimum: '2.18.0',
+    applies: (version) => !engineVersionAtLeast(version, '2.18.0'),
+    check(recipe, version) {
+      for (const [i, { designs }] of recipe.layers.entries()) {
+        for (const key of ['fill', 'stroke', 'fills', 'strokes'] as const) {
+          const value = designs[key];
+          const paints = Array.isArray(value) ? value : [value];
+          for (const [j, paint] of paints.entries()) {
+            if (!paint) continue;
+            const field =
+              'skipWeight' in paint ? 'skipWeight' : 'skip' in paint && paint.skip ? 'skip' : undefined;
+            if (!field) continue;
+            const message = `Engine ${version} does not support palette skips. Use engine 2.18.0 or later.`;
+            const path = ['layers', i, 'designs', key, ...(Array.isArray(value) ? [j] : []), field];
+            throw new RecipeError(message, [{ code: 'custom', path, message }]);
+          }
+        }
+      }
+    }
   },
   {
     id: 'layer-region',
@@ -622,7 +656,15 @@ export function parseRecipe(input: unknown): Recipe {
     version += 1;
   }
 
-  const result = recipeV1.safeParse(current);
+  let expanded;
+  try {
+    expanded = expandDesigns(current);
+  } catch (error) {
+    if (error instanceof z.ZodError) throw new RecipeError(z.prettifyError(error), error.issues);
+    throw error;
+  }
+  const result = recipeV1.safeParse(expanded);
+  const decoded = new Set<string>();
   if (!result.success) {
     throw new RecipeError(z.prettifyError(result.error), result.error.issues);
   }
@@ -683,6 +725,8 @@ export function parseRecipe(input: unknown): Recipe {
       });
     }
     for (const { uri, path } of uris) {
+      if (decoded.has(uri)) continue;
+      decoded.add(uri);
       try {
         decodePngDataUri(uri);
       } catch (error) {
@@ -698,5 +742,6 @@ export function parseRecipe(input: unknown): Recipe {
     }
   }
 
+  if (expanded !== current) preserveSource(result.data, current);
   return result.data;
 }

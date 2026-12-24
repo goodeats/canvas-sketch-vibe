@@ -141,7 +141,7 @@ No schedule / cron. Only one run per ticket at a time (`concurrency` group).
 
 When a PatBook / `agent-local` run leaves a pushed `agent/<ticket>` branch that still fails checks, hand it to DeepSeek:
 
-1. Push `agent/<ticket>` if it is not on the remote yet.
+1. Complete the [Mac checkpoint](local-agent-setup.md#required-checkpoint-before-pickup), including remote SHA verification and builder release. Stop if any prerequisite is unmet.
 2. Apply **`from-local` before `agent-build`**. The workflow triggers on the `agent-build` label, so `from-local` must already be present on that event.
 3. Optional: post a failure comment that starts with the exact marker `<!-- agent-local-failure -->` (author must be `goodeats` — the Mac worker posts as that account). Only the newest matching comment is passed to the model; other comments are ignored (public-repo prompt-injection guard).
 

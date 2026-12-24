@@ -10,7 +10,7 @@ export function loader({ context, request }: LoaderFunctionArgs) {
   return {
     url: url.href,
     staging: url.hostname === 'staging.traingles.com',
-    enabled: Boolean(process.env.MCP_BEARER_TOKEN)
+    enabled: true
   };
 }
 

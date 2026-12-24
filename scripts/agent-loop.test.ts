@@ -670,6 +670,8 @@ Fixes PAT-157
 
   it('returns empty sections for empty input', () => {
     expect(parseFilledPrSections('')).toEqual({
+      review: '',
+      docs: '',
       whatThisDoes: '',
       why: '',
       linear: '',
@@ -683,7 +685,7 @@ describe('readPrTemplate', () => {
     const template = readPrTemplate(process.cwd());
     expect(template).toContain('## What this does');
     expect(template).toContain('## Why');
-    expect(template).toContain('## Linear');
+    expect(template).toBe(DEFAULT_PR_TEMPLATE);
     expect(template).toContain('## How it was tested');
   });
 
@@ -712,6 +714,60 @@ describe('buildPrBodyPrompt', () => {
 });
 
 describe('buildAgentPrBody', () => {
+  it('keeps links above the summary and merge requirements last for humans', () => {
+    const sections = parseFilledPrSections(
+      '## What this does\n\nLinear: [PAT-394](https://linear.app/patndev/issue/PAT-394)\n\nFixes PAT-394\n\n- Show labels.'
+    );
+    expect(sections.whatThisDoes).toBe('- Show labels.');
+    const body = buildAgentPrBody({
+      ticket: 'PAT-394',
+      issueNumber: 12,
+      sections,
+      iterations: 1,
+      tokens: {},
+      estimatedUsd: 0
+    });
+    expect(body).toMatch(
+      /Source issue: #12[\s\S]*- Show labels\.[\s\S]*## Skills & docs[\s\S]*## Merge requirements[^#]*<details>/
+    );
+  });
+
+  it('explains gated paths even without a model response', () => {
+    const body = buildAgentPrBody({
+      changedPaths: ['.github/workflows/ci.yml', 'package-lock.json'],
+      iterations: 1,
+      tokens: {},
+      estimatedUsd: 0
+    });
+    expect(body).toContain('## Review needed');
+    expect(body).toContain('.github/workflows/ci.yml');
+    expect(body).toContain('permissions');
+    expect(body).toContain('transitive');
+    expect(body).toContain('infra-reviewed');
+    expect(body.indexOf('## Review needed')).toBeLessThan(body.indexOf('## Why'));
+  });
+
+  it('distinguishes approval labels from automatic merge plans and holds', () => {
+    const input = { changedPaths: ['src/page.tsx'], iterations: 1, tokens: {}, estimatedUsd: 0 };
+    const body = buildAgentPrBody(input);
+    expect(body).toContain('**Required approval labels** — None');
+    expect(body).toContain('requests `automerge` after syncing');
+    expect(buildAgentPrBody({ ...input, localExperiment: true })).toContain('`local-experiment` blocks');
+    expect(buildAgentPrBody({ ...input, pathCheckFailed: true })).toContain(
+      '**Required approval labels** — Unknown'
+    );
+  });
+
+  it('preserves specific review decisions and docs from the template', () => {
+    const sections = parseFilledPrSections(
+      '## Review needed\nConfirm the default.\n## Skills & docs\nUpdated the guide.'
+    );
+    const body = buildAgentPrBody({ sections, iterations: 1, tokens: {}, estimatedUsd: 0 });
+    expect(body).toContain('Confirm the default.');
+    expect(body).toContain('## Skills & docs\n\nUpdated the guide.');
+    expect(body).not.toContain('infra-reviewed');
+  });
+
   it('renders the template sections, Linear link, Fixes line, and collapsed stats', () => {
     const body = buildAgentPrBody({
       ticket: 'PAT-150',
@@ -727,16 +783,16 @@ describe('buildAgentPrBody', () => {
       estimatedUsd: 0.0123,
       runUrl: 'https://github.com/goodeats/canvas-sketch-vibe/actions/runs/1'
     });
-    expect(body.startsWith('## What this does\n\nAdvertise closed-world MCP tools except sequence.')).toBe(
-      true
+    expect(body.includes('\n\n- Advertise closed-world MCP tools except sequence.')).toBe(true);
+    expect(body).toContain('## Why\n\n- Cursors leaked open-world hints.');
+    expect(body).toContain(
+      '## What this does\n\nLinear: [PAT-150](https://linear.app/patndev/issue/PAT-150)'
     );
-    expect(body).toContain('## Why\n\nCursors leaked open-world hints.');
-    expect(body).toContain('## Linear\n\n[PAT-150](https://linear.app/patndev/issue/PAT-150)');
     expect(body).toContain('Source issue: #84');
     expect(body).toContain('Fixes PAT-150');
     expect(body).toContain('Closes #84');
     expect(body).toContain('## How it was tested\n\n- [x] `npm run test:mcp`');
-    expect(body).toContain('<summary>Agent-build details</summary>');
+    expect(body).toContain('<summary>Agent details</summary>');
     expect(body).toContain('Iterations: 2');
     expect(body).toContain('Tokens in/out: 100 / 25');
     expect(body).toContain('$0.0123');
@@ -758,6 +814,7 @@ describe('buildAgentPrBody', () => {
     expect(body).toContain('Fixes PAT-150');
     expect(body).not.toContain('Closes #');
     expect(body).not.toContain('Source issue:');
+    expect(body).not.toContain('## Review needed');
   });
 
   it('strips model-supplied Closes and Source issue lines before re-adding them', () => {
@@ -776,6 +833,18 @@ describe('buildAgentPrBody', () => {
     expect(body).toContain('Closes #9');
     expect(body.match(/Source issue: #9/g)?.length).toBe(1);
     expect(body.match(/Closes #9/g)?.length).toBe(1);
+  });
+
+  it('preserves short bullets and ends with collapsed agent details', () => {
+    const body = buildAgentPrBody({
+      ticket: 'PAT-394',
+      sections: { whatThisDoes: '- Show risks.\n- Name reviewers.' },
+      iterations: 1,
+      tokens: { input: 1, output: 1 },
+      estimatedUsd: 0
+    });
+    expect(body.includes('\n\n- Show risks.\n- Name reviewers.')).toBe(true);
+    expect(body.trimEnd().endsWith('</details>')).toBe(true);
   });
 
   it('keeps a dotted path and inline code intact with no mid-sentence cut', () => {
@@ -811,7 +880,7 @@ describe('buildAgentPrBody', () => {
     );
     expect(body).toContain('- [x] `npm run verify` (agent-build iteration 3)');
     expect(body).toContain('## Why');
-    expect(body).toContain('## Linear');
+    expect(body).toContain('Linear: [PAT-157]');
     expect(body).not.toContain('undefined');
   });
 });

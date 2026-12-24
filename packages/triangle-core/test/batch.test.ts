@@ -146,16 +146,30 @@ it('waits for a competing writer and persists all 24 variants during periodic wr
   const dir = mkdtempSync(join(tmpdir(), 'batch-'));
   const file = join(dir, 'art.sqlite');
   const store = openStore(file);
-  const writer = new Worker(join(import.meta.dirname, 'concurrent-writer.ts'), { workerData: file });
+  const ticks = new Int32Array(new SharedArrayBuffer(4));
+  const writer = new Worker(join(import.meta.dirname, 'concurrent-writer.ts'), {
+    workerData: { file, ticks }
+  });
   try {
     await once(writer, 'message');
     const start = performance.now();
     store.saveRecipe(base, { name: 'contended' });
     expect(performance.now() - start).toBeGreaterThan(500);
-    const result = await runBatch(store, {
-      ...spec,
-      axes: [{ path: 'canvas.width', range: { from: 128, to: 151, steps: 24 } }]
-    });
+    const result = await runBatch(
+      store,
+      {
+        ...spec,
+        axes: [{ path: 'canvas.width', range: { from: 128, to: 151, steps: 24 } }]
+      },
+      {
+        onProgress(completed) {
+          // Fast batches can finish between timer ticks. Wait for a write at each checkpoint.
+          if (completed === 8 || completed === 16) {
+            expect(Atomics.wait(ticks, 0, Atomics.load(ticks, 0), 2000)).not.toBe('timed-out');
+          }
+        }
+      }
+    );
     expect(store.listBatchRolls(result.batchId).rolls).toHaveLength(24);
     const reader = new Database(file, { readonly: true });
     try {

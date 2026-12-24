@@ -53,9 +53,9 @@ The Fly app exposes the same triangle server over Streamable HTTP (protocol `202
 }
 ```
 
-Set the matching Fly secret `MCP_BEARER_TOKEN` (once per app) and put the same value in your local `MCP_TOKEN` env. Token-minting steps are kept privately, not in this repo.
+Open [MCP access](/settings/mcp) as the owner and generate a scoped personal token. Store it in the client’s secure token field or local `MCP_TOKEN`. The optional Fly `MCP_BEARER_TOKEN` is a separate unrestricted operator credential.
 
-If `MCP_BEARER_TOKEN` is unset, `/mcp` answers `503` with `WWW-Authenticate: Bearer` and the rest of the app still boots. Missing or wrong tokens are `401` with the same challenge. Browser requests whose `Origin` is not this app's exact origin (scheme+host+port) or an origin in `MCP_ALLOWED_ORIGINS` get `403`. Clients that send no `Origin` (Cursor, curl) are allowed.
+If neither owner authentication nor an operator secret is configured, `/mcp` answers `503` with `WWW-Authenticate: Bearer` and the rest of the app still boots. Missing or wrong tokens are `401` with the same challenge. Browser requests whose `Origin` is not this app's exact origin (scheme+host+port) or an origin in `MCP_ALLOWED_ORIGINS` get `403`. Clients that send no `Origin` (Cursor, curl) are allowed.
 
 ## From the terminal (CLI)
 

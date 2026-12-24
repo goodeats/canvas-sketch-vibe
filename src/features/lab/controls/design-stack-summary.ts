@@ -33,6 +33,7 @@ function paintSummary(entry: StackEntry, fallback: string): DesignStackSummary {
   } else if (basis === 'none') {
     swatch = null;
   }
+  if (entry.skip === true) detail += ' + skip';
   if (opacity !== undefined && opacity < 1) detail = `${detail} · ${Math.round(opacity * 100)}%`;
   return { title: label ?? fallback, detail, swatch, opacity };
 }

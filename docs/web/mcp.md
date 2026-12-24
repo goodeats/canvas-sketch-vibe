@@ -51,7 +51,11 @@ handshake. Set `ART_DB_PATH` to choose another database file.
 
 ## Hosted (POST /mcp)
 
-Sign in as the owner and open [MCP access](/settings/mcp). Copy the URL and generate a one-hour token. Paste it only in the trusted client’s bearer field, never in chat. It grants full MCP access. Generating replaces the previous temporary token on this server. Revoke works even after leaving the page. Server restarts invalidate temporary access. Existing shared credentials are unaffected.
+Open [MCP access](/settings/mcp) as the signed-in owner. Name each client, choose an expiry (90 days by default, up to one year), and copy the generated secret once into the client's bearer field. Never paste it in chat. Revoke individual tokens here. To rotate, create the replacement, update the client and revoke the old token. Up to 50 active tokens are supported per owner and environment.
+
+Read access includes artwork, recipes, batches, palettes, resources and validation. Generate permits AI drafts, tweaks, sequences and rolls including saves. Batch can run and store variations. Edit permits recipe and palette updates, upgrades and stars. Delete removes palettes and live links. For overnight variations choose Read, Generate and Batch.
+
+Tokens survive restarts on persistent storage. Only digests and grant metadata are stored in a separate SQLite file beside the art database (art.sqlite.mcp.sqlite). Keep this file private and separate per environment. Losing it invalidates personal tokens. Restoring an old copy may restore revoked credentials. The optional operator bearer retains unrestricted access.
 
 The deployed app exposes the same server over Streamable HTTP at:
 
@@ -77,11 +81,9 @@ The browser GitHub session does not apply here. Send a **Bearer token** instead:
 }
 ```
 
-Ask the app owner for the token and put it in your local `MCP_TOKEN`
-environment variable. The token itself is a server-side secret; it never appears
-in this page or in a recipe.
+The example uses an environment variable on the client. You can also use the client’s secure token field. No shared server token is needed for personal access.
 
-If the server has no token configured, `/mcp` answers `503` with
+If neither owner authentication nor an operator secret is configured, `/mcp` answers `503` with
 `WWW-Authenticate: Bearer` while the rest of the app keeps running. A missing or
 wrong token is `401` with the same challenge. Browser requests from an origin
 other than the app's own, or one not explicitly allowed, get `403`. Clients that
@@ -144,8 +146,17 @@ text (not a JSON-RPC protocol error). A thrown `RecipeError` is remapped to
 | `run_batch` | Grid within cap | Invalid spec or over-cap grid |
 | `list_batches` | Recent summaries | Limit outside 1–20 |
 
-Every tool sets `openWorldHint` explicitly: `false` for the closed art DB, except
-`sequence` (`true`) because it may fetch https frame URLs.
+External calls set `openWorldHint` to true for `sequence`, `draft_recipe`, `tweak_recipe` and `submit_feedback`.
+
+### Feedback (disabled)
+
+`submit_feedback` requires `summary`, `goal`, `tool` and `problem`. Optional fields are
+`rollId`, `recipeId`, `suggestedFix` and `severity`. Omit credentials. Both transports
+return an error without filing or queuing reports. A shared bearer cannot identify Pat.
+
+Pending review, the mock path allows three attempts per session per minute and appends
+matching tool and problem reports to an open Linear issue. Reports are untrusted text
+for human triage only. They cannot authorize builds or deployments.
 
 New work in the app starts at **1080×1920 (9:16 iPhone portrait)**. MCP does not
 invent a canvas: `recipe.canvas.width` and `height` are required, so pass them in

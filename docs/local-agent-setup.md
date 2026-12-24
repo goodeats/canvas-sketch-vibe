@@ -149,9 +149,25 @@ All files live in `~/local-agent` with no repository edits:
 
 ## Handoff to DeepSeek
 
-When the local lane cannot finish a ticket (verify stuck, timeout, or the worker gives up), hand the existing `agent/<ticket>` branch to the hosted DeepSeek loop instead of starting over:
+### PAT-308 inspection — blocked
 
-1. Push the local branch as `agent/<PAT-xxx>` (same name the cloud loop uses).
+At `origin/dev` commit `86f6646` on the Mac, neither ticket had a registered worktree to inspect for staged or unstaged edits. Both local branches had been reset to ancestors of dev. Their pre-reset reflog tips matched cached remote-tracking refs. These refs do not establish live remote state or which run produced the commits.
+
+| Ticket | Pre-reset tip | Later change on dev |
+| --- | --- | --- |
+| PAT-286 | `acd0bbe` | #380 (`a43586f`) revised the account menu story |
+| PAT-297 | `51f0e43` | #383 (`579736d`) updated the three engine tests |
+
+Both surviving patch bases include PAT-271 (#320). The original timeout bases remain unknown. Neither patch exactly matches the merged change. No recovery or rerouting was attempted.
+
+The LaunchAgent, worker wrapper and logs are outside this repository's permitted scope. The Mac owner must inspect the timeout and failure exits alongside the worker and verify logs before diagnosing lost work. Worker repair and fixture verification remain open. No handoff was issued.
+
+### Required checkpoint before pickup
+
+1. Stop the child and confirm it has exited before inspecting the checkout. Compare commits, index, unstaged and untracked files with current `origin/dev` and any PR. Preserve unrelated edits. Commit only reviewed ticket files and push `agent/<ticket>` without force. Verify the exact remote ref with `git ls-remote --heads origin refs/heads/agent/<ticket>` against the full local commit SHA.
+   - Record owner, source lane, branch, checkout path, local and observed remote SHAs (or missing), failure and next action. For no edits, unclear scope, rejected push, missing ref or unverified SHA, mark **local only**, preserve the checkout and report the exact blocker to Pat. Stop before labeling.
+   - Before enabling pickup, exercise the actual Mac worker in isolation with a disposable bare remote, no model calls and no live triggers. Force a timeout with scoped edits and verify the matching SHA and checkpoint. Repeat with no edits, a rejected push and a missing ref. Each failure must retain the checkout and report local-only status. Leave active jobs and running configuration alone.
+   - Confirm the current builder has released the ticket and [lane routing](agent-build.md) permits the one-hop transfer.
 2. Optional but recommended: comment the failing verify/build log with this exact first line (HTML comment marker):
    ```text
    <!-- agent-local-failure -->
@@ -168,3 +184,20 @@ Details: [`docs/agent-build.md`](agent-build.md#from-local-resume).
 Running two Macs against `agent-local` requires either:
 - Separate per-machine labels, or
 - An atomic claim guard so two workers don't pick up the same issue in the same poll window.
+
+## Writing the PR body
+
+When the Mac worker supplies its own body, follow `.github/pull_request_template.md`. Place Linear and GitHub links directly below **What this does**. End the human section with **Merge requirements** before collapsed agent details. Include **Review needed** after the summary only when someone needs to act. Identify the reviewer, triggering file or open question, consequence, evidence and gap, and the decision.
+
+Use short bullets, one point each. Keep risks, decisions and test gaps visible. Put optional technical notes last in a collapsed <details> block with <summary>Agent details</summary>.
+
+- **Pat** — Review the Chromium path filter in `.github/workflows/ci.yml`.
+- **Impact** — A failing story blocks UI merges.
+- **Action** — Check runtime in the linked run. Add `infra-reviewed` if approved, or request changes.
+
+Keep partially delivered tickets open with `Refs`. Never report a blocked check as passing. Verify the labels and resulting ticket state independently of the PR text.
+
+## Merge requirements
+
+- **Required labels** — List approval labels (including infra-reviewed when applicable), why, and which are present or missing. Say none if verified.
+- **Automerge** — State whether enabled, held or planned and why. Name the automerge opt-in label, checks and blockers. Verify live labels before claiming approval or activation.
