@@ -4,6 +4,7 @@ import { type ChangeEvent, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { type ImageFit, removeImage, setImage, setImageFit } from '../lab-draft';
 import { readLabPng } from '../lab-png';
+import { BackgroundCutout } from './background-cutout';
 import { Field, SelectField } from './field-helpers';
 import type { LayerGroupProps } from './layer-group-props';
 
@@ -89,6 +90,13 @@ export function LayerImageFields({
                   backgroundImage: 'repeating-conic-gradient(var(--border) 0 25%, transparent 0 50%)',
                   backgroundSize: '12px 12px'
                 }}
+              />
+            ) : null}
+            {imageUri?.startsWith('data:image/png;base64,') && !converting ? (
+              <BackgroundCutout
+                key={imageUri}
+                uri={imageUri}
+                apply={(uri) => edit((next) => setImage(next, uri, image?.fit ?? 'cover'))}
               />
             ) : null}
           </div>
