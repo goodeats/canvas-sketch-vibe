@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { formatSuiteSummary, workflowSummary } from './ci-suite-summary.js';
@@ -99,5 +100,40 @@ describe('workflowSummary', () => {
     const result = workflowSummary(1, 'success failure', 'unavailable');
     expect(result).toContain('| Dependencies | passed | — | — |');
     expect(result).toContain('| Structure | failed | — | — |');
+  });
+});
+
+describe('parallel verification', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  it('runs the required gate even for skipped and failed dependencies', () => {
+    expect(workflow).toContain('needs: [changes, suites]\n    if: always()');
+    expect(workflow).toContain('fail-fast: false');
+    expect(workflow).toContain('suite: [app, core, mcp]');
+    const gate = workflow.split('      - name: Check verification results')[1].split('run: |')[1];
+    for (const CHANGES of ['success', 'cancelled', 'failure', 'skipped']) {
+      for (const DOCS_ONLY of ['true', 'false', '']) {
+        for (const SUITES of ['success', 'failure', 'skipped', 'cancelled']) {
+          const { status, error } = spawnSync('bash', ['-c', gate], { env: { CHANGES, DOCS_ONLY, SUITES } });
+          expect(error).toBeUndefined();
+          expect(status === 0).toBe(
+            CHANGES === 'success' && SUITES === (DOCS_ONLY === 'true' ? 'skipped' : 'success')
+          );
+        }
+      }
+    }
+  });
+  it('reports only the selected suites on each runner', () => {
+    for (const lane of ['core', 'mcp', 'app']) {
+      const result = workflowSummary(
+        1,
+        'success success success success success failure success success skipped skipped',
+        '',
+        lane
+      );
+      expect(result).toContain('| Dependencies | passed');
+      expect(result.includes('| Core | failed')).toBe(lane === 'core');
+      expect(result.includes('| MCP | passed')).toBe(lane === 'mcp');
+      expect(result.includes('| Build | passed')).toBe(lane === 'app');
+    }
   });
 });
