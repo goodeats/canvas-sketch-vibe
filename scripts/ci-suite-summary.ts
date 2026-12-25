@@ -68,7 +68,7 @@ type Job = {
   steps: { name: string; number: number; started_at?: string; completed_at?: string }[];
 };
 
-export function workflowSummary(runId: number, outcomes: string, metadata: string) {
+export function workflowSummary(runId: number, outcomes: string, metadata: string, suite = '') {
   let job: Job | undefined;
   try {
     const data = JSON.parse(metadata);
@@ -77,27 +77,35 @@ export function workflowSummary(runId: number, outcomes: string, metadata: strin
     // The API may be unavailable or still publishing the job. Runner outcomes are authoritative.
   }
   const results = outcomes.trim().split(/\s+/);
+  const lane = ['app', 'core', 'mcp'].includes(suite) ? suite : '';
   return formatSuiteSummary(
-    suites.map((name, index): SuiteResult => {
-      const outcome = results[index];
-      const status =
-        outcome === 'success'
-          ? 'passed'
-          : outcome === 'failure'
-            ? 'failed'
-            : outcome === 'skipped'
-              ? 'skipped'
-              : undefined;
-      const row = job?.steps.find((step) => step?.name === name);
-      if (!row || status === 'skipped') return { name, status };
-      return {
-        name,
-        status,
-        durationMs: Date.parse(row.completed_at ?? '') - Date.parse(row.started_at ?? ''),
-        step: { runId, jobId: job.id, number: row.number }
-      };
-    })
-  );
+    suites
+      .map((name, index): SuiteResult => {
+        const outcome = results[index];
+        const status =
+          outcome === 'success'
+            ? 'passed'
+            : outcome === 'failure'
+              ? 'failed'
+              : outcome === 'skipped'
+                ? 'skipped'
+                : undefined;
+        const row = job?.steps.find((step) => step?.name === name);
+        if (!row || status === 'skipped') return { name, status };
+        return {
+          name,
+          status,
+          durationMs: Date.parse(row.completed_at ?? '') - Date.parse(row.started_at ?? ''),
+          step: { runId, jobId: job.id, number: row.number }
+        };
+      })
+      .filter(
+        ({ name }) =>
+          !lane ||
+          name === 'Dependencies' ||
+          (name === 'Core' || name === 'MCP' ? name.toLowerCase() : 'app') === lane
+      )
+  ).replace('## CI suites', lane ? `## CI suites — ${lane}` : '## CI suites');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -105,7 +113,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     workflowSummary(
       Number(process.env.GITHUB_RUN_ID),
       process.env.SUITE_OUTCOMES ?? '',
-      readFileSync(0, 'utf8')
+      readFileSync(0, 'utf8'),
+      process.env.CI_SUITE
     )
   );
 }
