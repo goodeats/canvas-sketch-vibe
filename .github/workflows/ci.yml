@@ -16,6 +16,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read # Step timestamps and job links for the run summary
 
 jobs:
   verify:
@@ -50,11 +51,37 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - if: steps.docs.outputs.docs_only != 'true'
+      - name: Dependencies
+        id: install
+        if: steps.docs.outputs.docs_only != 'true'
         run: npm ci
-      - if: steps.docs.outputs.docs_only != 'true'
-        run: npm run verify
-      - if: steps.docs.outputs.docs_only != 'true'
+      - name: Structure
+        id: structure
+        if: steps.docs.outputs.docs_only != 'true'
+        run: npm run check:structure
+      - name: Lint
+        id: lint
+        if: steps.docs.outputs.docs_only != 'true'
+        run: npm run lint
+      - name: Typecheck
+        id: types
+        if: steps.docs.outputs.docs_only != 'true'
+        run: npm run typecheck
+      - name: Unit
+        id: unit
+        if: steps.docs.outputs.docs_only != 'true'
+        run: npm run test:unit
+      - name: Core
+        id: core
+        if: steps.docs.outputs.docs_only != 'true'
+        run: npm run test:core
+      - name: MCP
+        id: mcp
+        if: steps.docs.outputs.docs_only != 'true'
+        run: npm run test:mcp
+      - name: Build
+        id: build
+        if: steps.docs.outputs.docs_only != 'true'
         run: npm run build
       - name: Select Storybook regression checks
         if: steps.docs.outputs.docs_only != 'true'
@@ -74,8 +101,26 @@ jobs:
           fi
           echo "selected=$selected" >> "$GITHUB_OUTPUT"
       - name: Install Chromium
+        id: chromium
         if: steps.stories.outputs.selected == 'true'
         run: npx playwright install --with-deps chromium
       - name: Run Storybook regression checks
+        id: storybook
         if: steps.stories.outputs.selected == 'true'
         run: time npm run test:stories
+      - name: Publish CI suite summary
+        if: always() && !cancelled()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUITE_OUTCOMES: >-
+            ${{ steps.install.outcome }} ${{ steps.structure.outcome }} ${{ steps.lint.outcome }}
+            ${{ steps.types.outcome }} ${{ steps.unit.outcome }} ${{ steps.core.outcome }}
+            ${{ steps.mcp.outcome }} ${{ steps.build.outcome }} ${{ steps.chromium.outcome }}
+            ${{ steps.storybook.outcome }}
+        run: |
+          # Keep credentials out of the renderer. Missing metadata must not mask a failure.
+          endpoint="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs"
+          metadata=$(timeout 10s gh api "$endpoint" --jq '.jobs[] | select(.name=="verify + build") | {id, steps}' 2>/dev/null) || metadata=''
+          unset GH_TOKEN
+          printf '%s' "$metadata" | node --experimental-strip-types scripts/ci-suite-summary.ts >> "$GITHUB_STEP_SUMMARY"

@@ -179,3 +179,9 @@ every changed file is an operator doc. A new doc outside that list still runs fu
   `triangle-mcp/test/server.e2e.test.ts` (~83s) and the core E2E files (`store.e2e`, `cli.e2e`,
   `engine-compat.e2e`). Any future verify speedup should start there; no test was skipped or
   weakened here.
+
+### Reading CI timings
+
+Open the CI run summary to see each suite in the **verify + build** job. Follow **View step** to inspect a failure in Actions. Commands run in the same order as local `npm run verify`, then build and the selected Storybook checks. A failure stops subsequent suites. Operator-docs-only runs skip the suites and keep the required check.
+
+The summary reads runner outcomes and read-only Actions metadata for this run attempt. A dash indicates unavailable timing or link data. Summary failures cannot change the verification verdict. When changing the verify command, update the workflow steps, outcome order and suite names in `scripts/ci-suite-summary.ts` together. Run `npm run test:unit -- scripts/ci-suite-summary.test.ts` to check alignment.

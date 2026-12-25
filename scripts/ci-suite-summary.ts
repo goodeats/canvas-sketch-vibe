@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
 export interface SuiteResult {
   name?: string;
   status?: 'passed' | 'failed' | 'skipped';
@@ -44,4 +47,65 @@ export function formatSuiteSummary(suites: readonly SuiteResult[] = []): string 
       return `| ${suiteName(name)} | ${result} | ${duration(durationMs)} | ${stepLink(step)} |`;
     })
   ].join('\n');
+}
+
+// These names must match the workflow. Never copy arbitrary API fields or step outputs to Markdown.
+const suites = [
+  'Dependencies',
+  'Structure',
+  'Lint',
+  'Typecheck',
+  'Unit',
+  'Core',
+  'MCP',
+  'Build',
+  'Install Chromium',
+  'Run Storybook regression checks'
+];
+
+type Job = {
+  id: number;
+  steps: { name: string; number: number; started_at?: string; completed_at?: string }[];
+};
+
+export function workflowSummary(runId: number, outcomes: string, metadata: string) {
+  let job: Job | undefined;
+  try {
+    const data = JSON.parse(metadata);
+    if (Array.isArray(data?.steps)) job = data;
+  } catch {
+    // The API may be unavailable or still publishing the job. Runner outcomes are authoritative.
+  }
+  const results = outcomes.trim().split(/\s+/);
+  return formatSuiteSummary(
+    suites.map((name, index): SuiteResult => {
+      const outcome = results[index];
+      const status =
+        outcome === 'success'
+          ? 'passed'
+          : outcome === 'failure'
+            ? 'failed'
+            : outcome === 'skipped'
+              ? 'skipped'
+              : undefined;
+      const row = job?.steps.find((step) => step?.name === name);
+      if (!row || status === 'skipped') return { name, status };
+      return {
+        name,
+        status,
+        durationMs: Date.parse(row.completed_at ?? '') - Date.parse(row.started_at ?? ''),
+        step: { runId, jobId: job.id, number: row.number }
+      };
+    })
+  );
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  console.log(
+    workflowSummary(
+      Number(process.env.GITHUB_RUN_ID),
+      process.env.SUITE_OUTCOMES ?? '',
+      readFileSync(0, 'utf8')
+    )
+  );
 }
