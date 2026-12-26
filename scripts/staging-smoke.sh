@@ -2,7 +2,10 @@
 # Post-deploy contract check for staging. Talks only to https://staging.traingles.com
 # (never *.fly.dev). Waits until /healthz reports STAGING_SMOKE_SHA, up to about 3
 # minutes, then fails the run immediately if that commit breaks a contract.
-# Never prints the Sentry DSN.
+# Never prints the Sentry DSN or MCP_SMOKE_TOKEN_STAGING.
+#
+# When MCP_SMOKE_TOKEN_STAGING is set, also runs scripts/mcp-smoke.ts (authenticated
+# draft_recipe → validate_recipe → tiny run_batch). When unset, logs a notice and skips.
 #
 #   STAGING_SMOKE_SHA=<40-hex> scripts/staging-smoke.sh
 # Tests point STAGING_SMOKE_URL at a local server and set STAGING_SMOKE_ALLOW_ANY_HOST=1.
@@ -96,6 +99,14 @@ check_mcp() {
     return 1
   fi
   echo "POST /mcp 401"
+}
+
+# Authenticated MCP contract (PAT-409). Skips cleanly when MCP_SMOKE_TOKEN_STAGING is unset.
+# Implementation is TypeScript (scripts/mcp-smoke.ts); never prints the token.
+check_mcp_authenticated() {
+  local here
+  here="$(cd "$(dirname "$0")" && pwd)"
+  MCP_SMOKE_URL="$URL" node --experimental-strip-types "$here/mcp-smoke.ts" --mode staging
 }
 
 check_sentry() {
@@ -224,6 +235,7 @@ run_once() {
   echo "GET /healthz 200 commit ${SHA}"
   check_login || return 1
   check_mcp || return 1
+  check_mcp_authenticated || return 1
   check_sentry || return 1
   check_debug || return 1
   check_origin || return 1
