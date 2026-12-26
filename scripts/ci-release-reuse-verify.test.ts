@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { decideReleaseCiReuse, isDevToMainReleasePr } from './ci-release-reuse-verify.js';
-import { VERIFY_CHECK_NAME } from './deploy-reuse-verify.js';
+import {
+  decideReleaseCiReuse,
+  isDevToMainReleasePr,
+  findSuccessfulVerify as releaseFindSuccessfulVerify,
+  VERIFY_CHECK_NAME
+} from './ci-release-reuse-verify.js';
+import { findSuccessfulVerify as deployFindSuccessfulVerify } from './deploy-reuse-verify.js';
 
 function successRun(extra = {}) {
   return {
@@ -21,6 +26,22 @@ describe('isDevToMainReleasePr', () => {
     expect(isDevToMainReleasePr('dev', 'dev')).toBe(false);
     expect(isDevToMainReleasePr('', 'dev')).toBe(false);
     expect(isDevToMainReleasePr(null, null)).toBe(false);
+  });
+});
+
+describe('findSuccessfulVerify parity with deploy', () => {
+  it('accepts and rejects the same check-run shapes as deploy-reuse-verify', () => {
+    const cases = [
+      [successRun()],
+      [{ name: VERIFY_CHECK_NAME, status: 'completed', conclusion: 'failure' }],
+      [{ name: VERIFY_CHECK_NAME, status: 'in_progress', conclusion: null }],
+      [{ name: VERIFY_CHECK_NAME, status: 'completed', conclusion: '' }],
+      [{ name: 'branch flow', status: 'completed', conclusion: 'success' }],
+      []
+    ];
+    for (const checkRuns of cases) {
+      expect(releaseFindSuccessfulVerify(checkRuns).ok).toBe(deployFindSuccessfulVerify(checkRuns).ok);
+    }
   });
 });
 

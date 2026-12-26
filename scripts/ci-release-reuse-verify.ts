@@ -5,14 +5,19 @@
 //
 // Fail open: any API/env problem → reused=false so verify still runs.
 //
-//   BASE_REF=main HEAD_REF=dev GITHUB_SHA=… GH_REPO=… GH_TOKEN=… \
+// Self-contained (no local imports): CI runs this with
+// `node --experimental-strip-types` before npm ci / tsx exist. Keep the
+// check-run rules aligned with findSuccessfulVerify in deploy-reuse-verify.ts
+// (parity covered by unit tests).
+//
+//   BASE_REF=main HEAD_REF=dev GITHUB_SHA=… GH_REPO=… GH_TOKEN=…
 //     [GITHUB_RUN_ID=…] node --experimental-strip-types scripts/ci-release-reuse-verify.ts
 //
-// Prints `reused=true|false` and a reason. Same check-run rules as
-// findSuccessfulVerify in deploy-reuse-verify.ts (exact name, completed, success).
+// Prints `reused=true|false` and a reason.
 
 import { pathToFileURL } from 'node:url';
-import { findSuccessfulVerify, ghApi, VERIFY_CHECK_NAME } from './deploy-reuse-verify.js';
+
+export const VERIFY_CHECK_NAME = 'verify + build';
 
 /**
  * Release PRs are `dev` → `main` only (branch-flow rule).
@@ -26,8 +31,29 @@ export function isDevToMainReleasePr(baseRef, headRef) {
 }
 
 /**
+ * Same rules as deploy-reuse-verify.findSuccessfulVerify: exact name, completed,
+ * non-empty success conclusion.
+ *
+ * @param {{ name?: string, status?: string, conclusion?: string | null, html_url?: string, check_suite?: { id?: number }, id?: number }[]} checkRuns
+ * @param {{ excludeRunId?: string | null }} [opts]
+ * @returns {{ ok: boolean, detail: string }}
+ */
+export function findSuccessfulVerify(checkRuns, opts: { excludeRunId?: string | null } = {}) {
+  if (!Array.isArray(checkRuns)) return { ok: false, detail: 'no check runs' };
+  const exclude = opts.excludeRunId ? String(opts.excludeRunId) : null;
+  for (const run of checkRuns) {
+    if (!run || run.name !== VERIFY_CHECK_NAME) continue;
+    if (String(run.status || '').toLowerCase() !== 'completed') continue;
+    if (String(run.conclusion || '').toLowerCase() !== 'success') continue;
+    if (exclude && run.check_suite && String(run.check_suite.id) === exclude) continue;
+    return { ok: true, detail: run.html_url || `check-run ${run.id ?? 'ok'}` };
+  }
+  return { ok: false, detail: 'no successful verify + build' };
+}
+
+/**
  * Pure decision: reuse only for release PRs when the exact head SHA already has
- * a completed successful verify + build (non-empty conclusion via findSuccessfulVerify).
+ * a completed successful verify + build.
  *
  * @param {{
  *   baseRef?: string | null,
@@ -61,6 +87,28 @@ export function decideReleaseCiReuse(input) {
     reused: false,
     reason: `${found.detail}; running verify`
   };
+}
+
+/**
+ * @param {string} repo
+ * @param {string} token
+ * @param {string} path
+ * @returns {Promise<unknown>}
+ */
+export async function ghApi(repo, token, path) {
+  const response = await fetch(`https://api.github.com/repos/${repo}${path}`, {
+    headers: {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${token}`,
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'canvas-sketch-vibe-ci-release-reuse-verify'
+    }
+  });
+  if (!response.ok) {
+    const body = await response.text();
+    throw new Error(`GitHub API ${path} → ${response.status}: ${body.slice(0, 200)}`);
+  }
+  return response.json();
 }
 
 /**
