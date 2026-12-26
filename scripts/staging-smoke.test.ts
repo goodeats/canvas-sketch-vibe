@@ -110,10 +110,17 @@ describe('staging smoke', () => {
     const { server, url } = await listen(healthy);
     try {
       const started = Date.now();
-      const result = await run(url, { STAGING_SMOKE_DEADLINE_SEC: '5', STAGING_SMOKE_INTERVAL_SEC: '1' });
+      const result = await run(url, {
+        STAGING_SMOKE_DEADLINE_SEC: '5',
+        STAGING_SMOKE_INTERVAL_SEC: '1',
+        // Ensure authenticated MCP smoke is skipped (secret not configured yet).
+        MCP_SMOKE_TOKEN_STAGING: ''
+      });
       expect(result.code, result.stdout + result.stderr).toBe(0);
       expect(result.stdout).toContain('staging smoke passed');
       expect(result.stdout).toContain('environment=staging');
+      expect(result.stdout + result.stderr).toContain('MCP_SMOKE_TOKEN_STAGING');
+      expect(result.stdout + result.stderr).toContain('skipping');
       expect(result.stdout + result.stderr).not.toContain('secret-dsn');
       expect(Date.now() - started).toBeLessThan(5000);
     } finally {
