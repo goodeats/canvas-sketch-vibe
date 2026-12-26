@@ -1,7 +1,8 @@
 import type { LabIssue } from '@shared/rolls/lab';
-import { Check, Copy, Maximize2 } from 'lucide-react';
+import { Maximize2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { CopyRecipeButton } from '@/components/ui/copy-recipe-button';
 import {
   Dialog,
   DialogClose,
@@ -107,23 +108,6 @@ function RecipeJsonMessages({ parseError, issues }: { parseError: string | null;
         </ul>
       ) : null}
     </>
-  );
-}
-
-function CopyRecipeButton({
-  copied,
-  onCopy,
-  className
-}: {
-  copied: boolean;
-  onCopy: () => void;
-  className?: string;
-}) {
-  return (
-    <Button type="button" variant="outline" className={className} onClick={onCopy}>
-      {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-      <span>{copied ? 'Copied' : 'Copy'}</span>
-    </Button>
   );
 }
 

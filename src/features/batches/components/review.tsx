@@ -3,6 +3,7 @@ import { useHotkey } from '@tanstack/react-hotkeys';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
+import { RollViewer } from '@/features/rolls/components/roll-viewer';
 import { type Bulk, BulkBar, type Density, type Filter, Tile, Toolbar, widths } from './controls';
 
 const storageKey = 'batch-density';
@@ -11,6 +12,7 @@ export function Review({ id, initial }: { id: string; initial: BatchRoll[] }) {
   const [filter, setFilter] = useState<Filter>('unreviewed');
   const [density, setDensity] = useState<Density>('compact');
   const [index, setIndex] = useState(0);
+  const [viewing, setViewing] = useState<string | null>(null);
   const [peek, setPeek] = useState(false);
   const [help, setHelp] = useState(false);
   const [undo, setUndo] = useState<BatchRoll>();
@@ -124,7 +126,7 @@ export function Review({ id, initial }: { id: string; initial: BatchRoll[] }) {
       { action }
     );
   }
-  const options = { ignoreInputs: true, preventDefault: true };
+  const options = { ignoreInputs: true, preventDefault: true, enabled: viewing === null };
   useHotkey('K', () => decide('kept'), options);
   useHotkey('S', () => decide('kept'), options);
   useHotkey('X', () => decide('rejected'), options);
@@ -189,6 +191,7 @@ export function Review({ id, initial }: { id: string; initial: BatchRoll[] }) {
                 active={roll === current}
                 varied={varied}
                 width={width}
+                onExpand={setViewing}
                 onSelect={() => {
                   move(first * columns + i);
                   setPeek(true);
@@ -198,6 +201,7 @@ export function Review({ id, initial }: { id: string; initial: BatchRoll[] }) {
           </div>
         </div>
       </div>
+      <RollViewer rolls={visible} openId={viewing} onOpenChange={setViewing} />
       {peek && current && (
         <div className="flex max-h-[32dvh] gap-3 overflow-auto border-t py-2 text-sm">
           <img

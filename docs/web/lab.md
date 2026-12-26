@@ -26,7 +26,8 @@ same session. **Help** opens the [Guides](/guides).
 
 From a saved roll, choose **Open in Lab** on the roll page. On a phone it is
 under **More actions**. Lab loads that roll's recipe, seed, and pinned engine;
-the saved roll stays exactly as it was.
+the saved roll stays exactly as it was. On a phone, the expand button opens
+that saved roll fullscreen. Choose **JSON** to view or copy its saved recipe.
 
 ## Canvas size and aspect
 

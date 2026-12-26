@@ -1,7 +1,9 @@
 import { PublicImageSaveButton } from '@features/export/public-image-save-button';
+import { RollViewer, RollViewerButton } from '@features/rolls/components/roll-viewer';
 import { buildRollDownloadName } from '@shared/rolls/feed';
 import type { PublicShare } from '@shared/rolls/shares';
 import { isShareSlug } from '@shared/rolls/shares';
+import { useState } from 'react';
 import {
   data,
   isRouteErrorResponse,
@@ -56,6 +58,14 @@ export const meta: MetaFunction<typeof loader> = ({ data: loaded }) => {
 
 export function PublicShareRoute() {
   const { share } = useLoaderData<typeof loader>();
+  const [viewing, setViewing] = useState<string | null>(null);
+  const roll = {
+    id: share.slug,
+    recipe: share.recipe,
+    seed: share.seed,
+    artSrc: share.imagePath,
+    recipeJson: share.includeRecipe ? (share.recipeJson ?? null) : null
+  };
   const label = share.seed ? `${share.recipe}, seed ${share.seed}` : share.recipe;
   const imageHeight = Math.max(
     1,
@@ -71,13 +81,21 @@ export function PublicShareRoute() {
   return (
     <main className="bg-mat flex min-h-svh flex-col items-center px-4 py-6 md:py-10">
       <article className="flex w-full max-w-4xl min-w-0 flex-col gap-4">
-        <img
-          src={share.imagePath}
-          alt={label}
-          width={share.pngWidth}
-          height={imageHeight}
-          className="h-auto w-full rounded-sm object-contain"
-        />
+        <div className="relative">
+          <img
+            src={share.imagePath}
+            alt={label}
+            width={share.pngWidth}
+            height={imageHeight}
+            className="h-auto w-full rounded-sm object-contain"
+          />
+          <RollViewerButton
+            roll={roll}
+            onOpen={setViewing}
+            className="absolute top-2 right-2 bg-background/90"
+          />
+        </div>
+        <RollViewer rolls={[roll]} openId={viewing} onOpenChange={setViewing} />
         <header className="flex min-w-0 flex-col gap-2">
           <h1 className="text-2xl font-semibold tracking-tight break-words">{share.recipe}</h1>
           <p className="text-muted-foreground font-mono text-xs break-all tabular-nums">

@@ -1,4 +1,5 @@
 import { formatCreated } from '@features/rolls/components/roll-time';
+import { RollViewer, RollViewerButton } from '@features/rolls/components/roll-viewer';
 import { type ArtworkSummary, artworkPath } from '@shared/studio/artworks';
 import { CAMPAIGN_STATUS_LABELS, campaignPath, campaignVariantCount } from '@shared/studio/campaigns';
 import {
@@ -18,6 +19,7 @@ import {
 } from '@shared/studio/offers';
 import { PUBLICATION_STATUS_LABELS, publicationPath } from '@shared/studio/publications';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import { Form, Link, useNavigation } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -29,10 +31,12 @@ import { ExportSheetTrigger } from '@/features/export/export-sheet';
 function AssignedArtwork({
   offer,
   artwork,
-  canRemove
+  canRemove,
+  onExpand
 }: {
   offer: OfferDetail;
   artwork: OfferDetail['artworks'][number];
+  onExpand: (id: string) => void;
   canRemove: boolean;
 }) {
   return (
@@ -55,6 +59,7 @@ function AssignedArtwork({
         </span>
       </Link>
       <div className="flex shrink-0 items-start gap-1">
+        <RollViewerButton roll={artwork} onOpen={onExpand} />
         <ExportSheetTrigger
           className="min-h-11"
           label="Export"
@@ -99,6 +104,7 @@ export function OfferDetailView({
   result?: OfferActionResult | null;
 }) {
   const navigation = useNavigation();
+  const [viewing, setViewing] = useState<string | null>(null);
   const busy = navigation.state !== 'idle';
   const assigned = new Set(offer.artworks.map((artwork) => artwork.id));
   const available = artworks.filter((artwork) => !assigned.has(artwork.id));
@@ -106,6 +112,7 @@ export function OfferDetailView({
 
   return (
     <main className="flex min-w-0 flex-col gap-6 p-4 md:p-6">
+      <RollViewer rolls={offer.artworks} openId={viewing} onOpenChange={setViewing} />
       <div>
         <Button asChild variant="ghost" size="sm" className="-ml-2 min-h-11">
           <Link to={OFFERS_PATH}>
@@ -266,7 +273,13 @@ export function OfferDetailView({
 
         <ul className="grid min-w-0 list-none grid-cols-1 gap-2 md:grid-cols-2">
           {offer.artworks.map((artwork) => (
-            <AssignedArtwork key={artwork.id} offer={offer} artwork={artwork} canRemove={canRemove} />
+            <AssignedArtwork
+              key={artwork.id}
+              offer={offer}
+              artwork={artwork}
+              canRemove={canRemove}
+              onExpand={setViewing}
+            />
           ))}
         </ul>
 

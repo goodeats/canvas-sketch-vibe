@@ -30,8 +30,12 @@ The feed uses real paths: a filtered view is still `/rolls` (or
 Choose a tile to open `/rolls/<rollId>`. On desktop the detail sits beside the
 feed; on a phone it is a full page.
 
-- Tap the large preview to open it fullscreen. **Back to Rolls** returns to the
-  feed.
+- Tap the large preview to open it fullscreen. On a phone, the expand button
+  also opens a roll directly from the feed or a batch contact sheet. Use
+  **Previous roll** and **Next roll** to browse the current list. **JSON** shows
+  the saved recipe, and **Copy** copies it to the clipboard. Closing the viewer
+  returns you to the same place in the list.
+- **Back to Rolls** returns from the detail page to the feed.
 - **Star** adds or removes the roll from Starred.
 - **Re-roll** makes a child roll with a new seed. When the roll's pin is older
   than the app engine, the menu offers **Use latest engine**.

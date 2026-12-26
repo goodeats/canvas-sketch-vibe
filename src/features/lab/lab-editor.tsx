@@ -8,6 +8,7 @@ import { APP_PANELS_OPEN_DETAILS_EVENT } from '@/components/layout/app-panels';
 import { EditorLayout } from '@/components/layout/editor-layout';
 import { ExportReadySheet } from '@/features/export/export-ready-sheet';
 import type { ReadyExport } from '@/features/export/share-export';
+import { RollViewer, RollViewerButton } from '@/features/rolls/components/roll-viewer';
 import type { LabInspectorState } from './controls/layer-fields';
 import { serializeLabClipboard } from './lab-clipboard';
 import { LabComposer } from './lab-composer';
@@ -106,6 +107,7 @@ function LabSession({
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const source = open.source;
+  const [viewingRoll, setViewingRoll] = useState<string | null>(null);
   const threadFrames = open.threadFrames ?? [];
   const [startOpen, setStartOpen] = useState(!source && !open.error);
   const [recipe, setRecipe] = useState<RecipeDraft | null>(() =>
@@ -492,8 +494,8 @@ function LabSession({
       : null;
 
   useLabDocumentHotkeys({
-    enabled: !startOpen,
-    paletteEnabled: !startOpen && !flipbook,
+    enabled: !startOpen && viewingRoll === null,
+    paletteEnabled: !startOpen && !flipbook && viewingRoll === null,
     paletteOpen: composerOpen,
     onOpenPalette: () => setComposerOpen(true),
     canUndo: history.canUndo(),
@@ -575,6 +577,15 @@ function LabSession({
   const title = recipe?.name || source?.name || 'Lab';
   const focusedIndex = threadFrames.findIndex((frame) => frame.id === source?.parentRollId);
   const neighbours = frameNeighbours(threadFrames, focusedIndex);
+  const savedRoll =
+    source?.kind === 'roll' && source.parentRollId
+      ? { id: source.parentRollId, recipe: source.name, seed: source.seed }
+      : null;
+  const savedRolls = threadFrames.length
+    ? threadFrames.map((frame) => (frame.id === savedRoll?.id ? savedRoll : frame))
+    : savedRoll
+      ? [savedRoll]
+      : [];
   const onionSkinToggle = (
     <OnionSkinToggle pressed={onionSkin} onToggle={() => setOnionSkin((value) => !value)} />
   );
@@ -616,12 +627,14 @@ function LabSession({
               frames={threadFrames}
               title={title}
               onClose={closeFlipbook}
+              onExpand={setViewingRoll}
               onionSkin={onionSkin}
               onionSkinToggle={onionSkinToggle}
             />
           ) : (
             <>
               <LabStage
+                rollAction={savedRoll ? <RollViewerButton roll={savedRoll} onOpen={setViewingRoll} /> : null}
                 onOpenPiece={() => {
                   setScope('piece');
                   window.dispatchEvent(new Event(APP_PANELS_OPEN_DETAILS_EVENT));
@@ -667,6 +680,7 @@ function LabSession({
           {panel === 'flow' ? <div className="min-w-0 border-t">{controls}</div> : null}
         </div>
       )}
+      <RollViewer rolls={savedRolls} openId={viewingRoll} onOpenChange={setViewingRoll} />
       <ExportReadySheet
         ready={exportReady}
         onOpenChange={(open) => {

@@ -1,4 +1,5 @@
 import { formatCreated } from '@features/rolls/components/roll-time';
+import { RollViewer, RollViewerButton } from '@features/rolls/components/roll-viewer';
 import {
   ARTWORK_CURATION_NOTES_MAX,
   ARTWORKS_PATH,
@@ -16,7 +17,7 @@ import {
 import { type CollectionSummary, collectionPath } from '@shared/studio/collections';
 import { formatOfferPrice, type OfferSummary, offerPath } from '@shared/studio/offers';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Form, Link, useNavigation } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -89,6 +90,7 @@ export function ArtworkDetailView({
   result?: ArtworkActionResult | null;
 }) {
   const navigation = useNavigation();
+  const [viewing, setViewing] = useState<string | null>(null);
   const busy = navigation.state !== 'idle';
   const assigned = new Set(artwork.collections.map((collection) => collection.id));
   const availableCollections = collections.filter((collection) => !assigned.has(collection.id));
@@ -142,7 +144,13 @@ export function ArtworkDetailView({
       ) : null}
 
       <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <figure className="flex min-w-0 flex-col gap-2">
+        <figure className="relative flex min-w-0 flex-col gap-2">
+          <RollViewerButton
+            roll={artwork}
+            onOpen={setViewing}
+            className="absolute top-2 right-2 bg-background/90"
+          />
+          <RollViewer rolls={[artwork]} openId={viewing} onOpenChange={setViewing} />
           <img
             src={`/api/rolls/${artwork.id}.png`}
             alt={`${artwork.recipe}, seed ${artwork.seed}`}

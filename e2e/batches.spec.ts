@@ -133,3 +133,57 @@ test('compact sheet stays below 3 MB warm without roll PNGs', async ({ page }) =
   expect(bytes).toBeLessThan(3000000);
   expect(png).toEqual([]);
 });
+
+test('mobile batch fullscreen steps through rolls, copies the saved recipe, and restores the grid', async ({
+  page,
+  context
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const batch = seed(20);
+  await page.goto(`/batches/${batch.id}`);
+  const grid = page.locator('[data-batch-grid]');
+  await grid.evaluate((element) => {
+    element.scrollTop = 240;
+  });
+  const expand = grid.getByRole('button', { name: 'View Roll, seed study-20-9 fullscreen' });
+  await expand.scrollIntoViewIfNeeded();
+  const top = await grid.evaluate((element) => element.scrollTop);
+  expect(top).toBeGreaterThan(0);
+  await expand.click();
+
+  const viewer = page.getByRole('dialog');
+  await expect(viewer).toHaveAccessibleName('Roll, seed study-20-9');
+  await expect(viewer).toHaveCSS('height', '844px');
+  await expect(viewer).toHaveCSS('width', '390px');
+  await expect(viewer.getByRole('textbox', { name: 'Saved recipe' })).toHaveCount(0);
+  await expect
+    .poll(() => viewer.getByRole('img').evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
+  await page.screenshot({ path: info.outputPath('batch-fullscreen.png') });
+
+  const firstRecipe = page.waitForResponse(/\/api\/rolls\/[^/]+\.json$/);
+  await viewer.getByRole('button', { name: 'JSON', exact: true }).click();
+  const recipe = viewer.getByRole('textbox', { name: 'Saved recipe' });
+  const first = await firstRecipe;
+  const { recipe: saved } = await first.json();
+  await expect(recipe).toHaveValue(JSON.stringify(saved, null, 2));
+  await viewer.getByRole('button', { name: 'Copy', exact: true }).click();
+  await expect(viewer.getByRole('button', { name: 'Copied' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(JSON.stringify(saved, null, 2));
+  await page.screenshot({ path: info.outputPath('batch-recipe-json.png') });
+
+  const nextRecipe = page.waitForResponse(/\/api\/rolls\/[^/]+\.json$/);
+  await viewer.getByRole('button', { name: 'Next roll' }).click();
+  await expect(viewer).not.toHaveAccessibleName('Roll, seed study-20-9');
+  expect((await nextRecipe).url()).not.toBe(first.url());
+  await expect(recipe).toHaveValue(JSON.stringify(saved, null, 2));
+  await viewer.getByRole('button', { name: 'Previous roll' }).click();
+  await expect(viewer).toHaveAccessibleName('Roll, seed study-20-9');
+
+  await viewer.getByRole('button', { name: 'Exit fullscreen' }).click();
+  await expect(viewer).toBeHidden();
+  await expect(expand).toBeFocused();
+  expect(await grid.evaluate((element) => element.scrollTop)).toBe(top);
+  await expect(page).toHaveURL(`/batches/${batch.id}`);
+});
