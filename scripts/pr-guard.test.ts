@@ -282,6 +282,21 @@ describe('automerge hold (no review approval required)', () => {
     expect(automergeHold({ ...ready, labels: [{ name: 'local-experiment' }] })).toMatch(/hold/);
   });
 
+  it('honors a no-automerge label even alongside automerge', () => {
+    expect(automergeHold({ ...ready, labels: [...ready.labels, { name: 'no-automerge' }] })).toMatch(/hold/);
+  });
+
+  it.each(['Ready for testing. NO AUTOMERGE.', 'Hold for owner review.', 'HOLD for owner security review.'])(
+    'honors a body hold: %s',
+    (body) => {
+      expect(automergeHold({ ...ready, body })).toMatch(/hold/);
+    }
+  );
+
+  it('allows ordinary review notes', () => {
+    expect(automergeHold({ ...ready, body: 'Owner review completed.' })).toBeNull();
+  });
+
   it('holds an incomplete head SHA', () => {
     expect(automergeHold({ ...ready, head: { sha: 'short' } })).toMatch(/incomplete/);
     expect(automergeHold({ ...ready, head: {} })).toMatch(/incomplete/);
