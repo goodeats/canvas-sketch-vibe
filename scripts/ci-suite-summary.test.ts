@@ -61,8 +61,9 @@ describe('workflowSummary', () => {
     const { scripts } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
     const commands = [...workflow.matchAll(/^ {8}run: (npm run .+)$/gm)].map((match) => match[1]);
     expect(commands).toEqual([...scripts.verify.split(' && '), 'npm run build']);
+    // Suite-matrix step ids only (changes-job docs/reuse and Storybook select stay out).
     const names = [...workflow.matchAll(/- name: (.+)\n {8}id: (\w+)/g)].filter(
-      (m) => !['docs', 'stories'].includes(m[2])
+      (m) => !['docs', 'reuse', 'stories'].includes(m[2])
     );
     const ids = [...workflow.matchAll(/steps\.(\w+)\.outcome/g)].map((m) => m[1]);
     expect(ids).toEqual(names.map((m) => m[2]));
@@ -112,12 +113,17 @@ describe('parallel verification', () => {
     const gate = workflow.split('      - name: Check verification results')[1].split('run: |')[1];
     for (const CHANGES of ['success', 'cancelled', 'failure', 'skipped']) {
       for (const DOCS_ONLY of ['true', 'false', '']) {
-        for (const SUITES of ['success', 'failure', 'skipped', 'cancelled']) {
-          const { status, error } = spawnSync('bash', ['-c', gate], { env: { CHANGES, DOCS_ONLY, SUITES } });
-          expect(error).toBeUndefined();
-          expect(status === 0).toBe(
-            CHANGES === 'success' && SUITES === (DOCS_ONLY === 'true' ? 'skipped' : 'success')
-          );
+        for (const REUSE_VERIFY of ['true', 'false', '']) {
+          for (const SUITES of ['success', 'failure', 'skipped', 'cancelled']) {
+            const { status, error } = spawnSync('bash', ['-c', gate], {
+              env: { CHANGES, DOCS_ONLY, REUSE_VERIFY, SUITES }
+            });
+            expect(error).toBeUndefined();
+            const skipSuites = DOCS_ONLY === 'true' || REUSE_VERIFY === 'true';
+            expect(status === 0).toBe(
+              CHANGES === 'success' && SUITES === (skipSuites ? 'skipped' : 'success')
+            );
+          }
         }
       }
     }

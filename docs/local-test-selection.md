@@ -182,6 +182,6 @@ every changed file is an operator doc. A new doc outside that list still runs fu
 
 ### Reading CI timings
 
-Open the run summary for separate app, Core and MCP tables. Follow **View step** for a failure. Each job installs its own dependencies. App checks, build and selected Storybook tests share one checkout. A failure stops later steps in that job while siblings continue. The required **verify + build** check accepts only successful detection and a successful matrix, or a skipped matrix for operator-docs-only changes. Local `npm run verify` stays serial.
+Open the run summary for separate app, Core and MCP tables. Follow **View step** for a failure. Each job installs its own dependencies. App checks, build and selected Storybook tests share one checkout. A failure stops later steps in that job while siblings continue. The required **verify + build** check accepts only successful detection and a successful matrix, or a skipped matrix for operator-docs-only changes or a `dev` → `main` release PR reusing an exact-SHA green check (PAT-411). Local `npm run verify` stays serial.
 
 The summary reads runner outcomes and read-only Actions metadata for this run attempt. A dash indicates unavailable timing or link data. Summary failures cannot change the verification verdict. When changing the verify command, update the workflow steps, outcome order and suite names in `scripts/ci-suite-summary.ts` together. Run `npm run test:unit -- scripts/ci-suite-summary.test.ts` to check alignment.
