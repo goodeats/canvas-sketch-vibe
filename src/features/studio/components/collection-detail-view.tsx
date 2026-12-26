@@ -1,4 +1,5 @@
 import { formatCreated } from '@features/rolls/components/roll-time';
+import { RollViewer, RollViewerButton } from '@features/rolls/components/roll-viewer';
 import { type ArtworkSummary, artworkPath } from '@shared/studio/artworks';
 import {
   COLLECTION_DESCRIPTION_MAX,
@@ -12,6 +13,7 @@ import {
   collectionListText
 } from '@shared/studio/collections';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import { Form, Link, useNavigation } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -21,10 +23,12 @@ import { Textarea } from '@/components/ui/textarea';
 
 function AssignedArtwork({
   collection,
-  artwork
+  artwork,
+  onExpand
 }: {
   collection: CollectionDetail;
   artwork: CollectionDetail['artworks'][number];
+  onExpand: (id: string) => void;
 }) {
   return (
     <li className="bg-card flex min-w-0 items-start justify-between gap-2 rounded-lg border p-2.5">
@@ -45,6 +49,7 @@ function AssignedArtwork({
           </span>
         </span>
       </Link>
+      <RollViewerButton roll={artwork} onOpen={onExpand} />
       <Form method="post">
         <input type="hidden" name="intent" value="remove-artwork" />
         <input type="hidden" name="rollId" value={artwork.id} />
@@ -72,12 +77,14 @@ export function CollectionDetailView({
   result?: CollectionActionResult | null;
 }) {
   const navigation = useNavigation();
+  const [viewing, setViewing] = useState<string | null>(null);
   const busy = navigation.state !== 'idle';
   const assigned = new Set(collection.artworks.map((artwork) => artwork.id));
   const available = artworks.filter((artwork) => !assigned.has(artwork.id));
 
   return (
     <main className="flex min-w-0 flex-col gap-6 p-4 md:p-6">
+      <RollViewer rolls={collection.artworks} openId={viewing} onOpenChange={setViewing} />
       <div>
         <Button asChild variant="ghost" size="sm" className="-ml-2 min-h-11">
           <Link to={COLLECTIONS_PATH}>
@@ -198,7 +205,12 @@ export function CollectionDetailView({
         ) : (
           <ul className="grid min-w-0 list-none grid-cols-1 gap-2 md:grid-cols-2">
             {collection.artworks.map((artwork) => (
-              <AssignedArtwork key={artwork.id} collection={collection} artwork={artwork} />
+              <AssignedArtwork
+                key={artwork.id}
+                collection={collection}
+                artwork={artwork}
+                onExpand={setViewing}
+              />
             ))}
           </ul>
         )}

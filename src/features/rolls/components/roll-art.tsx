@@ -12,6 +12,7 @@ import {
 import { cn } from '@/lib/utils';
 import { RejectItem } from './reject-item';
 import { formatRelativeTime, rollTransitionName } from './roll-time';
+import { RollViewerButton } from './roll-viewer';
 
 export function RollArt({
   roll,
@@ -22,7 +23,8 @@ export function RollArt({
   thumbnailSrc,
   onStar,
   onExport,
-  onCopy
+  onCopy,
+  onExpand
 }: {
   roll: RollFeedItem;
   href: string;
@@ -33,6 +35,7 @@ export function RollArt({
   onStar: (starred: boolean) => void;
   onExport: (kind: 'png' | 'svg') => void;
   onCopy?: () => void;
+  onExpand?: (id: string) => void;
 }) {
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -142,6 +145,13 @@ export function RollArt({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      {onExpand ? (
+        <RollViewerButton
+          roll={roll}
+          onOpen={onExpand}
+          className="absolute bottom-1.5 right-1.5 z-20 bg-background/90"
+        />
+      ) : null}
       {exportError ? (
         <p
           className="text-destructive absolute inset-x-2 bottom-2 z-20 rounded-md bg-background/95 px-2 py-1 text-xs"

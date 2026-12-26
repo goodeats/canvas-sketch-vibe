@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { formatCreated } from './roll-time';
+import { RollViewer, RollViewerButton } from './roll-viewer';
 
 async function readError(response: Response): Promise<string> {
   const payload = (await response.json().catch(() => null)) as { message?: unknown } | null;
@@ -19,6 +20,7 @@ export function SharesList({ initialShares }: { initialShares: ShareListItem[] }
   const [shares, setShares] = useState(initialShares);
   const [pending, setPending] = useState<Record<string, boolean>>({});
   const [status, setStatus] = useState('');
+  const [viewing, setViewing] = useState<string | null>(null);
 
   async function copy(share: ShareListItem) {
     try {
@@ -56,6 +58,11 @@ export function SharesList({ initialShares }: { initialShares: ShareListItem[] }
           the roll; unpublishing makes the old link return 404.
         </p>
       </header>
+      <RollViewer
+        rolls={shares.map((share) => ({ ...share, id: share.rollId }))}
+        openId={viewing}
+        onOpenChange={setViewing}
+      />
       <p role="status" className="sr-only">
         {status}
       </p>
@@ -97,6 +104,7 @@ export function SharesList({ initialShares }: { initialShares: ShareListItem[] }
                   {sharePath(share.slug)}
                 </code>
                 <div className="flex flex-wrap gap-2">
+                  <RollViewerButton roll={{ ...share, id: share.rollId }} onOpen={setViewing} />
                   <Button
                     type="button"
                     variant="outline"

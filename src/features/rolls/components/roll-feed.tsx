@@ -37,6 +37,7 @@ import { type ReadyExport, saveExportBlob } from '@/features/export/share-export
 import { useIsMobile } from '@/hooks/use-mobile';
 import { JustifiedGrid, JustifiedItem } from './justified-grid';
 import { RollArt } from './roll-art';
+import { RollViewer } from './roll-viewer';
 
 async function readError(response: Response): Promise<string> {
   const payload = (await response.json().catch(() => null)) as { message?: unknown } | null;
@@ -118,6 +119,7 @@ export function RollFeed({
   const [exportErrors, setExportErrors] = useState<Record<string, string>>({});
   const [exportReady, setExportReady] = useState<ReadyExport | null>(null);
   const [status, setStatus] = useState('');
+  const [viewing, setViewing] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [searchValue, setSearchValue] = useState(page.filters.q);
   const [recipeValue, setRecipeValue] = useState(page.filters.recipe);
@@ -141,7 +143,7 @@ export function RollFeed({
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (viewing !== null || event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target;
       if (
         target instanceof HTMLElement &&
@@ -157,7 +159,7 @@ export function RollFeed({
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [viewing]);
 
   function applyFilters(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
@@ -490,6 +492,7 @@ export function RollFeed({
                   onStar={(starred) => void onStar(roll, starred)}
                   onExport={(kind) => void onExport(roll, kind, '')}
                   onCopy={() => void onCopy(roll)}
+                  onExpand={setViewing}
                 />
               </JustifiedItem>
             ))}
@@ -512,6 +515,11 @@ export function RollFeed({
           </div>
         ) : null}
       </div>
+      <RollViewer
+        rolls={thumbnailSrc ? page.rolls.map((roll) => ({ ...roll, artSrc: thumbnailSrc })) : page.rolls}
+        openId={viewing}
+        onOpenChange={setViewing}
+      />
       <ExportReadySheet
         ready={exportReady}
         onOpenChange={(open) => {

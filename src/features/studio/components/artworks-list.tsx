@@ -1,5 +1,7 @@
 import { formatCreated } from '@features/rolls/components/roll-time';
+import { RollViewer, RollViewerButton } from '@features/rolls/components/roll-viewer';
 import { type ArtworkSummary, artworkPath, variantSummary } from '@shared/studio/artworks';
+import { useState } from 'react';
 import { Link } from 'react-router';
 
 function ArtworkCard({ artwork }: { artwork: ArtworkSummary }) {
@@ -38,6 +40,7 @@ function ArtworkCard({ artwork }: { artwork: ArtworkSummary }) {
 }
 
 export function ArtworksList({ artworks }: { artworks: ArtworkSummary[] }) {
+  const [viewing, setViewing] = useState<string | null>(null);
   return (
     <main className="flex min-w-0 flex-col gap-4 p-4 md:p-6">
       <header className="flex min-w-0 flex-col gap-1">
@@ -65,12 +68,18 @@ export function ArtworksList({ artworks }: { artworks: ArtworkSummary[] }) {
       ) : (
         <ul className="grid min-w-0 list-none grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {artworks.map((artwork) => (
-            <li key={artwork.id} className="min-w-0">
+            <li key={artwork.id} className="relative min-w-0">
               <ArtworkCard artwork={artwork} />
+              <RollViewerButton
+                roll={artwork}
+                onOpen={setViewing}
+                className="absolute top-2 right-2 bg-background/90"
+              />
             </li>
           ))}
         </ul>
       )}
+      <RollViewer rolls={artworks} openId={viewing} onOpenChange={setViewing} />
       <p className="text-muted-foreground text-xs">
         {artworks.length} {artworks.length === 1 ? 'artwork' : 'artworks'}, newest first.
       </p>

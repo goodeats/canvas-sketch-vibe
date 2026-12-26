@@ -18,7 +18,8 @@ export function LabStage({
   action,
   allHidden,
   onionSkin,
-  onionSkinToggle
+  onionSkinToggle,
+  rollAction
 }: {
   title: string;
   onOpenPiece: () => void;
@@ -36,6 +37,7 @@ export function LabStage({
   allHidden?: boolean;
   onionSkin?: FrameNeighbours;
   onionSkinToggle?: ReactNode;
+  rollAction?: ReactNode;
 }) {
   const wide = useContext(WideControlsContext);
   const previewWidth = Number.isFinite(width) && width > 0 ? width : 1;
@@ -97,10 +99,11 @@ export function LabStage({
         {showPreview && onionSkinToggle ? (
           <div className="absolute top-7 left-7 md:top-9 md:left-9">{onionSkinToggle}</div>
         ) : null}
+        {rollAction ? <div className="absolute top-7 right-7 md:hidden">{rollAction}</div> : null}
         {rasterPending && !allHidden ? (
           <div
             role="status"
-            className="pointer-events-none absolute top-7 right-7 flex items-center gap-1.5 rounded-full border border-border/70 bg-background/85 px-2.5 py-1 text-muted-foreground text-xs shadow-sm backdrop-blur md:top-9 md:right-9"
+            className="pointer-events-none absolute right-7 bottom-7 flex items-center gap-1.5 rounded-full border border-border/70 bg-background/85 px-2.5 py-1 text-muted-foreground text-xs shadow-sm backdrop-blur md:right-9 md:bottom-9"
           >
             <Loader2Icon aria-hidden="true" className="size-3.5 animate-spin" />
             Updating preview…

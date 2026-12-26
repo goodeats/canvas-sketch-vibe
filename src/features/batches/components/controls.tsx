@@ -2,6 +2,7 @@ import type { BatchRoll, TriageStatus } from '@shared/rolls/batches';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { RollViewerButton } from '@/features/rolls/components/roll-viewer';
 export const widths = { compact: 160, medium: 240, large: 320 };
 export type Density = keyof typeof widths;
 export type Filter = TriageStatus | 'all';
@@ -43,7 +44,8 @@ export function Tile({
   thumbnailSrc,
   width,
   varied,
-  onSelect
+  onSelect,
+  onExpand
 }: {
   roll: BatchRoll;
   active: boolean;
@@ -51,29 +53,39 @@ export function Tile({
   width: number;
   varied: boolean;
   onSelect: () => void;
+  onExpand?: (id: string) => void;
 }) {
   return (
     <div className="min-w-0">
-      <button
-        type="button"
-        data-tile=""
-        aria-label={`Select ${roll.seed}`}
-        aria-pressed={active}
-        onClick={onSelect}
-        className="relative block aspect-square w-full rounded bg-muted aria-pressed:ring-2 aria-pressed:ring-ring aria-pressed:ring-offset-2 ring-offset-background"
-      >
-        <img
-          loading="lazy"
-          alt=""
-          className="size-full rounded object-contain"
-          src={thumbnailSrc ?? `/api/rolls/${roll.id}.thumb.webp?w=${width}`}
-        />
-        {roll.triageStatus !== 'unreviewed' && (
-          <span className="absolute bottom-1 left-1 rounded bg-background px-1 text-xs">
-            {roll.triageStatus}
-          </span>
-        )}
-      </button>
+      <div className="relative">
+        <button
+          type="button"
+          data-tile=""
+          aria-label={`Select ${roll.seed}`}
+          aria-pressed={active}
+          onClick={onSelect}
+          className="relative block aspect-square w-full rounded bg-muted aria-pressed:ring-2 aria-pressed:ring-ring aria-pressed:ring-offset-2 ring-offset-background"
+        >
+          <img
+            loading="lazy"
+            alt=""
+            className="size-full rounded object-contain"
+            src={thumbnailSrc ?? `/api/rolls/${roll.id}.thumb.webp?w=${width}`}
+          />
+          {roll.triageStatus !== 'unreviewed' && (
+            <span className="absolute bottom-1 left-1 rounded bg-background px-1 text-xs">
+              {roll.triageStatus}
+            </span>
+          )}
+        </button>
+        {onExpand ? (
+          <RollViewerButton
+            roll={roll}
+            onOpen={onExpand}
+            className="absolute right-1 bottom-1 bg-background/90"
+          />
+        ) : null}
+      </div>
       <DiffBadge roll={roll} varied={varied} />
     </div>
   );

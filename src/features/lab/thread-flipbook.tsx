@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
+import { RollViewerButton } from '@/features/rolls/components/roll-viewer';
 import { OnionSkin } from './onion-skin';
 import { frameImageSrc, frameNeighbours } from './thread-frames';
 
@@ -18,6 +19,7 @@ export function ThreadFlipbook({
   frames,
   title,
   onClose,
+  onExpand,
   autoPlay = true,
   onionSkin = false,
   onionSkinToggle,
@@ -26,6 +28,7 @@ export function ThreadFlipbook({
   frames: LabThreadFrame[];
   title: string;
   onClose: () => void;
+  onExpand?: (id: string) => void;
   autoPlay?: boolean;
   onionSkin?: boolean;
   onionSkinToggle?: ReactNode;
@@ -137,6 +140,16 @@ export function ThreadFlipbook({
       </div>
       <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden p-4 md:p-6">
         <div className="relative max-w-full">
+          {onExpand ? (
+            <RollViewerButton
+              roll={frame}
+              className="absolute right-2 bottom-2 z-10 bg-background/90"
+              onOpen={(id) => {
+                setPlaying(false);
+                onExpand(id);
+              }}
+            />
+          ) : null}
           <img
             data-thread-frame
             data-frame-id={frame.id}
