@@ -11,7 +11,7 @@
 // stays off until the PR has the `infra-reviewed` label. Dependabot lockfile-only
 // PRs are exempt so the existing dependabot automerge path keeps working.
 // Merge-gate does not require a GitHub approving review (no DEV_REVIEWER_BOT /
-// independent-writer check). Drafts, self-heal, and local-experiment stay on hold.
+// independent-writer check). Drafts and explicit label or body holds stay on hold.
 //
 //   BASE_REF=origin/dev PR_LABELS=... PR_AUTHOR=... tsx scripts/pr-guard.ts
 //   tsx scripts/pr-guard.ts --files-json files.json --mode merge-gate --version-file version.ts --review-pr pr.json
@@ -194,9 +194,18 @@ export function classifyReviewRisk(files, labels = '') {
   return 'independent (application, complex or unknown change)';
 }
 
-/** Holds auto-merge for drafts and explicit builder/owner labels. No review approval required. */
-export function automergeHold(pr: { draft?: boolean; labels?: { name: string }[]; head?: { sha?: string } }) {
+/** Holds auto-merge for drafts and explicit holds in labels or the PR body. No review approval required. */
+export function automergeHold(pr: {
+  draft?: boolean;
+  body?: string | null;
+  labels?: { name: string }[];
+  head?: { sha?: string };
+}) {
   const labels = (pr.labels ?? []).map((label) => label.name.toLowerCase());
+  if (labels.includes('no-automerge')) return 'no-automerge label hold';
+  if (/\bno\s+automerge\b|\bhold\s+for\s+owner\b[^.!?]*?\breview\b/i.test(pr.body ?? '')) {
+    return 'owner hold in PR body';
+  }
   if (pr.draft !== false || labels.includes('local-experiment') || labels.includes('self-heal')) {
     return 'draft or builder/owner hold';
   }

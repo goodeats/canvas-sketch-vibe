@@ -7,10 +7,12 @@ import {
   closeLinkedIssuesForMergedPr,
   type IssueLike,
   isCloseableIssue,
+  MERGED_RETRY_DELAYS_MS,
   matchOpenIssuesByPatTicket,
   parseLinkedIssueNumbers,
   parsePatTickets,
-  resolveIssuesToClose
+  resolveIssuesToClose,
+  waitForPullRequestMerged
 } from './close-linked-issue.js';
 
 describe('parseLinkedIssueNumbers', () => {
@@ -23,6 +25,13 @@ This also Resolves #90 and fixed #91.
 close #92
 `;
     expect(parseLinkedIssueNumbers(body)).toEqual([84, 90, 91, 92]);
+  });
+
+  it('reads optional colon and markdown-linked #N forms GitHub also accepts', () => {
+    expect(parseLinkedIssueNumbers('Fixes: #84\nCloses [#85](https://github.com/o/r/issues/85)')).toEqual([
+      84, 85
+    ]);
+    expect(parseLinkedIssueNumbers('Resolves: [#86](https://example.com)')).toEqual([86]);
   });
 
   it('does not treat Fixes PAT-123 as a GitHub issue number', () => {
@@ -208,38 +217,118 @@ describe('closeIssueAsCompleted', () => {
   });
 });
 
+describe('waitForPullRequestMerged', () => {
+  it('retries until merged=true then returns the PR payload', async () => {
+    const sleeps: number[] = [];
+    const api = vi
+      .fn()
+      .mockResolvedValueOnce({ merged: false, body: 'Closes #1' })
+      .mockResolvedValueOnce({ merged: true, body: 'Closes #84', title: 'x', head: { ref: 'b' } });
+
+    await expect(
+      waitForPullRequestMerged(api, 12, [0, 10], async (ms) => {
+        sleeps.push(ms);
+      })
+    ).resolves.toEqual({
+      merged: true,
+      attempts: 2,
+      pr: { merged: true, body: 'Closes #84', title: 'x', head: { ref: 'b' } }
+    });
+    expect(api).toHaveBeenCalledTimes(2);
+    expect(sleeps).toEqual([10]);
+  });
+
+  it('exhausts delays when merged stays false', async () => {
+    const api = vi.fn(async () => ({ merged: false }));
+    await expect(waitForPullRequestMerged(api, 1, [0, 0], async () => {})).resolves.toEqual({
+      merged: false,
+      attempts: 2,
+      pr: { merged: false }
+    });
+    expect(MERGED_RETRY_DELAYS_MS.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
 describe('closeLinkedIssuesForMergedPr', () => {
   it('does nothing when merged is false', async () => {
     const api = vi.fn();
+    const lines: string[] = [];
     await expect(
       closeLinkedIssuesForMergedPr({
         repo: 'goodeats/canvas-sketch-vibe',
         token: 't',
         prNumber: 1,
         merged: false,
-        api
+        api,
+        log: (line) => lines.push(line)
       })
     ).resolves.toEqual({ closed: [], skipped: [] });
     expect(api).not.toHaveBeenCalled();
+    expect(lines.some((line) => line.includes('was not merged'))).toBe(true);
   });
 
-  it('refuses when the fetched PR reports merged=false', async () => {
+  it('warns after retries when the fetched PR keeps reporting merged=false', async () => {
     const api = vi.fn(async () => ({
       body: 'Closes #84',
       title: 'x',
       head: { ref: 'agent/PAT-150' },
       merged: false
     }));
+    const lines: string[] = [];
     await expect(
       closeLinkedIssuesForMergedPr({
         repo: 'goodeats/canvas-sketch-vibe',
         token: 't',
         prNumber: 12,
         merged: true,
-        api
+        api,
+        mergedRetryDelaysMs: [0, 0],
+        sleep: async () => {},
+        log: (line) => lines.push(line)
       })
     ).resolves.toEqual({ closed: [], skipped: [] });
-    expect(api).toHaveBeenCalledTimes(1);
+    expect(api).toHaveBeenCalledTimes(2);
+    expect(lines.some((line) => line.includes('merged=false after 2 attempt'))).toBe(true);
+  });
+
+  it('recovers when merged flips true on a later attempt', async () => {
+    let pulls = 0;
+    const api = vi.fn(async (path: string, init?: { method?: string; body?: unknown }) => {
+      if (path.startsWith('/pulls/')) {
+        pulls += 1;
+        return {
+          body: 'Closes #84',
+          title: 'tools',
+          head: { ref: 'cursor/foo' },
+          merged: pulls >= 2
+        };
+      }
+      if (path.startsWith('/issues?')) {
+        return [{ number: 84, title: 'PAT-150: tools', state: 'open' }];
+      }
+      if (path === '/issues/84') {
+        if (!init?.method || init.method === 'GET') {
+          return { number: 84, title: 'PAT-150: tools', state: 'open', labels: [] };
+        }
+        return null;
+      }
+      if (path.includes('/comments') || path.includes('/labels/')) return null;
+      throw new Error(`unexpected ${path}`);
+    });
+    const lines: string[] = [];
+    const result = await closeLinkedIssuesForMergedPr({
+      repo: 'goodeats/canvas-sketch-vibe',
+      token: 't',
+      prNumber: 200,
+      merged: true,
+      api,
+      mergedRetryDelaysMs: [0, 0],
+      sleep: async () => {},
+      log: (line) => lines.push(line)
+    });
+    expect(result).toEqual({ closed: [84], skipped: [] });
+    expect(lines.some((line) => line.includes('merged=true on attempt 2'))).toBe(true);
+    expect(lines.some((line) => line.includes('closed #84'))).toBe(true);
   });
 
   it('closes keyword and PAT matches from a merged PR', async () => {
@@ -286,7 +375,8 @@ describe('closeLinkedIssuesForMergedPr', () => {
       token: 't',
       prNumber: 200,
       merged: true,
-      api
+      api,
+      log: () => {}
     });
     expect(result).toEqual({ closed: [84, 99], skipped: [] });
     expect(closedBodies).toEqual([
