@@ -125,16 +125,26 @@ jobs:
         env:
           STAGING_SMOKE_SHA: ${{ github.sha }}
           STAGING_SMOKE_URL: https://staging.traingles.com
+          # Optional until Pat adds the secret; scripts/mcp-smoke.ts skips with a notice when unset.
+          MCP_SMOKE_TOKEN_STAGING: ${{ secrets.MCP_SMOKE_TOKEN_STAGING }}
         run: scripts/staging-smoke.sh
       - name: Smoke check production
         if: github.ref_name == 'main'
+        env:
+          # Optional until Pat adds the secret; read-only MCP smoke skips with a notice when unset.
+          MCP_SMOKE_TOKEN_PROD: ${{ secrets.MCP_SMOKE_TOKEN_PROD }}
         run: |
           # ~180s at 10s interval (was 6 attempts / ~60s; PAT-207).
+          ready=0
           for attempt in $(seq 1 18); do
             body=$(curl -fsS "https://traingles.com/healthz" || true)
             echo "attempt $attempt: $body"
-            case "$body" in *'"commit":"${{ github.sha }}"'*) exit 0 ;; esac
+            case "$body" in *'"commit":"${{ github.sha }}"'*) ready=1; break ;; esac
             sleep 10
           done
-          echo "::error::https://traingles.com/healthz is not serving ${{ github.sha }}"
-          exit 1
+          if [ "$ready" != 1 ]; then
+            echo "::error::https://traingles.com/healthz is not serving ${{ github.sha }}"
+            exit 1
+          fi
+          # Read-only MCP smoke (initialize, tools/list, validate_recipe). No DB writes / DeepSeek.
+          MCP_SMOKE_URL=https://traingles.com node --experimental-strip-types scripts/mcp-smoke.ts --mode prod
