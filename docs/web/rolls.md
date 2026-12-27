@@ -75,3 +75,11 @@ recipe and canvas never change. See [Engine pins](/docs/lab/engines).
 
 - [Lab](/docs/lab) — open a roll in Lab and re-roll from there.
 - [Getting started](/docs/getting-started) — save your first roll.
+
+## Prompt a batch
+
+Open **New batch** on `/batches`. Start with art direction and a canvas size, or
+choose **From roll** to edit a recent saved recipe. The server sends the prompt
+and any selected recipe to DeepSeek using its configured `DEEPSEEK_API_KEY`.
+Choose 6, 12 or 24 rolls with different seeds or a fixed seed and a first-layer
+rotation sweep. The contact sheet opens when all rolls are saved.
