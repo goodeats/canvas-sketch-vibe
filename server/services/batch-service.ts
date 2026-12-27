@@ -40,7 +40,7 @@ async function respond(run: () => unknown) {
 }
 
 const caches = new WeakMap<RecipeStore, Map<string, Uint8Array>>();
-export function createBatches(store: AppStore) {
+export function createBatches(store: AppStore, ownerDemo = false) {
   const cache = caches.get(store) ?? new Map<string, Uint8Array>();
   caches.set(store, cache);
   function detail(id: string) {
@@ -55,8 +55,8 @@ export function createBatches(store: AppStore) {
         const { prompt, count, aspect, variation, rollId } = batchPrompt.parse(body);
         const [width, height] = dimensions[aspect];
         const { structuredContent: data } = rollId
-          ? await tweakRecipe({ instruction: prompt, rollId }, () => store, signal)
-          : await draftRecipe({ prompt, width, height }, undefined, signal);
+          ? await tweakRecipe({ instruction: prompt, rollId }, () => store, signal, { ownerDemo })
+          : await draftRecipe({ prompt, width, height }, undefined, signal, { ownerDemo });
         if ('error' in data) {
           const code = data.error.code;
           const message =
@@ -64,7 +64,7 @@ export function createBatches(store: AppStore) {
               ? 'Set DEEPSEEK_API_KEY on the server to create batches.'
               : code === 'reference_error'
                 ? 'This roll is unavailable. Choose another roll.'
-                : 'DeepSeek could not prepare a recipe. Try again or simplify your prompt.';
+                : 'The inference provider could not prepare a recipe. Try again or simplify your prompt.';
           return Response.json({ message }, { status: code === 'reference_error' ? 404 : 503 });
         }
         const base = data.recipe;

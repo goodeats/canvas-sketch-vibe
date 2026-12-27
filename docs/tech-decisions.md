@@ -93,6 +93,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-59 | SQLite recovery (PAT-85) | Keep five WAL-aware pre-migration snapshots on volume for synchronous startup without bucket access. Use SQLite online backup for GitHub owner downloads and Litestream for volume loss. See [monthly drill](plans/deployment.md#monthly-restore-drill). | 90% | Revisit retention if volume headroom falls below one more snapshot. |
 | T-60 | SQLite contention (PAT-390) | Use WAL for file-backed stores and BEGIN IMMEDIATE for read-then-write transactions so the five-second busy timeout applies before the first read. | 95% | Revisit if writers routinely hold locks longer than five seconds. |
 | T-61 | Shared designs (PAT-368) | Resolve defaults and references before layer validation. Preserve authored JSON for storage so shared PNGs stay compact. | 92% | Revisit if editing resolved layers becomes a public API. |
+| T-62 | Recipe inference (PAT-400) | Share one router across batches and MCP. Count HF attempts in a SQLite sidecar beside the art database so retries and restarts respect a rolling 24-hour limit. | 90% | A deployment with independent volumes needs a shared counter for a global cap. |
 
 ---
 

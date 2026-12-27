@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { parseRecipe } from '@canvas-sketch-vibe/triangle-core';
 import { listPresets } from '@canvas-sketch-vibe/triangle-core/presets';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -128,4 +131,50 @@ it.each([
     error: { attempts: 3, message: expect.stringContaining(problem) }
   });
   expect(response.structuredContent).toMatchObject({ error: { message: expect.stringContaining(details) } });
+});
+
+it('routes HF with session affinity, counts failed calls and releases quota after 24 hours', async ({
+  onTestFinished
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), 'hf-'));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  vi.stubEnv('ART_DB_PATH', join(dir, 'art.sqlite'));
+  vi.stubEnv('HF_TOKEN', 'hf-test');
+  vi.stubEnv('HF_ROUTING_ENABLED', 'false');
+  vi.stubEnv('HF_DAILY_REQUEST_CAP', '1');
+  vi.stubEnv('HF_MAX_TOKENS', '512');
+  vi.stubEnv('HF_MODEL', 'org/model:fastest');
+  const request = mockProvider(recipe, recipe, recipe, recipe);
+  const draft = () => draftRecipe(input, undefined, undefined, { sessionId: 'batch-1' });
+  await draft();
+  vi.stubEnv('HF_ROUTING_ENABLED', 'true');
+  request.mockResolvedValueOnce(new Response(null, { status: 503 }));
+  expect((await draft()).structuredContent).toMatchObject({ recipe });
+  await draft();
+  const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 86400001);
+  onTestFinished(() => now.mockRestore());
+  await draft();
+  const direct = 'https://api.deepseek.com/chat/completions';
+  const hf = 'https://router.huggingface.co/v1/chat/completions';
+  expect(request.mock.calls.map(([url]) => url)).toEqual([direct, hf, direct, direct, hf]);
+  const options = request.mock.calls[1]?.[1];
+  expect(options?.headers).toMatchObject({ Authorization: 'Bearer hf-test', 'X-HF-Session-Id': 'batch-1' });
+  expect(JSON.parse(String(options?.body))).toMatchObject({ model: 'org/model:fastest', max_tokens: 512 });
+  expect(request.mock.calls[2]?.[1].headers).toEqual({
+    Authorization: 'Bearer test',
+    'Content-Type': 'application/json'
+  });
+});
+
+it('uses direct DeepSeek without an HF token and reports an exhausted HF-only budget', async () => {
+  const request = mockProvider(recipe);
+  vi.stubEnv('HF_ROUTING_ENABLED', 'true');
+  vi.stubEnv('HF_TOKEN', '');
+  expect((await draftRecipe(input)).structuredContent).toMatchObject({ recipe });
+  expect(request.mock.calls[0]?.[0]).toBe('https://api.deepseek.com/chat/completions');
+  vi.stubEnv('HF_TOKEN', 'hf-test');
+  vi.stubEnv('HF_DAILY_REQUEST_CAP', '0');
+  vi.stubEnv('DEEPSEEK_API_KEY', '');
+  expect((await draftRecipe(input)).structuredContent).toMatchObject({ error: { code: 'rate_limited' } });
+  expect(request).toHaveBeenCalledTimes(1);
 });
