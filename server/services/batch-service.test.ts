@@ -1,5 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Request } from 'express';
 import { expect, it, vi } from 'vitest';
+import type { App } from '../app.js';
+import { createHostServices } from '../load-context.js';
 import { openAppStore } from '../persistence/index.js';
 import { createBatches } from './batch-service.js';
 
@@ -44,5 +49,51 @@ it('saves a prompt batch and rotates a saved roll with one fixed seed', async ()
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
     store.close();
+  }
+});
+
+it('honors the demo header only for the configured GitHub owner and never bypasses quota', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'demo-'));
+  const store = openAppStore(':memory:');
+  try {
+    vi.stubEnv('ART_DB_PATH', join(dir, 'art.sqlite'));
+    vi.stubEnv('HF_TOKEN', 'hf-test');
+    vi.stubEnv('DEEPSEEK_API_KEY', 'test');
+    vi.stubEnv('HF_ROUTING_ENABLED', 'false');
+    vi.stubEnv('HF_DAILY_REQUEST_CAP', '1');
+    const request = vi.fn(async (_url: string) => new Response(null, { status: 429 }));
+    vi.stubGlobal('fetch', request);
+    const app = { store, authConfig: { allowedGitHubUserId: '1' } } as App;
+    for (const providerId of ['2', '1']) {
+      const user = store.auth.createUserWithConnection({
+        providerId,
+        username: `user${providerId}`,
+        name: 'Test',
+        email: null
+      });
+      const sessionId = store.auth.createSession(user.id, new Date(Date.now() + 60000)).id;
+      const services = createHostServices(app, {
+        session: { sessionId },
+        get: (name: string) => (name === 'X-HF-Demo' ? 'true' : undefined)
+      } as unknown as Request);
+      const create = () =>
+        services.batches.create(
+          { prompt: 'green', aspect: 'square', count: 6, variation: 'seeds' },
+          new AbortController().signal
+        );
+      await create();
+      if (providerId === '1') await create();
+    }
+    expect(request.mock.calls.map(([url]) => new URL(url).hostname)).toEqual([
+      'api.deepseek.com',
+      'router.huggingface.co',
+      'api.deepseek.com',
+      'api.deepseek.com'
+    ]);
+  } finally {
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   }
 });

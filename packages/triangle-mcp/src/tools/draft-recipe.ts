@@ -1,6 +1,7 @@
 import { ENGINE_VERSION, ITEM_BUDGET, parseRecipe, validateRecipe } from '@canvas-sketch-vibe/triangle-core';
 import { listPresets } from '@canvas-sketch-vibe/triangle-core/presets';
 import { z } from 'zod';
+import { inference, type Routing } from '../inference.js';
 import {
   generationRecipeInput,
   type RegisterTools,
@@ -54,10 +55,11 @@ function failure(code: string, message: string, attempts: number) {
 export async function draftRecipe(
   input: z.infer<typeof inputSchema>,
   reference?: unknown,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  routing?: Routing
 ) {
   const { prompt, width, height, palette } = input;
-  return generateRecipe({ prompt, width, height, palette, reference }, { width, height }, signal);
+  return generateRecipe({ prompt, width, height, palette, reference }, { width, height }, signal, routing);
 }
 
 const editResponse = z.object({ recipe: z.unknown(), summary: z.string().trim().min(1).max(500) });
@@ -65,10 +67,11 @@ const editResponse = z.object({ recipe: z.unknown(), summary: z.string().trim().
 async function generateRecipe(
   payload: unknown,
   dimensions: { width: number; height: number } | undefined,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  routing?: Routing
 ) {
-  const key = process.env.DEEPSEEK_API_KEY?.trim();
-  if (!key) return failure('unconfigured', 'Set DEEPSEEK_API_KEY on the MCP server.', 0);
+  const complete = inference(routing);
+  if (!complete) return failure('unconfigured', 'Set DEEPSEEK_API_KEY on the MCP server.', 0);
   const messages = [
     {
       role: 'system',
@@ -98,22 +101,11 @@ async function generateRecipe(
     let content: string;
     let reason: string;
     try {
-      const timeout = AbortSignal.timeout(45000);
-      const response = await fetch('https://api.deepseek.com/chat/completions', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-        body: JSON.stringify({
-          model: process.env.DEEPSEEK_MODEL?.trim() || 'deepseek-chat',
-          messages,
-          response_format: { type: 'json_object' },
-          max_tokens: 8192
-        })
-      });
+      const response = await complete(messages, signal);
       if (response.status === 429)
-        return failure('rate_limited', 'DeepSeek rate limit reached. Retry later.', attempt);
+        return failure('rate_limited', 'Inference rate limit reached. Retry later.', attempt);
       if (!response.ok)
-        return failure('provider_error', `DeepSeek returned HTTP ${response.status}.`, attempt);
+        return failure('provider_error', `Inference provider returned HTTP ${response.status}.`, attempt);
       const choice = completion.parse(await response.json()).choices[0];
       reason = choice?.finish_reason ?? 'unknown';
       content = choice?.message.content ?? '';
@@ -121,7 +113,7 @@ async function generateRecipe(
       throwIfAborted(signal);
       return failure(
         'provider_error',
-        'DeepSeek request failed or returned an unreadable response.',
+        'Inference request failed or returned an unreadable response.',
         attempt
       );
     }
@@ -153,7 +145,7 @@ export const registerDraftRecipe: RegisterTools = (server, { db }) => {
     {
       title: 'Draft a recipe',
       description:
-        'Send an art prompt, pixel dimensions, optional hex palette and optional reference roll recipe to DeepSeek. Returns a validated recipe and warnings without saving.',
+        'Send an art prompt, pixel dimensions, optional hex palette and optional reference roll recipe to the configured inference provider. Returns a validated recipe and warnings without saving.',
       inputSchema,
       annotations: { readOnlyHint: true, idempotentHint: false, openWorldHint: true }
     },
@@ -168,7 +160,7 @@ export const registerDraftRecipe: RegisterTools = (server, { db }) => {
           return failure('reference_error', 'Cannot load the reference roll recipe.', 0);
         }
       }
-      return draftRecipe(input, reference, ctx.mcpReq.signal);
+      return draftRecipe(input, reference, ctx.mcpReq.signal, { sessionId: ctx.sessionId });
     }
   );
 };
@@ -182,7 +174,8 @@ const tweakSchema = z.object({
 export async function tweakRecipe(
   input: z.infer<typeof tweakSchema>,
   db: ToolContext['db'],
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  routing?: Routing
 ) {
   const { instruction, rollId } = input;
   if ((rollId === undefined) === (input.recipe === undefined))
@@ -199,7 +192,7 @@ export async function tweakRecipe(
       ? failure('reference_error', 'Cannot load the roll recipe.', 0)
       : failure('invalid_input', String(error), 0);
   }
-  return generateRecipe({ instruction, recipe }, undefined, signal);
+  return generateRecipe({ instruction, recipe }, undefined, signal, routing);
 }
 
 export const registerTweakRecipe: RegisterTools = (server, { db }) => {
@@ -208,10 +201,10 @@ export const registerTweakRecipe: RegisterTools = (server, { db }) => {
     {
       title: 'Tweak a recipe',
       description:
-        'Send an instruction and exactly one inline recipe or stored rollId’s recipe to DeepSeek for a targeted edit. Returns the validated recipe, summary and warnings without saving.',
+        'Send an instruction and exactly one inline recipe or stored rollId’s recipe to the configured inference provider for a targeted edit. Returns the validated recipe, summary and warnings without saving.',
       inputSchema: tweakSchema,
       annotations: { readOnlyHint: true, idempotentHint: false, openWorldHint: true }
     },
-    (input, ctx) => tweakRecipe(input, db, ctx.mcpReq.signal)
+    (input, ctx) => tweakRecipe(input, db, ctx.mcpReq.signal, { sessionId: ctx.sessionId })
   );
 };
