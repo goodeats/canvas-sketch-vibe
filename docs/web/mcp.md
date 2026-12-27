@@ -295,3 +295,21 @@ review states. Ordinary roll lists hide unreviewed and rejected rolls.
 ### Reviewing a batch
 
 Submit one spec with `npm run --silent triangle -- batch spec.json` or MCP `run_batch`. Give the owner the returned review URL. Open /batches to resume review, keep with K, reject with X and undo with U. Kept rolls appear in Rolls and Artworks. Use the tile preview to re-roll in Lab.
+
+## Draft and tweak from the CLI
+
+Set `CSV_SERVER_URL` to the hosted origin, such as `https://staging.traingles.com`.
+Set `CSV_MCP_TOKEN` to a personal grant with the `generate` scope or the operator
+bearer token. The server handles provider credentials, routing and limits.
+
+```bash
+npm run --silent triangle -- draft --prompt "Mist over hills" --width 800 --height 600 --palette '#233344' '#ddeeff' > hills.json
+npm run --silent triangle -- tweak --instruction "Add more contrast" --recipe hills.json > contrast.json
+npm run --silent triangle -- tweak --instruction "Use warmer colors" --roll "$ROLL_ID"
+```
+
+Draft accepts an optional `--reference-roll <hosted-roll-id>`. Tweak requires
+exactly one of `--roll` or `--recipe`. The commands send inputs, including any
+local recipe, to hosted MCP for inference. They write validated recipe JSON to
+stdout and warnings, edit summaries or errors to stderr. Errors exit nonzero.
+Neither command saves to the library. Use `save` explicitly to store a recipe.
