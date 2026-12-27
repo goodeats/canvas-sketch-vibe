@@ -25,6 +25,30 @@ test('publishes, serves signed out, opts the recipe in, and revokes', async ({ r
   expect(imageOnly).toContain('og:image');
   expect(imageOnly).not.toContain(roll.seed);
   await page.goto(`/s/${share.slug}`);
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', page.url());
+  const sharing = page.getByRole('dialog', { name: 'Share artwork' });
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Share', exact: true }).click({ timeout: 2000 });
+    await expect(sharing).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await expect(sharing.getByRole('status')).toHaveText(page.url());
+  const preview = sharing.getByRole('img');
+  const dimensions = () => preview.evaluate(async (image: HTMLImageElement) => {
+    await image.decode();
+    return [image.naturalWidth, image.naturalHeight];
+  });
+  const [width, height] = await dimensions();
+  await sharing.getByRole('checkbox').check();
+  await expect(preview).toHaveAccessibleName('Framed artwork');
+  const [cardWidth, cardHeight] = await dimensions();
+  const scale = Math.min(1, 2048 / Math.max(width, height));
+  expect(cardWidth).toBeGreaterThan(width * scale);
+  expect(cardHeight).toBeGreaterThan(height * scale);
+  const download = page.waitForEvent('download');
+  await sharing.getByRole('button', { name: 'Download' }).click();
+  expect((await download).suggestedFilename()).toBe('traingles-card.png');
+  await page.keyboard.press('Escape');
+  await expect(sharing).toBeHidden();
   const fullscreen = page.getByRole('button', { name: /fullscreen/ });
   const viewer = page.getByRole('dialog');
   await expect(async () => {

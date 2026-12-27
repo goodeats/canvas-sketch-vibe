@@ -10,6 +10,7 @@ import {
   useLoaderData,
   useRouteError
 } from 'react-router';
+import { ShareArt } from '@/features/export/share-art';
 
 function notFound() {
   return data({ message: 'This landing page is not available.' }, { status: 404 });
@@ -21,7 +22,7 @@ export function loader({ params, request, context }: LoaderFunctionArgs) {
   const landing = context.landings.publicLanding(slug, { signedIn });
   if (!landing) throw notFound();
   const imageUrl = new URL(landing.imagePath, request.url).toString();
-  return { landing, imageUrl };
+  return { landing, imageUrl, publicUrl: new URL(`/o/${slug}`, request.url).href };
 }
 
 function landingDescription(landing: PublicLanding): string {
@@ -44,6 +45,7 @@ export const meta: MetaFunction<typeof loader> = ({ data: loaded }) => {
     { name: 'robots', content: robots },
     { name: 'description', content: description },
     { property: 'og:type', content: 'website' },
+    { property: 'og:url', content: loaded.publicUrl },
     { property: 'og:title', content: landing.headline },
     { property: 'og:description', content: description },
     { property: 'og:image', content: imageUrl },
@@ -78,7 +80,7 @@ function OfferFacts({ landing }: { landing: PublicLanding }) {
 }
 
 export function PublicLandingRoute() {
-  const { landing } = useLoaderData<typeof loader>();
+  const { landing, publicUrl } = useLoaderData<typeof loader>();
   const imageHeight = Math.max(
     1,
     Math.round((landing.pngWidth * landing.canvasHeight) / Math.max(1, landing.canvasWidth))
@@ -121,6 +123,7 @@ export function PublicLandingRoute() {
           {landing.body ? (
             <p className="text-muted-foreground text-base leading-7 break-words md:text-lg">{landing.body}</p>
           ) : null}
+          <ShareArt src={landing.imagePath} publicUrl={landing.live ? publicUrl : undefined} />
           <PublicImageSaveButton
             imagePath={landing.imagePath}
             filename={filename}

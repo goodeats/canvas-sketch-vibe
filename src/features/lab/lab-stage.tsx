@@ -3,6 +3,7 @@ import { type ReactNode, useContext } from 'react';
 import { PanZoomCanvas } from '@/components/canvas/pan-zoom-canvas';
 import { AppHeaderActions, AppHeaderTitle, WideControlsContext } from '@/components/layout/app-panels';
 import { PageTitle } from '@/components/ui/section-header';
+import { ShareArt } from '@/features/export/share-art';
 import { OnionSkin } from './onion-skin';
 import type { FrameNeighbours } from './thread-frames';
 
@@ -99,7 +100,11 @@ export function LabStage({
         {showPreview && onionSkinToggle ? (
           <div className="absolute top-7 left-7 md:top-9 md:left-9">{onionSkinToggle}</div>
         ) : null}
-        {rollAction ? <div className="absolute top-7 right-7 md:hidden">{rollAction}</div> : null}
+
+        <div className="absolute top-7 right-7 flex flex-col items-end gap-2 md:top-9 md:right-9">
+          <div className="md:hidden">{rollAction}</div>
+          {imageSrc && showPreview && !rasterPending ? <ShareArt src={imageSrc} /> : null}
+        </div>
         {rasterPending && !allHidden ? (
           <div
             role="status"
