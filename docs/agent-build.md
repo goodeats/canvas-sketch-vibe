@@ -314,3 +314,21 @@ Agents should return the review URL without fetching thumbnails.
 ### Morning review
 
 Open the returned reviewUrl or choose a run in /batches. Compact density uses windowed thumbnails. Select a tile to inspect the seed and all changes. Arrows move, K or S keeps and stars, X or R rejects, U restores the last decision and Enter opens the roll. Press ? for shortcuts. Confirm bulk rejection after checking the remaining count. Keep starred & reject the rest applies to the entire batch. Kept rolls appear in /rolls and /artworks. Show rejected in Recent to restore discarded rolls.
+
+## Ticket triage preview
+
+Run `node --import tsx scripts/triage-ticket.ts --demo` for fixtures or replace
+`--demo` with a JSON file containing `title`, optional `description`, `targetPaths`
+(string array) and `acceptanceCriteria` (string or string array). A Markdown
+Acceptance Criteria section also works. The CLI prints JSON recommendations only.
+
+Rules run offline by default. Only unclear scope can invoke a model. Set
+`TRIAGE_LLM_ENABLED=true` and `TRIAGE_MODEL`, then choose one backend.
+
+- Set `LOCAL_TRIAGE_BASE_URL=http://127.0.0.1:11434/v1` for loopback inference.
+- Otherwise supply `HF_TOKEN` and `TRIAGE_MAX_USD_PER_MILLION`, an upper bound
+  covering both input and output rates for the model. The router uses `:cheapest`.
+
+Requests exceeding 2,048 estimated tokens or $0.001 at the configured rate
+are skipped. Output is capped at 32 tokens. The estimate includes failed attempts.
+Actual billing depends on provider pricing and tokenization.
