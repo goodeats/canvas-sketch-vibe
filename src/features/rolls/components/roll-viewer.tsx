@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { CopyRecipeButton } from '@/components/ui/copy-recipe-button';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { ShareArt } from '@/features/export/share-art';
 import { cn } from '@/lib/utils';
 
 export type ViewableRoll = {
@@ -10,6 +11,7 @@ export type ViewableRoll = {
   seed?: string | null;
   recipe?: string;
   artSrc?: string;
+  publicUrl?: string;
   /** Public shares can supply their published recipe, or null for image-only. */
   recipeJson?: unknown;
 };
@@ -172,6 +174,9 @@ export function RollViewer({
       >
         <div className="flex shrink-0 items-center gap-2 bg-background px-3 py-2">
           <DialogTitle className="min-w-0 flex-1 truncate">{label}</DialogTitle>
+          {artSrc && failedArt !== artSrc ? (
+            <ShareArt key={roll?.id} src={artSrc} publicUrl={roll?.publicUrl} />
+          ) : null}
           {roll && roll.recipeJson !== null ? (
             <Button
               type="button"

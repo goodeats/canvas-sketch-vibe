@@ -83,3 +83,14 @@ choose **From roll** to edit a recent saved recipe. The server sends the prompt
 and any selected recipe to DeepSeek using its configured `DEEPSEEK_API_KEY`.
 Choose 6, 12 or 24 rolls with different seeds or a fixed seed and a first-layer
 rotation sweep. The contact sheet opens when all rolls are saved.
+
+## Share artwork
+
+Open a roll fullscreen in Rolls or Batches and choose **Share**. In Lab, use
+**Share** on the preview. Choose **Add a frame** for a white border and a small
+traingles.com mark. Leave it off for just the artwork. Download the PNG, copy
+the image where supported, or send it through your device’s share sheet.
+
+Sharing an image doesn't publish a roll. To include an unlisted link, use
+**Share** in the roll details after creating the link. Public roll and live
+offer pages also include their link.

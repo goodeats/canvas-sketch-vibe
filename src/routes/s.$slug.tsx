@@ -12,6 +12,7 @@ import {
   useLoaderData,
   useRouteError
 } from 'react-router';
+import { ShareArt } from '@/features/export/share-art';
 
 function notFound() {
   return data({ message: 'This share link is not available.' }, { status: 404 });
@@ -23,7 +24,7 @@ export function loader({ params, request, context }: LoaderFunctionArgs) {
   const share = context.shares.publicShare(slug);
   if (!share) throw notFound();
   const imageUrl = new URL(share.imagePath, request.url).toString();
-  return { share, imageUrl };
+  return { share, imageUrl, publicUrl: new URL(`/s/${slug}`, request.url).href };
 }
 
 function shareDescription(share: PublicShare): string {
@@ -44,6 +45,7 @@ export const meta: MetaFunction<typeof loader> = ({ data: loaded }) => {
     { name: 'robots', content: 'noindex, nofollow' },
     { name: 'description', content: description },
     { property: 'og:type', content: 'article' },
+    { property: 'og:url', content: loaded.publicUrl },
     { property: 'og:title', content: share.recipe },
     { property: 'og:description', content: description },
     { property: 'og:image', content: imageUrl },
@@ -57,13 +59,14 @@ export const meta: MetaFunction<typeof loader> = ({ data: loaded }) => {
 };
 
 export function PublicShareRoute() {
-  const { share } = useLoaderData<typeof loader>();
+  const { share, publicUrl } = useLoaderData<typeof loader>();
   const [viewing, setViewing] = useState<string | null>(null);
   const roll = {
     id: share.slug,
     recipe: share.recipe,
     seed: share.seed,
     artSrc: share.imagePath,
+    publicUrl,
     recipeJson: share.includeRecipe ? (share.recipeJson ?? null) : null
   };
   const label = share.seed ? `${share.recipe}, seed ${share.seed}` : share.recipe;
@@ -101,6 +104,7 @@ export function PublicShareRoute() {
           <p className="text-muted-foreground font-mono text-xs break-all tabular-nums">
             {share.seed ? `seed ${share.seed}` : 'Shared roll'}
           </p>
+          <ShareArt src={share.imagePath} publicUrl={publicUrl} />
           <PublicImageSaveButton
             imagePath={share.imagePath}
             filename={filename}

@@ -59,7 +59,11 @@ export function SharesList({ initialShares }: { initialShares: ShareListItem[] }
         </p>
       </header>
       <RollViewer
-        rolls={shares.map((share) => ({ ...share, id: share.rollId }))}
+        rolls={shares.map((share) => ({
+          ...share,
+          id: share.rollId,
+          publicUrl: absoluteShareUrl(share.slug)
+        }))}
         openId={viewing}
         onOpenChange={setViewing}
       />
