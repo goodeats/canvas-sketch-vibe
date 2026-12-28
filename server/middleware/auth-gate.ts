@@ -165,7 +165,7 @@ export function authGate(options: { store: AppStore; config: AuthConfig; secureC
       request.method === 'GET' &&
       !request.path.startsWith('/api/') &&
       request.accepts(['html', 'json']) === 'html';
-    if (wantsPage) {
+    if (wantsPage || request.path === '/oauth/authorize') {
       response.redirect(303, `/login?next=${encodeURIComponent(request.originalUrl)}`);
       return;
     }

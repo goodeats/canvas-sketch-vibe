@@ -10,6 +10,8 @@ import type { Express, Request, Response } from 'express';
 import type { Scope } from '../shared/mcp-grants.js';
 import type { AuthConfig } from './auth/config.js';
 import { resourceMetadataPath } from './oauth-discovery.js';
+import { mountToken } from './oauth-routes.js';
+import { oauthStore } from './oauth-store.js';
 import { personalTokens } from './personal-tokens.js';
 
 const hopByHop = new Set(['connection', 'keep-alive', 'transfer-encoding']);
@@ -190,9 +192,10 @@ async function pipeMcp(request: Request, response: Response, handler: ReturnType
 export function mountMcp(app: Express, issuer: string, auth?: AuthConfig) {
   const expected = process.env.MCP_BEARER_TOKEN;
   const dbPath = process.env.ART_DB_PATH ?? DEFAULT_DB_PATH;
-  const grants = auth
-    ? personalTokens(dbPath === ':memory:' ? dbPath : dbPath + '.mcp.sqlite', auth)
-    : undefined;
+  const tokenPath = dbPath === ':memory:' ? dbPath : dbPath + '.mcp.sqlite';
+  const oauth = auth && oauthStore(tokenPath, auth);
+  if (oauth) mountToken(app, oauth);
+  const grants = auth ? personalTokens(tokenPath, auth) : undefined;
   const handlers = new Map<string, ReturnType<typeof createHttpHandler>>();
   function forScopes(scopes?: Scope[]) {
     const key = scopes?.slice().sort().join(',') ?? 'operator';
@@ -222,7 +225,7 @@ export function mountMcp(app: Express, issuer: string, auth?: AuthConfig) {
   app.post('/mcp', guard, (request, response, next) => {
     const token = parseBearer(request.get('authorization'));
     const operator = token && expected && bearerMatches(token, expected);
-    const scopes = token && !operator ? grants?.authorize(token) : undefined;
+    const scopes = token && !operator ? (grants?.authorize(token) ?? oauth?.authorize(token)) : undefined;
     if (!operator && !scopes) {
       discardUnreadRequestBody(request);
       rejectAuth(
@@ -254,6 +257,7 @@ export function mountMcp(app: Express, issuer: string, auth?: AuthConfig) {
   }) as Express['listen'];
 
   return {
+    oauth,
     manage(request: Request, response: Response) {
       if (!grants) return response.sendStatus(503);
       const origin = requestOrigin(request);
@@ -269,6 +273,7 @@ export function mountMcp(app: Express, issuer: string, auth?: AuthConfig) {
       return grant ? response.json({ grant, tokens: grants.list() }) : response.sendStatus(400);
     },
     close: async () => {
+      oauth?.close();
       grants?.close();
       await Promise.all([...handlers.values()].map((handler) => handler.close()));
     }
