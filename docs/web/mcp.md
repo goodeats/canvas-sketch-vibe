@@ -51,6 +51,14 @@ handshake. Set `ART_DB_PATH` to choose another database file.
 
 ## Hosted (POST /mcp)
 
+### Connect an OAuth app
+
+Point your client at the hosted `/mcp` URL. Sign in as the owner, check the callback host and approve only the permissions you need. Read is required. Under [MCP access](/settings/mcp), **Connected apps** shows permissions and last use. **Disconnect** immediately ends all sessions for that app.
+
+Clients can identify themselves with an HTTPS metadata document (CIMD) or register at `POST /oauth/register` with `token_endpoint_auth_method` set to `none`. Redirects must match exactly and use HTTPS or HTTP loopback. Use S256 PKCE and the full MCP URL as the resource. Access lasts up to an hour. Save each new refresh token before using it again. Replaying an old one revokes the grant. Refresh within 30 days and reconnect after 90 days. To end a grant, send the client ID and token as form fields `client_id` and `token` to `POST /oauth/revoke`.
+
+### Personal tokens
+
 Open [MCP access](/settings/mcp) as the signed-in owner. Name each client, choose an expiry (90 days by default, up to one year), and copy the generated secret once into the client's bearer field. Never paste it in chat. Revoke individual tokens here. To rotate, create the replacement, update the client and revoke the old token. Up to 50 active tokens are supported per owner and environment.
 
 Read access includes artwork, recipes, batches, palettes, resources and validation. Generate permits AI drafts, tweaks, sequences and rolls including saves. Batch can run and store variations. Edit permits recipe and palette updates, upgrades and stars. Delete removes palettes and live links. For overnight variations choose Read, Generate and Batch.

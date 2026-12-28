@@ -262,6 +262,12 @@ export function mountMcp(app: Express, issuer: string, auth?: AuthConfig) {
       if (!grants) return response.sendStatus(503);
       const origin = requestOrigin(request);
       if (!origin || request.get('origin') !== origin) return response.sendStatus(403);
+      if (oauth && request.params.action === 'apps') return response.json(oauth.apps());
+      if (oauth && request.params.action === 'disconnect') {
+        if (typeof request.body?.id !== 'string') return response.sendStatus(400);
+        oauth.disconnect(request.body.id);
+        return response.json(oauth.apps());
+      }
       if (request.params.action === 'list') return response.json(grants.list());
       if (request.params.action === 'revoke') {
         if (typeof request.body?.id !== 'string') return response.sendStatus(400);

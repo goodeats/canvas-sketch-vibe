@@ -23,10 +23,31 @@ it('expires OAuth codes after a minute and access after one hour', () => {
     const tokens = redeem(issue());
     if (!tokens) throw Error('exchange failed');
     expect(store.authorize(tokens.refresh_token)).toBeUndefined();
+    const replay = redeem(issue());
+    if (!replay) throw Error();
+    const next = store.rotate(replay.refresh_token, client.id);
+    if (!next) throw Error();
+    expect(store.authorize(next.access_token)).toContain('read');
+    expect(store.rotate(replay.refresh_token, client.id)).toBeUndefined();
+    expect(store.authorize(next.access_token)).toBeUndefined();
+    expect(store.rotate(next.refresh_token, client.id)).toBeUndefined();
     vi.advanceTimersByTime(3599999);
     expect(store.authorize(tokens.access_token)).toEqual(['read', 'edit']);
     vi.advanceTimersByTime(1);
     expect(store.authorize(tokens.access_token)).toBeUndefined();
+    const day = 86400000;
+    const idle = redeem(issue());
+    if (!idle) throw Error();
+    let current = tokens;
+    for (let i = 0; i < 3; i++) {
+      vi.advanceTimersByTime(29 * day);
+      const next = store.rotate(current.refresh_token, client.id);
+      if (!next) throw Error('early expiry');
+      current = next;
+    }
+    expect(store.rotate(idle.refresh_token, client.id)).toBeUndefined();
+    vi.advanceTimersByTime(3 * day);
+    expect(store.rotate(current.refresh_token, client.id)).toBeUndefined();
   } finally {
     vi.useRealTimers();
     store.close();

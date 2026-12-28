@@ -744,8 +744,10 @@ it('restricts personal MCP access to same-origin owner actions and enforces bear
   const page = await fetch(`${base}/settings/mcp`, { headers: { cookie } });
   assert.equal(page.status, 200);
   const html = await page.text();
-  assert.ok(html.includes('Generate token') && !html.includes('shared-test-value'));
-  for (const action of ['generate', 'revoke'])
+  assert.ok(
+    html.includes('Connected apps') && html.includes('Generate token') && !html.includes('shared-test-value')
+  );
+  for (const action of ['generate', 'revoke', 'apps', 'disconnect'])
     assert.equal((await post(action, cookie, 'https://example.org')).status, 403);
   const ping = async (token: string) =>
     (
@@ -884,7 +886,43 @@ it('binds MCP authorization to owner consent, S256, audience and single-use code
     await call(tokens.access_token, 'tools/call', { name: 'run_batch', arguments: {} }),
     /not found|unknown tool|not available/i
   );
-  db.exec('UPDATE oauth_grants SET revoked=1');
+  const manageApp = (action: string) =>
+    fetch(base + '/api/mcp-token/' + action, {
+      method: 'POST',
+      headers: { cookie, origin: base, 'content-type': 'application/json' },
+      body: JSON.stringify({ id: client.client_id })
+    });
+  assert.partialDeepStrictEqual(await (await manageApp('apps')).json(), [
+    { id: client.client_id, scopes: 'read' }
+  ]);
+  const post = (path: string, params: Record<string, string>) =>
+    fetch(base + '/oauth/' + path, {
+      method: 'POST',
+      body: new URLSearchParams({ client_id: client.client_id, ...params })
+    });
+  const refresh = () => post('token', { grant_type: 'refresh_token', refresh_token: tokens.refresh_token });
+  const rotated = (await (await refresh()).json()) as typeof tokens;
+  assert.notEqual(rotated.refresh_token, tokens.refresh_token);
+  assert.match(await call(rotated.access_token, 'tools/list'), /list_batches/);
+  assert.equal((await refresh()).status, 400);
+  const denied = async (token: string) =>
+    assert.equal(
+      (await fetch(base + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token } })).status,
+      401
+    );
+  await denied(rotated.access_token);
+  const connect = async () => {
+    const next = new URL((await decide('approve')).headers.get('location') ?? '').searchParams.get('code');
+    assert.ok(next);
+    return (await (await redeem({ code: next })).json()) as typeof tokens;
+  };
+  const second = await connect();
+  assert.equal((await post('revoke', { token: second.refresh_token })).status, 200);
+  await denied(second.access_token);
+  const third = await connect();
+  assert.match(await call(third.access_token, 'tools/list'), /list_batches/);
+  assert.deepEqual(await (await manageApp('disconnect')).json(), []);
+  await denied(third.access_token);
   db.close();
   assert.equal(
     (
@@ -900,4 +938,23 @@ it('binds MCP authorization to owner consent, S256, audience and single-use code
   art.exec('DELETE FROM connections');
   art.close();
   assert.equal((await decide('approve')).status, 403);
+});
+
+it('limits public registrations and rejects confidential clients', async () => {
+  const base = await serve();
+  const register = (method = 'none') =>
+    fetch(base + '/oauth/register', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        token_endpoint_auth_method: method,
+        redirect_uris: ['http://localhost:9000/cb']
+      })
+    });
+  assert.equal((await register('client_secret_post')).status, 400);
+  const result = await register();
+  assert.equal(result.status, 201);
+  assert.ok(((await result.json()) as { client_id: string }).client_id);
+  for (let i = 0; i < 8; i++) assert.equal((await register()).status, 201);
+  assert.equal((await register()).status, 429);
 });

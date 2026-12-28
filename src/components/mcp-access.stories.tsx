@@ -40,3 +40,23 @@ export const PersonalAccess: StoryObj<typeof meta> = {
     }
   }
 };
+
+export const Connected: StoryObj<typeof meta> = {
+  beforeEach: () => {
+    const request = spyOn(window, 'fetch').mockImplementation(async (url) =>
+      Response.json(
+        String(url).endsWith('/apps')
+          ? [{ id: 'studio', name: 'Studio', scopes: 'read edit', lastUsed: 1700000000000 }]
+          : []
+      )
+    );
+    return () => request.mockRestore();
+  },
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement);
+    await expect(await screen.findByText('read · edit')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Disconnect Studio' }));
+    await expect(await screen.findByText('No connected apps.')).toBeVisible();
+    await expect(screen.getByText('Generate token')).toBeVisible();
+  }
+};

@@ -1,9 +1,11 @@
 import { createHmac } from 'node:crypto';
 import express, { type Express, type RequestHandler } from 'express';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { permissions, type Scope } from '../shared/mcp-grants.js';
 import { type AuthConfig, equalDigest } from './auth/config.js';
 import { authPageHeaders } from './auth/headers.js';
+import { metadataResolver, registration } from './oauth-clients.js';
 import type { Client, oauthStore } from './oauth-store.js';
 
 type Store = ReturnType<typeof oauthStore>;
@@ -47,26 +49,76 @@ function consent(client: Client, origin: string, requested: string[], csrf: stri
 }
 
 export function mountToken(app: Express, store: Store) {
+  const limit = rateLimit({
+    windowMs: 60000,
+    limit: 10,
+    keyGenerator: (req) =>
+      ipKeyGenerator(
+        (app.get('trust proxy') && req.get('fly-client-ip')) || req.socket.remoteAddress || 'unknown'
+      ),
+    message: { error: 'too_many_requests' }
+  });
+  app.post('/oauth/register', limit, express.json({ limit: '16kb' }), (req, res) => {
+    const result = registration.safeParse(req.body);
+    if (!result.success)
+      return res.status(400).json({
+        error: result.error.issues.some((i) => i.path[0] === 'redirect_uris')
+          ? 'invalid_redirect_uri'
+          : 'invalid_client_metadata'
+      });
+    const data = result.data;
+    const client_id = store.register(
+      data.client_name ?? new URL(data.redirect_uris[0]).host,
+      data.redirect_uris
+    );
+    return res
+      .status(201)
+      .set('Cache-Control', 'no-store')
+      .json({ ...data, client_id });
+  });
+  app.post('/oauth/revoke', form, (req, res) => {
+    const body = z.object({ client_id: z.string().min(1), token: z.string().min(1) }).safeParse(req.body);
+    if (!body.success) return res.status(400).json({ error: 'invalid_request' });
+    store.revoke(body.data.token, body.data.client_id);
+    return res.status(200).end();
+  });
   app.post('/oauth/token', form, (req, res) => {
     res.set('Cache-Control', 'no-store');
+    if (req.body?.grant_type === 'refresh_token') {
+      const body = z
+        .object({
+          client_id: z.string(),
+          refresh_token: z.string(),
+          resource: z.string().optional(),
+          scope: z.string().optional()
+        })
+        .safeParse(req.body);
+      if (!body.success) return res.status(400).json({ error: 'invalid_request' });
+      const p = body.data;
+      const tokens =
+        (p.resource === undefined || p.resource === store.resource) &&
+        store.rotate(p.refresh_token, p.client_id, p.scope);
+      return tokens ? res.json(tokens) : res.status(400).json({ error: 'invalid_grant' });
+    }
     const parsed = exchange.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'invalid_request' });
     const p = parsed.data;
     const tokens =
       p.resource === store.resource &&
-      store.client(p.client_id, p.redirect_uri) &&
+      // The single-use code already binds the resolved client and exact redirect.
       store.exchange(p.code, p.client_id, p.redirect_uri, p.code_verifier);
     return tokens ? res.json(tokens) : res.status(400).json({ error: 'invalid_grant' });
   });
 }
 
 export function mountConsent(app: Express, store: Store, auth: AuthConfig, owner: RequestHandler) {
-  const handle: RequestHandler = (req, res) => {
+  const resolve = metadataResolver();
+  const handle: RequestHandler = async (req, res) => {
     res.set(authPageHeaders);
     const parsed = authorization.safeParse(req.query);
     if (!parsed.success) return res.sendStatus(400);
     const p = parsed.data;
-    const client = store.client(p.client_id, p.redirect_uri);
+    const client = store.client(p.client_id, p.redirect_uri) ?? (await resolve(p.client_id, p.redirect_uri));
     const requested = p.scope.split(' ');
     if (
       !client ||
@@ -76,7 +128,7 @@ export function mountConsent(app: Express, store: Store, auth: AuthConfig, owner
     )
       return res.sendStatus(400);
     const csrf = createHmac('sha256', auth.sessionSecret)
-      .update(JSON.stringify(['consent', req.session?.sessionId, req.originalUrl]))
+      .update(JSON.stringify(['consent', req.session?.sessionId, req.originalUrl, client.name]))
       .digest('base64url');
     if (req.method !== 'POST')
       return res

@@ -107,6 +107,8 @@ export function AccessControls({ url, enabled }: { url: string; enabled: boolean
   return (
     <section className="mx-auto flex w-full max-w-xl flex-col items-start gap-4 p-5 text-sm leading-6">
       <h1 className="text-xl font-semibold">MCP access</h1>
+      {enabled && <ConnectedApps />}
+      <h2 className="font-semibold">Personal tokens</h2>
       <p>
         Create a separate personal token for each trusted client. Choose only the permissions it needs. Never
         paste a token into chat.
@@ -224,6 +226,71 @@ export function AccessControls({ url, enabled }: { url: string; enabled: boolean
       ) : (
         <p>MCP is disabled in this environment.</p>
       )}
+    </section>
+  );
+}
+
+type ConnectedApp = { id: string; name: string; lastUsed: number | null; scopes: string };
+
+async function connections(signal?: AbortSignal, id?: string): Promise<ConnectedApp[]> {
+  const response = await fetch(id ? '/api/mcp-token/disconnect' : '/api/mcp-token/apps', {
+    method: 'POST',
+    mode: 'same-origin',
+    redirect: 'error',
+    cache: 'no-store',
+    signal,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id })
+  });
+  if (!response.ok) throw Error();
+  return response.json();
+}
+
+function ConnectedApps() {
+  const [apps, setApps] = useState<ConnectedApp[]>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const controller = new AbortController();
+    void connections(controller.signal)
+      .then(setApps)
+      .catch(() => {
+        if (!controller.signal.aborted) setError('Could not load connected apps. Reload to try again.');
+      });
+    return () => controller.abort();
+  }, []);
+  async function disconnect(id: string) {
+    setBusy(true);
+    setError('');
+    try {
+      setApps(await connections(undefined, id));
+    } catch {
+      setError('Could not confirm disconnection. Reload to check access.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="grid w-full gap-2">
+      <h2 className="font-semibold">Connected apps</h2>
+      {error && <p role="alert">{error}</p>}
+      {apps?.length === 0 && <p role="status">No connected apps.</p>}
+      {apps?.map((app) => (
+        <div key={app.id} className="grid min-w-0 gap-1 rounded-lg border p-3">
+          <strong className="break-all">{app.name}</strong>
+          <span className="break-all text-xs text-muted-foreground">{app.id}</span>
+          <span>{[...new Set(app.scopes.split(/[ ,]/))].join(' · ')}</span>
+          <span>Last used {app.lastUsed ? new Date(app.lastUsed).toLocaleString() : '—'}</span>
+          <Button
+            variant="outline"
+            disabled={busy}
+            aria-label={'Disconnect ' + app.name}
+            onClick={() => disconnect(app.id)}
+          >
+            Disconnect
+          </Button>
+        </div>
+      ))}
     </section>
   );
 }
