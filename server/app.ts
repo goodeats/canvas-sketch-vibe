@@ -7,6 +7,7 @@ import { readOriginConfig } from './auth/origins.js';
 import { mountMcp } from './mcp-route.js';
 import { authGate } from './middleware/auth-gate.js';
 import { originGuard } from './middleware/origin-guard.js';
+import { mountOAuthDiscovery } from './oauth-discovery.js';
 import { type AppStore, openAppStore } from './persistence/index.js';
 import { mountRegistry } from './registry-route.js';
 import { mountGoRoutes } from './routes/go-routes.js';
@@ -91,7 +92,9 @@ export function createApp(options: CreateAppOptions = {}): App {
   // Remote MCP is Bearer-auth'd, not the browser session. Mount before the gate so /mcp never redirects.
   const auth = readAuthConfig(process.env, isProduction);
   const store = openAppStore();
-  const mcp = mountMcp(app, auth);
+  const origins = readOriginConfig(process.env, isProduction);
+  mountOAuthDiscovery(app, origins.appOrigin);
+  const mcp = mountMcp(app, origins.appOrigin, auth);
 
   // Private shadcn registry (@traingles). Bearer-only; before the GitHub gate so the CLI gets 401 JSON, not a login redirect.
   mountRegistry(app, projectRoot);
@@ -101,7 +104,7 @@ export function createApp(options: CreateAppOptions = {}): App {
     response.set('Cache-Control', 'no-store');
     next();
   });
-  app.use(originGuard(readOriginConfig(process.env, isProduction)));
+  app.use(originGuard(origins));
 
   for (const middleware of options.beforeAuth ?? []) {
     app.use(middleware);

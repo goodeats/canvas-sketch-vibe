@@ -68,8 +68,45 @@ describe('host contracts (PAT-106)', () => {
     assert.deepEqual(await response.json(), { ok: true, commit: 'abc123' });
   });
 
+  it('publishes MCP discovery before login using the configured origin', async () => {
+    const issuer = 'https://traingles.com';
+    const base = await serve({ ...githubEnv, APP_ORIGIN: issuer });
+    const scopes = ['read', 'generate', 'batch', 'edit', 'delete'];
+    for (const [path, expected] of [
+      [
+        'oauth-protected-resource/mcp',
+        { authorization_servers: [issuer], bearer_methods_supported: ['header'] }
+      ],
+      [
+        'oauth-authorization-server',
+        {
+          issuer,
+          authorization_endpoint: issuer + '/oauth/authorize',
+          token_endpoint: issuer + '/oauth/token',
+          response_types_supported: ['code'],
+          grant_types_supported: ['authorization_code'],
+          code_challenge_methods_supported: ['S256'],
+          token_endpoint_auth_methods_supported: ['none']
+        }
+      ]
+    ] as const) {
+      const response = await fetch(base + '/.well-known/' + path, { redirect: 'manual' });
+      assert.equal(response.status, 200);
+      assert.match(response.headers.get('content-type') ?? '', /^application\/json/);
+      assert.partialDeepStrictEqual(await response.json(), {
+        ...expected,
+        resource: issuer + '/mcp',
+        scopes_supported: scopes
+      });
+    }
+  });
+
   it('POST /mcp without a Bearer token is 401 JSON, not a login redirect', async () => {
-    const base = await serve({ ...githubEnv, MCP_BEARER_TOKEN: 'mcp-test-token' });
+    const base = await serve({
+      ...githubEnv,
+      APP_ORIGIN: 'https://staging.traingles.com',
+      MCP_BEARER_TOKEN: 'mcp-test-token'
+    });
     const response = await fetch(`${base}/mcp`, {
       method: 'POST',
       redirect: 'manual',
@@ -80,7 +117,10 @@ describe('host contracts (PAT-106)', () => {
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' })
     });
     assert.equal(response.status, 401);
-    assert.equal(response.headers.get('www-authenticate'), 'Bearer');
+    assert.equal(
+      response.headers.get('www-authenticate'),
+      'Bearer resource_metadata="https://staging.traingles.com/.well-known/oauth-protected-resource/mcp"'
+    );
     assert.equal(response.headers.get('location'), null);
     assert.deepEqual(await response.json(), { error: 'Unauthorized' });
   });

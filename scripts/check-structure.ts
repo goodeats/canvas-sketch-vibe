@@ -60,6 +60,7 @@ const ALLOWED_EXTENSIONS = new Set([
  * are the only exceptions — keep the reason next to each entry.
  */
 const PATH_ALLOWLIST = new Map([
+  ['.storybook/storybook.lock', 'Storybook automatically records CLI history here'],
   // Browsers load the service worker as a static JS URL; no TS build step for public/.
   ['public/sw.js', 'browser service worker must be served as JavaScript'],
   // Thin bash wrappers for Actions / Fly entrypoints (invoke the TypeScript scripts).
