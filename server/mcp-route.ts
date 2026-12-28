@@ -9,9 +9,9 @@ import { createHttpHandler } from '@canvas-sketch-vibe/triangle-mcp/http';
 import type { Express, Request, Response } from 'express';
 import type { Scope } from '../shared/mcp-grants.js';
 import type { AuthConfig } from './auth/config.js';
+import { resourceMetadataPath } from './oauth-discovery.js';
 import { personalTokens } from './personal-tokens.js';
 
-const bearerChallenge = 'Bearer';
 const hopByHop = new Set(['connection', 'keep-alive', 'transfer-encoding']);
 const digest = (value: string) => createHash('sha256').update(value).digest();
 
@@ -25,7 +25,7 @@ function bearerMatches(provided: string, expected: string): boolean {
   return timingSafeEqual(digest(provided), digest(expected));
 }
 
-function rejectAuth(response: Response, status: 401 | 503, error: string) {
+function rejectAuth(response: Response, status: 401 | 503, error: string, bearerChallenge = 'Bearer') {
   response.status(status).set('WWW-Authenticate', bearerChallenge).json({ error });
 }
 
@@ -187,7 +187,7 @@ async function pipeMcp(request: Request, response: Response, handler: ReturnType
  * A configured owner can issue personal grants without a shared secret.
  * Origin and Bearer checks run before the body is read.
  */
-export function mountMcp(app: Express, auth?: AuthConfig) {
+export function mountMcp(app: Express, issuer: string, auth?: AuthConfig) {
   const expected = process.env.MCP_BEARER_TOKEN;
   const dbPath = process.env.ART_DB_PATH ?? DEFAULT_DB_PATH;
   const grants = auth
@@ -225,7 +225,12 @@ export function mountMcp(app: Express, auth?: AuthConfig) {
     const scopes = token && !operator ? grants?.authorize(token) : undefined;
     if (!operator && !scopes) {
       discardUnreadRequestBody(request);
-      rejectAuth(response, 401, 'Unauthorized');
+      rejectAuth(
+        response,
+        401,
+        'Unauthorized',
+        `Bearer resource_metadata="${issuer}${resourceMetadataPath}"`
+      );
       return;
     }
     // Refuse before the SDK so we never wait on body bytes (same 413 payload as the SDK).

@@ -74,6 +74,7 @@ describe('private shadcn registry /r/* (PAT-187)', () => {
       headers: { authorization: 'Bearer wrong-token' }
     });
     assert.equal(response.status, 401);
+    assert.equal(response.headers.get('www-authenticate'), 'Bearer');
     assert.deepEqual(await response.json(), { error: 'Unauthorized' });
   });
 
