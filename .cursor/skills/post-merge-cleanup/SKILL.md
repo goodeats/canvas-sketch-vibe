@@ -52,7 +52,7 @@ Run after a PR is **merged on GitHub** and the user wants a clean local `dev` wi
    git fetch --prune
    ```
 
-7. **Optional — delete remote branch** if it still exists after merge. First make sure no open PR targets it (deleting a PR's base branch **closes** that PR):
+7. **Optional — delete remote branch** if it still exists after merge. Both dev and Dependabot automerge attempt to delete the same-repository remote head after a successful squash merge. Local branches still need cleanup. Before manual remote deletion, first make sure no open PR targets it (deleting a PR's base branch **closes** that PR):
 
    ```bash
    gh pr list --base <branch> --state open   # must be empty
