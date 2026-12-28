@@ -55,6 +55,8 @@ The Fly app exposes the same triangle server over Streamable HTTP (protocol `202
 
 Open [MCP access](/settings/mcp) as the owner and generate a scoped personal token. Store it in the client’s secure token field or local `MCP_TOKEN`. The optional Fly `MCP_BEARER_TOKEN` is a separate unrestricted operator credential.
 
+For owner OAuth testing on staging or locally with GitHub login enabled, use public client `triangle-test` with exact redirect `http://127.0.0.1:8765/callback`. Open `/oauth/authorize` with `response_type=code`, client ID, redirect URI, state, space-separated scopes including `read`, an S256 PKCE challenge and the advertised MCP resource. Within 60 seconds, form-post the code, `grant_type=authorization_code`, `code_verifier`, `client_id`, `redirect_uri` and identical `resource` to `/oauth/token`. Use the returned access token as a bearer for one hour. Refresh exchange is deferred to the next release.
+
 If neither owner authentication nor an operator secret is configured, `/mcp` answers `503` with `WWW-Authenticate: Bearer` and the rest of the app still boots. Missing or wrong tokens are `401` with the same challenge. Browser requests whose `Origin` is not this app's exact origin (scheme+host+port) or an origin in `MCP_ALLOWED_ORIGINS` get `403`. Clients that send no `Origin` (Cursor, curl) are allowed.
 
 ## From the terminal (CLI)

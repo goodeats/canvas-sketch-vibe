@@ -8,6 +8,7 @@ import { mountMcp } from './mcp-route.js';
 import { authGate } from './middleware/auth-gate.js';
 import { originGuard } from './middleware/origin-guard.js';
 import { mountOAuthDiscovery } from './oauth-discovery.js';
+import { mountConsent } from './oauth-routes.js';
 import { type AppStore, openAppStore } from './persistence/index.js';
 import { mountRegistry } from './registry-route.js';
 import { mountGoRoutes } from './routes/go-routes.js';
@@ -125,13 +126,15 @@ export function createApp(options: CreateAppOptions = {}): App {
     );
   }
 
-  if (auth)
-    app.post('/api/mcp-token/:action', express.json({ limit: '4kb' }), (request, response) => {
-      const session = signedIn(store, request.session);
+  if (auth) {
+    const requireOwner: RequestHandler = (req, res, next) => {
       const owner = store.auth.findConnection('github', auth.allowedGitHubUserId);
-      if (!owner || session?.userId !== owner.userId) return response.sendStatus(403);
-      return mcp.manage(request, response);
-    });
+      if (!owner || signedIn(store, req.session)?.userId !== owner.userId) return res.sendStatus(403);
+      next();
+    };
+    if (mcp.oauth) mountConsent(app, mcp.oauth, auth, requireOwner);
+    app.post('/api/mcp-token/:action', express.json({ limit: '4kb' }), requireOwner, mcp.manage);
+  }
   // Leave React Router resource routes unread by express.json() so their POST bodies stay readable.
   // Every other /api path is a JSON 404 before the SPA handler. All /api resources are RR now.
   app.use((request, response, next) => {
