@@ -221,6 +221,7 @@ if [ -n "$DRY_RUN" ]; then
 fi
 
 gh pr merge "$PR_NUMBER" --squash --match-head-commit "$HEAD_SHA"
+printf "%s" "$pr" | node --experimental-strip-types "$here/delete-merged-head.ts" || echo "::warning::PR #${PR_NUMBER} merged but head branch cleanup failed"
 # A merge made with GITHUB_TOKEN doesn't trigger the push-based Deploy workflow, so start it directly.
 gh workflow run deploy.yml --ref dev
 echo "Merged PR #${PR_NUMBER} and started the staging deploy"

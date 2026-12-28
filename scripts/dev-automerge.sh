@@ -176,6 +176,7 @@ if [ -n "$DRY_RUN" ]; then
 fi
 
 gh pr merge "$PR_NUMBER" --squash --match-head-commit "$HEAD_SHA"
+printf "%s" "$pr" | node --experimental-strip-types "$here/delete-merged-head.ts" || echo "::warning::PR #${PR_NUMBER} merged but head branch cleanup failed"
 # A merge made with GITHUB_TOKEN does not start the push-based Deploy workflow.
 gh workflow run deploy.yml --ref dev
 # GITHUB_TOKEN squash merges do not emit pull_request: closed, so close-linked-issue.yml
