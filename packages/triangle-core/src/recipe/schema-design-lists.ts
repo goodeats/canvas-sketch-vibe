@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { imageDesign } from './schema-image.js';
-import { cellSkip, type layoutDesign, type sizeDesign } from './schema-layout.js';
+import { cellSkip, flowLayout, type layoutDesign, type sizeDesign } from './schema-layout.js';
 import { paletteColors } from './schema-palette.js';
 import { placementDesign } from './schema-placement.js';
 import { rotation } from './schema-primitives.js';
@@ -60,6 +60,7 @@ const tessellateAngle = rotation.describe(
  * topmost visible entry wins.
  */
 export const layoutStackEntry = z.discriminatedUnion('style', [
+  flowLayout.extend(designListMeta),
   z.strictObject({
     style: z.literal('random'),
     count: z.int().min(1).max(200_000),

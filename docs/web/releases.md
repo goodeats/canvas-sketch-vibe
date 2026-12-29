@@ -61,11 +61,17 @@ public site.
 
 `triangle-core` versions are independent of app deploys. A roll stores the
 exact engine that made it; older pins stay frozen. Current engine:
-**2.19.0**. See [Engine pins](/docs/lab/engines) for why pins matter.
+**2.20.0**. See [Engine pins](/docs/lab/engines) for why pins matter.
 
 Newest first. Filenames in the repo use kebab SemVer (`v2-6-0.ts`).
 Dates use UTC and record when each retained implementation first landed on
 `dev`. The initial two implementations were retained together.
+
+### 2.20.0
+
+**Flow layout** · 2026-12-29
+
+Place shapes along seeded flow fields and optionally turn them along the current.
 
 ### 2.19.0
 

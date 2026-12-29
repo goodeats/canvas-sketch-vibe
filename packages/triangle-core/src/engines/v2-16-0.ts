@@ -1133,6 +1133,7 @@ function tessellatePaintLayer(
 // Consume one independent draw per cell before placement can discard it.
 // Apply the result after sampling so gaps never shift other design streams.
 function cellSkipper(layout: RecipeDesigns['layout'], seed: string, layerIndex: number) {
+  if (layout.style === 'flow') throw new RecipeError('This engine does not support flow');
   if (layout.style === 'random' || !layout.skipRatio) return () => false;
   const { skipRatio, skipSeed } = layout;
   const stream =
