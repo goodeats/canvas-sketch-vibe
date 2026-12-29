@@ -17,6 +17,7 @@ computer.
 [Rolls](/rolls) is the library: every saved roll, newest first. Each tile is one
 recipe + seed + **pinned engine**, drawn as a PNG.
 
+- Switch from **Grid** to **Canvas** to pan and pinch across the current page. **Fit** shows the whole page and **Reset** returns to 100%. Recent and Starred remember the same choice on this browser.
 - Choose a tile to open the roll and its thread.
 - **Star** a keeper. Starred rolls live in the sidebar on desktop and in
   **More** on a phone.
