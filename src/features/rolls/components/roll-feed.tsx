@@ -37,6 +37,7 @@ import { type ReadyExport, saveExportBlob } from '@/features/export/share-export
 import { useIsMobile } from '@/hooks/use-mobile';
 import { JustifiedGrid, JustifiedItem } from './justified-grid';
 import { RollArt } from './roll-art';
+import { RollCanvas } from './roll-canvas';
 import { RollViewer } from './roll-viewer';
 
 async function readError(response: Response): Promise<string> {
@@ -44,6 +45,7 @@ async function readError(response: Response): Promise<string> {
   return typeof payload?.message === 'string' ? payload.message : 'Request failed.';
 }
 
+const modeKey = 'canvas-sketch-vibe:rolls-mode';
 const skeletonRatios = [1.5, 1, 0.8, 1.25, 1, 0.7];
 
 export function RollSkeletonGrid() {
@@ -108,6 +110,14 @@ export function RollFeed({
   /** Stories pin the phone chrome; production follows the viewport. */
   phone?: boolean;
 }) {
+  const [mode, setMode] = useState<'grid' | 'canvas'>('grid');
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(modeKey) === 'canvas') setMode('canvas');
+    } catch {
+      // Storage can be disabled.
+    }
+  }, []);
   const navigation = useNavigation();
   const revalidator = useRevalidator();
   const navigate = useNavigate();
@@ -240,6 +250,33 @@ export function RollFeed({
       : null
   ].filter((chip): chip is { key: string; label: string; href: string } => chip !== null);
 
+  const cards = page.rolls.map((roll) => {
+    const art = (
+      <RollArt
+        key={roll.id}
+        roll={roll}
+        href={`/rolls/${roll.id}?from=${encodeURIComponent(here)}`}
+        starred={stars[roll.id] ?? roll.starred}
+        pending={pending[roll.id] ?? false}
+        exportError={exportErrors[roll.id]}
+        thumbnailSrc={thumbnailSrc}
+        onStar={(starred) => void onStar(roll, starred)}
+        onExport={(kind) => void onExport(roll, kind, '')}
+        onCopy={() => void onCopy(roll)}
+        onExpand={setViewing}
+      />
+    );
+    const ratio = roll.canvasWidth / roll.canvasHeight;
+    return mode === 'canvas' ? (
+      <li key={roll.id} className="w-full" style={{ aspectRatio: ratio }}>
+        {art}
+      </li>
+    ) : (
+      <JustifiedItem key={roll.id} ratio={ratio}>
+        {art}
+      </JustifiedItem>
+    );
+  });
   const searchTrigger = (
     <Button
       type="button"
@@ -390,6 +427,29 @@ export function RollFeed({
         )}
         {searchControls}
       </AppHeaderActions>
+      <div className="flex justify-end">
+        <div className="flex rounded-lg bg-muted p-1">
+          {(['grid', 'canvas'] as const).map((value) => (
+            <Button
+              key={value}
+              type="button"
+              variant={mode === value ? 'outline' : 'ghost'}
+              className="min-h-11 min-w-11"
+              aria-pressed={mode === value}
+              onClick={() => {
+                setMode(value);
+                try {
+                  window.localStorage.setItem(modeKey, value);
+                } catch {
+                  // Keep the choice in memory when storage is unavailable.
+                }
+              }}
+            >
+              {value === 'grid' ? 'Grid' : 'Canvas'}
+            </Button>
+          ))}
+        </div>
+      </div>
       <form
         ref={formRef}
         method="get"
@@ -479,24 +539,13 @@ export function RollFeed({
           </div>
         ) : null}
         {!loading && page.rolls.length > 0 ? (
-          <JustifiedGrid>
-            {page.rolls.map((roll) => (
-              <JustifiedItem key={roll.id} ratio={roll.canvasWidth / roll.canvasHeight}>
-                <RollArt
-                  roll={roll}
-                  href={`/rolls/${roll.id}?from=${encodeURIComponent(here)}`}
-                  starred={stars[roll.id] ?? roll.starred}
-                  pending={pending[roll.id] ?? false}
-                  exportError={exportErrors[roll.id]}
-                  thumbnailSrc={thumbnailSrc}
-                  onStar={(starred) => void onStar(roll, starred)}
-                  onExport={(kind) => void onExport(roll, kind, '')}
-                  onCopy={() => void onCopy(roll)}
-                  onExpand={setViewing}
-                />
-              </JustifiedItem>
-            ))}
-          </JustifiedGrid>
+          mode === 'canvas' ? (
+            <RollCanvas key={here} count={page.rolls.length}>
+              {cards}
+            </RollCanvas>
+          ) : (
+            <JustifiedGrid>{cards}</JustifiedGrid>
+          )
         ) : null}
         {!loading && (filters.cursor || page.nextCursor) ? (
           <div className="flex gap-3">

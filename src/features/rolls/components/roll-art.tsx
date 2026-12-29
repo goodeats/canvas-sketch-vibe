@@ -101,7 +101,7 @@ export function RollArt({
           type="button"
           variant="secondary"
           className={cn(
-            'size-9 bg-background/80 text-foreground sm:size-11',
+            'size-11 bg-background/80 text-foreground',
             starred
               ? 'opacity-100'
               : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100'
@@ -118,7 +118,7 @@ export function RollArt({
             <Button
               type="button"
               variant="secondary"
-              className="size-9 bg-background/80 text-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100 sm:size-11"
+              className="size-11 bg-background/80 text-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
               aria-label={`Actions for ${roll.recipe}`}
             >
               <Ellipsis />
