@@ -1,5 +1,7 @@
 import { lookup } from 'node:dns/promises';
+import { get } from 'node:https';
 import { isIP } from 'node:net';
+import { Readable } from 'node:stream';
 
 export const SAFE_FETCH_TIMEOUT_MS = 10_000;
 export const SAFE_FETCH_MAX_REDIRECTS = 3;
@@ -12,7 +14,8 @@ export class SafeFetchError extends Error {
 }
 
 /** True when the host/IP must not be fetched (loopback, link-local, private, CGNAT, etc.). */
-export function isBlockedIp(address: string): boolean {
+export function isBlockedIp(input: string): boolean {
+  const address = input.replace(/^\[(.*)\]$/, '$1');
   const version = isIP(address);
   if (version === 4) {
     const parts = address.split('.').map((part) => Number(part));
@@ -28,22 +31,23 @@ export function isBlockedIp(address: string): boolean {
     return false;
   }
   if (version === 6) {
-    const normalized = address.toLowerCase();
-    if (normalized === '::' || normalized === '::1') return true;
-    if (normalized.startsWith('fc') || normalized.startsWith('fd')) return true; // ULA
-    if (normalized.startsWith('fe80')) return true; // link-local
-    if (normalized.startsWith('ff')) return true; // multicast
-    // IPv4-mapped IPv6
-    if (normalized.startsWith('::ffff:')) {
-      const mapped = normalized.slice('::ffff:'.length);
-      if (isIP(mapped) === 4) return isBlockedIp(mapped);
+    if (address.includes('%')) return true;
+    // URL compresses expanded groups and converts dotted tails to hex.
+    const normalized = new URL(`https://[${address}]/`).hostname.slice(1, -1);
+    const embedded = /^::(?:ffff:)?([a-f0-9]{1,4}):([a-f0-9]{1,4})$/.exec(normalized);
+    if (embedded?.[1] && embedded[2]) {
+      const high = Number.parseInt(embedded[1], 16);
+      const low = Number.parseInt(embedded[2], 16);
+      return isBlockedIp([high >> 8, high & 255, low >> 8, low & 255].join('.'));
     }
-    return false;
+    // A single remaining group (or none) embeds an address in 0.0.0.0/8.
+    return /^::[a-f0-9]{0,4}$|^f[cd]|^fe[89ab]|^ff/.test(normalized);
   }
   return true;
 }
 
-async function assertSafeHostname(hostname: string): Promise<void> {
+async function resolveSafeHostname(host: string) {
+  const hostname = host.replace(/^\[(.*)\]$/, '$1');
   if (hostname === 'localhost' || hostname.endsWith('.localhost')) {
     throw new SafeFetchError('triangle sequence: frame URL host is not allowed');
   }
@@ -59,7 +63,8 @@ async function assertSafeHostname(hostname: string): Promise<void> {
   } catch {
     throw new SafeFetchError(`triangle sequence: could not resolve frame URL host ${hostname}`);
   }
-  if (records.length === 0) {
+  const first = records[0];
+  if (!first) {
     throw new SafeFetchError(`triangle sequence: could not resolve frame URL host ${hostname}`);
   }
   for (const record of records) {
@@ -67,6 +72,50 @@ async function assertSafeHostname(hostname: string): Promise<void> {
       throw new SafeFetchError('triangle sequence: frame URL host is not allowed');
     }
   }
+  return first;
+}
+
+function fetchHop(
+  url: URL,
+  record: Awaited<ReturnType<typeof resolveSafeHostname>>,
+  signal: AbortSignal
+): Promise<Response> {
+  const headers = { Accept: 'image/png,image/jpeg,*/*' };
+  // Literal IPs have no second DNS lookup.
+  if (!record) return fetch(url, { redirect: 'manual', signal, headers });
+  return new Promise((resolve, reject) => {
+    // Keep the hostname for Host and TLS verification. Never reuse a socket from another hop.
+    get(
+      url,
+      {
+        agent: false,
+        signal,
+        headers,
+        family: record.family,
+        lookup: (_host, _options, callback) => callback(null, record.address, record.family)
+      },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        if (status < 200 || status > 599) {
+          res.destroy();
+          reject(new Error('Invalid HTTP status'));
+          return;
+        }
+        const responseHeaders = new Headers();
+        if (res.headers.location) responseHeaders.set('location', res.headers.location);
+        if (res.headers['content-length'])
+          responseHeaders.set('content-length', res.headers['content-length']);
+        const noBody = status === 204 || status === 205 || status === 304;
+        if (noBody) res.destroy();
+        resolve(
+          new Response(noBody ? null : (Readable.toWeb(res) as ReadableStream<Uint8Array>), {
+            status,
+            headers: responseHeaders
+          })
+        );
+      }
+    ).on('error', reject);
+  });
 }
 
 function assertHttpsUrl(value: string): URL {
@@ -110,17 +159,12 @@ export async function safeHttpsFetch(
   let current = assertHttpsUrl(urlString);
   for (let redirect = 0; redirect <= SAFE_FETCH_MAX_REDIRECTS; redirect += 1) {
     if (options.signal?.aborted) throw abortError(options.signal);
-    await assertSafeHostname(current.hostname);
+    const record = await resolveSafeHostname(current.hostname);
     const timeoutSignal = AbortSignal.timeout(timeoutMs);
     const signal = options.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal;
     let response: Response;
     try {
-      response = await fetch(current, {
-        method: 'GET',
-        redirect: 'manual',
-        signal,
-        headers: { Accept: 'image/png,image/jpeg,*/*' }
-      });
+      response = await fetchHop(current, record, signal);
     } catch (error) {
       if ((error as Error).name === 'AbortError') {
         if (options.signal?.aborted) throw abortError(options.signal);
@@ -130,6 +174,7 @@ export async function safeHttpsFetch(
     }
 
     if ([301, 302, 303, 307, 308].includes(response.status)) {
+      await response.body?.cancel();
       const location = response.headers.get('location');
       if (!location) {
         throw new SafeFetchError(`triangle sequence: ${label} redirect missing Location`);
@@ -142,6 +187,7 @@ export async function safeHttpsFetch(
     }
 
     if (!response.ok) {
+      await response.body?.cancel();
       throw new SafeFetchError(`triangle sequence: ${label} fetch returned HTTP ${response.status}`);
     }
 
@@ -149,6 +195,7 @@ export async function safeHttpsFetch(
     if (lengthHeader !== null) {
       const length = Number(lengthHeader);
       if (Number.isFinite(length) && length > options.maxBytes) {
+        await response.body?.cancel();
         throw new SafeFetchError(`triangle sequence: ${label} exceeds ${options.maxBytes} byte limit`);
       }
     }
