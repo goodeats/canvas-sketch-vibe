@@ -1,11 +1,11 @@
 import { data } from 'react-router';
-import { AppError } from '../../server/errors.js';
+import { getErrorMessage, getErrorStatus } from '../../server/errors.js';
 
 export type ActionResult = { ok: true; message?: string } | { ok: false; message: string };
 
 export function actionFailure(error: unknown, fallback: string) {
-  const message = error instanceof Error ? error.message : fallback;
-  const status = error instanceof AppError ? error.statusCode : 500;
+  const message = getErrorMessage(error, fallback);
+  const status = getErrorStatus(error);
   return data({ ok: false, message } satisfies ActionResult, { status });
 }
 

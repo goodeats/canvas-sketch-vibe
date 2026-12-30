@@ -580,6 +580,8 @@ describe('hosted GitHub OAuth gate', () => {
   it('sets Secure cookies and builds redirect_uri from APP_ORIGIN, not Host', async () => {
     const appOrigin = 'https://staging.traingles.com';
     const base = await serve({ NODE_ENV: 'production', APP_ORIGIN: appOrigin });
+    const health = await fetch(base + '/healthz', { headers: { 'x-forwarded-proto': 'https' } });
+    assert.equal(health.headers.get('strict-transport-security'), 'max-age=31536000');
     const loginPage = await rawRequest(`${base}/login`, {
       headers: {
         host: 'evil.example',

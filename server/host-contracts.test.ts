@@ -63,6 +63,13 @@ describe('host contracts (PAT-106)', () => {
   it('GET /healthz is public and reports the commit', async () => {
     const base = await serve({ ...githubEnv, COMMIT_SHA: 'abc123' });
     const response = await fetch(`${base}/healthz`);
+    assert.equal(response.headers.get('x-powered-by'), null);
+    assert.equal(response.headers.get('strict-transport-security'), null);
+    assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+    assert.match(
+      response.headers.get('content-security-policy') ?? '',
+      /default-src 'self'.*object-src 'none'.*base-uri 'self'.*frame-ancestors 'none'/
+    );
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('content-type')?.includes('application/json'), true);
     assert.deepEqual(await response.json(), { ok: true, commit: 'abc123' });

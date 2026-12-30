@@ -9,6 +9,7 @@ import {
   SavedDesignInputError,
   type SavedDesignsApi
 } from '../../shared/saved-designs.js';
+import { getErrorMessage, getErrorStatus } from '../errors.js';
 import type { ApplyPaletteResult, AppStore, PaletteRow } from '../persistence/index.js';
 
 const json = (body: unknown, status = 200, allow?: string): SavedDesignHttpResult => ({
@@ -51,7 +52,7 @@ function failure(error: unknown, fallback: string): SavedDesignHttpResult {
   if (error instanceof StoreError) {
     return json({ message: error.message }, error.status);
   }
-  return json({ message: error instanceof Error && error.message ? error.message : fallback }, 500);
+  return json({ message: getErrorMessage(error, fallback) }, getErrorStatus(error));
 }
 
 /** Named palette CRUD + apply for Lab / JSON clients (PAT-212) and library pages (PAT-213). */

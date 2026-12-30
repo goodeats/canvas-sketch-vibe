@@ -1,4 +1,5 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
+import { readJsonBody } from '../../server/json-body.js';
 import { rollHttpResponse } from './roll-http.server';
 
 export function loader({ request, context }: LoaderFunctionArgs) {
@@ -6,11 +7,6 @@ export function loader({ request, context }: LoaderFunctionArgs) {
 }
 
 export async function action({ request, context }: ActionFunctionArgs) {
-  let body: unknown = null;
-  try {
-    body = await request.json();
-  } catch {
-    body = null;
-  }
+  const body = await readJsonBody(request);
   return rollHttpResponse(context.rollFeed.createJson(body));
 }

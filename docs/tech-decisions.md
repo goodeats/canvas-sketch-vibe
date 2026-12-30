@@ -96,6 +96,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-62 | Recipe inference (PAT-400) | Share one router across batches and MCP. Count HF attempts in a SQLite sidecar beside the art database so retries and restarts respect a rolling 24-hour limit. | 90% | A deployment with independent volumes needs a shared counter for a global cap. |
 | T-63 | Surface textures (PAT-434) | Engine 2.22.0 renders the canvas with resvg, applies ordered passes with pngjs and embeds the result in SVG. Bayer thresholds select exact palette entries. Lab uses server PNG for all textured drafts. | 88% | Print scaling preserves the canvas grid but cannot add vector detail. |
 | T-64 | Hosted rate limits (PAT-431) | Use bounded per-process express-rate-limit counters for minute windows. Share batch counters across browser and MCP requests and pass admission checks through request context to keep stdio independent. See [deployment](plans/deployment.md). | 90% | Multiple replicas would need shared counters for a global limit. |
+| T-65 | HTTP hardening (PAT-432) | Apply default CSP at header write so route policies take precedence. Count streamed JSON bytes before parsing. Give legacy OAuth registrations 24 hours from first startup because their creation dates are unknown. | 95% | Approved clients retain their registration. The one-time staging deletion is recorded in the same SQLite transaction. |
 
 ---
 

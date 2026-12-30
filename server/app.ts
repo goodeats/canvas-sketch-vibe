@@ -1,13 +1,15 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import express, { type RequestHandler } from 'express';
+import express, { type ErrorRequestHandler, type RequestHandler } from 'express';
 import { type AuthConfig, readAuthConfig } from './auth/config.js';
 import { signedIn } from './auth/flow.js';
 import { readOriginConfig } from './auth/origins.js';
+import { AppError, getErrorMessage, getErrorStatus } from './errors.js';
 import { mountMcp } from './mcp-route.js';
 import { authGate } from './middleware/auth-gate.js';
 import { originGuard } from './middleware/origin-guard.js';
 import { workLimit } from './middleware/rate-limit.js';
+import { securityHeaders } from './middleware/security-headers.js';
 import { mountOAuthDiscovery } from './oauth-discovery.js';
 import { mountConsent } from './oauth-routes.js';
 import { type AppStore, openAppStore } from './persistence/index.js';
@@ -70,6 +72,8 @@ export type CreateAppOptions = {
 
 export function createApp(options: CreateAppOptions = {}): App {
   const app = express();
+  app.disable('x-powered-by');
+  app.use(securityHeaders);
 
   const __filename = fileURLToPath(import.meta.url);
   const __dirname = path.dirname(__filename);
@@ -161,6 +165,21 @@ export function createApp(options: CreateAppOptions = {}): App {
   for (const middleware of options.afterRoutes ?? []) {
     app.use(middleware);
   }
+
+  const unexpectedError: ErrorRequestHandler = (error, _request, response, next) => {
+    // Leave parser and other expected HTTP errors to their existing handlers.
+    if (
+      response.headersSent ||
+      (!(error instanceof AppError) && error?.status >= 400 && error.status < 500)
+    ) {
+      next(error);
+      return;
+    }
+    response
+      .status(getErrorStatus(error))
+      .json({ message: getErrorMessage(error, 'Internal server error.') });
+  };
+  app.use(unexpectedError);
 
   return Object.assign(app, {
     store,

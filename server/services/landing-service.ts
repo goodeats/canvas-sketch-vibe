@@ -9,6 +9,7 @@ import {
   type PublicLanding,
   storefrontHopPath
 } from '../../shared/studio/landings.js';
+import { getErrorMessage, getErrorStatus } from '../errors.js';
 import type { AppStore, LandingBySlugRow } from '../persistence/index.js';
 
 function landingFailure(error: unknown, fallback: string): RollHttpResult {
@@ -17,8 +18,8 @@ function landingFailure(error: unknown, fallback: string): RollHttpResult {
   }
   return {
     kind: 'json',
-    status: 500,
-    body: { message: error instanceof Error && error.message ? error.message : fallback }
+    status: getErrorStatus(error),
+    body: { message: getErrorMessage(error, fallback) }
   };
 }
 

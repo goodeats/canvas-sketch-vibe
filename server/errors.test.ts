@@ -40,8 +40,9 @@ describe('getErrorStatus', () => {
 });
 
 describe('getErrorMessage', () => {
-  it('returns the message of any Error', () => {
-    expect(getErrorMessage(new Error('plain'), 'fb')).toBe('plain');
+  it('redacts unexpected errors and preserves public messages', () => {
+    expect(getErrorMessage(new Error('plain'), 'fb')).toBe('fb');
+    expect(getErrorMessage(new Error('plain'), 'fb', 400)).toBe('plain');
     expect(getErrorMessage(new NotFoundError('nf'), 'fb')).toBe('nf');
   });
 
