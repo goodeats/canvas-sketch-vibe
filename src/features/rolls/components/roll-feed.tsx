@@ -35,6 +35,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ExportReadySheet } from '@/features/export/export-ready-sheet';
 import { type ReadyExport, saveExportBlob } from '@/features/export/share-export';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { redirectIfSignedOut } from '@/lib/sign-in';
 import { JustifiedGrid, JustifiedItem } from './justified-grid';
 import { RollArt } from './roll-art';
 import { RollCanvas } from './roll-canvas';
@@ -195,6 +196,7 @@ export function RollFeed({
         headers: { 'content-type': 'application/json', accept: 'application/json' },
         body: JSON.stringify({ starred })
       });
+      if (redirectIfSignedOut(response)) return;
       if (!response.ok) throw new Error(await readError(response));
       setStatus(starred ? `Starred ${roll.recipe}.` : `Removed the star from ${roll.recipe}.`);
     } catch (error) {
@@ -209,6 +211,7 @@ export function RollFeed({
     setExportErrors((current) => ({ ...current, [roll.id]: '' }));
     const params = width.trim() ? `?width=${encodeURIComponent(width.trim())}` : '';
     const response = await fetch(`/api/rolls/${roll.id}.${kind}${params}`, { headers: { accept: '*/*' } });
+    if (redirectIfSignedOut(response)) return;
     if (!response.ok) {
       const message = await readError(response);
       setExportErrors((current) => ({ ...current, [roll.id]: message }));

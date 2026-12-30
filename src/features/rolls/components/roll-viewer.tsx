@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { CopyRecipeButton } from '@/components/ui/copy-recipe-button';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { ShareArt } from '@/features/export/share-art';
+import { redirectIfSignedOut } from '@/lib/sign-in';
 import { cn } from '@/lib/utils';
 
 export type ViewableRoll = {
@@ -61,6 +62,7 @@ function RecipeInspector({ roll, id }: { roll: ViewableRoll; id: string }) {
         const response = await fetch(`/api/rolls/${encodeURIComponent(rollId)}.json`, {
           signal: controller.signal
         });
+        if (redirectIfSignedOut(response)) return;
         if (!response.ok) throw new Error('Recipe unavailable.');
         const { recipe } = (await response.json()) as { recipe?: unknown };
         if (!recipe || typeof recipe !== 'object') throw new Error('Recipe unavailable.');
