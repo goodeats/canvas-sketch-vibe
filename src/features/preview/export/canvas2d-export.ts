@@ -136,6 +136,8 @@ export async function renderSketchToCanvas(
   context.scale(transform.scale, transform.scale);
   paintBackground(context, canvasWidth, canvasHeight, backgroundTop, backgroundBottom);
 
+  // Match the preview camera’s Y-up coordinates for positions, rotations and template paths.
+  context.scale(1, -1);
   for (const triangle of triangles) {
     drawTriangle(context, triangle, sketch.params.templateExampleId);
   }
