@@ -1,7 +1,7 @@
 import { ENGINE_VERSION, ITEM_BUDGET, parseRecipe, validateRecipe } from '@canvas-sketch-vibe/triangle-core';
 import { listPresets } from '@canvas-sketch-vibe/triangle-core/presets';
 import { z } from 'zod';
-import { inference, type Routing } from '../inference.js';
+import { DeepSeekLimit, inference, type Routing } from '../inference.js';
 import {
   generationRecipeInput,
   type RegisterTools,
@@ -103,7 +103,11 @@ async function generateRecipe(
     try {
       const response = await complete(messages, signal);
       if (response.status === 429)
-        return failure('rate_limited', 'Inference rate limit reached. Retry later.', attempt);
+        return failure(
+          'rate_limited',
+          response instanceof DeepSeekLimit ? response.message : 'Inference rate limit reached. Retry later.',
+          attempt
+        );
       if (!response.ok)
         return failure('provider_error', `Inference provider returned HTTP ${response.status}.`, attempt);
       const choice = completion.parse(await response.json()).choices[0];

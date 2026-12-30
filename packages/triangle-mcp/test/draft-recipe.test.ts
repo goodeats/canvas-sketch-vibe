@@ -3,10 +3,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseRecipe } from '@canvas-sketch-vibe/triangle-core';
 import { listPresets } from '@canvas-sketch-vibe/triangle-core/presets';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { openAppStore } from '../../../server/persistence/index.js';
 import { draftRecipe, tweakRecipe } from '../src/tools/draft-recipe.js';
 
+beforeEach(({ onTestFinished }) => {
+  const dir = mkdtempSync(join(tmpdir(), 'draft-'));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  vi.stubEnv('ART_DB_PATH', join(dir, 'art.sqlite'));
+});
 const recipe = parseRecipe(listPresets().find((p) => p.name === 'green-field')?.recipe);
 const input = { prompt: 'green field', width: recipe.canvas.width, height: recipe.canvas.height };
 function mockProvider(...answers: unknown[]) {
@@ -177,4 +182,25 @@ it('uses direct DeepSeek without an HF token and reports an exhausted HF-only bu
   vi.stubEnv('DEEPSEEK_API_KEY', '');
   expect((await draftRecipe(input)).structuredContent).toMatchObject({ error: { code: 'rate_limited' } });
   expect(request).toHaveBeenCalledTimes(1);
+});
+
+it('shares slots across drafts and tweaks and counts failed requests for 24 hours', async ({
+  onTestFinished
+}) => {
+  vi.stubEnv('DEEPSEEK_CONCURRENCY_CAP', '1');
+  vi.stubEnv('DEEPSEEK_DAILY_REQUEST_CAP', '2');
+  const request = mockProvider(recipe, recipe).mockRejectedValueOnce(new Error('offline'));
+  const first = draftRecipe(input);
+  expect((await tweakRecipe({ recipe, instruction }, openAppStore)).structuredContent).toMatchObject({
+    error: { code: 'rate_limited', message: expect.stringContaining('concurrency') }
+  });
+  await first;
+  expect((await draftRecipe(input)).structuredContent).toMatchObject({ recipe });
+  expect((await draftRecipe(input)).structuredContent).toMatchObject({
+    error: { code: 'rate_limited', message: expect.stringContaining('daily') }
+  });
+  expect(request).toHaveBeenCalledTimes(2);
+  const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 86400001);
+  onTestFinished(() => now.mockRestore());
+  expect((await draftRecipe(input)).structuredContent).toMatchObject({ recipe });
 });

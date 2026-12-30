@@ -9,6 +9,9 @@ import { openAppStore } from '../persistence/index.js';
 import { createBatches } from './batch-service.js';
 
 it('saves a prompt batch and rotates a saved roll with one fixed seed', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'batch-'));
+  vi.stubEnv('ART_DB_PATH', join(dir, 'art.sqlite'));
+  vi.stubEnv('DEEPSEEK_DAILY_REQUEST_CAP', '2');
   const store = openAppStore(':memory:');
   try {
     const batches = createBatches(store);
@@ -45,10 +48,14 @@ it('saves a prompt batch and rotates a saved roll with one fixed seed', async ()
     const second = store.listBatchRolls(edit.batchId, { limit: 10 }).rolls;
     expect(new Set(second.map((r) => r.seed)).size).toBe(1);
     expect(new Set(second.map((r) => JSON.stringify(r.paramDiff))).size).toBe(6);
+    const blocked = await create();
+    expect(blocked.status).toBe(429);
+    expect(await blocked.json()).toMatchObject({ message: expect.stringContaining('daily') });
   } finally {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
     store.close();
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 

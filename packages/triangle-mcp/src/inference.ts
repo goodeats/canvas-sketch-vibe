@@ -16,11 +16,12 @@ function limit(value: string | undefined, fallback: number, ceiling: number) {
 
 // Count attempts before dispatch, including failures and validation retries.
 // One atomic conditional insert shares the cap across workers and restarts.
-function reserve(cap: number) {
-  const path = `${process.env.ART_DB_PATH ?? DEFAULT_DB_PATH}.hf.sqlite`;
+function reserve(provider: 'hf' | 'deepseek', cap: number) {
+  const path = `${process.env.ART_DB_PATH ?? DEFAULT_DB_PATH}.${provider}.sqlite`;
   mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
   try {
+    db.exec('PRAGMA busy_timeout = 5000');
     db.exec('CREATE TABLE IF NOT EXISTS requests (at INTEGER NOT NULL)');
     const now = Date.now();
     db.prepare('DELETE FROM requests WHERE at <= ?').run(now - 86400000);
@@ -30,6 +31,13 @@ function reserve(cap: number) {
     );
   } finally {
     db.close();
+  }
+}
+
+let activeDeepSeek = 0;
+export class DeepSeekLimit extends Response {
+  constructor(readonly message: string) {
+    super(message, { status: 429 });
   }
 }
 
@@ -66,7 +74,7 @@ export function inference(routing: Routing = {}) {
       const cap = limit(env.HF_DAILY_REQUEST_CAP, 100, 1000);
       const tokens = limit(env.HF_MAX_TOKENS, 8192, 8192);
       try {
-        if (cap && tokens && reserve(cap)) {
+        if (cap && tokens && reserve('hf', cap)) {
           const response = await send(
             'https://router.huggingface.co/v1',
             hf,
@@ -83,6 +91,31 @@ export function inference(routing: Routing = {}) {
       }
     }
     if (!direct) throw new Error('Missing inference provider');
-    return send('https://api.deepseek.com', direct, env.DEEPSEEK_MODEL?.trim() || 'deepseek-chat', 8192);
+    const concurrency = limit(env.DEEPSEEK_CONCURRENCY_CAP, 2, 10);
+    const cap = limit(env.DEEPSEEK_DAILY_REQUEST_CAP, 100, 1000);
+    const tokens = limit(env.DEEPSEEK_MAX_TOKENS, 4096, 8192);
+    if (!tokens || !cap || !concurrency) return new DeepSeekLimit('DeepSeek is disabled by server limits.');
+    if (activeDeepSeek >= concurrency)
+      return new DeepSeekLimit('DeepSeek concurrency limit reached. Retry shortly.');
+    requestSignal.throwIfAborted();
+    if (!reserve('deepseek', cap))
+      return new DeepSeekLimit('DeepSeek daily request limit reached. Retry later.');
+    activeDeepSeek++;
+    try {
+      const response = await send(
+        'https://api.deepseek.com',
+        direct,
+        env.DEEPSEEK_MODEL?.trim() || 'deepseek-chat',
+        tokens
+      );
+      if (!response.ok) {
+        await response.body?.cancel();
+        return response;
+      }
+      // Keep the slot until the non-streaming completion has fully arrived.
+      return new Response(await response.arrayBuffer(), { status: response.status });
+    } finally {
+      activeDeepSeek--;
+    }
   };
 }
