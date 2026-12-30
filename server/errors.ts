@@ -37,6 +37,14 @@ export function getErrorStatus(error: unknown, fallback = 500): number {
   return error instanceof AppError ? error.statusCode : fallback;
 }
 
-export function getErrorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
+export function getErrorMessage(error: unknown, fallback: string, status = 500): string {
+  if (status < 500 && error instanceof Error) return error.message;
+  if (error instanceof AppError) return error.message;
+  // Keep the call site, excluding messages, request data and arbitrary stack text.
+  const site =
+    error instanceof Error
+      ? error.stack?.match(/\n +at [^\n]*?([\w-]+\.[jt]s:\d+:\d+)\)?(?:\n|$)/)?.[1]
+      : undefined;
+  console.error('Unexpected server error', fallback, site);
+  return fallback;
 }

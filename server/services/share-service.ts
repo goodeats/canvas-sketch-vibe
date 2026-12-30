@@ -9,6 +9,7 @@ import {
   type SharesApi,
   shareImagePath
 } from '../../shared/rolls/shares.js';
+import { getErrorMessage, getErrorStatus } from '../errors.js';
 import type { AppStore, RollShareDetail } from '../persistence/index.js';
 
 function toListItem(row: RollShareDetail): ShareListItem {
@@ -57,8 +58,8 @@ export function shareFailure(error: unknown, fallback: string): RollHttpResult {
     return { kind: 'json', status: error.status, body: { message: error.message } };
   return {
     kind: 'json',
-    status: 500,
-    body: { message: error instanceof Error && error.message ? error.message : fallback }
+    status: getErrorStatus(error),
+    body: { message: getErrorMessage(error, fallback) }
   };
 }
 

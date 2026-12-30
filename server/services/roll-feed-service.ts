@@ -47,6 +47,7 @@ import {
 import { embedPngMetadata } from '../../shared/rolls/png-metadata.js';
 import { printExportFilenameSlug, resolvePrintExport } from '../../shared/rolls/print.js';
 import { parseRerollBody, type RollThreadNode } from '../../shared/rolls/thread.js';
+import { getErrorMessage, getErrorStatus } from '../errors.js';
 import { pngToJpg, pngToWebp } from '../export/raster.js';
 
 const json = (body: unknown, status = 200, allow?: string): RollHttpResult => ({
@@ -85,7 +86,7 @@ function failure(error: unknown, fallback: string): RollHttpResult {
   if (error instanceof Error && error.message.startsWith('engine ')) {
     return json({ message: error.message }, 400);
   }
-  return json({ message: messageOf(error, fallback) }, 500);
+  return json({ message: getErrorMessage(error, fallback) }, getErrorStatus(error));
 }
 
 function feedItem(store: RecipeStore, rollId: string): RollFeedItem {

@@ -67,6 +67,40 @@ export function oauthStore(path: string, auth: AuthConfig) {
   db.exec(`CREATE TABLE IF NOT EXISTS oauth_registrations(id TEXT PRIMARY KEY,name TEXT NOT NULL,redirects TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS oauth_activity(client TEXT,owner TEXT,name TEXT,lastUsed INTEGER,PRIMARY KEY(client,owner));
   CREATE INDEX IF NOT EXISTS oauth_by_grant ON oauth_tokens(grantId)`);
+  // Activity is recorded at consent, before code redemption.
+  const expire = db.transaction((now: number) => {
+    db.prepare(`DELETE FROM oauth_registrations AS r WHERE registeredAt <= ?
+      AND NOT EXISTS (SELECT 1 FROM oauth_activity WHERE client=r.id)
+      AND NOT EXISTS (SELECT 1 FROM oauth_grants WHERE client=r.id)
+      AND NOT EXISTS (SELECT 1 FROM oauth_codes WHERE client=r.id AND expires>?)`).run(now - day, now);
+  });
+  db.transaction(() => {
+    if (
+      !db.prepare("SELECT 1 FROM pragma_table_info('oauth_registrations') WHERE name='registeredAt'").get()
+    ) {
+      db.exec('ALTER TABLE oauth_registrations ADD COLUMN registeredAt INTEGER');
+    }
+    // Give legacy registrations a full grace period.
+    db.prepare('UPDATE oauth_registrations SET registeredAt=? WHERE registeredAt IS NULL').run(Date.now());
+    if (process.env.FLY_APP_NAME?.endsWith('-staging')) {
+      db.exec('CREATE TABLE IF NOT EXISTS oauth_cleanup(name TEXT PRIMARY KEY)');
+      if (db.prepare("INSERT OR IGNORE INTO oauth_cleanup VALUES('PAT-432')").run().changes) {
+        const removed = db
+          .prepare(`DELETE FROM oauth_registrations WHERE name='smoke-test'
+          OR EXISTS (SELECT 1 FROM json_each(redirects) WHERE value='https://example.com/cb') RETURNING id`)
+          .all() as { id: string }[];
+        for (const { id } of removed) {
+          db.prepare(
+            'DELETE FROM oauth_tokens WHERE grantId IN (SELECT id FROM oauth_grants WHERE client=?)'
+          ).run(id);
+          db.prepare('DELETE FROM oauth_grants WHERE client=?').run(id);
+          db.prepare('DELETE FROM oauth_codes WHERE client=?').run(id);
+          db.prepare('DELETE FROM oauth_activity WHERE client=?').run(id);
+        }
+      }
+    }
+    expire(Date.now());
+  }).immediate();
   const rotate = db.transaction((token: string, client: string, scope?: string) => {
     const now = Date.now();
     const row = db
@@ -88,7 +122,12 @@ export function oauthStore(path: string, auth: AuthConfig) {
     resource,
     register(name: string, redirects: string[]) {
       const id = randomUUID();
-      db.prepare('INSERT INTO oauth_registrations VALUES(?,?,?)').run(id, name, JSON.stringify(redirects));
+      db.prepare('INSERT INTO oauth_registrations(id,name,redirects,registeredAt) VALUES(?,?,?,?)').run(
+        id,
+        name,
+        JSON.stringify(redirects),
+        Date.now()
+      );
       return id;
     },
     rotate: rotate.immediate,
@@ -114,6 +153,7 @@ export function oauthStore(path: string, auth: AuthConfig) {
       db.prepare('DELETE FROM oauth_codes WHERE owner=? AND client=?').run(owner, client);
     }).immediate,
     client(id: string, redirect: string) {
+      expire.immediate(Date.now());
       const registered = db.prepare('SELECT name,redirects FROM oauth_registrations WHERE id=?').get(id) as
         | { name: string; redirects: string }
         | undefined;

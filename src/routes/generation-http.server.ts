@@ -13,9 +13,10 @@ export async function generationJsonResponse(
     const body = await run();
     return Response.json(body, { status: options.okStatus ?? 200 });
   } catch (error) {
+    const status = getErrorStatus(error, options.errorFallbackStatus ?? 500);
     return Response.json(
-      { message: getErrorMessage(error, options.errorFallbackMessage) },
-      { status: getErrorStatus(error, options.errorFallbackStatus ?? 500) }
+      { message: getErrorMessage(error, options.errorFallbackMessage, status) },
+      { status }
     );
   }
 }
@@ -29,9 +30,10 @@ export async function generationEmptyResponse(
     await run();
     return new Response(null, { status: 204 });
   } catch (error) {
+    const status = getErrorStatus(error, options.errorFallbackStatus ?? 500);
     return Response.json(
-      { message: getErrorMessage(error, options.errorFallbackMessage) },
-      { status: getErrorStatus(error, options.errorFallbackStatus ?? 500) }
+      { message: getErrorMessage(error, options.errorFallbackMessage, status) },
+      { status }
     );
   }
 }
@@ -48,9 +50,10 @@ export async function generationBinaryResponse(
       headers: { 'content-type': mimeType }
     });
   } catch (error) {
+    const status = getErrorStatus(error, options.errorFallbackStatus ?? 404);
     return Response.json(
-      { message: getErrorMessage(error, options.errorFallbackMessage) },
-      { status: getErrorStatus(error, options.errorFallbackStatus ?? 404) }
+      { message: getErrorMessage(error, options.errorFallbackMessage, status) },
+      { status }
     );
   }
 }

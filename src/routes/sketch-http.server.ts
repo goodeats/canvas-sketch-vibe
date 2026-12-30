@@ -13,9 +13,10 @@ export async function sketchJsonResponse(
     const body = await run();
     return Response.json(body, { status: options.okStatus ?? 200 });
   } catch (error) {
+    const status = getErrorStatus(error, options.errorFallbackStatus ?? 500);
     return Response.json(
-      { message: getErrorMessage(error, options.errorFallbackMessage) },
-      { status: getErrorStatus(error, options.errorFallbackStatus ?? 500) }
+      { message: getErrorMessage(error, options.errorFallbackMessage, status) },
+      { status }
     );
   }
 }
@@ -29,9 +30,10 @@ export async function sketchEmptyResponse(
     await run();
     return new Response(null, { status: 204 });
   } catch (error) {
+    const status = getErrorStatus(error, options.errorFallbackStatus ?? 500);
     return Response.json(
-      { message: getErrorMessage(error, options.errorFallbackMessage) },
-      { status: getErrorStatus(error, options.errorFallbackStatus ?? 500) }
+      { message: getErrorMessage(error, options.errorFallbackMessage, status) },
+      { status }
     );
   }
 }
@@ -48,9 +50,10 @@ export async function sketchBinaryResponse(
       headers: { 'content-type': mimeType }
     });
   } catch (error) {
+    const status = getErrorStatus(error, options.errorFallbackStatus ?? 404);
     return Response.json(
-      { message: getErrorMessage(error, options.errorFallbackMessage) },
-      { status: getErrorStatus(error, options.errorFallbackStatus ?? 404) }
+      { message: getErrorMessage(error, options.errorFallbackMessage, status) },
+      { status }
     );
   }
 }
@@ -59,10 +62,4 @@ export function sketchMethodNotAllowed(allow: string): Response {
   return Response.json({ message: 'Method not allowed' }, { status: 405, headers: { allow } });
 }
 
-export async function readJsonBody(request: Request): Promise<unknown> {
-  try {
-    return await request.json();
-  } catch {
-    return null;
-  }
-}
+export { readJsonBody } from '../../server/json-body.js';

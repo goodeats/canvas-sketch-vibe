@@ -1,4 +1,5 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
+import { readJsonBody } from '../../server/json-body.js';
 import { savedDesignHttpResponse } from './saved-design-http.server';
 
 export function loader({ request, context }: LoaderFunctionArgs) {
@@ -14,11 +15,6 @@ export async function action({ request, context }: ActionFunctionArgs) {
       allow: 'GET, POST'
     });
   }
-  let body: unknown = null;
-  try {
-    body = await request.json();
-  } catch {
-    body = null;
-  }
+  const body = await readJsonBody(request);
   return savedDesignHttpResponse(context.savedDesigns.createJson(body));
 }

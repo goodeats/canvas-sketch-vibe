@@ -1,4 +1,5 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
+import { readJsonBody } from '../../server/json-body.js';
 import { savedDesignHttpResponse } from './saved-design-http.server';
 
 export function loader({ params, context }: LoaderFunctionArgs) {
@@ -11,12 +12,7 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
     return savedDesignHttpResponse(context.savedDesigns.deleteJson(id));
   }
   if (request.method === 'PATCH') {
-    let body: unknown = null;
-    try {
-      body = await request.json();
-    } catch {
-      body = null;
-    }
+    const body = await readJsonBody(request);
     return savedDesignHttpResponse(context.savedDesigns.patchJson(id, body));
   }
   return savedDesignHttpResponse({

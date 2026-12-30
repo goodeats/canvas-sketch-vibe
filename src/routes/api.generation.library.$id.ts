@@ -1,4 +1,5 @@
 import type { ActionFunctionArgs } from 'react-router';
+import { readJsonBody } from '../../server/json-body.js';
 import {
   generationEmptyResponse,
   generationJsonResponse,
@@ -14,12 +15,7 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
     });
   }
   if (request.method === 'PATCH') {
-    let body: unknown = null;
-    try {
-      body = await request.json();
-    } catch {
-      body = null;
-    }
+    const body = await readJsonBody(request);
     return generationJsonResponse(() => context.imageGenerationService.updateLibraryItem(id, body), {
       errorFallbackStatus: 400,
       errorFallbackMessage: 'Could not update prompt library item.'
