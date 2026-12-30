@@ -28,6 +28,7 @@ import { renderSvgV2_18_0 } from './engines/svg-v2-18-0.js';
 import { renderSvgV2_19_0 } from './engines/svg-v2-19-0.js';
 import { renderSvgV2_20_0 } from './engines/svg-v2-20-0.js';
 import { renderSvgV2_21_0 } from './engines/svg-v2-21-0.js';
+import { renderSvgV2_22_0 } from './engines/svg-v2-22-0.js';
 import { generateV1_0_0 } from './engines/v1-0-0.js';
 import { generateV1_1_0 } from './engines/v1-1-0.js';
 import { generateV1_2_0 } from './engines/v1-2-0.js';
@@ -58,6 +59,7 @@ import { generateV2_18_0 } from './engines/v2-18-0.js';
 import { generateV2_19_0 } from './engines/v2-19-0.js';
 import { generateV2_20_0 } from './engines/v2-20-0.js';
 import { generateV2_21_0 } from './engines/v2-21-0.js';
+import { generateV2_22_0 } from './engines/v2-22-0.js';
 import type { Recipe } from './recipe/parse-recipe.js';
 import type { Scene } from './scene.js';
 import { ENGINE_VERSION } from './version.js';
@@ -105,7 +107,8 @@ const releasedEngines = {
   '2.18.0': generateV2_18_0,
   '2.19.0': generateV2_19_0,
   '2.20.0': generateV2_20_0,
-  '2.21.0': generateV2_21_0
+  '2.21.0': generateV2_21_0,
+  '2.22.0': generateV2_22_0
 } as const satisfies Record<string, EngineGenerate>;
 
 export type ReleasedEngineVersion = keyof typeof releasedEngines;
@@ -140,7 +143,8 @@ const releasedSvgs = {
   '2.18.0': renderSvgV2_18_0,
   '2.19.0': renderSvgV2_19_0,
   '2.20.0': renderSvgV2_20_0,
-  '2.21.0': renderSvgV2_21_0
+  '2.21.0': renderSvgV2_21_0,
+  '2.22.0': renderSvgV2_22_0
 } as const satisfies Record<ReleasedEngineVersion, EngineSvg>;
 
 export const RELEASED_ENGINE_VERSIONS = Object.keys(releasedEngines) as ReleasedEngineVersion[];

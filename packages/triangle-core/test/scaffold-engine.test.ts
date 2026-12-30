@@ -45,7 +45,8 @@ const FROZEN_VERSIONS = [
   '2.18.0',
   '2.19.0',
   '2.20.0',
-  '2.21.0'
+  '2.21.0',
+  '2.22.0'
 ] as const;
 
 function hashFile(path: string): string {
@@ -117,12 +118,12 @@ describe('scaffold-engine', () => {
     ).toThrow(/Refusing to overwrite/);
   });
 
-  it('dry-run for a future minor does not modify frozen 1.0.0–2.21.0 files', () => {
+  it('dry-run for a future minor does not modify frozen 1.0.0–2.22.0 files', () => {
     const before = Object.fromEntries(frozenEnginePaths().map((path) => [path, hashFile(path)]));
 
     const result = scaffoldEngine({
-      to: '2.22.0',
-      from: '2.21.0',
+      to: '2.23.0',
+      from: '2.22.0',
       dryRun: true,
       packageRoot,
       repoRoot,
@@ -131,20 +132,21 @@ describe('scaffold-engine', () => {
 
     expect(result.dryRun).toBe(true);
     expect(result.copiedFiles).toEqual([
-      'field-v2-22-0.ts',
-      'rng-v2-22-0.ts',
-      'shapes-v2-22-0.ts',
-      'svg-v2-22-0.ts',
-      'v2-22-0.ts'
+      'field-v2-23-0.ts',
+      'rng-v2-23-0.ts',
+      'shapes-v2-23-0.ts',
+      'surface-v2-23-0.ts',
+      'svg-v2-23-0.ts',
+      'v2-23-0.ts'
     ]);
     expect(result.writes.some((write) => write.path.endsWith('releases.md'))).toBe(true);
-    expect(existsSync(join(enginesDir, 'v2-22-0.ts'))).toBe(false);
+    expect(existsSync(join(enginesDir, 'v2-23-0.ts'))).toBe(false);
 
     const after = Object.fromEntries(frozenEnginePaths().map((path) => [path, hashFile(path)]));
     expect(after).toEqual(before);
   });
 
-  it('reproduces the 2.21.0 registration from 2.20.0 in a temp package without touching real frozen files', () => {
+  it('reproduces the 2.22.0 registration from 2.21.0 in a temp package without touching real frozen files', () => {
     const before = Object.fromEntries(frozenEnginePaths().map((path) => [path, hashFile(path)]));
 
     const tempRoot = mkdtempSync(join(tmpdir(), 'scaffold-engine-'));
@@ -156,13 +158,14 @@ describe('scaffold-engine', () => {
     cpSync(join(packageRoot, 'src'), join(tempPackage, 'src'), { recursive: true });
     cpSync(join(repoRoot, 'docs', 'web', 'releases.md'), join(tempDocs, 'releases.md'));
 
-    // Remove real 2.21.0 frozen files and strip registries back to a 2.20.0 tip.
+    // Remove real 2.22.0 frozen files and strip registries back to a 2.21.0 tip.
     for (const name of [
-      'v2-21-0.ts',
-      'rng-v2-21-0.ts',
-      'svg-v2-21-0.ts',
-      'field-v2-21-0.ts',
-      'shapes-v2-21-0.ts'
+      'v2-22-0.ts',
+      'rng-v2-22-0.ts',
+      'svg-v2-22-0.ts',
+      'field-v2-22-0.ts',
+      'shapes-v2-22-0.ts',
+      'surface-v2-22-0.ts'
     ]) {
       rmSync(join(tempEngines, name), { force: true });
     }
@@ -170,51 +173,52 @@ describe('scaffold-engine', () => {
       join(tempPackage, 'src', 'engines.ts'),
       stripVersionFromEnginesTs(
         readFileSync(join(tempPackage, 'src', 'engines.ts'), 'utf8'),
-        '2.21.0',
-        '2.20.0'
+        '2.22.0',
+        '2.21.0'
       )
     );
     writeFileSync(
       join(tempPackage, 'src', 'engine-info.ts'),
-      stripVersionFromEngineInfo(readFileSync(join(tempPackage, 'src', 'engine-info.ts'), 'utf8'), '2.21.0')
+      stripVersionFromEngineInfo(readFileSync(join(tempPackage, 'src', 'engine-info.ts'), 'utf8'), '2.22.0')
     );
     writeFileSync(
       join(tempPackage, 'src', 'version.ts'),
       readFileSync(join(tempPackage, 'src', 'version.ts'), 'utf8').replace(
-        "export const ENGINE_VERSION = '2.21.0'",
-        "export const ENGINE_VERSION = '2.20.0'"
+        "export const ENGINE_VERSION = '2.22.0'",
+        "export const ENGINE_VERSION = '2.21.0'"
       )
     );
     writeFileSync(
       join(tempDocs, 'releases.md'),
-      stripVersionFromReleases(readFileSync(join(tempDocs, 'releases.md'), 'utf8'), '2.21.0', '2.20.0')
+      stripVersionFromReleases(readFileSync(join(tempDocs, 'releases.md'), 'utf8'), '2.22.0', '2.21.0')
     );
 
     const result = scaffoldEngine({
-      to: '2.21.0',
-      from: '2.20.0',
+      to: '2.22.0',
+      from: '2.21.0',
       packageRoot: tempPackage,
       repoRoot: tempRoot,
       releases: true
     });
 
     expect(result.copiedFiles).toEqual([
-      'field-v2-21-0.ts',
-      'rng-v2-21-0.ts',
-      'svg-v2-21-0.ts',
-      'v2-21-0.ts'
+      'field-v2-22-0.ts',
+      'rng-v2-22-0.ts',
+      'shapes-v2-22-0.ts',
+      'svg-v2-22-0.ts',
+      'v2-22-0.ts'
     ]);
 
     for (const name of result.copiedFiles) {
       const actual = readFileSync(join(tempEngines, name), 'utf8');
-      const fromName = name.replace('2-21-0', '2-20-0');
+      const fromName = name.replace('2-22-0', '2-21-0');
       const expected = rewriteVersionStamps(
         readFileSync(join(enginesDir, fromName), 'utf8'),
-        '2.20.0',
-        '2.21.0'
+        '2.21.0',
+        '2.22.0'
       );
       // The scaffolded field is a copy of the prior evaluator; feature edits land after scaffold.
-      if (name === 'field-v2-21-0.ts') {
+      if (name === 'field-v2-22-0.ts') {
         expect(actual).toBe(expected);
       }
       expect(actual).not.toContain('../random.js');
@@ -227,22 +231,22 @@ describe('scaffold-engine', () => {
     );
     const engineInfoAfter = readFileSync(join(tempPackage, 'src', 'engine-info.ts'), 'utf8');
     expect(engineInfoAfter).toMatch(
-      /version: '2\.21\.0',\n {4}title: 'TODO',[\s\S]*?date: '\d{4}-\d{2}-\d{2}'/
+      /version: '2\.22\.0',\n {4}title: 'TODO',[\s\S]*?date: '\d{4}-\d{2}-\d{2}'/
     );
-    expect(stripVersionFromEngineInfo(engineInfoAfter, '2.21.0')).toBe(
-      stripVersionFromEngineInfo(readFileSync(join(packageRoot, 'src', 'engine-info.ts'), 'utf8'), '2.21.0')
+    expect(stripVersionFromEngineInfo(engineInfoAfter, '2.22.0')).toBe(
+      stripVersionFromEngineInfo(readFileSync(join(packageRoot, 'src', 'engine-info.ts'), 'utf8'), '2.22.0')
     );
     expect(readFileSync(join(tempPackage, 'src', 'version.ts'), 'utf8')).toContain(
-      "export const ENGINE_VERSION = '2.21.0'"
+      "export const ENGINE_VERSION = '2.22.0'"
     );
     const releasesAfter = readFileSync(join(tempDocs, 'releases.md'), 'utf8');
-    expect(releasesAfter).toMatch(/### 2\.21\.0\n\n\*\*TODO\*\* · \d{4}-\d{2}-\d{2}/);
+    expect(releasesAfter).toMatch(/### 2\.22\.0\n\n\*\*TODO\*\* · \d{4}-\d{2}-\d{2}/);
     // The current-engine pointer moves; historical production-release notes stay put.
-    expect(releasesAfter).toMatch(/Current engine:\s*\*\*2\.21\.0\*\*/);
+    expect(releasesAfter).toMatch(/Current engine:\s*\*\*2\.22\.0\*\*/);
     expect(releasesAfter).toContain('engine **2.1.0** pixel-conditional placement');
 
-    // Source 2.20.0 files in the temp tree stay bit-identical to the repo copies.
-    for (const name of ['v2-20-0.ts', 'rng-v2-20-0.ts', 'svg-v2-20-0.ts', 'field-v2-20-0.ts']) {
+    // Source 2.21.0 files in the temp tree stay bit-identical to the repo copies.
+    for (const name of ['v2-21-0.ts', 'rng-v2-21-0.ts', 'svg-v2-21-0.ts', 'field-v2-21-0.ts']) {
       expect(hashFile(join(tempEngines, name))).toBe(hashFile(join(enginesDir, name)));
     }
 

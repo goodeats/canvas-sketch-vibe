@@ -53,3 +53,8 @@ it('prepares the compact shared image for server preview', () => {
   expect(preparePreview(JSON.stringify(recipe))).toEqual({ kind: 'server-svg', draft: recipe });
   expect(recipe.layers[1].designs).not.toHaveProperty('image');
 });
+
+it('requests a server PNG even for a small textured draft', () => {
+  const draft = { ...blankRecipe(), surface: [{ type: 'grain' }] };
+  expect(preparePreview(JSON.stringify(draft))).toMatchObject({ kind: 'raster', draft });
+});

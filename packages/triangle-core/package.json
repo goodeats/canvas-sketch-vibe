@@ -4,6 +4,12 @@
   "private": true,
   "type": "module",
   "description": "Headless triangle recipe engine: recipe JSON in, scene JSON + SVG/PNG out.",
+  "imports": {
+    "#surface-v*": {
+      "browser": "./src/render/surface-browser.ts",
+      "default": "./src/engines/surface-v*.ts"
+    }
+  },
   "exports": {
     ".": "./src/index.ts",
     "./engine-info": "./src/engine-info.ts",

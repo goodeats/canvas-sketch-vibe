@@ -229,6 +229,14 @@ export const ENGINE_RELEASES = [
       'Choose nested triangles, chevrons or regular polygons in designs.template. Omit the template for triangles.',
     date: '2026-12-30',
     gates: ['parametric-shapes']
+  },
+  {
+    version: '2.22.0',
+    title: 'Surface textures',
+    summary:
+      'Apply grain, eight-by-eight Bayer palette dithering and ribbed glass in recipe order. Textured SVGs embed a canvas-resolution PNG.',
+    date: '2026-12-30',
+    gates: ['surface']
   }
 ] as const satisfies readonly EngineReleaseInfo[];
 

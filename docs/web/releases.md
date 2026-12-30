@@ -61,11 +61,17 @@ public site.
 
 `triangle-core` versions are independent of app deploys. A roll stores the
 exact engine that made it; older pins stay frozen. Current engine:
-**2.21.0**. See [Engine pins](/docs/lab/engines) for why pins matter.
+**2.22.0**. See [Engine pins](/docs/lab/engines) for why pins matter.
 
 Newest first. Filenames in the repo use kebab SemVer (`v2-6-0.ts`).
 Dates use UTC and record when each retained implementation first landed on
 `dev`. The initial two implementations were retained together.
+
+### 2.22.0
+
+**Surface textures** · 2026-12-30
+
+Apply grain, eight-by-eight Bayer palette dithering and ribbed glass in recipe order. Textured SVGs embed a canvas-resolution PNG.
 
 ### 2.21.0
 

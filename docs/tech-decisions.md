@@ -94,6 +94,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 | T-60 | SQLite contention (PAT-390) | Use WAL for file-backed stores and BEGIN IMMEDIATE for read-then-write transactions so the five-second busy timeout applies before the first read. | 95% | Revisit if writers routinely hold locks longer than five seconds. |
 | T-61 | Shared designs (PAT-368) | Resolve defaults and references before layer validation. Preserve authored JSON for storage so shared PNGs stay compact. | 92% | Revisit if editing resolved layers becomes a public API. |
 | T-62 | Recipe inference (PAT-400) | Share one router across batches and MCP. Count HF attempts in a SQLite sidecar beside the art database so retries and restarts respect a rolling 24-hour limit. | 90% | A deployment with independent volumes needs a shared counter for a global cap. |
+| T-63 | Surface textures (PAT-434) | Engine 2.22.0 renders the canvas with resvg, applies ordered passes with pngjs and embeds the result in SVG. Bayer thresholds select exact palette entries. Lab uses server PNG for all textured drafts. | 88% | Print scaling preserves the canvas grid but cannot add vector detail. |
 
 ---
 

@@ -86,6 +86,8 @@ export interface SceneLayer {
 }
 
 export interface Scene {
+  surface?: import('./recipe/schema-v1.js').RecipeV1['surface'];
+  surfacePalette?: string[];
   sceneVersion: number;
   engineVersion: string;
   schemaVersion: number;
