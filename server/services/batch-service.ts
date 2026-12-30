@@ -59,6 +59,7 @@ export function createBatches(store: AppStore, ownerDemo = false) {
           : await draftRecipe({ prompt, width, height }, undefined, signal, { ownerDemo });
         if ('error' in data) {
           const code = data.error.code;
+          if (code === 'rate_limited') return Response.json({ message: data.error.message }, { status: 429 });
           const message =
             code === 'unconfigured'
               ? 'Set DEEPSEEK_API_KEY on the server to create batches.'
