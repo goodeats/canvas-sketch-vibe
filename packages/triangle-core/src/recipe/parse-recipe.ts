@@ -113,6 +113,7 @@ export function layerItemCount(canvas: Recipe['canvas'], layer: RecipeLayer): nu
   switch (layout.style) {
     case 'grid':
       return layout.rows * layout.columns;
+    case 'flow':
     case 'random':
       return layout.count;
     case 'tessellate':
@@ -462,6 +463,19 @@ export interface EngineFeatureGate {
  */
 export const ENGINE_FEATURE_GATES: readonly EngineFeatureGate[] = [
   {
+    id: 'flow',
+    minimum: '2.20.0',
+    applies: (version) => !engineVersionAtLeast(version, '2.20.0'),
+    check(recipe, version) {
+      if (
+        recipe.layers.some(({ designs }) =>
+          [designs.layout, ...(designs.layouts ?? [])].some((layout) => layout.style === 'flow')
+        )
+      )
+        throw new RecipeError(`Engine ${version} does not support flow. Use engine 2.20.0 or later.`);
+    }
+  },
+  {
     id: 'shared-designs',
     minimum: '2.19.0',
     applies: (version) => !engineVersionAtLeast(version, '2.19.0'),
@@ -573,7 +587,7 @@ export const ENGINE_FEATURE_GATES: readonly EngineFeatureGate[] = [
     check(recipe, version) {
       for (const [i, { designs }] of recipe.layers.entries()) {
         for (const [j, layout] of [designs.layout, ...(designs.layouts ?? [])].entries()) {
-          if (layout.style === 'random') continue;
+          if (layout.style === 'random' || layout.style === 'flow') continue;
           for (const key of ['skipRatio', 'skipSeed'] as const) {
             if (layout[key] === undefined) continue;
             const path = ['layers', i, 'designs', ...(j === 0 ? ['layout'] : ['layouts', j - 1]), key];
@@ -742,6 +756,18 @@ export function parseRecipe(input: unknown): Recipe {
     }
   }
 
+  // Keep the default accessible but omit it from serialized aligned recipes.
+  // Re-parsing a saved revision must distinguish omission from explicit zero.
+  for (const [i, { designs }] of result.data.layers.entries()) {
+    if (
+      [designs.layout, ...(designs.layouts ?? [])].some(
+        (layout) => layout.style === 'flow' && layout.alignToTangent
+      ) &&
+      !Object.prototype.propertyIsEnumerable.call((expanded.layers as Recipe['layers'])[i]!.designs, 'rotate')
+    ) {
+      Object.defineProperty(designs, 'rotate', { enumerable: false });
+    }
+  }
   if (expanded !== current) preserveSource(result.data, current);
   return result.data;
 }

@@ -43,7 +43,36 @@ export const cellSkip = {
     )
 };
 
+const scale = z.number().min(0.01).max(100).default(3);
+const angle = z.number().min(-360).max(360).default(0);
+const coordinate = z.number().min(0).max(1).default(0.5);
+const flowField = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('noise'), scale, octaves: z.int().min(1).max(8).default(3) }),
+  z.strictObject({ type: z.literal('linear'), scale, angle }),
+  z.strictObject({ type: z.literal('wave'), scale, angle }),
+  z.strictObject({
+    type: z.literal('radial'),
+    scale,
+    center: z.strictObject({ x: coordinate, y: coordinate }).default({ x: 0.5, y: 0.5 })
+  })
+]);
+
+export const flowLayout = z
+  .strictObject({
+    style: z.literal('flow'),
+    count: z.int().min(1).max(200000).default(500),
+    field: flowField.default({ type: 'noise', scale: 3, octaves: 3 }),
+    strength: z.number().min(0).max(4).default(1),
+    steps: z.int().min(1).max(64).default(12),
+    stepSize: z.number().min(0).max(0.1).default(0.01),
+    alignToTangent: z.boolean().default(false)
+  })
+  .describe(
+    'Engine 2.20.0+. Advect seeded particles in the layer frame. Explicit rotate overrides tangent alignment.'
+  );
+
 export const layoutDesign = z.discriminatedUnion('style', [
+  flowLayout,
   z.strictObject({
     style: z.literal('random'),
     count: z.int().min(1).max(200_000)
