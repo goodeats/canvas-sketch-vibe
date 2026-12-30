@@ -70,7 +70,7 @@ async function generateRecipe(
   signal?: AbortSignal,
   routing?: Routing
 ) {
-  const complete = inference(routing);
+  const complete = inference(routing, dimensions ? 'draft_recipe' : 'tweak_recipe');
   if (!complete) return failure('unconfigured', 'Set DEEPSEEK_API_KEY on the MCP server.', 0);
   const messages = [
     {
