@@ -1,3 +1,4 @@
+import { RecipeError } from '@canvas-sketch-vibe/triangle-core';
 import { StoreError } from '@canvas-sketch-vibe/triangle-core/store';
 import {
   type PaletteApplyResult,
@@ -48,7 +49,8 @@ function toApply(result: ApplyPaletteResult): PaletteApplyResult {
 }
 
 function failure(error: unknown, fallback: string): SavedDesignHttpResult {
-  if (error instanceof SavedDesignInputError) return json({ message: error.message }, 400);
+  if (error instanceof RecipeError || error instanceof SavedDesignInputError)
+    return json({ message: error.message }, 400);
   if (error instanceof StoreError) {
     return json({ message: error.message }, error.status);
   }
@@ -61,8 +63,9 @@ export function createSavedDesigns(store: AppStore): SavedDesignsApi {
     listJson(url) {
       try {
         const kind = url.searchParams.get('kind');
+        if (kind === 'style') return json({ designs: store.savedDesigns.listStyles() });
         if (kind && kind !== 'palette') {
-          return json({ message: `unsupported saved-design kind "${kind}" (v1 is palette only)` }, 400);
+          return json({ message: `unsupported saved-design kind "${kind}"` }, 400);
         }
         return json({ designs: store.savedDesigns.listPalettes().map(toSummary) });
       } catch (error) {
@@ -72,6 +75,7 @@ export function createSavedDesigns(store: AppStore): SavedDesignsApi {
 
     getJson(id) {
       try {
+        if (store.savedDesigns.isStyle(id)) return json({ design: store.savedDesigns.getStyle(id) });
         return json({ design: toSummary(store.savedDesigns.getPalette(id)) });
       } catch (error) {
         return failure(error, 'Could not load saved design.');
@@ -80,6 +84,11 @@ export function createSavedDesigns(store: AppStore): SavedDesignsApi {
 
     createJson(body) {
       try {
+        if (body && typeof body === 'object' && 'kind' in body && body.kind === 'style') {
+          const { kind, ...input } = body;
+          const { style, ...rest } = store.savedDesigns.saveStyle(input);
+          return json({ design: style, ...rest }, rest.created ? 201 : 200);
+        }
         const input = parseSavePaletteBody(body);
         const saved = store.savedDesigns.createPalette(input);
         return json(
@@ -97,6 +106,10 @@ export function createSavedDesigns(store: AppStore): SavedDesignsApi {
 
     patchJson(id, body) {
       try {
+        if (store.savedDesigns.isStyle(id)) {
+          const { style, propagated } = store.savedDesigns.saveStyle(body, id);
+          return json({ design: style, propagated });
+        }
         const patch = parsePatchPaletteBody(body);
         let palette = store.savedDesigns.getPalette(id);
         let propagated: ApplyPaletteResult[] = [];
@@ -119,7 +132,8 @@ export function createSavedDesigns(store: AppStore): SavedDesignsApi {
 
     deleteJson(id) {
       try {
-        store.savedDesigns.deletePalette(id);
+        if (store.savedDesigns.isStyle(id)) store.savedDesigns.deleteStyle(id);
+        else store.savedDesigns.deletePalette(id);
         return empty(204);
       } catch (error) {
         return failure(error, 'Could not delete palette.');
@@ -128,6 +142,11 @@ export function createSavedDesigns(store: AppStore): SavedDesignsApi {
 
     applyJson(id, body) {
       try {
+        if (store.savedDesigns.isStyle(id)) {
+          if (!body || typeof body !== 'object' || 'name' in body)
+            return json({ message: 'Expected recipe and optional mode' }, 400);
+          return json({ apply: store.savedDesigns.applyStyle({ ...body, name: id }) });
+        }
         const input = parseApplyPaletteBody(body);
         const result = store.savedDesigns.applyPalette({
           palette: id,

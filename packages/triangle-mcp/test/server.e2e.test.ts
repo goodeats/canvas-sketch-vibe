@@ -147,6 +147,10 @@ describe('triangle MCP server over stdio', () => {
       'rename_palette',
       'delete_palette',
       'apply_palette',
+      'list_styles',
+      'get_style',
+      'save_style',
+      'apply_style',
       'run_batch',
       'list_batches',
       'submit_feedback'

@@ -314,8 +314,8 @@ export const savedDesigns = sqliteTable(
   'saved_designs',
   {
     id: text('id').primaryKey(),
-    /** Discriminator for the typed library. v1 only writes `palette`. */
-    kind: text('kind', { enum: ['palette'] }).notNull(),
+    /** Discriminator for the typed library. */
+    kind: text('kind', { enum: ['palette', 'style'] }).notNull(),
     name: text('name').notNull(),
     /** Kind-specific JSON. For `palette`: `{ "colors": ["#rrggbb", ...] }`. */
     body: text('body', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),

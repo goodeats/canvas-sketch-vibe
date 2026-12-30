@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { generate, renderSvg } from '@canvas-sketch-vibe/triangle-core';
+import { renderPng } from '@canvas-sketch-vibe/triangle-core/png';
 import { afterEach, describe, it } from 'vitest';
 import { type AppStore, openAppStore } from '../persistence/index.js';
 import { createSavedDesigns } from './saved-design-service.js';
+import { createShares } from './share-service.js';
 
 const greenField = join(
   import.meta.dirname,
@@ -18,6 +21,72 @@ const greenField = join(
 );
 
 describe('saved-design service', () => {
+  it('snapshots styles, updates links and redacts public recipes without changing saved rolls', () => {
+    store = openAppStore(':memory:');
+    const recipe = 'green-field';
+    const source = JSON.parse(readFileSync(greenField, 'utf8'));
+    source.canvas.width = source.canvas.height = 64;
+    source.layers[0].designs.layout.count = 5;
+    store.saveRecipe(source);
+    store.saveRecipe(source, { name: 'older', engineVersion: '2.21.0' });
+    const api = createSavedDesigns(store);
+    const input = { kind: 'style', name: 'Test', surface: [{ type: 'grain' }], palette: 'Sample' };
+    assert.equal(api.createJson(input).status, 404);
+    api.createJson({ name: 'Sample', colors: ['#123456'] });
+    for (const invalid of [
+      { script: 'run()' },
+      { surface: [] },
+      { surface: [{ type: 'grain', code: 'eval()' }] },
+      { surface: [{ type: 'script' }] }
+    ]) {
+      assert.equal(api.createJson({ ...input, ...invalid }).status, 400);
+    }
+    const saved = api.createJson(input);
+    assert.equal(saved.kind, 'json');
+    assert.equal(saved.status, 201);
+    const { id } = (saved.body as { design: { id: string } }).design;
+    assert.equal(api.createJson(input).status, 409);
+    assert.equal(api.getJson(id).status, 200);
+    const listed = api.listJson(new URL('http://localhost/api/saved-designs?kind=style'));
+    assert.equal(listed.kind, 'json');
+    assert.deepEqual(listed.body, { designs: [store.savedDesigns.getStyle(id)] });
+    assert.equal(api.applyJson(id, { recipe: 'older' }).status, 400);
+    assert.equal(store.getRevision('older').revision, 1);
+    assert.equal(api.applyJson(id, { recipe }).status, 200);
+    const snapshot = store.getRevision(recipe);
+    assert.deepEqual(snapshot.recipe.layers[0]?.designs.palette, ['#123456']);
+    assert.equal(snapshot.recipe.style?.id, id);
+    const roll = store.addRoll({
+      revisionId: snapshot.revisionId,
+      seed: 'test',
+      engineVersion: snapshot.engineVersion,
+      itemCount: 1,
+      png: renderPng(renderSvg(generate(snapshot.recipe, 'test', snapshot.engineVersion))),
+      pngWidth: 64
+    });
+    const share = store.shares.publish(roll.id, true);
+    const published = createShares(store).publicShare(share.slug)?.recipeJson;
+    assert.ok(
+      published && typeof published === 'object' && !('surface' in published) && !('style' in published)
+    );
+    assert.equal(api.patchJson(id, { surface: [{ type: 'ribbed' }] }).status, 200);
+    assert.equal(store.getRevision(recipe).revision, snapshot.revision);
+    assert.equal(api.applyJson(id, { recipe, mode: 'link' }).status, 200);
+    assert.equal(api.patchJson(id, { surface: [{ type: 'dither' }] }).status, 200);
+    const last = store.getRevision(recipe);
+    assert.equal(last.recipe.surface?.[0]?.type, 'dither');
+    store.savedDesigns.deletePalette('Sample');
+    assert.equal(api.applyJson(id, { recipe }).status, 404);
+    assert.equal(api.deleteJson(id).status, 204);
+    assert.equal(api.getJson(id).status, 404);
+    assert.equal(store.getRevision(recipe).revision, last.revision);
+    const original = store.getRevision(recipe, snapshot.revision);
+    assert.deepEqual(
+      renderPng(renderSvg(generate(original.recipe, roll.seed, original.engineVersion))),
+      store.getRollPng(roll.id).png
+    );
+    assert.deepEqual(JSON.parse(store.shares.getBySlug(share.slug)?.recipeJson ?? 'null'), snapshot.json);
+  });
   let store: AppStore | undefined;
 
   afterEach(() => {

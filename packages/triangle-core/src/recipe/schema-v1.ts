@@ -36,6 +36,9 @@ export {
 
 export const recipeV1 = z.strictObject({
   surface: surface.optional(),
+  style: z
+    .strictObject({ id: z.string().min(1), name: z.string().min(1).max(80), updatedAt: z.iso.datetime() })
+    .optional(),
   schemaVersion: z.literal(1),
   name: z.string().min(1).optional(),
   description: z.string().optional(),
