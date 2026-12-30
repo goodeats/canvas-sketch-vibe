@@ -77,6 +77,10 @@ const tools = [
   'rename_palette',
   'delete_palette',
   'apply_palette',
+  'list_styles',
+  'get_style',
+  'save_style',
+  'apply_style',
   'run_batch',
   'list_batches',
   'submit_feedback'
@@ -293,6 +297,18 @@ async function connect(base: string, bearer: string, era: 'modern' | 'legacy') {
 }
 
 describe('hosted Streamable HTTP MCP', () => {
+  it('keeps style writes out of read-only grants', async () => {
+    const base = await serve(githubEnv);
+    assert.ok(app?.authConfig);
+    const grants = personalTokens(`${process.env.ART_DB_PATH}.mcp.sqlite`, app.authConfig);
+    const grant = grants.issue({ name: 'reader', scopes: ['read'], expiresAt: Date.now() + 3600000 });
+    grants.close();
+    assert.ok(grant);
+    const client = await connect(base, grant.token, 'modern');
+    const names = (await client.listTools()).tools.map((tool) => tool.name);
+    assert.ok(names.includes('list_styles') && names.includes('get_style'));
+    assert.ok(!names.includes('apply_style') && !names.includes('save_style'));
+  });
   it('speaks protocol 2026-07-28: initialize, tools/list, and a tool call', async () => {
     const base = await serve();
     const client = await connect(base, token, 'modern');

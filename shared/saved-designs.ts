@@ -1,13 +1,13 @@
 import { z } from 'zod';
 
-/** Named saved designs (PAT-212). v1 is palettes only. */
+/** Named palettes and private styles. */
 export const SAVED_DESIGNS_API_PATH = '/api/saved-designs';
 
 /** Library pages for named palettes (PAT-213 Part B). Never call this Presets. */
 export const SAVED_DESIGNS_PATH = '/saved-designs';
 
 export const SAVED_DESIGN_KIND_PALETTE = 'palette' as const;
-export type SavedDesignApiKind = typeof SAVED_DESIGN_KIND_PALETTE;
+export type SavedDesignApiKind = typeof SAVED_DESIGN_KIND_PALETTE | 'style';
 
 export const PALETTE_NAME_MAX = 80;
 export const PALETTE_COLORS_MAX = 64;

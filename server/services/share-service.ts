@@ -30,7 +30,12 @@ function toListItem(row: RollShareDetail): ShareListItem {
 
 function parsedRecipe(row: RollShareDetail): unknown {
   try {
-    return JSON.parse(row.recipeJson);
+    const recipe = JSON.parse(row.recipeJson);
+    if (recipe?.style) {
+      delete recipe.surface;
+      delete recipe.style;
+    }
+    return recipe;
   } catch {
     return null;
   }

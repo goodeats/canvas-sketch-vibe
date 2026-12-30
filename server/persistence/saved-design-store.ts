@@ -1,17 +1,41 @@
 import { randomUUID } from 'node:crypto';
-import { hexColor } from '@canvas-sketch-vibe/triangle-core';
+import { hexColor, recipeV1 } from '@canvas-sketch-vibe/triangle-core';
 import { recipes, StoreError } from '@canvas-sketch-vibe/triangle-core/store';
 import { and, count, eq, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import { savedDesignLinks, savedDesigns } from './schema.js';
 import type { StoreDb } from './store-db.js';
 
-/** Saved-design kinds. v1 implements only `palette`; later kinds share the same store. */
-export const SAVED_DESIGN_KINDS = ['palette'] as const;
+export const SAVED_DESIGN_KINDS = ['palette', 'style'] as const;
 export type SavedDesignKind = (typeof SAVED_DESIGN_KINDS)[number];
 
 export const PALETTE_NAME_MAX = 80;
 export const PALETTE_COLORS_MAX = 64;
+// Layer indices are nonnegative. Reserve one independent recipe-wide link for surface.
+const STYLE_SLOT = -1;
+const styleBody = z.strictObject({
+  surface: recipeV1.shape.surface.unwrap(),
+  palette: z.string().trim().min(1).optional()
+});
+export const styleInput = styleBody.extend({
+  name: z.string().trim().min(1).max(PALETTE_NAME_MAX),
+  overwrite: z.boolean().default(false)
+});
+const stylePatch = styleInput
+  .omit({ overwrite: true })
+  .partial()
+  .extend({ palette: styleBody.shape.palette.nullable().transform((value) => value ?? undefined) })
+  .refine((value) => Object.keys(value).length > 0);
+export const styleApply = z.strictObject({
+  name: z.string().trim().min(1),
+  recipe: z.string().trim().min(1),
+  mode: z.enum(['copy', 'link']).default('copy')
+});
+function parseStyle<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) throw new StoreError(`invalid style: ${parsed.error.message}`, 400);
+  return parsed.data;
+}
 
 const paletteNameSchema = z
   .string()
@@ -136,7 +160,7 @@ export function withLayerPalette(recipeJson: unknown, layerIndex: number, colors
 }
 
 /**
- * Named palettes and (later) other saved-design kinds. Live links stay outside the recipe schema
+ * Named palettes and styles. Live links stay outside the recipe schema
  * so rolls keep snapshotted hex lists and never rewrite.
  */
 export class SavedDesignStore {
@@ -144,6 +168,132 @@ export class SavedDesignStore {
     private readonly db: StoreDb,
     private readonly recipes: PaletteRecipeBridge
   ) {}
+  isStyle(id: string) {
+    return !!this.db
+      .select({ id: savedDesigns.id })
+      .from(savedDesigns)
+      .where(and(eq(savedDesigns.kind, 'style'), eq(savedDesigns.id, id)))
+      .get();
+  }
+
+  listStyles() {
+    return this.db
+      .select()
+      .from(savedDesigns)
+      .where(eq(savedDesigns.kind, 'style'))
+      .orderBy(savedDesigns.name)
+      .all()
+      .map((row) => this.styleRow(row));
+  }
+
+  private styleRow(row: typeof savedDesigns.$inferSelect) {
+    const { body, ...meta } = row;
+    return { ...meta, kind: 'style' as const, ...parseStyle(styleBody, body) };
+  }
+
+  getStyle(ref: string) {
+    const row = this.db
+      .select()
+      .from(savedDesigns)
+      .where(
+        and(eq(savedDesigns.kind, 'style'), eq(this.isStyle(ref) ? savedDesigns.id : savedDesigns.name, ref))
+      )
+      .get();
+    if (!row) throw new StoreError(`no style named or with id "${ref}"`);
+    return this.styleRow(row);
+  }
+
+  saveStyle(input: unknown, id?: string) {
+    return this.db.transaction(
+      () => {
+        const current = id ? this.getStyle(id) : undefined;
+        const patch = current ? parseStyle(stylePatch, input) : undefined;
+        const { name, surface, palette, overwrite } = parseStyle(
+          styleInput,
+          current
+            ? {
+                name: current.name,
+                surface: current.surface,
+                palette: current.palette,
+                ...patch,
+                overwrite: true
+              }
+            : input
+        );
+        const existing = this.db
+          .select()
+          .from(savedDesigns)
+          .where(and(eq(savedDesigns.kind, 'style'), eq(savedDesigns.name, name)))
+          .get();
+        if (existing && (!overwrite || (current && existing.id !== current.id)))
+          throw new StoreError(`a style named "${name}" already exists`, 409);
+        const styleId = current?.id ?? existing?.id ?? randomUUID();
+        const body = { surface, ...(palette ? { palette: this.getPalette(palette).id } : {}) };
+        const updatedAt = now();
+        const created = !existing && !current;
+        if (created)
+          this.db
+            .insert(savedDesigns)
+            .values({ id: styleId, kind: 'style', name, body, createdAt: updatedAt, updatedAt })
+            .run();
+        else
+          this.db
+            .update(savedDesigns)
+            .set({ name, body, updatedAt })
+            .where(eq(savedDesigns.id, styleId))
+            .run();
+        const style = this.getStyle(styleId);
+        const links = this.db
+          .select()
+          .from(savedDesignLinks)
+          .where(eq(savedDesignLinks.savedDesignId, styleId))
+          .all();
+        const propagated = links.map((link) => this.snapshotStyle(style, link.recipeId, 'link'));
+        return { style, created, propagated };
+      },
+      { behavior: 'immediate' }
+    );
+  }
+
+  deleteStyle(id: string) {
+    this.db
+      .delete(savedDesigns)
+      .where(and(eq(savedDesigns.id, id), eq(savedDesigns.kind, 'style')))
+      .run();
+  }
+
+  applyStyle(input: unknown) {
+    const { name, recipe, mode } = parseStyle(styleApply, input);
+    return this.db.transaction(() => this.snapshotStyle(this.getStyle(name), recipe, mode), {
+      behavior: 'immediate'
+    });
+  }
+
+  private snapshotStyle(
+    style: ReturnType<SavedDesignStore['getStyle']>,
+    recipe: string,
+    mode: PaletteApplyMode
+  ) {
+    const { id, name, updatedAt, surface, palette } = style;
+    const stored = this.recipes.getRevision(recipe);
+    const json = palette ? withLayerPalette(stored.json, 0, this.getPalette(palette).colors) : stored.json;
+    const { revision, created } = this.recipes.saveRecipe(
+      { ...(json as object), surface, style: { id, name, updatedAt } },
+      { name: stored.name, engineVersion: stored.engineVersion }
+    );
+    if (palette) this.clearLink(revision.recipeId, 0);
+    if (mode === 'link') this.upsertLink(id, revision.recipeId, STYLE_SLOT);
+    else this.clearLink(revision.recipeId, STYLE_SLOT);
+    return {
+      style,
+      recipe: revision.name,
+      recipeId: revision.recipeId,
+      revision: revision.revision,
+      engineVersion: revision.engineVersion,
+      created,
+      mode
+    };
+  }
 
   listPalettes(): PaletteRow[] {
     const rows = this.db

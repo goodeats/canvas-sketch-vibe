@@ -321,3 +321,19 @@ exactly one of `--roll` or `--recipe`. The commands send inputs, including any
 local recipe, to hosted MCP for inference. They write validated recipe JSON to
 stdout and warnings, edit summaries or errors to stderr. Errors exit nonzero.
 Neither command saves to the library. Use `save` explicitly to store a recipe.
+
+### Private styles
+
+With read access, use `list_styles` or `get_style` (name or id). With edit access,
+`save_style` takes a name, one to eight ordered `surface` passes and an optional
+`palette` name or id. The store saves the palette id. Set `overwrite: true` to
+replace an existing name. Use `apply_style` with `name` and a stored `recipe`
+on engine 2.22.0 or later. It copies the passes, any palette colors into layer
+zero (replacing its palette link), and `style` metadata (id, name, updatedAt).
+Use `mode: "link"` to receive revisions on style edits. Deletion leaves snapshots
+intact. Public shares omit style metadata and styled surface passes.
+
+The authenticated HTTP API lists styles at `GET /api/saved-designs?kind=style`.
+POST the save fields with `kind: "style"` to `/api/saved-designs`. GET, PATCH or
+DELETE by id. PATCH accepts partial fields and `palette: null` removes the
+reference. POST `recipe` and optional `mode` to `/api/saved-designs/:id/apply`.

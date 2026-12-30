@@ -63,6 +63,10 @@ const TOOL_NAMES = [
   'rename_palette',
   'delete_palette',
   'apply_palette',
+  'list_styles',
+  'get_style',
+  'save_style',
+  'apply_style',
   'run_batch',
   'list_batches',
   'submit_feedback'
@@ -238,6 +242,17 @@ describe('stdio MCP tool success/isError matrix', () => {
     expect(textOf(upgradeRollBad)).toMatch(/no roll with id/);
 
     // list_palettes — success only (empty library is valid).
+    const style = { name: 'matrix-style', surface: [{ type: 'grain' }] };
+    expect((await call('save_style', style)).isError).toBeFalsy();
+    expect((await call('save_style', style)).isError).toBe(true);
+    expect((await call('save_style', { ...style, overwrite: true })).isError).toBeFalsy();
+    expect((await call('list_styles')).structuredContent).toMatchObject({ styles: [{ name: style.name }] });
+    expect((await call('get_style', { name: style.name })).structuredContent).toMatchObject(style);
+    expect((await call('get_style', { name: 'missing' })).isError).toBe(true);
+    expect(
+      (await call('apply_style', { name: style.name, recipe: 'matrix-saved' })).structuredContent
+    ).toMatchObject({ mode: 'copy' });
+    expect((await call('apply_style', { name: style.name, recipe: 'missing' })).isError).toBe(true);
     const palettes = await call('list_palettes');
     expect(palettes.isError).toBeFalsy();
     expect(Array.isArray((palettes.structuredContent as { palettes: unknown[] }).palettes)).toBe(true);

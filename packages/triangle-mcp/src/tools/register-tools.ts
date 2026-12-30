@@ -27,6 +27,7 @@ import {
   registerUpgradeRoll
 } from './roll.js';
 import { registerSequence } from './sequence.js';
+import { editStyles, readStyles } from './style.js';
 
 /**
  * Register every MCP tool in the historical `tools/list` order.
@@ -61,6 +62,8 @@ export function registerTools(
   allow('edit', registerRenamePalette);
   allow('delete', registerDeletePalette);
   allow('edit', registerApplyPalette);
+  allow('read', readStyles);
+  allow('edit', editStyles);
   allow('batch', registerBatch);
   allow('read', registerListBatches);
   if (!scopes) registerFeedback(server, ctx);
