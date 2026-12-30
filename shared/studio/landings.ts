@@ -2,6 +2,7 @@ import type { RollHttpResult } from '../rolls/feed.js';
 import { CAMPAIGN_LANDING_SLUG_MAX } from './campaigns.js';
 
 /** Public offer-angle landings (PAT-231). Real path `/o/:slug`, outside the signed-in shell. */
+export const SOCIAL_SIZE = { width: 1200, height: 630 };
 export const LANDING_BRAND = 'trAIngles';
 
 /** Human-readable marketing slug: lowercase letters, digits, hyphens. */
@@ -32,7 +33,6 @@ export function absoluteLandingUrl(slug: string, origin?: string): string {
 }
 
 export type PublicLandingOfferFacts = {
-  name: string;
   license: 'personal' | 'commercial';
   sizeSet: string[];
   basePriceCents: number | null;
@@ -50,14 +50,7 @@ export type PublicLanding = {
   /** First-party hop when a live publication is linked; else a storefront URL or null. */
   ctaHref: string | null;
   offer: PublicLandingOfferFacts;
-  campaignName: string;
-  angleName: string;
-  imagePath: string;
-  pngWidth: number;
-  canvasWidth: number;
-  canvasHeight: number;
-  /** Linked live publication id used for `/go/:id`, when present. */
-  publicationId: string | null;
+  artworks: { imagePath: string; width: number; height: number }[];
 };
 
 export type LandingVisibility = 'public' | 'preview' | 'hidden';
@@ -147,5 +140,8 @@ export function storefrontHopPath(
 
 export interface LandingsApi {
   publicLanding(slug: string, options: { signedIn: boolean }): PublicLanding | null;
-  publicPng(slug: string, options: { signedIn: boolean }): RollHttpResult;
+  publicPng(
+    slug: string,
+    options: { signedIn: boolean; artwork?: string | null; social?: boolean }
+  ): Promise<RollHttpResult>;
 }

@@ -269,11 +269,10 @@ export interface CampaignIncomingLinkRow {
 
 /** Public landing lookup by human-readable slug (PAT-231). */
 export interface LandingBySlugRow {
+  artworks: { id: string; width: number; height: number }[];
   variantId: string;
   campaignId: string;
-  campaignName: string;
   campaignStatus: CampaignStatus;
-  angleName: string;
   headline: string | null;
   body: string | null;
   ctaLabel: string | null;
@@ -281,9 +280,6 @@ export interface LandingBySlugRow {
   landingPublished: boolean;
   storefrontUrl: string | null;
   featuredRollId: string | null;
-  pngWidth: number | null;
-  canvasWidth: number | null;
-  canvasHeight: number | null;
   offerId: string;
   offerName: string;
   offerDescription: string;
@@ -859,9 +855,7 @@ export class ArtworkStore {
       .select({
         variantId: campaignVariants.id,
         campaignId: campaigns.id,
-        campaignName: campaigns.name,
         campaignStatus: campaigns.status,
-        angleName: campaignVariants.angleName,
         headline: campaignVariants.headline,
         body: campaignVariants.body,
         ctaLabel: campaignVariants.ctaLabel,
@@ -869,9 +863,6 @@ export class ArtworkStore {
         landingPublished: campaignVariants.landingPublished,
         storefrontUrl: campaignVariants.storefrontUrl,
         featuredRollId: campaignVariants.featuredRollId,
-        pngWidth: rolls.pngWidth,
-        canvasWidth: recipeRevisions.canvasWidth,
-        canvasHeight: recipeRevisions.canvasHeight,
         offerId: offers.id,
         offerName: offers.name,
         offerDescription: offers.description,
@@ -883,8 +874,6 @@ export class ArtworkStore {
       .from(campaignVariants)
       .innerJoin(campaigns, eq(campaigns.id, campaignVariants.campaignId))
       .innerJoin(offers, eq(offers.id, campaigns.offerId))
-      .leftJoin(rolls, eq(rolls.id, campaignVariants.featuredRollId))
-      .leftJoin(recipeRevisions, eq(rolls.revisionId, recipeRevisions.id))
       .where(eq(campaignVariants.landingSlug, normalized))
       .get();
     if (!row?.landingSlug) return null;
@@ -892,11 +881,27 @@ export class ArtworkStore {
     const publicationRows = this.publications.listForLandingVariant(row.variantId);
 
     return {
+      artworks: this.db
+        .select({
+          id: rolls.id,
+          pngWidth: rolls.pngWidth,
+          width: recipeRevisions.canvasWidth,
+          height: recipeRevisions.canvasHeight
+        })
+        .from(offerRolls)
+        .innerJoin(rolls, eq(rolls.id, offerRolls.rollId))
+        .innerJoin(recipeRevisions, eq(rolls.revisionId, recipeRevisions.id))
+        .where(eq(offerRolls.offerId, row.offerId))
+        .orderBy(rolls.id)
+        .all()
+        .map(({ id, width, height, pngWidth }) => ({
+          id,
+          width: width ?? pngWidth,
+          height: height ?? pngWidth
+        })),
       variantId: row.variantId,
       campaignId: row.campaignId,
-      campaignName: row.campaignName,
       campaignStatus: row.campaignStatus,
-      angleName: row.angleName,
       headline: row.headline,
       body: row.body,
       ctaLabel: row.ctaLabel,
@@ -904,9 +909,6 @@ export class ArtworkStore {
       landingPublished: row.landingPublished,
       storefrontUrl: row.storefrontUrl,
       featuredRollId: row.featuredRollId,
-      pngWidth: row.pngWidth,
-      canvasWidth: row.canvasWidth,
-      canvasHeight: row.canvasHeight,
       offerId: row.offerId,
       offerName: row.offerName,
       offerDescription: row.offerDescription,

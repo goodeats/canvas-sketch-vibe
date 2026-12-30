@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ENGINE_VERSION } from '@canvas-sketch-vibe/triangle-core';
+import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
+import { createLandings } from '../services/landing-service.js';
 import { openAppStore } from './index.js';
 
 const greenField = join(
@@ -16,7 +18,7 @@ const greenField = join(
   'green-field.json'
 );
 
-function seed() {
+function seed(thumbnail?: Buffer) {
   const store = openAppStore(':memory:');
   const revision = store.saveRecipe(JSON.parse(readFileSync(greenField, 'utf8'))).revision;
   const add = (seedName: string) =>
@@ -25,14 +27,14 @@ function seed() {
       seed: seedName,
       engineVersion: ENGINE_VERSION,
       itemCount: 4,
-      png: Buffer.from(seedName),
-      pngWidth: revision.recipe.canvas.width
+      png: thumbnail ?? Buffer.from(seedName),
+      pngWidth: thumbnail ? 120 : revision.recipe.canvas.width
     });
   const alpha = add('alpha-seed');
   const beta = add('beta-seed');
   const offer = store.artwork.createOffer(
     {
-      name: 'Nursery pack',
+      name: thumbnail ? 'nursery-digital-pack' : 'Nursery pack',
       description: '',
       format: 'digital',
       license: 'personal',
@@ -340,4 +342,66 @@ describe('campaign store', () => {
       store.close();
     }
   });
+});
+
+it('renders offer members from recipes, gates drafts and falls back to the storefront', async () => {
+  const { store, offer, alpha, beta } = seed(
+    await sharp({ create: { width: 120, height: 120, channels: 3, background: 'white' } })
+      .png()
+      .toBuffer()
+  );
+  try {
+    const campaign = store.artwork.createCampaign({ ...campaignInput, status: 'active', offerId: offer.id });
+    const service = createLandings(store);
+    const storefrontUrl = 'https://example.org/print';
+    for (const live of [true, false]) {
+      const slug = live ? 'prints' : 'preview';
+      store.artwork.createCampaignVariant(campaign.id, {
+        angleName: slug,
+        channel: null,
+        positioning: null,
+        headline: null,
+        body: null,
+        ctaLabel: null,
+        cropMockupNotes: null,
+        featuredRollId: beta.id,
+        artworkVariantId: null,
+        startDate: null,
+        endDate: null,
+        metricValue: null,
+        result: 'pending',
+        landingSlug: slug,
+        landingPublished: live,
+        storefrontUrl
+      });
+    }
+    const visitor = { signedIn: false };
+    const page = service.publicLanding('prints', visitor);
+    expect(page).toMatchObject({ headline: 'Artwork collection', ctaHref: storefrontUrl });
+    expect(page?.artworks.map((a) => a.imagePath)).toEqual([
+      '/o/prints/image.png',
+      '/o/prints/image.png?artwork=' + alpha.id
+    ]);
+    for (const social of [false, true]) {
+      const result = await service.publicPng('prints', { ...visitor, social });
+      if (result.kind !== 'file' || typeof result.body === 'string') throw new Error(JSON.stringify(result));
+      expect(result.filename).not.toContain('nursery');
+      expect(await sharp(result.body).metadata()).toMatchObject(
+        social ? { width: 1200, height: 630 } : { width: 1440, height: 1440 }
+      );
+      expect((await sharp(result.body).stats()).channels[0]?.min).toBeLessThan(255);
+    }
+    for (const slug of ['unknown', 'preview'])
+      expect(await service.publicPng(slug, { ...visitor, artwork: alpha.id })).toMatchObject({ status: 404 });
+    expect(await service.publicPng('preview', { signedIn: true, artwork: alpha.id })).toMatchObject({
+      kind: 'file'
+    });
+    store.artwork.removeRollFromOffer(offer.id, alpha.id);
+    expect(service.publicLanding('prints', visitor)?.artworks).toHaveLength(1);
+    expect(await service.publicPng('prints', { ...visitor, artwork: alpha.id })).toMatchObject({
+      status: 404
+    });
+  } finally {
+    store.close();
+  }
 });
