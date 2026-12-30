@@ -1,5 +1,7 @@
 # AGENTS.md
 
+**Before any UI work**, every agent lane (Cursor, Codex, DeepSeek, and local) must read the [design taste guide](docs/design-taste.md).
+
 Canvas Sketch Vibe makes generative triangle art from code. Today it's a local React + Express editor over `sketches/*.json` with a Three.js preview. The direction is a **headless recipe engine**: JSON recipe in, scene JSON and SVG/PNG out, stored in SQLite, driven by CLI/MCP, with a thin UI, built **alongside** the current app as a spike. Read [`docs/plans/headless-recipe-engine.md`](docs/plans/headless-recipe-engine.md) before working on that. Terms (recipe, roll, seed, revision, the six kinds of version) are defined once in [`docs/glossary.md`](docs/glossary.md). Use them as defined.
 
 The user wants to think high-level. Work autonomously, verify your own work, and report outcomes with evidence.
@@ -90,7 +92,7 @@ Skills live in `.cursor/skills/<name>/SKILL.md`. Read the ones that match. Don't
 | New sketch type (legacy editor) | `add-sketch-type` |
 | New route, page, API endpoint, external service | `add-route-page-api` |
 | New signed-in page, phone layout, or panels | `responsive-route` |
-| Any UI, component, Storybook, or user-facing copy change | `ui-anti-slop` |
+| Any UI, component, Storybook, or user-facing copy change | [Design taste guide](docs/design-taste.md) + `ui-anti-slop` |
 | PWA, Home Screen install, manifest, service worker, Apple icon | `pwa` |
 | Image upload, assets, pixel sampling | `image-upload` |
 | Porting controls from the original project | `port-pppaaattt-design-controls` |
