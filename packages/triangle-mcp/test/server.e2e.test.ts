@@ -116,6 +116,11 @@ afterEach(async () => {
 });
 
 describe('triangle MCP server over stdio', () => {
+  it('keeps stdio available beyond the hosted request limit', async () => {
+    const { client } = await connect('legacy');
+    for (let i = 0; i < 121; i++) await client.ping();
+    expect((await client.listTools()).tools.some((tool) => tool.name === 'run_batch')).toBe(true);
+  });
   it('speaks protocol 2026-07-28 and advertises the full recipe schema', async () => {
     const { client } = await connect('modern');
     expect(client.getProtocolEra()).toBe('modern');

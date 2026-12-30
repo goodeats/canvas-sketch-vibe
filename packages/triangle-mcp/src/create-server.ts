@@ -59,6 +59,8 @@ export interface CreateServerOptions {
    * documents the response budgets the same way, but the hard limits apply everywhere.
    */
   remote?: boolean;
+  /** Hosted run_batch admission check, in seconds. */
+  batchRetryAfter?: ToolContext['batchRetryAfter'];
   /**
    * Public origin used to build `resource_link` URLs and HTTPS roll resources, for example
    * `https://traingles.com`. HTTP sets it from the request (trusted proxy aware); stdio falls
@@ -353,6 +355,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
   const ctx: ToolContext = {
     db,
     defaultPreviewWidth,
+    batchRetryAfter: options.batchRetryAfter,
     publicBaseUrl,
     rollLink,
     resolveBase,

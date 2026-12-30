@@ -1,10 +1,10 @@
 import { createHmac } from 'node:crypto';
 import express, { type Express, type RequestHandler } from 'express';
-import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { permissions, type Scope } from '../shared/mcp-grants.js';
 import { type AuthConfig, equalDigest } from './auth/config.js';
 import { authPageHeaders } from './auth/headers.js';
+import { oauthLimit } from './middleware/rate-limit.js';
 import { metadataResolver, registration } from './oauth-clients.js';
 import type { Client, oauthStore } from './oauth-store.js';
 
@@ -49,15 +49,7 @@ function consent(client: Client, origin: string, requested: string[], csrf: stri
 }
 
 export function mountToken(app: Express, store: Store) {
-  const limit = rateLimit({
-    windowMs: 60000,
-    limit: 10,
-    keyGenerator: (req) =>
-      ipKeyGenerator(
-        (app.get('trust proxy') && req.get('fly-client-ip')) || req.socket.remoteAddress || 'unknown'
-      ),
-    message: { error: 'too_many_requests' }
-  });
+  const limit = oauthLimit(10);
   app.post('/oauth/register', limit, express.json({ limit: '16kb' }), (req, res) => {
     const result = registration.safeParse(req.body);
     if (!result.success)
@@ -76,13 +68,13 @@ export function mountToken(app: Express, store: Store) {
       .set('Cache-Control', 'no-store')
       .json({ ...data, client_id });
   });
-  app.post('/oauth/revoke', form, (req, res) => {
+  app.post('/oauth/revoke', oauthLimit(30), form, (req, res) => {
     const body = z.object({ client_id: z.string().min(1), token: z.string().min(1) }).safeParse(req.body);
     if (!body.success) return res.status(400).json({ error: 'invalid_request' });
     store.revoke(body.data.token, body.data.client_id);
     return res.status(200).end();
   });
-  app.post('/oauth/token', form, (req, res) => {
+  app.post('/oauth/token', oauthLimit(30), form, (req, res) => {
     res.set('Cache-Control', 'no-store');
     if (req.body?.grant_type === 'refresh_token') {
       const body = z

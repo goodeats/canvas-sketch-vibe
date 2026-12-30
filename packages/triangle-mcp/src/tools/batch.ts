@@ -6,7 +6,7 @@ function compact(value: unknown) {
   return { content: [{ type: 'text' as const, text: JSON.stringify(value) }] };
 }
 
-export const registerBatch: RegisterTools = (server, { db, publicBaseUrl }) => {
+export const registerBatch: RegisterTools = (server, { db, publicBaseUrl, batchRetryAfter }) => {
   const reviewUrl = (id: string) => `${publicBaseUrl}/batches/${id}`;
   server.registerTool(
     'run_batch',
@@ -22,6 +22,11 @@ export const registerBatch: RegisterTools = (server, { db, publicBaseUrl }) => {
       }
     },
     async (spec, ctx) => {
+      const retryAfter = await batchRetryAfter?.();
+      if (retryAfter) {
+        const error = { status: 429, error: 'too_many_requests', retryAfter };
+        return { ...compact(error), isError: true, structuredContent: error };
+      }
       const summary = await runBatch(db(), spec, { source: 'mcp', signal: ctx.mcpReq.signal });
       return compact({ ...summary, reviewUrl: reviewUrl(summary.batchId) });
     }

@@ -7,6 +7,7 @@ import { readOriginConfig } from './auth/origins.js';
 import { mountMcp } from './mcp-route.js';
 import { authGate } from './middleware/auth-gate.js';
 import { originGuard } from './middleware/origin-guard.js';
+import { workLimit } from './middleware/rate-limit.js';
 import { mountOAuthDiscovery } from './oauth-discovery.js';
 import { mountConsent } from './oauth-routes.js';
 import { type AppStore, openAppStore } from './persistence/index.js';
@@ -95,7 +96,8 @@ export function createApp(options: CreateAppOptions = {}): App {
   const store = openAppStore();
   const origins = readOriginConfig(process.env, isProduction);
   mountOAuthDiscovery(app, origins.appOrigin);
-  const mcp = mountMcp(app, origins.appOrigin, auth);
+  const batches = workLimit();
+  const mcp = mountMcp(app, origins.appOrigin, batches, auth);
 
   // Private shadcn registry (@traingles). Bearer-only; before the GitHub gate so the CLI gets 401 JSON, not a login redirect.
   mountRegistry(app, projectRoot);
@@ -135,6 +137,9 @@ export function createApp(options: CreateAppOptions = {}): App {
     if (mcp.oauth) mountConsent(app, mcp.oauth, auth, requireOwner);
     app.post('/api/mcp-token/:action', express.json({ limit: '4kb' }), requireOwner, mcp.manage);
   }
+  const caller = (req: express.Request) => auth && signedIn(store, req.session)?.userId;
+  app.post('/api/batches', batches.middleware(caller));
+  app.post('/api/generation/images', workLimit().middleware(caller));
   // Leave React Router resource routes unread by express.json() so their POST bodies stay readable.
   // Every other /api path is a JSON 404 before the SPA handler. All /api resources are RR now.
   app.use((request, response, next) => {
