@@ -317,7 +317,11 @@ test('the phone feed is a two-column gallery clearing the tab bar, and search is
   });
   expect(scrolls).toBe('auto');
 
-  await page.getByRole('textbox', { name: 'Search' }).fill('alpha-seed');
+  const search = page.getByRole('textbox', { name: 'Search' });
+  await search.focus();
+  const fontSize = await search.evaluate((input) => Number.parseFloat(getComputedStyle(input).fontSize));
+  expect(fontSize).toBeGreaterThanOrEqual(16);
+  await search.fill('alpha-seed');
   await page.getByRole('button', { name: 'Apply' }).click();
   await expect(page).toHaveURL(/q=alpha-seed/);
   await expect(sheet).toBeHidden();
