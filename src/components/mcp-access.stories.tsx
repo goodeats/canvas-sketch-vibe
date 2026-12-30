@@ -11,7 +11,7 @@ export default meta;
 
 export const PersonalAccess: StoryObj<typeof meta> = {
   play: async ({ canvasElement }) => {
-    const screen = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
     const token = 'test-only-placeholder';
     const request = spyOn(window, 'fetch')
       .mockResolvedValueOnce(
@@ -23,6 +23,7 @@ export const PersonalAccess: StoryObj<typeof meta> = {
       .mockResolvedValueOnce(Response.json({ tokens: [] }));
     const clipboard = spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
     try {
+      await userEvent.click(screen.getByText('Create token'));
       await userEvent.type(screen.getByLabelText('Token name'), 'Studio');
       await userEvent.click(screen.getByText('Generate token'));
       await userEvent.click(await screen.findByText('Copy token'));
@@ -32,7 +33,10 @@ export const PersonalAccess: StoryObj<typeof meta> = {
       await expect(screen.getByText(token)).toBeVisible();
       await userEvent.click(screen.getByText('Hide'));
       await expect(screen.queryByText(token)).toBeNull();
-      await userEvent.click(screen.getByText('Revoke Studio'));
+      await userEvent.click(screen.getByText('Done'));
+      await userEvent.click(await screen.findByRole('button', { name: 'Revoke Studio' }));
+      await userEvent.click(within(await screen.findByRole('alertdialog')).getByText('Revoke'));
+      await expect(await screen.findByText('No active tokens.')).toBeVisible();
       await expect(screen.queryByText('Copy token')).toBeNull();
     } finally {
       clipboard.mockRestore();
@@ -54,9 +58,12 @@ export const Connected: StoryObj<typeof meta> = {
   },
   play: async ({ canvasElement }) => {
     const screen = within(canvasElement);
-    await expect(await screen.findByText('read · edit')).toBeVisible();
+    await expect(await screen.findByText('read')).toBeVisible();
+    await expect(screen.getByText('edit')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Disconnect Studio' }));
+    const alert = await within(canvasElement.ownerDocument.body).findByRole('alertdialog');
+    await userEvent.click(within(alert).getByText('Disconnect'));
     await expect(await screen.findByText('No connected apps.')).toBeVisible();
-    await expect(screen.getByText('Generate token')).toBeVisible();
+    await expect(screen.getByText('Create token')).toBeVisible();
   }
 };

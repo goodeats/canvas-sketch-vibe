@@ -5,6 +5,7 @@ import { parseRecipe } from '@canvas-sketch-vibe/triangle-core';
 import { listPresets } from '@canvas-sketch-vibe/triangle-core/presets';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { openAppStore } from '../../../server/persistence/index.js';
+import { setServerCaptureForTests } from '../../../server/posthog.js';
 import { draftRecipe, tweakRecipe } from '../src/tools/draft-recipe.js';
 
 beforeEach(({ onTestFinished }) => {
@@ -203,4 +204,46 @@ it('shares slots across drafts and tweaks and counts failed requests for 24 hour
   const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 86400001);
   onTestFinished(() => now.mockRestore());
   expect((await draftRecipe(input)).structuredContent).toMatchObject({ recipe });
+});
+
+it('records only safe completion metadata once across a demo fallback', async ({ onTestFinished }) => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const capture = vi.fn();
+  setServerCaptureForTests(capture);
+  onTestFinished(() => {
+    log.mockRestore();
+    setServerCaptureForTests(undefined);
+  });
+  mockProvider()
+    .mockRejectedValueOnce(new Error('private error'))
+    .mockResolvedValueOnce(
+      Response.json({
+        choices: [{ message: { content: JSON.stringify(recipe) } }],
+        usage: { prompt_tokens: 100, completion_tokens: 50, extra: 'private data' }
+      })
+    );
+  vi.stubEnv('HF_TOKEN', 'private token');
+  vi.stubEnv('HF_ROUTING_ENABLED', 'false');
+  vi.stubEnv('DEEPSEEK_MODEL', 'example');
+  vi.stubEnv('DEEPSEEK_INPUT_USD_PER_MILLION', '1');
+  vi.stubEnv('DEEPSEEK_OUTPUT_USD_PER_MILLION', '2');
+  await draftRecipe(input, recipe, undefined, { ownerDemo: true, sessionId: 'private id' });
+  const properties = {
+    tool: 'draft_recipe',
+    provider: 'deepseek',
+    model: 'example',
+    attempts: 2,
+    status: 200,
+    latency_ms: expect.any(Number),
+    fallback_reason: 'hf_error',
+    demo_override: true,
+    prompt_tokens: 100,
+    completion_tokens: 50,
+    estimated_usd: 0.0002
+  };
+  expect(capture.mock.calls).toEqual([
+    [{ event: 'inference_call', distinctId: 'inference-router', properties }]
+  ]);
+  expect(log).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(String(log.mock.calls[0]?.[0]))).toEqual({ event: 'inference_call', ...properties });
 });

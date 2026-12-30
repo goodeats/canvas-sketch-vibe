@@ -463,6 +463,15 @@ export interface EngineFeatureGate {
  */
 export const ENGINE_FEATURE_GATES: readonly EngineFeatureGate[] = [
   {
+    id: 'surface',
+    minimum: '2.22.0',
+    applies: (version) => !engineVersionAtLeast(version, '2.22.0'),
+    check(recipe, version) {
+      if (recipe.surface || recipe.base?.scene.surface)
+        throw new RecipeError(`Engine ${version} does not support surface. Use engine 2.22.0 or later.`);
+    }
+  },
+  {
     id: 'parametric-shapes',
     minimum: '2.21.0',
     applies: (version) => !engineVersionAtLeast(version, '2.21.0'),
