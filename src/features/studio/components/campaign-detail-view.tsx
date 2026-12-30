@@ -1,4 +1,5 @@
 import { formatCreated } from '@features/rolls/components/roll-time';
+import { RollViewer, RollViewerButton } from '@features/rolls/components/roll-viewer';
 import { CampaignVariantEditor } from '@features/studio/components/campaign-variant-editor';
 import {
   CAMPAIGN_ANGLE_MAX,
@@ -21,6 +22,7 @@ import {
 import { type OfferSummary, offerPath } from '@shared/studio/offers';
 import { type PublicationSummary, publicationPath } from '@shared/studio/publications';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import { Form, Link, useNavigation } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -28,7 +30,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 
-function VariantThumb({ variant }: { variant: CampaignVariant }) {
+function VariantThumb({ variant, onExpand }: { variant: CampaignVariant; onExpand: (id: string) => void }) {
   if (!variant.featuredRollId) {
     return (
       <div className="bg-muted text-muted-foreground flex size-14 shrink-0 items-center justify-center rounded text-xs">
@@ -37,23 +39,31 @@ function VariantThumb({ variant }: { variant: CampaignVariant }) {
     );
   }
   return (
-    <img
-      src={`/api/rolls/${variant.featuredRollId}.png`}
-      alt=""
-      className="size-14 shrink-0 rounded object-cover ring-1 ring-foreground/10"
-      loading="lazy"
-    />
+    <div className="flex shrink-0 items-center gap-1">
+      <img
+        src={`/api/rolls/${variant.featuredRollId}.png`}
+        alt=""
+        className="size-14 shrink-0 rounded object-cover ring-1 ring-foreground/10"
+        loading="lazy"
+      />
+      <RollViewerButton
+        roll={{ id: variant.featuredRollId, recipe: variant.featuredRollLabel ?? variant.angleName }}
+        onOpen={onExpand}
+      />
+    </div>
   );
 }
 
 function VariantRow({
   campaign,
   variant,
-  publications
+  publications,
+  onExpand
 }: {
   campaign: CampaignDetail;
   variant: CampaignVariant;
   publications: PublicationSummary[];
+  onExpand: (id: string) => void;
 }) {
   const linked = new Set(variant.publications.map((publication) => publication.id));
   const available = publications.filter((publication) => !linked.has(publication.id));
@@ -62,7 +72,7 @@ function VariantRow({
   return (
     <li className="bg-card flex min-w-0 flex-col gap-3 rounded-xl border p-3 md:p-4">
       <div className="flex min-w-0 flex-wrap items-start gap-3">
-        <VariantThumb variant={variant} />
+        <VariantThumb variant={variant} onExpand={onExpand} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <h3 className="min-w-0 text-sm font-medium break-words">{variant.angleName}</h3>
@@ -173,10 +183,18 @@ export function CampaignDetailView({
   result?: CampaignActionResult | null;
 }) {
   const navigation = useNavigation();
+  const [viewing, setViewing] = useState<string | null>(null);
+  const viewedRolls = new Map<string, { id: string; recipe: string }>();
+  for (const variant of campaign.variants) {
+    const id = variant.featuredRollId;
+    if (id && !viewedRolls.has(id))
+      viewedRolls.set(id, { id, recipe: variant.featuredRollLabel ?? variant.angleName });
+  }
   const busy = navigation.state !== 'idle';
 
   return (
     <main className="flex min-w-0 flex-col gap-6 p-4 md:p-6">
+      <RollViewer rolls={[...viewedRolls.values()]} openId={viewing} onOpenChange={setViewing} />
       <div>
         <Button asChild variant="ghost" size="sm" className="-ml-2 min-h-11">
           <Link to={CAMPAIGNS_PATH}>
@@ -397,7 +415,7 @@ export function CampaignDetailView({
                   <tr key={variant.id} className="border-t">
                     <td className="px-3 py-2">
                       <div className="flex min-w-0 items-center gap-2">
-                        <VariantThumb variant={variant} />
+                        <VariantThumb variant={variant} onExpand={setViewing} />
                         <span className="text-muted-foreground max-w-40 truncate text-xs">
                           {variant.featuredRollLabel ?? 'No artwork'}
                         </span>
@@ -445,7 +463,13 @@ export function CampaignDetailView({
 
         <ul className="flex min-w-0 list-none flex-col gap-4">
           {campaign.variants.map((variant) => (
-            <VariantRow key={variant.id} campaign={campaign} variant={variant} publications={publications} />
+            <VariantRow
+              key={variant.id}
+              campaign={campaign}
+              variant={variant}
+              publications={publications}
+              onExpand={setViewing}
+            />
           ))}
         </ul>
 

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300">
+<rect width="300" height="300" fill="#142333"/>
+<g stroke-linejoin="miter">
+<path fill-rule="evenodd" d="M0,-33.69L29.17,16.84L-29.17,16.84ZM0,-21.9L18.96,10.95L-18.96,10.95ZM0,-10.11L8.75,5.05L-8.75,5.05Z" fill="#ffaa44" stroke="#ffffff" stroke-width="1"/>
+<path fill-rule="evenodd" d="M150,-33.69L179.17,16.84L120.83,16.84ZM150,-21.9L168.96,10.95L131.04,10.95ZM150,-10.11L158.75,5.05L141.25,5.05Z" fill="#66ddff" stroke="#ffffff" stroke-width="1"/>
+<path fill-rule="evenodd" d="M300,-33.69L329.17,16.84L270.83,16.84ZM300,-21.9L318.96,10.95L281.04,10.95ZM300,-10.11L308.75,5.05L291.25,5.05Z" fill="#ffaa44" stroke="#ffffff" stroke-width="1"/>
+<path fill-rule="evenodd" d="M0,116.31L29.17,166.84L-29.17,166.84ZM0,128.1L18.96,160.95L-18.96,160.95ZM0,139.89L8.75,155.05L-8.75,155.05Z" fill="#66ddff" stroke="#ffffff" stroke-width="1"/>
+<path fill-rule="evenodd" d="M150,116.31L179.17,166.84L120.83,166.84ZM150,128.1L168.96,160.95L131.04,160.95ZM150,139.89L158.75,155.05L141.25,155.05Z" fill="#ffaa44" stroke="#ffffff" stroke-width="1"/>
+<path fill-rule="evenodd" d="M300,116.31L329.17,166.84L270.83,166.84ZM300,128.1L318.96,160.95L281.04,160.95ZM300,139.89L308.75,155.05L291.25,155.05Z" fill="#66ddff" stroke="#ffffff" stroke-width="1"/>
+<path fill-rule="evenodd" d="M0,266.31L29.17,316.84L-29.17,316.84ZM0,278.1L18.96,310.95L-18.96,310.95ZM0,289.89L8.75,305.05L-8.75,305.05Z" fill="#ffaa44" stroke="#ffffff" stroke-width="1"/>
+<path fill-rule="evenodd" d="M150,266.31L179.17,316.84L120.83,316.84ZM150,278.1L168.96,310.95L131.04,310.95ZM150,289.89L158.75,305.05L141.25,305.05Z" fill="#66ddff" stroke="#ffffff" stroke-width="1"/>
+<path fill-rule="evenodd" d="M300,266.31L329.17,316.84L270.83,316.84ZM300,278.1L318.96,310.95L281.04,310.95ZM300,289.89L308.75,305.05L291.25,305.05Z" fill="#ffaa44" stroke="#ffffff" stroke-width="1"/>
+</g>
+</svg>

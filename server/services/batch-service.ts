@@ -1,5 +1,8 @@
+import { randomUUID } from 'node:crypto';
+import { runBatch } from '@canvas-sketch-vibe/triangle-core/batch';
 import { encodeRollCursor, type RecipeStore, StoreError } from '@canvas-sketch-vibe/triangle-core/store';
-import { ZodError } from 'zod';
+import { draftRecipe, tweakRecipe } from '@canvas-sketch-vibe/triangle-mcp';
+import { ZodError, z } from 'zod';
 import {
   type BatchCounts,
   type BatchRoll,
@@ -9,6 +12,16 @@ import {
   thumbnailWidth
 } from '../../shared/rolls/batches.js';
 import { pngToWebp } from '../export/raster.js';
+import type { AppStore } from '../persistence/index.js';
+
+const dimensions = { square: [1080, 1080], portrait: [1080, 1350], landscape: [1440, 1080] } as const;
+const batchPrompt = z.strictObject({
+  prompt: z.string().trim().min(1).max(4000),
+  count: z.union([z.literal(6), z.literal(12), z.literal(24)]),
+  aspect: z.enum(['square', 'portrait', 'landscape']),
+  variation: z.enum(['seeds', 'angle']),
+  rollId: z.string().min(1).max(128).optional()
+});
 
 async function respond(run: () => unknown) {
   try {
@@ -27,7 +40,7 @@ async function respond(run: () => unknown) {
 }
 
 const caches = new WeakMap<RecipeStore, Map<string, Uint8Array>>();
-export function createBatches(store: RecipeStore) {
+export function createBatches(store: AppStore, ownerDemo = false) {
   const cache = caches.get(store) ?? new Map<string, Uint8Array>();
   caches.set(store, cache);
   function detail(id: string) {
@@ -36,6 +49,56 @@ export function createBatches(store: RecipeStore) {
     return batch;
   }
   return {
+    recent: () => store.listRollFeed({ limit: 12 }).rolls.map(({ id, recipe }) => ({ id, recipe })),
+    create: (body: unknown, signal: AbortSignal) =>
+      respond(async () => {
+        const { prompt, count, aspect, variation, rollId } = batchPrompt.parse(body);
+        const [width, height] = dimensions[aspect];
+        const { structuredContent: data } = rollId
+          ? await tweakRecipe({ instruction: prompt, rollId }, () => store, signal, { ownerDemo })
+          : await draftRecipe({ prompt, width, height }, undefined, signal, { ownerDemo });
+        if ('error' in data) {
+          const code = data.error.code;
+          if (code === 'rate_limited') return Response.json({ message: data.error.message }, { status: 429 });
+          const message =
+            code === 'unconfigured'
+              ? 'Set DEEPSEEK_API_KEY on the server to create batches.'
+              : code === 'reference_error'
+                ? 'This roll is unavailable. Choose another roll.'
+                : 'The inference provider could not prepare a recipe. Try again or simplify your prompt.';
+          return Response.json({ message }, { status: code === 'reference_error' ? 404 : 503 });
+        }
+        const base = data.recipe;
+        const angle = variation === 'angle';
+        const layer = base.layers[0];
+        if (angle) layer.transform = { ...layer.transform, rotate: layer.transform?.rotate ?? 0 };
+        const seed = randomUUID();
+        const batch = await runBatch(
+          store,
+          {
+            name: prompt.slice(0, 80),
+            base,
+            mode: 'grid',
+            max: count,
+            seeds: { mode: angle ? 'fixed' : 'perVariant', seed },
+            overrides: Array.from(
+              { length: count },
+              (_, i): Record<string, number> =>
+                angle ? { 'layers.0.transform.rotate': (i * 180) / count } : {}
+            )
+          },
+          { signal, source: 'web' }
+        );
+        if (batch.skipped)
+          return Response.json(
+            {
+              message: `Saved ${batch.count} of ${count} rolls. Try a simpler prompt.`,
+              batchId: batch.batchId
+            },
+            { status: 422 }
+          );
+        return { batchId: batch.batchId };
+      }),
     list: (query: URLSearchParams) =>
       respond(() => {
         const { limit, cursor } = batchPage.parse(Object.fromEntries(query));

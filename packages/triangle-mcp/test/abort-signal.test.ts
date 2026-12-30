@@ -99,7 +99,7 @@ describe('safeHttpsFetch cancellation', () => {
     const controller = new AbortController();
     controller.abort();
     await expect(
-      safeHttpsFetch('https://example.com/frame.png', {
+      safeHttpsFetch('https://1.1.1.1/frame.png', {
         maxBytes: 1024,
         label: 'frame 0',
         signal: controller.signal
@@ -125,7 +125,7 @@ describe('safeHttpsFetch cancellation', () => {
       })
     );
 
-    const pending = safeHttpsFetch('https://example.com/slow.png', {
+    const pending = safeHttpsFetch('https://1.1.1.1/slow.png', {
       maxBytes: 1024,
       label: 'frame 0',
       signal: controller.signal,
@@ -159,7 +159,7 @@ describe('safeHttpsFetch cancellation', () => {
       })
     );
 
-    const pending = safeHttpsFetch('https://example.com/stream.png', {
+    const pending = safeHttpsFetch('https://1.1.1.1/stream.png', {
       maxBytes: 1024 * 1024,
       label: 'frame 0',
       signal: controller.signal,
@@ -183,7 +183,7 @@ describe('safeHttpsFetch cancellation', () => {
     );
 
     await expect(
-      safeHttpsFetch('https://example.com/hang.png', {
+      safeHttpsFetch('https://1.1.1.1/hang.png', {
         maxBytes: 1024,
         label: 'frame 0',
         timeoutMs: 20

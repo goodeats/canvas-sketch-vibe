@@ -51,6 +51,14 @@ handshake. Set `ART_DB_PATH` to choose another database file.
 
 ## Hosted (POST /mcp)
 
+### Connect an OAuth app
+
+Point your client at the hosted `/mcp` URL. Sign in as the owner, check the callback host and approve only the permissions you need. Read is required. Under [MCP access](/settings/mcp), **Connected apps** shows permissions and last use. **Disconnect** immediately ends all sessions for that app.
+
+Clients can identify themselves with an HTTPS metadata document (CIMD) or register at `POST /oauth/register` with `token_endpoint_auth_method` set to `none`. Redirects must match exactly and use HTTPS or HTTP loopback. Use S256 PKCE and the full MCP URL as the resource. Access lasts up to an hour. Save each new refresh token before using it again. Replaying an old one revokes the grant. Refresh within 30 days and reconnect after 90 days. To end a grant, send the client ID and token as form fields `client_id` and `token` to `POST /oauth/revoke`.
+
+### Personal tokens
+
 Open [MCP access](/settings/mcp) as the signed-in owner. Name each client, choose an expiry (90 days by default, up to one year), and copy the generated secret once into the client's bearer field. Never paste it in chat. Revoke individual tokens here. To rotate, create the replacement, update the client and revoke the old token. Up to 50 active tokens are supported per owner and environment.
 
 Read access includes artwork, recipes, batches, palettes, resources and validation. Generate permits AI drafts, tweaks, sequences and rolls including saves. Batch can run and store variations. Edit permits recipe and palette updates, upgrades and stars. Delete removes palettes and live links. For overnight variations choose Read, Generate and Batch.
@@ -295,3 +303,21 @@ review states. Ordinary roll lists hide unreviewed and rejected rolls.
 ### Reviewing a batch
 
 Submit one spec with `npm run --silent triangle -- batch spec.json` or MCP `run_batch`. Give the owner the returned review URL. Open /batches to resume review, keep with K, reject with X and undo with U. Kept rolls appear in Rolls and Artworks. Use the tile preview to re-roll in Lab.
+
+## Draft and tweak from the CLI
+
+Set `CSV_SERVER_URL` to the hosted origin, such as `https://staging.traingles.com`.
+Set `CSV_MCP_TOKEN` to a personal grant with the `generate` scope or the operator
+bearer token. The server handles provider credentials, routing and limits.
+
+```bash
+npm run --silent triangle -- draft --prompt "Mist over hills" --width 800 --height 600 --palette '#233344' '#ddeeff' > hills.json
+npm run --silent triangle -- tweak --instruction "Add more contrast" --recipe hills.json > contrast.json
+npm run --silent triangle -- tweak --instruction "Use warmer colors" --roll "$ROLL_ID"
+```
+
+Draft accepts an optional `--reference-roll <hosted-roll-id>`. Tweak requires
+exactly one of `--roll` or `--recipe`. The commands send inputs, including any
+local recipe, to hosted MCP for inference. They write validated recipe JSON to
+stdout and warnings, edit summaries or errors to stderr. Errors exit nonzero.
+Neither command saves to the library. Use `save` explicitly to store a recipe.

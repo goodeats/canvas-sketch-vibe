@@ -12,6 +12,7 @@ import {
 import { cn } from '@/lib/utils';
 import { RejectItem } from './reject-item';
 import { formatRelativeTime, rollTransitionName } from './roll-time';
+import { RollViewerButton } from './roll-viewer';
 
 export function RollArt({
   roll,
@@ -22,7 +23,8 @@ export function RollArt({
   thumbnailSrc,
   onStar,
   onExport,
-  onCopy
+  onCopy,
+  onExpand
 }: {
   roll: RollFeedItem;
   href: string;
@@ -33,6 +35,7 @@ export function RollArt({
   onStar: (starred: boolean) => void;
   onExport: (kind: 'png' | 'svg') => void;
   onCopy?: () => void;
+  onExpand?: (id: string) => void;
 }) {
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -98,7 +101,7 @@ export function RollArt({
           type="button"
           variant="secondary"
           className={cn(
-            'size-9 bg-background/80 text-foreground sm:size-11',
+            'size-11 bg-background/80 text-foreground',
             starred
               ? 'opacity-100'
               : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100'
@@ -115,7 +118,7 @@ export function RollArt({
             <Button
               type="button"
               variant="secondary"
-              className="size-9 bg-background/80 text-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100 sm:size-11"
+              className="size-11 bg-background/80 text-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
               aria-label={`Actions for ${roll.recipe}`}
             >
               <Ellipsis />
@@ -142,6 +145,13 @@ export function RollArt({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      {onExpand ? (
+        <RollViewerButton
+          roll={roll}
+          onOpen={onExpand}
+          className="absolute bottom-1.5 right-1.5 z-20 bg-background/90"
+        />
+      ) : null}
       {exportError ? (
         <p
           className="text-destructive absolute inset-x-2 bottom-2 z-20 rounded-md bg-background/95 px-2 py-1 text-xs"

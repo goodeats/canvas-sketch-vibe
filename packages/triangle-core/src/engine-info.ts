@@ -214,6 +214,21 @@ export const ENGINE_RELEASES = [
     summary: 'Recipes can share design defaults and reference another layer by name or index.',
     date: '2026-12-23',
     gates: ['shared-designs']
+  },
+  {
+    version: '2.20.0',
+    title: 'Flow layout',
+    summary: 'Place shapes along seeded flow fields and optionally turn them along the current.',
+    date: '2026-12-29',
+    gates: ['flow']
+  },
+  {
+    version: '2.21.0',
+    title: 'Parametric shapes',
+    summary:
+      'Choose nested triangles, chevrons or regular polygons in designs.template. Omit the template for triangles.',
+    date: '2026-12-30',
+    gates: ['parametric-shapes']
   }
 ] as const satisfies readonly EngineReleaseInfo[];
 

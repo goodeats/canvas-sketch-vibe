@@ -20,10 +20,15 @@ export function closedByComment(prNumber: number | string): string {
 }
 
 /**
- * GitHub auto-close keywords that reference `#N`, plus our agent-loop
- * `Source issue: #N` line. Does not match `Fixes PAT-123` (no `#`).
+ * GitHub auto-close keywords that reference `#N` (plain or markdown-linked),
+ * optional colon after the keyword, plus our agent-loop `Source issue: #N`
+ * line. Does not match `Fixes PAT-123` (no `#`).
+ *
+ * Examples matched: `Closes #84`, `Fixes: #84`, `Resolves [#84](url)`,
+ * `Source issue: #84`.
  */
-const LINKED_ISSUE_RE = /(?:(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)|Source issue:\s*#(\d+))/gi;
+const LINKED_ISSUE_RE =
+  /(?:(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?:#(\d+)|\[#(\d+)\](?:\([^)]*\))?)|Source issue:\s*#(\d+))/gi;
 
 const PAT_TICKET_RE = /\bPAT-(\d+)\b/gi;
 
@@ -45,7 +50,7 @@ export function parseLinkedIssueNumbers(body: string | null | undefined): number
   const seen = new Set<number>();
   const out: number[] = [];
   for (const match of text.matchAll(LINKED_ISSUE_RE)) {
-    const raw = match[1] ?? match[2];
+    const raw = match[1] ?? match[2] ?? match[3];
     const n = Number(raw);
     if (!Number.isInteger(n) || n <= 0 || seen.has(n)) continue;
     seen.add(n);
@@ -201,28 +206,75 @@ export async function closeIssueAsCompleted(
   return true;
 }
 
+/** Delays (ms) when the pulls API still reports merged=false right after a squash. */
+export const MERGED_RETRY_DELAYS_MS = Object.freeze([0, 500, 1500]);
+
+type PullLike = {
+  body?: string | null;
+  title?: string;
+  head?: { ref?: string };
+  merged?: boolean;
+};
+
+/**
+ * Wait until `/pulls/{n}` reports `merged: true`, or exhaust the retry delays.
+ * Used after a GITHUB_TOKEN squash where the merge response succeeded but the
+ * subsequent GET can briefly lag (silent skip used to leave linked issues open).
+ */
+export async function waitForPullRequestMerged(
+  api: GhApi,
+  prNumber: number,
+  delaysMs: readonly number[] = MERGED_RETRY_DELAYS_MS,
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+): Promise<{ merged: boolean; attempts: number; pr: PullLike | null }> {
+  let attempts = 0;
+  let last: PullLike | null = null;
+  for (const delay of delaysMs) {
+    if (delay > 0) await sleep(delay);
+    attempts += 1;
+    last = (await api(`/pulls/${prNumber}`)) as PullLike;
+    if (last.merged) return { merged: true, attempts, pr: last };
+  }
+  return { merged: false, attempts, pr: last };
+}
+
 export async function closeLinkedIssuesForMergedPr(opts: {
   repo: string;
   token: string;
   prNumber: number;
   merged: boolean;
   api?: GhApi;
+  /** Test seam for merged-flag retries. */
+  mergedRetryDelaysMs?: readonly number[];
+  sleep?: (ms: number) => Promise<void>;
+  log?: (line: string) => void;
 }): Promise<{ closed: number[]; skipped: number[] }> {
+  const log = opts.log ?? ((line: string) => console.log(line));
   if (!opts.merged) {
+    log(`::notice::PR #${opts.prNumber} was not merged; not closing linked issues`);
     return { closed: [], skipped: [] };
   }
   const api = opts.api ?? createGhApi(opts.repo, opts.token);
-  const pr = (await api(`/pulls/${opts.prNumber}`)) as {
-    body?: string | null;
-    title?: string;
-    head?: { ref?: string };
-    merged?: boolean;
-  };
-  // Defense in depth: never close from a closed-without-merge event.
-  if (!pr.merged) {
+
+  // Defense in depth: never close from a closed-without-merge event. Retry briefly
+  // after a GITHUB_TOKEN squash so a lagging `merged` flag cannot skip silently.
+  const mergedState = await waitForPullRequestMerged(
+    api,
+    opts.prNumber,
+    opts.mergedRetryDelaysMs ?? MERGED_RETRY_DELAYS_MS,
+    opts.sleep
+  );
+  if (!mergedState.merged || !mergedState.pr) {
+    log(
+      `::warning::PR #${opts.prNumber} still reports merged=false after ${mergedState.attempts} attempt(s); not closing linked issues`
+    );
     return { closed: [], skipped: [] };
   }
+  if (mergedState.attempts > 1) {
+    log(`::notice::PR #${opts.prNumber}: pulls API reported merged=true on attempt ${mergedState.attempts}`);
+  }
 
+  const pr = mergedState.pr;
   const openIssues = await listOpenIssues(api);
   const candidates = resolveIssuesToClose({
     merged: true,
@@ -232,13 +284,23 @@ export async function closeLinkedIssuesForMergedPr(opts: {
     openIssues
   });
 
+  if (candidates.length === 0) {
+    log(`::notice::PR #${opts.prNumber}: no linked open issues to close`);
+    return { closed: [], skipped: [] };
+  }
+
   const closed: number[] = [];
   const skipped: number[] = [];
   for (const issueNumber of candidates) {
     // Keyword refs may point at already-closed issues or at the PR itself.
     const didClose = await closeIssueAsCompleted(api, issueNumber, opts.prNumber);
-    if (didClose) closed.push(issueNumber);
-    else skipped.push(issueNumber);
+    if (didClose) {
+      closed.push(issueNumber);
+      log(`::notice::PR #${opts.prNumber}: closed #${issueNumber}`);
+    } else {
+      skipped.push(issueNumber);
+      log(`::notice::PR #${opts.prNumber}: skipped #${issueNumber} (already closed or pull request)`);
+    }
   }
   return { closed, skipped };
 }
@@ -270,16 +332,10 @@ async function main() {
     prNumber,
     merged: true
   });
-  if (result.closed.length === 0 && result.skipped.length === 0) {
-    console.log(`::notice::PR #${prNumber}: no linked open issues to close`);
-    return;
-  }
-  if (result.closed.length > 0) {
-    console.log(`::notice::PR #${prNumber}: closed ${result.closed.map((n) => `#${n}`).join(', ')}`);
-  }
-  if (result.skipped.length > 0) {
+  // Per-issue notices are logged inside closeLinkedIssuesForMergedPr.
+  if (result.closed.length > 0 || result.skipped.length > 0) {
     console.log(
-      `::notice::PR #${prNumber}: skipped ${result.skipped.map((n) => `#${n}`).join(', ')} (already closed or pull request)`
+      `::notice::PR #${prNumber}: close summary closed=[${result.closed.join(',')}] skipped=[${result.skipped.join(',')}]`
     );
   }
 }

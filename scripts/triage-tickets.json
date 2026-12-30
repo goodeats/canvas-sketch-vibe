@@ -1,0 +1,29 @@
+[
+  {
+    "title": "Fix typo",
+    "targetPaths": ["docs/help.md"],
+    "description": "## Acceptance criteria\n- [ ] Heading reads Help",
+    "expected": "builder:local"
+  },
+  {
+    "title": "Fix rounding",
+    "targetPaths": ["src/math.ts", "src/math.test.ts"],
+    "acceptanceCriteria": ["Half rounds up"],
+    "expected": "builder:deepseek"
+  },
+  { "title": "New UI feature", "acceptanceCriteria": "Show preview", "expected": "builder:codex" },
+  {
+    "title": "Fix imports",
+    "targetPaths": ["a.ts", "b.ts", "c.ts", "d.ts"],
+    "acceptanceCriteria": "Compiles",
+    "expected": "builder:codex"
+  },
+  { "title": "Fix typo", "description": "## Acceptance criteria\n## Notes\nLater", "expected": "reject" },
+  {
+    "title": "Fix engine",
+    "targetPaths": ["packages/triangle-core/src/engines/v1.ts"],
+    "expected": "needs-human"
+  },
+  { "title": "Edit tooling", "description": "Update scripts/foo.ts", "expected": "needs-human" },
+  { "title": "Improve sorting", "acceptanceCriteria": "Stable ordering", "expected": "builder:codex" }
+]

@@ -1,10 +1,11 @@
 name: CI
 
-# Operator-docs-only PRs skip the expensive verify+build steps but still report the
-# required check as success (lightweight pass-through). Workflow-level paths-ignore
-# is not used: parked rulesets and dev-automerge treat a missing/skipped
-# "verify + build" as not passed (PAT-206). In-app docs (docs/web, docs/guides)
-# and glossary/recipes still run the full job.
+# Operator-docs-only PRs and `dev` → `main` release PRs whose exact head SHA
+# already has a green verify + build skip the expensive steps but still report
+# the required check as success (lightweight pass-through). Workflow-level
+# paths-ignore is not used: parked rulesets and dev-automerge treat a
+# missing/skipped "verify + build" as not passed (PAT-206, PAT-411). In-app
+# docs (docs/web, docs/guides) and glossary/recipes still run the full job.
 on:
   pull_request:
   merge_group:
@@ -16,10 +17,14 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read # Step timestamps and job links for the run summary
+  checks: read # Exact-SHA green verify lookup for release PRs (PAT-411)
 
 jobs:
-  verify:
-    name: verify + build
+  changes:
+    outputs:
+      docs_only: ${{ steps.docs.outputs.docs_only }}
+      reuse_verify: ${{ steps.reuse.outputs.reuse_verify }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -45,19 +50,83 @@ jobs:
           if [ "${docs_only:-false}" = true ]; then
             echo "::notice::operator-docs-only PR; skipping full verify + build (check still reports success)"
           fi
+      - name: Reuse green verify + build on release PRs
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "reuse_verify=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Before npm ci: use Node's strip-types (tsx is not installed yet).
+          out=$(node --experimental-strip-types scripts/ci-release-reuse-verify.ts)
+          echo "$out"
+          reused=$(printf '%s\n' "$out" | sed -n 's/^reused=//p' | head -n1)
+          reason=$(printf '%s\n' "$out" | sed -n 's/^reason=//p' | head -n1)
+          echo "reuse_verify=${reused:-false}" >> "$GITHUB_OUTPUT"
+          if [ "${reused:-false}" = true ]; then
+            echo "::notice::release PR reuses green verify + build (${reason:-unknown})"
+          else
+            echo "::notice::CI verify reuse: reused=false (${reason:-unknown})"
+          fi
+
+  suites:
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.reuse_verify != 'true'
+    name: CI / ${{ matrix.suite }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [app, core, mcp]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ matrix.suite == 'app' && '0' || '1' }}
       - uses: actions/setup-node@v7
-        if: steps.docs.outputs.docs_only != 'true'
         with:
           node-version-file: .nvmrc
           cache: npm
-      - if: steps.docs.outputs.docs_only != 'true'
+      - name: Dependencies
+        id: install
         run: npm ci
-      - if: steps.docs.outputs.docs_only != 'true'
-        run: npm run verify
-      - if: steps.docs.outputs.docs_only != 'true'
+      - name: Structure
+        id: structure
+        if: matrix.suite == 'app'
+        run: npm run check:structure
+      - name: Lint
+        id: lint
+        if: matrix.suite == 'app'
+        run: npm run lint
+      - name: Typecheck
+        id: types
+        if: matrix.suite == 'app'
+        run: npm run typecheck
+      - name: Unit
+        id: unit
+        if: matrix.suite == 'app'
+        run: npm run test:unit
+      - name: Core
+        id: core
+        if: matrix.suite == 'core'
+        run: npm run test:core
+      - name: MCP
+        id: mcp
+        if: matrix.suite == 'mcp'
+        run: npm run test:mcp
+      - name: Build
+        id: build
+        if: matrix.suite == 'app'
         run: npm run build
       - name: Select Storybook regression checks
-        if: steps.docs.outputs.docs_only != 'true'
+        if: matrix.suite == 'app'
         id: stories
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -74,8 +143,50 @@ jobs:
           fi
           echo "selected=$selected" >> "$GITHUB_OUTPUT"
       - name: Install Chromium
+        id: chromium
         if: steps.stories.outputs.selected == 'true'
         run: npx playwright install --with-deps chromium
       - name: Run Storybook regression checks
+        id: storybook
         if: steps.stories.outputs.selected == 'true'
         run: time npm run test:stories
+      - name: Publish CI suite summary
+        if: always() && !cancelled()
+        continue-on-error: true
+        env:
+          CI_SUITE: ${{ matrix.suite }}
+          GH_TOKEN: ${{ github.token }}
+          SUITE_OUTCOMES: >-
+            ${{ steps.install.outcome }} ${{ steps.structure.outcome }} ${{ steps.lint.outcome }}
+            ${{ steps.types.outcome }} ${{ steps.unit.outcome }} ${{ steps.core.outcome }}
+            ${{ steps.mcp.outcome }} ${{ steps.build.outcome }} ${{ steps.chromium.outcome }}
+            ${{ steps.storybook.outcome }}
+        run: |
+          # Keep credentials out of the renderer. Missing metadata must not mask a failure.
+          endpoint="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs"
+          metadata=$(timeout 10s gh api "$endpoint" --jq ".jobs[] | select(.name==\"CI / $CI_SUITE\") | {id, steps}" 2>/dev/null) || metadata=''
+          unset GH_TOKEN
+          printf '%s' "$metadata" | node --experimental-strip-types scripts/ci-suite-summary.ts >> "$GITHUB_STEP_SUMMARY"
+
+  verify:
+    name: verify + build
+    needs: [changes, suites]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Check verification results
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          REUSE_VERIFY: ${{ needs.changes.outputs.reuse_verify }}
+          SUITES: ${{ needs.suites.result }}
+        run: |
+          set -eu
+          echo "Detection $CHANGES, docs-only ${DOCS_ONLY:-}, reuse ${REUSE_VERIFY:-}, suites $SUITES"
+          [[ "$CHANGES" == success ]] || exit 1
+          if [[ "${DOCS_ONLY:-}" == true || "${REUSE_VERIFY:-}" == true ]]; then
+            [[ "$SUITES" == skipped ]]
+          else
+            [[ "$SUITES" == success ]]
+          fi

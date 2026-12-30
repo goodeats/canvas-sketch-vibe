@@ -3,6 +3,7 @@ import { type ShareListItem, sharePath } from '@shared/rolls/shares';
 import { ExternalLink, Link2, Link2Off } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { ShareArt } from '@/features/export/share-art';
 
 async function readError(response: Response): Promise<string> {
   const payload = (await response.json().catch(() => null)) as { message?: unknown } | null;
@@ -104,6 +105,10 @@ export function RollShareControls({
     <section className="flex flex-col gap-3 rounded-lg border bg-card p-4" aria-label="Share">
       <div className="flex flex-col gap-1">
         <h2 className="text-sm font-medium">Share</h2>
+        <ShareArt
+          src={`/api/rolls/${rollId}.png`}
+          publicUrl={share ? absoluteShareUrl(share.slug) : undefined}
+        />
         <p className="text-muted-foreground text-sm leading-6">
           An unlisted link to the stored PNG. Anyone with it can view the roll without signing in.
         </p>

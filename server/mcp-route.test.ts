@@ -52,6 +52,8 @@ const envKeys = [
   'ART_DB_PATH'
 ] as const;
 const savedEnv = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
+const challenge =
+  'Bearer resource_metadata="https://staging.traingles.com/.well-known/oauth-protected-resource/mcp"';
 const token = 'mcp-test-token';
 const tools = [
   'list_presets',
@@ -112,6 +114,7 @@ function setEnv(env: Partial<Record<(typeof envKeys)[number], string>>) {
 
 async function serve(env: Partial<Record<(typeof envKeys)[number], string>> = {}): Promise<string> {
   setEnv({
+    APP_ORIGIN: 'https://staging.traingles.com',
     MCP_BEARER_TOKEN: token,
     ART_DB_PATH: join(mkdtempSync(join(tmpdir(), 'triangle-mcp-http-')), 'art.sqlite'),
     ...env
@@ -887,7 +890,7 @@ describe('hosted Streamable HTTP MCP', () => {
 
     const missing = await mcpPost(base, { body });
     assert.equal(missing.status, 401);
-    assert.equal(missing.headers.get('www-authenticate'), 'Bearer');
+    assert.equal(missing.headers.get('www-authenticate'), challenge);
     assert.deepEqual(await missing.json(), { error: 'Unauthorized' });
 
     const wrong = await mcpPost(base, {
@@ -895,14 +898,14 @@ describe('hosted Streamable HTTP MCP', () => {
       headers: { authorization: 'Bearer not-the-token' }
     });
     assert.equal(wrong.status, 401);
-    assert.equal(wrong.headers.get('www-authenticate'), 'Bearer');
+    assert.equal(wrong.headers.get('www-authenticate'), challenge);
 
     const junk = await mcpPost(base, {
       body,
       headers: { authorization: `Bearer ${token} extra` }
     });
     assert.equal(junk.status, 401);
-    assert.equal(junk.headers.get('www-authenticate'), 'Bearer');
+    assert.equal(junk.headers.get('www-authenticate'), challenge);
 
     const lower = await mcpPost(base, {
       body,
@@ -984,7 +987,7 @@ describe('hosted Streamable HTTP MCP', () => {
 
     const unauth = await mcpPost(base, { body: malformed });
     assert.equal(unauth.status, 401);
-    assert.equal(unauth.headers.get('www-authenticate'), 'Bearer');
+    assert.equal(unauth.headers.get('www-authenticate'), challenge);
     assert.deepEqual(await unauth.json(), { error: 'Unauthorized' });
 
     const authed = await mcpPost(base, {
@@ -1058,7 +1061,7 @@ describe('hosted Streamable HTTP MCP', () => {
       headers: { accept: 'text/html' }
     });
     assert.equal(unauth.status, 401);
-    assert.equal(unauth.headers.get('www-authenticate'), 'Bearer');
+    assert.equal(unauth.headers.get('www-authenticate'), challenge);
     assert.deepEqual(await unauth.json(), { error: 'Unauthorized' });
 
     const api = await fetch(`${base}/api/sketches`, { headers: { accept: 'text/html' } });

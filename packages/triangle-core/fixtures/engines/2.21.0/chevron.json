@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "name": "chevron",
+  "canvas": {
+    "width": 300,
+    "height": 300,
+    "background": "#142333"
+  },
+  "layers": [
+    {
+      "designs": {
+        "template": {
+          "shape": "chevron",
+          "params": {
+            "thickness": 0.4
+          }
+        },
+        "layout": {
+          "style": "flow",
+          "count": 6,
+          "alignToTangent": true
+        },
+        "size": {
+          "min": 20,
+          "max": 20
+        },
+        "palette": [
+          "#ffaa44",
+          "#66ddff"
+        ],
+        "fill": {
+          "basis": "palette-loop"
+        },
+        "stroke": {
+          "basis": "defined",
+          "color": "#ffffff"
+        }
+      }
+    }
+  ]
+}

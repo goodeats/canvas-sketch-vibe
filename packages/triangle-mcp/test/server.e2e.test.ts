@@ -512,6 +512,28 @@ describe('triangle MCP server over stdio', () => {
     expect(rejected.content[0]?.text).toContain('unknown print size');
   });
 
+  it.each(['nested-triangle', 'regular-polygon', 'chevron'])('validates and rolls %s', async (shape) => {
+    const { call } = await connect('modern');
+    const recipe = JSON.parse(
+      readFileSync(join(packageRoot, `../triangle-core/fixtures/engines/2.21.0/${shape}.json`), 'utf8')
+    );
+    expect(structured(await call('validate_recipe', { recipe }))).toMatchObject({ ok: true });
+    const rolled = await call('roll', { recipe, seed: 'golden', width: 256 });
+    const expected = renderPng(renderSvg(generate(parseRecipe(recipe), 'golden')), { width: 256 });
+    expect(rolled.content.find((block) => block.type === 'image')?.data).toBe(expected.toString('base64'));
+  });
+
+  it('validates and rolls a seeded flow layout', async () => {
+    const { call } = await connect('modern');
+    const recipe = JSON.parse(
+      readFileSync(join(packageRoot, '../triangle-core/fixtures/engines/2.20.0/flow.json'), 'utf8')
+    );
+    expect(structured(await call('validate_recipe', { recipe }))).toMatchObject({ ok: true });
+    const rolled = await call('roll', { recipe, seed: 'golden', width: 256 });
+    const expected = renderPng(renderSvg(generate(parseRecipe(recipe), 'golden')), { width: 256 });
+    expect(rolled.content.find((block) => block.type === 'image')?.data).toBe(expected.toString('base64'));
+  });
+
   it('validates, saves, and rolls match-stroke recipes with CLI/MCP same-seed parity', async () => {
     const { call } = await connect('modern');
     const presets = await listPresets(call);

@@ -331,3 +331,66 @@ test('lab opens and the legacy editor URL still opens', async ({ page }) => {
   await page.goto('/new');
   await expect(page).toHaveURL('/new');
 });
+
+test('the mobile feed and Lab open the same stored roll viewer', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/rolls?q=epsilon-seed');
+  await waitForRolls(page);
+  const gallery = page.getByRole('link', { name: 'field-notes, seed epsilon-seed' });
+  const detail = await gallery.getAttribute('href');
+  const rollId = detail?.match(/\/rolls\/([^?]+)/)?.[1];
+  if (!rollId) throw new Error('Seeded roll was not listed.');
+
+  const expand = page.getByRole('button', { name: 'View field-notes, seed epsilon-seed fullscreen' });
+  await expand.click();
+  const viewer = page.getByRole('dialog', { name: 'field-notes, seed epsilon-seed' });
+  await expect(viewer).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(viewer).toBeHidden();
+  await expect(expand).toBeFocused();
+  await expect(gallery).toBeVisible();
+
+  await page.goto(`/lab?rollId=${rollId}`);
+  await waitForRolls(page);
+  await expand.click();
+  await expect(viewer.getByRole('img')).toHaveAttribute('src', `/api/rolls/${rollId}.png`);
+  await viewer.getByRole('button', { name: 'JSON', exact: true }).click();
+  await expect(viewer.getByRole('textbox', { name: 'Saved recipe' })).toHaveValue(/"schemaVersion"/);
+  await viewer.getByRole('button', { name: 'Exit fullscreen' }).click();
+  await expect(page).toHaveURL(`/lab?rollId=${rollId}`);
+});
+
+test('Rolls canvas remembers the view and distinguishes a pan from opening a roll', async ({ page }) => {
+  await page.goto('/rolls');
+  await waitForRolls(page);
+  await expect(page.locator('.justified-grid')).toBeVisible();
+  await page.getByRole('button', { name: 'Canvas', exact: true }).click();
+  const board = page.getByRole('region', { name: 'Rolls canvas' });
+  await expect(board).toBeVisible();
+  await page.reload();
+  await expect(board).toBeVisible();
+  await board.getByRole('button', { name: 'Reset to 100%' }).click();
+  await expect(board.locator('[data-zoom-scale]')).toHaveText('100%');
+  await board.getByRole('button', { name: 'Fit to view' }).click();
+  await expect(board.locator('[data-zoom-scale]')).not.toHaveText('100%');
+  const tile = board.locator('li a').first();
+  await tile.hover();
+  const box = await tile.boundingBox();
+  if (!box) throw new Error('Missing roll');
+  const x = box.x + box.width / 2,
+    y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 24, y + 12, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => (await tile.boundingBox())?.x).toBeGreaterThan(box.x + 10);
+  await expect(page).toHaveURL('/rolls');
+  const href = await tile.getAttribute('href');
+  await tile.click();
+  await expect(page).toHaveURL(href ?? '');
+  await page.goto('/rolls/starred');
+  await expect(page.getByRole('button', { name: 'Canvas', pressed: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Grid', exact: true }).click();
+  await page.goto('/rolls');
+  await expect(page.locator('.justified-grid')).toBeVisible();
+});

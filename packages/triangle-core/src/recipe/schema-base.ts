@@ -1,21 +1,30 @@
 import { z } from 'zod';
+import { shapes } from '../engines/shapes-v2-21-0.js';
 import { layerBlend } from './schema-layers.js';
+import { templateDesign } from './schema-layout.js';
 import { hexColor } from './schema-primitives.js';
 
 const lockTrait = z.enum(['position', 'size', 'rotation', 'fill', 'stroke', 'line']);
 
-const baseSceneItem = z.strictObject({
-  shape: z.literal('triangle'),
-  layer: z.int().min(0),
-  id: z.string().min(1),
-  x: z.number().finite(),
-  y: z.number().finite(),
-  size: z.number().finite(),
-  rotation: z.number().finite(),
-  fill: z.union([hexColor, z.null()]),
-  stroke: z.union([hexColor, z.null()]),
-  lineWidth: z.number().finite().min(0)
-});
+const baseSceneItem = z
+  .strictObject({
+    shape: z.enum(['triangle', ...shapes.map((s) => s.id)]),
+    params: z.union(shapes.map((s) => s.params)).optional(),
+    layer: z.int().min(0),
+    id: z.string().min(1),
+    x: z.number().finite(),
+    y: z.number().finite(),
+    size: z.number().finite(),
+    rotation: z.number().finite(),
+    fill: z.union([hexColor, z.null()]),
+    stroke: z.union([hexColor, z.null()]),
+    lineWidth: z.number().finite().min(0)
+  })
+  .refine(
+    ({ shape, params }) =>
+      templateDesign.safeParse(params === undefined ? { shape } : { shape, params }).success,
+    'Invalid base shape parameters'
+  );
 
 const baseSceneLayer = z.strictObject({
   index: z.int().min(0),

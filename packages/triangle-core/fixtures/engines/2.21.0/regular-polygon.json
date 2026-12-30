@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "name": "regular-polygon",
+  "canvas": {
+    "width": 300,
+    "height": 300,
+    "background": "#142333"
+  },
+  "layers": [
+    {
+      "designs": {
+        "template": {
+          "shape": "regular-polygon",
+          "params": {
+            "sides": 6
+          }
+        },
+        "layout": {
+          "style": "random",
+          "count": 5
+        },
+        "size": {
+          "min": 20,
+          "max": 20
+        },
+        "palette": [
+          "#ffaa44",
+          "#66ddff"
+        ],
+        "fill": {
+          "basis": "palette-loop"
+        },
+        "stroke": {
+          "basis": "defined",
+          "color": "#ffffff"
+        }
+      }
+    }
+  ]
+}

@@ -97,6 +97,7 @@ Skills live in `.cursor/skills/<name>/SKILL.md`. Read the ones that match. Don't
 | Opening a PR / after merge / releasing to `main` | `create-pr` / `post-merge-cleanup` + `docs/shipping.md` |
 | Choosing a library, reviewing the stack | `tech-stack-review` + `docs/tech-decisions.md` |
 | Product direction review | `product-review` |
+| Adding, rotating, storing, or retiring secrets and credentials | `secrets-and-credentials` |
 | Hosting, deploys, backups on Fly | `docs/plans/deployment.md` |
 | Sentry exceptions (hosted) | `docs/ops-sentry.md` |
 | Sentry, Grafana, incident-fix / self-heal PRs | `docs/plans/self-healing.md` |

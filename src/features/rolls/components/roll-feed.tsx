@@ -37,12 +37,15 @@ import { type ReadyExport, saveExportBlob } from '@/features/export/share-export
 import { useIsMobile } from '@/hooks/use-mobile';
 import { JustifiedGrid, JustifiedItem } from './justified-grid';
 import { RollArt } from './roll-art';
+import { RollCanvas } from './roll-canvas';
+import { RollViewer } from './roll-viewer';
 
 async function readError(response: Response): Promise<string> {
   const payload = (await response.json().catch(() => null)) as { message?: unknown } | null;
   return typeof payload?.message === 'string' ? payload.message : 'Request failed.';
 }
 
+const modeKey = 'canvas-sketch-vibe:rolls-mode';
 const skeletonRatios = [1.5, 1, 0.8, 1.25, 1, 0.7];
 
 export function RollSkeletonGrid() {
@@ -107,6 +110,14 @@ export function RollFeed({
   /** Stories pin the phone chrome; production follows the viewport. */
   phone?: boolean;
 }) {
+  const [mode, setMode] = useState<'grid' | 'canvas'>('grid');
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(modeKey) === 'canvas') setMode('canvas');
+    } catch {
+      // Storage can be disabled.
+    }
+  }, []);
   const navigation = useNavigation();
   const revalidator = useRevalidator();
   const navigate = useNavigate();
@@ -118,6 +129,7 @@ export function RollFeed({
   const [exportErrors, setExportErrors] = useState<Record<string, string>>({});
   const [exportReady, setExportReady] = useState<ReadyExport | null>(null);
   const [status, setStatus] = useState('');
+  const [viewing, setViewing] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [searchValue, setSearchValue] = useState(page.filters.q);
   const [recipeValue, setRecipeValue] = useState(page.filters.recipe);
@@ -141,7 +153,7 @@ export function RollFeed({
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (viewing !== null || event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target;
       if (
         target instanceof HTMLElement &&
@@ -157,7 +169,7 @@ export function RollFeed({
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [viewing]);
 
   function applyFilters(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
@@ -238,6 +250,33 @@ export function RollFeed({
       : null
   ].filter((chip): chip is { key: string; label: string; href: string } => chip !== null);
 
+  const cards = page.rolls.map((roll) => {
+    const art = (
+      <RollArt
+        key={roll.id}
+        roll={roll}
+        href={`/rolls/${roll.id}?from=${encodeURIComponent(here)}`}
+        starred={stars[roll.id] ?? roll.starred}
+        pending={pending[roll.id] ?? false}
+        exportError={exportErrors[roll.id]}
+        thumbnailSrc={thumbnailSrc}
+        onStar={(starred) => void onStar(roll, starred)}
+        onExport={(kind) => void onExport(roll, kind, '')}
+        onCopy={() => void onCopy(roll)}
+        onExpand={setViewing}
+      />
+    );
+    const ratio = roll.canvasWidth / roll.canvasHeight;
+    return mode === 'canvas' ? (
+      <li key={roll.id} className="w-full" style={{ aspectRatio: ratio }}>
+        {art}
+      </li>
+    ) : (
+      <JustifiedItem key={roll.id} ratio={ratio}>
+        {art}
+      </JustifiedItem>
+    );
+  });
   const searchTrigger = (
     <Button
       type="button"
@@ -388,6 +427,29 @@ export function RollFeed({
         )}
         {searchControls}
       </AppHeaderActions>
+      <div className="flex justify-end">
+        <div className="flex rounded-lg bg-muted p-1">
+          {(['grid', 'canvas'] as const).map((value) => (
+            <Button
+              key={value}
+              type="button"
+              variant={mode === value ? 'outline' : 'ghost'}
+              className="min-h-11 min-w-11"
+              aria-pressed={mode === value}
+              onClick={() => {
+                setMode(value);
+                try {
+                  window.localStorage.setItem(modeKey, value);
+                } catch {
+                  // Keep the choice in memory when storage is unavailable.
+                }
+              }}
+            >
+              {value === 'grid' ? 'Grid' : 'Canvas'}
+            </Button>
+          ))}
+        </div>
+      </div>
       <form
         ref={formRef}
         method="get"
@@ -477,23 +539,13 @@ export function RollFeed({
           </div>
         ) : null}
         {!loading && page.rolls.length > 0 ? (
-          <JustifiedGrid>
-            {page.rolls.map((roll) => (
-              <JustifiedItem key={roll.id} ratio={roll.canvasWidth / roll.canvasHeight}>
-                <RollArt
-                  roll={roll}
-                  href={`/rolls/${roll.id}?from=${encodeURIComponent(here)}`}
-                  starred={stars[roll.id] ?? roll.starred}
-                  pending={pending[roll.id] ?? false}
-                  exportError={exportErrors[roll.id]}
-                  thumbnailSrc={thumbnailSrc}
-                  onStar={(starred) => void onStar(roll, starred)}
-                  onExport={(kind) => void onExport(roll, kind, '')}
-                  onCopy={() => void onCopy(roll)}
-                />
-              </JustifiedItem>
-            ))}
-          </JustifiedGrid>
+          mode === 'canvas' ? (
+            <RollCanvas key={here} count={page.rolls.length}>
+              {cards}
+            </RollCanvas>
+          ) : (
+            <JustifiedGrid>{cards}</JustifiedGrid>
+          )
         ) : null}
         {!loading && (filters.cursor || page.nextCursor) ? (
           <div className="flex gap-3">
@@ -512,6 +564,11 @@ export function RollFeed({
           </div>
         ) : null}
       </div>
+      <RollViewer
+        rolls={thumbnailSrc ? page.rolls.map((roll) => ({ ...roll, artSrc: thumbnailSrc })) : page.rolls}
+        openId={viewing}
+        onOpenChange={setViewing}
+      />
       <ExportReadySheet
         ready={exportReady}
         onOpenChange={(open) => {

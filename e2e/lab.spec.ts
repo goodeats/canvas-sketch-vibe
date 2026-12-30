@@ -1723,3 +1723,49 @@ test('Lab keeps the artwork size when controls split at 1280px', async ({ page }
   const after = await measure(1280);
   expect(after!.width).toBeGreaterThanOrEqual(before!.width - 1);
 });
+
+test('Lab previews and applies a connected background cutout on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/lab');
+  await expect(page.locator('[data-panels-ready="true"]')).toBeVisible({ timeout: 15000 });
+  const { default: sharp } = await import('sharp');
+  const buffer = await sharp(
+    Buffer.from(
+      '<svg width="240" height="180" xmlns="http://www.w3.org/2000/svg"><rect width="240" height="180" fill="white"/><circle cx="120" cy="90" r="65" fill="#155aaa"/><circle cx="120" cy="90" r="20" fill="white"/></svg>'
+    )
+  )
+    .png()
+    .toBuffer();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: /^From an image/ }).click();
+  await (await chooser).setFiles({ name: 'ring.png', mimeType: 'image/png', buffer });
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  const controls = shown(page);
+  await controls
+    .locator('summary')
+    .filter({ hasText: /^Image(?:\s*·|$)/ })
+    .click();
+  const thumbnail = controls.getByAltText('Layer 1 attachment thumbnail');
+  const before = await thumbnail.getAttribute('src');
+  const open = controls.getByRole('button', { name: 'Remove plain background' });
+  await open.click();
+  const sample = controls.getByRole('button', { name: /Sample background/ });
+  await expect(sample.locator('canvas')).toHaveAttribute('width', '240');
+  await sample.click({ position: { x: 10, y: 10 } });
+  await expect(controls.getByRole('button', { name: 'Use cutout' })).toBeEnabled();
+  await controls.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(thumbnail).toHaveAttribute('src', before!);
+  await open.click();
+  await expect(sample.locator('canvas')).toHaveAttribute('width', '240');
+  await sample.click({ position: { x: 10, y: 10 } });
+  await controls.getByRole('button', { name: 'Use cutout' }).click();
+  await expect(thumbnail).not.toHaveAttribute('src', before!);
+  const uri = await thumbnail.getAttribute('src');
+  const pixels = await sharp(Buffer.from(uri!.split(',')[1], 'base64'))
+    .ensureAlpha()
+    .raw()
+    .toBuffer();
+  expect(pixels[3]).toBe(0);
+  expect(pixels[(90 * 240 + 120) * 4 + 3]).toBe(255);
+});

@@ -2,11 +2,10 @@ import { usePostHog } from '@posthog/react';
 import type { RollFeedItem } from '@shared/rolls/feed';
 import type { ShareListItem } from '@shared/rolls/shares';
 import type { RollThread } from '@shared/rolls/thread';
-import { Ellipsis, Play, Star, X } from 'lucide-react';
+import { Ellipsis, Play, Star } from 'lucide-react';
 import { type CSSProperties, createContext, type ReactNode, useContext, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,6 +19,7 @@ import { RejectItem } from './reject-item';
 import { RollShareControls } from './roll-share-controls';
 import { emptyThread, RerollButton, RollThread as RollThreadPanel } from './roll-thread';
 import { formatCreated, rollTransitionName } from './roll-time';
+import { RollViewer } from './roll-viewer';
 
 async function readError(response: Response): Promise<string> {
   const payload = (await response.json().catch(() => null)) as { message?: unknown } | null;
@@ -188,41 +188,12 @@ export function RollDetailProvider({
       }}
     >
       {children}
-      <RollDetailFullscreen />
+      <RollViewer
+        rolls={[{ ...roll, artSrc: imageSrc }]}
+        openId={fullscreen ? roll.id : null}
+        onOpenChange={(id) => setFullscreen(id !== null)}
+      />
     </RollDetailContext.Provider>
-  );
-}
-
-function RollDetailFullscreen() {
-  const detail = useRollDetail();
-  const { roll } = detail;
-  const label = `${roll.recipe}, seed ${roll.seed}`;
-  return (
-    <Dialog open={detail.fullscreen} onOpenChange={detail.setFullscreen}>
-      <DialogContent
-        showCloseButton={false}
-        aria-describedby={undefined}
-        className="top-0 left-0 grid h-svh w-screen max-w-none translate-x-0 translate-y-0 place-items-center gap-0 rounded-none bg-black p-0 ring-0 sm:max-w-none"
-      >
-        <DialogTitle className="sr-only">{label}</DialogTitle>
-        <img
-          src={detail.artSrc}
-          alt={`${label}, fullscreen`}
-          width={roll.canvasWidth}
-          height={roll.canvasHeight}
-          className="absolute inset-0 size-full object-contain"
-        />
-        <Button
-          type="button"
-          variant="ghost"
-          className="absolute top-[calc(env(safe-area-inset-top,0px)+0.75rem)] right-3 min-h-11 min-w-11 text-white hover:bg-white/15 hover:text-white"
-          aria-label="Exit fullscreen"
-          onClick={() => detail.setFullscreen(false)}
-        >
-          <X />
-        </Button>
-      </DialogContent>
-    </Dialog>
   );
 }
 
@@ -244,7 +215,11 @@ export function RollDetailStage() {
             type="button"
             className="flex max-h-full max-w-full cursor-zoom-in items-center justify-center rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             aria-label={`View ${roll.recipe} fullscreen`}
-            onClick={() => detail.setFullscreen(true)}
+            aria-haspopup="dialog"
+            onClick={(event) => {
+              event.currentTarget.focus({ preventScroll: true });
+              detail.setFullscreen(true);
+            }}
           >
             <img
               src={detail.artSrc}

@@ -30,8 +30,12 @@ The feed uses real paths: a filtered view is still `/rolls` (or
 Choose a tile to open `/rolls/<rollId>`. On desktop the detail sits beside the
 feed; on a phone it is a full page.
 
-- Tap the large preview to open it fullscreen. **Back to Rolls** returns to the
-  feed.
+- Tap the large preview to open it fullscreen. On a phone, the expand button
+  also opens a roll directly from the feed or a batch contact sheet. Use
+  **Previous roll** and **Next roll** to browse the current list. **JSON** shows
+  the saved recipe, and **Copy** copies it to the clipboard. Closing the viewer
+  returns you to the same place in the list.
+- **Back to Rolls** returns from the detail page to the feed.
 - **Star** adds or removes the roll from Starred.
 - **Re-roll** makes a child roll with a new seed. When the roll's pin is older
   than the app engine, the menu offers **Use latest engine**.
@@ -71,3 +75,22 @@ recipe and canvas never change. See [Engine pins](/docs/lab/engines).
 
 - [Lab](/docs/lab) — open a roll in Lab and re-roll from there.
 - [Getting started](/docs/getting-started) — save your first roll.
+
+## Prompt a batch
+
+Open **New batch** on `/batches`. Start with art direction and a canvas size, or
+choose **From roll** to edit a recent saved recipe. The server sends the prompt
+and any selected recipe to DeepSeek using its configured `DEEPSEEK_API_KEY`.
+Choose 6, 12 or 24 rolls with different seeds or a fixed seed and a first-layer
+rotation sweep. The contact sheet opens when all rolls are saved.
+
+## Share artwork
+
+Open a roll fullscreen in Rolls or Batches and choose **Share**. In Lab, use
+**Share** on the preview. Choose **Add a frame** for a white border and a small
+traingles.com mark. Leave it off for just the artwork. Download the PNG, copy
+the image where supported, or send it through your device’s share sheet.
+
+Sharing an image doesn't publish a roll. To include an unlisted link, use
+**Share** in the roll details after creating the link. Public roll and live
+offer pages also include their link.

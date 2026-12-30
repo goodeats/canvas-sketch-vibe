@@ -17,9 +17,9 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173). Useful routes: `/lab`, `/rolls`, `/docs`, `/guides/first-image`, `/new`.
+Open [http://localhost:5173](http://localhost:5173). Useful routes: `/`, `/login`, `/dashboard`, `/lab`, `/rolls`, `/batches`, `/saved-designs`, `/artworks`, `/collections`, `/shares`, `/offers`, `/publications`, `/campaigns`, `/prompts`, `/templates`, `/generate`, `/docs`, `/guides`, `/guides/first-image`, `/new`.
 
-Optional local settings live in `.env` (copy from [`.env.example`](.env.example)). Documented names only — for example `HF_TOKEN`, `SESSION_SECRET`, `MCP_BEARER_TOKEN`. Never commit values, `.env.*` overrides, `*.pem`, or `*.key`.
+Optional local settings live in `.env` (copy from [`.env.example`](.env.example)). Documented names only — for example `HF_TOKEN`, `SESSION_SECRET`, `MCP_BEARER_TOKEN`, `DEEPSEEK_API_KEY` (optional, for `draft_recipe`). Never commit values, `.env.*` overrides, `*.pem`, or `*.key`.
 
 ## Make art with the recipe engine
 

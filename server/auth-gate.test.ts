@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, describe, it, vi } from 'vitest';
 import { type App, createApp } from './app.js';
-import { readAuthConfig } from './auth/config.js';
+import { digest, readAuthConfig } from './auth/config.js';
 import { GITHUB_TOKEN_URL, GITHUB_USER_URL } from './auth/github.js';
 import { authPageHeaders } from './auth/pages.js';
 import { reactRouterAfterRoutes } from './test/react-router-handler.js';
@@ -744,8 +744,10 @@ it('restricts personal MCP access to same-origin owner actions and enforces bear
   const page = await fetch(`${base}/settings/mcp`, { headers: { cookie } });
   assert.equal(page.status, 200);
   const html = await page.text();
-  assert.ok(html.includes('Generate token') && !html.includes('shared-test-value'));
-  for (const action of ['generate', 'revoke'])
+  assert.ok(
+    html.includes('Connected apps') && html.includes('Generate token') && !html.includes('shared-test-value')
+  );
+  for (const action of ['generate', 'revoke', 'apps', 'disconnect'])
     assert.equal((await post(action, cookie, 'https://example.org')).status, 403);
   const ping = async (token: string) =>
     (
@@ -767,19 +769,7 @@ it('restricts personal MCP access to same-origin owner actions and enforces bear
   };
   const { grant } = (await issued.json()) as Issued;
   assert.equal(await ping(grant.token), 200);
-  const call = async (token: string, method: string, params: object = {}) => {
-    const result = await fetch(base + '/mcp', {
-      method: 'POST',
-      headers: {
-        authorization: 'Bearer ' + token,
-        accept: 'application/json, text/event-stream',
-        'content-type': 'application/json'
-      },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 2, method, params })
-    });
-    assert.equal(result.status, 200);
-    return result.text();
-  };
+  const call = mcpCall(base);
   const tools = await call(grant.token, 'tools/list');
   assert.match(tools, /list_batches/);
   assert.doesNotMatch(tools, /"(delete_palette|run_batch|roll|draft_recipe|save_recipe|star_roll)"/);
@@ -809,4 +799,162 @@ it('restricts personal MCP access to same-origin owner actions and enforces bear
   } finally {
     clock.mockRestore();
   }
+});
+const mcpCall =
+  (base: string) =>
+  async (token: string, method: string, params: object = {}) => {
+    const result = await fetch(base + '/mcp', {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer ' + token,
+        accept: 'application/json, text/event-stream',
+        'content-type': 'application/json'
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 2, method, params })
+    });
+    assert.equal(result.status, 200);
+    return result.text();
+  };
+
+it('binds MCP authorization to owner consent, S256, audience and single-use codes', async () => {
+  const base = await serve();
+  const resource = app?.authConfig?.appOrigin + '/mcp';
+  const client = { client_id: 'triangle-test', redirect_uri: 'http://127.0.0.1:8765/callback', resource };
+  const code_verifier = 'v'.repeat(64);
+  const url =
+    base +
+    '/oauth/authorize?' +
+    new URLSearchParams({
+      ...client,
+      response_type: 'code',
+      code_challenge_method: 'S256',
+      code_challenge: digest(code_verifier).toString('base64url'),
+      scope: 'read batch',
+      state: 'test'
+    });
+  assert.match((await fetch(url, { redirect: 'manual' })).headers.get('location') ?? '', /^\/login\?next=/);
+  const cookie = sessionCookie(await completeOAuth(base, await startOAuth(base)));
+  const page = await (await fetch(url, { headers: { cookie } })).text();
+  const csrf = page.match(/name="csrf" value="([^"]+)"/)?.[1];
+  assert.ok(csrf, page);
+  const decide = (decision: string, proof = csrf) =>
+    fetch(url, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { cookie, origin: base },
+      body: new URLSearchParams({ decision, csrf: proof })
+    });
+  assert.equal((await decide('approve', 'fake')).status, 403);
+  assert.equal(
+    (await decide('deny')).headers.get('location'),
+    client.redirect_uri + '?state=test&error=access_denied'
+  );
+  const code = new URL((await decide('approve')).headers.get('location') ?? '').searchParams.get('code');
+  assert.ok(code);
+  const db = new Database(dbPath + '.mcp.sqlite');
+  const stored = db.prepare('SELECT hash FROM oauth_codes').get() as { hash: Buffer };
+  assert.deepEqual(stored.hash, digest(code));
+  const redeem = (extra: Record<string, string> = {}) =>
+    fetch(base + '/oauth/token', {
+      method: 'POST',
+      body: new URLSearchParams({
+        ...client,
+        grant_type: 'authorization_code',
+        code,
+        code_verifier,
+        ...extra
+      })
+    });
+  assert.equal((await redeem({ code_verifier: 'x'.repeat(64) })).status, 400);
+  assert.equal((await redeem({ resource: 'https://wrong.test/mcp' })).status, 400);
+  const tokens = (await (await redeem()).json()) as {
+    access_token: string;
+    refresh_token: string;
+    scope: string;
+  };
+  assert.equal(tokens.scope, 'read');
+  assert.match(tokens.access_token, /^tro_/);
+  assert.match(tokens.refresh_token, /^trr_/);
+  for (const token of [tokens.access_token, tokens.refresh_token])
+    assert.ok(db.prepare('SELECT 1 FROM oauth_tokens WHERE hash=?').get(digest(token)));
+  assert.equal((await redeem()).status, 400);
+  const call = mcpCall(base);
+  const tools = await call(tokens.access_token, 'tools/list');
+  assert.match(tools, /list_batches/);
+  assert.doesNotMatch(tools, /run_batch/);
+  assert.match(
+    await call(tokens.access_token, 'tools/call', { name: 'run_batch', arguments: {} }),
+    /not found|unknown tool|not available/i
+  );
+  const manageApp = (action: string) =>
+    fetch(base + '/api/mcp-token/' + action, {
+      method: 'POST',
+      headers: { cookie, origin: base, 'content-type': 'application/json' },
+      body: JSON.stringify({ id: client.client_id })
+    });
+  assert.partialDeepStrictEqual(await (await manageApp('apps')).json(), [
+    { id: client.client_id, scopes: 'read' }
+  ]);
+  const post = (path: string, params: Record<string, string>) =>
+    fetch(base + '/oauth/' + path, {
+      method: 'POST',
+      body: new URLSearchParams({ client_id: client.client_id, ...params })
+    });
+  const refresh = () => post('token', { grant_type: 'refresh_token', refresh_token: tokens.refresh_token });
+  const rotated = (await (await refresh()).json()) as typeof tokens;
+  assert.notEqual(rotated.refresh_token, tokens.refresh_token);
+  assert.match(await call(rotated.access_token, 'tools/list'), /list_batches/);
+  assert.equal((await refresh()).status, 400);
+  const denied = async (token: string) =>
+    assert.equal(
+      (await fetch(base + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token } })).status,
+      401
+    );
+  await denied(rotated.access_token);
+  const connect = async () => {
+    const next = new URL((await decide('approve')).headers.get('location') ?? '').searchParams.get('code');
+    assert.ok(next);
+    return (await (await redeem({ code: next })).json()) as typeof tokens;
+  };
+  const second = await connect();
+  assert.equal((await post('revoke', { token: second.refresh_token })).status, 200);
+  await denied(second.access_token);
+  const third = await connect();
+  assert.match(await call(third.access_token, 'tools/list'), /list_batches/);
+  assert.deepEqual(await (await manageApp('disconnect')).json(), []);
+  await denied(third.access_token);
+  db.close();
+  assert.equal(
+    (
+      await fetch(base + '/mcp', {
+        method: 'POST',
+        headers: { authorization: 'Bearer ' + tokens.access_token }
+      })
+    ).status,
+    401
+  );
+  const art = new Database(dbPath);
+  assert.equal(art.prepare("SELECT name FROM sqlite_master WHERE name='oauth_tokens'").get(), undefined);
+  art.exec('DELETE FROM connections');
+  art.close();
+  assert.equal((await decide('approve')).status, 403);
+});
+
+it('limits public registrations and rejects confidential clients', async () => {
+  const base = await serve();
+  const register = (method = 'none') =>
+    fetch(base + '/oauth/register', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        token_endpoint_auth_method: method,
+        redirect_uris: ['http://localhost:9000/cb']
+      })
+    });
+  assert.equal((await register('client_secret_post')).status, 400);
+  const result = await register();
+  assert.equal(result.status, 201);
+  assert.ok(((await result.json()) as { client_id: string }).client_id);
+  for (let i = 0; i < 8; i++) assert.equal((await register()).status, 201);
+  assert.equal((await register()).status, 429);
 });

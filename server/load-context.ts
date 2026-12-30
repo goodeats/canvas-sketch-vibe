@@ -50,7 +50,16 @@ export function createHostServices(app: App, request: Request) {
     sketchService,
     sketchAssetService,
     imageGenerationService,
-    batches: createBatches(app.store),
+    batches: createBatches(
+      app.store,
+      Boolean(
+        session &&
+          app.authConfig &&
+          request.get('X-HF-Demo') === 'true' &&
+          app.store.auth.findConnection('github', app.authConfig.allowedGitHubUserId)?.userId ===
+            session.user.id
+      )
+    ),
     rollFeed: createRollFeed(app.store),
     artworks: createArtworks(app.store),
     shares: createShares(app.store),
