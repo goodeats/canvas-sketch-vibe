@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300">
+<rect width="300" height="300" fill="#142333"/>
+<g stroke-linejoin="miter">
+<path d="M165.7,147.04L194.88,163.88L194.88,197.57L165.7,214.41L136.53,197.57L136.53,163.88Z" fill="#ffaa44" stroke="#ffffff" stroke-width="1"/>
+<path d="M185.14,238.42L214.31,255.27L214.31,288.95L185.14,305.8L155.96,288.95L155.96,255.27Z" fill="#66ddff" stroke="#ffffff" stroke-width="1"/>
+<path d="M206.26,-12.62L235.43,4.22L235.43,37.91L206.26,54.75L177.09,37.91L177.09,4.22Z" fill="#ffaa44" stroke="#ffffff" stroke-width="1"/>
+<path d="M202.84,215.98L232.01,232.82L232.01,266.51L202.84,283.35L173.67,266.51L173.67,232.82Z" fill="#66ddff" stroke="#ffffff" stroke-width="1"/>
+<path d="M222.53,195.88L251.7,212.72L251.7,246.41L222.53,263.25L193.35,246.41L193.35,212.72Z" fill="#ffaa44" stroke="#ffffff" stroke-width="1"/>
+</g>
+</svg>

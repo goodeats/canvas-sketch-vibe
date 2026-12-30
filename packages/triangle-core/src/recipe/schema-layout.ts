@@ -1,9 +1,12 @@
 import { z } from 'zod';
+import { chevron, nested, regular } from '../engines/shapes-v2-21-0.js';
 import { rotation } from './schema-primitives.js';
-
-export const templateDesign = z.strictObject({
-  shape: z.literal('triangle')
-});
+export const templateDesign = z.discriminatedUnion('shape', [
+  z.strictObject({ shape: z.literal('triangle') }),
+  z.strictObject({ shape: z.literal(nested.id), params: nested.params }),
+  z.strictObject({ shape: z.literal(chevron.id), params: chevron.params }),
+  z.strictObject({ shape: z.literal(regular.id), params: regular.params })
+]);
 
 // Additive optional layout jitter (engine 2.6.0). Absence keeps every earlier
 // engine's exact cell placement. Jitter blends each stable cell centre toward a

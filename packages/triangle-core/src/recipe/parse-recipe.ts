@@ -463,6 +463,20 @@ export interface EngineFeatureGate {
  */
 export const ENGINE_FEATURE_GATES: readonly EngineFeatureGate[] = [
   {
+    id: 'parametric-shapes',
+    minimum: '2.21.0',
+    applies: (version) => !engineVersionAtLeast(version, '2.21.0'),
+    check(recipe, version) {
+      if (
+        recipe.layers.some(({ designs }) => designs.template.shape !== 'triangle') ||
+        recipe.base?.scene.items.some((item) => item.shape !== 'triangle')
+      )
+        throw new RecipeError(
+          `Engine ${version} does not support parametric shapes. Use engine 2.21.0 or later.`
+        );
+    }
+  },
+  {
     id: 'flow',
     minimum: '2.20.0',
     applies: (version) => !engineVersionAtLeast(version, '2.20.0'),
