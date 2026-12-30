@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { IncomingHttpHeaders, IncomingMessage, Server } from 'node:http';
 import { Readable } from 'node:stream';
@@ -9,6 +10,7 @@ import { createHttpHandler } from '@canvas-sketch-vibe/triangle-mcp/http';
 import type { Express, Request, Response } from 'express';
 import type { Scope } from '../shared/mcp-grants.js';
 import type { AuthConfig } from './auth/config.js';
+import { workLimit } from './middleware/rate-limit.js';
 import { resourceMetadataPath } from './oauth-discovery.js';
 import { mountToken } from './oauth-routes.js';
 import { oauthStore } from './oauth-store.js';
@@ -189,7 +191,14 @@ async function pipeMcp(request: Request, response: Response, handler: ReturnType
  * A configured owner can issue personal grants without a shared secret.
  * Origin and Bearer checks run before the body is read.
  */
-export function mountMcp(app: Express, issuer: string, auth?: AuthConfig) {
+export function mountMcp(
+  app: Express,
+  issuer: string,
+  batches: ReturnType<typeof workLimit>,
+  auth?: AuthConfig
+) {
+  const batchCheck = new AsyncLocalStorage<() => Promise<number>>();
+  const limit = workLimit(120, 240);
   const expected = process.env.MCP_BEARER_TOKEN;
   const dbPath = process.env.ART_DB_PATH ?? DEFAULT_DB_PATH;
   const tokenPath = dbPath === ':memory:' ? dbPath : dbPath + '.mcp.sqlite';
@@ -201,7 +210,15 @@ export function mountMcp(app: Express, issuer: string, auth?: AuthConfig) {
     const key = scopes?.slice().sort().join(',') ?? 'operator';
     const existing = handlers.get(key);
     if (existing) return existing;
-    const handler = createHttpHandler({ dbPath, scopes });
+    const handler = createHttpHandler({
+      dbPath,
+      scopes,
+      batchRetryAfter: () => {
+        const check = batchCheck.getStore();
+        if (!check) throw new Error('Missing HTTP context');
+        return check();
+      }
+    });
     handlers.set(key, handler);
     return handler;
   }
@@ -222,11 +239,11 @@ export function mountMcp(app: Express, issuer: string, auth?: AuthConfig) {
     next();
   };
 
-  app.post('/mcp', guard, (request, response, next) => {
+  app.post('/mcp', guard, async (request, response) => {
     const token = parseBearer(request.get('authorization'));
     const operator = token && expected && bearerMatches(token, expected);
     const scopes = token && !operator ? (grants?.authorize(token) ?? oauth?.authorize(token)) : undefined;
-    if (!operator && !scopes) {
+    if (!token || (!operator && !scopes)) {
       discardUnreadRequestBody(request);
       rejectAuth(
         response,
@@ -241,7 +258,12 @@ export function mountMcp(app: Express, issuer: string, auth?: AuthConfig) {
       rejectMcpBodyTooLarge(request, response);
       return;
     }
-    void pipeMcp(request, response, forScopes(scopes)).catch(next);
+    const key = digest(token).toString('hex');
+    if (await limit.reject(request, response, key)) return;
+    await batchCheck.run(
+      () => batches.check(request, key),
+      () => pipeMcp(request, response, forScopes(scopes))
+    );
   });
 
   app.all('/mcp', guard, (request, response) => {

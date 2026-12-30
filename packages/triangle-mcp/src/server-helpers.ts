@@ -199,6 +199,7 @@ export type ResolvedRecipe = {
 
 /** Shared store/URL helpers wired once in `createServer` and passed into each tool group. */
 export type ToolContext = {
+  batchRetryAfter?: () => Promise<number>;
   db: () => AppStore;
   defaultPreviewWidth: number;
   publicBaseUrl: string;

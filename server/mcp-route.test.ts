@@ -10,8 +10,9 @@ import {
   MCP_MAX_TOOL_INPUT_ELEMENTS
 } from '@canvas-sketch-vibe/triangle-mcp';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
-import { afterEach, describe, it } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
 import { type App, createApp } from './app.js';
+import { personalTokens } from './personal-tokens.js';
 
 /** 1×1 PNG; enough for a hosted `sequence` frame without pulling `pngjs` into server tests. */
 const TINY_PNG_BASE64 =
@@ -86,6 +87,7 @@ let server: Server | undefined;
 const clients: Client[] = [];
 
 afterEach(async () => {
+  vi.useRealTimers();
   await Promise.all(clients.splice(0).map((client) => client.close()));
   app?.closeStore();
   await app?.closeMcp();
@@ -602,6 +604,108 @@ describe('hosted Streamable HTTP MCP', () => {
     assert.equal(Buffer.from(image.data, 'base64').readUInt32BE(16), 384);
   });
 
+  function freezeTime() {
+    vi.useFakeTimers({ toFake: ['Date'] });
+  }
+  async function limited(response: Response) {
+    assert.equal(response.status, 429);
+    assert.equal(response.headers.get('retry-after'), '60');
+    assert.deepEqual(await response.json(), { error: 'too_many_requests' });
+  }
+
+  it('limits token and revoke independently before parsing and resets both', async () => {
+    const base = await serve(githubEnv);
+    freezeTime();
+    const post = (path: string, i: number) =>
+      fetch(base + path, {
+        method: 'POST',
+        headers: { 'x-forwarded-for': `192.0.2.${i}`, 'fly-client-ip': `192.0.2.${i}` }
+      });
+    for (const path of ['/oauth/token', '/oauth/revoke']) {
+      for (let i = 0; i < 30; i++) assert.equal((await post(path, i)).status, 400);
+      await limited(await post(path, 31));
+    }
+    vi.setSystemTime(Date.now() + 60000);
+    for (const path of ['/oauth/token', '/oauth/revoke']) assert.equal((await post(path, 32)).status, 400);
+  });
+
+  it('blocks batch and image POSTs before downstream work and admits them after reset', async () => {
+    const base = await serve();
+    freezeTime();
+    for (const path of ['/api/batches', '/api/generation/images']) {
+      let calls = 0;
+      app?.post(path, (_req, res) => {
+        calls++;
+        res.sendStatus(201);
+      });
+      const post = () => fetch(base + path, { method: 'POST', headers: { origin: base } });
+      for (let i = 0; i < 10; i++) assert.equal((await post()).status, 201);
+      await limited(await post());
+      assert.equal(calls, 10);
+      vi.setSystemTime(Date.now() + 60000);
+      assert.equal((await post()).status, 201);
+    }
+  });
+
+  it('separates MCP bearer and IP limits and preserves personal grants', async () => {
+    const base = await serve(githubEnv);
+    assert.ok(app?.authConfig);
+    const grants = personalTokens(`${process.env.ART_DB_PATH}.mcp.sqlite`, app.authConfig);
+    const grant = grants.issue({ name: 'reader', scopes: ['read'], expiresAt: Date.now() + 3600000 });
+    grants.close();
+    assert.ok(grant);
+    app.set('trust proxy', true);
+    freezeTime();
+    const ping = async (key: string, ip = 1) => {
+      const response = await mcpPost(base, {
+        headers: { authorization: `Bearer ${key}`, 'fly-client-ip': `192.0.2.${ip}` },
+        body: JSON.stringify({ jsonrpc: '2.0', method: 'ping', id: 1 })
+      });
+      assert.equal(response.status, 200);
+      assert.deepEqual(sseJsonRpcResult(await response.text()).result, {});
+    };
+    const reject = (key: string, ip: number) =>
+      mcpPost(base, { headers: { authorization: `Bearer ${key}`, 'fly-client-ip': `192.0.2.${ip}` } }).then(
+        limited
+      );
+    for (let i = 0; i < 120; i++) await ping(grant.token);
+    await reject(grant.token, 2);
+    for (let i = 0; i < 120; i++) await ping(token);
+    const extra = personalTokens(`${process.env.ART_DB_PATH}.mcp.sqlite`, app.authConfig);
+    const other = extra.issue({ name: 'other', scopes: ['read'], expiresAt: Date.now() + 3600000 });
+    extra.close();
+    assert.ok(other);
+    await reject(other.token, 1);
+    await ping(other.token, 2);
+    vi.setSystemTime(Date.now() + 60000);
+    await ping(grant.token);
+  }, 20000);
+
+  it('reports a structured run_batch retry without storing a rejected batch', async () => {
+    const client = await connect(await serve(), token, 'modern');
+    freezeTime();
+    const run = () =>
+      client.callTool({
+        name: 'run_batch',
+        arguments: {
+          name: 'sample',
+          base: tinyRecipe('sample'),
+          mode: 'grid',
+          seeds: { mode: 'fixed', seed: 'a' },
+          axes: [{ path: 'canvas.width', values: [128] }]
+        }
+      });
+    for (let i = 0; i < 10; i++) assert.ok(!(await run()).isError);
+    const rejected = await run();
+    assert.equal(rejected.isError, true);
+    assert.deepEqual(rejected.structuredContent, { status: 429, error: 'too_many_requests', retryAfter: 60 });
+    const list = await client.callTool({ name: 'list_batches', arguments: { limit: 20 } });
+    assert.ok(Array.isArray(list.content));
+    assert.ok(list.content[0].type === 'text');
+    assert.equal(JSON.parse(list.content[0].text).length, 10);
+    vi.setSystemTime(Date.now() + 60000);
+    assert.ok(!(await run()).isError);
+  });
   const tinyRecipe = (name: string) => ({
     schemaVersion: 1,
     name,
