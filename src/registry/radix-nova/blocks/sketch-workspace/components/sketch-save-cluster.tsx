@@ -41,7 +41,9 @@ export function SketchSaveCluster({ ctx, isDirty }: SketchSaveClusterProps) {
 
   return (
     <div className="flex items-center gap-2">
-      <Badge variant={status === 'saved' ? 'secondary' : 'outline'}>{formatSaveStatusLabel(status)}</Badge>
+      <Badge variant={status === 'saved' ? 'secondary' : 'outline'}>
+        {!ctx.isPersisted && !isDirty && status === 'unsaved' ? 'New sketch' : formatSaveStatusLabel(status)}
+      </Badge>
       {primaryAction && status !== 'saved' ? (
         <Button type="button" size="sm" disabled={primaryAction.disabled} onClick={primaryAction.onClick}>
           {status === 'saving' ? 'Saving…' : ctx.isPersisted ? 'Save' : 'Create'}

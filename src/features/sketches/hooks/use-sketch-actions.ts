@@ -30,6 +30,7 @@ export function useSketchActions() {
   }, [actionData]);
 
   return {
+    actionData,
     isSaving: busy && intent === 'save',
     isCreating: busy && intent === 'create',
     isDuplicating: busy && intent === 'duplicate',

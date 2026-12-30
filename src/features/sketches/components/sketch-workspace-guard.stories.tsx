@@ -1,0 +1,143 @@
+import type { SketchListItem } from '@shared/sketch';
+import type { StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
+import {
+  createMemoryRouter,
+  Link,
+  RouterProvider,
+  redirect,
+  useLoaderData,
+  useNavigate
+} from 'react-router-dom';
+import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
+import { readIntent } from '@/lib/intent-form';
+import { buildPreviewSketch, createEmptyDraft } from '../model/sketch-draft';
+import { SketchWorkspace } from './sketch-workspace';
+
+function Page() {
+  const selectedSketch = useLoaderData<SketchListItem>();
+  const navigate = useNavigate();
+  return (
+    <>
+      <Link to="/away">Leave</Link>
+      <Link to="/new">Start fresh</Link>
+      <button type="button" onClick={() => navigate(-1)}>
+        Back
+      </button>
+      <SketchWorkspace mode="edit" selectedSketch={selectedSketch} sketches={[selectedSketch]} />
+    </>
+  );
+}
+function Fixture() {
+  const [router] = useState(() => {
+    let sketch: SketchListItem = {
+      ...buildPreviewSketch(createEmptyDraft(), null),
+      category: 'user',
+      editorMode: 'script',
+      script: 'original'
+    };
+    return createMemoryRouter(
+      [
+        { path: '/away', element: <p>Destination</p> },
+        {
+          path: '/new',
+          element: <SketchWorkspace mode="new" sketches={[]} />,
+          action: () => redirect('/sketches/preview')
+        },
+        {
+          path: '/sketches/preview',
+          Component: Page,
+          loader: () => ({ ...sketch }),
+          action: async ({ request }) => {
+            const { script } = (await readIntent(request)).payload as SketchListItem;
+            if (script === 'fail') return { ok: false, message: 'Save failed' };
+            if (script === 'pending')
+              await new Promise<void>((resolve) =>
+                window.addEventListener('finish-save', () => resolve(), { once: true })
+              );
+            sketch = { ...sketch, script: script.toLowerCase() };
+            return { ok: true };
+          }
+        }
+      ],
+      { initialEntries: ['/away', '/sketches/preview'] }
+    );
+  });
+  return <RouterProvider router={router} />;
+}
+export default { title: 'Sketches/Navigation guard', component: Fixture };
+export const Saves: StoryObj<typeof Fixture> = {
+  play: async ({ canvasElement }) => {
+    const ui = within(canvasElement);
+    const input = await ui.findByDisplayValue('original');
+    for (const script of ['first', 'SECOND']) {
+      fireEvent.change(input, { target: { value: script } });
+      await userEvent.click(await ui.findByRole('button', { name: 'Save' }));
+      await ui.findAllByText('Saved');
+      await waitFor(() => expect(input).toHaveValue(script.toLowerCase()));
+      await waitFor(() => expect(warns()).toBe(false));
+    }
+  }
+};
+
+function warns() {
+  return !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+}
+export const Navigation: StoryObj<typeof Fixture> = {
+  play: async ({ canvasElement }) => {
+    const ui = within(canvasElement);
+    const body = within(document.body);
+    const input = await ui.findByDisplayValue('original');
+    await waitFor(() => expect(warns()).toBe(false));
+    fireEvent.change(input, { target: { value: 'edited' } });
+    await waitFor(() => expect(warns()).toBe(true));
+    await userEvent.click(ui.getByText('Leave'));
+    const dialog = within(await body.findByRole('alertdialog'));
+    const keep = dialog.getByText('Keep editing');
+    await waitFor(() => expect(keep).toHaveFocus());
+    await userEvent.click(keep);
+    await waitFor(() => expect(ui.getByText('Leave')).toHaveFocus());
+    await expect(input).toHaveValue('edited');
+    await userEvent.click(ui.getByText('Back'));
+    await userEvent.click(await body.findByText('Discard changes'));
+    await ui.findByText('Destination');
+    await waitFor(() => expect(warns()).toBe(false));
+  }
+};
+export const SaveDuringEditing: StoryObj<typeof Fixture> = {
+  play: async ({ canvasElement }) => {
+    const ui = within(canvasElement);
+    const input = await ui.findByDisplayValue('original');
+    fireEvent.change(input, { target: { value: 'fail' } });
+    await userEvent.click(await ui.findByRole('button', { name: 'Save' }));
+    await ui.findByText('Save failed');
+    await expect(input).toHaveValue('fail');
+    await waitFor(() => expect(warns()).toBe(true));
+    fireEvent.change(input, { target: { value: 'pending' } });
+    await userEvent.click(await ui.findByRole('button', { name: 'Save' }));
+    await ui.findAllByText('Saving…');
+    fireEvent.change(input, { target: { value: 'later' } });
+    window.dispatchEvent(new Event('finish-save'));
+    await ui.findAllByText('Unsaved changes');
+    await expect(input).toHaveValue('later');
+    await waitFor(() => expect(warns()).toBe(true));
+    fireEvent.change(input, { target: { value: 'pending' } });
+    await ui.findAllByText('Saved');
+    await waitFor(() => expect(warns()).toBe(false));
+    await userEvent.click(ui.getByText('Leave'));
+    await ui.findByText('Destination');
+  }
+};
+export const Create: StoryObj<typeof Fixture> = {
+  play: async ({ canvasElement }) => {
+    const ui = within(canvasElement);
+    await userEvent.click(await ui.findByText('Start fresh'));
+    const add = await ui.findByText('Add layer');
+    await waitFor(() => expect(warns()).toBe(false));
+    await userEvent.click(add);
+    await waitFor(() => expect(warns()).toBe(true));
+    await userEvent.click(await ui.findByRole('button', { name: 'Create' }));
+    await ui.findByDisplayValue('original');
+    await waitFor(() => expect(warns()).toBe(false));
+  }
+};
