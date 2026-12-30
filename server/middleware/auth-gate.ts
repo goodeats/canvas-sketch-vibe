@@ -71,14 +71,12 @@ export function authGate(options: { store: AppStore; config: AuthConfig; secureC
 
   // Manifest, worker, icons, and `/assets/*` stay public so install, offline, and the
   // signed-out login document can load CSS/JS without a session cookie.
-  // `/s/<slug>` is the other signed-out surface: read-only and unlisted (no session needed).
-  // `/o/<slug>` is allowed after the session cookie so draft previews can detect sign-in.
+  // Read the optional cookie on public shares and landings for signed-in navigation.
   // Auth paths fall through to React Router (session cookie still applied above).
   router.use((request, _response, next) => {
     if (
       (request.method === 'GET' && isPwaAsset(request.path)) ||
-      isClientAsset(request.method, request.path) ||
-      isPublicShare(request.method, request.path)
+      isClientAsset(request.method, request.path)
     ) {
       next('router');
       return;
@@ -145,7 +143,11 @@ export function authGate(options: { store: AppStore; config: AuthConfig; secureC
   });
 
   router.use((request, _response, next) => {
-    if (isAuthPublic(request.path) || isPublicLanding(request.method, request.path)) {
+    if (
+      isPublicShare(request.method, request.path) ||
+      isAuthPublic(request.path) ||
+      isPublicLanding(request.method, request.path)
+    ) {
       next('router');
       return;
     }
@@ -161,8 +163,14 @@ export function authGate(options: { store: AppStore; config: AuthConfig; secureC
     if (request.session?.sessionId) {
       request.session.sessionId = undefined;
     }
+    // Route discovery expects JSON. Ask React Router to retry as a document instead.
+    if (request.method === 'GET' && request.path === '/__manifest') {
+      response.set('X-Remix-Reload-Document', 'true').status(204).end();
+      return;
+    }
     const wantsPage =
       request.method === 'GET' &&
+      !request.path.endsWith('.data') &&
       !request.path.startsWith('/api/') &&
       request.accepts(['html', 'json']) === 'html';
     if (wantsPage || request.path === '/oauth/authorize') {

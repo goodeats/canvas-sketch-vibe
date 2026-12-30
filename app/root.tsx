@@ -33,6 +33,7 @@ import '@/styles.css';
 import './load-context';
 
 export type RootData = {
+  authEnabled: boolean;
   theme: ThemeChoice;
   sidebarOpen: boolean;
   panelRightOpen: boolean | null;
@@ -54,6 +55,7 @@ export function loader({ request, context }: LoaderFunctionArgs) {
     panelRightOpen: readPanelRightOpen(cookie),
     pwa: isInstallableHost(new URL(request.url).hostname),
     faviconHref: triangleFaviconDataUri(),
+    authEnabled: Boolean(context.auth),
     currentUser: context.currentUser ?? null
   } satisfies RootData;
 }
