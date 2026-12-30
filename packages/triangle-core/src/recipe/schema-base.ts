@@ -3,6 +3,7 @@ import { shapes } from '../engines/shapes-v2-21-0.js';
 import { layerBlend } from './schema-layers.js';
 import { templateDesign } from './schema-layout.js';
 import { hexColor } from './schema-primitives.js';
+import { surface } from './schema-surface.js';
 
 const lockTrait = z.enum(['position', 'size', 'rotation', 'fill', 'stroke', 'line']);
 
@@ -36,6 +37,8 @@ const baseSceneLayer = z.strictObject({
 const baseScene = z.strictObject({
   sceneVersion: z.int().min(1),
   engineVersion: z.string().min(1),
+  surfacePalette: z.array(hexColor).optional(),
+  surface: surface.optional(),
   schemaVersion: z.int().min(1),
   seed: z.string().min(1),
   canvas: z.strictObject({

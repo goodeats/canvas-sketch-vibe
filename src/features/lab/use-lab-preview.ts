@@ -11,7 +11,7 @@ const RASTER_PREVIEW_MAX_WIDTH = 1080;
 
 export interface LabPreview {
   svg: string | null;
-  /** Object URL for the server-rendered PNG used by high-density recipes. */
+  /** Object URL for the server-rendered PNG used by high-density or textured recipes. */
   rasterSrc: string | null;
   issues: LabIssue[];
   error: string | null;
@@ -47,7 +47,7 @@ export function preparePreview(recipeKey: string): PreparedPreview {
     const draft = JSON.parse(recipeKey) as RecipeDraft;
     const parsed = parseLabDraft(draft);
     const kind = labPreviewKind(recipeItemCount(parsed));
-    if (kind === 'raster') {
+    if (parsed.surface || kind === 'raster') {
       return {
         kind: 'raster',
         draft,

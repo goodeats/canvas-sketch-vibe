@@ -6,10 +6,12 @@
 // Live Zod pieces live in cohesive modules under this directory; this file keeps the public
 // recipeV1 surface and re-exports every previously public symbol so callers keep importing
 // from schema-v1.ts.
+
 import { z } from 'zod';
 import { recipeBase } from './schema-base.js';
 import { layer } from './schema-layers.js';
 import { hexColor } from './schema-primitives.js';
+import { surface } from './schema-surface.js';
 
 export type { FieldDesign, FieldTarget } from './schema-fields.js';
 export { layerBlend } from './schema-layers.js';
@@ -33,6 +35,7 @@ export {
 } from './schema-primitives.js';
 
 export const recipeV1 = z.strictObject({
+  surface: surface.optional(),
   schemaVersion: z.literal(1),
   name: z.string().min(1).optional(),
   description: z.string().optional(),
