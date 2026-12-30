@@ -93,6 +93,15 @@ select {
   font: inherit;
 }
 
+/* Prevent iOS Safari focus zoom while keeping pinch zoom available. */
+@media (pointer: coarse), (max-width: 767px) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
 button {
   cursor: pointer;
 }
