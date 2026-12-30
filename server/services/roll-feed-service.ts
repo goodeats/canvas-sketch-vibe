@@ -223,7 +223,11 @@ async function maybeRasterize(built: ExportBuild, options: RollExportOptions): P
   };
 }
 
-function buildStoredRollExport(store: RecipeStore, rollId: string, options: RollExportOptions): ExportBuild {
+export function buildStoredRollExport(
+  store: RecipeStore,
+  rollId: string,
+  options: RollExportOptions
+): ExportBuild {
   const print = resolvePrintExport(options.print ?? null);
   if (print && options.width) {
     throw new RollFeedInputError('width and size are mutually exclusive; pass one of them.');

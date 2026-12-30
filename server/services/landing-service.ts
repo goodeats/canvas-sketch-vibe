@@ -1,4 +1,5 @@
 import { StoreError } from '@canvas-sketch-vibe/triangle-core/store';
+import sharp from 'sharp';
 import type { RollHttpResult } from '../../shared/rolls/feed.js';
 import { rollDownloadName } from '../../shared/rolls/feed.js';
 import {
@@ -7,10 +8,12 @@ import {
   landingImagePath,
   landingVisibility,
   type PublicLanding,
+  SOCIAL_SIZE,
   storefrontHopPath
 } from '../../shared/studio/landings.js';
 import { getErrorMessage, getErrorStatus } from '../errors.js';
 import type { AppStore, LandingBySlugRow } from '../persistence/index.js';
+import { buildStoredRollExport } from './roll-feed-service.js';
 
 function landingFailure(error: unknown, fallback: string): RollHttpResult {
   if (error instanceof StoreError) {
@@ -23,7 +26,7 @@ function landingFailure(error: unknown, fallback: string): RollHttpResult {
   };
 }
 
-function pickCta(row: LandingBySlugRow): { href: string | null; publicationId: string | null } {
+function pickCta(row: LandingBySlugRow): string | null {
   const livePub = row.publications.find(
     (publication) =>
       publication.status === 'live' &&
@@ -31,50 +34,53 @@ function pickCta(row: LandingBySlugRow): { href: string | null; publicationId: s
       /^https?:\/\//i.test(publication.url.trim())
   );
   if (livePub) {
-    return {
-      publicationId: livePub.id,
-      href: storefrontHopPath(livePub.id, {
-        utmCampaign: row.campaignName,
-        utmContent: row.landingSlug
-      })
-    };
+    return storefrontHopPath(livePub.id, {
+      utmCampaign: row.landingSlug,
+      utmContent: row.landingSlug
+    });
   }
   const storefront = row.storefrontUrl?.trim() ?? '';
   if (/^https?:\/\//i.test(storefront)) {
-    return { href: storefront, publicationId: null };
+    return storefront;
   }
-  return { href: null, publicationId: null };
+  return null;
+}
+
+function renderWidth({ width, height }: LandingBySlugRow['artworks'][number]) {
+  return Math.floor((1440 * width) / Math.max(width, height));
 }
 
 function toPublic(row: LandingBySlugRow, live: boolean): PublicLanding | null {
-  if (!row.featuredRollId || row.pngWidth == null) return null;
-  const headline = (row.headline?.trim() || row.offerName).trim();
+  const featured = row.artworks.find((a) => a.id === row.featuredRollId);
+  if (!featured) return null;
+  const ordered = [featured, ...row.artworks.filter((a) => a.id !== featured.id)];
+  const fallback = ordered.length > 1 ? 'Artwork collection' : 'Artwork print';
+  const headline =
+    row.headline?.trim() || (/[-_]/.test(row.offerName) ? fallback : row.offerName.trim() || fallback);
   const body = row.body?.trim() || row.offerDescription.trim() || null;
   const ctaLabel = (row.ctaLabel?.trim() || 'Get this pack').trim();
-  const { href, publicationId } = pickCta(row);
-  const canvasWidth = row.canvasWidth ?? row.pngWidth;
-  const canvasHeight = row.canvasHeight ?? row.pngWidth;
+
   return {
     slug: row.landingSlug,
     live,
     headline,
     body,
     ctaLabel,
-    ctaHref: href,
+    ctaHref: pickCta(row),
     offer: {
-      name: row.offerName,
       license: row.offerLicense,
       sizeSet: row.offerSizeSet,
       basePriceCents: row.offerBasePriceCents,
       currency: row.offerCurrency
     },
-    campaignName: row.campaignName,
-    angleName: row.angleName,
-    imagePath: landingImagePath(row.landingSlug),
-    pngWidth: row.pngWidth,
-    canvasWidth,
-    canvasHeight,
-    publicationId
+    artworks: ordered.map(({ id, width, height }, index) => {
+      const pixels = renderWidth({ id, width, height });
+      return {
+        imagePath: landingImagePath(row.landingSlug) + (index ? '?artwork=' + encodeURIComponent(id) : ''),
+        width: pixels,
+        height: Math.max(1, Math.round((pixels * height) / width))
+      };
+    })
   };
 }
 
@@ -105,18 +111,30 @@ export function createLandings(store: AppStore): LandingsApi {
       return toPublic(resolved.row, resolved.live);
     },
 
-    publicPng(slug, { signedIn }) {
+    async publicPng(slug, { signedIn, artwork, social }) {
       try {
         const resolved = resolveVisible(store, slug, signedIn);
-        if (!resolved?.row.featuredRollId) {
+        const landing = resolved && toPublic(resolved.row, resolved.live);
+        const id = artwork ?? resolved?.row.featuredRollId;
+        const target = resolved?.row.artworks.find((a) => a.id === id);
+        if (!landing || !target) {
           return { kind: 'json', status: 404, body: { message: 'Not found.' } };
         }
-        const { png } = store.getRollPng(resolved.row.featuredRollId);
+        const width = renderWidth(target);
+        if (!width) return { kind: 'json', status: 404, body: { message: 'Not found.' } };
+        const { pngBytes } = buildStoredRollExport(store, target.id, { format: 'png', width: String(width) });
+        if (!pngBytes) throw new Error('Missing PNG render');
+        const png = social
+          ? await sharp(pngBytes)
+              .resize({ ...SOCIAL_SIZE, fit: 'contain', background: 'white' })
+              .png()
+              .toBuffer()
+          : pngBytes;
         return {
           kind: 'file',
           body: new Uint8Array(png),
           contentType: 'image/png',
-          filename: rollDownloadName(resolved.row.offerName, resolved.row.landingSlug, 'png')
+          filename: rollDownloadName(landing.headline, 'artwork', 'png')
         };
       } catch (error) {
         return landingFailure(error, 'Could not load that image.');
