@@ -221,6 +221,14 @@ export const ENGINE_RELEASES = [
     summary: 'Place shapes along seeded flow fields and optionally turn them along the current.',
     date: '2026-12-29',
     gates: ['flow']
+  },
+  {
+    version: '2.21.0',
+    title: 'Parametric shapes',
+    summary:
+      'Choose nested triangles, chevrons or regular polygons in designs.template. Omit the template for triangles.',
+    date: '2026-12-30',
+    gates: ['parametric-shapes']
   }
 ] as const satisfies readonly EngineReleaseInfo[];
 

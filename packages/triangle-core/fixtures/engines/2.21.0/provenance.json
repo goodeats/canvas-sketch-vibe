@@ -1,0 +1,7 @@
+{
+  "sourceCommit": "d72f68dd6b58cf1b1fbad6bb84eea9f604154a09",
+  "changes": "PAT-77 working tree, scaffolded from engine 2.20.0",
+  "runtime": "Node v24.14.0",
+  "seed": "golden",
+  "renderer": "renderSvg(generate(parseRecipe(recipe), seed, '2.21.0'))"
+}

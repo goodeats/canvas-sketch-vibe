@@ -10,8 +10,10 @@ export interface ScenePaint {
 }
 
 /** Generated output. Shape changes follow the `versioning` skill (sceneVersion). */
+type Template = import('zod').infer<typeof import('./recipe/schema-layout.js').templateDesign>;
 export interface SceneItem {
-  shape: 'triangle';
+  shape: Template['shape'];
+  params?: Exclude<Template, { shape: 'triangle' }>['params'];
   layer: number;
   /**
    * Stable item id (engine 2.2.0+). Format `${seed}:L${layer}:I${index}` where

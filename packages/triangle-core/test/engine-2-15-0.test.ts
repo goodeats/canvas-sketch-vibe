@@ -10,7 +10,7 @@ const goldenSeed = 'golden';
 
 describe('engine 2.15.0 sierpinski layout (PAT-227)', () => {
   it('remains available after the layer region release', () => {
-    expect(ENGINE_VERSION).toBe('2.20.0');
+    expect(isReleasedEngine(ENGINE_VERSION)).toBe(true);
     expect(isReleasedEngine('2.15.0')).toBe(true);
   });
 
