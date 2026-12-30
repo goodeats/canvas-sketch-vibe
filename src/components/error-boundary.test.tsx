@@ -1,10 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router';
 import { expect, it } from 'vitest';
 import { requiresSignIn, signInHref } from '@/lib/sign-in';
-import { GeneralErrorBoundary } from './error-boundary';
+import { GalleryErrorPage, GeneralErrorBoundary } from './error-boundary';
 
-function renderError(error: unknown, signedIn = false) {
+function renderError(error: unknown, signedIn = false, includeRoot = true) {
   const router = createMemoryRouter(
     [
       {
@@ -16,7 +16,9 @@ function renderError(error: unknown, signedIn = false) {
     {
       initialEntries: ['/rolls?starred=1'],
       hydrationData: {
-        loaderData: { root: { authEnabled: true, currentUser: signedIn ? { id: 'owner' } : null } },
+        loaderData: includeRoot
+          ? { root: { authEnabled: true, currentUser: signedIn ? { id: 'owner' } : null } }
+          : {},
         errors: { page: error }
       }
     }
@@ -45,6 +47,20 @@ it('keeps the library link on signed-in 404s', () => {
   const error = { status: 404, statusText: 'Not Found', internal: false, data: null };
   expect(renderError(error, true)).toContain('href="/rolls"');
   expect(renderError(error)).toContain('href="/login"');
+});
+it('falls back to sign in when root loader data is missing', () => {
+  const error = { status: 404, statusText: 'Not Found', internal: false, data: null };
+  expect(renderError(error, false, false)).toContain('href="/login"');
+  expect(renderError(error, false, false)).not.toContain('href="/rolls"');
+});
+it('renders the gallery error page outside a data router', () => {
+  const html = renderToStaticMarkup(
+    <MemoryRouter>
+      <GalleryErrorPage status={404} title="We can't find this page" body="The link may be broken." />
+    </MemoryRouter>
+  );
+  expect(html).toContain('Go to sign in');
+  expect(html).toContain('href="/login"');
 });
 it('recognizes 401 and followed login HTML before reading the body', () => {
   expect(requiresSignIn(new Response(null, { status: 401 }))).toBe(true);
