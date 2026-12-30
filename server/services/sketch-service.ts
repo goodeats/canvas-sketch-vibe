@@ -53,7 +53,7 @@ export const sketchService = {
 
     const now = new Date().toISOString();
     const params = mergeSketchParams(input.type, input.params);
-    const normalized = normalizeSketchLayers(input.type, params);
+    const normalized = normalizeSketchLayers(input.type, params, input.layers, input.activeLayerId);
 
     const sketch: SketchDocument = {
       id: await getUniqueSketchId(name),
@@ -68,6 +68,7 @@ export const sketchService = {
       createdAt: now,
       updatedAt: now,
       params: normalized.params,
+      designRows: input.designRows,
       layers: normalized.layers,
       activeLayerId: normalized.activeLayerId,
       export: mergeExportSettings(input.export)

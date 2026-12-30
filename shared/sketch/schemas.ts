@@ -359,6 +359,12 @@ export const sketchDraftSchema = z.object({
   export: sketchExportSettingsSchema
 }) satisfies z.ZodType<SketchDraft>;
 
+const sketchLayerInputFields = {
+  designRows: sketchDesignRowsByGroupSchema.optional(),
+  layers: z.array(sketchLayerSchema).min(1).optional(),
+  activeLayerId: z.string().trim().min(1).optional()
+};
+
 export const createSketchInputSchema = z.object({
   name: z.string().trim().min(1, 'Sketch name is required.'),
   description: z.string().default(''),
@@ -366,6 +372,7 @@ export const createSketchInputSchema = z.object({
   editorMode: sketchEditorModeSchema.optional(),
   script: z.string().optional(),
   params: partialSketchParamsSchema.optional(),
+  ...sketchLayerInputFields,
   export: sketchExportSettingsSchema.partial().optional()
 }) satisfies z.ZodType<CreateSketchInput>;
 
@@ -376,9 +383,7 @@ export const updateSketchInputSchema = z.object({
   editorMode: sketchEditorModeSchema,
   script: z.string(),
   params: sketchParamsSchema,
-  designRows: sketchDesignRowsByGroupSchema.optional(),
-  layers: z.array(sketchLayerSchema).min(1).optional(),
-  activeLayerId: z.string().trim().min(1).optional(),
+  ...sketchLayerInputFields,
   export: sketchExportSettingsSchema.optional()
 }) satisfies z.ZodType<UpdateSketchInput>;
 
