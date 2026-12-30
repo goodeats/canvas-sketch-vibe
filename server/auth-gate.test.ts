@@ -745,7 +745,7 @@ it('restricts personal MCP access to same-origin owner actions and enforces bear
   assert.equal(page.status, 200);
   const html = await page.text();
   assert.ok(
-    html.includes('Connected apps') && html.includes('Generate token') && !html.includes('shared-test-value')
+    html.includes('Connected apps') && html.includes('Create token') && !html.includes('shared-test-value')
   );
   for (const action of ['generate', 'revoke', 'apps', 'disconnect'])
     assert.equal((await post(action, cookie, 'https://example.org')).status, 403);
