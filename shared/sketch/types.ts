@@ -213,6 +213,9 @@ export interface CreateSketchInput {
   editorMode?: SketchEditorMode;
   script?: string;
   params?: Partial<SketchParams>;
+  designRows?: SketchDesignRowsByGroup;
+  layers?: SketchLayer[];
+  activeLayerId?: string;
   export?: Partial<SketchExportSettings>;
 }
 

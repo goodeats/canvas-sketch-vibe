@@ -68,15 +68,7 @@ export function buildPreviewSketch(
 }
 
 export function toCreateSketchInput(draft: SketchDraft): CreateSketchInput {
-  return {
-    name: draft.name,
-    description: draft.description,
-    type: draft.type,
-    editorMode: draft.editorMode,
-    script: draft.script,
-    params: draft.params,
-    export: draft.export
-  };
+  return toUpdateSketchInput(draft);
 }
 
 export function toUpdateSketchInput(draft: SketchDraft): UpdateSketchInput {
