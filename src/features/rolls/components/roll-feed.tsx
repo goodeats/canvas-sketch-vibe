@@ -47,14 +47,14 @@ async function readError(response: Response): Promise<string> {
 }
 
 const modeKey = 'canvas-sketch-vibe:rolls-mode';
-const skeletonRatios = [1.5, 1, 0.8, 1.25, 1, 0.7];
+const skeletonKeys = [1, 2, 3, 4, 5, 6];
 
 export function RollSkeletonGrid() {
   return (
     <JustifiedGrid>
-      {skeletonRatios.map((ratio, index) => (
-        <JustifiedItem key={`${ratio}-${index}`} ratio={ratio}>
-          <Skeleton className="size-full rounded-[6px]" />
+      {skeletonKeys.map((key) => (
+        <JustifiedItem key={key}>
+          <Skeleton className="aspect-square w-full rounded-[6px]" />
         </JustifiedItem>
       ))}
     </JustifiedGrid>
@@ -267,17 +267,15 @@ export function RollFeed({
         onExport={(kind) => void onExport(roll, kind, '')}
         onCopy={() => void onCopy(roll)}
         onExpand={setViewing}
+        naturalRatio={mode === 'canvas'}
       />
     );
-    const ratio = roll.canvasWidth / roll.canvasHeight;
     return mode === 'canvas' ? (
-      <li key={roll.id} className="w-full" style={{ aspectRatio: ratio }}>
+      <li key={roll.id} className="w-full">
         {art}
       </li>
     ) : (
-      <JustifiedItem key={roll.id} ratio={ratio}>
-        {art}
-      </JustifiedItem>
+      <JustifiedItem key={roll.id}>{art}</JustifiedItem>
     );
   });
   const searchTrigger = (
