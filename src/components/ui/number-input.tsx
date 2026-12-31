@@ -41,7 +41,9 @@ export function NumberInput({
   const updateErrors = useContext(NumericForm);
   const [draft, setDraft] = useState<{ text: string; value: number | string }>();
   const [focused, setFocused] = useState(false);
-  if (!focused && draft && draft.value !== value) setDraft(undefined);
+  // Drop a stale draft when the committed value changes from outside (slider, undo).
+  // Keep the draft while it still matches so in-progress text such as "0.30" is preserved.
+  if (draft && draft.value !== value) setDraft(undefined);
   const editing = draft !== undefined && (focused || draft.value === value);
   const raw = editing ? draft.text : String(value);
   const constraints = { integer, count, min, max };
