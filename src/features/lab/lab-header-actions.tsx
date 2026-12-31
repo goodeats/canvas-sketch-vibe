@@ -71,7 +71,7 @@ export function LabHeaderActions({
           <LayoutGrid aria-hidden="true" />
           <span className="hidden sm:inline">Presets</span>
         </IconButton>
-        <Button asChild variant="ghost" size="comfortable">
+        <Button asChild variant="ghost" size="comfortable" className="bg-background">
           <Link to="/guides">Help</Link>
         </Button>
         {hasThread ? (
