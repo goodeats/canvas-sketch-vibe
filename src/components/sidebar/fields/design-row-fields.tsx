@@ -117,7 +117,7 @@ export function DesignRowColorValue({ id, value, onValueChange, showHex = true }
     <div className={cn(INSPECTOR_ROW_H, 'flex min-w-0 flex-1 items-center gap-1.5 px-2')}>
       <label
         htmlFor={`${id}-swatch`}
-        className="relative size-4 shrink-0 cursor-pointer overflow-hidden rounded-sm ring-1 ring-white/15"
+        className="relative size-4 touch-ui:size-11 shrink-0 cursor-pointer overflow-hidden rounded-sm ring-1 ring-white/15"
       >
         <span aria-hidden className="absolute inset-0" style={{ backgroundColor: sketchColorToCss(value) }} />
         <input

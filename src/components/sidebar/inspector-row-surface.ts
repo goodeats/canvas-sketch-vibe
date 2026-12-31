@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils';
 
 /** Shared inspector row height — inputs, selects, and field pills all match. */
-export const INSPECTOR_ROW_H = 'h-7';
+export const INSPECTOR_ROW_H = 'h-7 touch-ui:h-auto touch-ui:min-h-11';
 
 /** Bordered field pill wrapping one or more inline controls. */
 export const inspectorRowPillClass = cn(
@@ -25,15 +25,19 @@ export const inspectorRowControlClass = cn(
 
 /** Native number / text input inside a row pill. */
 export const inspectorRowInputClass =
-  'w-full min-w-[2ch] bg-transparent text-xs tabular-nums text-foreground outline-none';
+  'w-full min-w-[2ch] inspector-input bg-transparent text-xs tabular-nums text-foreground outline-none';
 
 /** Icon buttons in the row action rail (reorder, gear, eye, trash). */
-export const inspectorRowActionClass =
-  'size-6 shrink-0 p-0 text-muted-foreground hover:text-foreground disabled:opacity-30';
+export const inspectorRowCompactActionClass =
+  'shrink-0 p-0 text-muted-foreground hover:text-foreground disabled:opacity-30';
 
-export const inspectorRowReorderClass = 'flex w-4 shrink-0 flex-col items-center justify-center';
+export const inspectorRowActionClass = cn(inspectorRowCompactActionClass, 'size-6');
+
+export const inspectorRowReorderClass =
+  'flex w-4 touch-ui:w-auto touch-ui:flex-row shrink-0 flex-col items-center justify-center';
 
 /** Fixed-width action rail so rows align when some slots are empty. */
-export const inspectorRowActionsRailClass = 'flex w-[4.5rem] shrink-0 items-center justify-end';
+export const inspectorRowActionsRailClass =
+  'flex w-[4.5rem] touch-ui:w-auto touch-ui:ml-auto shrink-0 items-center justify-end';
 
-export const inspectorRowActionSlotClass = 'flex size-6 items-center justify-center';
+export const inspectorRowActionSlotClass = 'flex size-6 touch-ui:size-11 items-center justify-center';

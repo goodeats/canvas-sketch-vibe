@@ -7,6 +7,7 @@ import {
   inspectorRowActionClass,
   inspectorRowActionSlotClass,
   inspectorRowActionsRailClass,
+  inspectorRowCompactActionClass,
   inspectorRowDividerClass,
   inspectorRowPillClass,
   inspectorRowReorderClass
@@ -47,8 +48,8 @@ function ReorderButtons({
       <Button
         type="button"
         variant="ghost"
-        size="icon-sm"
-        className={cn(inspectorRowActionClass, 'size-4 rounded-sm')}
+        size="icon-compact"
+        className={inspectorRowCompactActionClass}
         aria-label="Move variant up"
         disabled={!canMoveUp}
         onClick={onMoveUp}
@@ -58,8 +59,8 @@ function ReorderButtons({
       <Button
         type="button"
         variant="ghost"
-        size="icon-sm"
-        className={cn(inspectorRowActionClass, 'size-4 rounded-sm')}
+        size="icon-compact"
+        className={inspectorRowCompactActionClass}
         aria-label="Move variant down"
         disabled={!canMoveDown}
         onClick={onMoveDown}
@@ -92,10 +93,15 @@ export function DesignVariantRow({
 
   return (
     <div
-      className={cn(INSPECTOR_ROW_H, 'flex min-w-0 items-center gap-1', isHidden && 'opacity-45', className)}
+      className={cn(
+        INSPECTOR_ROW_H,
+        'flex touch-ui:flex-wrap min-w-0 items-center gap-1',
+        isHidden && 'opacity-45',
+        className
+      )}
     >
       {showReorder ? <ReorderButtons {...reorder} /> : null}
-      <div className="min-w-0 flex-1">{children}</div>
+      <div className="min-w-0 flex-1 touch-ui:order-first touch-ui:basis-full">{children}</div>
       {showVariantActions || showSettingsSlot ? (
         <div className={cn(inspectorRowActionsRailClass, actionsRailClassName)}>
           {showSettingsSlot ? <div className={inspectorRowActionSlotClass}>{settings ?? null}</div> : null}

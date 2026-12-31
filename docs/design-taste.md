@@ -24,3 +24,5 @@ Apply these rules to new and changed UI. Existing screens may still have gaps. W
 12. **Make menus and dialogs predictable.** Never put a destructive action first in a menu. When a dialog closes, return focus to its trigger or a logical successor if the trigger was removed.
 
 For visual restraint and wording, follow the [UI and copy skill](../.cursor/skills/ui-anti-slop/SKILL.md).
+
+For standalone navigation use `StandaloneLink`, and for native ranges use `Slider`. Compact controls expand below 48rem or when any pointer is coarse. Use the `touch-ui:` variant to let surrounding rows grow or wrap at the same breakpoint.

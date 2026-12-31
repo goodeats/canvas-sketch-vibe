@@ -109,7 +109,7 @@ export function SidebarDesignRow({
       ) : (
         <>
           {showHeader ? (
-            <div className="flex h-7 min-w-0 items-center gap-0.5 px-1">
+            <div className="flex h-7 touch-ui:h-auto touch-ui:flex-wrap min-w-0 items-center gap-0.5 px-1">
               {leading}
               {eyeToggle}
               {label ? (
@@ -152,7 +152,7 @@ export function ListDesignPanel({
 }: ListDesignPanelProps) {
   return (
     <div className="border-b border-border/50 last:border-b-0">
-      <div className="flex h-8 items-center gap-1.5 px-2.5">
+      <div className="flex h-8 touch-ui:h-auto touch-ui:flex-wrap items-center gap-1.5 px-2.5">
         <span className="min-w-0 flex-1 truncate text-xs font-medium">{title}</span>
         {inheritToggle}
         {headerActions}

@@ -26,7 +26,11 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import { inspectorRowActionClass, inspectorRowReorderClass } from '../inspector-row-surface';
+import {
+  inspectorRowActionClass,
+  inspectorRowCompactActionClass,
+  inspectorRowReorderClass
+} from '../inspector-row-surface';
 
 export const PALETTE_EDITOR_POPOVER_CLASS = 'w-auto max-w-[calc(100vw-2rem)] p-2 gap-2';
 
@@ -34,7 +38,7 @@ export const PALETTE_TOOLTIP_DELAY_MS = 1000;
 
 /** Columns: grip | reorder | swatch | format | values | opacity | eye | trash */
 export const PALETTE_COLOR_ROW_GRID_CLASS =
-  'grid w-full grid-cols-[1rem_1rem_2.5rem_4.25rem_minmax(0,1fr)_5.25rem_1.5rem_1.5rem] items-center gap-x-1';
+  'grid w-full touch-ui:flex touch-ui:flex-wrap touch-ui:gap-y-1 grid-cols-[1rem_1rem_2.5rem_4.25rem_minmax(0,1fr)_5.25rem_1.5rem_1.5rem] items-center gap-x-1';
 
 const FORMAT_OPTIONS: { value: ColorInputFormat; label: string; hint: string }[] = [
   { value: 'hex', label: 'Hex', hint: 'Edit as a 6-digit hex code (#RRGGBB).' },
@@ -153,8 +157,8 @@ function ReorderButtons({
       <Button
         type="button"
         variant="ghost"
-        size="icon-sm"
-        className={cn(inspectorRowActionClass, 'size-4 rounded-sm')}
+        size="icon-compact"
+        className={inspectorRowCompactActionClass}
         aria-label="Move color up"
         disabled={!canMoveUp}
         onClick={onMoveUp}
@@ -164,8 +168,8 @@ function ReorderButtons({
       <Button
         type="button"
         variant="ghost"
-        size="icon-sm"
-        className={cn(inspectorRowActionClass, 'size-4 rounded-sm')}
+        size="icon-compact"
+        className={inspectorRowCompactActionClass}
         aria-label="Move color down"
         disabled={!canMoveDown}
         onClick={onMoveDown}
@@ -304,9 +308,9 @@ export function PaletteColorRow({
       <Button
         type="button"
         variant="ghost"
-        size="icon-sm"
+        size="icon-compact"
         draggable
-        className={cn(inspectorRowActionClass, 'size-4 cursor-grab rounded-sm active:cursor-grabbing')}
+        className={cn(inspectorRowCompactActionClass, 'cursor-grab rounded-sm active:cursor-grabbing')}
         aria-label={`Drag to reorder ${rowLabel}`}
         title="Drag to reorder"
         onDragStart={handleDragStart}
@@ -346,7 +350,11 @@ export function PaletteColorRow({
 
       <Select value={format} onValueChange={(value) => handleFormatChange(value as ColorInputFormat)}>
         <HintTooltip label={formatHint}>
-          <SelectTrigger aria-label={`${rowLabel} format`} size="sm" className="h-8 w-full text-xs">
+          <SelectTrigger
+            aria-label={`${rowLabel} format`}
+            size="sm"
+            className="h-8 w-full touch-ui:w-auto text-xs"
+          >
             <SelectValue />
           </SelectTrigger>
         </HintTooltip>
@@ -360,7 +368,10 @@ export function PaletteColorRow({
       </Select>
 
       <div
-        className={cn('min-w-0', format === 'hex' ? 'grid grid-cols-1' : 'grid grid-cols-3 gap-1')}
+        className={cn(
+          'min-w-0 touch-ui:basis-full',
+          format === 'hex' ? 'grid grid-cols-1' : 'grid grid-cols-3 gap-1'
+        )}
         onFocusCapture={() => setChannelsFocused(true)}
         onBlurCapture={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
@@ -420,7 +431,7 @@ export function PaletteColorRow({
       </div>
 
       <HintTooltip label={OPACITY_HINT}>
-        <div className="min-w-0">
+        <div className="min-w-0 touch-ui:flex-1">
           <Label htmlFor={opacityId} className="sr-only">
             {rowLabel} opacity
           </Label>
