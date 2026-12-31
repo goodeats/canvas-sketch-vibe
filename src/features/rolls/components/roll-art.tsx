@@ -1,6 +1,6 @@
 import type { RollFeedItem } from '@shared/rolls/feed';
 import { Copy, Ellipsis, ExternalLink, Star } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import {
@@ -10,8 +10,9 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
+import { ArtworkMetadata } from './justified-grid';
 import { RejectItem } from './reject-item';
-import { formatRelativeTime, rollTransitionName } from './roll-time';
+import { formatCreated, rollTransitionName } from './roll-time';
 import { RollViewerButton } from './roll-viewer';
 
 export function RollArt({
@@ -24,6 +25,7 @@ export function RollArt({
   onStar,
   onExport,
   onCopy,
+  naturalRatio = false,
   onExpand
 }: {
   roll: RollFeedItem;
@@ -35,6 +37,7 @@ export function RollArt({
   onStar: (starred: boolean) => void;
   onExport: (kind: 'png' | 'svg') => void;
   onCopy?: () => void;
+  naturalRatio?: boolean;
   onExpand?: (id: string) => void;
 }) {
   const [failed, setFailed] = useState(false);
@@ -43,13 +46,14 @@ export function RollArt({
 
   return (
     <article
-      className="roll-vt group relative size-full overflow-hidden rounded-[6px] bg-mat ring-1 ring-mat-ring ring-inset"
+      className="roll-vt flex h-full min-w-0 flex-col overflow-hidden rounded-md bg-card text-card-foreground"
       style={{ '--vt': rollTransitionName(roll.id) } as React.CSSProperties}
     >
       <Link
         to={href}
         viewTransition
-        className="absolute inset-0 z-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="relative block w-full shrink-0 bg-mat focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        style={{ aspectRatio: naturalRatio ? roll.canvasWidth / roll.canvasHeight : 1 }}
         aria-label={label}
       >
         {failed ? (
@@ -64,7 +68,7 @@ export function RollArt({
             height={roll.canvasHeight}
             loading="lazy"
             className={cn(
-              'roll-art-img size-full object-cover motion-safe:group-hover:scale-[1.015] motion-safe:group-focus-within:scale-[1.015]',
+              'roll-art-img absolute inset-0 size-full object-contain',
               loaded ? 'opacity-100' : 'opacity-0'
             )}
             style={{
@@ -80,32 +84,16 @@ export function RollArt({
           />
         )}
       </Link>
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col gap-0.5 px-3 pt-12 pb-3 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
-        style={{
-          background: 'linear-gradient(to top, var(--scrim), transparent)',
-          transitionDuration: 'var(--dur-fast)'
-        }}
-      >
-        <p className="truncate text-[13px] font-medium text-scrim-foreground">{roll.recipe}</p>
-        <p className="truncate font-mono text-[12px] text-scrim-muted tabular-nums">
+      <ArtworkMetadata title={roll.recipe} date={<RollCreated iso={roll.createdAt} />}>
+        <p className="font-mono text-xs tabular-nums">
           rev {roll.revision} · {roll.seed}
         </p>
-        <p className="font-mono text-[12px] text-scrim-muted tabular-nums">
-          {formatRelativeTime(roll.createdAt)}
-        </p>
-      </div>
-      <div className="absolute top-1.5 right-1.5 z-20 flex items-center gap-0.5 sm:top-2 sm:right-2 sm:gap-1">
+      </ArtworkMetadata>
+      <div className="flex flex-wrap items-center justify-end p-1">
         <Button
           type="button"
-          variant="secondary"
-          className={cn(
-            'size-11 bg-background/80 text-foreground',
-            starred
-              ? 'opacity-100'
-              : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100'
-          )}
+          variant="ghost"
+          className="size-11"
           aria-pressed={starred}
           aria-label={starred ? `Unstar ${roll.recipe}` : `Star ${roll.recipe}`}
           disabled={pending}
@@ -117,8 +105,8 @@ export function RollArt({
           <DropdownMenuTrigger asChild>
             <Button
               type="button"
-              variant="secondary"
-              className="size-11 bg-background/80 text-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
+              variant="ghost"
+              className="size-11"
               aria-label={`Actions for ${roll.recipe}`}
             >
               <Ellipsis />
@@ -144,22 +132,21 @@ export function RollArt({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        {onExpand ? (
+          <RollViewerButton roll={roll} onOpen={onExpand} className="md:inline-flex bg-transparent" />
+        ) : null}
       </div>
-      {onExpand ? (
-        <RollViewerButton
-          roll={roll}
-          onOpen={onExpand}
-          className="absolute bottom-1.5 right-1.5 z-20 bg-background/90"
-        />
-      ) : null}
       {exportError ? (
-        <p
-          className="text-destructive absolute inset-x-2 bottom-2 z-20 rounded-md bg-background/95 px-2 py-1 text-xs"
-          role="alert"
-        >
+        <p className="text-destructive px-2 py-1 text-xs break-words" role="alert">
           {exportError}
         </p>
       ) : null}
     </article>
   );
+}
+
+export function RollCreated({ iso }: { iso: string }) {
+  const [local, setLocal] = useState(false);
+  useEffect(() => setLocal(true), []);
+  return <time dateTime={iso}>{formatCreated(iso, local ? 'local' : 'UTC')}</time>;
 }

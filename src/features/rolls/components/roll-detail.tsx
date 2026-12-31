@@ -16,9 +16,10 @@ import type { ExportTarget } from '@/features/export/build-export-request';
 import { ExportSheetTrigger } from '@/features/export/export-sheet';
 import { cn } from '@/lib/utils';
 import { RejectItem } from './reject-item';
+import { RollCreated } from './roll-art';
 import { RollShareControls } from './roll-share-controls';
 import { emptyThread, RerollButton, RollThread as RollThreadPanel } from './roll-thread';
-import { formatCreated, rollTransitionName } from './roll-time';
+import { rollTransitionName } from './roll-time';
 import { RollViewer } from './roll-viewer';
 
 async function readError(response: Response): Promise<string> {
@@ -351,7 +352,9 @@ export function RollDetailPanel({ share = null }: { share?: ShareListItem | null
           </Link>
         </Button>
       </div>
-      <RollShareControls rollId={roll.id} initialShare={share} />
+      <div className="[&>section>div:first-child>h2]:hidden">
+        <RollShareControls rollId={roll.id} initialShare={share} />
+      </div>
       <div className="rounded-lg border bg-card p-4">
         <RollThreadPanel
           thread={detail.thread}
@@ -368,9 +371,7 @@ export function RollDetailPanel({ share = null }: { share?: ShareListItem | null
         <div>
           <dt className="text-muted-foreground text-xs">Created</dt>
           <dd>
-            <time dateTime={roll.createdAt} title={roll.createdAt}>
-              {formatCreated(roll.createdAt)}
-            </time>
+            <RollCreated iso={roll.createdAt} />
           </dd>
         </div>
         <div>

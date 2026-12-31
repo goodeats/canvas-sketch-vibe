@@ -43,3 +43,8 @@ describe('rollTransitionName', () => {
     expect(rollTransitionName('!!!')).toBe('roll-item');
   });
 });
+
+it('shows the local wall clock for rolls', () => {
+  const instant = new Date(2026, 11, 19, 15, 4).toISOString();
+  expect(formatCreated(instant, 'local')).toMatch(/^Dec 19, 2026, 3:04\sPM$/);
+});

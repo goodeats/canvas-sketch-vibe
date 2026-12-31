@@ -21,14 +21,14 @@ export function formatRelativeTime(iso: string, now = Date.now()): string {
   return iso;
 }
 
-/** UTC so the server render and the browser agree. The ISO instant stays on `title`. */
-export function formatCreated(iso: string): string {
+/** Default to UTC for server rendering. */
+export function formatCreated(iso: string, zone: 'UTC' | 'local' = 'UTC'): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   return new Intl.DateTimeFormat('en', {
     dateStyle: 'medium',
     timeStyle: 'short',
-    timeZone: 'UTC'
+    timeZone: zone === 'local' ? undefined : zone
   }).format(date);
 }
 
