@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { MemoryRouter } from 'react-router';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 import { GalleryErrorPage } from './error-boundary';
 
 const meta = {
@@ -7,11 +7,7 @@ const meta = {
   component: GalleryErrorPage,
   parameters: { a11y: { test: 'error' }, layout: 'fullscreen' },
   decorators: [
-    (Story) => (
-      <MemoryRouter>
-        <Story />
-      </MemoryRouter>
-    )
+    (Story) => <RouterProvider router={createMemoryRouter([{ id: 'root', path: '/', element: <Story /> }])} />
   ],
   args: {
     status: 404,
