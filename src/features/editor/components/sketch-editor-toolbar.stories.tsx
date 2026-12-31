@@ -1,4 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
+import { useRef, useState } from 'react';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { SketchDocumentMenu } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-document-menu';
 import { editorFormDecorator } from '../stories/decorators';
 import { mockSelectedSketch, noopHandlers, toolbarDefaults } from '../stories/fixtures';
 import type { EditorActionRenderContext } from './editor-action-registry';
@@ -99,6 +102,70 @@ export const Duplicating: Story = {
       isPersisted: true,
       isDuplicating: true,
       selectedSketch: mockSelectedSketch
+    }
+  }
+};
+
+function DropdownMetadataPopover() {
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  return (
+    <div className="flex items-center gap-2">
+      <SketchDocumentMenu ctx={baseContext} triggerRef={triggerRef} onOpenMetadata={() => setOpen(true)} />
+      <SketchMetadataPopover open={open} onOpenChange={setOpen} showTrigger={false} anchorRef={triggerRef} />
+    </div>
+  );
+}
+
+export const MetadataPopover: Story = {
+  name: 'Metadata popover from direct trigger',
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const documentBody = within(canvasElement.ownerDocument.body);
+    const trigger = canvas.getByRole('button', { name: 'Edit sketch metadata' });
+
+    await userEvent.click(trigger);
+    const dialog = await documentBody.findByRole('dialog');
+    await waitFor(() => {
+      const rect = dialog.getBoundingClientRect();
+      expect(rect.left).toBeGreaterThanOrEqual(0);
+      expect(rect.top).toBeGreaterThanOrEqual(0);
+      expect(rect.right).toBeLessThanOrEqual(window.innerWidth);
+      expect(rect.bottom).toBeLessThanOrEqual(window.innerHeight);
+    });
+    const name = within(dialog).getByRole('textbox', { name: 'Name' });
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Story sketch');
+    await expect(name).toHaveValue('Story sketch');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(documentBody.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(trigger).toHaveFocus());
+  }
+};
+
+export const DropdownMetadata: Story = {
+  name: 'Metadata popover from Sketch menu',
+  render: () => <DropdownMetadataPopover />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const documentBody = within(canvasElement.ownerDocument.body);
+    const trigger = canvas.getByRole('button', { name: 'Sketch' });
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await userEvent.click(trigger);
+      await userEvent.click(await documentBody.findByRole('menuitem', { name: 'Metadata & mode' }));
+      const dialog = await documentBody.findByRole('dialog');
+      await waitFor(() => {
+        const rect = dialog.getBoundingClientRect();
+        expect(rect.left).toBeGreaterThanOrEqual(0);
+        expect(rect.top).toBeGreaterThanOrEqual(0);
+        expect(rect.right).toBeLessThanOrEqual(window.innerWidth);
+        expect(rect.bottom).toBeLessThanOrEqual(window.innerHeight);
+      });
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(documentBody.queryByRole('dialog')).not.toBeInTheDocument());
+      await waitFor(() => expect(trigger).toHaveFocus());
     }
   }
 };

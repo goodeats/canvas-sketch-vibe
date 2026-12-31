@@ -21,17 +21,15 @@ export function RollCard({
   onExport: (kind: 'png' | 'svg', width: string) => void;
 }) {
   return (
-    <div className="size-full" style={{ aspectRatio: `${roll.canvasWidth} / ${roll.canvasHeight}` }}>
-      <RollArt
-        roll={roll}
-        href={href}
-        starred={starred}
-        pending={pending}
-        exportError={exportError}
-        thumbnailSrc={thumbnailSrc}
-        onStar={onStar}
-        onExport={(kind) => onExport(kind, '')}
-      />
-    </div>
+    <RollArt
+      roll={roll}
+      href={href}
+      starred={starred}
+      pending={pending}
+      exportError={exportError}
+      thumbnailSrc={thumbnailSrc}
+      onStar={onStar}
+      onExport={(kind) => onExport(kind, '')}
+    />
   );
 }

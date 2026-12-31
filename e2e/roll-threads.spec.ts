@@ -94,7 +94,7 @@ test('re-roll branches from a mid-thread node and focuses the child', async ({ p
   await page.goto(`/rolls/${mid.id}`);
   await waitForHydration(page);
   await page
-    .locator('[data-seed="thread-2"] > div')
+    .locator('.app-detail-desktop-only')
     .getByRole('button', { name: 'Re-roll', exact: true })
     .click();
   await page.waitForURL((url) => url.pathname.startsWith('/rolls/') && !url.pathname.endsWith(mid.id));
@@ -126,7 +126,7 @@ test('re-roll onto the latest engine leaves the parent pin alone', async ({ page
   await page.goto(`/rolls/${gamma.id}`);
   await waitForHydration(page);
   const options = page
-    .getByRole('region', { name: 'Thread' })
+    .locator('.app-detail-desktop-only')
     .getByRole('button', { name: 'Re-roll options for engine 1.0.0' });
   await options.focus();
   await options.press('Enter');

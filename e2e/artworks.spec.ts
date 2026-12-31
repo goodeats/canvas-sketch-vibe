@@ -19,7 +19,9 @@ test('the artwork catalog lists rolls with provenance and variant summary', asyn
   await expect(card).toBeVisible();
   await expect(card).toContainText(roll.recipe);
   await expect(card).toContainText(`engine ${roll.engineVersion}`);
-  await expect(card).toContainText('No file variants yet');
+  await expect(card).not.toContainText('No file variants yet');
+  await expect(card).not.toContainText('No curation notes yet.');
+  await expect(card.locator('img')).toHaveCSS('object-fit', 'contain');
 });
 
 test('curation notes save, reload, and appear on the catalog card', async ({ page }) => {
@@ -59,6 +61,11 @@ test('a file variant can be added, reloaded, and deleted without deleting the ro
 
   await page.reload();
   await expect(page.getByText('Phone wallpaper')).toBeVisible();
+  await page.goto('/artworks');
+  await expect(page.getByRole('link').filter({ hasText: roll.seed }).first()).toContainText(
+    '1 variant · Phone wallpaper'
+  );
+  await page.goto(`/artworks/${roll.id}`);
   const variant = page.getByRole('listitem').filter({ hasText: 'Phone wallpaper' });
   page.on('dialog', (dialog) => dialog.accept());
   await variant.getByRole('button', { name: /Delete Phone wallpaper/ }).click();
