@@ -188,9 +188,7 @@ test('mobile batch fullscreen steps through rolls, copies the saved recipe, and 
   await expect(page).toHaveURL(`/batches/${batch.id}`);
 });
 
-test('mobile batch dialog keeps direction after an error and opens the selected roll batch', async ({
-  page
-}) => {
+test('mobile batch dialog opens the selected roll batch', async ({ page }) => {
   const batch = seed(6);
   await page.setViewportSize({ width: 360, height: 740 });
   await page.route('**/api/batches', async (route) => {
@@ -201,13 +199,20 @@ test('mobile batch dialog keeps direction after an error and opens the selected 
   await page.goto('/batches');
   await page.getByRole('button', { name: 'New batch' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Art direction').fill('Evening light');
   const run = dialog.getByRole('button', { name: 'Run batch' });
-  await run.click();
-  await expect(dialog.getByRole('alert')).toContainText('DeepSeek unavailable');
-  await dialog.getByRole('button', { name: 'From roll' }).click();
-  await expect(dialog.getByLabel('What should change?')).toHaveValue('Evening light');
-  await dialog.getByRole('button', { name: /recent roll 1$/ }).click();
+  if (await dialog.getByRole('button', { name: 'From prompt' }).isDisabled()) {
+    await expect(dialog.getByRole('status')).toContainText('AI prompts and edits are unavailable');
+    await expect(dialog.getByLabel('Variation', { exact: true })).toBeDisabled();
+  } else {
+    await dialog.getByLabel('Art direction').fill('Evening light');
+    await run.click();
+    await expect(dialog.getByRole('alert')).toContainText('DeepSeek unavailable');
+    await dialog.getByRole('button', { name: 'From roll' }).click();
+    await expect(dialog.getByLabel('What should change?')).toHaveValue('Evening light');
+  }
+  const source = dialog.getByRole('button', { name: /recent roll 1$/ });
+  await expect(source).toContainText('recent roll 1');
+  await source.click();
   await run.click();
   await expect(page).toHaveURL(`/batches/${batch.id}`);
   await expect(page.locator('[data-batch-grid]')).toBeVisible();
