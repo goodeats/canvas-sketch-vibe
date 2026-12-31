@@ -169,7 +169,7 @@ test('a preset opens from the picker without reading the filesystem in the brows
   await expect(page).toHaveURL(/preset=grid-minimal/);
   await expect(page.locator('[data-lab-preview] img')).toBeVisible();
   await page.getByRole('tab', { name: /^Piece\b/ }).click();
-  await expect(shown(page).getByLabel('Name', { exact: true })).toHaveValue('grid-minimal');
+  await expect(shown(page).getByLabel('Name', { exact: true })).toHaveValue('Grid Minimal');
 });
 
 test('the editor preset gallery filters and finds uncurated fixtures at phone width', async ({ page }) => {
@@ -330,51 +330,64 @@ test('save stores a child of the opened roll', async ({ page, request }) => {
   expect((await listRolls(request)).find((item) => item.id === roll.id)?.seed).toBe('alpha-seed');
 });
 
-test('saving a blank recipe without a name shows one inline error and focuses Name', async ({
-  page,
-  request
-}) => {
-  const name = `blank-save-${Date.now()}`;
-  const before = await listRolls(request);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/lab');
-  await chooseBlankCanvas(page);
-  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
-  await openControls(page);
-  const panel = shown(page);
-  const nameField = panel.getByLabel('Name', { exact: true });
-  await expect(panel.getByRole('tab', { name: 'Layers' })).toHaveAttribute('aria-selected', 'true');
+for (const width of [375, 1440]) {
+  test(`Lab saves a named roll at ${width}px`, async ({ page, request }) => {
+    const name = `Night Sky ${Date.now()}`;
+    const before = await listRolls(request);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/lab');
+    await chooseBlankCanvas(page);
+    await openControls(page);
+    const panel = shown(page);
+    const inline = panel.getByLabel('Roll name');
+    await expect(inline).toBeInViewport();
+    await inline.fill('Night');
+    await panel.getByRole('tab', { name: /^Piece/ }).click();
+    const nameField = panel.getByLabel('Name', { exact: true });
+    await expect(nameField).toHaveValue('Night');
+    await nameField.fill(name);
+    await expect(inline).toHaveValue(name);
+    await assertNoOverflow(page);
 
-  await panel.getByRole('button', { name: 'Save roll' }).click();
-
-  const inline = panel.getByText('Add a name before saving.', { exact: true });
-  await expect(inline).toHaveCount(1);
-  await expect(panel.getByRole('tab', { name: /^Piece\b/ })).toHaveAttribute(
-    'aria-selected',
-    'true'
-  );
-  await expect(seedField(page)).not.toHaveValue('');
-  await expect(nameField).toBeFocused();
-  await expect(nameField).toHaveValue('');
-  await expect(nameField).toHaveAttribute('aria-invalid', 'true');
-  await expect(panel.getByText(/recipe needs a name/i)).toHaveCount(0);
-  await expect(panel.getByText(/Expected JSON/i)).toHaveCount(0);
-  expect(idsOf(await listRolls(request))).toEqual(idsOf(before));
-
-  await nameField.fill(name);
-  await expect(inline).toHaveCount(0);
-  await panel.getByRole('button', { name: 'Save roll' }).click();
-  await page.waitForURL((url) => {
-    const id = url.searchParams.get('rollId');
-    return Boolean(id && !before.some((roll) => roll.id === id));
+    await panel.getByRole('button', { name: 'Save roll' }).click();
+    await page.waitForURL((url) => {
+      const id = url.searchParams.get('rollId');
+      return Boolean(id && !before.some((roll) => roll.id === id));
+    });
+    const savedId = new URL(page.url()).searchParams.get('rollId');
+    if (!savedId) throw new Error('blank save did not open the new roll');
+    created.push(savedId);
+    createdRecipes.push(name);
+    await expect(page.getByRole('link', { name: 'View in Rolls' })).toHaveAttribute(
+      'href',
+      `/rolls/${savedId}`
+    );
+    const saved = (await listRolls(request)).find((item) => item.id === savedId);
+    expect(saved?.recipe).toBe(name);
   });
-  const savedId = new URL(page.url()).searchParams.get('rollId');
-  if (!savedId) throw new Error('blank save did not open the new roll');
-  created.push(savedId);
-  createdRecipes.push(name);
-  await expect(seedField(page)).not.toHaveValue('');
-  const saved = (await listRolls(request)).find((item) => item.id === savedId);
-  expect(saved?.recipe).toBe(name);
+}
+test('Lab save shortcuts show errors and link to the fallback roll', async ({ page, request }) => {
+  await page.goto('/lab?preset=grid-minimal');
+  await openControls(page);
+  const inline = shown(page).getByLabel('Roll name');
+  await inline.fill('');
+  await page.route('**/api/rolls', (route) => route.fulfill({ status: 500, json: {} }), { times: 1 });
+  await inline.press('ControlOrMeta+Enter');
+  await expect(shown(page).getByText('Could not save. Try again.')).toBeVisible();
+  const link = page.getByRole('link', { name: 'View in Rolls' });
+  await expect(link).toHaveCount(0);
+  await inline.press('ControlOrMeta+Shift+Enter');
+  await page.waitForURL(/rollId=/);
+  const id = new URL(page.url()).searchParams.get('rollId');
+  if (!id) throw new Error('Missing roll');
+  created.push(id);
+  createdRecipes.push('Grid Minimal');
+  await expect(link).toHaveAttribute('href', `/rolls/${id}`);
+  expect((await listRolls(request)).find((item) => item.id === id)?.recipe).toBe('Grid Minimal');
+  await link.focus();
+  await expect(link).toBeFocused();
+  await link.press('Enter');
+  await expect(page).toHaveURL(`/rolls/${id}`);
 });
 
 test('re-roll saves a new seed as a child', async ({ page, request }) => {
@@ -387,6 +400,7 @@ test('re-roll saves a new seed as a child', async ({ page, request }) => {
   await page.waitForURL((url) => url.searchParams.get('rollId') !== roll.id);
   const childId = new URL(page.url()).searchParams.get('rollId');
   if (!childId) throw new Error('re-roll did not open the child');
+  await expect(page.getByRole('link',{name:'View in Rolls'})).toHaveAttribute('href',`/rolls/${childId}`);
   created.push(childId);
   await page.getByRole('tab', { name: /^Piece\b/ }).click();
   const seed = await seedField(page).inputValue();

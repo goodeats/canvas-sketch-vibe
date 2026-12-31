@@ -27,6 +27,7 @@ export type LabExportTarget = {
 };
 
 export type LabDocumentHotkeyHandlers = {
+  onSaveRoll: (reroll: boolean) => void;
   enabled: boolean;
   paletteEnabled: boolean;
   paletteOpen: boolean;
@@ -82,6 +83,10 @@ export function useLabDocumentHotkeys(handlers: LabDocumentHotkeyHandlers) {
     onPasteLayer,
     onPasteRecipe
   } = handlers;
+
+  const saveOptions = { enabled: paletteEnabled && !paletteOpen, preventDefault: true, ignoreInputs: false };
+  useHotkey('Mod+Enter', () => handlers.onSaveRoll(false), saveOptions);
+  useHotkey('Mod+Shift+Enter', () => handlers.onSaveRoll(true), saveOptions);
 
   useHotkey(
     appHotkeys['lab.undo'],

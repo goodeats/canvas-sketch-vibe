@@ -111,8 +111,29 @@ export function LabControls({
     }
     previousScope.current = scope;
   }, [scope]);
+  const nameProps = {
+    value: recipe?.name ?? '',
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+      if (!recipe) return;
+      const value = event.currentTarget.value;
+      onRecipe(
+        editRecipe(recipe, (draft) => {
+          if (value) draft.name = value;
+          else delete draft.name;
+        })
+      );
+    }
+  };
   const actions = (
     <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,0.9fr)] gap-1.5">
+      <Input
+        aria-label="Roll name"
+        placeholder="Roll name"
+        autoComplete="off"
+        className="col-span-full min-h-11 text-base"
+        {...nameProps}
+      />
+
       <IconButton
         variant="default"
         className="lab-inspector-action w-full px-2"
@@ -235,15 +256,7 @@ export function LabControls({
                       autoComplete="off"
                       aria-invalid={invalid || undefined}
                       className="min-h-11 text-base"
-                      value={recipe.name ?? ''}
-                      onChange={(event) =>
-                        onRecipe(
-                          editRecipe(recipe, (draft) => {
-                            if (event.target.value === '') delete draft.name;
-                            else draft.name = event.target.value;
-                          })
-                        )
-                      }
+                      {...nameProps}
                     />
                   )}
                 </Field>

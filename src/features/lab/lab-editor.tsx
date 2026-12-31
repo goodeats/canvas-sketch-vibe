@@ -9,6 +9,7 @@ import { EditorLayout } from '@/components/layout/editor-layout';
 import { ExportReadySheet } from '@/features/export/export-ready-sheet';
 import type { ReadyExport } from '@/features/export/share-export';
 import { RollViewer, RollViewerButton } from '@/features/rolls/components/roll-viewer';
+import { toastSavedArtwork } from '@/lib/saved-artwork';
 import type { LabInspectorState } from './controls/layer-fields';
 import { serializeLabClipboard } from './lab-clipboard';
 import { LabComposer } from './lab-composer';
@@ -42,7 +43,7 @@ import {
   toggleHidden,
   visibleRecipe
 } from './lab-layers';
-import { describeSaveFailure, missingNameFailure } from './lab-save-error';
+import { describeSaveFailure } from './lab-save-error';
 import { OVERALL, remapLayers } from './lab-shared';
 import { LabStage } from './lab-stage';
 import { LabStart } from './lab-start';
@@ -110,9 +111,17 @@ function LabSession({
   const [viewingRoll, setViewingRoll] = useState<string | null>(null);
   const threadFrames = open.threadFrames ?? [];
   const [startOpen, setStartOpen] = useState(!source && !open.error);
-  const [recipe, setRecipe] = useState<RecipeDraft | null>(() =>
-    source ? asDraft(source.recipe) : open.error ? blankRecipe() : null
-  );
+  const fallbackName =
+    source?.kind === 'preset'
+      ? source.name.replace(/[-_]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
+      : 'Untitled Roll';
+  const [recipe, setRecipe] = useState<RecipeDraft | null>(() => {
+    if (!source) return open.error ? { ...blankRecipe(), name: fallbackName } : null;
+    const draft = asDraft(source.recipe);
+    if (source.kind === 'preset' && draft.name === source.name) draft.name = fallbackName;
+    else if (!draft.name?.trim()) draft.name = source.name || fallbackName;
+    return draft;
+  });
   const [layerKeys, setLayerKeys] = useState<string[]>(() => createLayerKeys(recipe?.layers.length ?? 0));
   const [selectedLayerKey, setSelectedLayerKey] = useState<string | null>(() => layerKeys[0] ?? null);
   const [openSections, setOpenSections] = useState<LabInspectorState['openSections']>({});
@@ -240,6 +249,7 @@ function LabSession({
     history.clear();
     bumpHistory();
     const next = blankRecipe();
+    next.name = 'Untitled Roll';
     const nextSeed = newSeed();
     const nextKeys = createLayerKeys(next.layers.length);
     const layer = next.layers[0];
@@ -429,18 +439,12 @@ function LabSession({
 
   async function persist(nextSeed: string) {
     if (!recipe) return;
-    if (!recipe.name?.trim()) {
-      const failure = missingNameFailure();
-      setSaveError(failure.message);
-      setForcedIssues(failure.issues);
-      setForcedError(null);
-      focusControl({ key: 'name', label: 'Name', path: 'name' });
-      return;
-    }
+    const name = recipe.name?.trim() || (parentRollId ? 'Untitled Roll' : fallbackName);
+    const namedRecipe = { ...recipe, name };
     setPending(true);
     setSaveError(null);
     try {
-      const parsed = parseLabDraft(recipe);
+      const parsed = parseLabDraft(namedRecipe);
       // PNG decoding and high-density rendering happen on the server.
       if (!hasLabImage(recipe) && recipeItemCount(parsed) <= LAB_INLINE_SVG_ITEM_CEILING) {
         generate(parsed, nextSeed, engineVersion);
@@ -450,11 +454,11 @@ function LabSession({
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'application/json' },
         body: JSON.stringify({
-          recipe,
+          recipe: namedRecipe,
           seed: nextSeed,
           engineVersion,
           ...(parentRollId ? { parentRollId } : {}),
-          ...(recipe.name ? { name: recipe.name } : {})
+          name
         })
       });
       const body = (await response.json()) as {
@@ -462,7 +466,7 @@ function LabSession({
         issues?: LabIssue[];
         roll?: { id: string };
       };
-      if (!response.ok || !body.roll) {
+      if (!response.ok || !body.roll?.id) {
         const failure = describeSaveFailure(body);
         setSaveError(failure.message);
         setForcedIssues(failure.issues.length > 0 ? failure.issues : null);
@@ -471,11 +475,14 @@ function LabSession({
         }
         return;
       }
+      toastSavedArtwork('Roll', 'Rolls', `/rolls/${body.roll.id}`);
       setParentRollId(body.roll.id);
       preserveLabHistoryAcrossNavigation();
       navigate(`/lab?rollId=${body.roll.id}`);
     } catch (caught) {
-      noteFailure(caught);
+      if (caught instanceof TypeError || caught instanceof SyntaxError)
+        setSaveError('Could not save. Try again.');
+      else noteFailure(caught);
     } finally {
       setPending(false);
     }
@@ -494,7 +501,15 @@ function LabSession({
         }
       : null;
 
+  function saveRoll(reroll = false) {
+    if (!labExportTarget || pending) return;
+    const nextSeed = reroll ? newSeed() : seed;
+    if (reroll) setSeed(nextSeed);
+    void persist(nextSeed);
+  }
+
   useLabDocumentHotkeys({
+    onSaveRoll: saveRoll,
     enabled: !startOpen && viewingRoll === null,
     paletteEnabled: !startOpen && !flipbook && viewingRoll === null,
     paletteOpen: composerOpen,
@@ -579,14 +594,8 @@ function LabSession({
         clearForced();
         setSeed(newSeed());
       }}
-      onSave={() => {
-        void persist(seed);
-      }}
-      onReroll={() => {
-        const nextSeed = newSeed();
-        setSeed(nextSeed);
-        void persist(nextSeed);
-      }}
+      onSave={() => saveRoll()}
+      onReroll={() => saveRoll(true)}
     />
   );
 
