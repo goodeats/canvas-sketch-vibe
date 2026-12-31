@@ -8,11 +8,11 @@ function Wall() {
   return (
     <JustifiedGrid>
       {rolls.map((roll) => (
-        <JustifiedItem key={roll.id} ratio={roll.canvasWidth / roll.canvasHeight}>
+        <JustifiedItem key={roll.id}>
           <img
             src={thumbnail}
             alt=""
-            className="size-full rounded-[6px] bg-mat object-cover ring-1 ring-mat-ring ring-inset"
+            className="aspect-square w-full rounded-[6px] bg-mat object-contain ring-1 ring-mat-ring ring-inset"
           />
         </JustifiedItem>
       ))}

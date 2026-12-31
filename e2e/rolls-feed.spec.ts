@@ -265,7 +265,7 @@ test('the phone bottom tabs show Rolls, Lab, Studio, and More', async ({ page })
 test('the phone feed is a two-column gallery clearing the tab bar, and search is a bottom sheet', async ({
   page
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 375, height: 844 });
   await page.goto('/rolls');
   await waitForRolls(page);
 
@@ -286,10 +286,11 @@ test('the phone feed is a two-column gallery clearing the tab bar, and search is
   if (!left || !right) throw new Error('the phone feed did not render two cards');
   expect(left.y).toBe(right.y);
   expect(left.width).toBe(right.width);
+  expect(left.height).toBe(right.height);
   expect(left.width).toBeGreaterThan(150);
   expect(right.x).toBeGreaterThan(left.x + left.width);
   expect(left.x).toBeGreaterThanOrEqual(0);
-  expect(right.x + right.width).toBeLessThanOrEqual(390);
+  expect(right.x + right.width).toBeLessThanOrEqual(375);
 
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const lastCard = await cards.last().boundingBox();
@@ -309,7 +310,7 @@ test('the phone feed is a two-column gallery clearing the tab bar, and search is
   const box = await sheet.boundingBox();
   if (!box) throw new Error('the search sheet was not measured');
   expect(Math.round(box.x)).toBe(0);
-  expect(Math.round(box.width)).toBe(390);
+  expect(Math.round(box.width)).toBe(375);
   expect(box.height).toBeLessThanOrEqual(844 * 0.85 + 1);
   const scrolls = await sheet.evaluate((dialog) => {
     const region = dialog.querySelector('[data-scroll-region="search"]');
