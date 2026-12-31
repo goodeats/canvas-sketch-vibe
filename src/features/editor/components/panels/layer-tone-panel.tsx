@@ -15,6 +15,7 @@ import {
 } from '@shared/sketch';
 import { useFormContext } from 'react-hook-form';
 import { ListDesignPanel, SidebarNumberField, SidebarSelectField } from '@/components/sidebar';
+import { Slider } from '@/components/ui/slider';
 import {
   useActiveLayer,
   useActiveLayerHasSourceImage,
@@ -171,14 +172,13 @@ export function LayerTonePanel({ engineVersion, toneReady }: LayerTonePanelProps
                 {sliderAmount.toFixed(2)}
               </span>
             </div>
-            <input
-              type="range"
+            <Slider
               min={-1}
               max={1}
               step={0.01}
               value={sliderAmount}
               aria-label="Tone amount"
-              className="min-h-11 w-full min-w-0 cursor-pointer accent-foreground"
+              className="w-full cursor-pointer accent-foreground"
               onChange={(event) => updateTone((next) => setToneAmountOn(next, event.target.valueAsNumber))}
             />
           </div>

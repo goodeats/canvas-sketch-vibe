@@ -23,6 +23,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Slider } from '@/components/ui/slider';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { type ExportTarget, previewExportFilename } from './build-export-request';
 import { downloadExport, toastExportSuccess } from './download-export';
@@ -241,10 +242,9 @@ function ExportSheetFields({
       {preset.format === 'webp' || preset.format === 'jpg' ? (
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="export-quality">Quality ({preset.quality})</Label>
-          <Input
+          <Slider
             id="export-quality"
-            className="min-h-11"
-            type="range"
+            className="w-full"
             min={1}
             max={100}
             value={preset.quality || EXPORT_QUALITY_DEFAULT}

@@ -94,7 +94,7 @@ select {
 }
 
 /* Prevent iOS Safari focus zoom while keeping pinch zoom available. */
-@media (pointer: coarse), (max-width: 767px) {
+@media (any-pointer: coarse), (width < 48rem) {
   input,
   textarea,
   select {
@@ -722,7 +722,7 @@ a {
 }
 
 /* Keep touch targets and mobile input text full size in the Details sheet. */
-@media (min-width: 1024px) and (pointer: fine) {
+@media (min-width: 1024px) and (pointer: fine) and (not (any-pointer: coarse)) {
   .app-panels:not([data-layout="phone"]) .lab-inspector-summary {
     min-height: 2rem;
   }
@@ -960,4 +960,45 @@ a {
 
 .lab-controls[data-wide] > .lab-inspector-body {
   overflow-y: auto;
+}
+
+/* Keep the real control box tappable even when a caller uses compact utilities. */
+@custom-variant touch-ui {
+  @media (width < 48rem), (any-pointer: coarse) {
+    @slot;
+  }
+}
+
+@media (width < 48rem), (any-pointer: coarse) {
+  .group\/button,
+  [data-slot="button"],
+  [data-slot="sidebar-trigger"],
+  [data-slot="opacity-trigger"],
+  [data-slot="sidebar-menu-button"],
+  [data-slot="sidebar-menu-sub-button"],
+  [data-slot="select-trigger"],
+  [data-slot="select-item"],
+  [data-slot="tabs-trigger"],
+  [data-slot="radio-group-item"],
+  [data-slot^="dropdown-menu-"][role^="menuitem"],
+  [data-slot="input"],
+  [data-slot="input-group-control"],
+  [data-slot="textarea"],
+  .inspector-input {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  input[data-slot],
+  textarea[data-slot],
+  .inspector-input,
+  [data-slot="select-trigger"] {
+    font-size: 16px;
+  }
+
+  [data-slot="input-group"],
+  [data-slot="tabs-list"] {
+    height: auto;
+    flex-wrap: wrap;
+  }
 }

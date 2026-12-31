@@ -1,9 +1,10 @@
 import { pingPongOrder } from '@canvas-sketch-vibe/triangle-core';
 import type { LabThreadFrame } from '@shared/rolls/lab';
 import { ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useId, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
+import { Slider } from '@/components/ui/slider';
 import { RollViewerButton } from '@/features/rolls/components/roll-viewer';
 import { OnionSkin } from './onion-skin';
 import { frameImageSrc, frameNeighbours } from './thread-frames';
@@ -37,6 +38,7 @@ export function ThreadFlipbook({
 }) {
   const count = frames.length;
   const canPlay = count > 1;
+  const sliderId = useId();
   const [index, setIndex] = useState(0);
   // Start paused on SSR/first paint so Pause is not clickable until hydration
   // attaches React handlers (Playwright was clicking inert SSR markup).
@@ -225,10 +227,10 @@ export function ThreadFlipbook({
             <span className="sm:hidden">Next</span>
           </IconButton>
         </div>
-        <label className="flex min-h-11 min-w-0 items-center gap-3 text-sm">
+        <label htmlFor={sliderId} className="flex min-h-11 min-w-0 items-center gap-3 text-sm">
           <span className="sr-only">Frame</span>
-          <input
-            type="range"
+          <Slider
+            id={sliderId}
             min={0}
             max={Math.max(0, count - 1)}
             step={1}
@@ -236,7 +238,7 @@ export function ThreadFlipbook({
             disabled={!canPlay}
             aria-label="Frame"
             aria-valuetext={`Frame ${currentIndex + 1} of ${count}, seed ${frame.seed}`}
-            className="h-11 min-w-0 flex-1 accent-foreground"
+            className="flex-1 accent-foreground"
             onChange={(event) => {
               setPlaying(false);
               showFrame(event.target.valueAsNumber);

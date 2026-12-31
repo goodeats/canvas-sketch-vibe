@@ -1,10 +1,12 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Slider } from '@/components/ui/slider';
 import { clearBackground } from '../clear-background';
 
 export function BackgroundCutout({ uri, apply }: { uri: string; apply: (uri: string) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const original = useRef<ImageData | null>(null);
+  const sliderId = useId();
   const [open, setOpen] = useState(false);
   const [seed, setSeed] = useState<number | null>(null);
   const [tolerance, setTolerance] = useState(32);
@@ -79,11 +81,11 @@ export function BackgroundCutout({ uri, apply }: { uri: string; apply: (uri: str
           }}
         />
       </button>
-      <label className="text-sm">
+      <label htmlFor={sliderId} className="text-sm">
         Color tolerance · {tolerance}
-        <input
+        <Slider
+          id={sliderId}
           className="block h-11 w-full"
-          type="range"
           min={0}
           max={128}
           value={tolerance}

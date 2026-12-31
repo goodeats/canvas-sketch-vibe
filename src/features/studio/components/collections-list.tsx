@@ -12,11 +12,12 @@ import {
   collectionPath
 } from '@shared/studio/collections';
 import { Layers, Plus, Trash2 } from 'lucide-react';
-import { Form, Link, useNavigation } from 'react-router';
+import { Form, useNavigation } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { StandaloneLink } from '@/components/ui/standalone-link';
 import { Textarea } from '@/components/ui/textarea';
 
 function ChipList({ items, empty }: { items: string[]; empty: string }) {
@@ -40,12 +41,7 @@ function CollectionCard({ collection }: { collection: CollectionSummary }) {
       <div className="flex min-w-0 items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col gap-1">
           <h2 className="min-w-0 text-base font-medium break-words">
-            <Link
-              to={collectionPath(collection.id)}
-              className="underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              {collection.name}
-            </Link>
+            <StandaloneLink to={collectionPath(collection.id)}>{collection.name}</StandaloneLink>
           </h2>
           <p className="text-muted-foreground text-xs">
             {collectionArtworkCount(collection.artworkCount)} · updated {formatCreated(collection.updatedAt)}

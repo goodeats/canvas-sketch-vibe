@@ -1,5 +1,6 @@
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
 import { SidebarField } from './sidebar-field';
 
@@ -79,15 +80,14 @@ export function SidebarPercentSlider({
         </Label>
         <span className="text-xs tabular-nums text-muted-foreground">{clampedValue}</span>
       </div>
-      <input
+      <Slider
         id={sliderId}
         aria-label={`${label} slider`}
-        type="range"
         min={min}
         max={max}
         step={step}
         value={clampedValue}
-        className="h-1.5 w-full min-w-0 cursor-pointer accent-primary"
+        className="w-full cursor-pointer accent-primary"
         onChange={(event) => onValueChange(clampPercent(Number(event.target.value), min, max))}
       />
     </div>

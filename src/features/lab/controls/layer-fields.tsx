@@ -4,6 +4,7 @@ import { type ReactNode, useId, useRef, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Slider } from '@/components/ui/slider';
 import { BLEND_HELP_TEXT } from '@/lib/layer-copy';
 import { cn } from '@/lib/utils';
 import {
@@ -134,14 +135,13 @@ function OpacityField({
                 className="min-h-11 text-base tabular-nums"
                 {...inputProps}
               />
-              <input
-                type="range"
+              <Slider
                 aria-label="Opacity slider"
                 min={0}
                 max={1}
                 step={0.01}
                 value={sliderValue}
-                className="h-1.5 w-full min-w-0 cursor-pointer accent-primary"
+                className="w-full cursor-pointer accent-primary"
                 onChange={(event) => {
                   const next = Number(event.target.value);
                   if (Number.isFinite(next)) onChange(Math.min(1, Math.max(0, next)));

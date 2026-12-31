@@ -1,3 +1,4 @@
+import { Slider } from '@/components/ui/slider';
 import {
   engineSupportsTone,
   setTone,
@@ -140,13 +141,12 @@ export function LayerToneFields({
           <Field label="Amount" path={`${tonePath}.amount`} issues={issues}>
             {(id, invalid) => (
               <div className="flex min-w-0 items-center gap-3">
-                <input
+                <Slider
                   id={id}
-                  type="range"
                   min={-1}
                   max={1}
                   step={0.01}
-                  className="min-h-11 min-w-0 flex-1 accent-foreground"
+                  className="flex-1 accent-foreground"
                   aria-invalid={invalid || undefined}
                   value={Number.isFinite(amount) ? Math.min(1, Math.max(-1, amount)) : 0}
                   onChange={(event) => edit((next) => setToneAmount(next, event.target.valueAsNumber))}
