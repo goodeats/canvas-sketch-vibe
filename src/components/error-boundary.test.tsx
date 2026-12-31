@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 import { expect, it } from 'vitest';
 import { requiresSignIn, signInHref } from '@/lib/sign-in';
 import { GalleryErrorPage, GeneralErrorBoundary } from './error-boundary';
@@ -53,12 +53,17 @@ it('falls back to sign in when root loader data is missing', () => {
   expect(renderError(error, false, false)).toContain('href="/login"');
   expect(renderError(error, false, false)).not.toContain('href="/rolls"');
 });
-it('renders the gallery error page outside a data router', () => {
-  const html = renderToStaticMarkup(
-    <MemoryRouter>
-      <GalleryErrorPage status={404} title="We can't find this page" body="The link may be broken." />
-    </MemoryRouter>
-  );
+it('offers sign in on a standalone gallery error page without root data', () => {
+  const router = createMemoryRouter([
+    {
+      id: 'root',
+      path: '/',
+      element: (
+        <GalleryErrorPage status={404} title="We can't find this page" body="The link may be broken." />
+      )
+    }
+  ]);
+  const html = renderToStaticMarkup(<RouterProvider router={router} />);
   expect(html).toContain('Go to sign in');
   expect(html).toContain('href="/login"');
 });
