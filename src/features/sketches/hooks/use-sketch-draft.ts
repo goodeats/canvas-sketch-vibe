@@ -1,6 +1,7 @@
 import type { SketchDraft, SketchListItem } from '@shared/sketch';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { useSketchHistory } from '@/hooks/use-sketch-history';
 import { buildDraftFromSketch, buildPreviewSketch, createEmptyDraft } from '../model/sketch-draft';
 import type { SketchWorkspaceMode } from '../model/sketch-workspace-mode';
 
@@ -28,7 +29,7 @@ export function useSketchDraft({ actionData, selectedSketch, sketchCount }: UseS
     [selectedSketch, sketchCount]
   );
   const [baseline, setBaseline] = useState(load);
-  const [draft, setDraft] = useState(baseline);
+  const { draft, edit: setDraft, loadDraft, savedDraft, history } = useSketchHistory(baseline);
   const submitted = useRef<SketchDraft | null>(null);
   const lastLocation = useRef(key);
   const lastAction = useRef(actionData);
@@ -47,7 +48,16 @@ export function useSketchDraft({ actionData, selectedSketch, sketchCount }: UseS
     const sketchId = selectedSketch?.id ?? null;
     const sketchChanged = lastSketchId.current !== sketchId;
     if (actionChanged) lastAction.current = actionData;
-    if (sketchChanged) lastSketchId.current = sketchId;
+    if (sketchChanged) {
+      lastSketchId.current = sketchId;
+      lastLocation.current = key;
+      submitted.current = null;
+      absorbSameSketchNavigation.current = false;
+      const saved = load();
+      setBaseline(saved);
+      loadDraft(saved);
+      return;
+    }
 
     if (actionChanged && actionData?.ok === false) {
       if (navigated) lastLocation.current = key;
@@ -63,7 +73,7 @@ export function useSketchDraft({ actionData, selectedSketch, sketchCount }: UseS
       submitted.current = null;
       const saved = load();
       setBaseline(saved);
-      setDraft((current) => reconcileSave(saved, snapshot, current));
+      savedDraft((current) => reconcileSave(saved, snapshot, current));
       return;
     }
 
@@ -75,21 +85,22 @@ export function useSketchDraft({ actionData, selectedSketch, sketchCount }: UseS
     if (navigated) {
       lastLocation.current = key;
       if (submitted.current) return;
-      if (absorbSameSketchNavigation.current && !sketchChanged) {
+      if (absorbSameSketchNavigation.current) {
         absorbSameSketchNavigation.current = false;
         return;
       }
       absorbSameSketchNavigation.current = false;
       const saved = load();
       setBaseline(saved);
-      setDraft(saved);
+      loadDraft(saved);
     }
-  }, [key, actionData, load, selectedSketch?.id]);
+  }, [key, actionData, load, loadDraft, savedDraft, selectedSketch?.id]);
 
   const previewSketch = useMemo(() => buildPreviewSketch(draft, selectedSketch), [draft, selectedSketch]);
   return {
     draft,
     setDraft,
+    history,
     previewSketch,
     isDirty: JSON.stringify(draft) !== JSON.stringify(baseline),
     resetDraft: () => setDraft(baseline),

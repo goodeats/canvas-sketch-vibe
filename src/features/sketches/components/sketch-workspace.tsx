@@ -13,6 +13,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { WorkspaceModeSelect } from '@/components/layout/workspace-mode-toggle';
 import { Card, CardContent } from '@/components/ui/card';
+import { SketchHistoryContext } from '@/hooks/use-sketch-history';
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
 import { ConfirmDeleteDialog } from '@/registry/radix-nova/blocks/sketch-workspace/components/confirm-delete-dialog';
 import { DuplicateSketchDialog } from '@/registry/radix-nova/blocks/sketch-workspace/components/duplicate-sketch-dialog';
@@ -47,7 +48,7 @@ export function SketchWorkspace({ mode, sketches, selectedSketch = null }: Sketc
     actionError
   } = useSketchActions();
 
-  const { draft, setDraft, previewSketch, resetDraft, markSubmitted, isDirty } = useSketchDraft({
+  const { draft, history, setDraft, previewSketch, resetDraft, markSubmitted, isDirty } = useSketchDraft({
     mode,
     actionData,
     selectedSketch,
@@ -70,7 +71,7 @@ export function SketchWorkspace({ mode, sketches, selectedSketch = null }: Sketc
   };
 
   return (
-    <>
+    <SketchHistoryContext.Provider value={history}>
       {dialog}
       <SketchWorkspaceShell
         sketchName={previewSketch.name || 'Untitled Sketch'}
@@ -194,6 +195,6 @@ export function SketchWorkspace({ mode, sketches, selectedSketch = null }: Sketc
           }}
         />
       ) : null}
-    </>
+    </SketchHistoryContext.Provider>
   );
 }
