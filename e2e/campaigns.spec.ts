@@ -16,6 +16,7 @@ async function createCampaign(
 ) {
   await page.goto('/campaigns');
   await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+  await page.getByRole('button', { name: 'New campaign' }).first().click();
   await page.getByLabel('Name').fill(name);
   if (options.offerName) {
     await page.getByLabel('Offer').selectOption({ label: options.offerName });
@@ -24,7 +25,15 @@ async function createCampaign(
   await page.getByLabel('Status').selectOption(options.status ?? 'draft');
   await page.getByLabel('Hypothesis').fill(options.hypothesis ?? 'Calm copy wins.');
   await page.getByRole('button', { name: 'Create campaign' }).click();
-  await expect(page.getByRole('status')).toContainText('created');
+  const toast = page.locator('[data-sonner-toast][data-type=success]');
+  await expect(toast).toContainText('created');
+  const href = await page.getByRole('link', { name: name, exact: true }).getAttribute('href');
+  await expect(toast.getByRole('link', { name: 'View campaign' })).toHaveAttribute('href', href ?? 'missing');
+  await expect(page.getByRole('button', { name: 'New campaign' }).first()).toBeFocused();
+  await page.getByRole('button', { name: 'New campaign' }).first().click();
+  await expect(page.getByLabel('Name')).toHaveValue('');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'New campaign' }).first()).toBeFocused();
 }
 
 async function openCampaign(page: Page, name: string) {
@@ -42,7 +51,7 @@ test('create a campaign, add a variant, declare a winner, and reload', async ({ 
     status: 'active'
   });
 
-  const card = page.getByRole('listitem').filter({ hasText: name });
+  const card = page.getByRole('main').getByRole('listitem').filter({ hasText: name });
   await expect(card).toContainText('Calm nursery beats bold graphic.');
   await expect(card).toContainText('orders');
 
@@ -139,4 +148,22 @@ test('edit a variant, cancel restores defaults, and invalid metric shows an erro
   await expect(page.getByRole('alert')).toContainText('Metric value must be a number.');
   await expect(savedRow.getByLabel('Angle name')).toHaveValue('bold graphic');
   await expect(page.getByRole('table')).toContainText('bold graphic');
+});
+
+test('invalid campaign keeps the draft in the dialog', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto('/campaigns');
+  await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+  const trigger = page.getByRole('button', { name: 'New campaign' }).first();
+  await trigger.press('Enter');
+  const dialog = page.getByRole('dialog');
+  const field = dialog.getByLabel('Name');
+  await field.fill('   ');
+  await dialog.getByLabel('Metric label').fill('orders');
+  await dialog.getByLabel('Hypothesis').fill('More orders');
+  await dialog.getByRole('button', { name: 'Create campaign' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Name is required');
+  await expect(field).toHaveValue('   ');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(trigger).toBeFocused();
 });

@@ -22,12 +22,24 @@ async function createCollection(
 ) {
   await page.goto('/collections');
   await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+  await page.getByRole('button', { name: 'New collection' }).first().click();
   await page.getByLabel('Name').fill(name);
   await page.getByLabel('Description').fill(options.description ?? '');
   await page.getByLabel('Tags').fill(options.tags ?? '');
   await page.getByLabel('Keywords').fill(options.keywords ?? '');
   await page.getByRole('button', { name: 'Create collection' }).click();
-  await expect(page.locator('[data-sonner-toast][data-type=success] [data-title]')).toContainText('created');
+  const toast = page.locator('[data-sonner-toast][data-type=success]');
+  await expect(toast).toContainText('created');
+  const href = await page.getByRole('link', { name: name, exact: true }).getAttribute('href');
+  await expect(toast.getByRole('link', { name: 'View collection' })).toHaveAttribute(
+    'href',
+    href ?? 'missing'
+  );
+  await expect(page.getByRole('button', { name: 'New collection' }).first()).toBeFocused();
+  await page.getByRole('button', { name: 'New collection' }).first().click();
+  await expect(page.getByLabel('Name')).toHaveValue('');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'New collection' }).first()).toBeFocused();
 }
 
 async function openCollection(page: Page, name: string) {
@@ -211,6 +223,7 @@ test('phone keeps duplicate collection input and action above navigation', async
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/collections');
   await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+  await page.getByRole('button', { name: 'New collection' }).first().click();
   const name = page.getByLabel('Name');
   await name.fill('nursery-palette');
   const create = page.getByRole('button', { name: 'Create collection' });
@@ -230,6 +243,7 @@ test('phone keeps duplicate collection input and action above navigation', async
   await expect
     .poll(() => create.evaluate((el) => el.getBoundingClientRect().bottom))
     .toBeLessThanOrEqual(top + 1);
+  await page.getByRole('button', { name: 'Cancel' }).click();
   const last = page.getByRole('main').getByRole('button').last();
   await last.evaluate((el) => el.scrollIntoView({ block: 'end' }));
   await expect

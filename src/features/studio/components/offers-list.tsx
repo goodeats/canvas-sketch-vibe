@@ -14,10 +14,11 @@ import {
   offerArtworkCount,
   offerPath
 } from '@shared/studio/offers';
-import { Package, Plus, Trash2 } from 'lucide-react';
-import { Form, Link, useNavigation } from 'react-router';
+import { Package, Trash2 } from 'lucide-react';
+import { Form, Link } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useCreateItemDialog } from '@/components/ui/create-item-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -99,159 +100,146 @@ export function OffersList({
   artworks: ArtworkSummary[];
   result?: OfferActionResult | null;
 }) {
-  const navigation = useNavigation();
-  const busy = navigation.state !== 'idle';
+  const create = useCreateItemDialog({
+    item: 'offer',
+    description: 'An offer needs at least one artwork. You can add more artworks after it exists.',
+    disabled: artworks.length === 0,
+    fields: (
+      <div className="grid min-w-0 gap-3 md:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Label htmlFor="offer-name">Name</Label>
+          <Input
+            id="offer-name"
+            name="name"
+            required
+            maxLength={OFFER_NAME_MAX}
+            placeholder="Nursery digital pack"
+            className="min-h-11 text-base"
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Label htmlFor="offer-artwork">Artwork</Label>
+          {artworks.length === 0 ? (
+            <p className="text-muted-foreground text-sm leading-6">
+              No rolled artworks exist yet. Roll one in the Lab, then create an offer.
+            </p>
+          ) : (
+            <select
+              id="offer-artwork"
+              name="rollId"
+              required
+              defaultValue={artworks[0]?.id ?? ''}
+              className="border-input bg-background min-h-11 w-full min-w-0 rounded-lg border px-2 text-base"
+            >
+              {artworks.map((artwork) => (
+                <option key={artwork.id} value={artwork.id}>
+                  {artwork.recipe} · {artwork.seed}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Label htmlFor="offer-format">Format</Label>
+          <select
+            id="offer-format"
+            name="format"
+            defaultValue="digital"
+            className="border-input bg-background min-h-11 w-full min-w-0 rounded-lg border px-2 text-base"
+          >
+            {OFFER_FORMATS.map((format) => (
+              <option key={format} value={format}>
+                {format}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Label htmlFor="offer-license">License</Label>
+          <select
+            id="offer-license"
+            name="license"
+            defaultValue="personal"
+            className="border-input bg-background min-h-11 w-full min-w-0 rounded-lg border px-2 text-base"
+          >
+            {OFFER_LICENSES.map((license) => (
+              <option key={license} value={license}>
+                {license}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Label htmlFor="offer-size-set">Size set</Label>
+          <Input
+            id="offer-size-set"
+            name="sizeSet"
+            maxLength={OFFER_SIZE_SET_MAX * 42}
+            placeholder="5x7, 8x10, 11x14"
+            className="min-h-11 text-base"
+          />
+          <p className="text-muted-foreground text-xs">
+            Up to {OFFER_SIZE_SET_MAX} standard sizes. Blank is fine.
+          </p>
+        </div>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Label htmlFor="offer-base-price">Base price (USD)</Label>
+          <Input
+            id="offer-base-price"
+            name="basePrice"
+            inputMode="decimal"
+            placeholder="12.99"
+            className="min-h-11 text-base"
+          />
+          <p className="text-muted-foreground text-xs">Stored only. Nothing is charged in the app.</p>
+        </div>
+        <div className="flex min-w-0 flex-col gap-1.5 md:col-span-2">
+          <Label htmlFor="offer-description">Description</Label>
+          <Textarea
+            id="offer-description"
+            name="description"
+            rows={2}
+            maxLength={OFFER_DESCRIPTION_MAX}
+            placeholder="What does this pack include?"
+            className="text-base"
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Label htmlFor="offer-compliance">Compliance status</Label>
+          <select
+            id="offer-compliance"
+            name="complianceStatus"
+            defaultValue=""
+            className="border-input bg-background min-h-11 w-full min-w-0 rounded-lg border px-2 text-base"
+          >
+            <option value="">None</option>
+            {OFFER_COMPLIANCE_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {OFFER_COMPLIANCE_LABELS[status]}
+              </option>
+            ))}
+          </select>
+          <p className="text-muted-foreground text-xs">
+            For a future physical product review. Leave blank for digital packs.
+          </p>
+        </div>
+      </div>
+    )
+  });
 
   return (
     <StudioMain result={result}>
       <header className="flex min-w-0 flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Offers</h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-2xl font-semibold tracking-tight">Offers</h1>
+          {create.headerButton}
+          {create.dialog}
+        </div>
         <p className="text-muted-foreground max-w-2xl text-sm leading-6">
           Sellable packs built from one or more rolled artworks. Enter format, license, sizes, an optional
           compliance note, and a base price by hand. The price is stored only — nothing is charged here.
         </p>
       </header>
-
-      <Form
-        method="post"
-        className="flex min-w-0 flex-col gap-3 rounded-xl border p-4 md:p-5"
-        aria-labelledby="new-offer-heading"
-      >
-        <input type="hidden" name="intent" value="create" />
-        <div className="flex flex-col gap-1">
-          <h2 id="new-offer-heading" className="text-sm font-medium">
-            New offer
-          </h2>
-          <p className="text-muted-foreground text-sm leading-6">
-            An offer needs at least one artwork. You can add more artworks after it exists.
-          </p>
-        </div>
-        <div className="grid min-w-0 gap-3 md:grid-cols-2">
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <Label htmlFor="offer-name">Name</Label>
-            <Input
-              id="offer-name"
-              name="name"
-              required
-              maxLength={OFFER_NAME_MAX}
-              placeholder="Nursery digital pack"
-              className="min-h-11 text-base"
-            />
-          </div>
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <Label htmlFor="offer-artwork">Artwork</Label>
-            {artworks.length === 0 ? (
-              <p className="text-muted-foreground text-sm leading-6">
-                No rolled artworks exist yet. Roll one in the Lab, then create an offer.
-              </p>
-            ) : (
-              <select
-                id="offer-artwork"
-                name="rollId"
-                required
-                defaultValue={artworks[0]?.id ?? ''}
-                className="border-input bg-background min-h-11 w-full min-w-0 rounded-lg border px-2 text-base"
-              >
-                {artworks.map((artwork) => (
-                  <option key={artwork.id} value={artwork.id}>
-                    {artwork.recipe} · {artwork.seed}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <Label htmlFor="offer-format">Format</Label>
-            <select
-              id="offer-format"
-              name="format"
-              defaultValue="digital"
-              className="border-input bg-background min-h-11 w-full min-w-0 rounded-lg border px-2 text-base"
-            >
-              {OFFER_FORMATS.map((format) => (
-                <option key={format} value={format}>
-                  {format}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <Label htmlFor="offer-license">License</Label>
-            <select
-              id="offer-license"
-              name="license"
-              defaultValue="personal"
-              className="border-input bg-background min-h-11 w-full min-w-0 rounded-lg border px-2 text-base"
-            >
-              {OFFER_LICENSES.map((license) => (
-                <option key={license} value={license}>
-                  {license}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <Label htmlFor="offer-size-set">Size set</Label>
-            <Input
-              id="offer-size-set"
-              name="sizeSet"
-              maxLength={OFFER_SIZE_SET_MAX * 42}
-              placeholder="5x7, 8x10, 11x14"
-              className="min-h-11 text-base"
-            />
-            <p className="text-muted-foreground text-xs">
-              Up to {OFFER_SIZE_SET_MAX} standard sizes. Blank is fine.
-            </p>
-          </div>
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <Label htmlFor="offer-base-price">Base price (USD)</Label>
-            <Input
-              id="offer-base-price"
-              name="basePrice"
-              inputMode="decimal"
-              placeholder="12.99"
-              className="min-h-11 text-base"
-            />
-            <p className="text-muted-foreground text-xs">Stored only. Nothing is charged in the app.</p>
-          </div>
-          <div className="flex min-w-0 flex-col gap-1.5 md:col-span-2">
-            <Label htmlFor="offer-description">Description</Label>
-            <Textarea
-              id="offer-description"
-              name="description"
-              rows={2}
-              maxLength={OFFER_DESCRIPTION_MAX}
-              placeholder="What does this pack include?"
-              className="text-base"
-            />
-          </div>
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <Label htmlFor="offer-compliance">Compliance status</Label>
-            <select
-              id="offer-compliance"
-              name="complianceStatus"
-              defaultValue=""
-              className="border-input bg-background min-h-11 w-full min-w-0 rounded-lg border px-2 text-base"
-            >
-              <option value="">None</option>
-              {OFFER_COMPLIANCE_STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {OFFER_COMPLIANCE_LABELS[status]}
-                </option>
-              ))}
-            </select>
-            <p className="text-muted-foreground text-xs">
-              For a future physical product review. Leave blank for digital packs.
-            </p>
-          </div>
-        </div>
-        <div>
-          <Button type="submit" className="min-h-11" disabled={busy || artworks.length === 0}>
-            <Plus aria-hidden="true" />
-            Create offer
-          </Button>
-        </div>
-      </Form>
 
       {offers.length === 0 ? (
         <div className="rounded-lg border border-dashed p-4 md:p-6">
@@ -260,8 +248,9 @@ export function OffersList({
             No offers yet
           </h2>
           <p className="text-muted-foreground mt-1 text-sm leading-6">
-            Create one above with at least one artwork. Deleting an offer never deletes your rolls.
+            Create one with at least one artwork. Deleting an offer never deletes your rolls.
           </p>
+          <div className="mt-3">{create.emptyButton}</div>
         </div>
       ) : (
         <section aria-labelledby="offers-heading" className="flex min-w-0 flex-col gap-3">

@@ -3,6 +3,7 @@ import { CollectionsList } from '@features/studio/components/collections-list';
 import {
   type CollectionActionResult,
   type CollectionSummary,
+  collectionPath,
   parseCollectionId
 } from '@shared/studio/collections';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, useActionData, useLoaderData } from 'react-router';
@@ -16,14 +17,17 @@ export function loader({ request, context }: LoaderFunctionArgs) {
   };
 }
 
-export async function action({ request, context }: ActionFunctionArgs): Promise<CollectionActionResult> {
+export async function action({
+  request,
+  context
+}: ActionFunctionArgs): Promise<CollectionActionResult & { href?: string }> {
   const form = await request.formData();
   const intent = String(form.get('intent') ?? '');
   try {
     switch (intent) {
       case 'create': {
         const collection = context.collections.create(Object.fromEntries(form));
-        return { ok: true, message: `“${collection.name}” created.` };
+        return { ok: true, href: collectionPath(collection.id), message: `“${collection.name}” created.` };
       }
       case 'delete': {
         context.collections.delete(parseCollectionId(form.get('collectionId')));

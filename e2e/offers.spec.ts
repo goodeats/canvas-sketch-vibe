@@ -30,6 +30,7 @@ async function createOffer(
 ) {
   await page.goto('/offers');
   await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+  await page.getByRole('button', { name: 'New offer' }).first().click();
   await page.getByLabel('Name').fill(name);
   if (options.rollId) {
     await page.getByLabel('Artwork', { exact: true }).selectOption(options.rollId);
@@ -41,7 +42,15 @@ async function createOffer(
   await page.getByLabel('Description').fill(options.description ?? '');
   await page.getByLabel('Compliance status').selectOption(options.complianceStatus ?? '');
   await page.getByRole('button', { name: 'Create offer' }).click();
-  await expect(page.locator('[data-sonner-toast][data-type=success] [data-title]')).toContainText('created');
+  const toast = page.locator('[data-sonner-toast][data-type=success]');
+  await expect(toast).toContainText('created');
+  const href = await page.getByRole('link', { name: name, exact: true }).getAttribute('href');
+  await expect(toast.getByRole('link', { name: 'View offer' })).toHaveAttribute('href', href ?? 'missing');
+  await expect(page.getByRole('button', { name: 'New offer' }).first()).toBeFocused();
+  await page.getByRole('button', { name: 'New offer' }).first().click();
+  await expect(page.getByLabel('Name')).toHaveValue('');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'New offer' }).first()).toBeFocused();
 }
 
 async function openOffer(page: Page, name: string) {
@@ -221,4 +230,21 @@ test('a missing offer is a clear 404 with a way back', async ({ page }) => {
   await page.goto('/offers/not-a-real-offer');
   await expect(page.getByRole('heading', { name: 'That offer does not exist.' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Back to Offers' })).toHaveAttribute('href', '/offers');
+});
+
+test('invalid offer keeps the draft in the dialog', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto('/offers');
+  await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+  const trigger = page.getByRole('button', { name: 'New offer' }).first();
+  await trigger.press('Enter');
+  const dialog = page.getByRole('dialog');
+  const field = dialog.getByLabel('Name');
+  await field.fill('   ');
+
+  await dialog.getByRole('button', { name: 'Create offer' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Name is required');
+  await expect(field).toHaveValue('   ');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(trigger).toBeFocused();
 });

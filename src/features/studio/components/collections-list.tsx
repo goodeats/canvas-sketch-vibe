@@ -11,10 +11,11 @@ import {
   collectionArtworkCount,
   collectionPath
 } from '@shared/studio/collections';
-import { Layers, Plus, Trash2 } from 'lucide-react';
-import { Form, useNavigation } from 'react-router';
+import { Layers, Trash2 } from 'lucide-react';
+import { Form } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useCreateItemDialog } from '@/components/ui/create-item-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { StandaloneLink } from '@/components/ui/standalone-link';
@@ -93,90 +94,76 @@ export function CollectionsList({
   collections: CollectionSummary[];
   result?: CollectionActionResult | null;
 }) {
-  const navigation = useNavigation();
-  const busy = navigation.state !== 'idle';
+  const create = useCreateItemDialog({
+    item: 'collection',
+    description: 'Name the series now. You can assign artworks and edit tags after it exists.',
+    fields: (
+      <div className="grid min-w-0 gap-3 md:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Label htmlFor="collection-name">Name</Label>
+          <Input
+            id="collection-name"
+            name="name"
+            required
+            maxLength={COLLECTION_NAME_MAX}
+            placeholder="Nursery palette"
+            className="min-h-11 text-base"
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Label htmlFor="collection-tags">Tags</Label>
+          <Input
+            id="collection-tags"
+            name="tags"
+            maxLength={COLLECTION_TAGS_MAX * (COLLECTION_TAG_MAX + 2)}
+            placeholder="nursery, botanical, earth tones"
+            className="min-h-11 text-base"
+          />
+          <p className="text-muted-foreground text-xs">
+            Up to {COLLECTION_TAGS_MAX} short labels. Blank is fine.
+          </p>
+        </div>
+        <div className="flex min-w-0 flex-col gap-1.5 md:col-span-2">
+          <Label htmlFor="collection-description">Description</Label>
+          <Textarea
+            id="collection-description"
+            name="description"
+            rows={2}
+            maxLength={COLLECTION_DESCRIPTION_MAX}
+            placeholder="What ties these pieces together?"
+            className="text-base"
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-1.5 md:col-span-2">
+          <Label htmlFor="collection-keywords">Keywords</Label>
+          <Input
+            id="collection-keywords"
+            name="keywords"
+            maxLength={COLLECTION_KEYWORDS_MAX * (COLLECTION_KEYWORD_MAX + 2)}
+            placeholder="nursery wall art, neutral printable, woodland animal print"
+            className="min-h-11 text-base"
+          />
+          <p className="text-muted-foreground text-xs">
+            Up to {COLLECTION_KEYWORDS_MAX} SEO phrases for Etsy or other listings. Blank is fine.
+          </p>
+        </div>
+      </div>
+    )
+  });
 
   return (
     <StudioMain result={result}>
       <header className="flex min-w-0 flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Collections</h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-2xl font-semibold tracking-tight">Collections</h1>
+          {create.headerButton}
+          {create.dialog}
+        </div>
         <p className="text-muted-foreground max-w-2xl text-sm leading-6">
           Theme and palette series for your prints. Tags name the look; keywords are the phrases you plan to
           use in a listing. Enter both by hand, separated by commas or new lines.
         </p>
       </header>
-
-      <Form
-        method="post"
-        className="flex min-w-0 flex-col gap-3 rounded-xl border p-4 md:p-5"
-        aria-labelledby="new-collection-heading"
-      >
-        <input type="hidden" name="intent" value="create" />
-        <div className="flex flex-col gap-1">
-          <h2 id="new-collection-heading" className="text-sm font-medium">
-            New collection
-          </h2>
-          <p className="text-muted-foreground text-sm leading-6">
-            Name the series now. You can assign artworks and edit tags after it exists.
-          </p>
-        </div>
-        <div className="grid min-w-0 gap-3 md:grid-cols-2">
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <Label htmlFor="collection-name">Name</Label>
-            <Input
-              id="collection-name"
-              name="name"
-              required
-              maxLength={COLLECTION_NAME_MAX}
-              placeholder="Nursery palette"
-              className="min-h-11 text-base"
-            />
-          </div>
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <Label htmlFor="collection-tags">Tags</Label>
-            <Input
-              id="collection-tags"
-              name="tags"
-              maxLength={COLLECTION_TAGS_MAX * (COLLECTION_TAG_MAX + 2)}
-              placeholder="nursery, botanical, earth tones"
-              className="min-h-11 text-base"
-            />
-            <p className="text-muted-foreground text-xs">
-              Up to {COLLECTION_TAGS_MAX} short labels. Blank is fine.
-            </p>
-          </div>
-          <div className="flex min-w-0 flex-col gap-1.5 md:col-span-2">
-            <Label htmlFor="collection-description">Description</Label>
-            <Textarea
-              id="collection-description"
-              name="description"
-              rows={2}
-              maxLength={COLLECTION_DESCRIPTION_MAX}
-              placeholder="What ties these pieces together?"
-              className="text-base"
-            />
-          </div>
-          <div className="flex min-w-0 flex-col gap-1.5 md:col-span-2">
-            <Label htmlFor="collection-keywords">Keywords</Label>
-            <Input
-              id="collection-keywords"
-              name="keywords"
-              maxLength={COLLECTION_KEYWORDS_MAX * (COLLECTION_KEYWORD_MAX + 2)}
-              placeholder="nursery wall art, neutral printable, woodland animal print"
-              className="min-h-11 text-base"
-            />
-            <p className="text-muted-foreground text-xs">
-              Up to {COLLECTION_KEYWORDS_MAX} SEO phrases for Etsy or other listings. Blank is fine.
-            </p>
-          </div>
-        </div>
-        <div>
-          <Button type="submit" className="min-h-11" disabled={busy}>
-            <Plus aria-hidden="true" />
-            Create collection
-          </Button>
-        </div>
-      </Form>
 
       {collections.length === 0 ? (
         <div className="rounded-lg border border-dashed p-4 md:p-6">
@@ -185,8 +172,9 @@ export function CollectionsList({
             No collections yet
           </h2>
           <p className="text-muted-foreground mt-1 text-sm leading-6">
-            Create one above, then open it to assign rolled artworks. Collections never delete your rolls.
+            Create one, then open it to assign rolled artworks. Collections never delete your rolls.
           </p>
+          <div className="mt-3">{create.emptyButton}</div>
         </div>
       ) : (
         <section aria-labelledby="collections-heading" className="flex min-w-0 flex-col gap-3">
