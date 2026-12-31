@@ -108,6 +108,9 @@ async function expectActionLabels(canvasElement: HTMLElement) {
     expect(controls).toBeTruthy();
   });
   const panel = within(controls as HTMLElement);
+  const rollName = panel.getByRole('textbox', { name: 'Roll name' });
+  await waitFor(() => expect(rollName).toBeVisible());
+  await expect(rollName).toHaveValue('story-lab');
   for (const [name, label] of [
     ['Save roll', 'Save roll'],
     ['Save & re-roll', 'Save & re-roll'],
