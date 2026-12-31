@@ -1,12 +1,14 @@
 import type { SketchDraft, SketchEditorMode, SketchType } from '@shared/sketch';
 import { sketchTypes } from '@shared/sketch';
 import { SettingsIcon } from 'lucide-react';
+import { type RefObject, useRef } from 'react';
 import { Controller, useFormContext } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
   Popover,
+  PopoverAnchor,
   PopoverContent,
   PopoverDescription,
   PopoverHeader,
@@ -21,13 +23,17 @@ import { updateEditorMode, updateType } from '../model/draft-updates';
 export function SketchMetadataPopover({
   open,
   onOpenChange,
-  showTrigger = true
+  showTrigger = true,
+  anchorRef
 }: {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   showTrigger?: boolean;
+  /** Stable control to position and restore focus to when opened without a trigger. */
+  anchorRef?: RefObject<HTMLElement | null>;
 }) {
   const form = useFormContext<SketchDraft>();
+  const interactedOutsideRef = useRef(false);
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
@@ -37,8 +43,27 @@ export function SketchMetadataPopover({
             <SettingsIcon />
           </Button>
         </PopoverTrigger>
+      ) : anchorRef ? (
+        <PopoverAnchor virtualRef={anchorRef} />
       ) : null}
-      <PopoverContent align="end" className="w-80">
+      <PopoverContent
+        align="end"
+        className="w-80"
+        onInteractOutside={() => {
+          interactedOutsideRef.current = true;
+        }}
+        onCloseAutoFocus={(event) => {
+          if (showTrigger || !anchorRef) {
+            return;
+          }
+          if (interactedOutsideRef.current) {
+            interactedOutsideRef.current = false;
+            return;
+          }
+          event.preventDefault();
+          anchorRef.current?.focus();
+        }}
+      >
         <PopoverHeader>
           <PopoverTitle>Sketch metadata</PopoverTitle>
           <PopoverDescription>Name, description, scene preset, and authoring mode.</PopoverDescription>
