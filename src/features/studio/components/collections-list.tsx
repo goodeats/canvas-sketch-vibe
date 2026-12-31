@@ -19,6 +19,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { StandaloneLink } from '@/components/ui/standalone-link';
 import { Textarea } from '@/components/ui/textarea';
+import { StudioMain } from './studio-main';
 
 function ChipList({ items, empty }: { items: string[]; empty: string }) {
   if (items.length === 0) return <p className="text-muted-foreground text-xs">{empty}</p>;
@@ -96,7 +97,7 @@ export function CollectionsList({
   const busy = navigation.state !== 'idle';
 
   return (
-    <main className="flex min-w-0 flex-col gap-6 p-4 md:p-6">
+    <StudioMain result={result}>
       <header className="flex min-w-0 flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">Collections</h1>
         <p className="text-muted-foreground max-w-2xl text-sm leading-6">
@@ -104,19 +105,6 @@ export function CollectionsList({
           use in a listing. Enter both by hand, separated by commas or new lines.
         </p>
       </header>
-
-      {result ? (
-        <p
-          role={result.ok ? 'status' : 'alert'}
-          className={
-            result.ok
-              ? 'text-brand text-sm'
-              : 'border-destructive/40 bg-destructive/5 text-destructive rounded-lg border px-3 py-2 text-sm'
-          }
-        >
-          {result.message}
-        </p>
-      ) : null}
 
       <Form
         method="post"
@@ -216,6 +204,6 @@ export function CollectionsList({
       <p className="text-muted-foreground text-xs">
         {collections.length} {collections.length === 1 ? 'collection' : 'collections'}, A to Z.
       </p>
-    </main>
+    </StudioMain>
   );
 }

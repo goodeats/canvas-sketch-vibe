@@ -26,6 +26,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { ExportSheetTrigger } from '@/features/export/export-sheet';
 import { SEED_HELP_TEXT } from '@/lib/seed-copy';
+import { StudioMain } from './studio-main';
 
 function ProvenanceRow({ label, children, title }: { label: string; children: ReactNode; title?: string }) {
   return (
@@ -98,7 +99,7 @@ export function ArtworkDetailView({
   const availableOffers = offers.filter((offer) => !assignedOffers.has(offer.id));
 
   return (
-    <main className="flex min-w-0 flex-col gap-6 p-4 md:p-6">
+    <StudioMain result={result}>
       <div>
         <Button asChild variant="ghost" size="sm" className="-ml-2 min-h-11">
           <Link to={ARTWORKS_PATH}>
@@ -129,19 +130,6 @@ export function ArtworkDetailView({
           }}
         />
       </header>
-
-      {result ? (
-        <p
-          role={result.ok ? 'status' : 'alert'}
-          className={
-            result.ok
-              ? 'text-brand text-sm'
-              : 'border-destructive/40 bg-destructive/5 text-destructive rounded-lg border px-3 py-2 text-sm'
-          }
-        >
-          {result.message}
-        </p>
-      ) : null}
 
       <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <figure className="relative flex min-w-0 flex-col gap-2">
@@ -524,6 +512,6 @@ export function ArtworkDetailView({
           )}
         </section>
       </div>
-    </main>
+    </StudioMain>
   );
 }

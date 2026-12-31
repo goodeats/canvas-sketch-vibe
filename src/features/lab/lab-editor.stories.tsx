@@ -344,7 +344,7 @@ function pieceStory(width: number, height: number): Story {
         'true'
       );
       await userEvent.click(canvas.getByRole('tab', { name: /^Piece\b/ }));
-      await expect(canvas.getByLabelText('Canvas width')).toBeVisible();
+      await waitFor(() => expect(canvas.getByLabelText('Canvas width')).toBeVisible());
       await expect(canvas.getByRole('heading', { name: 'Variation' })).toBeVisible();
       await expect(canvas.getByLabelText('Seed')).toBeVisible();
       await expect(canvas.getByText(SEED_PREVIEW_NOTE)).toBeVisible();
@@ -372,7 +372,7 @@ function layerJumpStory(width: number, height: number): Story {
         await expect(canvas.queryByRole('button', { name: /^Editing:/ })).toBeNull();
         return;
       }
-      await expect(await canvas.findByRole('button', { name: /^Editing:/ })).toBeVisible();
+      await waitFor(() => expect(canvas.getByRole('button', { name: /^Editing:/ })).toBeVisible());
     }
   };
 }
@@ -404,7 +404,7 @@ function recipeJsonStory(width: number, height: number, surface: 'dialog' | 'she
       const section = within(sectionElement as HTMLElement);
       const copy = section.getByRole('button', { name: 'Copy' });
       const expand = section.getByRole('button', { name: 'Expand' });
-      await expect(copy).toBeVisible();
+      await waitFor(() => expect(copy).toBeVisible());
       await expect(expand).toBeVisible();
       if (width < 1024) {
         expect(copy.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);

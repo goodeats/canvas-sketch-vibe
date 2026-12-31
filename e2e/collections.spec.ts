@@ -27,7 +27,7 @@ async function createCollection(
   await page.getByLabel('Tags').fill(options.tags ?? '');
   await page.getByLabel('Keywords').fill(options.keywords ?? '');
   await page.getByRole('button', { name: 'Create collection' }).click();
-  await expect(page.getByRole('status')).toContainText('created');
+  await expect(page.locator('[data-sonner-toast][data-type=success] [data-title]')).toContainText('created');
 }
 
 async function openCollection(page: Page, name: string) {
@@ -51,7 +51,9 @@ async function assertNoOverflow(page: Page) {
   expect(overflow.body).toBeLessThanOrEqual(overflow.width);
 }
 
-test('create a collection with tags and keywords, rename it, and reload the saved values', async ({ page }) => {
+test('create a collection with tags and keywords, rename it, and reload the saved values', async ({
+  page
+}) => {
   const name = uniqueName('Nursery set');
   await createCollection(page, name, {
     description: 'Soft prints for a nursery wall.',
@@ -59,7 +61,7 @@ test('create a collection with tags and keywords, rename it, and reload the save
     keywords: 'neutral printable, woodland animal print'
   });
 
-  const card = page.getByRole('listitem').filter({ hasText: name });
+  const card = page.getByRole('main').getByRole('listitem').filter({ hasText: name });
   await expect(card).toContainText('Soft prints for a nursery wall.');
   await expect(card).toContainText('nursery');
   await expect(card).toContainText('neutral printable');
@@ -75,7 +77,7 @@ test('create a collection with tags and keywords, rename it, and reload the save
   await page.getByLabel('Tags').fill('nursery, earth tones');
   await page.getByLabel('Keywords').fill('');
   await page.getByRole('button', { name: 'Save collection' }).click();
-  await expect(page.getByRole('status')).toContainText('saved');
+  await expect(page.locator('[data-sonner-toast][data-type=success] [data-title]')).toContainText('saved');
   await page.reload();
 
   await expect(page.getByRole('heading', { name: renamed, level: 1 })).toBeVisible();
@@ -94,18 +96,22 @@ test('an artwork joins many collections and can be removed from either side', as
   await openCollection(page, first);
   await page.getByLabel('Artwork', { exact: true }).selectOption(roll.id);
   await page.getByRole('button', { name: 'Add to collection' }).click();
-  await expect(page.getByRole('status')).toContainText('Artwork added');
+  await expect(page.locator('[data-sonner-toast][data-type=success] [data-title]')).toContainText(
+    'Artwork added'
+  );
   await expect(page.getByRole('link').filter({ hasText: roll.seed }).first()).toBeVisible();
 
   await openArtwork(page, roll.id);
   await expect(page.getByRole('link', { name: first, exact: true })).toBeVisible();
   await page.getByLabel('Add to collection').selectOption({ label: second });
   await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('Added to');
+  await expect(page.locator('[data-sonner-toast][data-type=success] [data-title]')).toContainText('Added to');
   await expect(page.getByRole('link', { name: second, exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: `Remove from ${first}` }).click();
-  await expect(page.getByRole('status')).toContainText('Removed from');
+  await expect(page.locator('[data-sonner-toast][data-type=success] [data-title]')).toContainText(
+    'Removed from'
+  );
   await expect(page.getByRole('link', { name: first, exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: second, exact: true })).toBeVisible();
 
@@ -133,21 +139,25 @@ test('deleting a collection from the index keeps its artworks and leaves a clear
   const name = uniqueName('Delete me');
   await createCollection(page, name, { tags: '', keywords: '' });
 
-  const card = page.getByRole('listitem').filter({ hasText: name });
+  const card = page.getByRole('main').getByRole('listitem').filter({ hasText: name });
   await expect(card).toContainText('No tags yet.');
   await expect(card).toContainText('No keywords yet.');
 
   await openCollection(page, name);
   await page.getByLabel('Artwork', { exact: true }).selectOption(roll.id);
   await page.getByRole('button', { name: 'Add to collection' }).click();
-  await expect(page.getByRole('status')).toContainText('Artwork added');
+  await expect(page.locator('[data-sonner-toast][data-type=success] [data-title]')).toContainText(
+    'Artwork added'
+  );
 
   await page.goto('/collections');
   await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
   page.on('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: `Delete ${name}` }).click();
-  await expect(page.getByRole('status')).toContainText('Collection deleted');
-  await expect(page.getByRole('listitem').filter({ hasText: name })).toHaveCount(0);
+  await expect(page.locator('[data-sonner-toast][data-type=success] [data-title]')).toContainText(
+    'Collection deleted'
+  );
+  await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: name })).toHaveCount(0);
 
   await openArtwork(page, roll.id);
   await expect(page.getByRole('heading', { name: roll.recipe, level: 1 })).toBeVisible();
@@ -166,7 +176,7 @@ test('collections can be created and edited on a phone', async ({ page }) => {
   await page.getByLabel('Name').fill(`${name} phone`);
   await page.getByLabel('Keywords').fill('edited keyword');
   await page.getByRole('button', { name: 'Save collection' }).click();
-  await expect(page.getByRole('status')).toContainText('saved');
+  await expect(page.locator('[data-sonner-toast][data-type=success] [data-title]')).toContainText('saved');
   await page.reload();
 
   await expect(page.getByRole('heading', { name: `${name} phone`, level: 1 })).toBeVisible();
@@ -195,4 +205,63 @@ test('a missing collection is a clear 404 with a way back', async ({ page }) => 
     'href',
     '/collections'
   );
+});
+
+test('phone keeps duplicate collection input and action above navigation', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto('/collections');
+  await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+  const name = page.getByLabel('Name');
+  await name.fill('nursery-palette');
+  const create = page.getByRole('button', { name: 'Create collection' });
+  await create.click();
+  const form = page.getByRole('form', { name: 'New collection' });
+  await expect(form.getByRole('alert')).toContainText('already exists');
+  await expect(name).toHaveValue('nursery-palette');
+  const nav = page.locator('.app-tabbar');
+  await expect(nav).toBeVisible();
+  const top = await nav.evaluate((el) => el.getBoundingClientRect().top);
+  await expect
+    .poll(() => form.getByRole('alert').evaluate((el) => el.getBoundingClientRect().bottom))
+    .toBeLessThanOrEqual(top + 1);
+  await page.getByLabel('Keywords').focus();
+  await page.keyboard.press('Tab');
+  await expect(create).toBeFocused();
+  await expect
+    .poll(() => create.evaluate((el) => el.getBoundingClientRect().bottom))
+    .toBeLessThanOrEqual(top + 1);
+  const last = page.getByRole('main').getByRole('button').last();
+  await last.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+  await expect
+    .poll(() => last.evaluate((el) => el.getBoundingClientRect().bottom))
+    .toBeLessThanOrEqual(top + 1);
+});
+
+test('failed artwork assignment stays inline and a retry confirms once above navigation', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  const name = uniqueName('Retry');
+  await createCollection(page, name);
+  await openCollection(page, name);
+  const artwork = page.getByLabel('Artwork', { exact: true });
+  const roll = await artwork.inputValue();
+  const add = page.getByRole('button', { name: 'Add to collection' });
+  await artwork.evaluate((select: HTMLSelectElement) => {
+    select.name = 'missing';
+  });
+  await add.click();
+  await expect(page.locator('form').filter({ has: add }).getByRole('alert')).toBeVisible();
+  await expect(artwork).toHaveValue(roll);
+  await artwork.evaluate((select: HTMLSelectElement) => {
+    select.name = 'rollId';
+  });
+  await add.click();
+  const confirmation = page.getByText(/Artwork added to/);
+  await expect(confirmation).toHaveCount(1);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  const top = await page.locator('.app-tabbar').evaluate((el) => el.getBoundingClientRect().top);
+  await expect.poll(() => confirmation.evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThan(top);
+  await page.setViewportSize({ width: 390, height: 667 });
+  await expect(confirmation).toHaveCount(1);
 });

@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { StudioMain } from './studio-main';
 
 function AssignedArtwork({
   collection,
@@ -83,7 +84,7 @@ export function CollectionDetailView({
   const available = artworks.filter((artwork) => !assigned.has(artwork.id));
 
   return (
-    <main className="flex min-w-0 flex-col gap-6 p-4 md:p-6">
+    <StudioMain result={result}>
       <RollViewer rolls={collection.artworks} openId={viewing} onOpenChange={setViewing} />
       <div>
         <Button asChild variant="ghost" size="sm" className="-ml-2 min-h-11">
@@ -104,19 +105,6 @@ export function CollectionDetailView({
           the collection never deletes a roll.
         </p>
       </header>
-
-      {result ? (
-        <p
-          role={result.ok ? 'status' : 'alert'}
-          className={
-            result.ok
-              ? 'text-brand text-sm'
-              : 'border-destructive/40 bg-destructive/5 text-destructive rounded-lg border px-3 py-2 text-sm'
-          }
-        >
-          {result.message}
-        </p>
-      ) : null}
 
       <section aria-labelledby="collection-details-heading" className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-col gap-1">
@@ -286,6 +274,6 @@ export function CollectionDetailView({
       </section>
 
       <p className="text-muted-foreground text-xs">Created {formatCreated(collection.createdAt)}</p>
-    </main>
+    </StudioMain>
   );
 }

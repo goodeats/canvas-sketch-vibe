@@ -27,6 +27,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { ExportSheetTrigger } from '@/features/export/export-sheet';
+import { StudioMain } from './studio-main';
 
 function AssignedArtwork({
   offer,
@@ -111,7 +112,7 @@ export function OfferDetailView({
   const canRemove = offer.artworks.length > 1;
 
   return (
-    <main className="flex min-w-0 flex-col gap-6 p-4 md:p-6">
+    <StudioMain result={result}>
       <RollViewer rolls={offer.artworks} openId={viewing} onOpenChange={setViewing} />
       <div>
         <Button asChild variant="ghost" size="sm" className="-ml-2 min-h-11">
@@ -134,19 +135,6 @@ export function OfferDetailView({
           artwork, and deleting the offer never deletes a roll.
         </p>
       </header>
-
-      {result ? (
-        <p
-          role={result.ok ? 'status' : 'alert'}
-          className={
-            result.ok
-              ? 'text-brand text-sm'
-              : 'border-destructive/40 bg-destructive/5 text-destructive rounded-lg border px-3 py-2 text-sm'
-          }
-        >
-          {result.message}
-        </p>
-      ) : null}
 
       <section aria-labelledby="offer-details-heading" className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-col gap-1">
@@ -436,6 +424,6 @@ export function OfferDetailView({
       </section>
 
       <p className="text-muted-foreground text-xs">Created {formatCreated(offer.createdAt)}</p>
-    </main>
+    </StudioMain>
   );
 }
