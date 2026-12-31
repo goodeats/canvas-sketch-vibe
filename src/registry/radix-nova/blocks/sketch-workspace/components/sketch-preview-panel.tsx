@@ -43,7 +43,7 @@ export function SketchPreviewPanel({
           >
             {focusView}
           </TabsContent>
-          <TabsContent value="board" className="flex min-h-0 flex-1 flex-col">
+          <TabsContent value="board" className="[&>*]:min-h-0 flex min-h-0 flex-1 flex-col">
             {boardView}
           </TabsContent>
         </CardContent>

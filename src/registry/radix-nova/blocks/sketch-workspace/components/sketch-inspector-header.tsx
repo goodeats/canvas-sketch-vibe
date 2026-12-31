@@ -9,8 +9,8 @@ export function SketchInspectorHeader({ sceneSummary, filename }: SketchInspecto
   const setMobileActionsMount = useWorkspaceInspectorMobileActionsMount();
 
   return (
-    <div className="space-y-3 border-b border-border/50 pb-3">
-      <div className="space-y-0.5">
+    <div className="sticky top-0 z-10 border-b bg-background pb-1 md:static md:space-y-3 md:bg-transparent md:pb-3">
+      <div className="hidden space-y-0.5 md:block">
         <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Inspector</p>
         <p className="truncate text-xs text-muted-foreground">{filename}</p>
         <p className="truncate text-xs text-muted-foreground" title={sceneSummary}>

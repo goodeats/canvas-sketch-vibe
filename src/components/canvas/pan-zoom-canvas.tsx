@@ -72,7 +72,7 @@ export function PanZoomCanvas({
 
   return (
     <section
-      className={cn('relative flex overflow-hidden', className)}
+      className={cn('relative flex flex-col overflow-hidden', className)}
       aria-label={label}
       data-pan-zoom-canvas
     >
@@ -90,7 +90,7 @@ export function PanZoomCanvas({
         onTransform={(_ref, state) => setScale(state.scale)}
       >
         <TransformComponent
-          wrapperClass="!h-full !w-full"
+          wrapperClass="!h-full !w-full min-h-0 flex-1"
           contentClass={contentClassName}
           contentStyle={contentPadding ? { padding: contentPadding } : undefined}
         >
@@ -131,7 +131,7 @@ function CanvasZoomControls({
 
   return (
     <div
-      className="pointer-events-auto absolute bottom-3 left-1/2 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-0.5 rounded-full border border-border/70 bg-background/85 p-1 shadow-sm backdrop-blur"
+      className="pointer-events-auto my-1 flex max-w-full shrink-0 self-center items-center gap-0.5 rounded-full border border-border/70 bg-background/85 p-1 shadow-sm backdrop-blur"
       role="toolbar"
       aria-label={ariaLabel}
       data-zoom-toolbar=""
