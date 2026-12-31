@@ -1,62 +1,85 @@
-import type { SketchDocument, SketchDraft, SketchListItem } from '@shared/sketch';
-import type { Dispatch, SetStateAction } from 'react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { SketchDraft, SketchListItem } from '@shared/sketch';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { buildDraftFromSketch, buildPreviewSketch, createEmptyDraft } from '../model/sketch-draft';
 import type { SketchWorkspaceMode } from '../model/sketch-workspace-mode';
 
 interface UseSketchDraftOptions {
+  actionData?: { ok: boolean };
   mode: SketchWorkspaceMode;
   selectedSketch: SketchListItem | null;
   sketchCount: number;
 }
 
-interface UseSketchDraftResult {
-  draft: SketchDraft;
-  setDraft: Dispatch<SetStateAction<SketchDraft>>;
-  previewSketch: SketchDocument;
-  resetDraft: () => void;
-  startNewSketch: () => void;
+export function reconcileSave(saved: SketchDraft, submitted: SketchDraft, current: SketchDraft) {
+  const result = { ...saved };
+  for (const key of Object.keys(current) as (keyof SketchDraft)[]) {
+    if (JSON.stringify(current[key]) !== JSON.stringify(submitted[key])) {
+      Object.assign(result, { [key]: current[key] });
+    }
+  }
+  return result;
 }
 
-export function useSketchDraft({
-  mode,
-  selectedSketch,
-  sketchCount
-}: UseSketchDraftOptions): UseSketchDraftResult {
-  const [draft, setDraft] = useState<SketchDraft>(() => createEmptyDraft(sketchCount));
-  const selectedSketchSyncKey = selectedSketch ? `${selectedSketch.id}:${selectedSketch.updatedAt}` : null;
+export function useSketchDraft({ actionData, selectedSketch, sketchCount }: UseSketchDraftOptions) {
+  const { key } = useLocation();
+  const load = useCallback(
+    () => (selectedSketch ? buildDraftFromSketch(selectedSketch) : createEmptyDraft(sketchCount)),
+    [selectedSketch, sketchCount]
+  );
+  const [baseline, setBaseline] = useState(load);
+  const [draft, setDraft] = useState(baseline);
+  const submitted = useRef<SketchDraft | null>(null);
+  const lastLocation = useRef(key);
+  const lastAction = useRef(actionData);
 
+  // Saves REPLACE the same path with a new location key. Action data and that key can
+  // commit in separate renders — ignore a stale failure when a newer submit snapshot
+  // is already pending, or the baseline never catches up after a failed-then-ok save.
   useEffect(() => {
-    if (selectedSketch) {
-      setDraft(buildDraftFromSketch(selectedSketch));
+    const navigated = lastLocation.current !== key;
+    const actionChanged = lastAction.current !== actionData;
+    if (actionChanged) lastAction.current = actionData;
+
+    if (actionChanged && actionData?.ok === false) {
+      if (navigated) lastLocation.current = key;
+      submitted.current = null;
       return;
     }
 
-    if (mode === 'new') {
-      setDraft(createEmptyDraft(sketchCount));
+    if (actionChanged && actionData?.ok && submitted.current) {
+      if (navigated) lastLocation.current = key;
+      const snapshot = submitted.current;
+      submitted.current = null;
+      const saved = load();
+      setBaseline(saved);
+      setDraft((current) => reconcileSave(saved, snapshot, current));
+      return;
     }
-  }, [mode, selectedSketchSyncKey, sketchCount, selectedSketch]);
 
-  const serializedDraft = useMemo(() => JSON.stringify(draft), [draft]);
+    if (navigated && actionData?.ok === false) {
+      lastLocation.current = key;
+      return;
+    }
 
-  const previewSketch = useMemo(
-    () => buildPreviewSketch(draft, selectedSketch),
-    [serializedDraft, selectedSketchSyncKey]
-  );
+    if (navigated) {
+      lastLocation.current = key;
+      if (submitted.current) return;
+      const saved = load();
+      setBaseline(saved);
+      setDraft(saved);
+    }
+  }, [key, actionData, load]);
 
-  const resetDraft = useCallback(() => {
-    setDraft(selectedSketch ? buildDraftFromSketch(selectedSketch) : createEmptyDraft(sketchCount));
-  }, [selectedSketch, sketchCount]);
-
-  const startNewSketch = useCallback(() => {
-    setDraft(createEmptyDraft(sketchCount));
-  }, [sketchCount]);
-
+  const previewSketch = useMemo(() => buildPreviewSketch(draft, selectedSketch), [draft, selectedSketch]);
   return {
     draft,
     setDraft,
     previewSketch,
-    resetDraft,
-    startNewSketch
+    isDirty: JSON.stringify(draft) !== JSON.stringify(baseline),
+    resetDraft: () => setDraft(baseline),
+    markSubmitted: (values?: SketchDraft) => {
+      submitted.current = values ?? draft;
+    }
   };
 }

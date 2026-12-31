@@ -13,6 +13,7 @@ import { SketchScriptFields } from './sketch-script-fields';
 
 interface SketchEditorProps {
   draft: SketchDraft;
+  isDirty: boolean;
   /** Draft merged with persisted id/timestamps — matches preview and on-disk shape. */
   previewSketch: SketchDocument;
   selectedSketch: SketchListItem | null;
@@ -31,6 +32,7 @@ interface SketchEditorProps {
 
 export function SketchEditor({
   draft,
+  isDirty,
   previewSketch,
   selectedSketch,
   isSaving,
@@ -55,7 +57,6 @@ export function SketchEditor({
   const syncedSerializedDraft = useRef(serializedDraft);
   const editorMode = form.watch('editorMode');
   const isPersisted = Boolean(selectedSketch);
-  const isDirty = form.formState.isDirty;
   const isSubmitDisabled = isSaving || isCreating || (isPersisted && !form.formState.isValid);
 
   const persistDraft = useCallback((values: SketchDraft, persist: (draft: SketchDraft) => void) => {
@@ -110,7 +111,7 @@ export function SketchEditor({
         }
 
         syncedSerializedDraft.current = nextSerialized;
-        onDraftChange(values as SketchDraft);
+        onDraftChange(structuredClone(values as SketchDraft));
       }
     });
 

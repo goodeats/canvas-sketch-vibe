@@ -13,6 +13,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { WorkspaceModeSelect } from '@/components/layout/workspace-mode-toggle';
 import { Card, CardContent } from '@/components/ui/card';
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
 import { ConfirmDeleteDialog } from '@/registry/radix-nova/blocks/sketch-workspace/components/confirm-delete-dialog';
 import { DuplicateSketchDialog } from '@/registry/radix-nova/blocks/sketch-workspace/components/duplicate-sketch-dialog';
 import { RenameSketchDialog } from '@/registry/radix-nova/blocks/sketch-workspace/components/rename-sketch-dialog';
@@ -32,13 +33,8 @@ export function SketchWorkspace({ mode, sketches, selectedSketch = null }: Sketc
   const navigate = useNavigate();
   const nextSketchCount = useMemo(() => resolveNextSketchSequence(sketches), [sketches]);
 
-  const { draft, setDraft, previewSketch, resetDraft, startNewSketch } = useSketchDraft({
-    mode,
-    selectedSketch,
-    sketchCount: nextSketchCount
-  });
-
   const {
+    actionData,
     isSaving,
     isCreating,
     isDuplicating,
@@ -51,6 +47,14 @@ export function SketchWorkspace({ mode, sketches, selectedSketch = null }: Sketc
     actionError
   } = useSketchActions();
 
+  const { draft, setDraft, previewSketch, resetDraft, markSubmitted, isDirty } = useSketchDraft({
+    mode,
+    actionData,
+    selectedSketch,
+    sketchCount: nextSketchCount
+  });
+
+  const { dialog, submitAction } = useUnsavedChangesGuard(isDirty);
   const [isRenameOpen, setIsRenameOpen] = useState(false);
   const [isDuplicateOpen, setIsDuplicateOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
@@ -62,12 +66,12 @@ export function SketchWorkspace({ mode, sketches, selectedSketch = null }: Sketc
   const duplicateName = useMemo(() => `${duplicateSourceName} Copy`, [duplicateSourceName]);
 
   const handleCreateNew = () => {
-    startNewSketch();
     navigate('/new');
   };
 
   return (
     <>
+      {dialog}
       <SketchWorkspaceShell
         sketchName={previewSketch.name || 'Untitled Sketch'}
         sketchDescription={previewSketch.description}
@@ -121,6 +125,7 @@ export function SketchWorkspace({ mode, sketches, selectedSketch = null }: Sketc
             ) : null}
             <SketchEditor
               draft={draft}
+              isDirty={isDirty}
               previewSketch={previewSketch}
               selectedSketch={selectedSketch}
               isSaving={isSaving}
@@ -128,8 +133,13 @@ export function SketchWorkspace({ mode, sketches, selectedSketch = null }: Sketc
               isDuplicating={isDuplicating}
               isRenaming={isRenaming}
               onDraftChange={setDraft}
-              onSave={handleSave}
-              onCreate={handleCreate}
+              onSave={(values) =>
+                submitAction(() => {
+                  markSubmitted(values);
+                  handleSave(values);
+                })
+              }
+              onCreate={(values) => submitAction(() => handleCreate(values))}
               onRequestDelete={() => setIsDeleteOpen(true)}
               onRequestDuplicate={() => setIsDuplicateOpen(true)}
               onRequestRename={() => setIsRenameOpen(true)}
@@ -150,7 +160,7 @@ export function SketchWorkspace({ mode, sketches, selectedSketch = null }: Sketc
               setIsRenameOpen(false);
               return;
             }
-            handleRename(name.trim());
+            submitAction(() => handleRename(name.trim()));
             setIsRenameOpen(false);
           }}
         />
@@ -179,7 +189,7 @@ export function SketchWorkspace({ mode, sketches, selectedSketch = null }: Sketc
           sketchId={selectedSketch.id}
           onOpenChange={setIsDeleteOpen}
           onConfirm={() => {
-            handleDelete();
+            submitAction(handleDelete);
             setIsDeleteOpen(false);
           }}
         />
