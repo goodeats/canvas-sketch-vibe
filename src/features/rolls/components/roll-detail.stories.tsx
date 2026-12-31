@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react';
+import { expect } from 'storybook/test';
 import { fieldRoll, thumbnail } from '../stories/fixtures';
 import { StoryDataRouter } from '../stories/story-data-router';
 import { RollDetail } from './roll-detail';
@@ -22,8 +23,15 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Ready: Story = { globals: { theme: 'light' } };
-export const ReadyDark: Story = { globals: { theme: 'dark' } };
+export const Ready: Story = {
+  globals: { theme: 'light' },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: 'Re-roll' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Share' })).toBeVisible();
+    await expect(canvas.queryByRole('heading', { name: 'Share' })).toBeNull();
+  }
+};
+export const ReadyDark: Story = { ...Ready, globals: { theme: 'dark' } };
 
 export const Starred: Story = {
   globals: { theme: 'light' },

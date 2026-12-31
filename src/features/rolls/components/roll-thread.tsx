@@ -132,12 +132,6 @@ export function RollThread({
           <p className="text-muted-foreground text-[13px]">
             No replies yet. Re-roll to start a thread from this roll.
           </p>
-          <RerollButton
-            engineVersion={thread.roll.engineVersion}
-            currentEngine={currentEngine}
-            disabled={pending}
-            onReroll={(engine) => onReroll(thread.roll.id, engine)}
-          />
         </div>
       ) : (
         <ExpandThreadRoll.Provider value={setViewing}>
@@ -356,12 +350,14 @@ function ThreadNode({
           thumbnailSrc={thumbnailSrc}
           showSummary
         />
-        <RerollButton
-          engineVersion={node.engineVersion}
-          currentEngine={currentEngine}
-          disabled={pending}
-          onReroll={(engine) => onReroll(node.id, engine)}
-        />
+        {!focused && (
+          <RerollButton
+            engineVersion={node.engineVersion}
+            currentEngine={currentEngine}
+            disabled={pending}
+            onReroll={(engine) => onReroll(node.id, engine)}
+          />
+        )}
       </div>
       {hasChildren && capped ? (
         <Link

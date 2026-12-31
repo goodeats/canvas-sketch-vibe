@@ -8,16 +8,13 @@ function ArtworkCard({ artwork }: { artwork: ArtworkSummary }) {
   return (
     <Link
       to={artworkPath(artwork.id)}
-      className="group bg-card flex min-w-0 flex-col overflow-hidden rounded-xl ring-1 ring-foreground/10 transition-shadow hover:ring-foreground/25 focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="bg-card flex min-w-0 flex-col overflow-hidden rounded-xl ring-1 ring-foreground/10 transition-shadow hover:ring-foreground/25 focus-visible:ring-3 focus-visible:ring-ring/50"
     >
-      <div
-        className="bg-muted w-full overflow-hidden"
-        style={{ aspectRatio: `${artwork.canvasWidth} / ${artwork.canvasHeight}` }}
-      >
+      <div className="bg-muted aspect-square w-full overflow-hidden">
         <img
           src={`/api/rolls/${artwork.id}.png`}
           alt={`${artwork.recipe}, seed ${artwork.seed}`}
-          className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.015]"
+          className="block size-full object-contain"
           loading="lazy"
         />
       </div>
@@ -29,10 +26,12 @@ function ArtworkCard({ artwork }: { artwork: ArtworkSummary }) {
         <p className="text-muted-foreground truncate font-mono text-xs">
           {artwork.seed} · engine {artwork.engineVersion}
         </p>
-        <p className="text-muted-foreground line-clamp-2 text-sm">
-          {artwork.curationNotes || 'No curation notes yet.'}
-        </p>
-        <p className="text-muted-foreground text-xs">{variantSummary(artwork.variants)}</p>
+        {artwork.curationNotes.trim() ? (
+          <p className="text-muted-foreground line-clamp-2 text-sm">{artwork.curationNotes}</p>
+        ) : null}
+        {artwork.variants.length > 0 ? (
+          <p className="text-muted-foreground text-xs">{variantSummary(artwork.variants)}</p>
+        ) : null}
         <p className="text-muted-foreground text-xs">{formatCreated(artwork.createdAt)}</p>
       </div>
     </Link>
