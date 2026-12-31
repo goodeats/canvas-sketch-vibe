@@ -288,6 +288,7 @@ function LabSession({
           if (Object.keys(layer.designs).length) draft.designs = layer.designs;
           else delete draft.designs;
         } else {
+          updateGridFrame(recipe.layers[index], layer, recipe.canvas);
           draft.layers[index] = layer;
           if (recipe.layers[index].name !== layer.name)
             draft.layers = remapLayers(
@@ -538,7 +539,22 @@ function LabSession({
       onSectionToggle={(section, open) =>
         setOpenSections((current) => (current[section] === open ? current : { ...current, [section]: open }))
       }
-      onRecipe={applyRecipe}
+      onRecipe={(next) => {
+        if (
+          recipe &&
+          (recipe.canvas.width !== next.canvas.width || recipe.canvas.height !== next.canvas.height)
+        )
+          next.layers.forEach((layer, i) => {
+            const old = recipe.layers[i];
+            if (
+              old?.designs.layout?.style === 'grid' &&
+              old.frame &&
+              JSON.stringify(old) === JSON.stringify(layer)
+            )
+              updateGridFrame(old, layer, recipe.canvas, next.canvas);
+          });
+        applyRecipe(next);
+      }}
       onLayerChange={setLayerAt}
       onSwatchHiddenChange={setLayerSwatchHidden}
       onToggleLayerHidden={toggleLayerHidden}
@@ -729,4 +745,58 @@ export function LabEditor({
       history={historyRef.current}
     />
   );
+}
+
+// Grid centres include the frame endpoints. A triangle reaches side / sqrt(3)
+// plus one mitered stroke width. Stroke-fit removes ≥1.65 widths from the
+// side, so 0.61 covers every rotation until the triangle collapses.
+function gridFrame(canvas: RecipeDraft['canvas'], layer: LayerDraft) {
+  const width = Number(canvas.width);
+  const height = Number(canvas.height);
+  const size = layer.designs.size;
+  if (!size) return;
+  const basis = size.basis === 'canvas-height' ? height : width;
+  const side = Number(size.max) * (size.format === 'pixel' ? 1 : basis / 100);
+  const inset = Math.ceil(side * 0.61);
+  if (!(inset > 0 && 2 * inset < Math.min(width, height))) return;
+  return {
+    format: 'pixel' as const,
+    x: inset,
+    y: inset,
+    width: width - 2 * inset,
+    height: height - 2 * inset
+  };
+}
+
+export function updateGridFrame(
+  previous: LayerDraft,
+  next: LayerDraft,
+  canvas: RecipeDraft['canvas'],
+  nextCanvas = canvas
+) {
+  if (previous.designs.layout?.style !== 'grid') {
+    if (!next.frame && next.designs.layout?.style === 'grid') {
+      const frame = gridFrame(nextCanvas, next);
+      if (frame) next.frame = frame;
+    }
+    return;
+  }
+  // Only resize or remove our own default. Size and placement edits are explicit.
+  const frame = previous.frame;
+  const expected = gridFrame(canvas, previous);
+  if (
+    !frame ||
+    !expected ||
+    frame.format !== expected.format ||
+    frame.x !== expected.x ||
+    frame.y !== expected.y ||
+    frame.width !== expected.width ||
+    frame.height !== expected.height
+  )
+    return;
+  if (next.designs.layout?.style !== 'grid') delete next.frame;
+  else if (canvas.width !== nextCanvas.width || canvas.height !== nextCanvas.height) {
+    const resized = gridFrame(nextCanvas, next);
+    if (resized) next.frame = resized;
+  }
 }
