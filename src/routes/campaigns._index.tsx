@@ -1,6 +1,11 @@
 import { RollsShell } from '@features/rolls/components/rolls-shell';
 import { CampaignsList } from '@features/studio/components/campaigns-list';
-import { type CampaignActionResult, type CampaignSummary, parseCampaignId } from '@shared/studio/campaigns';
+import {
+  type CampaignActionResult,
+  type CampaignSummary,
+  campaignPath,
+  parseCampaignId
+} from '@shared/studio/campaigns';
 import type { OfferSummary } from '@shared/studio/offers';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, useActionData, useLoaderData } from 'react-router';
 import { pageMeta } from '@/lib/page-meta';
@@ -15,14 +20,17 @@ export function loader({ request, context }: LoaderFunctionArgs) {
   };
 }
 
-export async function action({ request, context }: ActionFunctionArgs): Promise<CampaignActionResult> {
+export async function action({
+  request,
+  context
+}: ActionFunctionArgs): Promise<CampaignActionResult & { href?: string }> {
   const form = await request.formData();
   const intent = String(form.get('intent') ?? '');
   try {
     switch (intent) {
       case 'create': {
         const campaign = context.campaigns.create(Object.fromEntries(form));
-        return { ok: true, message: `“${campaign.name}” created.` };
+        return { ok: true, href: campaignPath(campaign.id), message: `“${campaign.name}” created.` };
       }
       case 'delete': {
         context.campaigns.delete(parseCampaignId(form.get('campaignId')));

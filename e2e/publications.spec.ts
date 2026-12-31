@@ -39,6 +39,7 @@ async function createPublication(
 ) {
   await page.goto('/publications');
   await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+  await page.getByRole('button', { name: 'New publication' }).first().click();
   await page.getByLabel('Channel').fill(channel);
   await page.getByLabel('Type').selectOption(options.type ?? 'sale');
   await page.getByLabel('Published item').selectOption(options.subject ?? 'offer');
@@ -59,7 +60,18 @@ async function createPublication(
     await page.getByLabel('Promo target offer').selectOption({ label: options.targetOffer });
   }
   await page.getByRole('button', { name: 'Create publication' }).click();
-  await expect(page.getByRole('status')).toContainText('created');
+  const toast = page.locator('[data-sonner-toast][data-type=success]');
+  await expect(toast).toContainText('created');
+  const href = await page.getByRole('link', { name: channel, exact: true }).getAttribute('href');
+  await expect(toast.getByRole('link', { name: 'View publication' })).toHaveAttribute(
+    'href',
+    href ?? 'missing'
+  );
+  await expect(page.getByRole('button', { name: 'New publication' }).first()).toBeFocused();
+  await page.getByRole('button', { name: 'New publication' }).first().click();
+  await expect(page.getByLabel('Channel')).toHaveValue('');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'New publication' }).first()).toBeFocused();
 }
 
 async function openPublication(page: Page, channel: string) {
@@ -100,7 +112,7 @@ test('create a publication with manual fields, edit them, and reload the saved v
     notes: 'Direct Gumroad listing.'
   });
 
-  const card = page.getByRole('listitem').filter({ hasText: channel });
+  const card = page.getByRole('main').getByRole('listitem').filter({ hasText: channel });
   await expect(card).toContainText('Direct Gumroad listing.');
   await expect(card).toContainText('$12.99');
   await expect(card).toContainText('Visits 100');
@@ -217,7 +229,7 @@ test('deleting a publication keeps the offer and artwork and leaves a clear empt
   page.on('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: `Delete ${channel} publication` }).click();
   await expect(page.getByRole('status')).toContainText('Publication deleted');
-  await expect(page.getByRole('listitem').filter({ hasText: channel })).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: channel })).toHaveCount(0);
 
   await page.goto('/offers');
   await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
@@ -272,4 +284,21 @@ test('a missing publication is a clear 404 with a way back', async ({ page }) =>
     'href',
     '/publications'
   );
+});
+
+test('invalid publication keeps the draft in the dialog', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto('/publications');
+  await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+  const trigger = page.getByRole('button', { name: 'New publication' }).first();
+  await trigger.press('Enter');
+  const dialog = page.getByRole('dialog');
+  const field = dialog.getByLabel('Channel');
+  await field.fill('   ');
+
+  await dialog.getByRole('button', { name: 'Create publication' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Channel is required');
+  await expect(field).toHaveValue('   ');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(trigger).toBeFocused();
 });

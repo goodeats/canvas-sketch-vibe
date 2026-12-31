@@ -5,7 +5,8 @@ import type { OfferSummary } from '@shared/studio/offers';
 import {
   type PublicationActionResult,
   type PublicationSummary,
-  parsePublicationId
+  parsePublicationId,
+  publicationPath
 } from '@shared/studio/publications';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, useActionData, useLoaderData } from 'react-router';
 import { pageMeta } from '@/lib/page-meta';
@@ -22,14 +23,21 @@ export function loader({ request, context }: LoaderFunctionArgs) {
   };
 }
 
-export async function action({ request, context }: ActionFunctionArgs): Promise<PublicationActionResult> {
+export async function action({
+  request,
+  context
+}: ActionFunctionArgs): Promise<PublicationActionResult & { href?: string }> {
   const form = await request.formData();
   const intent = String(form.get('intent') ?? '');
   try {
     switch (intent) {
       case 'create': {
         const publication = context.publications.create(Object.fromEntries(form));
-        return { ok: true, message: `“${publication.channel}” publication created.` };
+        return {
+          ok: true,
+          href: publicationPath(publication.id),
+          message: `“${publication.channel}” publication created.`
+        };
       }
       case 'delete': {
         context.publications.delete(parsePublicationId(form.get('publicationId')));

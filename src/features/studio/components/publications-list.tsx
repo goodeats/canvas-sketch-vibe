@@ -9,10 +9,11 @@ import {
   publicationCardMeta,
   publicationPath
 } from '@shared/studio/publications';
-import { Megaphone, Plus, Trash2 } from 'lucide-react';
-import { Form, Link, useNavigation } from 'react-router';
+import { Megaphone, Trash2 } from 'lucide-react';
+import { Form, Link } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useCreateItemDialog } from '@/components/ui/create-item-dialog';
 import { PublicationFields } from './publication-fields';
 
 function PublicationCard({ publication }: { publication: PublicationSummary }) {
@@ -85,14 +86,22 @@ export function PublicationsList({
   artworks: ArtworkSummary[];
   result?: PublicationActionResult | null;
 }) {
-  const navigation = useNavigation();
-  const busy = navigation.state !== 'idle';
-  const canCreate = offers.length > 0 || artworks.length > 0;
+  const create = useCreateItemDialog({
+    item: 'publication',
+    description:
+      'Publish exactly one offer or artwork on a channel. A promo also needs the offer it sends traffic to.',
+    disabled: offers.length === 0 && artworks.length === 0,
+    fields: <PublicationFields offers={offers} artworks={artworks} publication={null} />
+  });
 
   return (
     <main className="flex min-w-0 flex-col gap-6 p-4 md:p-6">
       <header className="flex min-w-0 flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Publications</h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-2xl font-semibold tracking-tight">Publications</h1>
+          {create.headerButton}
+          {create.dialog}
+        </div>
         <p className="text-muted-foreground max-w-2xl text-sm leading-6">
           Channel listings and promos for one offer or one artwork. Enter price, fees, net, and metrics by
           hand — there is no storefront sync or checkout here.
@@ -112,30 +121,6 @@ export function PublicationsList({
         </p>
       ) : null}
 
-      <Form
-        method="post"
-        className="flex min-w-0 flex-col gap-3 rounded-xl border p-4 md:p-5"
-        aria-labelledby="new-publication-heading"
-      >
-        <input type="hidden" name="intent" value="create" />
-        <div className="flex flex-col gap-1">
-          <h2 id="new-publication-heading" className="text-sm font-medium">
-            New publication
-          </h2>
-          <p className="text-muted-foreground text-sm leading-6">
-            Publish exactly one offer or artwork on a channel. A promo also needs the offer it sends traffic
-            to.
-          </p>
-        </div>
-        <PublicationFields offers={offers} artworks={artworks} publication={null} />
-        <div>
-          <Button type="submit" className="min-h-11" disabled={busy || !canCreate}>
-            <Plus aria-hidden="true" />
-            Create publication
-          </Button>
-        </div>
-      </Form>
-
       {publications.length === 0 ? (
         <div className="rounded-lg border border-dashed p-4 md:p-6">
           <h2 className="flex items-center gap-2 text-sm font-medium">
@@ -143,9 +128,10 @@ export function PublicationsList({
             No publications yet
           </h2>
           <p className="text-muted-foreground mt-1 text-sm leading-6">
-            Create one above for a Gumroad listing, Etsy shop, X promo, or print shop. Deleting a publication
-            never deletes the offer or roll.
+            Create one for a Gumroad listing, Etsy shop, X promo, or print shop. Deleting a publication never
+            deletes the offer or roll.
           </p>
+          <div className="mt-3">{create.emptyButton}</div>
         </div>
       ) : (
         <section aria-labelledby="publications-heading" className="flex min-w-0 flex-col gap-3">

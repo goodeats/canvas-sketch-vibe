@@ -1,7 +1,7 @@
 import { RollsShell } from '@features/rolls/components/rolls-shell';
 import { OffersList } from '@features/studio/components/offers-list';
 import type { ArtworkSummary } from '@shared/studio/artworks';
-import { type OfferActionResult, type OfferSummary, parseOfferId } from '@shared/studio/offers';
+import { type OfferActionResult, type OfferSummary, offerPath, parseOfferId } from '@shared/studio/offers';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, useActionData, useLoaderData } from 'react-router';
 import { pageMeta } from '@/lib/page-meta';
 
@@ -15,14 +15,17 @@ export function loader({ request, context }: LoaderFunctionArgs) {
   };
 }
 
-export async function action({ request, context }: ActionFunctionArgs): Promise<OfferActionResult> {
+export async function action({
+  request,
+  context
+}: ActionFunctionArgs): Promise<OfferActionResult & { href?: string }> {
   const form = await request.formData();
   const intent = String(form.get('intent') ?? '');
   try {
     switch (intent) {
       case 'create': {
         const offer = context.offers.create(Object.fromEntries(form));
-        return { ok: true, message: `“${offer.name}” created.` };
+        return { ok: true, href: offerPath(offer.id), message: `“${offer.name}” created.` };
       }
       case 'delete': {
         context.offers.delete(parseOfferId(form.get('offerId')));
