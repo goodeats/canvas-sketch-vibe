@@ -3,6 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import { type ReactNode, useId, useRef, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { NumberInput } from '@/components/ui/number-input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Slider } from '@/components/ui/slider';
 import { BLEND_HELP_TEXT } from '@/lib/layer-copy';
@@ -18,7 +19,7 @@ import type { LayerDraft, RecipeDraft } from '../lab-draft';
 import { authoredEdit, slots, target } from '../lab-shared';
 import type { LayerSwatchHidden, SwatchField } from '../lab-swatches';
 import { DesignSource } from './design-source';
-import { controlClass, Field, NumberField, SelectField, useNumberDraft } from './field-helpers';
+import { controlClass, Field, SelectField } from './field-helpers';
 import { InspectorSection } from './inspector-section';
 import { LayerFillFields } from './layer-fill-fields';
 import { LayerFrameFields } from './layer-frame-fields';
@@ -80,11 +81,10 @@ function OpacityField({
   const [open, setOpen] = useState(false);
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  const { focused, inputProps } = useNumberDraft(value, onChange, { emptyValue: 1 });
   const sliderValue = opacitySliderValue(value);
 
   return (
-    <Field label="Opacity" path={path} issues={issues} hideMessages={focused}>
+    <Field label="Opacity" path={path} issues={issues}>
       {(id, invalid) => (
         <Popover
           open={open}
@@ -126,14 +126,17 @@ function OpacityField({
                 </Label>
                 <span className="text-muted-foreground text-xs tabular-nums">0–1</span>
               </div>
-              <Input
+              <NumberInput
                 ref={inputRef}
                 id={inputId}
                 inputMode="decimal"
                 autoComplete="off"
                 aria-invalid={invalid || undefined}
                 className="min-h-11 text-base tabular-nums"
-                {...inputProps}
+                min={0}
+                max={1}
+                value={value}
+                onValueChange={onChange}
               />
               <Slider
                 aria-label="Opacity slider"
@@ -231,18 +234,22 @@ export function LayerFields({
         anchor={`${prefix}.sections.${title.toLowerCase()}`}
       >
         {title === 'Rotate' && index >= 0 && (
-          <NumberField
-            label="Layer rotate (°)"
-            path={`${prefix}.transform.rotate`}
-            value={typeof layer.transform?.rotate === 'number' ? layer.transform.rotate : 0}
-            issues={issues}
-            onChange={(value) =>
-              edit((next) => {
-                if (value === 0) delete next.transform;
-                else next.transform = { rotate: value };
-              })
-            }
-          />
+          <Field label="Layer rotate (°)" path={`${prefix}.transform.rotate`} issues={issues}>
+            {(id, invalid) => (
+              <NumberInput
+                id={id}
+                aria-invalid={invalid || undefined}
+                className="min-h-11 text-base"
+                value={typeof layer.transform?.rotate === 'number' ? layer.transform.rotate : 0}
+                onValueChange={(value) =>
+                  edit((next) => {
+                    if (value === 0) delete next.transform;
+                    else next.transform = { rotate: value };
+                  })
+                }
+              />
+            )}
+          </Field>
         )}
         {recipe && typeof source === 'string' ? (
           <DesignSource recipe={recipe} views={views} index={index} kind={source} onChange={onChange}>

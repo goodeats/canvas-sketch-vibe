@@ -67,7 +67,7 @@ export function LayoutDesignPanel({
             label="Band count"
             value={bandCount}
             onValueChange={onBandCountChange}
-            inputProps={{ type: 'number', min: 1 }}
+            inputProps={{ integer: true, type: 'number', min: 1 }}
           />
         </SidebarPanelPopover>
       }
@@ -82,7 +82,7 @@ export function LayoutDesignPanel({
             compact
             className="min-w-0 flex-1"
             inputClassName="w-full"
-            inputProps={{ type: 'number', min: 1 }}
+            inputProps={{ integer: true, max: 3000, type: 'number', min: 1 }}
           />
           <SidebarNumberField
             id="sidebar-layout-cols"
@@ -92,7 +92,7 @@ export function LayoutDesignPanel({
             compact
             className="min-w-0 flex-1"
             inputClassName="w-full"
-            inputProps={{ type: 'number', min: 1 }}
+            inputProps={{ integer: true, max: 3000, type: 'number', min: 1 }}
           />
         </SidebarPanelRow>
       ) : (
@@ -105,7 +105,7 @@ export function LayoutDesignPanel({
             compact
             className="min-w-0 flex-1"
             inputClassName="w-full"
-            inputProps={{ type: 'number', min: 1 }}
+            inputProps={{ count: true, type: 'number', min: 1 }}
           />
         </SidebarPanelRow>
       )}

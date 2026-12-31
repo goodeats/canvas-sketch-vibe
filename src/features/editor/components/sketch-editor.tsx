@@ -1,10 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { SketchDocument, SketchDraft, SketchListItem } from '@shared/sketch';
 import { sketchDraftSchema, validatePixelSamplingLayers } from '@shared/sketch';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Resolver } from 'react-hook-form';
 import { FormProvider, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
+import { NumericForm } from '@/components/ui/number-input';
 import type { EditorActionHandlers } from './editor-action-registry';
 import { isStaleDraftEcho } from './sketch-editor-draft-sync';
 import { SketchEditorToolbar } from './sketch-editor-toolbar';
@@ -62,7 +63,10 @@ export function SketchEditor({
   const pendingParentEcho = useRef<string | null>(null);
   const editorMode = form.watch('editorMode');
   const isPersisted = Boolean(selectedSketch);
-  const isSubmitDisabled = isSaving || isCreating || (isPersisted && !form.formState.isValid);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [errorCount, setErrorCount] = useState(0);
+  const updateErrors = useCallback((delta: number) => setErrorCount((n) => n + delta), []);
+  const isSubmitDisabled = isSaving || isCreating;
 
   const persistDraft = useCallback((values: SketchDraft, persist: (draft: SketchDraft) => void) => {
     const samplingErrors = validatePixelSamplingLayers(values);
@@ -75,14 +79,23 @@ export function SketchEditor({
 
   const submitDraft = useCallback(
     (persist: (draft: SketchDraft) => void) => () => {
+      const invalid = formRef.current?.querySelector<HTMLInputElement>('input[data-number-input]:invalid');
+      if (invalid || errorCount) {
+        invalid?.focus();
+        toast.error('Correct the highlighted field before saving.');
+        return;
+      }
       void form
-        .handleSubmit((values) => persistDraft(values, persist))()
+        .handleSubmit(
+          (values) => persistDraft(values, persist),
+          () => toast.error('Check the sketch settings before saving.')
+        )()
         .catch((error: unknown) => {
           const message = error instanceof Error ? error.message : 'Save failed.';
           toast.error(message);
         });
     },
-    [form, persistDraft]
+    [form, persistDraft, errorCount]
   );
 
   const handlers = useMemo<EditorActionHandlers>(
@@ -132,27 +145,33 @@ export function SketchEditor({
 
   return (
     <FormProvider {...form}>
-      <form className="flex h-full flex-col gap-4" onSubmit={(event) => event.preventDefault()}>
-        <SketchEditorToolbar
-          handlers={handlers}
-          isDirty={isDirty}
-          isCreating={isCreating}
-          isDuplicating={isDuplicating}
-          isPersisted={isPersisted}
-          isRenaming={isRenaming}
-          isSaving={isSaving}
-          isSubmitDisabled={isSubmitDisabled}
-          selectedSketch={selectedSketch}
-        />
+      <NumericForm.Provider value={updateErrors}>
+        <form
+          ref={formRef}
+          className="flex h-full flex-col gap-4 [&_.h-7:has([data-number-message])]:h-auto"
+          onSubmit={(event) => event.preventDefault()}
+        >
+          <SketchEditorToolbar
+            handlers={handlers}
+            isDirty={isDirty || errorCount > 0}
+            isCreating={isCreating}
+            isDuplicating={isDuplicating}
+            isPersisted={isPersisted}
+            isRenaming={isRenaming}
+            isSaving={isSaving}
+            isSubmitDisabled={isSubmitDisabled}
+            selectedSketch={selectedSketch}
+          />
 
-        {editorMode === 'script' ? (
-          <SketchScriptFields />
-        ) : editorMode === 'json' ? (
-          <SketchJsonFields previewSketch={previewSketch} />
-        ) : (
-          <SketchFormFields previewSketch={previewSketch} persistedSketch={selectedSketch} />
-        )}
-      </form>
+          {editorMode === 'script' ? (
+            <SketchScriptFields />
+          ) : editorMode === 'json' ? (
+            <SketchJsonFields previewSketch={previewSketch} />
+          ) : (
+            <SketchFormFields previewSketch={previewSketch} persistedSketch={selectedSketch} />
+          )}
+        </form>
+      </NumericForm.Provider>
     </FormProvider>
   );
 }

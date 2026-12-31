@@ -18,6 +18,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { NumberInput } from '@/components/ui/number-input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { InspectorPanelPopover } from './inspector-panel';
 
@@ -119,13 +120,13 @@ export function FrameExportPopover({ persistedSketch }: FrameExportPopoverProps)
             render={({ field }) => (
               <div className="grid gap-2">
                 <Label htmlFor="export-custom-width">Width</Label>
-                <Input
+                <NumberInput
                   id="export-custom-width"
                   type="number"
                   min={0.1}
                   step={0.1}
                   value={field.value}
-                  onChange={(event) => field.onChange(Number(event.target.value))}
+                  onValueChange={field.onChange}
                 />
               </div>
             )}
@@ -136,13 +137,13 @@ export function FrameExportPopover({ persistedSketch }: FrameExportPopoverProps)
             render={({ field }) => (
               <div className="grid gap-2">
                 <Label htmlFor="export-custom-height">Height</Label>
-                <Input
+                <NumberInput
                   id="export-custom-height"
                   type="number"
                   min={0.1}
                   step={0.1}
                   value={field.value}
-                  onChange={(event) => field.onChange(Number(event.target.value))}
+                  onValueChange={field.onChange}
                 />
               </div>
             )}
@@ -177,14 +178,15 @@ export function FrameExportPopover({ persistedSketch }: FrameExportPopoverProps)
             render={({ field }) => (
               <div className="grid gap-2">
                 <Label htmlFor="export-ppi">Pixels per inch</Label>
-                <Input
+                <NumberInput
                   id="export-ppi"
                   type="number"
+                  integer
                   min={72}
                   max={1200}
                   step={1}
                   value={field.value}
-                  onChange={(event) => field.onChange(Number(event.target.value))}
+                  onValueChange={field.onChange}
                 />
               </div>
             )}
@@ -195,13 +197,13 @@ export function FrameExportPopover({ persistedSketch }: FrameExportPopoverProps)
             render={({ field }) => (
               <div className="grid gap-2">
                 <Label htmlFor="export-bleed">Bleed</Label>
-                <Input
+                <NumberInput
                   id="export-bleed"
                   type="number"
                   min={0}
                   step={0.0625}
                   value={field.value}
-                  onChange={(event) => field.onChange(Number(event.target.value))}
+                  onValueChange={field.onChange}
                 />
               </div>
             )}
@@ -254,14 +256,14 @@ export function FrameExportPopover({ persistedSketch }: FrameExportPopoverProps)
           render={({ field }) => (
             <div className="grid gap-2">
               <Label htmlFor="export-quality">Quality</Label>
-              <Input
+              <NumberInput
                 id="export-quality"
                 type="number"
                 min={0.1}
                 max={1}
                 step={0.05}
                 value={field.value}
-                onChange={(event) => field.onChange(Number(event.target.value))}
+                onValueChange={field.onChange}
               />
             </div>
           )}

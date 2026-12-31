@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
-import { Input } from '@/components/ui/input';
+import { NumberInput } from '@/components/ui/number-input';
+
 import { cn } from '@/lib/utils';
 import { SidebarField } from './sidebar-field';
 
@@ -13,7 +14,10 @@ export interface SidebarNumberFieldProps {
   compact?: boolean;
   className?: string;
   inputClassName?: string;
-  inputProps?: Omit<ComponentProps<typeof Input>, 'value' | 'onChange' | 'id' | 'className'>;
+  inputProps?: Omit<
+    ComponentProps<typeof NumberInput>,
+    'onValueChange' | 'value' | 'onChange' | 'id' | 'className'
+  >;
 }
 
 export function SidebarNumberField({
@@ -28,11 +32,11 @@ export function SidebarNumberField({
 }: SidebarNumberFieldProps) {
   return (
     <SidebarField label={label} htmlFor={id} compact={compact} className={className}>
-      <Input
+      <NumberInput
         id={id}
         className={cn(compact ? COMPACT_INPUT_CLASS : undefined, inputClassName)}
         value={value}
-        onChange={(event) => onValueChange(Number(event.target.value))}
+        onValueChange={onValueChange}
         {...inputProps}
       />
     </SidebarField>
