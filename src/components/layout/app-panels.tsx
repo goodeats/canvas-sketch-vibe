@@ -471,7 +471,13 @@ function AppPanelsFrame({
               wideControls ? 'w-[37.75rem]' : 'w-[23.5rem]'
             )}
           >
-            <div className="app-panel-card flex h-full min-h-0 flex-col overflow-y-auto border border-hairline bg-surface-raised">
+            <div
+              className={cn(
+                'app-panel-card flex h-full min-h-0 flex-col border border-hairline bg-surface-raised',
+                // Lab pins its own header/save bar; the inspector body owns scroll (PAT-455).
+                rightEdge === 'controls' ? 'overflow-hidden' : 'overflow-y-auto'
+              )}
+            >
               {right}
             </div>
           </aside>
@@ -542,10 +548,11 @@ function AppPanelsFrame({
                 </p>
                 <div
                   className={cn(
-                    'min-h-0 flex-1 overflow-y-auto overscroll-contain',
+                    'min-h-0 flex-1 overscroll-contain',
                     rightEdge === 'controls'
-                      ? 'scroll-pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))]'
-                      : 'pb-[env(safe-area-inset-bottom,0px)]'
+                      ? // Lab owns scroll inside .lab-inspector-body so the save bar can pin (PAT-455).
+                        'overflow-hidden'
+                      : 'overflow-y-auto pb-[env(safe-area-inset-bottom,0px)]'
                   )}
                 >
                   {right}

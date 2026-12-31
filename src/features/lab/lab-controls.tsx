@@ -189,7 +189,7 @@ export function LabControls({
       )}
       <div className="lab-inspector-body min-h-0 overflow-y-auto flex min-w-0 flex-1 flex-col gap-4 p-3 pb-8">
         {editing && error ? (
-          <p role="alert" className="max-h-24 overflow-auto whitespace-pre-wrap text-destructive text-sm">
+          <p role="alert" className="whitespace-pre-wrap text-destructive text-sm">
             {error}
           </p>
         ) : null}
