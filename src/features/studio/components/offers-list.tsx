@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { StudioMain } from './studio-main';
 
 function ChipList({ items, empty }: { items: string[]; empty: string }) {
   if (items.length === 0) return <p className="text-muted-foreground text-xs">{empty}</p>;
@@ -102,7 +103,7 @@ export function OffersList({
   const busy = navigation.state !== 'idle';
 
   return (
-    <main className="flex min-w-0 flex-col gap-6 p-4 md:p-6">
+    <StudioMain result={result}>
       <header className="flex min-w-0 flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">Offers</h1>
         <p className="text-muted-foreground max-w-2xl text-sm leading-6">
@@ -110,19 +111,6 @@ export function OffersList({
           compliance note, and a base price by hand. The price is stored only — nothing is charged here.
         </p>
       </header>
-
-      {result ? (
-        <p
-          role={result.ok ? 'status' : 'alert'}
-          className={
-            result.ok
-              ? 'text-brand text-sm'
-              : 'border-destructive/40 bg-destructive/5 text-destructive rounded-lg border px-3 py-2 text-sm'
-          }
-        >
-          {result.message}
-        </p>
-      ) : null}
 
       <Form
         method="post"
@@ -291,6 +279,6 @@ export function OffersList({
       <p className="text-muted-foreground text-xs">
         {offers.length} {offers.length === 1 ? 'offer' : 'offers'}, A to Z.
       </p>
-    </main>
+    </StudioMain>
   );
 }

@@ -286,6 +286,35 @@ function AppPanelsFrame({
   const [textEntryFocused, setTextEntryFocused] = useTextEntryFocus();
   const overlay = layout === 'phone' ? true : layout === 'desktop' ? false : belowLg;
   const phone = layout === 'phone' ? true : layout === 'desktop' ? false : belowMd;
+  const tabbar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const bar = tabbar.current;
+    if (!bar || layout !== 'auto') return;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() => {
+      const height = bar.getBoundingClientRect().height;
+      if (height) root.style.setProperty('--app-tabbar', `${height}px`);
+      else root.style.removeProperty('--app-tabbar');
+
+      // Tab can move focus from a text field while the keyboard still hides the bar.
+      const focused = document.activeElement;
+      if (
+        height &&
+        focused instanceof HTMLElement &&
+        focused.closest('#rolls-content') &&
+        focused.matches(':focus-visible') &&
+        focused.getBoundingClientRect().bottom > bar.getBoundingClientRect().top
+      ) {
+        focused.scrollIntoView({ block: 'nearest' });
+      }
+    });
+    observer.observe(bar, { box: 'border-box' });
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--app-tabbar');
+    };
+  }, [layout]);
+
   const hideTabbar = textEntryFocused || viewport.keyboardOpen;
   const headerPortals = { titleEl, actionsEl };
 
@@ -455,7 +484,7 @@ function AppPanelsFrame({
             }
             onToggleRight={toggleRight}
           />
-          <div id="rolls-content" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
+          <div id="rolls-content" tabIndex={-1} className="flex min-h-0 min-w-0 flex-1 flex-col outline-none">
             {children}
           </div>
         </div>
@@ -593,6 +622,7 @@ function AppPanelsFrame({
           </Sheet>
         ) : null}
         <nav
+          ref={tabbar}
           className="app-tabbar inset-x-0 bottom-0 z-40 border-t border-hairline bg-surface-raised/95"
           aria-label="Primary"
           data-keyboard-open={hideTabbar ? 'true' : 'false'}

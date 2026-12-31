@@ -41,7 +41,7 @@ async function createOffer(
   await page.getByLabel('Description').fill(options.description ?? '');
   await page.getByLabel('Compliance status').selectOption(options.complianceStatus ?? '');
   await page.getByRole('button', { name: 'Create offer' }).click();
-  await expect(page.getByRole('status')).toContainText('created');
+  await expect(page.locator('[data-sonner-toast][data-type=success] [data-title]')).toContainText('created');
 }
 
 async function openOffer(page: Page, name: string) {
@@ -75,7 +75,7 @@ test('create an offer with pack fields, rename it, and reload the saved values',
     complianceStatus: 'not_started'
   });
 
-  const card = page.getByRole('listitem').filter({ hasText: name });
+  const card = page.getByRole('main').getByRole('listitem').filter({ hasText: name });
   await expect(card).toContainText('Print-at-home nursery set.');
   await expect(card).toContainText('5x7');
   await expect(card).toContainText('$12.99');
@@ -95,7 +95,7 @@ test('create an offer with pack fields, rename it, and reload the saved values',
   await page.getByLabel('Base price (USD)').fill('19.5');
   await page.getByLabel('Compliance status').selectOption('pending_review');
   await page.getByRole('button', { name: 'Save offer' }).click();
-  await expect(page.getByRole('status')).toContainText('saved');
+  await expect(page.locator('[data-sonner-toast][data-type=success] [data-title]')).toContainText('saved');
   await page.reload();
 
   await expect(page.getByRole('heading', { name: renamed, level: 1 })).toBeVisible();
@@ -123,14 +123,18 @@ test('an artwork joins many offers and can be removed from either side', async (
   if (!other) throw new Error('need a second roll for the multi-artwork offer');
   await page.getByLabel('Artwork', { exact: true }).selectOption(other.id);
   await page.getByRole('button', { name: 'Add to offer' }).click();
-  await expect(page.getByRole('status')).toContainText('Artwork added');
+  await expect(page.locator('[data-sonner-toast][data-type=success] [data-title]')).toContainText(
+    'Artwork added'
+  );
 
   await openArtwork(page, roll.id);
   await expect(page.getByRole('link', { name: first, exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: second, exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: `Remove from ${first}` }).click();
-  await expect(page.getByRole('status')).toContainText('Removed from');
+  await expect(page.locator('[data-sonner-toast][data-type=success] [data-title]')).toContainText(
+    'Removed from'
+  );
   await expect(page.getByRole('link', { name: first, exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: second, exact: true })).toBeVisible();
 
@@ -159,7 +163,7 @@ test('deleting an offer from the index keeps its artworks and leaves a clear emp
   const name = uniqueName('Delete me');
   await createOffer(page, name, { rollId: roll.id, sizeSet: '', basePrice: '' });
 
-  const card = page.getByRole('listitem').filter({ hasText: name });
+  const card = page.getByRole('main').getByRole('listitem').filter({ hasText: name });
   await expect(card).toContainText('No sizes yet.');
   await expect(card).toContainText('No price set');
 
@@ -167,8 +171,10 @@ test('deleting an offer from the index keeps its artworks and leaves a clear emp
   await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
   page.on('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: `Delete ${name}` }).click();
-  await expect(page.getByRole('status')).toContainText('Offer deleted');
-  await expect(page.getByRole('listitem').filter({ hasText: name })).toHaveCount(0);
+  await expect(page.locator('[data-sonner-toast][data-type=success] [data-title]')).toContainText(
+    'Offer deleted'
+  );
+  await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: name })).toHaveCount(0);
 
   await openArtwork(page, roll.id);
   await expect(page.getByRole('heading', { name: roll.recipe, level: 1 })).toBeVisible();
@@ -188,7 +194,7 @@ test('offers can be created and edited on a phone', async ({ page }) => {
   await page.getByLabel('Name').fill(`${name} phone`);
   await page.getByLabel('Size set').fill('5x7, 8x10');
   await page.getByRole('button', { name: 'Save offer' }).click();
-  await expect(page.getByRole('status')).toContainText('saved');
+  await expect(page.locator('[data-sonner-toast][data-type=success] [data-title]')).toContainText('saved');
   await page.reload();
 
   await expect(page.getByRole('heading', { name: `${name} phone`, level: 1 })).toBeVisible();
