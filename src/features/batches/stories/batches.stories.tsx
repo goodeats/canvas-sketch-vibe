@@ -64,9 +64,9 @@ export const FromRoll: StoryObj = {
       'Night grid · recent roll 1'
     );
     await expect(dialog.getByRole('button', { name: 'Run batch' })).toBeEnabled();
-    const variation = dialog.getByRole('combobox', { name: 'Variation' });
-    await expect(variation).toBeDisabled();
+    await expect(dialog.getByRole('combobox', { name: 'Variation' })).toBeDisabled();
     await userEvent.type(dialog.getByRole('textbox'), 'Dusk');
-    await expect(variation).toBeEnabled();
+    // seedsOnly remounts the select via key, so re-query the live control.
+    await expect(dialog.getByRole('combobox', { name: 'Variation' })).toBeEnabled();
   }
 };
