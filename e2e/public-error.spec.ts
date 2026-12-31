@@ -21,10 +21,24 @@ for (const width of [375, 1280]) {
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme });
       expect((await page.goto('/s/'))?.status()).toBe(404);
+      await page.waitForFunction(() => '__reactRouterDataRouter' in window);
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        });
+      });
       const title = page.getByRole('heading', { name: "We can't find this page" });
+      await expect(title).toBeVisible();
       await expect(title).toHaveCSS('text-align', 'center');
-      const box = await title.boundingBox();
-      expect(Math.abs((box?.x ?? 0) + (box?.width ?? 0) / 2 - width / 2)).toBeLessThan(2);
+      await expect
+        .poll(() =>
+          title.evaluate((heading) => {
+            const box = heading.getBoundingClientRect();
+            return Math.abs(box.x + box.width / 2 - window.innerWidth / 2);
+          })
+        )
+        .toBeLessThan(2);
       await expect(page.getByRole('link', { name: 'Go to sign in' })).toHaveAttribute('href', '/login');
     }
     await page.getByRole('link', { name: 'Go to sign in' }).click();

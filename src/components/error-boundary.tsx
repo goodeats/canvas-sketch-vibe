@@ -1,14 +1,14 @@
 import type { RootData } from '@app/root';
 import type { ReactElement, ReactNode } from 'react';
-import { useContext, useEffect } from 'react';
+import { useEffect } from 'react';
 import {
   type ErrorResponse,
   isRouteErrorResponse,
   Link,
-  UNSAFE_DataRouterStateContext,
   useLocation,
   useParams,
-  useRouteError
+  useRouteError,
+  useRouteLoaderData
 } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { signInHref } from '@/lib/sign-in';
@@ -17,17 +17,6 @@ type StatusHandler = (info: {
   error: ErrorResponse;
   params: Record<string, string | undefined>;
 }) => ReactElement | null;
-
-/**
- * `useRouteLoaderData` throws outside a data router (Storybook MemoryRouter).
- * When the root loader itself failed, loader data is missing — treat that the
- * same as unknown auth and fall back to the public sign-in destination.
- */
-function useOptionalRootData(): RootData | undefined {
-  const state = useContext(UNSAFE_DataRouterStateContext);
-  if (!state) return undefined;
-  return state.loaderData.root as RootData | undefined;
-}
 
 export function GalleryErrorPage({
   status,
@@ -42,7 +31,7 @@ export function GalleryErrorPage({
   backHref?: string;
   backLabel?: string;
 }) {
-  const root = useOptionalRootData();
+  const root = useRouteLoaderData<RootData>('root');
   const signedOut = !root || (root.authEnabled && !root.currentUser);
   return (
     <div className="bg-background flex min-h-[100svh] items-center px-4 py-16 sm:px-6">
