@@ -64,7 +64,7 @@ export function AppHeader({
         >
           <PanelLeft />
         </IconButton>
-        <div className="app-top-mark min-w-0 shrink items-center gap-2">{brand}</div>
+        <div className="app-top-mark mr-3 min-w-0 shrink overflow-hidden items-center gap-2">{brand}</div>
         <div
           ref={titleRef}
           data-app-header-title=""

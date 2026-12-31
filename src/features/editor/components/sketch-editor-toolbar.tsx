@@ -1,5 +1,5 @@
 import type { SketchListItem } from '@shared/sketch';
-import { useMemo, useState } from 'react';
+import { type RefObject, useMemo, useRef, useState } from 'react';
 import { SketchDocumentMenu } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-document-menu';
 import { SketchSaveCluster } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-save-cluster';
 import {
@@ -33,9 +33,12 @@ export function SketchEditorToolbar({
   selectedSketch
 }: SketchEditorToolbarProps) {
   const [metadataOpen, setMetadataOpen] = useState(false);
-  // The document menu closes on select and would immediately dismiss a popover opened in the same turn.
-  function openMetadata() {
-    setTimeout(() => setMetadataOpen(true), 200);
+  const metadataAnchorRef = useRef<HTMLElement | null>(null);
+  const headerMenuTriggerRef = useRef<HTMLButtonElement>(null);
+  const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
+  function openMetadata(triggerRef: RefObject<HTMLButtonElement | null>) {
+    metadataAnchorRef.current = triggerRef.current;
+    setMetadataOpen(true);
   }
 
   const ctx = useMemo(
@@ -55,14 +58,22 @@ export function SketchEditorToolbar({
   const headerActions = (
     <>
       <SketchSaveCluster ctx={ctx} isDirty={isDirty} />
-      <SketchDocumentMenu ctx={ctx} onOpenMetadata={openMetadata} />
+      <SketchDocumentMenu
+        ctx={ctx}
+        onOpenMetadata={() => openMetadata(headerMenuTriggerRef)}
+        triggerRef={headerMenuTriggerRef}
+      />
     </>
   );
 
   const mobileActions = (
     <>
       <SketchSaveCluster ctx={ctx} isDirty={isDirty} />
-      <SketchDocumentMenu ctx={ctx} onOpenMetadata={openMetadata} />
+      <SketchDocumentMenu
+        ctx={ctx}
+        onOpenMetadata={() => openMetadata(mobileMenuTriggerRef)}
+        triggerRef={mobileMenuTriggerRef}
+      />
     </>
   );
 
@@ -70,7 +81,12 @@ export function SketchEditorToolbar({
     <>
       <WorkspaceToolbarActionsSlot>{headerActions}</WorkspaceToolbarActionsSlot>
       <WorkspaceInspectorMobileActionsSlot>{mobileActions}</WorkspaceInspectorMobileActionsSlot>
-      <SketchMetadataPopover open={metadataOpen} onOpenChange={setMetadataOpen} showTrigger={false} />
+      <SketchMetadataPopover
+        open={metadataOpen}
+        onOpenChange={setMetadataOpen}
+        showTrigger={false}
+        anchorRef={metadataAnchorRef}
+      />
     </>
   );
 }
