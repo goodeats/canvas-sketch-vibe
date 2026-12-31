@@ -1,6 +1,10 @@
+import { Redo2, Undo2 } from 'lucide-react';
+import { useContext } from 'react';
 import { ModeToggle } from '@/components/mode-toggle';
+import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
+import { SketchHistoryContext } from '@/hooks/use-sketch-history';
 import { SketchWorkspaceDetailsMenu } from './sketch-workspace-details-menu';
 import { useWorkspaceToolbarActionsMount } from './workspace-toolbar-context';
 
@@ -23,6 +27,7 @@ export function SketchWorkspaceToolbar({
   sketchType,
   selectedSketchId
 }: SketchWorkspaceToolbarProps) {
+  const history = useContext(SketchHistoryContext);
   const setHeaderActionsMount = useWorkspaceToolbarActionsMount();
 
   return (
@@ -38,6 +43,30 @@ export function SketchWorkspaceToolbar({
         ref={setHeaderActionsMount ?? undefined}
         className="hidden items-center gap-2 empty:hidden md:flex"
       />
+      {history && (
+        <div className="flex">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Undo"
+            disabled={!history.canUndo}
+            onClick={history.undo}
+          >
+            <Undo2 />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Redo"
+            disabled={!history.canRedo}
+            onClick={history.redo}
+          >
+            <Redo2 />
+          </Button>
+        </div>
+      )}
       <SketchWorkspaceDetailsMenu
         sketchDescription={sketchDescription}
         sceneSummary={sceneSummary}

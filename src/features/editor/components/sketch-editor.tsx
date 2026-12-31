@@ -23,7 +23,7 @@ interface SketchEditorProps {
   isCreating: boolean;
   isDuplicating: boolean;
   isRenaming: boolean;
-  onDraftChange: (draft: SketchDraft) => void;
+  onDraftChange: (draft: SketchDraft, name?: string) => void;
   onSave: (draft: SketchDraft) => void;
   onCreate: (draft: SketchDraft) => void;
   onRequestDelete: () => void;
@@ -120,15 +120,15 @@ export function SketchEditor({
       return;
     }
 
-    form.reset(draft);
     syncedSerializedDraft.current = serializedDraft;
+    form.reset(draft);
     pendingParentEcho.current = null;
   }, [draft, form, serializedDraft]);
 
   useEffect(() => {
     const unsubscribe = form.subscribe({
       formState: { values: true },
-      callback: ({ values }) => {
+      callback: ({ values, name }) => {
         const nextSerialized = JSON.stringify(values);
         if (nextSerialized === syncedSerializedDraft.current) {
           return;
@@ -136,7 +136,7 @@ export function SketchEditor({
 
         pendingParentEcho.current = syncedSerializedDraft.current;
         syncedSerializedDraft.current = nextSerialized;
-        onDraftChange(structuredClone(values as SketchDraft));
+        onDraftChange(structuredClone(values as SketchDraft), name);
       }
     });
 
