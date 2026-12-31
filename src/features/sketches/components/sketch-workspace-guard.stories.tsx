@@ -122,7 +122,9 @@ export const SaveDuringEditing: StoryObj<typeof Fixture> = {
     const live = await ui.findByDisplayValue('later');
     await waitFor(() => expect(warns()).toBe(true));
     fireEvent.change(live, { target: { value: 'pending' } });
-    await waitFor(() => expect(live).toHaveValue('pending'));
+    // Re-query after the edit: a stale node can keep the pre-reconcile value when the
+    // parent re-renders mid-change (isSaving / location key), which is the CI flake.
+    await ui.findByDisplayValue('pending');
     await ui.findAllByText('Saved');
     await waitFor(() => expect(warns()).toBe(false));
     await userEvent.click(ui.getByText('Leave'));

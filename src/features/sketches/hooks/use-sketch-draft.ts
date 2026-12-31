@@ -32,6 +32,11 @@ export function useSketchDraft({ actionData, selectedSketch, sketchCount }: UseS
   const submitted = useRef<SketchDraft | null>(null);
   const lastLocation = useRef(key);
   const lastAction = useRef(actionData);
+  const lastSketchId = useRef(selectedSketch?.id ?? null);
+  // After a successful save, RR may deliver actionData and the new location key in
+  // separate renders. Absorb the late key change for the same sketch so we do not
+  // wipe edits reconcileSave just preserved.
+  const absorbSameSketchNavigation = useRef(false);
 
   // Saves REPLACE the same path with a new location key. Action data and that key can
   // commit in separate renders — ignore a stale failure when a newer submit snapshot
@@ -39,16 +44,21 @@ export function useSketchDraft({ actionData, selectedSketch, sketchCount }: UseS
   useEffect(() => {
     const navigated = lastLocation.current !== key;
     const actionChanged = lastAction.current !== actionData;
+    const sketchId = selectedSketch?.id ?? null;
+    const sketchChanged = lastSketchId.current !== sketchId;
     if (actionChanged) lastAction.current = actionData;
+    if (sketchChanged) lastSketchId.current = sketchId;
 
     if (actionChanged && actionData?.ok === false) {
       if (navigated) lastLocation.current = key;
       submitted.current = null;
+      absorbSameSketchNavigation.current = false;
       return;
     }
 
     if (actionChanged && actionData?.ok && submitted.current) {
       if (navigated) lastLocation.current = key;
+      else absorbSameSketchNavigation.current = true;
       const snapshot = submitted.current;
       submitted.current = null;
       const saved = load();
@@ -65,11 +75,16 @@ export function useSketchDraft({ actionData, selectedSketch, sketchCount }: UseS
     if (navigated) {
       lastLocation.current = key;
       if (submitted.current) return;
+      if (absorbSameSketchNavigation.current && !sketchChanged) {
+        absorbSameSketchNavigation.current = false;
+        return;
+      }
+      absorbSameSketchNavigation.current = false;
       const saved = load();
       setBaseline(saved);
       setDraft(saved);
     }
-  }, [key, actionData, load]);
+  }, [key, actionData, load, selectedSketch?.id]);
 
   const previewSketch = useMemo(() => buildPreviewSketch(draft, selectedSketch), [draft, selectedSketch]);
   return {
