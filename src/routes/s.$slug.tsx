@@ -1,5 +1,6 @@
 import { PublicImageSaveButton } from '@features/export/public-image-save-button';
 import { RollViewer, RollViewerButton } from '@features/rolls/components/roll-viewer';
+import { ARTIST_NAME } from '@shared/brand';
 import { buildRollDownloadName } from '@shared/rolls/feed';
 import type { PublicShare } from '@shared/rolls/shares';
 import { isShareSlug } from '@shared/rolls/shares';
@@ -12,8 +13,12 @@ import {
   useLoaderData,
   useRouteError
 } from 'react-router';
+import { Button } from '@/components/ui/button';
 import { ShareArt } from '@/features/export/share-art';
 
+export function headers() {
+  return { 'Cache-Control': 'no-store' };
+}
 function notFound() {
   return data({ message: 'This share link is not available.' }, { status: 404 });
 }
@@ -28,8 +33,7 @@ export function loader({ params, request, context }: LoaderFunctionArgs) {
 }
 
 function shareDescription(share: PublicShare): string {
-  if (share.includeRecipe && share.seed) return `A roll of ${share.recipe} · seed ${share.seed}`;
-  return `A roll of ${share.recipe}.`;
+  return `${share.recipe} is a generative artwork by ${ARTIST_NAME}. View it full screen or explore more artwork in the gallery.`;
 }
 
 export const meta: MetaFunction<typeof loader> = ({ data: loaded }) => {
@@ -84,26 +88,31 @@ export function PublicShareRoute() {
   return (
     <main className="bg-mat flex min-h-svh flex-col items-center px-4 py-6 md:py-10">
       <article className="flex w-full max-w-4xl min-w-0 flex-col gap-4">
-        <div className="relative">
-          <img
-            src={share.imagePath}
-            alt={label}
-            width={share.pngWidth}
-            height={imageHeight}
-            className="h-auto w-full rounded-sm object-contain"
-          />
-          <RollViewerButton
-            roll={roll}
-            onOpen={setViewing}
-            className="absolute top-2 right-2 bg-background/90"
-          />
-        </div>
+        <header className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold tracking-tight break-words">{share.recipe}</h1>
+            <p className="text-muted-foreground">By {ARTIST_NAME}</p>
+            {share.seed && <p className="break-all">Seed {share.seed}</p>}
+          </div>
+          <RollViewerButton roll={roll} onOpen={setViewing} className="shrink-0 md:inline-flex" />
+        </header>
+        <img
+          src={share.imagePath}
+          alt={label}
+          width={share.pngWidth}
+          height={imageHeight}
+          className="mx-auto h-auto max-h-[60svh] w-auto max-w-full object-contain"
+        />
         <RollViewer rolls={[roll]} openId={viewing} onOpenChange={setViewing} />
-        <header className="flex min-w-0 flex-col gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight break-words">{share.recipe}</h1>
-          <p className="text-muted-foreground font-mono text-xs break-all tabular-nums">
-            {share.seed ? `seed ${share.seed}` : 'Shared roll'}
-          </p>
+        <div className="flex flex-wrap items-center justify-center gap-2 [&_button]:min-h-11 [&_button]:min-w-11">
+          {share.offerSlug && (
+            <Button asChild className="min-h-11">
+              <a href={`/o/${share.offerSlug}`}>View offer</a>
+            </Button>
+          )}
+          <Button asChild variant={share.offerSlug ? 'outline' : 'default'} className="min-h-11">
+            <a href="/o">Browse gallery</a>
+          </Button>
           <ShareArt src={share.imagePath} publicUrl={publicUrl} />
           <PublicImageSaveButton
             imagePath={share.imagePath}
@@ -111,10 +120,10 @@ export function PublicShareRoute() {
             title={share.recipe}
             className="flex flex-col items-start gap-1"
           />
-        </header>
+        </div>
         {share.includeRecipe && share.recipeJson ? (
           <details className="rounded-lg border bg-card p-4 text-sm">
-            <summary className="cursor-pointer font-medium">Recipe JSON</summary>
+            <summary className="min-h-11 cursor-pointer font-medium">Recipe JSON</summary>
             <pre className="mt-3 overflow-x-auto font-mono text-xs whitespace-pre-wrap break-all">
               {JSON.stringify(share.recipeJson, null, 2)}
             </pre>

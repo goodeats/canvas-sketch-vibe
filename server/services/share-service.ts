@@ -1,4 +1,5 @@
 import { StoreError } from '@canvas-sketch-vibe/triangle-core/store';
+import sharp from 'sharp';
 import type { RollHttpResult } from '../../shared/rolls/feed.js';
 import { rollDownloadName } from '../../shared/rolls/feed.js';
 import {
@@ -11,6 +12,8 @@ import {
 } from '../../shared/rolls/shares.js';
 import { getErrorMessage, getErrorStatus } from '../errors.js';
 import type { AppStore, RollShareDetail } from '../persistence/index.js';
+import { publicOffers } from './landing-service.js';
+import { buildStoredRollExport } from './roll-feed-service.js';
 
 function toListItem(row: RollShareDetail): ShareListItem {
   return {
@@ -41,14 +44,25 @@ function parsedRecipe(row: RollShareDetail): unknown {
   }
 }
 
-function toPublic(row: RollShareDetail): PublicShare {
+function publicWidth(row: RollShareDetail) {
+  const width = row.canvasWidth ?? row.pngWidth;
+  return Math.max(row.pngWidth, Math.floor((1440 * width) / Math.max(width, row.canvasHeight ?? width)));
+}
+
+function toPublic(store: AppStore, row: RollShareDetail): PublicShare {
   return {
     slug: row.slug,
-    recipe: row.recipe,
+    offerSlug: publicOffers(store, row.rollId)[0]?.slug ?? null,
+    recipe: /^[a-z0-9]+(?:[-_][a-z0-9]+)+$/.test(row.recipe)
+      ? row.recipe
+          .split(/[-_]/)
+          .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+          .join(' ')
+      : row.recipe,
     includeRecipe: row.includeRecipe,
     seed: row.includeRecipe ? row.seed : null,
     recipeJson: row.includeRecipe ? parsedRecipe(row) : null,
-    pngWidth: row.pngWidth,
+    pngWidth: publicWidth(row),
     canvasWidth: row.canvasWidth ?? row.pngWidth,
     canvasHeight: row.canvasHeight ?? row.pngWidth,
     imagePath: shareImagePath(row.slug)
@@ -106,14 +120,24 @@ export function createShares(store: AppStore): SharesApi {
 
     publicShare(slug) {
       const row = store.shares.getBySlug(slug);
-      return row ? toPublic(row) : null;
+      return row ? toPublic(store, row) : null;
     },
 
-    publicPng(slug) {
+    async publicPng(slug) {
       try {
         const row = store.shares.getBySlug(slug);
         if (!row) return { kind: 'json', status: 404, body: { message: 'Not found.' } };
-        const { png } = store.getRollPng(row.rollId);
+        const width = publicWidth(row);
+        // Stored files can already contain metadata. Re-encode those without carrying it forward.
+        const png =
+          width === row.pngWidth
+            ? await sharp(store.getRollPng(row.rollId).png).png().toBuffer()
+            : buildStoredRollExport(store, row.rollId, {
+                format: 'png',
+                width: String(width),
+                includeMetadata: false
+              }).pngBytes;
+        if (!png) throw new Error('Missing PNG render');
         return {
           kind: 'file',
           body: new Uint8Array(png),

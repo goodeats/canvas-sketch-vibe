@@ -9,3 +9,5 @@ export function pageTitle(page?: string): string {
   const trimmed = page?.trim();
   return trimmed ? `${trimmed} — ${APP_BRAND}` : APP_BRAND;
 }
+
+export const ARTIST_NAME = 'Pat Needham';
