@@ -16,7 +16,6 @@ import {
   SAVE_ROLL_LABEL,
   SAVE_ROLL_TOOLTIP
 } from '@/lib/seed-copy';
-import { cn } from '@/lib/utils';
 import { AspectPresets } from './controls/aspect-presets';
 import { ColorField, Field, NumberField } from './controls/field-helpers';
 import { InspectorScopeTabs } from './controls/inspector-scope-tabs';
@@ -108,13 +107,10 @@ export function LabControls({
   const previousScope = useRef(scope);
   useLayoutEffect(() => {
     if (scope !== previousScope.current) {
-      const scroller = wide
-        ? root.current?.querySelector('.lab-inspector-body')
-        : root.current?.parentElement;
-      scroller?.scrollTo({ top: 0 });
+      root.current?.querySelector('.lab-inspector-body')?.scrollTo({ top: 0 });
     }
     previousScope.current = scope;
-  }, [scope, wide]);
+  }, [scope]);
   const actions = (
     <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,0.9fr)] gap-1.5">
       <IconButton
@@ -163,12 +159,12 @@ export function LabControls({
       onValueChange={(value) => {
         if (value === 'piece' || value === 'layers') onScopeChange(value);
       }}
-      className={cn('lab-controls min-w-0 flex-col gap-0', phone && 'min-h-full')}
+      className="lab-controls h-full min-h-0 min-w-0 flex-col gap-0"
     >
       {editing ? (
         <div
           data-inspector-header
-          className="sticky top-0 z-10 flex flex-col gap-1.5 border-b border-hairline bg-surface-raised/95 px-3 py-2 backdrop-blur-md"
+          className="shrink-0 max-h-[40dvh] [&>*]:shrink-0 overflow-y-auto flex flex-col gap-1.5 border-b border-hairline bg-surface-raised/95 px-3 py-2 backdrop-blur-md"
         >
           {phone ? null : actions}
           <p id={saveHelpId} className="sr-only">
@@ -191,7 +187,7 @@ export function LabControls({
           <div ref={setLayerPane} className="min-h-0 flex-1 overflow-y-auto p-2" />
         </div>
       )}
-      <div className="lab-inspector-body flex min-w-0 flex-1 flex-col gap-4 p-3 pb-8">
+      <div className="lab-inspector-body min-h-0 overflow-y-auto flex min-w-0 flex-1 flex-col gap-4 p-3 pb-8">
         {editing && error ? (
           <p role="alert" className="max-h-24 overflow-auto whitespace-pre-wrap text-destructive text-sm">
             {error}
@@ -327,7 +323,7 @@ export function LabControls({
       {editing && phone ? (
         <div
           data-lab-save-bar
-          className="sticky bottom-0 z-10 flex shrink-0 flex-col border-t border-hairline bg-surface-raised/95 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] backdrop-blur-md"
+          className="flex shrink-0 flex-col border-t border-hairline bg-surface-raised/95 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] backdrop-blur-md"
         >
           {actions}
         </div>

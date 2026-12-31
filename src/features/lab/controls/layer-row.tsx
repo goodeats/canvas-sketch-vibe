@@ -78,7 +78,7 @@ export function LayerRow({
   const grip = (
     <span
       className={cn(
-        'grid min-h-11 min-w-11 lg:pointer-fine:min-h-9 lg:pointer-fine:min-w-9 shrink-0 place-items-center text-muted-foreground',
+        'grid min-h-11 min-w-11 shrink-0 place-items-center text-muted-foreground',
         count > 1 && 'touch-none cursor-grab select-none active:cursor-grabbing'
       )}
       data-layer-drag-handle
@@ -115,7 +115,7 @@ export function LayerRow({
       <IconButton
         type="button"
         variant="ghost"
-        className="lg:pointer-fine:min-h-9 lg:pointer-fine:min-w-9 lg:pointer-fine:px-2 max-sm:px-1.5"
+        className="min-h-11 min-w-11 px-1.5"
         aria-pressed={!hidden}
         label={hidden ? `Show layer ${index + 1}` : `Hide layer ${index + 1}`}
         onClick={onToggleHidden}
@@ -125,7 +125,7 @@ export function LayerRow({
       </IconButton>
       <button
         type="button"
-        className="flex min-h-11 lg:pointer-fine:min-h-9 min-w-0 flex-1 items-center gap-1 rounded-lg px-1.5 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="flex min-h-11 min-w-0 flex-1 items-center gap-1 rounded-lg px-1.5 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         aria-expanded={expanded}
         aria-controls={expanded ? bodyId : undefined}
         onClick={onToggleExpanded}
@@ -134,8 +134,8 @@ export function LayerRow({
           className={cn('size-4 shrink-0 transition-transform', expanded ? undefined : '-rotate-90')}
         />
         <span className="min-w-0">
-          <span className="block truncate font-medium text-sm">{title}</span>
-          <span className="block truncate text-muted-foreground text-xs">{subtitle}</span>
+          <span className="block wrap-anywhere font-medium text-sm">{title}</span>
+          <span className="block wrap-anywhere text-muted-foreground text-xs">{subtitle}</span>
         </span>
       </button>
       <DropdownMenu>
@@ -143,7 +143,7 @@ export function LayerRow({
           <IconButton
             type="button"
             variant="ghost"
-            className="lg:pointer-fine:min-h-9 lg:pointer-fine:min-w-9 lg:pointer-fine:px-2 max-sm:px-1.5"
+            className="min-h-11 min-w-11 px-1.5"
             label={`Layer ${index + 1} actions`}
           >
             <Ellipsis />
