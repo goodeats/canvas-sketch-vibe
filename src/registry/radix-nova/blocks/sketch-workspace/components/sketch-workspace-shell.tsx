@@ -1,5 +1,8 @@
+import { ChevronUp } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
+import { useId, useState } from 'react';
 import { ModeToggle } from '@/components/mode-toggle';
+import { Button } from '@/components/ui/button';
 import {
   Sidebar,
   SidebarContent,
@@ -7,6 +10,7 @@ import {
   SidebarProvider,
   SidebarTrigger
 } from '@/components/ui/sidebar';
+import { cn } from '@/lib/utils';
 import type { PromptWorkspaceToolbarProps } from './prompt-workspace-toolbar';
 import { PromptWorkspaceToolbar } from './prompt-workspace-toolbar';
 import type { SketchWorkspaceToolbarProps } from './sketch-workspace-toolbar';
@@ -38,6 +42,9 @@ type SketchWorkspaceShellProps = SketchWorkspaceShellBaseProps &
 
 export function SketchWorkspaceShell(props: SketchWorkspaceShellProps) {
   const { sidebar, preview, inspector } = props;
+  const [expanded, setExpanded] = useState(false);
+  const inspectorId = useId();
+  const collapsible = props.variant !== 'prompt';
 
   return (
     <WorkspaceToolbarActionsProvider>
@@ -66,7 +73,10 @@ export function SketchWorkspaceShell(props: SketchWorkspaceShellProps) {
             <SketchWorkspaceToolbar {...props} />
           )}
           <div
-            className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-hidden p-3 lg:[grid-template-columns:var(--preview-split,minmax(0,1fr)_minmax(240px,280px))] lg:p-4 xl:gap-4"
+            className={cn(
+              'grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-hidden p-3 lg:[grid-template-columns:var(--preview-split,minmax(0,1fr)_minmax(240px,280px))] lg:p-4 xl:gap-4',
+              collapsible && 'grid-rows-[minmax(0,1fr)_auto] lg:grid-rows-1'
+            )}
             style={
               props.variant === 'simple' && props.previewColumnPercent != null
                 ? ({
@@ -76,7 +86,38 @@ export function SketchWorkspaceShell(props: SketchWorkspaceShellProps) {
             }
           >
             <section className="flex min-h-0 min-w-0 flex-col overflow-hidden">{preview}</section>
-            <section className="min-h-0 min-w-0 overflow-y-auto">{inspector}</section>
+            <section
+              className={cn(
+                'min-h-0 min-w-0',
+                collapsible
+                  ? 'flex flex-col rounded-xl border bg-background pb-[env(safe-area-inset-bottom)] lg:rounded-none lg:border-0 lg:bg-transparent lg:pb-0'
+                  : 'overflow-y-auto',
+                collapsible && expanded && 'h-[40dvh] lg:h-auto'
+              )}
+            >
+              {collapsible && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="h-11 shrink-0 lg:hidden"
+                  aria-controls={inspectorId}
+                  aria-expanded={expanded}
+                  onClick={() => setExpanded(!expanded)}
+                >
+                  <ChevronUp className={expanded ? 'rotate-180' : undefined} />
+                  {expanded ? 'Collapse inspector' : 'Open inspector'}
+                </Button>
+              )}
+              <div
+                id={inspectorId}
+                className={cn(
+                  collapsible && 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 lg:px-0',
+                  collapsible && !expanded && 'hidden lg:block'
+                )}
+              >
+                {inspector}
+              </div>
+            </section>
           </div>
         </SidebarInset>
       </SidebarProvider>

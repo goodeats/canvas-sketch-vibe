@@ -9,7 +9,7 @@ interface FocusCanvasViewProps {
 export function FocusCanvasView({ sketch }: FocusCanvasViewProps) {
   return (
     <PanZoomCanvas
-      className="min-h-[420px] flex-1 rounded-2xl border border-border/70"
+      className="min-h-0 flex-1 rounded-2xl border border-border/70"
       contentClassName="!h-full !w-full"
       label="Focus preview"
       controlsLabel="Preview zoom controls"

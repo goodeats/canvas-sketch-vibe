@@ -44,12 +44,12 @@ export function TemplatePreviewCanvas({
   }, [document, highlightedStepIndex]);
 
   return (
-    <div className="relative flex min-h-[420px] flex-1 items-center justify-center overflow-hidden rounded-2xl border border-border/70 bg-white">
+    <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-2xl border border-border/70 bg-white">
       <canvas
         ref={canvasRef}
         role="img"
         aria-label={label ?? 'Template preview'}
-        className="block shrink-0"
+        className="block max-h-full max-w-full shrink-0 object-contain"
       />
     </div>
   );

@@ -32,7 +32,7 @@ import {
   inspectorRowReorderClass
 } from '../inspector-row-surface';
 
-export const PALETTE_EDITOR_POPOVER_CLASS = 'w-auto max-w-[calc(100vw-2rem)] p-2 gap-2';
+export const PALETTE_EDITOR_POPOVER_CLASS = 'w-[32rem] max-w-[calc(100vw-2rem)] p-2 gap-2';
 
 export const PALETTE_TOOLTIP_DELAY_MS = 1000;
 
@@ -369,7 +369,7 @@ export function PaletteColorRow({
 
       <div
         className={cn(
-          'min-w-0 touch-ui:basis-full',
+          'min-w-0 touch-ui:w-full touch-ui:basis-full',
           format === 'hex' ? 'grid grid-cols-1' : 'grid grid-cols-3 gap-1'
         )}
         onFocusCapture={() => setChannelsFocused(true)}
@@ -390,7 +390,7 @@ export function PaletteColorRow({
               aria-label={`${rowLabel} hex`}
               value={channels.hex}
               spellCheck={false}
-              className="min-w-0 font-mono text-xs uppercase tracking-wide"
+              className="min-w-0 font-mono text-xs touch-ui:text-base uppercase tracking-wide"
               onChange={(event) => updateChannel('hex', event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter') {
