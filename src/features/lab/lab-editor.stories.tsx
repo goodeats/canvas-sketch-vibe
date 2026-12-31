@@ -411,6 +411,7 @@ function recipeJsonStory(width: number, height: number, surface: 'dialog' | 'she
         expect(expand.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
       }
 
+      expand.scrollIntoView({ block: 'center' });
       await userEvent.click(expand);
       const editor = await body.findByRole('dialog', { name: 'Recipe JSON' });
       await waitFor(() =>

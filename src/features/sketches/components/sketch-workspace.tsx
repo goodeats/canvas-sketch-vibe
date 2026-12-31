@@ -135,7 +135,7 @@ export function SketchWorkspace({ mode, sketches, selectedSketch = null }: Sketc
               onDraftChange={setDraft}
               onSave={(values) =>
                 submitAction(() => {
-                  markSubmitted();
+                  markSubmitted(values);
                   handleSave(values);
                 })
               }

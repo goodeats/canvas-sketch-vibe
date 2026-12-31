@@ -119,9 +119,10 @@ export const SaveDuringEditing: StoryObj<typeof Fixture> = {
     fireEvent.change(input, { target: { value: 'later' } });
     window.dispatchEvent(new Event('finish-save'));
     await ui.findAllByText('Unsaved changes');
-    await expect(input).toHaveValue('later');
+    const live = await ui.findByDisplayValue('later');
     await waitFor(() => expect(warns()).toBe(true));
-    fireEvent.change(input, { target: { value: 'pending' } });
+    fireEvent.change(live, { target: { value: 'pending' } });
+    await waitFor(() => expect(live).toHaveValue('pending'));
     await ui.findAllByText('Saved');
     await waitFor(() => expect(warns()).toBe(false));
     await userEvent.click(ui.getByText('Leave'));
