@@ -52,7 +52,7 @@ export function FrameDesignPanel({
             onValueChange={onCanvasWidthChange}
             prefix="W"
             className="min-w-0 flex-1"
-            inputProps={{ min: 100, step: 1, 'aria-label': 'Width' }}
+            inputProps={{ integer: true, max: 10000, min: 100, step: 1, 'aria-label': 'Width' }}
           />
         }
         secondary={
@@ -62,7 +62,7 @@ export function FrameDesignPanel({
             onValueChange={onCanvasHeightChange}
             prefix="H"
             className="min-w-0 flex-1"
-            inputProps={{ min: 100, step: 1, 'aria-label': 'Height' }}
+            inputProps={{ integer: true, max: 10000, min: 100, step: 1, 'aria-label': 'Height' }}
           />
         }
       />

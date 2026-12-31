@@ -7,6 +7,7 @@ import {
 import { SettingsIcon } from 'lucide-react';
 import { type ComponentProps, type ReactNode, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { NumberInput } from '@/components/ui/number-input';
 import {
   Popover,
   PopoverContent,
@@ -163,7 +164,10 @@ export interface DesignRowNumberValueProps {
   prefix?: string;
   suffix?: string;
   className?: string;
-  inputProps?: Omit<ComponentProps<'input'>, 'value' | 'onChange' | 'id' | 'className'>;
+  inputProps?: Omit<
+    ComponentProps<typeof NumberInput>,
+    'onValueChange' | 'value' | 'onChange' | 'id' | 'className'
+  >;
 }
 
 export function DesignRowNumberValue({
@@ -178,12 +182,15 @@ export function DesignRowNumberValue({
   return (
     <div className={cn(INSPECTOR_ROW_H, 'flex min-w-0 flex-1 items-center gap-1 px-2', className)}>
       {prefix ? <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{prefix}</span> : null}
-      <input
+      <NumberInput
         id={id}
         type="number"
         value={value}
-        onChange={(event) => onValueChange(Number(event.target.value))}
-        className={cn(inspectorRowInputClass, 'min-w-[2ch] flex-1 text-right tabular-nums')}
+        onValueChange={onValueChange}
+        className={cn(
+          inspectorRowInputClass,
+          'h-6 min-w-[2ch] flex-1 rounded-none border-0 px-0 text-right tabular-nums'
+        )}
         {...inputProps}
       />
       {suffix ? <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{suffix}</span> : null}

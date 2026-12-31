@@ -8,7 +8,8 @@ import {
 import { PlusIcon, XIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { NumberInput } from '@/components/ui/number-input';
+
 import { cn } from '@/lib/utils';
 import { SidebarNumberField } from '../fields/sidebar-number-field';
 import { SidebarPanelRow } from '../shell/sidebar-panel-body';
@@ -87,13 +88,13 @@ function RotationEntryChip({
       {isCompass ? (
         <span className="font-mono text-[11px] font-medium">{entry}</span>
       ) : (
-        <Input
+        <NumberInput
           type="number"
           aria-label="Rotation degrees"
           className="h-6 w-12 border-0 bg-transparent px-1 text-[11px] shadow-none focus-visible:ring-0"
           step={1}
           value={entry}
-          onChange={(event) => onChange(Number(event.target.value))}
+          onValueChange={onChange}
         />
       )}
       {!isCompass ? <span className="pr-0.5 text-[10px] text-muted-foreground">°</span> : null}

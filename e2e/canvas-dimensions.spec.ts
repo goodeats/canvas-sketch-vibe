@@ -31,3 +31,17 @@ test.describe('Canvas dimensions', () => {
     expect(frameAspect!).toBeCloseTo(1080 / 1920, 2);
   });
 });
+
+test('invalid width keeps its draft and blocks create with focus and an error',async({page})=>{
+await page.goto('/new');
+const width=page.getByLabel('Width',{exact:true});
+const posts:string[]=[];
+page.on('request',request=>{if(request.method()==='POST'&&request.url().includes('/api/sketches'))posts.push(request.url())});
+await width.clear();
+await page.getByRole('button',{name:'Create',exact:true}).click();
+await expect(width).toBeFocused();
+await expect(width).toHaveValue('');
+await expect(width).toHaveAccessibleDescription('Enter a number.');
+await expect(page.getByText('Enter a number.',{exact:true})).toBeVisible();
+expect(posts).toEqual([]);
+});

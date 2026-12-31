@@ -182,7 +182,7 @@ function SizeDesignRow({ context }: DesignRowContentProps) {
   const { isPercent, unit } = visibleSizeFields({ sizeFormat: p.sizeFormat.value });
   const title = designGroupLabel('size', context.rowIndex);
   const suffix = isPercent ? '%' : undefined;
-  const inputProps = isPercent ? { min: 0.01, max: 100, step: 0.1 } : { min: 1, step: 1 };
+  const inputProps = isPercent ? { min: 0.01, max: 100, step: 'any' } : { min: 1, step: 'any' };
 
   return (
     <DesignRowChrome
@@ -398,14 +398,14 @@ function LayoutDesignRow({ context }: DesignRowContentProps) {
             id={`sidebar-layout-rows-${context.row.id}`}
             value={p.layoutRows.value}
             onValueChange={p.layoutRows.onChange}
-            inputProps={{ min: 1, step: 1 }}
+            inputProps={{ integer: true, max: 3000, min: 1, step: 1 }}
           />
         ) : (
           <DesignRowNumberValue
             id={`sidebar-layout-count-${context.row.id}`}
             value={p.triangleCount.value}
             onValueChange={p.triangleCount.onChange}
-            inputProps={{ min: 1, step: 1 }}
+            inputProps={{ count: true, min: 1, step: 1 }}
           />
         )
       }
@@ -415,7 +415,7 @@ function LayoutDesignRow({ context }: DesignRowContentProps) {
             id={`sidebar-layout-cols-${context.row.id}`}
             value={p.layoutColumns.value}
             onValueChange={p.layoutColumns.onChange}
-            inputProps={{ min: 1, step: 1 }}
+            inputProps={{ integer: true, max: 3000, min: 1, step: 1 }}
           />
         ) : undefined
       }
@@ -440,7 +440,7 @@ function LayoutDesignRow({ context }: DesignRowContentProps) {
             label="Band count"
             value={p.bandCount.value}
             onValueChange={p.bandCount.onChange}
-            inputProps={{ type: 'number', min: 1 }}
+            inputProps={{ integer: true, type: 'number', min: 1 }}
           />
         </DesignRowPopover>
       }

@@ -1,5 +1,5 @@
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { NumberInput } from '@/components/ui/number-input';
 import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
 import { SidebarField } from './sidebar-field';
@@ -45,7 +45,7 @@ export function SidebarPercentField({
 }: SidebarPercentFieldProps) {
   return (
     <SidebarField label={label} htmlFor={id} compact={compact} className={className}>
-      <Input
+      <NumberInput
         id={id}
         type="number"
         min={min}
@@ -53,7 +53,7 @@ export function SidebarPercentField({
         step={step}
         className={cn(compact ? COMPACT_INPUT_CLASS : 'w-24 tabular-nums', inputClassName)}
         value={value}
-        onChange={(event) => onValueChange(clampPercent(Number(event.target.value), min, max))}
+        onValueChange={onValueChange}
       />
     </SidebarField>
   );
