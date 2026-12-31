@@ -45,7 +45,7 @@ export function SketchBoardView({
         style={{ padding: BOARD_CANVAS_PADDING_PX }}
       >
         <div
-          className="grid"
+          className="grid items-start"
           style={{
             gridTemplateColumns: `repeat(${gridColumns}, ${BOARD_TILE_WIDTH_PX}px)`,
             gap: BOARD_GRID_GAP_PX
