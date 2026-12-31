@@ -46,7 +46,7 @@ export const WithPrompt: Story = {
 };
 
 export const ProviderNotConfigured: Story = {
-  name: 'Provider not configured',
+  name: 'Image generation unavailable',
   args: {
     prompt: mockGenerationPrompt,
     isProviderReady: false
@@ -107,4 +107,7 @@ export const CatalogFromFixture: Story = {
     models: mockGenerationCatalogConfigured.models,
     isProviderReady: mockGenerationCatalogConfigured.providers[0]?.configured ?? false
   }
+};
+export const LoadingCatalog: Story = {
+  args: { isCatalogLoading: true, isProviderReady: false }
 };

@@ -16,31 +16,28 @@ import type { ImageGenerationProvider } from './types.js';
 const HF_ROUTER_BASE_URL = 'https://router.huggingface.co/hf-inference/models';
 
 interface HuggingFaceErrorPayload {
-  error?: string;
   estimated_time?: number;
 }
 
 function resolveHuggingFaceErrorMessage(status: number, payload: HuggingFaceErrorPayload): string {
-  const detail = payload.error?.trim();
-
   switch (status) {
     case 401:
-      return 'Invalid Hugging Face token. Check HF_TOKEN in your .env file.';
+      return 'Image generation is unavailable right now.';
     case 402:
       return 'Hugging Face credits exhausted. Add credits or wait for the monthly reset.';
     case 403:
-      return detail ?? 'Hugging Face rejected the request. Check token permissions.';
+      return 'Image generation is unavailable right now.';
     case 400:
-      return detail ?? 'Hugging Face rejected the request format.';
+      return 'Hugging Face rejected the request format.';
     case 429:
       return 'Hugging Face rate limit reached. Wait a moment and try again.';
     case 503:
-      if (payload.estimated_time) {
+      if (typeof payload?.estimated_time === 'number') {
         return `Model is loading (~${Math.ceil(payload.estimated_time)}s). Try again shortly.`;
       }
-      return detail ?? 'Model is loading. Try again in a few seconds.';
+      return 'Model is loading. Try again in a few seconds.';
     default:
-      return detail ?? 'Hugging Face image generation failed.';
+      return 'Hugging Face image generation failed.';
   }
 }
 
@@ -65,11 +62,7 @@ export class HuggingFaceImageGenerationProvider implements ImageGenerationProvid
     const apiKey = process.env.HF_TOKEN?.trim();
 
     if (!apiKey) {
-      throw new ProviderError(
-        'Hugging Face is not configured. Set HF_TOKEN in your .env file.',
-        503,
-        this.id
-      );
+      throw new ProviderError('Image generation is unavailable right now.', 503, this.id);
     }
 
     const controller = new AbortController();
@@ -91,14 +84,7 @@ export class HuggingFaceImageGenerationProvider implements ImageGenerationProvid
       });
 
       if (!response.ok) {
-        const errorText = await response.text().catch(() => '');
-        const payload = (() => {
-          try {
-            return JSON.parse(errorText) as HuggingFaceErrorPayload;
-          } catch {
-            return { error: errorText.trim() || undefined };
-          }
-        })();
+        const payload = (await response.json().catch(() => ({}))) as HuggingFaceErrorPayload;
         throw new ProviderError(
           resolveHuggingFaceErrorMessage(response.status, payload),
           response.status === 503 ? 503 : response.status >= 500 ? 502 : response.status,
@@ -123,11 +109,7 @@ export class HuggingFaceImageGenerationProvider implements ImageGenerationProvid
         throw new ProviderError('Image generation timed out. Try a faster model or try again.', 504, this.id);
       }
 
-      throw new ProviderError(
-        error instanceof Error ? error.message : 'Hugging Face request failed.',
-        502,
-        this.id
-      );
+      throw new ProviderError('Image generation is unavailable right now.', 502, this.id);
     } finally {
       clearTimeout(timeout);
     }

@@ -9,7 +9,7 @@ function formatStatusLabel(status: PromptGenerateStatus): string {
     case 'generating':
       return 'Generating…';
     case 'blocked':
-      return 'Provider unavailable';
+      return '';
     default:
       return 'Ready to generate';
   }
@@ -30,7 +30,9 @@ export function PromptGenerateCluster({
 }: PromptGenerateClusterProps) {
   return (
     <div className="flex items-center gap-2">
-      <Badge variant={status === 'ready' ? 'secondary' : 'outline'}>{formatStatusLabel(status)}</Badge>
+      {status !== 'blocked' ? (
+        <Badge variant={status === 'ready' ? 'secondary' : 'outline'}>{formatStatusLabel(status)}</Badge>
+      ) : null}
       <Button type="button" size="sm" disabled={!canGenerate || isGenerating} onClick={onGenerate}>
         {isGenerating ? (
           <>
