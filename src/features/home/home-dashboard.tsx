@@ -144,10 +144,10 @@ export function HomeDashboard({
               {recent.length ? 'Recent rolls' : 'Create your first sketch'}
             </h2>
             <div className="flex gap-2">
-              <Button asChild>
+              <Button asChild size="comfortable" className="text-primary-foreground!">
                 <Link to="/new">New sketch</Link>
               </Button>
-              <Button asChild variant="outline">
+              <Button asChild variant="outline" size="comfortable">
                 <Link to="/lab">Open Lab</Link>
               </Button>
             </div>
