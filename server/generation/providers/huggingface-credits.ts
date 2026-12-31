@@ -44,14 +44,6 @@ interface HuggingFaceWhoAmI {
   isPro?: boolean;
 }
 
-function permissionRequiredMessage(): string {
-  return (
-    'HF_TOKEN is missing billing read permission. Edit the token at Hugging Face Settings → Access Tokens ' +
-    'and enable "Read access to your billing usage and know if a payment method is set" (billing.read), ' +
-    'in addition to "Make calls to Inference Providers". Then update .env and restart the server.'
-  );
-}
-
 function resolveApiKey(): string | null {
   const apiKey = process.env.HF_TOKEN?.trim();
   return apiKey || null;
@@ -96,7 +88,7 @@ export async function fetchHuggingFaceCredits(): Promise<GenerationCreditsRespon
     return {
       providerId: 'huggingface',
       status: 'not_configured',
-      message: 'Set HF_TOKEN in .env to track Hugging Face credits.',
+      message: 'Credit details are unavailable right now.',
       links,
       fetchedAt
     };
@@ -115,7 +107,7 @@ export async function fetchHuggingFaceCredits(): Promise<GenerationCreditsRespon
         providerId: 'huggingface',
         status: 'permission_required',
         account,
-        message: permissionRequiredMessage(),
+        message: 'Credit details are unavailable right now.',
         links,
         fetchedAt
       };
@@ -134,11 +126,11 @@ export async function fetchHuggingFaceCredits(): Promise<GenerationCreditsRespon
       links,
       fetchedAt
     };
-  } catch (error) {
+  } catch {
     return {
       providerId: 'huggingface',
       status: 'unavailable',
-      message: error instanceof Error ? error.message : 'Could not fetch Hugging Face credits.',
+      message: 'Credit details are unavailable right now.',
       links,
       fetchedAt
     };

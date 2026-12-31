@@ -5,30 +5,23 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { UnavailableState } from '@/components/ui/unavailable-state';
 import { HuggingFaceCreditsIndicator } from './hugging-face-credits-indicator';
 
-interface GenerationProviderAlertProps {
-  show: boolean;
-}
-
-export function GenerationProviderAlert({ show }: GenerationProviderAlertProps) {
-  if (!show) {
-    return null;
-  }
-
+export function GenerationUnavailable() {
   return (
-    <div
-      role="alert"
-      className="rounded-lg border border-amber-600/25 bg-amber-500/10 px-3 py-2 text-sm text-amber-950 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-50"
+    <UnavailableState
+      title="Image generation is unavailable right now."
+      setup={
+        import.meta.env.DEV && (
+          <>
+            Add <code>HF_TOKEN</code> to the project’s <code>.env</code> file and restart the dev server.
+          </>
+        )
+      }
     >
-      Hugging Face is not configured. Add{' '}
-      <code className="rounded bg-amber-950/10 px-1 font-mono text-[0.85em] dark:bg-amber-50/10">
-        HF_TOKEN
-      </code>{' '}
-      to a{' '}
-      <code className="rounded bg-amber-950/10 px-1 font-mono text-[0.85em] dark:bg-amber-50/10">.env</code>{' '}
-      file in the project root, then restart the dev server.
-    </div>
+      You can still browse and edit saved prompts. Try generating again later.
+    </UnavailableState>
   );
 }
 
@@ -45,6 +38,7 @@ export interface PromptGenerationPanelProps {
   isCreditsLoading?: boolean;
   onGenerate: () => void;
   footer?: ReactNode;
+  showAvailability?: boolean;
   showHeader?: boolean;
   showGenerateButton?: boolean;
 }
@@ -62,6 +56,7 @@ export function PromptGenerationPanel({
   isCreditsLoading = false,
   onGenerate,
   footer,
+  showAvailability = true,
   showHeader = true,
   showGenerateButton = true
 }: PromptGenerationPanelProps) {
@@ -87,7 +82,7 @@ export function PromptGenerationPanel({
         </div>
       ) : null}
 
-      <GenerationProviderAlert show={!isCatalogLoading && !isProviderReady} />
+      {showAvailability && !isCatalogLoading && !isProviderReady ? <GenerationUnavailable /> : null}
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="generation-prompt">Prompt</Label>

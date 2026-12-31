@@ -34,10 +34,6 @@ function creditsLabel(credits: GenerationCreditsResponse): string {
     return 'Credits locked';
   }
 
-  if (credits.status === 'not_configured') {
-    return 'No HF token';
-  }
-
   return 'Credits unavailable';
 }
 
@@ -66,10 +62,11 @@ export function HuggingFaceCreditsIndicator({
     );
   }
 
-  if (!credits) {
+  if (!credits || credits.status === 'not_configured') {
     return null;
   }
 
+  const message = import.meta.env.DEV ? credits.message : 'Credit details are unavailable right now.';
   const label = creditsLabel(credits);
   const percent = usagePercent(credits);
   const periodLabel = formatPeriod(credits.period?.start, credits.period?.end);
@@ -108,7 +105,7 @@ export function HuggingFaceCreditsIndicator({
         <TooltipContent side="bottom">
           {credits.status === 'available'
             ? `${formatUsd(credits.usedUsd)} used of ${formatUsd(credits.monthlyAllowanceUsd)} this period`
-            : (credits.message ?? 'Open for Hugging Face credit details')}
+            : (message ?? 'Open for Hugging Face credit details')}
         </TooltipContent>
       </Tooltip>
 
@@ -163,7 +160,7 @@ export function HuggingFaceCreditsIndicator({
             )}
           </div>
         ) : (
-          <p className="text-xs leading-relaxed text-muted-foreground">{credits.message}</p>
+          <p className="text-xs leading-relaxed text-muted-foreground">{message}</p>
         )}
 
         <div className="flex flex-wrap gap-2">
@@ -179,7 +176,7 @@ export function HuggingFaceCreditsIndicator({
               <ExternalLinkIcon data-icon="inline-end" className="size-3" />
             </a>
           </Button>
-          {credits.status === 'permission_required' ? (
+          {import.meta.env.DEV && credits.status === 'permission_required' ? (
             <Button variant="outline" size="sm" className="h-7 text-xs" asChild>
               <a href={credits.links.tokenSettings} target="_blank" rel="noreferrer">
                 Fix token

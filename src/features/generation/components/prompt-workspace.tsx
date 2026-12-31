@@ -1,4 +1,7 @@
-import { PromptGenerationPanel } from '@features/generation/components/prompt-generation-panel';
+import {
+  GenerationUnavailable,
+  PromptGenerationPanel
+} from '@features/generation/components/prompt-generation-panel';
 import { PromptLibraryGrid, PromptLibraryPreview } from '@features/generation/components/prompt-library-grid';
 import { PromptLibrarySidebar } from '@features/generation/components/prompt-library-sidebar';
 import { PromptWorkspaceActions } from '@features/generation/components/prompt-workspace-actions';
@@ -37,7 +40,6 @@ export function PromptWorkspace({ mode, promptId, catalog, items }: PromptWorksp
   const navigate = useNavigate();
   const selectedPromptId = mode === 'detail' ? promptId : undefined;
 
-  const creditsQuery = useGenerationCredits();
   const generateMutation = useGenerateImage();
   const { isUpdating, updatePrompt, deletePrompt } = usePromptActions();
 
@@ -48,6 +50,7 @@ export function PromptWorkspace({ mode, promptId, catalog, items }: PromptWorksp
   const models = catalog.models;
   const huggingFaceProvider = catalog.providers.find((provider) => provider.id === 'huggingface');
   const isProviderReady = Boolean(huggingFaceProvider?.configured);
+  const creditsQuery = useGenerationCredits(isProviderReady);
   const defaultModelId = models.find((model) => model.isDefault)?.id ?? DEFAULT_IMAGE_GENERATION_MODEL_ID;
 
   const selectedItem = useMemo(
@@ -72,7 +75,6 @@ export function PromptWorkspace({ mode, promptId, catalog, items }: PromptWorksp
     }
 
     if (!isProviderReady) {
-      toast.error('Hugging Face is not configured on the server.');
       return;
     }
 
@@ -106,6 +108,7 @@ export function PromptWorkspace({ mode, promptId, catalog, items }: PromptWorksp
   };
 
   const isGenerating = generateMutation.isPending;
+  const showLibrary = isProviderReady || items.length > 0;
   const canGenerate = isProviderReady && prompt.trim().length > 0;
 
   const generateStatus: PromptGenerateStatus = isGenerating
@@ -117,7 +120,10 @@ export function PromptWorkspace({ mode, promptId, catalog, items }: PromptWorksp
   const documentTitle = selectedItem?.name ?? 'Prompt library';
   const previewDescription =
     selectedItem?.prompt ??
-    (prompt.trim() || 'Generated images appear here after you run a prompt from the Generate panel.');
+    (prompt.trim() ||
+      (isProviderReady
+        ? 'Generated images appear here after you run a prompt from the Generate panel.'
+        : 'Prompt library'));
 
   const inspectorSummary = selectedItem
     ? `${selectedItem.modelId}${selectedItem.starred ? ' · Starred' : ''}`
@@ -140,26 +146,29 @@ export function PromptWorkspace({ mode, promptId, catalog, items }: PromptWorksp
             <div className="flex h-full min-h-0 flex-col gap-5">
               <WorkspaceModeSelect />
               <div className="min-h-0 flex-1 overflow-y-auto border-t border-border/50 pt-4">
-                <PromptLibrarySidebar
-                  items={items}
-                  selectedPromptId={selectedPromptId}
-                  isLoading={false}
-                  onToggleStar={handleToggleStar}
-                  onRename={handleRename}
-                  onDelete={handleDelete}
-                  isUpdating={isUpdating}
-                />
+                {showLibrary ? (
+                  <PromptLibrarySidebar
+                    items={items}
+                    selectedPromptId={selectedPromptId}
+                    isLoading={false}
+                    onToggleStar={handleToggleStar}
+                    onRename={handleRename}
+                    onDelete={handleDelete}
+                    isUpdating={isUpdating}
+                  />
+                ) : null}
               </div>
             </div>
           </SketchSidebarPanel>
         }
         preview={
           <PromptPreviewPanel description={previewDescription}>
+            {!isProviderReady ? <GenerationUnavailable /> : null}
             {mode === 'detail' ? (
               <PromptLibraryPreview item={selectedItem} />
-            ) : (
+            ) : showLibrary ? (
               <PromptLibraryGrid items={items} selectedPromptId={selectedPromptId} />
-            )}
+            ) : null}
           </PromptPreviewPanel>
         }
         inspector={
@@ -189,6 +198,7 @@ export function PromptWorkspace({ mode, promptId, catalog, items }: PromptWorksp
               credits={creditsQuery.data}
               isCreditsLoading={creditsQuery.isLoading}
               onGenerate={() => void handleGenerate()}
+              showAvailability={false}
               showHeader={false}
               showGenerateButton={false}
             />
