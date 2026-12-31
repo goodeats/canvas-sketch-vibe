@@ -3,6 +3,7 @@ import {
   resolveEditorMenuItems
 } from '@features/editor/components/editor-action-registry';
 import { ChevronDownIcon } from 'lucide-react';
+import { type Ref, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -15,21 +16,39 @@ import {
 interface SketchDocumentMenuProps {
   ctx: EditorActionRenderContext;
   onOpenMetadata: () => void;
+  triggerRef?: Ref<HTMLButtonElement>;
 }
 
-export function SketchDocumentMenu({ ctx, onOpenMetadata }: SketchDocumentMenuProps) {
+export function SketchDocumentMenu({ ctx, onOpenMetadata, triggerRef }: SketchDocumentMenuProps) {
   const menuItems = resolveEditorMenuItems(ctx);
+  const keepFocusRef = useRef(false);
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="outline" size="sm">
+        <Button ref={triggerRef} type="button" variant="outline" size="sm">
           Sketch
           <ChevronDownIcon data-icon="inline-end" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={onOpenMetadata}>Metadata & mode</DropdownMenuItem>
+      <DropdownMenuContent
+        align="end"
+        onCloseAutoFocus={(event) => {
+          if (!keepFocusRef.current) {
+            return;
+          }
+          keepFocusRef.current = false;
+          event.preventDefault();
+        }}
+      >
+        <DropdownMenuItem
+          onSelect={() => {
+            keepFocusRef.current = true;
+            onOpenMetadata();
+          }}
+        >
+          Metadata & mode
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         {menuItems.map((item) => (
           <DropdownMenuItem
