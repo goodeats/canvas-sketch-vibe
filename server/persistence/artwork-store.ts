@@ -844,6 +844,16 @@ export class ArtworkStore {
     this.db.delete(campaigns).where(eq(campaigns.id, campaignId)).run();
   }
 
+  publishedLandingSlugs() {
+    return this.db
+      .select({ slug: campaignVariants.landingSlug })
+      .from(campaignVariants)
+      .where(eq(campaignVariants.landingPublished, true))
+      .orderBy(campaignVariants.landingSlug)
+      .all()
+      .flatMap(({ slug }) => (slug ? [slug] : []));
+  }
+
   /**
    * Resolve a public landing by human-readable slug. Visibility (published vs preview) is
    * decided in the landings service — this returns the row whenever the slug exists.

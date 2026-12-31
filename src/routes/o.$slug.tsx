@@ -1,4 +1,5 @@
 import { PublicImageSaveButton } from '@features/export/public-image-save-button';
+import { ARTIST_NAME } from '@shared/brand';
 import { buildRollDownloadName } from '@shared/rolls/feed';
 import { LANDING_BRAND, type PublicLanding, SOCIAL_SIZE } from '@shared/studio/landings';
 import { formatOfferPrice } from '@shared/studio/offers';
@@ -115,6 +116,7 @@ export function PublicLandingRoute() {
           <h1 className="text-3xl font-semibold tracking-tight break-words md:text-4xl">
             {landing.headline}
           </h1>
+          <p className="text-muted-foreground">By {ARTIST_NAME}</p>
           {landing.body ? (
             <p className="text-muted-foreground text-base leading-7 break-words md:text-lg">{landing.body}</p>
           ) : null}

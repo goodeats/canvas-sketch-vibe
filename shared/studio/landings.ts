@@ -139,6 +139,7 @@ export function storefrontHopPath(
 }
 
 export interface LandingsApi {
+  gallery(): { slug: string; headline: string; imagePath: string }[];
   publicLanding(slug: string, options: { signedIn: boolean }): PublicLanding | null;
   publicPng(
     slug: string,

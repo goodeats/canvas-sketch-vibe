@@ -102,9 +102,19 @@ function resolveVisible(
   return { row, live: visibility === 'public' };
 }
 
+export function publicOffers(store: AppStore, rollId?: string) {
+  return store.artwork.publishedLandingSlugs().flatMap((slug) => {
+    const visible = resolveVisible(store, slug, false);
+    if (!visible || (rollId && !visible.row.artworks.some((art) => art.id === rollId))) return [];
+    const landing = toPublic(visible.row, true);
+    return landing ? [{ slug, headline: landing.headline, imagePath: landingImagePath(slug) }] : [];
+  });
+}
+
 /** Public landing pages for offer angles (PAT-231). */
 export function createLandings(store: AppStore): LandingsApi {
   return {
+    gallery: () => publicOffers(store),
     publicLanding(slug, { signedIn }) {
       const resolved = resolveVisible(store, slug, signedIn);
       if (!resolved) return null;

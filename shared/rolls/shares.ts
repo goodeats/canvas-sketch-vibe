@@ -36,6 +36,7 @@ export interface ShareListItem {
 
 /** What the signed-out page may show. Seed and recipe JSON stay null unless the publisher opted in. */
 export interface PublicShare {
+  offerSlug: string | null;
   slug: string;
   recipe: string;
   includeRecipe: boolean;
@@ -73,5 +74,5 @@ export interface SharesApi {
   publishJson(rollId: string, body: unknown): RollHttpResult;
   revokeJson(rollId: string): RollHttpResult;
   publicShare(slug: string): PublicShare | null;
-  publicPng(slug: string): RollHttpResult;
+  publicPng(slug: string): Promise<RollHttpResult>;
 }

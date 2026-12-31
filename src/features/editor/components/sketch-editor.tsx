@@ -6,6 +6,7 @@ import type { Resolver } from 'react-hook-form';
 import { FormProvider, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import type { EditorActionHandlers } from './editor-action-registry';
+import { isStaleDraftEcho } from './sketch-editor-draft-sync';
 import { SketchEditorToolbar } from './sketch-editor-toolbar';
 import { SketchFormFields } from './sketch-form-fields';
 import { SketchJsonFields } from './sketch-json-fields';
@@ -55,6 +56,10 @@ export function SketchEditor({
 
   const serializedDraft = useMemo(() => JSON.stringify(draft), [draft]);
   const syncedSerializedDraft = useRef(serializedDraft);
+  // Parent can re-render with the pre-edit draft after we push an edit up (e.g. isSaving
+  // flipping while onDraftChange is still in flight). Remember what we edited away from so
+  // that stale echo does not form.reset() over the in-progress value.
+  const pendingParentEcho = useRef<string | null>(null);
   const editorMode = form.watch('editorMode');
   const isPersisted = Boolean(selectedSketch);
   const isSubmitDisabled = isSaving || isCreating || (isPersisted && !form.formState.isValid);
@@ -94,11 +99,17 @@ export function SketchEditor({
 
   useEffect(() => {
     if (serializedDraft === syncedSerializedDraft.current) {
+      pendingParentEcho.current = null;
+      return;
+    }
+
+    if (isStaleDraftEcho(serializedDraft, pendingParentEcho.current)) {
       return;
     }
 
     form.reset(draft);
     syncedSerializedDraft.current = serializedDraft;
+    pendingParentEcho.current = null;
   }, [draft, form, serializedDraft]);
 
   useEffect(() => {
@@ -110,6 +121,7 @@ export function SketchEditor({
           return;
         }
 
+        pendingParentEcho.current = syncedSerializedDraft.current;
         syncedSerializedDraft.current = nextSerialized;
         onDraftChange(structuredClone(values as SketchDraft));
       }

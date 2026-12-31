@@ -8,6 +8,7 @@ export default [
   route('s/:slug', `${pages}/s.$slug.tsx`),
   // Public offer-angle landings (PAT-231). Outside `_app`; auth gate allows GET/HEAD under `/o`.
   route('o/:slug/image.png', `${pages}/o.$slug.image.png.ts`),
+  route('o', `${pages}/o._index.tsx`),
   route('o/:slug', `${pages}/o.$slug.tsx`),
   layout(`${pages}/_auth.tsx`, { id: 'auth' }, [
     route('login', `${pages}/login.tsx`),
