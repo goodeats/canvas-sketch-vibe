@@ -27,12 +27,28 @@ test('the signed-in home is the dashboard at /', async ({ page }) => {
     'href',
     '/rolls/starred'
   );
-  await expect(page.getByRole('main').getByRole('link', { name: /^Lab/ })).toHaveAttribute('href', '/lab');
+  await expect(page.getByRole('main').getByRole('link', { name: /^Open Lab/ })).toHaveAttribute('href', '/lab');
   await expect(page.getByRole('main').getByRole('link', { name: /^Studio/ })).toHaveAttribute(
     'href',
     '/dashboard'
   );
-  await page.screenshot({ path: '/opt/cursor/artifacts/home-dashboard-desktop.png', fullPage: true });
+  const art = page.getByRole('main').getByRole('img');
+  await expect(art.first()).toHaveAttribute('alt', /epsilon-seed/);
+  await expect(art).toHaveCount(5);
+  for (const image of await art.all()) {
+    await expect.poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBeGreaterThan(0);
+    const src = await image.getAttribute('src');
+    await expect(image.locator('..')).toHaveAttribute('href', src!.replace('/api', '').replace('.png', ''));
+  }
+  const featured = await art.first().boundingBox();
+  const thumbnail = await art.nth(1).boundingBox();
+  expect(featured?.width).toBeGreaterThan(thumbnail!.width);
+  await page.screenshot({ path: 'test-results/home-dashboard-desktop.png', fullPage: true });
+  await page.setViewportSize({ width: 375, height: 812 });
+  const brand = await page.locator('.app-top-mark').boundingBox();
+  const title = await page.locator('[data-app-header-title]').boundingBox();
+  expect(title?.x).toBeGreaterThan(brand!.x + brand!.width + 8);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
 
 test('the rolls feed is still newest-first at /rolls', async ({ page }) => {

@@ -3,9 +3,10 @@ import { Link, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
+import { UnavailableState } from '@/components/ui/unavailable-state';
 
-type Props = { recent: { id: string; recipe: string }[] };
-export function NewBatch({ recent }: Props) {
+type Props = { aiAvailable: boolean; recent: { id: string; recipe: string }[] };
+export function NewBatch({ aiAvailable, recent }: Props) {
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
   return (
@@ -19,27 +20,32 @@ export function NewBatch({ recent }: Props) {
         <Button size="comfortable">New batch</Button>
       </DialogTrigger>
       <DialogContent showCloseButton={!busy} className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
-        <DialogTitle>Prompt a batch</DialogTitle>
-        <DialogDescription>
-          DeepSeek uses your direction to create a recipe. Each variation is saved as a roll.
-        </DialogDescription>
-        <BatchForm recent={recent} busy={busy} setBusy={setBusy} />
+        <DialogTitle>New batch</DialogTitle>
+        <DialogDescription>Each variation is saved as a roll.</DialogDescription>
+        <BatchForm aiAvailable={aiAvailable} recent={recent} busy={busy} setBusy={setBusy} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function BatchForm({ recent, busy, setBusy }: Props & { busy: boolean; setBusy: (value: boolean) => void }) {
+function BatchForm({
+  aiAvailable,
+  recent,
+  busy,
+  setBusy
+}: Props & { busy: boolean; setBusy: (value: boolean) => void }) {
   const navigate = useNavigate();
-  const [edit, setEdit] = useState(false);
+  const [edit, setEdit] = useState(!aiAvailable);
   const [roll, setRoll] = useState(recent[0]?.id);
   const [prompt, setPrompt] = useState('');
   const [error, setError] = useState<{ message: string; batchId?: string }>();
+  const seedsOnly = edit && !prompt.trim();
+  const canRun = edit ? Boolean(roll) && (seedsOnly || aiAvailable) : aiAvailable && Boolean(prompt.trim());
   return (
     <form
       onSubmit={async (event) => {
         event.preventDefault();
-        if (busy) return;
+        if (busy || !canRun) return;
         const values = new FormData(event.currentTarget);
         setBusy(true);
         setError(undefined);
@@ -52,7 +58,7 @@ function BatchForm({ recent, busy, setBusy }: Props & { busy: boolean; setBusy: 
               rollId: edit ? roll : undefined,
               count: Number(values.get('count')),
               aspect: values.get('aspect') ?? 'square',
-              variation: values.get('variation')
+              variation: seedsOnly ? 'seeds' : values.get('variation')
             })
           });
           const data = await response.json();
@@ -72,10 +78,18 @@ function BatchForm({ recent, busy, setBusy }: Props & { busy: boolean; setBusy: 
       }}
     >
       <fieldset disabled={busy} className="grid min-w-0 gap-4">
+        {!aiAvailable && (
+          <UnavailableState title="AI prompts and edits are unavailable">
+            {recent.length
+              ? 'Choose a roll to try different seeds with the same recipe and canvas.'
+              : 'Save a roll first to try different seeds.'}
+          </UnavailableState>
+        )}
         <div className="grid grid-cols-2 gap-2">
           {[false, true].map((mode) => (
             <Button
               key={String(mode)}
+              disabled={!mode && !aiAvailable}
               type="button"
               size="comfortable"
               variant={edit === mode ? 'secondary' : 'outline'}
@@ -98,35 +112,43 @@ function BatchForm({ recent, busy, setBusy }: Props & { busy: boolean; setBusy: 
                   key={id}
                   aria-pressed={id === roll}
                   onClick={() => setRoll(id)}
-                  className="size-16 shrink-0 rounded bg-muted aria-pressed:ring-2 aria-pressed:ring-primary"
+                  className="w-28 shrink-0 self-start text-sm wrap-anywhere rounded bg-muted aria-pressed:ring-2 aria-pressed:ring-primary"
                 >
                   <img
-                    className="size-full object-contain"
-                    alt={`${recipe} · recent roll ${i + 1}`}
+                    className="h-20 w-full object-contain"
+                    alt=""
                     src={`/api/rolls/${id}.thumb.webp?w=160`}
                   />
+                  {recipe} · recent roll {i + 1}
                 </button>
               ))}
             </div>
           ) : (
-            <p>Save a roll first or start from a prompt.</p>
+            aiAvailable && <p>Save a roll first or start from a prompt.</p>
           ))}
-        <label htmlFor="batch-prompt" className="grid gap-2">
-          {edit ? 'What should change?' : 'Art direction'}
-          <Textarea
-            id="batch-prompt"
-            required
-            maxLength={4000}
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            className="min-h-24"
-            placeholder={
-              edit
-                ? 'Keep the shapes, shift the palette to dusk'
-                : 'Small coral triangles drifting across a deep blue field'
-            }
-          />
-        </label>
+        {aiAvailable && (
+          <label htmlFor="batch-prompt" className="grid gap-2">
+            {edit ? 'What should change? (optional)' : 'Art direction'}
+            <Textarea
+              id="batch-prompt"
+              required={!edit}
+              maxLength={4000}
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              className="min-h-24"
+              placeholder={
+                edit
+                  ? 'Keep the shapes, shift the palette to dusk'
+                  : 'Small coral triangles drifting across a deep blue field'
+              }
+            />
+            {edit && (
+              <span className="text-sm text-muted-foreground">
+                Leave blank to vary only the seeds. Add a description for an AI edit.
+              </span>
+            )}
+          </label>
+        )}
         {!edit && (
           <label className="grid gap-1">
             Canvas
@@ -148,7 +170,12 @@ function BatchForm({ recent, busy, setBusy }: Props & { busy: boolean; setBusy: 
           </label>
           <label className="grid gap-1">
             Variation
-            <select name="variation" className="h-11 min-w-0 rounded-md border bg-background px-2">
+            <select
+              key={String(seedsOnly)}
+              disabled={seedsOnly}
+              name="variation"
+              className="h-11 min-w-0 rounded-md border bg-background px-2"
+            >
               <option value="seeds">Different seeds</option>
               <option value="angle">Rotate first layer</option>
             </select>
@@ -164,10 +191,18 @@ function BatchForm({ recent, busy, setBusy }: Props & { busy: boolean; setBusy: 
             )}
           </p>
         )}
-        <Button size="comfortable" disabled={!prompt.trim() || (edit && !roll)} type="submit">
+        <Button size="comfortable" disabled={!canRun} type="submit">
           {busy ? 'Preparing recipe and saving rolls…' : 'Run batch'}
         </Button>
       </fieldset>
     </form>
+  );
+}
+
+export function EmptyBatches() {
+  return (
+    <p className="py-8 text-muted-foreground">
+      A batch creates several variations of one artwork. Review each roll and decide which to keep or reject.
+    </p>
   );
 }

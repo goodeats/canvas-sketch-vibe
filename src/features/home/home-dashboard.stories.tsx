@@ -1,19 +1,14 @@
 import { StoryDataRouter } from '@features/rolls/stories/story-data-router';
 import type { Meta, StoryObj } from '@storybook/react';
-import { type HomeCounts, HomeDashboard } from './home-dashboard';
+import { expect, within } from 'storybook/test';
+import { HomeDashboard } from './home-dashboard';
 
-const counts: HomeCounts = {
-  rolls: 12,
-  starred: 3,
-  shares: 1,
-  savedDesigns: 2,
-  artworks: 12,
-  collections: 1,
-  offers: 0,
-  publications: 0,
-  campaigns: 0
-};
-
+const recent = ['pick-a', 'pick-b', 'pick-c', 'pick-d', 'step-3', 'step-4'].map((id) => ({
+  id,
+  recipe: 'First piece',
+  seed: id,
+  src: new URL(`../../../docs/guides/first-image/images/first-piece-${id}.png`, import.meta.url).href
+}));
 const meta = {
   title: 'Home/Dashboard',
   component: HomeDashboard,
@@ -34,7 +29,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const DesktopLight: Story = {
-  args: { staging: true, counts, layout: 'desktop' },
+  args: { staging: true, recent, layout: 'desktop' },
   render: (args) => (
     <div className="min-h-[900px]">
       <HomeDashboard {...args} />
@@ -49,9 +44,9 @@ export const DesktopDark: Story = {
 };
 
 export const PhoneLight: Story = {
-  args: { staging: false, counts, layout: 'phone' },
+  args: { staging: false, recent, layout: 'phone' },
   render: (args) => (
-    <div className="min-h-[844px] w-[390px]">
+    <div className="min-h-[844px] w-[375px]">
       <HomeDashboard {...args} />
     </div>
   ),
@@ -61,4 +56,16 @@ export const PhoneLight: Story = {
 export const PhoneDark: Story = {
   ...PhoneLight,
   globals: { theme: 'dark' }
+};
+
+export const Empty: Story = {
+  args: { staging: false, recent: [], layout: 'phone' },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('heading', { name: 'Create your first sketch' })).toBeVisible();
+    await expect(within(canvas.getByRole('main')).queryByRole('img')).toBeNull();
+    await expect(within(canvas.getByRole('main')).getByRole('link', { name: 'New sketch' })).toHaveAttribute(
+      'href',
+      '/new'
+    );
+  }
 };

@@ -556,15 +556,14 @@ test('Lab phone Controls pins Save, Re-roll, and Export to the bottom above the 
   const barBox = await bar.boundingBox();
   if (!panelBox || !barBox) throw new Error('The phone Controls sheet and save bar must be visible');
   expect(Math.round(panelBox.y + panelBox.height - (barBox.y + barBox.height))).toBeLessThanOrEqual(1);
-  for (const name of ['Save as roll', 'Re-roll', 'Export']) {
+  for (const name of ['Save roll', 'Save & re-roll', 'Export']) {
     const button = bar.getByRole('button', { name, exact: true });
-    const label = name === 'Save as roll' ? 'Save' : name;
-    await expect(button.getByText(label, { exact: true })).toBeVisible();
+    await expect(button.getByText(name, { exact: true })).toBeVisible();
     const box = await button.boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   }
 
-  const scroll = panel.locator('.lab-controls').locator('..');
+  const scroll = panel.locator('.lab-inspector-body');
   await scroll.evaluate((element) => {
     element.scrollTop = 300;
   });
@@ -575,7 +574,7 @@ test('Lab phone Controls pins Save, Re-roll, and Export to the bottom above the 
   await page.setViewportSize({ width: 390, height: 500 });
   await expect.poll(async () => (await panel.boundingBox())?.height ?? 0).toBeLessThanOrEqual(500);
   await expect(bar).toBeVisible();
-  for (const name of ['Save as roll', 'Re-roll', 'Export']) {
+  for (const name of ['Save roll', 'Save & re-roll', 'Export']) {
     const box = await bar.getByRole('button', { name, exact: true }).boundingBox();
     expect(box?.y ?? 0).toBeGreaterThanOrEqual(0);
     expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(500);
@@ -1023,7 +1022,7 @@ test('Lab icon tooltips share delayed hover, keyboard focus, and dismissal', asy
   await panel.getByRole('button', { name: 'New seed' }).focus();
   const seedHint = tooltip('New variation — rolls a fresh seed without saving');
   await expect(seedHint).toBeVisible();
-  await panel.locator('.app-panel-card').evaluate((element) => { element.scrollTop = 160; });
+  await panel.locator('.lab-inspector-body').evaluate((element) => { element.scrollTop = 160; });
   await expect(seedHint).toHaveCount(0);
 
   const layer = panel.getByRole('button', { name: 'Layer 1 actions' });
@@ -1102,7 +1101,7 @@ test('Lab inspector fits two layers and pairs frame and size fields on desktop',
     'Tone',
     'Placement'
   ]);
-  const panelHeight = await panel.locator('.lab-controls').evaluate((element) => element.scrollHeight);
+  const panelHeight = await panel.locator('.lab-inspector-body').evaluate((element) => element.scrollHeight);
   expect(panelHeight).toBeLessThanOrEqual(2200);
 
   await inspector.locator('summary').filter({ hasText: /^Frame$/ }).click();
@@ -1769,3 +1768,35 @@ test('Lab previews and applies a connected background cutout on a phone', async 
   expect(pixels[3]).toBe(0);
   expect(pixels[(90 * 240 + 120) * 4 + 3]).toBe(255);
 });
+
+for (const width of [375, 820, 1440]) {
+  test(`Lab wraps layer names and keeps actions clear of controls at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 812 });
+    await page.goto('/lab?preset=layered-stroke');
+    await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+    await openControls(page);
+    const panel = shown(page);
+    const body = panel.locator('.lab-inspector-body');
+    const header = panel.locator('[data-inspector-header]');
+    const save = panel.getByRole('button', { name: 'Save roll', exact: true });
+    const initialY = await save.evaluate((el) => el.getBoundingClientRect().top);
+    const name = 'UnbrokenLayerName'.repeat(4);
+    await panel.getByLabel('Layer name', { exact: true }).fill(name);
+    const title = panel.locator('button[aria-expanded=true]').getByText(name, { exact: true });
+    await title.scrollIntoViewIfNeeded();
+    expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth &&
+      el.clientHeight > Number.parseFloat(getComputedStyle(el).lineHeight))).toBe(true);
+    await assertNoOverflow(page);
+    await panel.getByRole('tab', { name: 'Piece' }).click();
+    const field = panel.getByLabel('Canvas height', { exact: true });
+    await body.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await field.focus();
+    await expect(field).toBeInViewport();
+    expect(await save.evaluate((el) => el.getBoundingClientRect().top)).toBe(initialY);
+    const bottom = await header.evaluate((el) => el.getBoundingClientRect().bottom);
+    expect(await body.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(bottom);
+    expect(await field.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(bottom);
+    await panel.getByRole('tab', { name: 'Layers' }).click();
+    await expect(title).toBeInViewport();
+  });
+}

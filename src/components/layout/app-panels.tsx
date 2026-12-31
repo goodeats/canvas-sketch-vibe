@@ -286,6 +286,35 @@ function AppPanelsFrame({
   const [textEntryFocused, setTextEntryFocused] = useTextEntryFocus();
   const overlay = layout === 'phone' ? true : layout === 'desktop' ? false : belowLg;
   const phone = layout === 'phone' ? true : layout === 'desktop' ? false : belowMd;
+  const tabbar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const bar = tabbar.current;
+    if (!bar || layout !== 'auto') return;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() => {
+      const height = bar.getBoundingClientRect().height;
+      if (height) root.style.setProperty('--app-tabbar', `${height}px`);
+      else root.style.removeProperty('--app-tabbar');
+
+      // Tab can move focus from a text field while the keyboard still hides the bar.
+      const focused = document.activeElement;
+      if (
+        height &&
+        focused instanceof HTMLElement &&
+        focused.closest('#rolls-content') &&
+        focused.matches(':focus-visible') &&
+        focused.getBoundingClientRect().bottom > bar.getBoundingClientRect().top
+      ) {
+        focused.scrollIntoView({ block: 'nearest' });
+      }
+    });
+    observer.observe(bar, { box: 'border-box' });
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--app-tabbar');
+    };
+  }, [layout]);
+
   const hideTabbar = textEntryFocused || viewport.keyboardOpen;
   const headerPortals = { titleEl, actionsEl };
 
@@ -455,7 +484,7 @@ function AppPanelsFrame({
             }
             onToggleRight={toggleRight}
           />
-          <div id="rolls-content" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
+          <div id="rolls-content" tabIndex={-1} className="flex min-h-0 min-w-0 flex-1 flex-col outline-none">
             {children}
           </div>
         </div>
@@ -471,7 +500,13 @@ function AppPanelsFrame({
               wideControls ? 'w-[37.75rem]' : 'w-[23.5rem]'
             )}
           >
-            <div className="app-panel-card flex h-full min-h-0 flex-col overflow-y-auto border border-hairline bg-surface-raised">
+            <div
+              className={cn(
+                'app-panel-card flex h-full min-h-0 flex-col border border-hairline bg-surface-raised',
+                // Lab pins its own header/save bar; the inspector body owns scroll (PAT-455).
+                rightEdge === 'controls' ? 'overflow-hidden' : 'overflow-y-auto'
+              )}
+            >
               {right}
             </div>
           </aside>
@@ -542,10 +577,11 @@ function AppPanelsFrame({
                 </p>
                 <div
                   className={cn(
-                    'min-h-0 flex-1 overflow-y-auto overscroll-contain',
+                    'min-h-0 flex-1 overscroll-contain',
                     rightEdge === 'controls'
-                      ? 'scroll-pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))]'
-                      : 'pb-[env(safe-area-inset-bottom,0px)]'
+                      ? // Lab owns scroll inside .lab-inspector-body so the save bar can pin (PAT-455).
+                        'overflow-hidden'
+                      : 'overflow-y-auto pb-[env(safe-area-inset-bottom,0px)]'
                   )}
                 >
                   {right}
@@ -586,6 +622,7 @@ function AppPanelsFrame({
           </Sheet>
         ) : null}
         <nav
+          ref={tabbar}
           className="app-tabbar inset-x-0 bottom-0 z-40 border-t border-hairline bg-surface-raised/95"
           aria-label="Primary"
           data-keyboard-open={hideTabbar ? 'true' : 'false'}

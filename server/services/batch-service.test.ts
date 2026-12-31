@@ -19,7 +19,7 @@ it('saves a prompt batch and rotates a saved roll with one fixed seed', async ()
       batches.create(
         {
           prompt: 'A green field',
-          aspect: 'square',
+          aspect: 'landscape',
           count: 6,
           variation: rollId ? 'angle' : 'seeds',
           rollId
@@ -27,11 +27,18 @@ it('saves a prompt batch and rotates a saved roll with one fixed seed', async ()
         new AbortController().signal
       );
     vi.stubEnv('DEEPSEEK_API_KEY', '');
-    expect((await create()).status).toBe(503);
+    expect(batches.aiAvailable()).toBe(false);
+    const unavailable = await create();
+    expect(unavailable.status).toBe(503);
+    expect(await unavailable.json()).toEqual({
+      message: 'AI is unavailable. Choose a roll and leave the description blank to vary the seeds.'
+    });
     expect(store.listBatches()).toHaveLength(0);
     const recipe = JSON.parse(
       readFileSync('packages/triangle-core/fixtures/recipes/v1/green-field.json', 'utf8')
     );
+    recipe.canvas.width = 1440;
+    recipe.canvas.height = 1080;
     recipe.layers[0].designs.layout.count = 10;
     vi.stubEnv('DEEPSEEK_API_KEY', 'test');
     vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
@@ -44,6 +51,28 @@ it('saves a prompt batch and rotates a saved roll with one fixed seed', async ()
     const draft = (await (await create()).json()) as { batchId: string };
     const first = store.listBatchRolls(draft.batchId, { limit: 10 }).rolls;
     expect(new Set(first.map((r) => r.seed)).size).toBe(6);
+    const seedBatch = (count: number, rollId?: string) =>
+      batches.create(
+        { prompt: '  ', aspect: 'square', count, variation: 'seeds', rollId },
+        new AbortController().signal
+      );
+    expect((await seedBatch(6)).status).toBe(400);
+    const requests = vi.spyOn(globalThis, 'fetch');
+    for (const count of [6, 12, 24]) {
+      vi.stubEnv('DEEPSEEK_API_KEY', count === 6 ? '' : 'test');
+      expect(batches.aiAvailable()).toBe(count !== 6);
+      const response = await seedBatch(count, first[0].id);
+      expect(response.status).toBe(200);
+      const { batchId } = (await response.json()) as { batchId: string };
+      const rolls = store.listBatchRolls(batchId, { limit: 30 }).rolls;
+      expect(new Set(rolls.map((r) => r.seed)).size).toBe(count);
+      const { roll } = store.getRollPng(rolls[0].id);
+      expect(store.getRevision(roll.recipe, roll.revision).recipe).toEqual(
+        store.getRevision(first[0].recipe, first[0].revision).recipe
+      );
+    }
+    expect(requests).not.toHaveBeenCalled();
+    requests.mockRestore();
     const edit = (await (await create(first[0].id)).json()) as { batchId: string };
     const second = store.listBatchRolls(edit.batchId, { limit: 10 }).rolls;
     expect(new Set(second.map((r) => r.seed)).size).toBe(1);

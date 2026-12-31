@@ -93,7 +93,7 @@ export function LayerList({
     }
     const list = rows.current;
     const scroller = scrollContainer(list);
-    const header = scroller?.querySelector<HTMLElement>('[data-inspector-header]');
+    const header = scroller?.closest('.lab-controls')?.querySelector<HTMLElement>('[data-inspector-header]');
     if (!list || !scroller || !header) return;
     const update = () => {
       const past =
@@ -118,7 +118,7 @@ export function LayerList({
     if (!scroller || !chipHost) return;
     const top = chipHost.getBoundingClientRect().bottom;
     const fields = sections();
-    const section = fields.findIndex((field) => field.getBoundingClientRect().bottom > top + 44);
+    const section = fields.findIndex((field) => field.getBoundingClientRect().bottom > top);
     if (section >= 0) jump.current = { section, offset: fields[section].getBoundingClientRect().top - top };
     scroller.scrollTop = 0;
     rows.current?.querySelector<HTMLButtonElement>('[aria-expanded=true]')?.focus({ preventScroll: true });
@@ -130,7 +130,7 @@ export function LayerList({
     const saved = jump.current;
     jump.current = null;
     const scroller = scrollContainer(rows.current);
-    const header = scroller?.querySelector('[data-inspector-header]');
+    const header = scroller?.closest('.lab-controls')?.querySelector('[data-inspector-header]');
     if (!saved || !scroller || !header) return;
     const field = sections()[saved.section];
     if (field)
@@ -239,12 +239,12 @@ export function LayerList({
           <Button
             type="button"
             variant="outline"
-            className="absolute inset-x-3 top-full h-11 justify-start bg-surface-raised lg:pointer-fine:h-9"
+            className="h-auto min-h-11 shrink-0 justify-start whitespace-normal text-left"
             onClick={jumpToList}
             title="Jump to layers"
           >
             <ArrowUp />
-            <span className="truncate">Editing: {title}</span>
+            <span className="min-w-0 wrap-anywhere">Editing: {title}</span>
           </Button>,
           chipHost
         )}
@@ -324,7 +324,7 @@ export function LayerList({
           aria-label="Selected layer inspector"
           className="flex min-w-0 flex-col rounded-xl border bg-card/40"
         >
-          <h2 className="px-3 py-2 font-medium text-sm">{title}</h2>
+          <h2 className="wrap-anywhere px-3 py-2 font-medium text-sm">{title}</h2>
           <LayerFields
             recipe={shared ? recipe : undefined}
             views={views}

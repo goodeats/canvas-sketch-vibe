@@ -122,6 +122,8 @@ function rawRequest(
     const parsed = new URL(url);
     const request = http.request(
       {
+        // Avoid reusing a socket from a previous test when a port is recycled.
+        agent: false,
         hostname: parsed.hostname,
         port: parsed.port,
         path: `${parsed.pathname}${parsed.search}`,

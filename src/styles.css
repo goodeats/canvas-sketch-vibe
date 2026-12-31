@@ -768,13 +768,31 @@ a {
 
 /* App shell. Display is owned here so a phone never paints the docked sidebars. */
 :root {
-  --app-tabbar: calc(3.25rem + env(safe-area-inset-bottom, 0px));
+  --app-tabbar-min: calc(3.25rem + env(safe-area-inset-bottom, 0px));
+  --app-tabbar: 0px;
+}
+
+:root:has(.app-panels[data-layout="auto"] .app-tabbar) {
+  scroll-padding-bottom: var(--app-tabbar);
+}
+
+@media (width < 768px) {
+  :root:has(.app-panels[data-layout="auto"] .app-tabbar) {
+    --app-tabbar: var(--app-tabbar-min);
+  }
+}
+
+.app-panels[data-layout="phone"] {
+  --app-tabbar: var(--app-tabbar-min);
+}
+
+.app-main :where(.overflow-auto, .overflow-y-auto, .overflow-y-scroll) {
+  scroll-padding-bottom: var(--app-tabbar);
 }
 
 .app-panels {
   position: relative;
   --app-topbar: calc(3rem + env(safe-area-inset-top, 0px));
-  --app-tabbar: calc(3.25rem + env(safe-area-inset-bottom, 0px));
   overflow-x: clip;
 }
 
@@ -795,7 +813,7 @@ a {
 .app-tabbar {
   display: flex;
   position: fixed;
-  min-height: var(--app-tabbar);
+  min-height: var(--app-tabbar-min);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 

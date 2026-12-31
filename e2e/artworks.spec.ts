@@ -35,7 +35,9 @@ test('curation notes save, reload, and appear on the catalog card', async ({ pag
   const notes = `Selected for the winter set. ${roll.seed}`;
   await page.getByRole('textbox', { name: 'Notes' }).fill(notes);
   await page.getByRole('button', { name: 'Save curation notes' }).click();
-  await expect(page.getByRole('status')).toHaveText('Curation notes saved.');
+  await expect(page.locator('[data-sonner-toast][data-type=success] [data-title]')).toHaveText(
+    'Curation notes saved.'
+  );
   await page.reload();
   await expect(page.getByRole('textbox', { name: 'Notes' })).toHaveValue(notes);
 
@@ -55,7 +57,9 @@ test('a file variant can be added, reloaded, and deleted without deleting the ro
   await page.getByLabel('Print size').fill('18 × 24 in');
   await page.getByLabel('DPI').fill('300');
   await page.getByRole('button', { name: 'Add variant' }).click();
-  await expect(page.getByRole('status')).toHaveText('File variant added.');
+  await expect(page.locator('[data-sonner-toast][data-type=success] [data-title]')).toHaveText(
+    'File variant added.'
+  );
   await expect(page.getByText('Phone wallpaper')).toBeVisible();
   await expect(page.getByText('1290×2796 px · 9:16 · 300 DPI')).toBeVisible();
 
@@ -66,10 +70,12 @@ test('a file variant can be added, reloaded, and deleted without deleting the ro
     '1 variant · Phone wallpaper'
   );
   await page.goto(`/artworks/${roll.id}`);
-  const variant = page.getByRole('listitem').filter({ hasText: 'Phone wallpaper' });
+  const variant = page.getByRole('main').getByRole('listitem').filter({ hasText: 'Phone wallpaper' });
   page.on('dialog', (dialog) => dialog.accept());
   await variant.getByRole('button', { name: /Delete Phone wallpaper/ }).click();
-  await expect(page.getByRole('status')).toHaveText('File variant deleted. The roll is unchanged.');
+  await expect(page.locator('[data-sonner-toast][data-type=success] [data-title]')).toHaveText(
+    'File variant deleted. The roll is unchanged.'
+  );
   await expect(page.getByText('Phone wallpaper')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: roll.recipe, level: 1 })).toBeVisible();
   await expect(page.getByRole('img', { name: new RegExp(roll.seed) })).toBeVisible();
