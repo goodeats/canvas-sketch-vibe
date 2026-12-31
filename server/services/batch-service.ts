@@ -15,13 +15,17 @@ import { pngToWebp } from '../export/raster.js';
 import type { AppStore } from '../persistence/index.js';
 
 const dimensions = { square: [1080, 1080], portrait: [1080, 1350], landscape: [1440, 1080] } as const;
-const batchPrompt = z.strictObject({
-  prompt: z.string().trim().min(1).max(4000),
-  count: z.union([z.literal(6), z.literal(12), z.literal(24)]),
-  aspect: z.enum(['square', 'portrait', 'landscape']),
-  variation: z.enum(['seeds', 'angle']),
-  rollId: z.string().min(1).max(128).optional()
-});
+const batchPrompt = z
+  .strictObject({
+    prompt: z.string().trim().max(4000).default(''),
+    count: z.union([z.literal(6), z.literal(12), z.literal(24)]),
+    aspect: z.enum(['square', 'portrait', 'landscape']),
+    variation: z.enum(['seeds', 'angle']),
+    rollId: z.string().trim().min(1).max(128).optional()
+  })
+  .refine(({ prompt, rollId, variation }) => prompt || (rollId && variation === 'seeds'), {
+    message: 'Enter a prompt or choose a roll for seed variations.'
+  });
 
 async function respond(run: () => unknown) {
   try {
@@ -49,34 +53,46 @@ export function createBatches(store: AppStore, ownerDemo = false) {
     return batch;
   }
   return {
+    aiAvailable: () =>
+      Boolean(
+        process.env.DEEPSEEK_API_KEY?.trim() ||
+          ((ownerDemo || process.env.HF_ROUTING_ENABLED === 'true') && process.env.HF_TOKEN?.trim())
+      ),
     recent: () => store.listRollFeed({ limit: 12 }).rolls.map(({ id, recipe }) => ({ id, recipe })),
     create: (body: unknown, signal: AbortSignal) =>
       respond(async () => {
         const { prompt, count, aspect, variation, rollId } = batchPrompt.parse(body);
-        const [width, height] = dimensions[aspect];
-        const { structuredContent: data } = rollId
-          ? await tweakRecipe({ instruction: prompt, rollId }, () => store, signal, { ownerDemo })
-          : await draftRecipe({ prompt, width, height }, undefined, signal, { ownerDemo });
-        if ('error' in data) {
-          const code = data.error.code;
-          if (code === 'rate_limited') return Response.json({ message: data.error.message }, { status: 429 });
-          const message =
-            code === 'unconfigured'
-              ? 'Set DEEPSEEK_API_KEY on the server to create batches.'
-              : code === 'reference_error'
-                ? 'This roll is unavailable. Choose another roll.'
-                : 'The inference provider could not prepare a recipe. Try again or simplify your prompt.';
-          return Response.json({ message }, { status: code === 'reference_error' ? 404 : 503 });
-        }
-        const base = data.recipe;
         const angle = variation === 'angle';
-        const layer = base.layers[0];
-        if (angle) layer.transform = { ...layer.transform, rotate: layer.transform?.rotate ?? 0 };
+        let base;
+        if (rollId && !prompt) {
+          const { roll } = store.getRollPng(rollId);
+          base = `${roll.recipe}@${roll.revision}`;
+        } else {
+          const [width, height] = dimensions[aspect];
+          const { structuredContent: data } = rollId
+            ? await tweakRecipe({ instruction: prompt, rollId }, () => store, signal, { ownerDemo })
+            : await draftRecipe({ prompt, width, height }, undefined, signal, { ownerDemo });
+          if ('error' in data) {
+            const code = data.error.code;
+            if (code === 'rate_limited')
+              return Response.json({ message: data.error.message }, { status: 429 });
+            const message =
+              code === 'unconfigured'
+                ? 'AI is unavailable. Choose a roll and leave the description blank to vary the seeds.'
+                : code === 'reference_error'
+                  ? 'This roll is unavailable. Choose another roll.'
+                  : 'The inference provider could not prepare a recipe. Try again or simplify your prompt.';
+            return Response.json({ message }, { status: code === 'reference_error' ? 404 : 503 });
+          }
+          base = data.recipe;
+          const layer = base.layers[0];
+          if (angle) layer.transform = { ...layer.transform, rotate: layer.transform?.rotate ?? 0 };
+        }
         const seed = randomUUID();
         const batch = await runBatch(
           store,
           {
-            name: prompt.slice(0, 80),
+            name: prompt.slice(0, 80) || `Seed variations · ${rollId?.slice(0, 8)}`,
             base,
             mode: 'grid',
             max: count,

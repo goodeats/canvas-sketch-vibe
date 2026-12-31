@@ -1,4 +1,4 @@
-import { NewBatch } from '@features/batches/components/new-batch';
+import { EmptyBatches, NewBatch } from '@features/batches/components/new-batch';
 import { formatRelativeTime } from '@features/rolls/components/roll-time';
 import { BATCHES_PATH, type BatchListPage, type BatchRollPage } from '@shared/rolls/batches';
 import { Link, type LoaderFunctionArgs, useLoaderData } from 'react-router';
@@ -13,6 +13,7 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
   if (!response.ok) throw response;
   const { batches, nextCursor }: BatchListPage = await response.json();
   return {
+    aiAvailable: context.batches.aiAvailable(),
     recent: context.batches.recent(),
     staging: url.hostname === 'staging.traingles.com',
     nextCursor,
@@ -35,14 +36,14 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
   };
 }
 export default function Batches() {
-  const { rows, recent, staging, nextCursor } = useLoaderData<typeof loader>();
+  const { rows, recent, aiAvailable, staging, nextCursor } = useLoaderData<typeof loader>();
   return (
     <LibraryLayout section="batches" title={<PageTitle>Batches</PageTitle>} staging={staging}>
       <div className="library-page divide-y px-4">
         <div className="flex justify-end py-3">
-          <NewBatch recent={recent} />
+          <NewBatch aiAvailable={aiAvailable} recent={recent} />
         </div>
-        {!rows.length && <p className="py-8 text-muted-foreground">Your first batch will appear here.</p>}
+        {!rows.length && <EmptyBatches />}
         {rows.map((row) => (
           <Link
             className="flex flex-wrap items-center justify-between gap-4 py-5 hover:bg-state-hover"
