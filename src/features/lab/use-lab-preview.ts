@@ -17,8 +17,8 @@ export interface LabPreview {
   error: string | null;
   /** True once the preview matches the current recipe, seed, and engine. */
   ready: boolean;
-  /** True while a high-density recipe's server raster preview is pending. */
-  rasterPending: boolean;
+  /** Includes debounce time for every preview format. */
+  pending: boolean;
 }
 
 type PreparedPreview =
@@ -127,24 +127,20 @@ export function useLabPreview(recipe: RecipeDraft | null, seed: string, engineVe
   const [issues, setIssues] = useState<LabIssue[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [previewKey, setPreviewKey] = useState<string | null>(null);
-  const [rasterPending, setRasterPending] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
     const prepared = preparePreview(recipeKey);
     const raster = prepared.kind === 'raster';
-    setRasterPending(raster);
 
     async function draw() {
       if (prepared.kind === 'none') {
         setIssues([]);
         setError(null);
-        setRasterPending(false);
         setPreviewKey(requestKey);
         return;
       }
       if (prepared.kind === 'invalid') {
-        setRasterPending(false);
         const failed = issuesOf(prepared.error);
         setIssues(failed.issues);
         setError(failed.message);
@@ -191,7 +187,6 @@ export function useLabPreview(recipe: RecipeDraft | null, seed: string, engineVe
         setIssues(failed.issues);
         setError(failed.message);
       }
-      setRasterPending(false);
       setPreviewKey(requestKey);
     }
 
@@ -214,11 +209,11 @@ export function useLabPreview(recipe: RecipeDraft | null, seed: string, engineVe
     svg,
     rasterSrc,
     issues,
-    error,
+    error: previewKey === requestKey ? error : null,
     ready:
       previewKey === requestKey &&
       error === null &&
       (recipeKey === 'null' || svg !== null || rasterSrc !== null),
-    rasterPending
+    pending: recipe !== null && previewKey !== requestKey
   };
 }

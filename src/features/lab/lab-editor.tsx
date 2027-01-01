@@ -1,7 +1,7 @@
 import { ENGINE_VERSION, generate, newSeed, RecipeError } from '@canvas-sketch-vibe/triangle-core';
 import type { LabIssue, LabOpen } from '@shared/rolls/lab';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useNavigate, useNavigation, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import type { AppPanelsLayout } from '@/components/layout/app-panels';
 import { APP_PANELS_OPEN_DETAILS_EVENT } from '@/components/layout/app-panels';
@@ -91,6 +91,8 @@ function resizeKeys(keys: string[], count: number): string[] {
 }
 
 function LabSession({
+  previousSvg,
+  rememberSvg,
   open,
   staging,
   layout,
@@ -105,8 +107,12 @@ function LabSession({
   /** Phone stories keep the controls in the page so they are visible without the panel portal. */
   panel?: 'dock' | 'flow';
   history: LabHistory;
+  previousSvg: string | null;
+  rememberSvg: (svg: string | null) => void;
 }) {
   const navigate = useNavigate();
+  const navigation = useNavigation();
+  const switchingPreset = new URLSearchParams(navigation.location?.search).has('preset');
   const [searchParams, setSearchParams] = useSearchParams();
   const source = open.source;
   const [viewingRoll, setViewingRoll] = useState<string | null>(null);
@@ -164,6 +170,9 @@ function LabSession({
     seed,
     engineVersion
   );
+  useEffect(() => {
+    if (preview.ready) rememberSvg(preview.svg);
+  }, [preview.ready, preview.svg, rememberSvg]);
   const fullIssues = useMemo(() => {
     if (!recipe) return null;
     try {
@@ -672,9 +681,13 @@ function LabSession({
                   window.dispatchEvent(new Event(APP_PANELS_OPEN_DETAILS_EVENT));
                 }}
                 title={title}
-                svg={recipe ? preview.svg : null}
+                svg={
+                  recipe
+                    ? (preview.svg ?? (source?.kind === 'preset' && preview.pending ? previousSvg : null))
+                    : null
+                }
                 rasterSrc={recipe ? preview.rasterSrc : null}
-                rasterPending={preview.rasterPending}
+                pending={preview.pending || switchingPreset}
                 error={error}
                 width={width}
                 height={height}
@@ -740,6 +753,7 @@ export function LabEditor({
   const sourceKey = source
     ? `${source.kind}:${source.parentRollId ?? ''}:${source.name}:${source.seed}:${source.engineVersion}`
     : `picker:${open.error ?? ''}`;
+  const [previousSvg, rememberSvg] = useState<string | null>(null);
   const historyRef = useRef(createLabHistory());
   const prevSourceKeyRef = useRef(sourceKey);
 
@@ -752,6 +766,8 @@ export function LabEditor({
 
   return (
     <LabSession
+      previousSvg={previousSvg}
+      rememberSvg={rememberSvg}
       key={sourceKey}
       open={open}
       staging={staging}

@@ -144,3 +144,17 @@ export const Create: StoryObj<typeof Fixture> = {
     await waitFor(() => expect(warns()).toBe(false));
   }
 };
+
+export const LoadingSavedSketch: StoryObj<typeof Fixture> = {
+  render: () => (
+    <div className="relative h-80">
+      <SketchWorkspace mode="edit" sketches={[]} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('status')).toHaveTextContent('Loading sketch');
+    await expect(canvas.queryByRole('textbox')).toBeNull();
+    await expect(canvas.queryByRole('button', { name: /save/i })).toBeNull();
+  }
+};

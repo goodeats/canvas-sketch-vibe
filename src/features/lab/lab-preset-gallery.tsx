@@ -2,11 +2,12 @@ import { ENGINE_VERSION } from '@canvas-sketch-vibe/triangle-core';
 import type { LabPresetOption } from '@shared/rolls/lab';
 import { ImageOff, Search, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
+import { PreviewLoading } from '@/components/ui/preview-loading';
 import type { RecipeDraft } from './lab-draft';
 import { type GalleryPreset, galleryPreset, matchesPreset, presetGroups } from './lab-preset-catalog';
 import { useLabPreview } from './use-lab-preview';
@@ -49,20 +50,32 @@ function PresetThumbnail({ name }: { name: string }) {
   }, [name]);
 
   return (
-    <div ref={container} className="grid aspect-[3/2] place-items-center overflow-hidden bg-muted/50">
-      {imageSrc ? (
-        <img alt="" src={imageSrc} className="size-full min-h-0 object-contain" decoding="async" />
+    <div
+      ref={container}
+      className="relative grid aspect-[3/2] place-items-center overflow-hidden bg-muted/50"
+    >
+      {imageSrc && !failed ? (
+        <img
+          onError={() => setFailed(true)}
+          alt=""
+          src={imageSrc}
+          className="size-full min-h-0 object-contain"
+          decoding="async"
+        />
       ) : failed || error || !recipes[`${fixtureDirectory}/${name}.json`] ? (
         <div className="flex items-center gap-2 text-muted-foreground text-xs">
           <ImageOff aria-hidden="true" className="size-4" />
           Preview unavailable
         </div>
-      ) : null}
+      ) : (
+        <PreviewLoading />
+      )}
     </div>
   );
 }
 
 function PresetGrid({ presets, onChoose }: { presets: GalleryPreset[]; onChoose?: () => void }) {
+  const [params] = useSearchParams();
   return (
     <ul className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {presets.map((preset) => (
@@ -70,7 +83,8 @@ function PresetGrid({ presets, onChoose }: { presets: GalleryPreset[]; onChoose?
           <Link
             to={`/lab?preset=${encodeURIComponent(preset.name)}`}
             aria-label={preset.title}
-            className="block h-full min-h-11 overflow-hidden rounded-xl border bg-card outline-none hover:border-ring/70 focus-visible:ring-2 focus-visible:ring-ring"
+            aria-current={params.get('preset') === preset.name ? 'true' : undefined}
+            className="block h-full min-h-11 overflow-hidden rounded-xl border bg-card aria-current:ring-2 aria-current:ring-inset aria-current:ring-ring outline-none hover:border-ring/70 focus-visible:ring-2 focus-visible:ring-ring"
             onClick={onChoose}
           >
             <PresetThumbnail name={preset.name} />
@@ -98,6 +112,8 @@ export function LabPresetGallery({
   const [query, setQuery] = useState('');
   const searchId = useId();
   const catalog = presets.map(galleryPreset);
+  const [params] = useSearchParams();
+  const selected = catalog.find((item) => item.name === params.get('preset'));
   const searching = query.trim() !== '';
   const results = searching ? catalog.filter((preset) => matchesPreset(preset, query)) : catalog;
   const visible =
@@ -109,6 +125,7 @@ export function LabPresetGallery({
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
+      {selected ? <p className="text-muted-foreground text-sm">Selected preset: {selected.title}</p> : null}
       <label htmlFor={searchId} className="relative block">
         <span className="sr-only">Search presets</span>
         <Search
