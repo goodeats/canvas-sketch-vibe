@@ -79,9 +79,13 @@ function fetchHop(
   url: URL,
   record: Awaited<ReturnType<typeof resolveSafeHostname>>,
   signal: AbortSignal,
-  accept = 'image/png,image/jpeg,*/*'
+  accept = 'image/png,image/jpeg,*/*',
+  userAgent?: string
 ): Promise<Response> {
-  const headers = { Accept: accept };
+  const headers: Record<string, string> = { Accept: accept };
+  if (userAgent !== undefined && userAgent.length > 0) {
+    headers['User-Agent'] = userAgent;
+  }
   // Literal IPs have no second DNS lookup.
   if (!record) return fetch(url, { redirect: 'manual', signal, headers });
   return new Promise((resolve, reject) => {
@@ -155,6 +159,11 @@ export async function safeHttpsFetch(
     /** Override the request Accept header (sequence defaults to PNG/JPEG). */
     accept?: string;
     /**
+     * Optional User-Agent (e.g. retile_gif sends a descriptive product UA so CDNs like
+     * Wikimedia that reject empty/default agents return the GIF instead of HTTP 403).
+     */
+    userAgent?: string;
+    /**
      * When set, require a matching Content-Type after redirects succeed.
      * Missing Content-Type is allowed so CDNs that omit it still work; magic-byte checks stay with the caller.
      */
@@ -178,7 +187,7 @@ export async function safeHttpsFetch(
     const signal = options.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal;
     let response: Response;
     try {
-      response = await fetchHop(current, record, signal, options.accept);
+      response = await fetchHop(current, record, signal, options.accept, options.userAgent);
     } catch (error) {
       if ((error as Error).name === 'AbortError') {
         if (options.signal?.aborted) throw abortError(options.signal);

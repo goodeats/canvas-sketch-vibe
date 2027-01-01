@@ -33,10 +33,67 @@ import {
 
 const GIF_ACCEPT = 'image/gif,image/*,*/*';
 
+/** Descriptive UA so CDNs that reject empty/default agents (e.g. Wikimedia) still serve GIFs. */
+export const RETILE_GIF_USER_AGENT = 'traingles-retile/1.0 (+https://traingles.com)';
+
+/** 1×1 PNG used only so pixel/placement/tone recipes validate before frames are injected. */
+const RETILE_PLACEHOLDER_PNG_URI =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
 function isGifContentType(value: string | null): boolean {
   if (!value) return false;
   const type = value.split(';', 1)[0]?.trim().toLowerCase() ?? '';
   return type === 'image/gif' || type === 'application/octet-stream';
+}
+
+function layerHasUsableImage(designs: Record<string, unknown>): boolean {
+  if (designs.image !== undefined) return true;
+  const images = designs.images;
+  if (!Array.isArray(images)) return false;
+  return images.some(
+    (entry) =>
+      entry !== null &&
+      typeof entry === 'object' &&
+      !Array.isArray(entry) &&
+      (entry as { hidden?: unknown }).hidden !== true
+  );
+}
+
+/**
+ * Inject a tiny placeholder `designs.image` on the target layer when missing so
+ * fill/stroke `pixel`, placement, and tone recipes validate before frame injection.
+ * Real GIF frames overwrite this in `runSequenceFromFrames`.
+ */
+export function ensureRetileLayerImage(recipe: unknown, layer: number): unknown {
+  if (recipe === null || typeof recipe !== 'object' || Array.isArray(recipe)) return recipe;
+  const layers = (recipe as { layers?: unknown }).layers;
+  if (!Array.isArray(layers) || !Number.isInteger(layer) || layer < 0 || layer >= layers.length) {
+    return recipe;
+  }
+  const target = layers[layer];
+  if (target === null || typeof target !== 'object' || Array.isArray(target)) return recipe;
+  const designs = (target as { designs?: unknown }).designs;
+  if (designs === null || typeof designs !== 'object' || Array.isArray(designs)) return recipe;
+  if (layerHasUsableImage(designs as Record<string, unknown>)) return recipe;
+
+  return {
+    ...(recipe as Record<string, unknown>),
+    layers: layers.map((candidate, index) => {
+      if (index !== layer) return candidate;
+      const layerObj = candidate as Record<string, unknown>;
+      const designsObj = designs as Record<string, unknown>;
+      return {
+        ...layerObj,
+        designs: {
+          ...designsObj,
+          image: {
+            source: { type: 'data-uri', uri: RETILE_PLACEHOLDER_PNG_URI },
+            fit: 'cover'
+          }
+        }
+      };
+    })
+  };
 }
 
 function scaleRecipeCanvas(recipe: Recipe, width: number): Recipe {
@@ -90,6 +147,7 @@ async function loadGifBytes(
       label: 'GIF',
       signal,
       accept: GIF_ACCEPT,
+      userAgent: RETILE_GIF_USER_AGENT,
       assertContentType: isGifContentType
     });
   } catch (error) {
@@ -115,6 +173,7 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
         `Pass exactly one of "url" (https, SSRF-safe fetch) or "uploadId" from POST /api/mcp/uploads (same Bearer auth / generate scope as this tool). Inline base64 is refused because it hits the hosted ${MCP_HTTP_MAX_REQUEST_BODY_BYTES}-byte (4 MiB) MCP body cap.`,
         `Timing: source frame delays are preserved by default (clamped to >= 2 centiseconds). Pass "fps" (1–${RETILE_GIF_FPS_MAX}) to resample uniformly. Optional "maxFrames" truncates the source (hosted cap ${HOSTED_SEQUENCE_FRAME_CAP}).`,
         `Limits: decoded source frames follow the hosted sequence caps (${HOSTED_SEQUENCE_FRAME_CAP} frames, ${HOSTED_SEQUENCE_TOTAL_MAX_BYTES} bytes total); rendered GIF output must stay under ${HOSTED_SEQUENCE_OUTPUT_MAX_BYTES} bytes; embedded source images stay within the 1024px-per-side PNG limit. Over-limit calls fail with isError.`,
+        'Inline recipes may omit designs.image on the target layer: the tool fills a placeholder before validation, then injects each GIF frame. https fetches send a descriptive User-Agent so CDNs that reject empty agents still serve the GIF.',
         'Requires an exact engineVersion pin (same as sequence). Animated WebP/MP4 output is out of scope for this tool.'
       ].join(' '),
       inputSchema: z.object({
@@ -222,8 +281,10 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
           throw new Error(`triangle retile_gif: at most ${HOSTED_SEQUENCE_FRAME_CAP} frames per hosted call`);
         }
 
+        const recipeInput =
+          args.recipe !== undefined ? ensureRetileLayerImage(args.recipe, args.layer) : undefined;
         const resolved = resolveRecipe({
-          recipe: args.recipe,
+          recipe: recipeInput,
           name: args.name,
           save: true
         });
