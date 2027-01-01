@@ -133,6 +133,7 @@ describe('triangle MCP server over stdio', () => {
       'tweak_recipe',
       'roll',
       'sequence',
+      'retile_gif',
       'save_recipe',
       'list_recipes',
       'get_recipe',
@@ -160,6 +161,7 @@ describe('triangle MCP server over stdio', () => {
       expect(tool.annotations?.openWorldHint, tool.name).toBe(
         tool.name === 'submit_feedback' ||
           tool.name === 'sequence' ||
+          tool.name === 'retile_gif' ||
           tool.name === 'draft_recipe' ||
           tool.name === 'tweak_recipe'
       );

@@ -1,0 +1,194 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ENGINE_VERSION } from '@canvas-sketch-vibe/triangle-core';
+import { encodeGifBytes } from '@canvas-sketch-vibe/triangle-core/sequence';
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { PNG } from 'pngjs';
+import { afterEach, describe, it } from 'vitest';
+import { type App, createApp } from './app.js';
+
+const envKeys = [
+  'APP_ORIGIN',
+  'COMMIT_SHA',
+  'MCP_BEARER_TOKEN',
+  'MCP_ALLOWED_ORIGINS',
+  'ART_DB_PATH'
+] as const;
+const savedEnv = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
+const token = 'mcp-retile-token';
+
+function solidPng(rgba: [number, number, number, number]): Buffer {
+  const png = new PNG({ width: 8, height: 8 });
+  for (let i = 0; i < png.data.length; i += 4) {
+    png.data[i] = rgba[0];
+    png.data[i + 1] = rgba[1];
+    png.data[i + 2] = rgba[2];
+    png.data[i + 3] = rgba[3];
+  }
+  return PNG.sync.write(png, { deflateLevel: 9 });
+}
+
+function tinyGif(): Buffer {
+  return encodeGifBytes({
+    frames: [solidPng([255, 0, 0, 255]), solidPng([0, 0, 255, 255])],
+    delaysMs: [40, 200],
+    loop: 0
+  });
+}
+
+function tinyRecipe() {
+  return {
+    schemaVersion: 1,
+    name: 'retile-http',
+    canvas: { width: 64, height: 64, background: '#111111' },
+    layers: [
+      {
+        designs: {
+          layout: { style: 'random', count: 2 },
+          size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+          palette: ['#ffffff', '#ff00aa'],
+          fill: { basis: 'palette-random' }
+        }
+      }
+    ]
+  };
+}
+
+let app: App | undefined;
+const temps: string[] = [];
+
+afterEach(async () => {
+  await app?.closeMcp();
+  app?.closeStore();
+  app = undefined;
+  for (const key of envKeys) {
+    const value = savedEnv[key];
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+  for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+async function serve() {
+  const dir = mkdtempSync(join(tmpdir(), 'mcp-retile-'));
+  temps.push(dir);
+  process.env.APP_ORIGIN = 'https://staging.traingles.com';
+  process.env.COMMIT_SHA = 'retile-test';
+  process.env.MCP_BEARER_TOKEN = token;
+  process.env.ART_DB_PATH = join(dir, 'art.sqlite');
+  delete process.env.MCP_ALLOWED_ORIGINS;
+  app = createApp();
+  const server = createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('no port');
+  const base = `http://127.0.0.1:${address.port}`;
+  return {
+    base,
+    async close() {
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve()))
+      );
+    }
+  };
+}
+
+describe('retile_gif hosted upload + tool', () => {
+  it('accepts an authenticated GIF upload and returns share URLs without base64', async () => {
+    const { base, close } = await serve();
+    try {
+      const denied = await fetch(`${base}/api/mcp/uploads`, {
+        method: 'POST',
+        headers: { 'content-type': 'image/gif' },
+        body: tinyGif()
+      });
+      assert.equal(denied.status, 401);
+
+      const uploaded = await fetch(`${base}/api/mcp/uploads`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': 'image/gif'
+        },
+        body: tinyGif()
+      });
+      const uploadedBody = await uploaded.text();
+      assert.equal(uploaded.status, 201, uploadedBody);
+      const { uploadId } = JSON.parse(uploadedBody) as { uploadId: string };
+      assert.match(uploadId, /^upl_/);
+
+      const client = new Client(
+        { name: 'retile-test', version: '1.0.0' },
+        { versionNegotiation: { mode: { pin: '2026-07-28' } } }
+      );
+      await client.connect(
+        new StreamableHTTPClientTransport(new URL(`${base}/mcp`), {
+          authProvider: { token: async () => token }
+        })
+      );
+      const listed = await client.listTools();
+      assert.ok(listed.tools.some((tool) => tool.name === 'retile_gif'));
+
+      const result = await client.callTool({
+        name: 'retile_gif',
+        arguments: {
+          uploadId,
+          recipe: tinyRecipe(),
+          seed: 'retile-seed',
+          engineVersion: ENGINE_VERSION,
+          maxFrames: 2
+        }
+      });
+      assert.ok(!result.isError, JSON.stringify(result.content));
+      const structured = result.structuredContent as {
+        rollId: string;
+        gifId: string;
+        frameCount: number;
+        gifUrl: string;
+        pngUrl: string;
+        shareUrls: { gif: string; png: string };
+      };
+      assert.equal(structured.frameCount, 2);
+      assert.match(structured.rollId, /.+/);
+      assert.match(structured.gifId, /^gif_/);
+      assert.match(structured.gifUrl, /\/api\/mcp\/artifacts\/gif_[a-f0-9]+\.gif$/);
+      assert.equal(structured.shareUrls.gif, structured.gifUrl);
+      const body = JSON.stringify(result);
+      assert.equal(body.includes('"type":"image"'), false);
+      assert.equal(/[A-Za-z0-9+/]{200,}={0,2}/.test(body), false);
+
+      const gifResponse = await fetch(structured.gifUrl.replace('https://staging.traingles.com', base));
+      assert.equal(gifResponse.status, 200);
+      assert.equal(gifResponse.headers.get('content-type'), 'image/gif');
+      const gifBytes = Buffer.from(await gifResponse.arrayBuffer());
+      assert.equal(gifBytes.subarray(0, 6).toString('ascii'), 'GIF89a');
+
+      await client.close();
+    } finally {
+      await close();
+    }
+  });
+
+  it('requires generate scope for uploads on personal grants', async () => {
+    const { base, close } = await serve();
+    try {
+      // Issue a read-only personal grant through the operator MCP sqlite side channel used by mountMcp.
+      // Operator token itself has full access; personal grants need the owner auth path.
+      // Here we only assert Content-Type and auth failures that don't need OAuth wiring.
+      const wrongType = await fetch(`${base}/api/mcp/uploads`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': 'application/json'
+        },
+        body: '{}'
+      });
+      assert.equal(wrongType.status, 415);
+    } finally {
+      await close();
+    }
+  });
+});

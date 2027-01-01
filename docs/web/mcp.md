@@ -105,6 +105,7 @@ send no `Origin` header, such as Cursor and curl, are allowed.
 | `validate_recipe` | Returns `{ ok, schemaVersion, name, warnings }`. Warnings flag footguns the schema allows, such as a `contain` image that letterboxes under `placement`. |
 | `roll` | Rolls a recipe. It saves the revision and the rolls unless `save` is false. Accepts an inline recipe, a stored name, or `recipe.base: { rollId, lock, ids? }` to start from a saved roll's scene. Pass `responseFormat: "url"` to get only a roll ID and PNG URL for each saved roll. |
 | `sequence` | Rotoscopes frames through one layer at one seed and an exact `engineVersion`. Frames are ephemeral and are not saved as rolls. |
+| `retile_gif` | Decodes a GIF (`url` or `uploadId` from `POST /api/mcp/uploads`), renders each frame through one recipe + seed, and returns shareable GIF/PNG URLs only (never base64). Same `generate` scope as `roll` / `sequence`. |
 | `save_recipe` | Saves or updates a recipe by name. Identical JSON adds no revision. |
 | `list_recipes` | Lists stored recipes, newest first. |
 | `get_recipe` | Returns a stored recipe and its pin. |
@@ -137,6 +138,7 @@ text (not a JSON-RPC protocol error). A thrown `RecipeError` is remapped to
 | `validate_recipe` | Valid recipe → `{ ok: true, … }` | Invalid recipe JSON (`RecipeError`) |
 | `roll` | Tiny recipe, `save: true` | Invalid recipe JSON (`RecipeError`) |
 | `sequence` | One frame + exact `engineVersion` | Invalid recipe JSON (`RecipeError`) |
+| `retile_gif` | Upload or https GIF + exact `engineVersion` | Missing `url`/`uploadId`, invalid recipe, over-limit GIF |
 | `save_recipe` | Valid named recipe | Invalid recipe JSON (`RecipeError`) |
 | `list_recipes` | First page | Tampered / invalid `cursor` |
 | `get_recipe` | Stored name | Unknown name |
@@ -154,7 +156,7 @@ text (not a JSON-RPC protocol error). A thrown `RecipeError` is remapped to
 | `run_batch` | Grid within cap | Invalid spec or over-cap grid |
 | `list_batches` | Recent summaries | Limit outside 1–20 |
 
-External calls set `openWorldHint` to true for `sequence`, `draft_recipe`, `tweak_recipe` and `submit_feedback`.
+External calls set `openWorldHint` to true for `sequence`, `retile_gif`, `draft_recipe`, `tweak_recipe` and `submit_feedback`.
 
 ### Feedback (disabled)
 
@@ -265,6 +267,24 @@ an exact engine pin. Positions stay put; only the sampled image changes.
 - `encode: "gif"` returns one GIF. There is no hosted MP4.
 - Recipes with `placement.action: "retry"` are refused, because retrying would
   make frames flicker.
+
+## Retile a GIF
+
+`retile_gif` turns an animated GIF into a tessellated triangle-art GIF on the
+server so image bytes never enter the agent context.
+
+- Pass exactly one of `url` (https, SSRF-safe) or `uploadId` from
+  `POST /api/mcp/uploads` with the same Bearer token and `generate` scope.
+  Upload `Content-Type` must be `image/gif`; the body is raw GIF bytes (not
+  multipart, not base64 JSON).
+- Requires `seed`, an exact `engineVersion`, and either an inline `recipe` or a
+  stored `name`. Optional `fps` (1–50), `maxFrames`, `width`, and `loop`.
+- Source frame delays are preserved by default and clamped to at least 2
+  centiseconds. Pass `fps` to resample uniformly.
+- The response is ids and URLs only: `rollId`, `gifId`, `pngUrl`, `gifUrl`, and
+  `shareUrls`. Fetch `gifUrl` at `/api/mcp/artifacts/:id.gif` (public, unguessable
+  id). The same 8 MiB rendered-output budget and 1024px source-image limit as
+  `sequence` apply.
 
 ## Related
 

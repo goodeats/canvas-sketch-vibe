@@ -206,6 +206,8 @@ export type ToolContext = {
   rollLink: (rollId: string, format: 'png' | 'svg') => ResourceLink;
   resolveBase: (recipe: unknown) => unknown;
   resolveRecipe: (input: { recipe?: unknown; name?: string; save: boolean }) => ResolvedRecipe;
+  /** Hosted GIF upload / retile artifact store (PAT-485). */
+  artifacts?: import('../../../server/services/mcp-artifact-store.js').McpArtifactStore;
 };
 
 export type RegisterTools = (server: McpServer, ctx: ToolContext) => void;

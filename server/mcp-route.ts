@@ -15,6 +15,12 @@ import { resourceMetadataPath } from './oauth-discovery.js';
 import { mountToken } from './oauth-routes.js';
 import { oauthStore } from './oauth-store.js';
 import { personalTokens } from './personal-tokens.js';
+import { assertGifMagic, GifDecodeError } from './services/decode-gif.js';
+import {
+  createMcpArtifactStore,
+  MCP_GIF_CONTENT_TYPE,
+  MCP_UPLOAD_MAX_BYTES
+} from './services/mcp-artifact-store.js';
 
 const hopByHop = new Set(['connection', 'keep-alive', 'transfer-encoding']);
 const digest = (value: string) => createHash('sha256').update(value).digest();
@@ -65,6 +71,40 @@ function isMcpPost(request: IncomingMessage): boolean {
 function discardUnreadRequestBody(request: IncomingMessage) {
   if (request.complete || request.destroyed) return;
   request.resume();
+}
+
+function readRawBody(request: IncomingMessage, maxBytes: number): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let total = 0;
+    let settled = false;
+    const fail = (error: Error) => {
+      if (settled) return;
+      settled = true;
+      discardUnreadRequestBody(request);
+      reject(error);
+    };
+    request.on('data', (chunk: Buffer) => {
+      total += chunk.byteLength;
+      if (total > maxBytes) {
+        fail(Object.assign(new Error('Payload Too Large'), { status: 413 as const }));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    request.on('end', () => {
+      if (settled) return;
+      settled = true;
+      resolve(Buffer.concat(chunks, total));
+    });
+    request.on('error', (error) => fail(error));
+  });
+}
+
+function contentTypeIsGif(header: string | undefined): boolean {
+  if (!header) return false;
+  const type = header.split(';', 1)[0]?.trim().toLowerCase() ?? '';
+  return type === MCP_GIF_CONTENT_TYPE || type === 'application/octet-stream';
 }
 
 function rejectMcpBodyTooLarge(request: IncomingMessage, response: Response) {
@@ -202,6 +242,7 @@ export function mountMcp(
   const expected = process.env.MCP_BEARER_TOKEN;
   const dbPath = process.env.ART_DB_PATH ?? DEFAULT_DB_PATH;
   const tokenPath = dbPath === ':memory:' ? dbPath : dbPath + '.mcp.sqlite';
+  const artifacts = createMcpArtifactStore(dbPath);
   const oauth = auth && oauthStore(tokenPath, auth);
   if (oauth) mountToken(app, oauth);
   const grants = auth ? personalTokens(tokenPath, auth) : undefined;
@@ -213,6 +254,7 @@ export function mountMcp(
     const handler = createHttpHandler({
       dbPath,
       scopes,
+      artifacts,
       batchRetryAfter: () => {
         const check = batchCheck.getStore();
         if (!check) throw new Error('Missing HTTP context');
@@ -239,7 +281,11 @@ export function mountMcp(
     next();
   };
 
-  app.post('/mcp', guard, async (request, response) => {
+  function authorizeMcp(
+    request: Request,
+    response: Response,
+    required?: Scope
+  ): { token: string; scopes?: Scope[] } | undefined {
     const token = parseBearer(request.get('authorization'));
     const operator = token && expected && bearerMatches(token, expected);
     const scopes = token && !operator ? (grants?.authorize(token) ?? oauth?.authorize(token)) : undefined;
@@ -251,24 +297,108 @@ export function mountMcp(
         'Unauthorized',
         `Bearer resource_metadata="${issuer}${resourceMetadataPath}"`
       );
-      return;
+      return undefined;
     }
+    if (required && !operator && scopes && !scopes.includes(required)) {
+      discardUnreadRequestBody(request);
+      response.status(403).json({ error: `Missing required scope: ${required}` });
+      return undefined;
+    }
+    return { token, scopes: operator ? undefined : scopes };
+  }
+
+  app.post('/mcp', guard, async (request, response) => {
+    const authz = authorizeMcp(request, response);
+    if (!authz) return;
     // Refuse before the SDK so we never wait on body bytes (same 413 payload as the SDK).
     if (declaredRequestBodyTooLarge(request.headers)) {
       rejectMcpBodyTooLarge(request, response);
       return;
     }
-    const key = digest(token).toString('hex');
+    const key = digest(authz.token).toString('hex');
     if (await limit.reject(request, response, key)) return;
     await batchCheck.run(
       () => batches.check(request, key),
-      () => pipeMcp(request, response, forScopes(scopes))
+      () => pipeMcp(request, response, forScopes(authz.scopes))
     );
   });
 
   app.all('/mcp', guard, (request, response) => {
     discardUnreadRequestBody(request);
     response.status(405).set('Allow', 'POST').json({ error: 'Method not allowed' });
+  });
+
+  /**
+   * Authenticated GIF upload for `retile_gif` (PAT-485). Same Bearer auth as `/mcp`,
+   * including OAuth / personal grants that carry the `generate` scope. Raw body only
+   * (image/gif), so agents never put GIF base64 into the 4 MiB MCP JSON body.
+   */
+  app.post('/api/mcp/uploads', guard, async (request, response) => {
+    const authz = authorizeMcp(request, response, 'generate');
+    if (!authz) return;
+    if (!contentTypeIsGif(request.get('content-type'))) {
+      discardUnreadRequestBody(request);
+      response.status(415).json({ error: 'Content-Type must be image/gif' });
+      return;
+    }
+    const declared = request.headers['content-length'];
+    if (declared !== undefined) {
+      const length = Number(Array.isArray(declared) ? declared[0] : declared);
+      if (Number.isFinite(length) && length > MCP_UPLOAD_MAX_BYTES) {
+        discardUnreadRequestBody(request);
+        response.status(413).json({ error: `Upload must not exceed ${MCP_UPLOAD_MAX_BYTES} bytes` });
+        return;
+      }
+    }
+    const key = digest(authz.token).toString('hex');
+    if (await limit.reject(request, response, key)) return;
+    let bytes: Buffer;
+    try {
+      bytes = await readRawBody(request, MCP_UPLOAD_MAX_BYTES);
+    } catch (error) {
+      if ((error as { status?: number }).status === 413) {
+        response.status(413).json({ error: `Upload must not exceed ${MCP_UPLOAD_MAX_BYTES} bytes` });
+        return;
+      }
+      throw error;
+    }
+    try {
+      assertGifMagic(bytes, 'upload');
+      const record = artifacts.putUpload(bytes);
+      response.status(201).json({
+        uploadId: record.id,
+        contentType: record.contentType,
+        byteLength: record.byteLength
+      });
+    } catch (error) {
+      if (error instanceof GifDecodeError) {
+        response.status(400).json({ error: error.message });
+        return;
+      }
+      response.status(400).json({ error: (error as Error).message });
+    }
+  });
+
+  /** Public shareable GIF produced by `retile_gif` (no Bearer; id is unguessable). */
+  app.get('/api/mcp/artifacts/:id.gif', (request, response) => {
+    const id = request.params.id;
+    if (typeof id !== 'string' || !/^gif_[a-f0-9]+$/.test(id)) {
+      response.status(404).json({ error: 'Not found' });
+      return;
+    }
+    const found = artifacts.getGif(id);
+    if (!found) {
+      response.status(404).json({ error: 'Not found' });
+      return;
+    }
+    response
+      .status(200)
+      .set({
+        'Content-Type': MCP_GIF_CONTENT_TYPE,
+        'Cache-Control': 'public, max-age=31536000, immutable',
+        'Content-Length': String(found.bytes.byteLength)
+      })
+      .end(found.bytes);
   });
 
   const listen = app.listen.bind(app);
