@@ -2,7 +2,7 @@ import type { FillBasis } from '@shared/sketch';
 import { visibleFillFields } from '@shared/sketch';
 import type { ReactNode } from 'react';
 import { SidebarColorField } from '../fields/sidebar-color-field';
-import { SidebarNumberField } from '../fields/sidebar-number-field';
+import { SidebarOpacityField } from '../fields/sidebar-opacity-field';
 import { BasisDesignPanel, BasisSelectInline } from './basis-design-panel';
 import { FILL_BASIS_OPTIONS } from './basis-options';
 
@@ -56,19 +56,17 @@ export function FillDesignPanel({
               onValueChange={onFillColorChange}
             />
           ) : null}
-          <SidebarNumberField
+          <SidebarOpacityField
             id="sidebar-fill-opacity-min"
             label="Opacity min"
             value={opacityMin}
             onValueChange={onOpacityMinChange}
-            inputProps={{ type: 'number', step: '0.01', min: 0, max: 1 }}
           />
-          <SidebarNumberField
+          <SidebarOpacityField
             id="sidebar-fill-opacity-max"
             label="Opacity max"
             value={opacityMax}
             onValueChange={onOpacityMaxChange}
-            inputProps={{ type: 'number', step: '0.01', min: 0, max: 1 }}
           />
         </>
       }

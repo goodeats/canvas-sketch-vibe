@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { useState } from 'react';
+import { expect, userEvent } from 'storybook/test';
 import { SidebarColorField } from '../fields/sidebar-color-field';
 import { SidebarInheritToggle } from '../fields/sidebar-inherit-toggle';
 import { SidebarNumberField } from '../fields/sidebar-number-field';
@@ -8,6 +9,7 @@ import { SidebarSelectField } from '../fields/sidebar-select-field';
 import { SidebarPanel, SidebarPanelPopover } from '../shell/sidebar-panel';
 import { SidebarPanelRow } from '../shell/sidebar-panel-body';
 import { sidebarDecorator } from '../stories/decorators';
+import { SidebarOpacityField } from './sidebar-opacity-field';
 
 const meta = {
   title: 'Sidebar/Fields',
@@ -157,5 +159,36 @@ export const InheritToggle: Story = {
   render: function Render() {
     const [inherited, setInherited] = useState(true);
     return <SidebarInheritToggle inherited={inherited} onToggle={setInherited} />;
+  }
+};
+
+export const FillOpacity: Story = {
+  render: function Render() {
+    const [value, setValue] = useState(0.855);
+    return (
+      <div className="grid gap-2">
+        <SidebarOpacityField
+          inline
+          id="inline-opacity"
+          label="Opacity"
+          value={value}
+          onValueChange={setValue}
+        />
+        <SidebarOpacityField id="min-opacity" label="Opacity min" value={value} onValueChange={setValue} />
+        <output>{value}</output>
+      </div>
+    );
+  },
+  play: async ({ canvas }) => {
+    const inline = canvas.getByLabelText('Opacity');
+    const settings = canvas.getByLabelText('Opacity min (%)');
+    await expect(canvas.getByText('Opacity')).toBeVisible();
+    await expect(canvas.getByText('Opacity min (%)')).toBeVisible();
+    await expect(inline).toHaveValue('85.5');
+    await expect(settings).toHaveValue('85.5');
+    await userEvent.clear(settings);
+    await userEvent.type(settings, '42');
+    await expect(inline).toHaveValue('42');
+    await expect(canvas.getByRole('status')).toHaveTextContent('0.42');
   }
 };

@@ -112,7 +112,9 @@ function ChannelInputGroup({
             tabIndex={0}
             className="w-3 cursor-help font-mono text-xs lowercase text-muted-foreground"
           >
-            {channel}
+            <Label htmlFor={id} className="text-xs">
+              {channel}
+            </Label>
           </InputGroupText>
         </HintTooltip>
       </InputGroupAddon>
@@ -432,8 +434,8 @@ export function PaletteColorRow({
 
       <HintTooltip label={OPACITY_HINT}>
         <div className="min-w-0 touch-ui:flex-1">
-          <Label htmlFor={opacityId} className="sr-only">
-            {rowLabel} opacity
+          <Label htmlFor={opacityId} className="text-xs text-muted-foreground">
+            Opacity
           </Label>
           <InputGroup className="h-8 w-full">
             <InputGroupInput

@@ -6,11 +6,10 @@ import {
   visibleRotateFields
 } from '@shared/sketch';
 import { PlusIcon, XIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 import { Button } from '@/components/ui/button';
-import { NumberInput } from '@/components/ui/number-input';
-
 import { cn } from '@/lib/utils';
+import { DesignRowNumberValue } from '../fields/design-row-fields';
 import { SidebarNumberField } from '../fields/sidebar-number-field';
 import { SidebarPanelRow } from '../shell/sidebar-panel-body';
 import { BasisDesignPanel, BasisSelectInline } from './basis-design-panel';
@@ -81,23 +80,24 @@ function RotationEntryChip({
   onRemove: () => void;
   removable: boolean;
 }) {
+  const id = useId();
   const isCompass = typeof entry === 'string';
 
   return (
-    <div className="inline-flex h-7 items-center gap-0.5 rounded-md border border-border/70 bg-muted/40 pl-1.5 pr-0.5">
+    <div className="inline-flex min-h-7 items-center gap-0.5 rounded-md border border-border/70 bg-muted/40 pl-1.5 pr-0.5">
       {isCompass ? (
         <span className="font-mono text-[11px] font-medium">{entry}</span>
       ) : (
-        <NumberInput
-          type="number"
-          aria-label="Rotation degrees"
-          className="h-6 w-12 border-0 bg-transparent px-1 text-[11px] shadow-none focus-visible:ring-0"
-          step={1}
+        <DesignRowNumberValue
+          id={id}
+          prefix="Angle"
+          suffix="°"
+          className="w-28"
+          inputProps={{ step: 1, 'aria-label': 'Rotation degrees' }}
           value={entry}
           onValueChange={onChange}
         />
       )}
-      {!isCompass ? <span className="pr-0.5 text-[10px] text-muted-foreground">°</span> : null}
       <Button
         type="button"
         variant="ghost"
