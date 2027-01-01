@@ -4,6 +4,7 @@ import {
   type PaletteSummary,
   paletteLinkLabel,
   type SavedDesignActionResult,
+  type StyleSummary,
   savedDesignPagePath
 } from '@shared/saved-designs';
 import { PenLine, SwatchBook, Trash2 } from 'lucide-react';
@@ -94,18 +95,23 @@ function SavedDesignCard({ design }: { design: PaletteSummary }) {
 
 export function SavedDesignsList({
   designs,
+  styles,
   result
 }: {
   designs: PaletteSummary[];
+  styles: StyleSummary[];
   result?: SavedDesignActionResult | null;
 }) {
   return (
     <main className="flex min-w-0 flex-col gap-6 p-4 md:p-6">
       <header className="flex min-w-0 flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Saved designs</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Saved Designs</h1>
         <p className="text-muted-foreground max-w-2xl text-sm leading-6">
-          Named palettes you can apply in Lab. Rename or delete them here. Saving a new palette still starts
-          from the layer you are editing in Lab — this page is the library, not Presets.
+          In{' '}
+          <Link className="underline" to="/lab">
+            Lab
+          </Link>
+          , edit a layer’s colors and choose <strong>Save palette</strong>.
         </p>
       </header>
 
@@ -122,37 +128,53 @@ export function SavedDesignsList({
         </p>
       ) : null}
 
+      <h2 className="text-lg font-medium">Palettes</h2>
       {designs.length === 0 ? (
         <div className="rounded-lg border border-dashed p-4 md:p-6">
           <h2 className="flex items-center gap-2 text-sm font-medium">
             <SwatchBook className="size-4" aria-hidden="true" />
-            No saved designs yet
+            No saved palettes yet
           </h2>
           <p className="text-muted-foreground mt-1 text-sm leading-6">
             Open{' '}
             <Link to="/lab" className="text-foreground underline-offset-4 hover:underline">
               Lab
             </Link>
-            , edit a layer palette, and choose <span className="text-foreground">Save palette</span>. They
-            show up here for rename and delete.
+            , edit a layer palette, and choose <span className="text-foreground">Save palette</span>.
           </p>
         </div>
       ) : (
-        <section aria-labelledby="saved-designs-heading" className="flex min-w-0 flex-col gap-3">
-          <h2 id="saved-designs-heading" className="text-sm font-medium">
-            All saved designs
-          </h2>
-          <ul className="grid min-w-0 list-none grid-cols-1 gap-4 lg:grid-cols-2">
-            {designs.map((design) => (
-              <SavedDesignCard key={design.id} design={design} />
-            ))}
-          </ul>
-        </section>
+        <ul className="grid min-w-0 list-none grid-cols-1 gap-4 lg:grid-cols-2">
+          {designs.map((design) => (
+            <SavedDesignCard key={design.id} design={design} />
+          ))}
+        </ul>
       )}
 
-      <p className="text-muted-foreground text-xs">
-        {designs.length} {designs.length === 1 ? 'saved design' : 'saved designs'}, A to Z.
-      </p>
+      <section className="flex flex-col gap-4">
+        <h2 className="text-lg font-medium">Styles</h2>
+        {styles.length ? (
+          <ul className="grid gap-4 lg:grid-cols-2">
+            {styles.map((style) => (
+              <li key={style.id} className="min-w-0">
+                <Link
+                  className="bg-card flex flex-col gap-2 rounded-xl p-4 ring-1 ring-foreground/10 hover:bg-muted"
+                  to={savedDesignPagePath(style.id)}
+                >
+                  <span className="font-medium break-words">{style.name}</span>
+                  <span className="text-muted-foreground text-sm">
+                    {style.surface.map((effect) => effect.type).join(' · ')}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="rounded-lg border border-dashed p-4 text-muted-foreground text-sm">
+            No saved styles yet.
+          </p>
+        )}
+      </section>
     </main>
   );
 }

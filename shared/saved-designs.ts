@@ -162,3 +162,29 @@ export function paletteLinkLabel(linkCount: number): string {
   if (linkCount === 1) return '1 live link';
   return `${linkCount} live links`;
 }
+
+export interface StyleSummary {
+  kind: 'style';
+  id: string;
+  name: string;
+  updatedAt: string;
+  surface: NonNullable<import('@canvas-sketch-vibe/triangle-core').Recipe['surface']>;
+  palette?: string;
+}
+
+export function listSavedStyles(api: SavedDesignsApi, requestUrl: string) {
+  const url = new URL(requestUrl);
+  url.searchParams.set('kind', 'style');
+  const result = api.listJson(url);
+  if (result.kind !== 'json' || result.status !== 200) throw new Error('Could not load styles.');
+  return (result.body as { designs: StyleSummary[] }).designs;
+}
+
+export function findSavedDesign(api: SavedDesignsApi, id: string) {
+  const result = api.getJson(id);
+  if (result.kind !== 'json' || result.status !== 200) return null;
+  const { design } = result.body as { design: PaletteSummary | StyleSummary };
+  if (design.id !== id) return null;
+  const palette = design.kind === 'style' && design.palette ? api.find(design.palette) : null;
+  return design.kind === 'style' ? { ...design, linkedPalette: palette } : design;
+}
