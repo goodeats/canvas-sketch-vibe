@@ -34,7 +34,7 @@ export function SketchWorkspaceToolbar({
     <header className="flex min-h-12 flex-wrap shrink-0 items-center gap-2 border-b border-border/50 bg-background/40 px-3 backdrop-blur sm:px-4">
       <SidebarTrigger aria-label="Open sketches" />
       <Separator orientation="vertical" className="hidden h-6 sm:block" />
-      <div className="min-w-0 flex-1">
+      <div id="sketch-header-name" className="min-w-0 flex-1 has-[input]:[&>p]:hidden">
         <p className="truncate text-base font-semibold" title={sketchName}>
           {sketchName}
         </p>

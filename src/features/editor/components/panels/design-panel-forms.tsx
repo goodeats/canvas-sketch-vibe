@@ -35,6 +35,7 @@ import {
   SidebarSelectField,
   strokeBasisOptionsForLayer
 } from '@/components/sidebar';
+import { SidebarOpacityField } from '@/components/sidebar/fields/sidebar-opacity-field';
 import { DesignRowChrome, type DesignRowContentProps, DesignRowsListPanel } from './design-rows-list-panel';
 import { FrameExportPopover } from './frame-export-popover';
 import { useActiveLayerHasSourceImage } from './use-layer-field-binding';
@@ -50,7 +51,6 @@ function FillDesignRow({ context }: DesignRowContentProps) {
   const hasSourceImage = useActiveLayerHasSourceImage();
   const basisOptions = fillBasisOptionsForLayer(hasSourceImage);
   const { definedColor, opacityRange } = visibleFillFields({ fillBasis: p.fillBasis.value });
-  const opacityPct = Math.round(p.opacityMin.value * 100);
   const title = designGroupLabel('fill', context.rowIndex);
   const pixelNeedsImage = p.fillBasis.value === 'pixel' && !hasSourceImage;
 
@@ -76,12 +76,12 @@ function FillDesignRow({ context }: DesignRowContentProps) {
       }
       secondary={
         context.rowCount <= 1 && opacityRange ? (
-          <DesignRowNumberValue
+          <SidebarOpacityField
+            inline
+            label="Opacity"
             id={`sidebar-fill-opacity-${context.row.id}`}
-            value={opacityPct}
-            onValueChange={(value) => p.opacityMin.onChange(value / 100)}
-            suffix="%"
-            inputProps={{ min: 0, max: 100, step: 1 }}
+            value={p.opacityMin.value}
+            onValueChange={p.opacityMin.onChange}
           />
         ) : undefined
       }
@@ -103,19 +103,17 @@ function FillDesignRow({ context }: DesignRowContentProps) {
           ) : null}
           {opacityRange ? (
             <>
-              <SidebarNumberField
+              <SidebarOpacityField
                 id={`sidebar-fill-opacity-min-${context.row.id}`}
                 label="Opacity min"
                 value={p.opacityMin.value}
                 onValueChange={p.opacityMin.onChange}
-                inputProps={{ type: 'number', step: '0.01', min: 0, max: 1 }}
               />
-              <SidebarNumberField
+              <SidebarOpacityField
                 id={`sidebar-fill-opacity-max-${context.row.id}`}
                 label="Opacity max"
                 value={p.opacityMax.value}
                 onValueChange={p.opacityMax.onChange}
-                inputProps={{ type: 'number', step: '0.01', min: 0, max: 1 }}
               />
             </>
           ) : null}
@@ -189,6 +187,7 @@ function SizeDesignRow({ context }: DesignRowContentProps) {
       context={context}
       primary={
         <DesignRowNumberValue
+          prefix="Min"
           id={`sidebar-size-min-${context.row.id}`}
           value={p.sizeMin.value}
           onValueChange={p.sizeMin.onChange}
@@ -198,6 +197,7 @@ function SizeDesignRow({ context }: DesignRowContentProps) {
       }
       secondary={
         <DesignRowNumberValue
+          prefix="Max"
           id={`sidebar-size-max-${context.row.id}`}
           value={p.sizeMax.value}
           onValueChange={p.sizeMax.onChange}
@@ -265,6 +265,7 @@ function LineDesignRow({ context }: DesignRowContentProps) {
       context={context}
       primary={
         <DesignRowNumberValue
+          prefix="Width"
           id={`sidebar-line-width-${context.row.id}`}
           value={p.lineWidth.value}
           onValueChange={p.lineWidth.onChange}
@@ -311,6 +312,7 @@ function RotateDesignRow({ context }: DesignRowContentProps) {
   const title = designGroupLabel('rotate', context.rowIndex);
   const secondary = definedRotation ? (
     <DesignRowNumberValue
+      prefix="Angle"
       id={`sidebar-rotate-value-${context.row.id}`}
       value={p.rotationValue.value}
       onValueChange={p.rotationValue.onChange}
@@ -319,6 +321,7 @@ function RotateDesignRow({ context }: DesignRowContentProps) {
     />
   ) : randomRotationRange ? (
     <DesignRowNumberValue
+      prefix="Range"
       id={`sidebar-rotate-range-${context.row.id}`}
       value={p.rotationRange.value}
       onValueChange={p.rotationRange.onChange}
@@ -395,6 +398,7 @@ function LayoutDesignRow({ context }: DesignRowContentProps) {
       primary={
         isGrid ? (
           <DesignRowNumberValue
+            prefix="Rows"
             id={`sidebar-layout-rows-${context.row.id}`}
             value={p.layoutRows.value}
             onValueChange={p.layoutRows.onChange}
@@ -402,6 +406,7 @@ function LayoutDesignRow({ context }: DesignRowContentProps) {
           />
         ) : (
           <DesignRowNumberValue
+            prefix="Count"
             id={`sidebar-layout-count-${context.row.id}`}
             value={p.triangleCount.value}
             onValueChange={p.triangleCount.onChange}
@@ -412,6 +417,7 @@ function LayoutDesignRow({ context }: DesignRowContentProps) {
       secondary={
         isGrid ? (
           <DesignRowNumberValue
+            prefix="Cols"
             id={`sidebar-layout-cols-${context.row.id}`}
             value={p.layoutColumns.value}
             onValueChange={p.layoutColumns.onChange}

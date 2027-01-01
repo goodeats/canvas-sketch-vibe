@@ -7,6 +7,7 @@ import {
 import { SettingsIcon } from 'lucide-react';
 import { type ComponentProps, type ReactNode, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
 import { NumberInput } from '@/components/ui/number-input';
 import {
   Popover,
@@ -180,8 +181,20 @@ export function DesignRowNumberValue({
   inputProps
 }: DesignRowNumberValueProps) {
   return (
-    <div className={cn(INSPECTOR_ROW_H, 'flex min-w-0 flex-1 items-center gap-1 px-2', className)}>
-      {prefix ? <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{prefix}</span> : null}
+    <div
+      className={cn(
+        INSPECTOR_ROW_H,
+        'flex min-w-0 flex-1 items-center gap-1 px-2',
+        prefix &&
+          'touch-ui:grid touch-ui:grid-cols-[minmax(0,1fr)_auto] touch-ui:gap-y-0 touch-ui:pt-1 touch-ui:[&>label]:col-span-2',
+        className
+      )}
+    >
+      {prefix ? (
+        <Label htmlFor={id} className="shrink-0 text-xs text-muted-foreground">
+          {prefix}
+        </Label>
+      ) : null}
       <NumberInput
         id={id}
         type="number"

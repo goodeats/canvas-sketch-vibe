@@ -2,9 +2,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import type { SketchDocument, SketchDraft, SketchListItem } from '@shared/sketch';
 import { sketchDraftSchema, validatePixelSamplingLayers } from '@shared/sketch';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Resolver } from 'react-hook-form';
-import { FormProvider, useForm } from 'react-hook-form';
+import { Controller, FormProvider, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
+import { Input } from '@/components/ui/input';
 import { NumericForm } from '@/components/ui/number-input';
 import type { EditorActionHandlers } from './editor-action-registry';
 import { isStaleDraftEcho } from './sketch-editor-draft-sync';
@@ -49,6 +51,10 @@ export function SketchEditor({
   onRequestRename,
   onReset
 }: SketchEditorProps) {
+  const [nameMount, setNameMount] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setNameMount(document.getElementById('sketch-header-name'));
+  }, []);
   const form = useForm<SketchDraft>({
     resolver: zodResolver(sketchDraftSchema) as Resolver<SketchDraft>,
     defaultValues: draft,
@@ -151,6 +157,24 @@ export function SketchEditor({
           className="flex h-full flex-col gap-4 [&_.h-7:has([data-number-message])]:h-auto"
           onSubmit={(event) => event.preventDefault()}
         >
+          {nameMount &&
+            createPortal(
+              <Controller
+                name="name"
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <Input
+                    aria-label="Sketch name"
+                    placeholder="Untitled Sketch"
+                    className="min-w-0 text-base font-semibold"
+                    value={field.value}
+                    onChange={field.onChange}
+                    aria-invalid={fieldState.invalid}
+                  />
+                )}
+              />,
+              nameMount
+            )}
           <SketchEditorToolbar
             handlers={handlers}
             isDirty={isDirty || errorCount > 0}

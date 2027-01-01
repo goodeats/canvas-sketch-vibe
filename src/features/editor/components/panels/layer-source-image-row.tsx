@@ -5,6 +5,7 @@ import {
   DesignVariantRow,
   SidebarPercentSlider
 } from '@/components/sidebar';
+import { opacityPercent } from '@/components/sidebar/fields/sidebar-opacity-field';
 import { cn } from '@/lib/utils';
 import { LayerSourceImageMetadataDetails } from './layer-source-image-metadata-details';
 
@@ -32,8 +33,8 @@ function imageSettingsPopover(
       <LayerSourceImageMetadataDetails entry={entry} />
       <SidebarPercentSlider
         id={`layer-source-image-opacity-pop-${entry.id}`}
-        label="Layer opacity"
-        value={Math.round(opacity * 100)}
+        label="Layer opacity (%)"
+        value={opacityPercent(opacity)}
         onValueChange={(value) => onOpacityChange(value / 100)}
         min={0}
         max={100}

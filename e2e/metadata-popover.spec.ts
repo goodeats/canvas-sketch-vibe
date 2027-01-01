@@ -80,3 +80,19 @@ test('Metadata & mode scrolls internally on a short phone viewport', async ({ pa
   await jsonTab.click();
   await expect(page.locator('textarea.font-mono')).toBeVisible();
 });
+
+for (const width of [375, 1440]) {
+  test(`header and metadata share the sketch name at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openSketchRoute(page);
+    const name = page.getByRole('textbox', { name: 'Sketch name', exact: true });
+    await expect(name).toBeInViewport({ ratio: 1 });
+    await name.fill('Morning mist');
+    const { dialog } = await openMetadataPopover(page);
+    const metadata = dialog.getByLabel('Name', { exact: true });
+    await expect(metadata).toHaveValue('Morning mist');
+    await metadata.fill('Evening mist');
+    await page.keyboard.press('Escape');
+    await expect(name).toHaveValue('Evening mist');
+  });
+}
