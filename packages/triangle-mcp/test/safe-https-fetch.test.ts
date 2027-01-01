@@ -53,6 +53,20 @@ it('pins the validated address even if the next DNS answer changes', async () =>
   expect(lookup).toHaveBeenCalledTimes(1);
 });
 
+it('sends an optional User-Agent on the pinned https hop', async () => {
+  lookup.mockResolvedValue(publicAnswer);
+  const connect = serve();
+  await safeHttpsFetch(url, {
+    maxBytes: 100,
+    userAgent: 'traingles-retile/1.0 (+https://traingles.com)'
+  });
+  expect(connect).toHaveBeenCalled();
+  expect(get.mock.calls[0]?.[1]?.headers).toMatchObject({
+    Accept: 'image/png,image/jpeg,*/*',
+    'User-Agent': 'traingles-retile/1.0 (+https://traingles.com)'
+  });
+});
+
 it('checks DNS again before following a same-host redirect', async () => {
   lookup.mockResolvedValueOnce(publicAnswer).mockResolvedValue(privateAnswer);
   serve('/private');

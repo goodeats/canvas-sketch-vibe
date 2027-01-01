@@ -276,9 +276,13 @@ server so image bytes never enter the agent context.
 - Pass exactly one of `url` (https, SSRF-safe) or `uploadId` from
   `POST /api/mcp/uploads` with the same Bearer token and `generate` scope.
   Upload `Content-Type` must be `image/gif`; the body is raw GIF bytes (not
-  multipart, not base64 JSON).
+  multipart, not base64 JSON). https fetches send
+  `User-Agent: traingles-retile/1.0 (+https://traingles.com)` so CDNs that
+  reject empty agents still serve the GIF.
 - Requires `seed`, an exact `engineVersion`, and either an inline `recipe` or a
   stored `name`. Optional `fps` (1–50), `maxFrames`, `width`, and `loop`.
+  Inline recipes may omit `designs.image` on the target layer; the tool fills a
+  placeholder before validation, then injects each GIF frame.
 - Source frame delays are preserved by default and clamped to at least 2
   centiseconds. Pass `fps` to resample uniformly.
 - The response is ids and URLs only: `rollId`, `gifId`, `pngUrl`, `gifUrl`, and

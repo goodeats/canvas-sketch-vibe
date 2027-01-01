@@ -57,6 +57,25 @@ function tinyRecipe() {
   };
 }
 
+/** Pixel fill with no designs.image — retile_gif must auto-fill before validation. */
+function pixelRecipeWithoutImage() {
+  return {
+    schemaVersion: 1,
+    name: 'retile-pixel',
+    canvas: { width: 64, height: 64, background: '#111111' },
+    layers: [
+      {
+        designs: {
+          layout: { style: 'random', count: 2 },
+          size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+          palette: ['#ffffff'],
+          fill: { basis: 'pixel' }
+        }
+      }
+    ]
+  };
+}
+
 let app: App | undefined;
 const temps: string[] = [];
 
@@ -166,6 +185,49 @@ describe('retile_gif hosted upload + tool', () => {
       const gifBytes = Buffer.from(await gifResponse.arrayBuffer());
       assert.equal(gifBytes.subarray(0, 6).toString('ascii'), 'GIF89a');
 
+      await client.close();
+    } finally {
+      await close();
+    }
+  });
+
+  it('accepts a pixel recipe with no designs.image placeholder', async () => {
+    const { base, close } = await serve();
+    try {
+      const uploaded = await fetch(`${base}/api/mcp/uploads`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': 'image/gif'
+        },
+        body: tinyGif()
+      });
+      assert.equal(uploaded.status, 201);
+      const { uploadId } = JSON.parse(await uploaded.text()) as { uploadId: string };
+
+      const client = new Client(
+        { name: 'retile-pixel', version: '1.0.0' },
+        { versionNegotiation: { mode: { pin: '2026-07-28' } } }
+      );
+      await client.connect(
+        new StreamableHTTPClientTransport(new URL(`${base}/mcp`), {
+          authProvider: { token: async () => token }
+        })
+      );
+      const result = await client.callTool({
+        name: 'retile_gif',
+        arguments: {
+          uploadId,
+          recipe: pixelRecipeWithoutImage(),
+          seed: 'retile-pixel',
+          engineVersion: ENGINE_VERSION,
+          maxFrames: 2
+        }
+      });
+      assert.ok(!result.isError, JSON.stringify(result.content));
+      const structured = result.structuredContent as { frameCount: number; gifUrl: string };
+      assert.equal(structured.frameCount, 2);
+      assert.match(structured.gifUrl, /\/api\/mcp\/artifacts\/gif_[a-f0-9]+\.gif$/);
       await client.close();
     } finally {
       await close();
