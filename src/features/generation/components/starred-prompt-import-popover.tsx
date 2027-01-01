@@ -70,7 +70,7 @@ export function StarredPromptImportPopover({
           <StarIcon className="size-3.5" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-72 p-2">
+      <PopoverContent aria-label="Starred prompts" align="end" className="w-72 p-2">
         <p className="px-1 pb-2 text-xs font-medium">Starred prompts</p>
         {libraryQuery.isLoading ? (
           <p className="px-1 text-xs text-muted-foreground">Loading…</p>

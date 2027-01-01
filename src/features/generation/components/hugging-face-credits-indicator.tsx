@@ -109,7 +109,7 @@ export function HuggingFaceCreditsIndicator({
         </TooltipContent>
       </Tooltip>
 
-      <PopoverContent align="end" className="w-80 space-y-3 p-3">
+      <PopoverContent aria-label="Hugging Face credits" align="end" className="w-80 space-y-3 p-3">
         <div className="space-y-1">
           <p className="text-sm font-medium">Hugging Face credits</p>
           {credits.account ? (
