@@ -1,6 +1,7 @@
 import { RollsShell } from '@features/rolls/components/rolls-shell';
 import { SavedDesignsList } from '@features/saved-designs/components/saved-designs-list';
 import {
+  listSavedStyles,
   type PaletteSummary,
   parseRenamePaletteForm,
   parseSavedDesignId,
@@ -13,6 +14,7 @@ export function loader({ request, context }: LoaderFunctionArgs) {
   const designs: PaletteSummary[] = context.savedDesigns.list();
   return {
     staging: new URL(request.url).hostname === 'staging.traingles.com',
+    styles: listSavedStyles(context.savedDesigns, request.url),
     designs
   };
 }
@@ -47,11 +49,11 @@ export async function action({ request, context }: ActionFunctionArgs): Promise<
 }
 
 export function meta() {
-  return pageMeta('Saved designs');
+  return pageMeta('Saved Designs');
 }
 
 export function SavedDesignsIndexRoute() {
-  const { staging, designs } = useLoaderData<typeof loader>();
+  const { staging, styles, designs } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const linked = designs.reduce((total, design) => total + design.linkCount, 0);
   return (
@@ -63,8 +65,7 @@ export function SavedDesignsIndexRoute() {
         <section className="flex flex-col gap-2 p-4">
           <h2 className="text-sm font-medium">Saved designs</h2>
           <p className="text-muted-foreground text-sm leading-6">
-            Named palettes for Lab. Apply them from a layer in Lab; manage names and deletes here. Not the
-            same as Presets (those are starting recipes).
+            Open a palette or style to start a new Lab canvas with a copy.
           </p>
           <dl className="mt-2 grid grid-cols-2 gap-2 text-sm">
             <dt className="text-muted-foreground">Palettes</dt>
@@ -75,7 +76,7 @@ export function SavedDesignsIndexRoute() {
         </section>
       }
     >
-      <SavedDesignsList designs={designs} result={result} />
+      <SavedDesignsList styles={styles} designs={designs} result={result} />
     </RollsShell>
   );
 }

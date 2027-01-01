@@ -131,3 +131,48 @@ test('a missing saved design is a clear 404 with a way back', async ({ page }) =
     '/saved-designs'
   );
 });
+
+for (const kind of ['palette', 'style']) {
+  test(`Use in Lab copies a ${kind} and protects edits`, async ({ page }) => {
+    const palette = await createPalette(page, uniqueName('Coast'));
+    const name = kind === 'palette' ? palette.name : uniqueName('Grain');
+    if (kind === 'style') {
+      const response = await page.request.post('/api/saved-designs', {
+        data: { kind, name, surface: [{ type: 'grain' }], palette: palette.id }
+      });
+      expect(response.status()).toBe(201);
+    }
+    await page.goto('/saved-designs');
+    for (const section of ['Palettes', 'Styles'])
+      await expect(page.getByRole('heading', { name: section, exact: true })).toBeVisible();
+    await page.getByRole('link', { name, exact: kind === 'palette' }).click();
+    if (kind === 'style') {
+      await expect(page.getByText('grain', { exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Save name' })).toHaveCount(0);
+    }
+    await page.getByRole('link', { name: 'Use in Lab' }).click();
+    await expect(page.locator("[data-panels-ready=true]")).toBeVisible();
+    const controls = page.getByRole("button", { name: "Open controls" });
+    if (await controls.isVisible()) await controls.click();
+    await page.getByRole('tab', { name: /^Piece\b/ }).click();
+    const editor = page.locator('[data-recipe-json-editor="inline"]:visible');
+    const recipe = JSON.parse(await editor.inputValue());
+    expect(recipe.layers[0].designs.palette).toEqual(palette.colors);
+    if (kind === 'style') expect(recipe.surface[0].type).toBe('grain');
+    await editor.fill(JSON.stringify({ ...recipe, name: 'Edited copy' }));
+    await editor.blur();
+    await page.goBack();
+    await page.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(editor).toHaveValue(/Edited copy/);
+  });
+}
+
+test('signed-out visitors cannot browse or open private styles in Lab', async ({ request }) => {
+  for (const path of ['/saved-designs', '/saved-designs/private-style', '/lab?design=private-style']) {
+    const response = await request.get(`http://localhost:3101${path}`, {
+      maxRedirects: 0,
+      headers: { accept: 'text/html' }
+    });
+    expect(response.headers().location).toBe(`/login?next=${encodeURIComponent(path)}`);
+  }
+});

@@ -9,6 +9,7 @@ import { EditorLayout } from '@/components/layout/editor-layout';
 import { ExportReadySheet } from '@/features/export/export-ready-sheet';
 import type { ReadyExport } from '@/features/export/share-export';
 import { RollViewer, RollViewerButton } from '@/features/rolls/components/roll-viewer';
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
 import { toastSavedArtwork } from '@/lib/saved-artwork';
 import type { LabInspectorState } from './controls/layer-fields';
 import { serializeLabClipboard } from './lab-clipboard';
@@ -141,6 +142,10 @@ function LabSession({
   const [seed, setSeed] = useState(source?.seed ?? '');
   const [engineVersion, setEngineVersion] = useState(source?.engineVersion ?? ENGINE_VERSION);
   const [parentRollId, setParentRollId] = useState<string | null>(source?.parentRollId ?? null);
+  const initial = useRef({ recipe, seed, engineVersion }).current;
+  const guard = useUnsavedChangesGuard(
+    recipe !== initial.recipe || seed !== initial.seed || engineVersion !== initial.engineVersion
+  );
   const flipbook = searchParams.get('flipbook') === '1' && threadFrames.length > 0;
   const [onionSkin, setOnionSkin] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -478,7 +483,8 @@ function LabSession({
       toastSavedArtwork('Roll', 'Rolls', `/rolls/${body.roll.id}`);
       setParentRollId(body.roll.id);
       preserveLabHistoryAcrossNavigation();
-      navigate(`/lab?rollId=${body.roll.id}`);
+      const target = `/lab?rollId=${body.roll.id}`;
+      guard.submitAction(() => navigate(target));
     } catch (caught) {
       if (caught instanceof TypeError || caught instanceof SyntaxError)
         setSaveError('Could not save. Try again.');
@@ -618,14 +624,14 @@ function LabSession({
   function openFlipbook() {
     const next = new URLSearchParams(searchParams);
     next.set('flipbook', '1');
-    setSearchParams(next);
+    guard.submitAction(() => setSearchParams(next));
   }
 
   function closeFlipbook() {
     if (!searchParams.has('flipbook')) return;
     const next = new URLSearchParams(searchParams);
     next.delete('flipbook');
-    setSearchParams(next, { replace: true });
+    guard.submitAction(() => setSearchParams(next, { replace: true }));
   }
 
   return (
@@ -636,6 +642,7 @@ function LabSession({
       title={startOpen ? <span className="page-title">Lab</span> : undefined}
       right={!startOpen && panel === 'dock' ? controls : undefined}
     >
+      {guard.dialog}
       {startOpen ? (
         <LabStart
           presets={open.presets}

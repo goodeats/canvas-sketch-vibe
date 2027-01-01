@@ -1,7 +1,7 @@
 import { RollsShell } from '@features/rolls/components/rolls-shell';
 import { SavedDesignDetailView } from '@features/saved-designs/components/saved-design-detail-view';
 import {
-  type PaletteSummary,
+  findSavedDesign,
   paletteLinkLabel,
   parseRenamePaletteForm,
   SAVED_DESIGNS_PATH,
@@ -21,7 +21,7 @@ import { pageMeta } from '@/lib/page-meta';
 
 export function loader({ params, request, context }: LoaderFunctionArgs) {
   const designId = params.id;
-  const design: PaletteSummary | null = designId ? context.savedDesigns.find(designId) : null;
+  const design = designId ? findSavedDesign(context.savedDesigns, designId) : null;
   if (!design) throw data({ message: 'That saved design does not exist.' }, { status: 404 });
   return {
     staging: new URL(request.url).hostname === 'staging.traingles.com',
@@ -71,17 +71,19 @@ export function SavedDesignDetailRoute() {
       starred={false}
       staging={staging}
       right={
-        <section className="flex flex-col gap-2 p-4">
-          <h2 className="text-sm font-medium">Palette details</h2>
-          <p className="text-muted-foreground text-sm leading-6">
-            Hex colors stay on the recipes that already applied this palette. Deleting only drops the named
-            entry and live links.
-          </p>
-          <p className="text-muted-foreground mt-2 text-xs">
-            {design.colors.length} {design.colors.length === 1 ? 'color' : 'colors'} ·{' '}
-            {paletteLinkLabel(design.linkCount)}
-          </p>
-        </section>
+        design.kind === 'style' ? undefined : (
+          <section className="flex flex-col gap-2 p-4">
+            <h2 className="text-sm font-medium">Palette details</h2>
+            <p className="text-muted-foreground text-sm leading-6">
+              Hex colors stay on the recipes that already applied this palette. Deleting only drops the named
+              entry and live links.
+            </p>
+            <p className="text-muted-foreground mt-2 text-xs">
+              {design.colors.length} {design.colors.length === 1 ? 'color' : 'colors'} ·{' '}
+              {paletteLinkLabel(design.linkCount)}
+            </p>
+          </section>
+        )
       }
     >
       <SavedDesignDetailView design={design} result={result} />
