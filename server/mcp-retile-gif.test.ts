@@ -234,6 +234,112 @@ describe('retile_gif hosted upload + tool', () => {
     }
   });
 
+  it('stacks listed layers, drops unlisted ones, and rejects layer plus layers', async () => {
+    const { base, close } = await serve();
+    try {
+      const uploaded = await fetch(`${base}/api/mcp/uploads`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': 'image/gif'
+        },
+        body: tinyGif()
+      });
+      assert.equal(uploaded.status, 201);
+      const { uploadId } = JSON.parse(await uploaded.text()) as { uploadId: string };
+
+      const client = new Client(
+        { name: 'retile-layers', version: '1.0.0' },
+        { versionNegotiation: { mode: { pin: '2026-07-28' } } }
+      );
+      await client.connect(
+        new StreamableHTTPClientTransport(new URL(`${base}/mcp`), {
+          authProvider: { token: async () => token }
+        })
+      );
+
+      const stacked = {
+        schemaVersion: 1,
+        name: 'retile-layers',
+        canvas: { width: 64, height: 64, background: '#111111' },
+        layers: [
+          {
+            designs: {
+              layout: { style: 'tessellate', columns: 2 },
+              size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+              palette: ['#ffffff'],
+              fill: { basis: 'pixel' }
+            }
+          },
+          {
+            opacity: 0.5,
+            blend: 'multiply',
+            designs: {
+              layout: { style: 'grid', columns: 2, rows: 2 },
+              size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+              palette: ['#ff00aa'],
+              fill: { basis: 'palette-random' }
+            }
+          },
+          {
+            designs: {
+              layout: { style: 'random', count: 2 },
+              size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+              palette: ['#00ffaa'],
+              fill: { basis: 'defined', color: '#00ffaa' }
+            }
+          }
+        ]
+      };
+
+      const bothTogether = await client.callTool({
+        name: 'retile_gif',
+        arguments: {
+          uploadId,
+          recipe: stacked,
+          seed: 'retile-layers',
+          engineVersion: ENGINE_VERSION,
+          layer: 0,
+          layers: [0, 1],
+          maxFrames: 2
+        }
+      });
+      assert.equal(bothTogether.isError, true);
+      assert.match(JSON.stringify(bothTogether.content), /not both/);
+
+      const uploadedAgain = await fetch(`${base}/api/mcp/uploads`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': 'image/gif'
+        },
+        body: tinyGif()
+      });
+      const second = JSON.parse(await uploadedAgain.text()) as { uploadId: string };
+
+      const result = await client.callTool({
+        name: 'retile_gif',
+        arguments: {
+          uploadId: second.uploadId,
+          recipe: stacked,
+          seed: 'retile-layers',
+          engineVersion: ENGINE_VERSION,
+          layers: [0, 1],
+          maxFrames: 2
+        }
+      });
+      assert.ok(!result.isError, JSON.stringify(result.content));
+      const structured = result.structuredContent as { frameCount: number; gifUrl: string };
+      assert.equal(structured.frameCount, 2);
+      assert.match(structured.gifUrl, /\/api\/mcp\/artifacts\/gif_[a-f0-9]+\.gif$/);
+      const body = JSON.stringify(result);
+      assert.equal(body.includes('"type":"image"'), false);
+      await client.close();
+    } finally {
+      await close();
+    }
+  });
+
   it('requires generate scope for uploads on personal grants', async () => {
     const { base, close } = await serve();
     try {

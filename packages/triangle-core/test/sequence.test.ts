@@ -11,7 +11,7 @@ import { ENGINE_VERSION, parseRecipe } from '../src/index.js';
 import type { Scene } from '../src/scene.js';
 import { fitPngBytes } from '../src/sequence/fit-png.js';
 import { FFMPEG_MISSING_MESSAGE } from '../src/sequence/frame-source.js';
-import { runSequence, type SequenceManifest } from '../src/sequence/run-sequence.js';
+import { runSequence, runSequenceFromFrames, type SequenceManifest } from '../src/sequence/run-sequence.js';
 
 const run = promisify(execFile);
 const packageRoot = join(import.meta.dirname, '..');
@@ -546,5 +546,67 @@ describe('triangle sequence', () => {
     expect(unknown.stderr).toMatch(/9\.9\.9/);
     expect(unknown.stderr).toMatch(/not retained/);
     expect(existsSync(join(out, 'unknown', 'sequence.json'))).toBe(false);
+  });
+});
+
+describe('runSequenceFromFrames multi-layer inject', () => {
+  it('replaces designs.image on every listed layer with the current frame', () => {
+    const red = solidPng(8, 8, [255, 0, 0, 255]);
+    const blue = solidPng(8, 8, [0, 0, 255, 255]);
+    const uri = `data:image/png;base64,${red.toString('base64')}`;
+    const recipe = parseRecipe({
+      schemaVersion: 1,
+      name: 'sequence-multi',
+      canvas: { width: 64, height: 64, background: '#111111' },
+      layers: [
+        {
+          designs: {
+            layout: { style: 'tessellate', columns: 2 },
+            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ffffff'],
+            fill: { basis: 'pixel' },
+            image: { source: { type: 'data-uri', uri } }
+          }
+        },
+        {
+          opacity: 0.5,
+          blend: 'multiply',
+          designs: {
+            layout: { style: 'tessellate', columns: 2 },
+            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ffffff'],
+            fill: { basis: 'pixel' },
+            image: { source: { type: 'data-uri', uri } }
+          }
+        }
+      ]
+    });
+    const fillsFor = (layer: number, scene: Scene | undefined) =>
+      scene?.items.filter((item) => item.layer === layer).map((item) => item.fill);
+    const onlyFirst = runSequenceFromFrames({
+      frames: [{ bytes: blue, label: 'blue' }],
+      recipe,
+      seed: 'multi',
+      engineVersion: ENGINE_VERSION,
+      layer: 0,
+      fps: 12,
+      input: 'inline',
+      sourceFrameCount: 1,
+      truncated: false
+    });
+    const both = runSequenceFromFrames({
+      frames: [{ bytes: blue, label: 'blue' }],
+      recipe,
+      seed: 'multi',
+      engineVersion: ENGINE_VERSION,
+      layer: 0,
+      layers: [0, 1],
+      fps: 12,
+      input: 'inline',
+      sourceFrameCount: 1,
+      truncated: false
+    });
+    expect(fillsFor(1, onlyFirst.scenes[0])).not.toEqual(fillsFor(1, both.scenes[0]));
+    expect(fillsFor(0, both.scenes[0])).toEqual(fillsFor(1, both.scenes[0]));
   });
 });
