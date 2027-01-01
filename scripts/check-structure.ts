@@ -49,6 +49,7 @@ const ALLOWED_EXTENSIONS = new Set([
   'example',
   'diff',
   'sha256',
+  'onnx',
   'nvmrc',
   'gitignore',
   'dockerignore',
@@ -61,6 +62,8 @@ const ALLOWED_EXTENSIONS = new Set([
  */
 const PATH_ALLOWLIST = new Map([
   ['.storybook/storybook.lock', 'Storybook automatically records CLI history here'],
+  // Skip CUDA/GPU postinstall downloads; CPU prebuilds ship in the package (PAT-489).
+  ['.npmrc', 'pins onnxruntime-node-install=skip for CI and Docker'],
   // Browsers load the service worker as a static JS URL; no TS build step for public/.
   ['public/sw.js', 'browser service worker must be served as JavaScript'],
   // Thin bash wrappers for Actions / Fly entrypoints (invoke the TypeScript scripts).
