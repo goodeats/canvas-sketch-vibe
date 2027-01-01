@@ -114,7 +114,7 @@ Linear Code is a separate paid option. This pilot uses the existing Codex subscr
 
 ### Keeping the rubric current
 
-This is a starting policy. Once the stage 2 scoreboard is live ([PAT-142](https://linear.app/patndev/issue/PAT-142/stage-2-agent-loop-scoreboard-and-fixed-benchmark-ticket-set)), use its per-lane success and cost data to set the thresholds here. [PAT-143](https://linear.app/patndev/issue/PAT-143/stage-3-tighter-leash-and-faster-generate-verify-small-diffs-ci-as) should tighten the leash further with faster generate → verify and smaller diffs. Neither ticket is implemented here; this rubric only records the rule to align with them once the scoreboard is live.
+This is a starting policy. Once the stage 2 scoreboard is live ([PAT-142](https://linear.app/patndev/issue/PAT-142/stage-2-agent-loop-scoreboard-and-fixed-benchmark-ticket-set)), use its per-lane success and cost data to set the thresholds here. [PAT-143](https://linear.app/patndev/issue/PAT-143/stage-3-tighter-leash-and-faster-generate-verify-small-diffs-ci-as) tightens the leash with smaller diffs, explicit verification-gate checks before publish, and early escalation (see [Escalation](#escalation)). The rule still routes by load and risk; it does not add a reviewer-approval gate for normal `dev` PRs.
 
 Local changed-file test selection was evaluated separately ([`docs/local-test-selection.md`](local-test-selection.md), PAT-348). Targeted runs are only a local inner-loop shortcut: the loop, CI, and the local wrapper still gate on full `npm run verify` + `npm run build` (operator docs only remains the single skip via `scripts/ci-docs-only.ts`).
 
@@ -172,7 +172,8 @@ Helpers in [`scripts/agent-loop.ts`](../scripts/agent-loop.ts) (`formatAgentPrTi
 | `## How it was tested` | Filled by the same call (the checks that passed); defaults to checked `npm run verify` / `npm run build` |
 | Fallback | If the filled sections are empty (or the fill call fails), the issue's first paragraph + last `git diff --stat` line, then the issue title. Never empty. Never lift the model's final "done" report |
 | Publish | `gh pr create` / `gh pr edit` use `--body-file` (and argv `--title`) via `spawnSync`, so body backticks and newlines do not go through a shell word |
-| Details | Loop stats (iterations, tokens, estimated USD, Actions run URL) sit in a collapsed `<details><summary>Agent-build details</summary>` block |
+| Details | Loop stats (iterations, tokens, estimated USD, files touched, Actions run URL) sit in a collapsed `<details><summary>Agent details</summary>` block; the rest of the PR body format stays intact |
+| Publish gate | The loop refuses to open a PR unless every existing verification gate is recorded as `passed` (`check:structure`, `lint`, `typecheck`, `test:unit`, `test:core`, `test:mcp`, `build`). A skipped gate or a missing required test refuses publication |
 | Cost | The template fill is the only extra model call per run; its tokens are added to the run summary |
 
 The old first-sentence/period truncation and the `npm run verify` noise stripping are gone — they turned `scripts/agent-loop.ts` and inline code into empty backticks.
@@ -229,18 +230,29 @@ Add the label **`resolve-conflicts`** to an open **same-repo** PR to run the sam
 | Cap | Value |
 | --- | ----- |
 | Iterations | 8 |
-| Estimated spend | $2 |
+| Estimated spend | $2 per run |
+| Monthly spend | $10 per UTC month standing guardrail (`maxUsdPerMonth` in `agent-bench`); unchanged |
 | Job timeout | 90 minutes |
 | Same-check streak | stop after 2 consecutive failures on the same check (`typecheck`, `lint`, …) |
+| CI failures | stop and escalate after 2 failed verification/CI checks in one run, even when the failing check changes |
 | Diff lines | 1000 additions plus deletions from the merge base with `origin/dev` across all commits, including inherited changes (`AGENT_MAX_DIFF_LINES`). On resume, `--max-diff-lines` limits only the cumulative repair since handoff (default 40). On ordinary runs it overrides the branch limit. |
 
 Estimated USD uses OpenCode `step_finish.cost` when present; otherwise DeepSeek Flash **peak** rates (cache-miss input $0.30 / cache-hit $0.006 / output $1.20 per 1M tokens) so the cap stays conservative during peak hours.
 
-Override the diff line cap with `AGENT_MAX_DIFF_LINES` or pass `--max-diff-lines <count>` to `scripts/agent-loop.ts`. The flag takes precedence. The cap accepts non-negative whole numbers, and a diff exactly at the cap can proceed. The loop checks the diff after each model edit and before verification. An oversized diff stops the run before PR creation and reports file and line counts in the failure and on the GitHub issue when a comment target is available.
+Override the diff line cap with `AGENT_MAX_DIFF_LINES` or pass `--max-diff-lines <count>` to `scripts/agent-loop.ts`. The flag takes precedence. The cap accepts non-negative whole numbers, and a diff exactly at the cap can proceed. The loop checks the diff after each model edit and before verification. An oversized diff escalates the run before PR creation, reports file and line counts in the job summary and escalation comment, and exits with code 2. Iteration and USD cap stops escalate the same way instead of opening a PR.
 
 ## Escalation
 
-When the loop stops on two consecutive same-check failures (or a hard cap), it comments on the issue/PR and exits non-zero. Pat takes over (Cursor Auto from the weekly pool is fine). Re-label `agent-build` only after the stuck check is understood.
+The loop escalates and exits non-zero (code 2, no PR) when:
+
+- two consecutive failures land on the same check, or two verification/CI checks fail in one run (even on different checks);
+- the branch diff exceeds the line cap, or the resume repair diff exceeds its cap;
+- the iteration or USD cap is reached;
+- the ticket or changed files are out of scope: new engine versions (`packages/triangle-core/src/engines/` and engine-version wiring), auth/oauth/login/session files or titles, or security/secrets/credentials files or titles. A ticket with an explicit `out-of-scope` label also escalates. Out-of-scope tickets stop before the model call; out-of-scope changes stop before verification/publish.
+
+On any of these, `scripts/agent-loop.ts` comments on the issue or PR (when a comment target is available), records the reason in `agent-build-summary-*`, and exits non-zero. Pat takes over; **Cursor Auto** / Cloud Agent from the weekly pool is fine. Move the ticket to `builder:cursor`, fix the stuck check or confirm scope, then re-label `agent-build` only after the cause is understood. Normal `dev` PRs do not add a reviewer-approval gate; existing `automerge`/required-check behavior is unchanged.
+
+The loop tracks verification failures and CI-equivalent check outcomes through reusable script logic (`decideLoopAction` with `ciFailures`, and the publish-gate guard in `scripts/agent-loop.ts`). Watching live post-PR workflow check runs and feeding their failures back into this guard would still need a workflow change; until then, two failed loop verification checks in one run hit the same escalation.
 
 ## Secrets and safety
 

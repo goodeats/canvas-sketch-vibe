@@ -54,8 +54,19 @@ export const OPENCODE_MODEL = 'deepseek/deepseek-flash';
 export const MAX_ITERATIONS = 8;
 export const MAX_USD = 2;
 export const MAX_CONSECUTIVE_SAME_CHECK = 2;
+export const MAX_CI_FAILURES = 2;
 export const DEFAULT_MAX_DIFF_LINES = 1000;
 export const DEFAULT_CHECKS = ['verify', 'build'];
+/** Stages currently run by `npm run verify`; every one must pass before a PR opens. */
+export const REQUIRED_VERIFY_GATES = Object.freeze([
+  'check:structure',
+  'lint',
+  'typecheck',
+  'test:unit',
+  'test:core',
+  'test:mcp',
+  'build'
+]);
 /** Resume (`from-local`) workflow passes `--max-diff-lines 40` explicitly; see agent-build.yml. */
 export const DEFAULT_RESUME_MAX_DIFF_LINES = 40;
 export const LOCAL_EXPERIMENT_LABEL = 'local-experiment';
@@ -321,6 +332,8 @@ export function classifyFailingCheck(output: string, processFailed = false): str
  *   maxUsd?: number,
  *   consecutiveSameCheck: number,
  *   maxConsecutiveSameCheck?: number,
+ *   ciFailures?: number,
+ *   maxCiFailures?: number,
  *   lastResult?: 'pass' | 'fail' | null
  * }} state
  */
@@ -328,6 +341,8 @@ export function decideLoopAction(state) {
   const maxIterations = state.maxIterations ?? MAX_ITERATIONS;
   const maxUsd = state.maxUsd ?? MAX_USD;
   const maxConsecutive = state.maxConsecutiveSameCheck ?? MAX_CONSECUTIVE_SAME_CHECK;
+  const maxCiFailures = state.maxCiFailures ?? MAX_CI_FAILURES;
+  const ciFailures = Number(state.ciFailures) || 0;
 
   if (state.lastResult === 'pass') {
     return { action: 'success', reason: 'checks passed' };
@@ -338,6 +353,12 @@ export function decideLoopAction(state) {
       reason: `${maxConsecutive} consecutive failures on the same check`
     };
   }
+  if (ciFailures >= maxCiFailures) {
+    return {
+      action: 'escalate',
+      reason: `${maxCiFailures} CI failures in one run`
+    };
+  }
   if (state.iteration >= maxIterations) {
     return { action: 'stop_cap', reason: `hit iteration cap (${maxIterations})` };
   }
@@ -345,6 +366,109 @@ export function decideLoopAction(state) {
     return { action: 'stop_cap', reason: `hit estimated USD cap ($${maxUsd})` };
   }
   return { action: 'continue', reason: 'within caps' };
+}
+
+/**
+ * Check recorded verification gates before the loop is allowed to open a PR.
+ * Missing gates (for example a required test that never ran) and skipped/failed
+ * gates both refuse publication; only explicit `passed` entries count.
+ *
+ * @param {readonly { name?: string, status?: string }[] | null | undefined} gates
+ * @returns {{ ok: boolean, problems: string[], reason: string }}
+ */
+export function evaluatePublishGates(gates) {
+  const byName = new Map<string, string>();
+  for (const gate of gates ?? []) {
+    const name = String(gate?.name ?? '')
+      .trim()
+      .toLowerCase();
+    if (!name || byName.has(name)) continue;
+    byName.set(
+      name,
+      String(gate?.status ?? 'unknown')
+        .trim()
+        .toLowerCase() || 'unknown'
+    );
+  }
+
+  const problems: string[] = [];
+  for (const required of REQUIRED_VERIFY_GATES) {
+    const status = byName.get(required.toLowerCase());
+    if (!status) {
+      problems.push(`missing required gate: ${required}`);
+    } else if (status !== 'passed') {
+      problems.push(`${required} ${status}`);
+    }
+  }
+  return {
+    ok: problems.length === 0,
+    problems,
+    reason: problems.length ? problems.join('; ') : 'all required verification gates passed'
+  };
+}
+
+const OUT_OF_SCOPE_RULES = [
+  {
+    category: 'engine-version',
+    reason: 'new engine versions are out of scope for agent-build',
+    pathRe: /^packages\/triangle-core\/src\/(?:engines\/|engines\.ts$|version\.ts$|engine-info\.ts$)/,
+    textRe:
+      /\b(?:new|scaffold|add|bump|upgrade|release|create|next)\b[^\n]{0,60}\bengine(?:\s+version)?\b|\bengine\s+version\b|\bENGINE_VERSION\b/i
+  },
+  {
+    category: 'auth',
+    reason: 'auth changes are out of scope for agent-build',
+    pathRe: /(?:^|\/)[^/]*(?:auth|oauth|login|logout|password|session)[^/]*$/i,
+    textRe: /\b(?:auth(?:entication|orization)?|oauth|login|logout|sign[ -]?in|password|session)\b/i
+  },
+  {
+    category: 'security',
+    reason: 'security changes are out of scope for agent-build',
+    pathRe: /(?:^|\/)[^/]*(?:security|secret|credential)[^/]*$/i,
+    textRe: /\b(?:security|secrets?|credentials?|vulnerabilit(?:y|ies)|cve-\d+)\b/i
+  }
+];
+
+/**
+ * Detect ticket scope that must escalate to Pat / Cursor instead of running the loop.
+ * Scope is read from the ticket title/labels and the branch's changed paths. Ticket
+ * bodies are intentionally not scanned so boilerplate such as "do not change auth"
+ * does not trip the gate.
+ *
+ * @param {{
+ *   title?: string | null,
+ *   labels?: string[] | string | null,
+ *   changedPaths?: readonly string[] | null
+ * }} input
+ * @returns {{ category: string, reason: string, evidence: string } | null}
+ */
+export function detectOutOfScope(input) {
+  const title = String(input?.title ?? '');
+  const labels = Array.isArray(input?.labels)
+    ? input.labels
+    : String(input?.labels ?? '')
+        .split(/[\n,]+/)
+        .map((label) => label.trim())
+        .filter(Boolean);
+  const changedPaths = Array.isArray(input?.changedPaths) ? input.changedPaths : [];
+
+  for (const rule of OUT_OF_SCOPE_RULES) {
+    const match = title.match(rule.textRe);
+    if (match) return { category: rule.category, reason: rule.reason, evidence: `title: ${match[0]}` };
+  }
+  for (const rule of OUT_OF_SCOPE_RULES) {
+    const path = changedPaths.find((candidate) => rule.pathRe.test(String(candidate ?? '')));
+    if (path) return { category: rule.category, reason: rule.reason, evidence: `path: ${path}` };
+  }
+  const label = labels.find((name) => /^(?:out-of-scope|auth|security|new-engine-version)$/i.test(name));
+  if (label) {
+    return {
+      category: label.toLowerCase() === 'out-of-scope' ? 'scope' : label.toLowerCase(),
+      reason: `ticket is marked out-of-scope (${label})`,
+      evidence: `label: ${label}`
+    };
+  }
+  return null;
 }
 
 /**
@@ -902,6 +1026,14 @@ ${diff}
 8. Do not modify files or run tools. This call only writes the PR description.`;
 }
 
+function formatAgentDetailPath(path: string): string {
+  const value = String(path ?? '');
+  const prefix = value
+    .slice(0, 160)
+    .replace(/[\p{C}\p{Zl}\p{Zp}`]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16)}}`);
+  return `  - \`${prefix || '(empty)'}${value.length > 160 ? '…' : ''}\``;
+}
+
 /**
  * Structured agent-build PR body: template sections first, loop stats collapsed.
  * Missing sections fall back to the issue's first paragraph plus diffstat, then
@@ -1038,13 +1170,19 @@ export function buildAgentPrBody(input) {
     '- **Automerge** — ' + mergePlan,
     ''
   );
+  const detailPaths = paths.slice(0, 20).map(formatAgentDetailPath);
+  if (paths.length > detailPaths.length) {
+    detailPaths.push(`  - … ${paths.length - detailPaths.length} more`);
+  }
   const detailLines = [
     '<details>',
     '<summary>Agent details</summary>',
     '',
     `- Iterations: ${input.iterations}`,
     `- Tokens in/out: ${tokensIn} / ${tokensOut}`,
-    `- Estimated USD: $${usd.toFixed(4)} (DeepSeek Flash peak rate card; see run artifact)`
+    `- Estimated USD: $${usd.toFixed(4)} (DeepSeek Flash peak rate card; see run artifact)`,
+    `- Files touched: ${input.changedPaths ? paths.length : 'unknown'}`,
+    ...detailPaths
   ];
   if (runUrl) {
     detailLines.push(`- Run: ${runUrl}`);
@@ -1879,7 +2017,10 @@ export async function runAgentLoop(args) {
   let lastCheck = { status: 1, stdout: '', stderr: '' };
   let failureFeedback = priorFailureNotes ? `${priorFailureNotes}\n` : '';
   let consecutiveSameCheck = 0;
+  let ciFailures = 0;
   let lastFailingCheck = null;
+  /** @type {Array<{ name: string, status: 'passed' | 'failed' | 'skipped' }>} */
+  let lastGates = [];
   let tokens = { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } };
   let estimatedUsd = 0;
   let result = 'failed';
@@ -1921,9 +2062,32 @@ export async function runAgentLoop(args) {
   };
 
   const runVerifyAndBuild = () => {
+    const verifyStageNames = REQUIRED_VERIFY_GATES.filter((name) => name !== 'build');
     const verify = run('npm', ['run', 'verify'], { cwd: repoRoot, shell: false });
-    if (verify.status !== 0) return verify;
+    if (verify.status !== 0) {
+      const failingCheck = classifyFailingCheck(`${verify.stdout}\n${verify.stderr}`, true);
+      const failedIndex = verifyStageNames.indexOf(failingCheck);
+      lastGates = [
+        ...verifyStageNames.map((name, index) => ({
+          name,
+          status:
+            failedIndex === -1
+              ? ('skipped' as const)
+              : index < failedIndex
+                ? ('passed' as const)
+                : index === failedIndex
+                  ? ('failed' as const)
+                  : ('skipped' as const)
+        })),
+        { name: 'build', status: 'skipped' as const }
+      ];
+      return verify;
+    }
     const build = run('npm', ['run', 'build'], { cwd: repoRoot, shell: false });
+    lastGates = [
+      ...verifyStageNames.map((name) => ({ name, status: 'passed' as const })),
+      { name: 'build', status: build.status === 0 ? ('passed' as const) : ('failed' as const) }
+    ];
     return {
       status: build.status,
       stdout: `${verify.stdout}\n${build.stdout}`,
@@ -1987,14 +2151,46 @@ export async function runAgentLoop(args) {
     const failure = checkOriginDevDiffCap();
     if (!failure) return false;
     stopReason = failure;
-    result = failure.startsWith('Could not check the diff line cap:') ? 'error' : 'capped';
-    if (result === 'capped' && commentTarget) {
-      gh(['issue', 'comment', commentTarget, '--body', failure], { cwd: repoRoot });
+    if (failure.startsWith('Could not check the diff line cap:')) {
+      result = 'error';
+    } else {
+      result = 'escalated';
+      escalateReason = failure;
+      postEscalationComment('diff-cap', failure);
     }
     return true;
   };
 
-  if (!dryRun && !process.env.DEEPSEEK_API_KEY) {
+  const getChangedPaths = (): string[] | null => {
+    const changed = run('git', ['diff', '--name-only', '--no-renames', '-z', `${baseRef}...HEAD`], {
+      cwd: repoRoot
+    });
+    if (changed.status !== 0) return null;
+    return changed.stdout.split('\0').filter(Boolean);
+  };
+
+  const stopForOutOfScopeChanges = () => {
+    if (dryRun) return false;
+    const paths = getChangedPaths();
+    if (!paths) return false;
+    const scope = detectOutOfScope({ changedPaths: paths });
+    if (!scope) return false;
+    result = 'escalated';
+    escalateReason = `${scope.reason} (${scope.evidence})`;
+    stopReason = escalateReason;
+    postEscalationComment('out-of-scope', `Escalated: ${escalateReason}`);
+    return true;
+  };
+
+  const ticketScope = detectOutOfScope({ title, labels: issueLabels });
+  if (ticketScope) {
+    result = 'escalated';
+    escalateReason = `${ticketScope.reason} (${ticketScope.evidence})`;
+    stopReason = escalateReason;
+    postEscalationComment('out-of-scope', `Escalated: ${escalateReason}`);
+  }
+
+  if (result === 'failed' && !dryRun && !process.env.DEEPSEEK_API_KEY) {
     // Resume that already passes verify still needs a key only for optional PR-body fill;
     // we skip that fill in resume mode, but publish still needs gh — key check stays for
     // non-resume. For resume, allow missing key only when we never call the model.
@@ -2016,7 +2212,7 @@ export async function runAgentLoop(args) {
   }
 
   // --resume: evaluate the handed-off branch before any model call.
-  if (resume && !stopForBranchLimit()) {
+  if (result === 'failed' && resume && !stopForBranchLimit()) {
     if (dryRun) {
       lastCheck = { status: 0, stdout: 'ok', stderr: '' };
     } else {
@@ -2049,11 +2245,14 @@ export async function runAgentLoop(args) {
         estimatedUsd,
         maxUsd,
         consecutiveSameCheck,
+        ciFailures,
         lastResult: null
       });
       if (pre.action === 'stop_cap') {
-        result = 'capped';
-        stopReason = pre.reason;
+        result = 'escalated';
+        escalateReason = pre.reason;
+        stopReason = escalateReason;
+        postEscalationComment('cap', `Stopped: ${escalateReason}`);
         break;
       }
 
@@ -2102,6 +2301,7 @@ export async function runAgentLoop(args) {
         estimatedUsd = Math.round((estimatedUsd + parsed.estimatedUsd) * 1e6) / 1e6;
 
         if (stopForBranchLimit()) break;
+        if (stopForOutOfScopeChanges()) break;
 
         const overDiff = checkResumeDiffCap();
         if (overDiff) {
@@ -2116,8 +2316,10 @@ export async function runAgentLoop(args) {
       }
 
       if (estimatedUsd >= maxUsd && lastCheck.status !== 0) {
-        result = 'capped';
-        stopReason = `hit estimated USD cap ($${maxUsd})`;
+        result = 'escalated';
+        escalateReason = `hit estimated USD cap ($${maxUsd})`;
+        stopReason = escalateReason;
+        postEscalationComment('cap', `Stopped: ${escalateReason}`);
         break;
       }
 
@@ -2136,6 +2338,7 @@ export async function runAgentLoop(args) {
       }
 
       const failingCheck = classifyFailingCheck(`${lastCheck.stdout}\n${lastCheck.stderr}`, true);
+      ciFailures += 1;
       if (failingCheck === lastFailingCheck) {
         consecutiveSameCheck += 1;
       } else {
@@ -2155,20 +2358,38 @@ export async function runAgentLoop(args) {
         estimatedUsd,
         maxUsd,
         consecutiveSameCheck,
+        ciFailures,
         lastResult: 'fail'
       });
       if (decision.action === 'escalate') {
         result = 'escalated';
         escalateReason = `${decision.reason}: ${failingCheck}`;
         stopReason = escalateReason;
-        postEscalationComment(failingCheck, null);
+        postEscalationComment(
+          failingCheck,
+          decision.reason.includes('CI failures')
+            ? `Stopped after ${decision.reason} (last check: \`${failingCheck}\`).`
+            : null
+        );
         break;
       }
       if (decision.action === 'stop_cap') {
-        result = 'capped';
-        stopReason = decision.reason;
+        result = 'escalated';
+        escalateReason = decision.reason;
+        stopReason = escalateReason;
+        postEscalationComment(failingCheck, `Stopped: ${escalateReason}`);
         break;
       }
+    }
+  }
+
+  if (result === 'success' && !skipPr) {
+    const gateCheck = evaluatePublishGates(lastGates);
+    if (!gateCheck.ok) {
+      result = 'failed';
+      stopReason = `verification gates did not pass: ${gateCheck.reason}`;
+    } else {
+      stopForOutOfScopeChanges();
     }
   }
 

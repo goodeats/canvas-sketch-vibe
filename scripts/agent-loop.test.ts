@@ -17,9 +17,11 @@ import {
   DEFAULT_PR_TEMPLATE,
   decideLoopAction,
   decidePushAndPrAction,
+  detectOutOfScope,
   diffExceedsMaxLines,
   diffLineCapFailure,
   estimateUsdFromTokens,
+  evaluatePublishGates,
   extractFailureExcerpt,
   firstIssueParagraph,
   flattenIssueCommentPages,
@@ -318,6 +320,87 @@ describe('decideLoopAction', () => {
         lastResult: 'pass'
       }).action
     ).toBe('success');
+  });
+
+  it('escalates after two CI failures in one run even when the failing check changed', () => {
+    // Catches: two different failing verification checks resetting the streak and looping on.
+    expect(
+      decideLoopAction({
+        iteration: 2,
+        estimatedUsd: 0.5,
+        consecutiveSameCheck: 1,
+        ciFailures: 2,
+        lastResult: 'fail'
+      })
+    ).toEqual({ action: 'escalate', reason: '2 CI failures in one run' });
+    expect(
+      decideLoopAction({
+        iteration: 1,
+        estimatedUsd: 0.5,
+        consecutiveSameCheck: 1,
+        ciFailures: 1,
+        lastResult: 'fail'
+      }).action
+    ).toBe('continue');
+  });
+});
+
+describe('evaluatePublishGates', () => {
+  const passedGates = [
+    { name: 'check:structure', status: 'passed' },
+    { name: 'lint', status: 'passed' },
+    { name: 'typecheck', status: 'passed' },
+    { name: 'test:unit', status: 'passed' },
+    { name: 'test:core', status: 'passed' },
+    { name: 'test:mcp', status: 'passed' },
+    { name: 'build', status: 'passed' }
+  ];
+
+  it('allows publication only when every required verification gate passed', () => {
+    expect(evaluatePublishGates(passedGates)).toMatchObject({ ok: true, problems: [] });
+  });
+
+  it('refuses to publish when a gate was skipped', () => {
+    // Catches: build skipped after a failed/partial verify still opening a PR.
+    const gates = passedGates.map((gate) => (gate.name === 'build' ? { ...gate, status: 'skipped' } : gate));
+    const decision = evaluatePublishGates(gates);
+    expect(decision.ok).toBe(false);
+    expect(decision.reason).toContain('build skipped');
+  });
+
+  it('refuses to publish when a required test is missing', () => {
+    // Catches: dropping test:unit from recorded gates and still publishing.
+    const decision = evaluatePublishGates(passedGates.filter((gate) => gate.name !== 'test:unit'));
+    expect(decision.ok).toBe(false);
+    expect(decision.reason).toContain('missing required gate: test:unit');
+    expect(evaluatePublishGates(undefined).ok).toBe(false);
+  });
+});
+
+describe('detectOutOfScope', () => {
+  it('flags auth, security, and new engine version tickets or changed files', () => {
+    expect(detectOutOfScope({ title: 'Add OAuth login flow' })).toMatchObject({ category: 'auth' });
+    expect(detectOutOfScope({ title: 'Fix security headers' })).toMatchObject({ category: 'security' });
+    expect(detectOutOfScope({ title: 'Release engine version 3.0.0' })).toMatchObject({
+      category: 'engine-version'
+    });
+    expect(
+      detectOutOfScope({ changedPaths: ['packages/triangle-core/src/engines/v2-0-0.ts'] })
+    ).toMatchObject({ category: 'engine-version' });
+    expect(detectOutOfScope({ changedPaths: ['server/middleware/auth-gate.ts'] })).toMatchObject({
+      category: 'auth'
+    });
+    expect(detectOutOfScope({ labels: ['out-of-scope'] })).toMatchObject({ category: 'scope' });
+  });
+
+  it('lets normal dev work and out-of-scope wording in the body continue', () => {
+    // Catches: the loop escalating its own stage-3 ticket because the body names auth/security.
+    expect(
+      detectOutOfScope({
+        title: 'PAT-143: Stage 3: tighter leash and faster generate-verify',
+        changedPaths: ['scripts/agent-loop.ts', 'docs/agent-build.md']
+      })
+    ).toBeNull();
   });
 });
 
@@ -801,6 +884,27 @@ describe('buildAgentPrBody', () => {
     expect(body.indexOf('Fixes PAT-150')).toBeLessThan(body.indexOf('<details>'));
     expect(body.indexOf('Closes #84')).toBeLessThan(body.indexOf('<details>'));
     expect(body.indexOf('Fixes PAT-150')).toBeLessThan(body.indexOf('Closes #84'));
+  });
+
+  it('lists files touched alongside tokens, cost, and iterations in collapsed Agent details', () => {
+    const body = buildAgentPrBody({
+      ticket: 'PAT-143',
+      changedPaths: ['scripts/agent-loop.ts', 'docs/agent-build.md'],
+      iterations: 3,
+      tokens: { input: 1200, output: 300, reasoning: 50 },
+      estimatedUsd: 0.0456
+    });
+    const detailsStart = body.indexOf('<details>');
+    const detailsEnd = body.lastIndexOf('</details>');
+    const details = body.slice(detailsStart, detailsEnd);
+    expect(details).toContain('<summary>Agent details</summary>');
+    expect(details).toContain('Iterations: 3');
+    expect(details).toContain('Tokens in/out: 1200 / 350');
+    expect(details).toContain('Estimated USD: $0.0456');
+    expect(details).toContain('Files touched: 2');
+    expect(details).toContain('- `scripts/agent-loop.ts`');
+    expect(details).toContain('- `docs/agent-build.md`');
+    expect(body.indexOf('## What this does')).toBeLessThan(detailsStart);
   });
 
   it('omits Closes when there is no GitHub source issue number', () => {
