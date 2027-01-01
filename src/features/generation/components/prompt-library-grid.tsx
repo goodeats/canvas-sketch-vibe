@@ -29,6 +29,7 @@ export function PromptLibraryGrid({ items, selectedPromptId }: PromptLibraryGrid
         return (
           <Link
             key={item.id}
+            aria-current={isActive ? 'page' : undefined}
             to={`/prompts/${item.id}`}
             className={cn(
               'group relative overflow-hidden rounded-xl border bg-card transition-colors hover:border-primary/40',

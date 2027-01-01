@@ -84,3 +84,17 @@ export const generationNoopHandlers = {
   onPromptChange: () => undefined,
   onModelIdChange: () => undefined
 };
+
+export const savedPrompt = {
+  ...mockGenerationPreviewMeta,
+  id: 'lake',
+  name: 'Lake sunset',
+  slug: 'lake-sunset',
+  providerId: 'huggingface',
+  starred: true,
+  filename: 'lake.png',
+  mimeType: 'image/png',
+  sizeBytes: 1024,
+  createdAt: '2026-06-01T00:00:00Z',
+  updatedAt: '2026-06-01T00:00:00Z'
+};

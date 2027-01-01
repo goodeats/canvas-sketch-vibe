@@ -17,6 +17,7 @@ const meta = {
   component: PromptGenerationPanel,
   decorators: [imageGenerationDecorator],
   parameters: {
+    a11y: { test: 'error' },
     layout: 'centered'
   },
   args: {

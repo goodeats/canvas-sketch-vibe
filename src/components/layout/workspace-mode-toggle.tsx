@@ -58,6 +58,7 @@ export function WorkspaceModeSelect({ className }: WorkspaceModeSelectProps) {
           }}
         >
           <SelectTrigger
+            aria-label="Workspace"
             size="sm"
             className="h-9 w-full rounded-full border-0 bg-transparent px-3 shadow-none focus-visible:ring-0"
           >
