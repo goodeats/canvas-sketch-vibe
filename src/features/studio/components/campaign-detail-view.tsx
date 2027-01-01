@@ -29,6 +29,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { ArtworkPicker } from './artwork-picker';
 
 function VariantThumb({ variant, onExpand }: { variant: CampaignVariant; onExpand: (id: string) => void }) {
   if (!variant.featuredRollId) {
@@ -506,19 +507,12 @@ export function CampaignDetailView({
             </div>
             <div className="flex min-w-0 flex-col gap-1.5">
               <Label htmlFor="new-featured">Featured artwork</Label>
-              <select
+              <ArtworkPicker
                 id="new-featured"
+                artworks={campaign.offerArtworks}
+                optional
                 name="featuredRollId"
-                defaultValue=""
-                className="border-input bg-background min-h-11 w-full min-w-0 rounded-lg border px-2 text-base"
-              >
-                <option value="">None</option>
-                {campaign.offerArtworks.map((artwork) => (
-                  <option key={artwork.id} value={artwork.id}>
-                    {artwork.recipe} · {artwork.seed}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
             <div className="flex min-w-0 flex-col gap-1.5">
               <Label htmlFor="new-metric">{campaign.metricLabel}</Label>

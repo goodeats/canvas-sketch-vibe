@@ -16,6 +16,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { ArtworkPicker } from './artwork-picker';
 
 export function PublicationFields({
   offers,
@@ -98,18 +99,11 @@ export function PublicationFields({
             No rolled artworks yet. Roll one in the Lab.
           </p>
         ) : (
-          <select
+          <ArtworkPicker
             id="publication-artwork"
-            name="rollId"
-            defaultValue={publication?.rollId ?? artworks[0]?.id ?? ''}
-            className="border-input bg-background min-h-11 w-full min-w-0 rounded-lg border px-2 text-base"
-          >
-            {artworks.map((artwork) => (
-              <option key={artwork.id} value={artwork.id}>
-                {artwork.recipe} · {artwork.seed}
-              </option>
-            ))}
-          </select>
+            artworks={artworks}
+            defaultValue={publication?.rollId ?? undefined}
+          />
         )}
       </div>
       <div className="flex min-w-0 flex-col gap-1.5">

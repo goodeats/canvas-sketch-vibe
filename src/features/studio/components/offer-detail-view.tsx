@@ -27,6 +27,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { ExportSheetTrigger } from '@/features/export/export-sheet';
+import { ArtworkPicker } from './artwork-picker';
 import { StudioMain } from './studio-main';
 
 function AssignedArtwork({
@@ -283,19 +284,7 @@ export function OfferDetailView({
             <h3 className="text-sm font-medium">Add an artwork</h3>
             <div className="flex min-w-0 flex-col gap-1.5">
               <Label htmlFor="offer-artwork">Artwork</Label>
-              <select
-                id="offer-artwork"
-                name="rollId"
-                required
-                defaultValue={available[0]?.id ?? ''}
-                className="border-input bg-background min-h-11 w-full min-w-0 rounded-lg border px-2 text-base"
-              >
-                {available.map((artwork) => (
-                  <option key={artwork.id} value={artwork.id}>
-                    {artwork.recipe} · {artwork.seed}
-                  </option>
-                ))}
-              </select>
+              <ArtworkPicker key={available.length} id="offer-artwork" artworks={available} />
             </div>
             <div>
               <Button type="submit" className="min-h-11" disabled={busy}>

@@ -210,9 +210,7 @@ test('mobile batch dialog opens the selected roll batch', async ({ page }) => {
     await dialog.getByRole('button', { name: 'From roll' }).click();
     await expect(dialog.getByLabel('What should change?')).toHaveValue('Evening light');
   }
-  const source = dialog.getByRole('button', { name: /recent roll 1$/ });
-  await expect(source).toContainText('recent roll 1');
-  await source.click();
+  await expect(dialog.getByRole('radio').first()).toBeChecked();
   await run.click();
   await expect(page).toHaveURL(`/batches/${batch.id}`);
   await expect(page.locator('[data-batch-grid]')).toBeVisible();

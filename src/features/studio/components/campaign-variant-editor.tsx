@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { ArtworkPicker } from './artwork-picker';
 
 function LandingLinkActions({ slug }: { slug: string }) {
   const [status, setStatus] = useState('');
@@ -95,19 +96,13 @@ export function CampaignVariantEditor({
       </div>
       <div className="flex min-w-0 flex-col gap-1.5">
         <Label htmlFor={`featured-${variant.id}`}>Featured artwork</Label>
-        <select
+        <ArtworkPicker
           id={`featured-${variant.id}`}
+          artworks={campaign.offerArtworks}
+          optional
           name="featuredRollId"
           defaultValue={variant.featuredRollId ?? ''}
-          className="border-input bg-background min-h-11 w-full min-w-0 rounded-lg border px-2 text-base"
-        >
-          <option value="">None</option>
-          {campaign.offerArtworks.map((artwork) => (
-            <option key={artwork.id} value={artwork.id}>
-              {artwork.recipe} · {artwork.seed}
-            </option>
-          ))}
-        </select>
+        />
       </div>
       <div className="flex min-w-0 flex-col gap-1.5">
         <Label htmlFor={`metric-${variant.id}`}>{campaign.metricLabel}</Label>

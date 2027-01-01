@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { ArtworkPicker } from '@features/studio/components/artwork-picker';
+import type { RollFeedPage } from '@shared/rolls/feed';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { UnavailableState } from '@/components/ui/unavailable-state';
 
-type Props = { aiAvailable: boolean; recent: { id: string; recipe: string }[] };
+type Props = { aiAvailable: boolean; recent: { id: string; recipe: string; seed?: string }[] };
 export function NewBatch({ aiAvailable, recent }: Props) {
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
@@ -37,6 +39,18 @@ function BatchForm({
   const navigate = useNavigate();
   const [edit, setEdit] = useState(!aiAvailable);
   const [roll, setRoll] = useState(recent[0]?.id);
+  const [seeds, setSeeds] = useState<Map<string, string>>();
+  useEffect(() => {
+    if (!edit || !recent.length || seeds || recent.every((item) => item.seed)) return;
+    const controller = new AbortController();
+    fetch('/api/rolls?limit=12', { signal: controller.signal })
+      .then((response) => response.json())
+      .then(({ rolls }: RollFeedPage) => setSeeds(new Map(rolls.map((item) => [item.id, item.seed]))))
+      .catch(() => {
+        if (!controller.signal.aborted) setSeeds(new Map());
+      });
+    return () => controller.abort();
+  }, [edit, recent, seeds]);
   const [prompt, setPrompt] = useState('');
   const [error, setError] = useState<{ message: string; batchId?: string }>();
   const seedsOnly = edit && !prompt.trim();
@@ -105,23 +119,20 @@ function BatchForm({
         </div>
         {edit &&
           (recent.length ? (
-            <div className="flex gap-2 overflow-x-auto p-1">
-              {recent.map(({ id, recipe }, i) => (
-                <button
-                  type="button"
-                  key={id}
-                  aria-pressed={id === roll}
-                  onClick={() => setRoll(id)}
-                  className="w-28 shrink-0 self-start text-sm wrap-anywhere rounded bg-muted aria-pressed:ring-2 aria-pressed:ring-primary"
-                >
-                  <img
-                    className="h-20 w-full object-contain"
-                    alt=""
-                    src={`/api/rolls/${id}.thumb.webp?w=160`}
-                  />
-                  {recipe} · recent roll {i + 1}
-                </button>
-              ))}
+            <div className="grid min-w-0 gap-2">
+              <label htmlFor="batch-roll">Source roll</label>
+              <ArtworkPicker
+                id="batch-roll"
+                artworks={recent.map((item) => ({ ...item, seed: item.seed ?? seeds?.get(item.id) }))}
+                loading={!seeds && recent.some((item) => !item.seed)}
+                defaultValue={roll}
+                onChange={setRoll}
+              />
+              {seeds && recent.some((item) => !item.seed && !seeds.has(item.id)) && (
+                <p className="text-sm text-muted-foreground">
+                  Some seeds could not be loaded. Search by name or reopen the batch form to retry.
+                </p>
+              )}
             </div>
           ) : (
             aiAvailable && <p>Save a roll first or start from a prompt.</p>

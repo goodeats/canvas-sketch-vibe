@@ -106,7 +106,7 @@ test('an artwork joins many collections and can be removed from either side', as
   await createCollection(page, second);
 
   await openCollection(page, first);
-  await page.getByLabel('Artwork', { exact: true }).selectOption(roll.id);
+  await page.locator(`input[type=radio][value="${roll.id}"]`).check();
   await page.getByRole('button', { name: 'Add to collection' }).click();
   await expect(page.locator('[data-sonner-toast][data-type=success] [data-title]')).toContainText(
     'Artwork added'
@@ -156,7 +156,7 @@ test('deleting a collection from the index keeps its artworks and leaves a clear
   await expect(card).toContainText('No keywords yet.');
 
   await openCollection(page, name);
-  await page.getByLabel('Artwork', { exact: true }).selectOption(roll.id);
+  await page.locator(`input[type=radio][value="${roll.id}"]`).check();
   await page.getByRole('button', { name: 'Add to collection' }).click();
   await expect(page.locator('[data-sonner-toast][data-type=success] [data-title]')).toContainText(
     'Artwork added'
@@ -258,16 +258,16 @@ test('failed artwork assignment stays inline and a retry confirms once above nav
   const name = uniqueName('Retry');
   await createCollection(page, name);
   await openCollection(page, name);
-  const artwork = page.getByLabel('Artwork', { exact: true });
+  const artwork = page.locator('input[type=radio]:checked');
   const roll = await artwork.inputValue();
   const add = page.getByRole('button', { name: 'Add to collection' });
-  await artwork.evaluate((select: HTMLSelectElement) => {
+  await artwork.evaluate((select: HTMLInputElement) => {
     select.name = 'missing';
   });
   await add.click();
   await expect(page.locator('form').filter({ has: add }).getByRole('alert')).toBeVisible();
   await expect(artwork).toHaveValue(roll);
-  await artwork.evaluate((select: HTMLSelectElement) => {
+  await artwork.evaluate((select: HTMLInputElement) => {
     select.name = 'rollId';
   });
   await add.click();
