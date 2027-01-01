@@ -340,6 +340,77 @@ describe('retile_gif hosted upload + tool', () => {
     }
   });
 
+  it('animates a recipe path across frames and rejects an unknown path', async () => {
+    const { base, close } = await serve();
+    try {
+      const uploaded = await fetch(`${base}/api/mcp/uploads`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': 'image/gif'
+        },
+        body: tinyGif()
+      });
+      assert.equal(uploaded.status, 201);
+      const { uploadId } = JSON.parse(await uploaded.text()) as { uploadId: string };
+
+      const client = new Client(
+        { name: 'retile-animate', version: '1.0.0' },
+        { versionNegotiation: { mode: { pin: '2026-07-28' } } }
+      );
+      await client.connect(
+        new StreamableHTTPClientTransport(new URL(`${base}/mcp`), {
+          authProvider: { token: async () => token }
+        })
+      );
+
+      const bad = await client.callTool({
+        name: 'retile_gif',
+        arguments: {
+          uploadId,
+          recipe: tinyRecipe(),
+          seed: 'retile-animate',
+          engineVersion: ENGINE_VERSION,
+          maxFrames: 2,
+          animate: [{ path: 'layers.0.notAField', from: 0, to: 1 }]
+        }
+      });
+      assert.equal(bad.isError, true);
+      assert.match(JSON.stringify(bad.content), /notAField/);
+
+      const uploadedAgain = await fetch(`${base}/api/mcp/uploads`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': 'image/gif'
+        },
+        body: tinyGif()
+      });
+      const second = JSON.parse(await uploadedAgain.text()) as { uploadId: string };
+      const ok = await client.callTool({
+        name: 'retile_gif',
+        arguments: {
+          uploadId: second.uploadId,
+          recipe: {
+            ...tinyRecipe(),
+            layers: [{ ...tinyRecipe().layers[0], opacity: 1 }]
+          },
+          seed: 'retile-animate',
+          engineVersion: ENGINE_VERSION,
+          maxFrames: 2,
+          animate: [{ path: 'layers.0.opacity', from: 1, to: 0.3, easing: 'linear' }]
+        }
+      });
+      assert.ok(!ok.isError, JSON.stringify(ok.content));
+      const structured = ok.structuredContent as { frameCount: number; gifUrl: string };
+      assert.equal(structured.frameCount, 2);
+      assert.match(structured.gifUrl, /\/api\/mcp\/artifacts\/gif_[a-f0-9]+\.gif$/);
+      await client.close();
+    } finally {
+      await close();
+    }
+  });
+
   it('requires generate scope for uploads on personal grants', async () => {
     const { base, close } = await serve();
     try {

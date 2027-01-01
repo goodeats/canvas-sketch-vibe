@@ -129,6 +129,11 @@ export interface RunSequenceFromFramesInput {
    * frames so a cancelled call stops rendering promptly.
    */
   signal?: AbortSignal;
+  /**
+   * Optional per-frame recipe rewrite after the current frame image is injected
+   * and before `parseRecipe`. Used by `retile_gif` `animate`.
+   */
+  mapRecipe?: (recipe: Recipe, frameIndex: number, frameCount: number) => Recipe;
 }
 
 export function assertSequenceRecipe(recipe: Recipe, layer: number): void {
@@ -228,6 +233,9 @@ export function runSequenceFromFrames(input: RunSequenceFromFramesInput): RunSeq
     let recipe: Recipe;
     try {
       let withImage = recipeWithFrameImages(input.recipe, injectLayers, uri);
+      if (input.mapRecipe !== undefined) {
+        withImage = input.mapRecipe(withImage, index, input.frames.length);
+      }
       if (index > 0 && input.chainBase !== undefined && input.lock !== undefined) {
         const baseScene = input.chainBase === 'first' ? scenes[0] : scenes[index - 1];
         if (baseScene === undefined) {

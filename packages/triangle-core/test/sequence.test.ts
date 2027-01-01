@@ -609,4 +609,49 @@ describe('runSequenceFromFrames multi-layer inject', () => {
     expect(fillsFor(1, onlyFirst.scenes[0])).not.toEqual(fillsFor(1, both.scenes[0]));
     expect(fillsFor(0, both.scenes[0])).toEqual(fillsFor(1, both.scenes[0]));
   });
+
+  it('lets mapRecipe rewrite the recipe after each frame image is injected', () => {
+    const red = solidPng(8, 8, [255, 0, 0, 255]);
+    const uri = `data:image/png;base64,${red.toString('base64')}`;
+    const recipe = parseRecipe({
+      schemaVersion: 1,
+      name: 'sequence-map',
+      canvas: { width: 64, height: 64, background: '#111111' },
+      layers: [
+        {
+          opacity: 1,
+          designs: {
+            layout: { style: 'tessellate', columns: 2 },
+            size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+            palette: ['#ffffff'],
+            fill: { basis: 'pixel' },
+            image: { source: { type: 'data-uri', uri } }
+          }
+        }
+      ]
+    });
+    const mapped = runSequenceFromFrames({
+      frames: [
+        { bytes: red, label: 'a' },
+        { bytes: red, label: 'b' }
+      ],
+      recipe,
+      seed: 'map',
+      engineVersion: ENGINE_VERSION,
+      layer: 0,
+      fps: 12,
+      input: 'inline',
+      sourceFrameCount: 2,
+      truncated: false,
+      mapRecipe: (current, frameIndex) =>
+        parseRecipe({
+          ...current,
+          layers: current.layers.map((layer) => ({
+            ...layer,
+            opacity: frameIndex === 0 ? 1 : 0.25
+          }))
+        })
+    });
+    expect(mapped.framePngs[0]?.equals(mapped.framePngs[1]!)).toBe(false);
+  });
 });
