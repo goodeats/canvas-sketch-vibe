@@ -52,7 +52,7 @@ export const Empty: StoryObj = {
 export const FromRoll: StoryObj = {
   render: () => (
     <MemoryRouter>
-      <NewBatch aiAvailable recent={[{ id: 'example', recipe: 'Night grid' }]} />
+      <NewBatch aiAvailable recent={[{ id: 'example', recipe: 'Night grid', seed: 'dawn' }]} />
     </MemoryRouter>
   ),
   play: async ({ canvas, userEvent, canvasElement }) => {
@@ -60,9 +60,7 @@ export const FromRoll: StoryObj = {
     const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
     await expect(dialog.getByRole('button', { name: 'Run batch' })).toBeDisabled();
     await userEvent.click(dialog.getByRole('button', { name: 'From roll' }));
-    await expect(dialog.getByRole('button', { name: 'Night grid · recent roll 1' })).toHaveTextContent(
-      'Night grid · recent roll 1'
-    );
+    await expect(dialog.getByRole('radio', { name: /Night grid/ })).toBeChecked();
     await expect(dialog.getByRole('button', { name: 'Run batch' })).toBeEnabled();
     await expect(dialog.getByRole('combobox', { name: 'Variation' })).toBeDisabled();
     await userEvent.type(dialog.getByRole('textbox'), 'Dusk');

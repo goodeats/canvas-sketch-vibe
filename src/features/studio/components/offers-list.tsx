@@ -22,6 +22,7 @@ import { useCreateItemDialog } from '@/components/ui/create-item-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { ArtworkPicker } from './artwork-picker';
 import { StudioMain } from './studio-main';
 
 function ChipList({ items, empty }: { items: string[]; empty: string }) {
@@ -124,19 +125,7 @@ export function OffersList({
               No rolled artworks exist yet. Roll one in the Lab, then create an offer.
             </p>
           ) : (
-            <select
-              id="offer-artwork"
-              name="rollId"
-              required
-              defaultValue={artworks[0]?.id ?? ''}
-              className="border-input bg-background min-h-11 w-full min-w-0 rounded-lg border px-2 text-base"
-            >
-              {artworks.map((artwork) => (
-                <option key={artwork.id} value={artwork.id}>
-                  {artwork.recipe} · {artwork.seed}
-                </option>
-              ))}
-            </select>
+            <ArtworkPicker id="offer-artwork" artworks={artworks} />
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-1.5">

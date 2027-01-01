@@ -33,7 +33,7 @@ async function createOffer(
   await page.getByRole('button', { name: 'New offer' }).first().click();
   await page.getByLabel('Name').fill(name);
   if (options.rollId) {
-    await page.getByLabel('Artwork', { exact: true }).selectOption(options.rollId);
+    await page.locator(`input[type=radio][value="${options.rollId}"]`).check();
   }
   await page.getByLabel('Format').selectOption(options.format ?? 'digital');
   await page.getByLabel('License').selectOption(options.license ?? 'personal');
@@ -130,7 +130,7 @@ test('an artwork joins many offers and can be removed from either side', async (
   const body = (await listed.json()) as { rolls: { id: string; seed: string }[] };
   const other = body.rolls.find((candidate) => candidate.id !== roll.id);
   if (!other) throw new Error('need a second roll for the multi-artwork offer');
-  await page.getByLabel('Artwork', { exact: true }).selectOption(other.id);
+  await page.locator(`input[type=radio][value="${other.id}"]`).check();
   await page.getByRole('button', { name: 'Add to offer' }).click();
   await expect(page.locator('[data-sonner-toast][data-type=success] [data-title]')).toContainText(
     'Artwork added'
