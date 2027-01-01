@@ -1,8 +1,8 @@
-import { assertReleasedEngine, type Recipe } from '@canvas-sketch-vibe/triangle-core';
+import { assertReleasedEngine, parseRecipe, type Recipe } from '@canvas-sketch-vibe/triangle-core';
 import {
   assertSequenceFps,
+  assertSequenceLayers,
   assertSequenceOutputBudget,
-  assertSequenceRecipe,
   clampGifDelayMs,
   DEFAULT_SEQUENCE_FPS,
   encodeGifBytes,
@@ -60,39 +60,108 @@ function layerHasUsableImage(designs: Record<string, unknown>): boolean {
 }
 
 /**
- * Inject a tiny placeholder `designs.image` on the target layer when missing so
+ * Inject a tiny placeholder `designs.image` on each target layer when missing so
  * fill/stroke `pixel`, placement, and tone recipes validate before frame injection.
  * Real GIF frames overwrite this in `runSequenceFromFrames`.
  */
 export function ensureRetileLayerImage(recipe: unknown, layer: number): unknown {
+  return ensureRetileLayerImages(recipe, [layer]);
+}
+
+export function ensureRetileLayerImages(recipe: unknown, layersToFill: readonly number[]): unknown {
   if (recipe === null || typeof recipe !== 'object' || Array.isArray(recipe)) return recipe;
   const layers = (recipe as { layers?: unknown }).layers;
-  if (!Array.isArray(layers) || !Number.isInteger(layer) || layer < 0 || layer >= layers.length) {
-    return recipe;
-  }
-  const target = layers[layer];
-  if (target === null || typeof target !== 'object' || Array.isArray(target)) return recipe;
-  const designs = (target as { designs?: unknown }).designs;
-  if (designs === null || typeof designs !== 'object' || Array.isArray(designs)) return recipe;
-  if (layerHasUsableImage(designs as Record<string, unknown>)) return recipe;
-
+  if (!Array.isArray(layers)) return recipe;
+  const targets = new Set(layersToFill);
+  let changed = false;
+  const nextLayers = layers.map((candidate, index) => {
+    if (!targets.has(index)) return candidate;
+    if (candidate === null || typeof candidate !== 'object' || Array.isArray(candidate)) return candidate;
+    const designs = (candidate as { designs?: unknown }).designs;
+    if (designs === null || typeof designs !== 'object' || Array.isArray(designs)) return candidate;
+    if (layerHasUsableImage(designs as Record<string, unknown>)) return candidate;
+    changed = true;
+    return {
+      ...(candidate as Record<string, unknown>),
+      designs: {
+        ...(designs as Record<string, unknown>),
+        image: {
+          source: { type: 'data-uri', uri: RETILE_PLACEHOLDER_PNG_URI },
+          fit: 'cover'
+        }
+      }
+    };
+  });
+  if (!changed) return recipe;
   return {
     ...(recipe as Record<string, unknown>),
-    layers: layers.map((candidate, index) => {
-      if (index !== layer) return candidate;
-      const layerObj = candidate as Record<string, unknown>;
-      const designsObj = designs as Record<string, unknown>;
-      return {
-        ...layerObj,
-        designs: {
-          ...designsObj,
-          image: {
-            source: { type: 'data-uri', uri: RETILE_PLACEHOLDER_PNG_URI },
-            fit: 'cover'
-          }
-        }
-      };
-    })
+    layers: nextLayers
+  };
+}
+
+/** Resolve `layers` vs `layer`. Defaults to `[0]`. Passing both is an error. */
+export function resolveRetileTargetLayers(input: { layer?: number; layers?: number[] }): number[] {
+  if (input.layers !== undefined && input.layer !== undefined) {
+    throw new Error('triangle retile_gif: pass "layers" or "layer", not both');
+  }
+  if (input.layers !== undefined) {
+    if (input.layers.length === 0) {
+      throw new Error('triangle retile_gif: layers must list at least one layer index');
+    }
+    const seen = new Set<number>();
+    for (const index of input.layers) {
+      if (!Number.isInteger(index) || index < 0) {
+        throw new Error(`triangle retile_gif: layers index ${String(index)} must be a non-negative integer`);
+      }
+      if (seen.has(index)) {
+        throw new Error(`triangle retile_gif: layers contains duplicate index ${index}`);
+      }
+      seen.add(index);
+    }
+    return [...input.layers];
+  }
+  return [input.layer ?? 0];
+}
+
+/**
+ * Keep only listed layers (original order), copy tessellation layout/frame from
+ * the first listed layer onto the rest, and inject placeholders as needed.
+ */
+export function prepareRetileRecipe(
+  recipe: Recipe,
+  listed: readonly number[]
+): {
+  recipe: Recipe;
+  injectLayers: number[];
+} {
+  const originalOrder = [...listed].sort((a, b) => a - b);
+  for (const index of originalOrder) {
+    if (!Number.isInteger(index) || index < 0 || index >= recipe.layers.length) {
+      const last = recipe.layers.length - 1;
+      throw new Error(`triangle retile_gif: layer ${index} is outside this recipe (0..${last})`);
+    }
+  }
+  const source = recipe.layers[originalOrder[0]!]!;
+  const filtered = originalOrder.map((index) => {
+    const layer = recipe.layers[index]!;
+    const restDesigns = { ...layer.designs };
+    delete restDesigns.layouts;
+    const nextLayer = { ...layer };
+    delete nextLayer.frame;
+    return {
+      ...nextLayer,
+      ...(source.frame !== undefined ? { frame: source.frame } : {}),
+      designs: {
+        ...restDesigns,
+        layout: source.designs.layout,
+        ...(source.designs.layouts !== undefined ? { layouts: source.designs.layouts } : {})
+      }
+    };
+  });
+  const next: Recipe = { ...recipe, layers: filtered };
+  return {
+    recipe: next,
+    injectLayers: filtered.map((_, index) => index)
   };
 }
 
@@ -173,7 +242,8 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
         `Pass exactly one of "url" (https, SSRF-safe fetch) or "uploadId" from POST /api/mcp/uploads (same Bearer auth / generate scope as this tool). Inline base64 is refused because it hits the hosted ${MCP_HTTP_MAX_REQUEST_BODY_BYTES}-byte (4 MiB) MCP body cap.`,
         `Timing: source frame delays are preserved by default (clamped to >= 2 centiseconds). Pass "fps" (1–${RETILE_GIF_FPS_MAX}) to resample uniformly. Optional "maxFrames" truncates the source (hosted cap ${HOSTED_SEQUENCE_FRAME_CAP}).`,
         `Limits: decoded source frames follow the hosted sequence caps (${HOSTED_SEQUENCE_FRAME_CAP} frames, ${HOSTED_SEQUENCE_TOTAL_MAX_BYTES} bytes total); rendered GIF output must stay under ${HOSTED_SEQUENCE_OUTPUT_MAX_BYTES} bytes; embedded source images stay within the 1024px-per-side PNG limit. Over-limit calls fail with isError.`,
-        'Inline recipes may omit designs.image on the target layer: the tool fills a placeholder before validation, then injects each GIF frame. https fetches send a descriptive User-Agent so CDNs that reject empty agents still serve the GIF.',
+        'Inline recipes may omit designs.image on injected layers: the tool fills a placeholder before validation, then injects each GIF frame. https fetches send a descriptive User-Agent so CDNs that reject empty agents still serve the GIF.',
+        'Pass "layers" (e.g. [0,1,2]) to inject the current frame into several layers that stack with their own fill, rotation, opacity, and blend on the same tessellation. "layer" remains for a single target. Unlisted static-only layers are dropped for now.',
         'Requires an exact engineVersion pin (same as sequence). Animated WebP/MP4 output is out of scope for this tool.'
       ].join(' '),
       inputSchema: z.object({
@@ -194,7 +264,22 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
           .string()
           .min(1)
           .describe('Exact retained engine SemVer. Required; no fallback to the latest engine'),
-        layer: z.number().int().min(0).default(0).describe('Layer whose designs.image receives each frame'),
+        layer: z
+          .number()
+          .int()
+          .min(0)
+          .optional()
+          .describe(
+            'Single layer whose designs.image receives each frame (default 0). Prefer "layers" for stacks'
+          ),
+        layers: z
+          .array(z.number().int().min(0))
+          .min(1)
+          .max(8)
+          .optional()
+          .describe(
+            'Layer indexes that each receive the current frame and stack. Unlisted layers are dropped. Same tessellation as the first listed layer'
+          ),
         fps: z
           .number()
           .min(1)
@@ -281,16 +366,19 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
           throw new Error(`triangle retile_gif: at most ${HOSTED_SEQUENCE_FRAME_CAP} frames per hosted call`);
         }
 
+        const listed = resolveRetileTargetLayers({ layer: args.layer, layers: args.layers });
         const recipeInput =
-          args.recipe !== undefined ? ensureRetileLayerImage(args.recipe, args.layer) : undefined;
+          args.recipe !== undefined ? ensureRetileLayerImages(args.recipe, listed) : undefined;
         const resolved = resolveRecipe({
           recipe: recipeInput,
           name: args.name,
           save: true
         });
-        const recipe =
-          args.width !== undefined ? scaleRecipeCanvas(resolved.recipe, args.width) : resolved.recipe;
-        assertSequenceRecipe(recipe, args.layer);
+        let working = parseRecipe(ensureRetileLayerImages(resolved.recipe, listed));
+        if (args.width !== undefined) working = scaleRecipeCanvas(working, args.width);
+        const prepared = prepareRetileRecipe(working, listed);
+        const recipe = prepared.recipe;
+        assertSequenceLayers(recipe, prepared.injectLayers);
 
         const firstDelay = decoded.frames[0]?.delayMs ?? 1000 / DEFAULT_SEQUENCE_FPS;
         const inferredFps = 1000 / Math.max(clampGifDelayMs(firstDelay), 1);
@@ -304,7 +392,8 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
           recipe,
           seed: args.seed,
           engineVersion: args.engineVersion,
-          layer: args.layer,
+          layer: prepared.injectLayers[0] ?? 0,
+          layers: prepared.injectLayers,
           fps: renderFps,
           input: 'inline',
           sourceFrameCount: decoded.sourceFrameCount,

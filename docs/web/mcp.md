@@ -105,7 +105,7 @@ send no `Origin` header, such as Cursor and curl, are allowed.
 | `validate_recipe` | Returns `{ ok, schemaVersion, name, warnings }`. Warnings flag footguns the schema allows, such as a `contain` image that letterboxes under `placement`. |
 | `roll` | Rolls a recipe. It saves the revision and the rolls unless `save` is false. Accepts an inline recipe, a stored name, or `recipe.base: { rollId, lock, ids? }` to start from a saved roll's scene. Pass `responseFormat: "url"` to get only a roll ID and PNG URL for each saved roll. |
 | `sequence` | Rotoscopes frames through one layer at one seed and an exact `engineVersion`. Frames are ephemeral and are not saved as rolls. |
-| `retile_gif` | Decodes a GIF (`url` or `uploadId` from `POST /api/mcp/uploads`), renders each frame through one recipe + seed, and returns shareable GIF/PNG URLs only (never base64). Same `generate` scope as `roll` / `sequence`. |
+| `retile_gif` | Decodes a GIF (`url` or `uploadId` from `POST /api/mcp/uploads`), renders each frame through one recipe + seed, and returns shareable GIF/PNG URLs only (never base64). Same `generate` scope as `roll` / `sequence`. Optional `layers` injects the frame into several stacked layers. |
 | `save_recipe` | Saves or updates a recipe by name. Identical JSON adds no revision. |
 | `list_recipes` | Lists stored recipes, newest first. |
 | `get_recipe` | Returns a stored recipe and its pin. |
@@ -280,8 +280,13 @@ server so image bytes never enter the agent context.
   `User-Agent: traingles-retile/1.0 (+https://traingles.com)` so CDNs that
   reject empty agents still serve the GIF.
 - Requires `seed`, an exact `engineVersion`, and either an inline `recipe` or a
-  stored `name`. Optional `fps` (1–50), `maxFrames`, `width`, and `loop`.
-  Inline recipes may omit `designs.image` on the target layer; the tool fills a
+  stored `name`. Optional `fps` (1–50), `maxFrames`, `width`, `loop`, `layer`
+  (default 0), and `layers` (for example `[0,1,2]`). Pass `layer` or `layers`,
+  not both. Each listed layer receives the current frame and keeps its own
+  fill, rotation, opacity, and blend; tessellation layout and frame are copied
+  from the first listed layer so the stack shares one mesh. Unlisted
+  static-only layers are dropped for now.
+  Inline recipes may omit `designs.image` on injected layers; the tool fills a
   placeholder before validation, then injects each GIF frame.
 - Source frame delays are preserved by default and clamped to at least 2
   centiseconds. Pass `fps` to resample uniformly.

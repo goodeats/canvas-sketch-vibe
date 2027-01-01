@@ -59,6 +59,7 @@ export {
 } from './run-loop.js';
 export {
   assertSequenceFps,
+  assertSequenceLayers,
   assertSequenceOutputBudget,
   assertSequenceRecipe,
   DEFAULT_SEQUENCE_FPS,
@@ -74,6 +75,7 @@ export {
   SEQUENCE_FRAME_CAP,
   type SequenceFrameRecord,
   type SequenceManifest,
-  type SequenceSourceFrame
+  type SequenceSourceFrame,
+  sequenceInjectLayers
 } from './run-sequence.js';
 export { frameSeed, SEED_MODES, type SeedMode } from './seed-mode.js';

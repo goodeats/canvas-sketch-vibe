@@ -103,6 +103,11 @@ export interface RunSequenceFromFramesInput {
   seed: string;
   engineVersion: string;
   layer: number;
+  /**
+   * When set, inject the current frame into every listed layer. Omitted keeps
+   * the single `layer` behavior used by CLI `sequence`.
+   */
+  layers?: number[];
   fps: number;
   input: SequenceManifest['input'];
   sourceFrameCount: number;
@@ -140,6 +145,31 @@ export function assertSequenceRecipe(recipe: Recipe, layer: number): void {
   }
 }
 
+/** Resolve injection targets: explicit `layers` wins; otherwise the single `layer`. */
+export function sequenceInjectLayers(layer: number, layers?: readonly number[]): number[] {
+  if (layers === undefined) return [layer];
+  if (layers.length === 0) {
+    throw new Error('triangle sequence: layers must list at least one layer index');
+  }
+  const seen = new Set<number>();
+  for (const index of layers) {
+    if (!Number.isInteger(index) || index < 0) {
+      throw new Error(`triangle sequence: layers index ${String(index)} must be a non-negative integer`);
+    }
+    if (seen.has(index)) {
+      throw new Error(`triangle sequence: layers contains duplicate index ${index}`);
+    }
+    seen.add(index);
+  }
+  return [...layers];
+}
+
+export function assertSequenceLayers(recipe: Recipe, layers: readonly number[]): void {
+  for (const layer of layers) {
+    assertSequenceRecipe(recipe, layer);
+  }
+}
+
 export function assertSequenceFps(fps: number, options: { min?: number; max?: number } = {}): void {
   const min = options.min ?? Number.EPSILON;
   const max = options.max;
@@ -158,7 +188,8 @@ export function assertSequenceFps(fps: number, options: { min?: number; max?: nu
 export function runSequenceFromFrames(input: RunSequenceFromFramesInput): RunSequenceResult {
   assertSequenceFps(input.fps);
   assertReleasedEngine(input.engineVersion);
-  assertSequenceRecipe(input.recipe, input.layer);
+  const injectLayers = sequenceInjectLayers(input.layer, input.layers);
+  assertSequenceLayers(input.recipe, injectLayers);
   if (input.frames.length === 0) {
     throw new Error('triangle sequence: no frames to render');
   }
@@ -196,7 +227,7 @@ export function runSequenceFromFrames(input: RunSequenceFromFramesInput): RunSeq
     const uri = pngBytesToDataUri(fitPngBytes(source.bytes, label));
     let recipe: Recipe;
     try {
-      let withImage = recipeWithFrameImage(input.recipe, input.layer, uri);
+      let withImage = recipeWithFrameImages(input.recipe, injectLayers, uri);
       if (index > 0 && input.chainBase !== undefined && input.lock !== undefined) {
         const baseScene = input.chainBase === 'first' ? scenes[0] : scenes[index - 1];
         if (baseScene === undefined) {
@@ -260,7 +291,7 @@ export function runSequenceFromFrames(input: RunSequenceFromFramesInput): RunSeq
     ...(seedMode === 'boil' ? { seedMode } : {}),
     engineVersion: input.engineVersion,
     fps: input.fps,
-    layer: input.layer,
+    layer: injectLayers[0] ?? input.layer,
     input: input.input,
     frameCount: frames.length,
     sourceFrameCount: input.sourceFrameCount,
@@ -311,11 +342,12 @@ export function runSequence(input: RunSequenceInput): RunSequenceResult {
   }
 }
 
-function recipeWithFrameImage(recipe: Recipe, layerIndex: number, uri: string): Recipe {
+function recipeWithFrameImages(recipe: Recipe, layerIndexes: readonly number[], uri: string): Recipe {
+  const targets = new Set(layerIndexes);
   return {
     ...recipe,
     layers: recipe.layers.map((layer, index) => {
-      if (index !== layerIndex) return layer;
+      if (!targets.has(index)) return layer;
       return {
         ...layer,
         designs: {
