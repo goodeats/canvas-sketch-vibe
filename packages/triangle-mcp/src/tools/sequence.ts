@@ -11,6 +11,7 @@ import {
   runSequenceFromFrames
 } from '@canvas-sketch-vibe/triangle-core/sequence';
 import { z } from 'zod';
+import { McpCallerError, runCallerAssert } from '../mcp-caller-error.js';
 import { resolveSequenceFrames, SequenceFrameError } from '../resolve-sequence-frames.js';
 import {
   generationRecipeInput,
@@ -119,13 +120,13 @@ export const registerSequence: RegisterTools = (server, ctx) => {
       try {
         const signal = ctx.mcpReq.signal;
         throwIfAborted(signal);
-        assertReleasedEngine(args.engineVersion);
-        assertSequenceFps(args.fps, { min: 1, max: 30 });
+        runCallerAssert(() => assertReleasedEngine(args.engineVersion));
+        runCallerAssert(() => assertSequenceFps(args.fps, { min: 1, max: 30 }));
         if ((args.recipe === undefined) === (args.name === undefined)) {
-          throw new Error('pass exactly one of "recipe" (inline JSON) or "name" (a stored recipe)');
+          throw new McpCallerError('pass exactly one of "recipe" (inline JSON) or "name" (a stored recipe)');
         }
         if ((args.chainBase === undefined) !== (args.lock === undefined)) {
-          throw new Error('pass both chainBase and lock together, or neither');
+          throw new McpCallerError('pass both chainBase and lock together, or neither');
         }
         const recipe =
           args.name !== undefined
@@ -152,7 +153,7 @@ export const registerSequence: RegisterTools = (server, ctx) => {
         const structured = { manifest: rendered.manifest, encode: args.encode };
         if (args.encode === 'gif') {
           const gif = encodeGifBytes({ frames: rendered.framePngs, fps: args.fps });
-          assertSequenceOutputBudget(gif.length);
+          runCallerAssert(() => assertSequenceOutputBudget(gif.length));
           return result(structured, [image(gif, 'image/gif')]);
         }
         return result(
@@ -160,7 +161,7 @@ export const registerSequence: RegisterTools = (server, ctx) => {
           rendered.framePngs.map((png) => image(png))
         );
       } catch (error) {
-        if (error instanceof SequenceFrameError) throw new Error(error.message);
+        if (error instanceof SequenceFrameError) throw error;
         throw error;
       }
     })

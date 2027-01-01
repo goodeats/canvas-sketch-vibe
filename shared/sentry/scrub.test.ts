@@ -1,10 +1,56 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
-import { scrubSentryBreadcrumb, scrubSentryEvent } from './scrub.js';
+import { scrubSentryBreadcrumb, scrubSentryEvent, shouldDropSentryEvent } from './scrub.js';
 
 describe('scrubSentryEvent', () => {
   it('drops /healthz events', () => {
     assert.equal(scrubSentryEvent({ request: { url: 'https://staging.traingles.com/healthz' } }), null);
+  });
+
+  it('drops MCP caller-facing tool errors (PAT-490)', () => {
+    const caller = Object.assign(new Error('GIF fetch returned HTTP 403'), {
+      name: 'SafeFetchError',
+      mcpCallerFacing: true
+    });
+    assert.equal(
+      shouldDropSentryEvent(
+        {
+          request: { url: 'https://staging.traingles.com/mcp' },
+          exception: { values: [{ type: 'SafeFetchError', value: caller.message }] }
+        },
+        { originalException: caller, mechanism: { type: 'auto.ai.mcp_server' } }
+      ),
+      true
+    );
+    assert.equal(
+      scrubSentryEvent(
+        {
+          request: { url: 'https://staging.traingles.com/mcp' },
+          exception: {
+            values: [
+              {
+                type: 'McpCallerError',
+                value: 'pass exactly one of "url" or "uploadId"',
+                mechanism: { type: 'auto.ai.mcp_server' }
+              }
+            ]
+          }
+        },
+        {
+          originalException: Object.assign(new Error('pass exactly one of "url" or "uploadId"'), {
+            name: 'McpCallerError'
+          })
+        }
+      ),
+      null
+    );
+    assert.equal(
+      shouldDropSentryEvent({
+        request: { url: 'https://staging.traingles.com/api/rolls' },
+        exception: { values: [{ type: 'Error', value: 'database disk image is malformed' }] }
+      }),
+      false
+    );
   });
 
   it('redacts Authorization, cookies, bearer tokens, ACCESS_PIN, and OAuth code/state', () => {

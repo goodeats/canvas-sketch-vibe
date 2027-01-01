@@ -7,6 +7,7 @@ import {
 } from '@canvas-sketch-vibe/triangle-core/sequence';
 import jpeg from 'jpeg-js';
 import { PNG } from 'pngjs';
+import { McpCallerError } from './mcp-caller-error.js';
 import { SafeFetchError, safeHttpsFetch } from './safe-https-fetch.js';
 import { throwIfAborted } from './server-helpers.js';
 
@@ -15,7 +16,8 @@ const JPEG_SIGNATURE = Buffer.from([0xff, 0xd8, 0xff]);
 
 export { HOSTED_SEQUENCE_FRAME_CAP, HOSTED_SEQUENCE_FRAME_MAX_BYTES, HOSTED_SEQUENCE_TOTAL_MAX_BYTES };
 
-export class SequenceFrameError extends Error {
+/** Invalid or over-budget sequence frame input. Caller-facing MCP tool error. */
+export class SequenceFrameError extends McpCallerError {
   constructor(message: string) {
     super(message);
     this.name = 'SequenceFrameError';

@@ -12,6 +12,7 @@ import {
 import { exportRoll, renderPng } from '@canvas-sketch-vibe/triangle-core/png';
 import type { ResourceLink } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+import { McpCallerError } from '../mcp-caller-error.js';
 import {
   generationRecipeInput,
   type ImageBlock,
@@ -114,18 +115,20 @@ export const registerRoll: RegisterTools = (server, ctx) => {
       throwIfAborted(signal);
       const urlOnly = args.responseFormat === 'url';
       if (urlOnly && !args.save) {
-        throw new Error('responseFormat "url" requires save=true so each roll has a stored PNG URL.');
+        throw new McpCallerError(
+          'responseFormat "url" requires save=true so each roll has a stored PNG URL.'
+        );
       }
       const previewPixels = args.count * args.width;
       if (!urlOnly && previewPixels > MCP_ROLL_PREVIEW_WIDTH_BUDGET) {
-        throw new Error(
+        throw new McpCallerError(
           `roll response budget exceeded: count × width is ${args.count} × ${args.width} = ${previewPixels} px, over the ${MCP_ROLL_PREVIEW_WIDTH_BUDGET} px budget. Lower count or width and call again, split the rolls across calls, or save them and fetch each with get_roll_image.`
         );
       }
       if (args.seed !== undefined && args.count > 1)
-        throw new Error('"seed" reproduces one roll; drop "count" or "seed"');
+        throw new McpCallerError('"seed" reproduces one roll; drop "count" or "seed"');
       if (args.parentRollId !== undefined && !args.save) {
-        throw new Error(
+        throw new McpCallerError(
           'parentRollId only applies to a stored roll. Drop parentRollId, or leave save at its default (true) so the child is kept.'
         );
       }
@@ -232,7 +235,7 @@ export const registerListRolls: RegisterTools = (server, ctx) => {
     },
     ({ name, starred, batchId, cursor, limit }) => {
       if (batchId) {
-        if (name || starred !== undefined) throw new Error('Use batchId without name or starred');
+        if (name || starred !== undefined) throw new McpCallerError('Use batchId without name or starred');
         const page = db().listBatchRolls(batchId, { cursor, limit: Math.min(limit, 50) });
         return result({
           rolls: page.rolls.map(({ id, paramDiff }) => ({ id, paramDiff })),
@@ -307,13 +310,13 @@ export const registerGetRollImage: RegisterTools = (server, ctx) => {
     },
     withRecipeErrors(({ rollId, width, size, units, orientation, dpi, bleed, cropMarks }) => {
       if (size === undefined && width !== undefined && (dpi !== undefined || bleed || cropMarks)) {
-        throw new Error('"dpi", "bleed", and "cropMarks" require "size".');
+        throw new McpCallerError('"dpi", "bleed", and "cropMarks" require "size".');
       }
       if (size === undefined && (units !== undefined || orientation !== undefined)) {
-        throw new Error('"units" and "orientation" require "size".');
+        throw new McpCallerError('"units" and "orientation" require "size".');
       }
       if (size !== undefined && width !== undefined) {
-        throw new Error('"width" and "size" are mutually exclusive; pass one of them.');
+        throw new McpCallerError('"width" and "size" are mutually exclusive; pass one of them.');
       }
       const { roll, png } = db().getRollPng(rollId);
       const { recipe } = db().getRevision(roll.recipe, roll.revision);

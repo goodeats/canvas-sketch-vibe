@@ -4,13 +4,13 @@ import {
   EXPORT_WIDTH_MIN,
   parseRecipe,
   type Recipe,
-  RecipeError,
   recipeV1
 } from '@canvas-sketch-vibe/triangle-core';
 import type { StoredRevision } from '@canvas-sketch-vibe/triangle-core/store';
 import type { McpServer, ResourceLink } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { AppStore } from '../../../server/persistence/index.js';
+import { callerFacingMessage, isMcpCallerFacingError, noteMcpCallerError } from './mcp-caller-error.js';
 import { untitledRecipeName } from './untitled-recipe-name.js';
 
 export const SERVER_NAME = 'triangle';
@@ -98,24 +98,45 @@ export function throwIfAborted(signal?: AbortSignal): void {
   throw new DOMException('This operation was aborted', 'AbortError');
 }
 
+function isAbortError(error: unknown): boolean {
+  return (
+    (error instanceof Error && error.name === 'AbortError') ||
+    (typeof DOMException !== 'undefined' && error instanceof DOMException && error.name === 'AbortError')
+  );
+}
+
+function toolErrorResult(message: string) {
+  return {
+    content: [{ type: 'text' as const, text: message }],
+    isError: true as const
+  };
+}
+
 /**
- * Wrap a tool callback so `RecipeError` becomes a readable `Error`, while forwarding
- * the SDK handler context (including `AbortSignal`) as the second argument.
+ * Wrap a tool callback so caller-facing failures (`RecipeError`, `StoreError`,
+ * `McpCallerError`, fetch/size/not-found) become `isError: true` results instead of
+ * thrown exceptions. That keeps Sentry's MCP instrumentation from reporting expected
+ * upstream/validation mistakes (PAT-490). Real faults still throw. Forwards the SDK
+ * handler context (including `AbortSignal`) as the second argument.
  */
 export function withRecipeErrors<A, C, R>(handler: (args: A, ctx: C) => R): (args: A, ctx: C) => R {
   return (args, ctx) => {
+    const reject = (error: unknown): never | ReturnType<typeof toolErrorResult> => {
+      if (isAbortError(error)) throw error;
+      if (isMcpCallerFacingError(error)) {
+        noteMcpCallerError(error);
+        return toolErrorResult(callerFacingMessage(error));
+      }
+      throw error;
+    };
     try {
       const out = handler(args, ctx);
       if (out instanceof Promise) {
-        return out.catch((error: unknown) => {
-          if (error instanceof RecipeError) throw new Error(`invalid recipe:\n${error.message}`);
-          throw error;
-        }) as R;
+        return out.catch((error: unknown) => reject(error)) as R;
       }
       return out;
     } catch (error) {
-      if (error instanceof RecipeError) throw new Error(`invalid recipe:\n${error.message}`);
-      throw error;
+      return reject(error) as R;
     }
   };
 }

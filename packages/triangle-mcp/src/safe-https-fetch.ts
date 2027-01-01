@@ -2,11 +2,13 @@ import { lookup } from 'node:dns/promises';
 import { get } from 'node:https';
 import { isIP } from 'node:net';
 import { Readable } from 'node:stream';
+import { McpCallerError } from './mcp-caller-error.js';
 
 export const SAFE_FETCH_TIMEOUT_MS = 10_000;
 export const SAFE_FETCH_MAX_REDIRECTS = 3;
 
-export class SafeFetchError extends Error {
+/** SSRF-safe fetch failure (HTTP non-2xx, timeout, size cap, blocked host). Caller-facing. */
+export class SafeFetchError extends McpCallerError {
   constructor(message: string) {
     super(message);
     this.name = 'SafeFetchError';

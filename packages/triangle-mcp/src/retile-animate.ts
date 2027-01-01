@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { parseRecipe, type Recipe, RecipeError } from '@canvas-sketch-vibe/triangle-core';
+import { McpCallerError } from './mcp-caller-error.js';
 
 const FORBIDDEN_SEGMENTS = new Set(['__proto__', 'prototype', 'constructor']);
 const EASINGS = ['linear', 'ease-in', 'ease-out', 'ease-in-out', 'smootherstep'] as const;
@@ -42,17 +43,19 @@ function showValue(value: unknown): string {
 function splitPath(path: string): PathSegment[] {
   const trimmed = path.trim();
   if (trimmed.length === 0) {
-    throw new Error('triangle retile_gif: animate path must be a dot-separated recipe path');
+    throw new McpCallerError('triangle retile_gif: animate path must be a dot-separated recipe path');
   }
   return trimmed.split('.').map((segment) => {
     if (segment.length === 0) {
-      throw new Error(`triangle retile_gif: animate path "${path}" has an empty segment`);
+      throw new McpCallerError(`triangle retile_gif: animate path "${path}" has an empty segment`);
     }
     if (!/^[A-Za-z0-9_-]+$/.test(segment)) {
-      throw new Error(`triangle retile_gif: animate path "${path}" has an unsupported segment "${segment}"`);
+      throw new McpCallerError(
+        `triangle retile_gif: animate path "${path}" has an unsupported segment "${segment}"`
+      );
     }
     if (FORBIDDEN_SEGMENTS.has(segment)) {
-      throw new Error(`triangle retile_gif: animate path "${path}" is not a safe recipe path`);
+      throw new McpCallerError(`triangle retile_gif: animate path "${path}" is not a safe recipe path`);
     }
     return /^\d+$/.test(segment) ? Number(segment) : segment;
   });
@@ -67,7 +70,7 @@ function readPath(recipe: unknown, segments: PathSegment[], path: string): unkno
   for (const segment of segments) {
     if (Array.isArray(cursor)) {
       if (typeof segment !== 'number' || segment >= cursor.length) {
-        throw new Error(
+        throw new McpCallerError(
           `triangle retile_gif: animate path "${path}" does not exist (array index ${String(segment)})`
         );
       }
@@ -75,7 +78,7 @@ function readPath(recipe: unknown, segments: PathSegment[], path: string): unkno
       continue;
     }
     if (!isObject(cursor) || !Object.hasOwn(cursor, String(segment))) {
-      throw new Error(`triangle retile_gif: animate path "${path}" is not a recipe field`);
+      throw new McpCallerError(`triangle retile_gif: animate path "${path}" is not a recipe field`);
     }
     cursor = cursor[String(segment)];
   }
@@ -87,7 +90,7 @@ function setPath(recipe: JsonObject, segments: PathSegment[], path: string, valu
   for (const segment of segments.slice(0, -1)) {
     if (Array.isArray(cursor)) {
       if (typeof segment !== 'number' || segment >= cursor.length) {
-        throw new Error(
+        throw new McpCallerError(
           `triangle retile_gif: animate path "${path}" does not exist (array index ${String(segment)})`
         );
       }
@@ -95,7 +98,7 @@ function setPath(recipe: JsonObject, segments: PathSegment[], path: string, valu
       continue;
     }
     if (!isObject(cursor)) {
-      throw new Error(`triangle retile_gif: animate path "${path}" cannot be written`);
+      throw new McpCallerError(`triangle retile_gif: animate path "${path}" cannot be written`);
     }
     const key = String(segment);
     if (!Object.hasOwn(cursor, key) || cursor[key] === undefined) {
@@ -105,11 +108,11 @@ function setPath(recipe: JsonObject, segments: PathSegment[], path: string, valu
   }
   const last = segments.at(-1);
   if (last === undefined) {
-    throw new Error(`triangle retile_gif: animate path "${path}" is empty`);
+    throw new McpCallerError(`triangle retile_gif: animate path "${path}" is empty`);
   }
   if (Array.isArray(cursor)) {
     if (typeof last !== 'number' || last >= cursor.length) {
-      throw new Error(
+      throw new McpCallerError(
         `triangle retile_gif: animate path "${path}" does not exist (array index ${String(last)})`
       );
     }
@@ -117,7 +120,7 @@ function setPath(recipe: JsonObject, segments: PathSegment[], path: string, valu
     return;
   }
   if (!isObject(cursor)) {
-    throw new Error(`triangle retile_gif: animate path "${path}" cannot be written`);
+    throw new McpCallerError(`triangle retile_gif: animate path "${path}" cannot be written`);
   }
   cursor[String(last)] = value;
 }
@@ -163,34 +166,34 @@ function valueAt(entry: RetileAnimateEntry, frameIndex: number, frameCount: numb
 function assertEntryShape(entry: RetileAnimateEntry, index: number): void {
   const label = `animate[${index}]`;
   if (typeof entry.path !== 'string' || entry.path.trim().length === 0) {
-    throw new Error(`triangle retile_gif: ${label}.path must be a non-empty recipe path`);
+    throw new McpCallerError(`triangle retile_gif: ${label}.path must be a non-empty recipe path`);
   }
   const hasValues = 'values' in entry;
   const hasRamp = 'from' in entry || 'to' in entry || 'easing' in entry;
   if (hasValues === hasRamp) {
-    throw new Error(
+    throw new McpCallerError(
       `triangle retile_gif: ${label} must be either {path, values, mode, every} or {path, from, to, easing}`
     );
   }
   if (hasValues) {
     if (!Array.isArray(entry.values) || entry.values.length === 0) {
-      throw new Error(`triangle retile_gif: ${label}.values must list at least one value`);
+      throw new McpCallerError(`triangle retile_gif: ${label}.values must list at least one value`);
     }
     if (!MODES.includes(entry.mode)) {
-      throw new Error(`triangle retile_gif: ${label}.mode must be loop, pingpong, or random`);
+      throw new McpCallerError(`triangle retile_gif: ${label}.mode must be loop, pingpong, or random`);
     }
     const every = entry.every ?? 1;
     if (!Number.isInteger(every) || every < 1) {
-      throw new Error(`triangle retile_gif: ${label}.every must be an integer >= 1`);
+      throw new McpCallerError(`triangle retile_gif: ${label}.every must be an integer >= 1`);
     }
     return;
   }
   if (!Number.isFinite(entry.from) || !Number.isFinite(entry.to)) {
-    throw new Error(`triangle retile_gif: ${label}.from and ${label}.to must be finite numbers`);
+    throw new McpCallerError(`triangle retile_gif: ${label}.from and ${label}.to must be finite numbers`);
   }
   const easing = entry.easing ?? 'linear';
   if (!EASINGS.includes(easing)) {
-    throw new Error(
+    throw new McpCallerError(
       `triangle retile_gif: ${label}.easing must be linear, ease-in, ease-out, ease-in-out, or smootherstep`
     );
   }
@@ -205,7 +208,7 @@ function applyValue(recipe: Recipe, path: string, value: unknown): Recipe {
     parsed = parseRecipe(next);
   } catch (error) {
     const detail = error instanceof RecipeError ? error.message : (error as Error).message;
-    throw new Error(
+    throw new McpCallerError(
       `triangle retile_gif: animate path "${path}" value ${showValue(value)} is invalid: ${detail}`
     );
   }
@@ -226,7 +229,7 @@ export function createRetileAnimateMapper(
     assertEntryShape(entry, index);
     const path = entry.path.trim();
     if (seen.has(path)) {
-      throw new Error(`triangle retile_gif: animate path "${path}" is listed more than once`);
+      throw new McpCallerError(`triangle retile_gif: animate path "${path}" is listed more than once`);
     }
     seen.add(path);
     const probes = isValuesEntry(entry) ? entry.values : [entry.from, entry.to];
