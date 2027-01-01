@@ -47,8 +47,27 @@ export function shouldHandleExpressError(error: {
   return true;
 }
 
-function beforeSend(event: ErrorEvent, _hint: EventHint): ErrorEvent | null {
-  return scrubSentryEvent(event);
+function beforeSend(event: ErrorEvent, hint: EventHint): ErrorEvent | null {
+  const dropped = scrubSentryEvent(event, {
+    originalException: hint.originalException,
+    mechanism: hint.mechanism as { type?: string } | undefined
+  });
+  if (dropped === null) {
+    const message =
+      hint.originalException instanceof Error
+        ? hint.originalException.message
+        : event.exception?.values?.[0]?.value;
+    if (message) {
+      // Keep a breadcrumb/log for expected MCP caller errors filtered out of Sentry (PAT-490).
+      Sentry.addBreadcrumb({
+        category: 'mcp',
+        level: 'info',
+        message: `caller-facing tool error dropped: ${message}`
+      });
+      console.warn(`sentry: dropped MCP caller-facing error: ${message}`);
+    }
+  }
+  return dropped;
 }
 
 export type InitSentryOptions = {

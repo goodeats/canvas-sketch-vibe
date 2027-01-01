@@ -9,7 +9,7 @@ PAT-104, errors only. Grafana metrics/logs and the self-heal loop are separate. 
 - `SENTRY_DSN` from `process.env` only. Unset (local, tests, CI) → init is skipped; the app behaves as before.
 - `environment`: `SENTRY_ENVIRONMENT` if set, else `staging` when `FLY_APP_NAME` ends in `-staging`, else `production` when `FLY_APP_NAME` is set, else `development`.
 - `release`: `COMMIT_SHA` when it is a real git SHA (the Docker build-arg). Placeholders `dev` / `unknown` are omitted.
-- Tracing sample rate is `0`. No session replay. 4xx (`AppError`) is not captured. `/healthz` events are dropped. `POST /mcp` is unchanged.
+- Tracing sample rate is `0`. No session replay. 4xx (`AppError`) is not captured. `/healthz` events are dropped. Expected MCP tool failures (`McpCallerError` and siblings: validation, not-found, upstream fetch) are returned as `isError: true` and dropped in `beforeSend` (PAT-490); real MCP/server faults still report.
 
 Never hardcode a DSN. Never commit one. Fly already has `SENTRY_DSN` as a secret on both apps.
 

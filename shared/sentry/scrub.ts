@@ -8,7 +8,7 @@ export type ScrubbableRequest = {
 };
 
 export type ScrubbableException = {
-  values?: Array<{ type?: string; value?: string }>;
+  values?: Array<{ type?: string; value?: string; mechanism?: { type?: string } }>;
 };
 
 export type ScrubbableBreadcrumb = {
@@ -166,12 +166,61 @@ export function sentryRequestPath(url: string | undefined): string | undefined {
   }
 }
 
-export function shouldDropSentryEvent(event: ScrubbableEvent): boolean {
-  return sentryRequestPath(event.request?.url) === '/healthz';
+/** Expected MCP tool failures (validation / not-found / upstream fetch). PAT-490. */
+const MCP_CALLER_FACING_ERROR_TYPES = new Set([
+  'McpCallerError',
+  'RecipeError',
+  'StoreError',
+  'SafeFetchError',
+  'GifDecodeError',
+  'SequenceFrameError',
+  'MissingEngineError',
+  'UnresolvedEnginePinError'
+]);
+
+export type ScrubHint = {
+  originalException?: unknown;
+  mechanism?: { type?: string };
+};
+
+function isMcpServerMechanism(event: ScrubbableEvent, hint?: ScrubHint): boolean {
+  if (hint?.mechanism?.type === 'auto.ai.mcp_server') return true;
+  if (event.exception?.values?.some((item) => item.mechanism?.type === 'auto.ai.mcp_server')) {
+    return true;
+  }
+  const path = sentryRequestPath(event.request?.url);
+  return path === '/mcp';
 }
 
-export function scrubSentryEvent<T extends ScrubbableEvent>(event: T): T | null {
-  if (shouldDropSentryEvent(event)) return null;
+function isCallerFacingException(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  if ((error as { mcpCallerFacing?: unknown }).mcpCallerFacing === true) return true;
+  return MCP_CALLER_FACING_ERROR_TYPES.has(error.name);
+}
+
+export function shouldDropSentryEvent(event: ScrubbableEvent, hint?: ScrubHint): boolean {
+  if (sentryRequestPath(event.request?.url) === '/healthz') return true;
+
+  // Drop expected MCP caller/upstream errors that Sentry's MCP wrap still saw (PAT-490).
+  if (isCallerFacingException(hint?.originalException) && isMcpServerMechanism(event, hint)) {
+    return true;
+  }
+  if (isMcpServerMechanism(event, hint) && event.exception?.values) {
+    for (const item of event.exception.values) {
+      if (item.type && MCP_CALLER_FACING_ERROR_TYPES.has(item.type)) return true;
+    }
+  }
+  // Always drop the typed caller-facing class, even without MCP mechanism metadata.
+  if (hint?.originalException instanceof Error && hint.originalException.name === 'McpCallerError') {
+    return true;
+  }
+  if (event.exception?.values?.some((item) => item.type === 'McpCallerError')) return true;
+
+  return false;
+}
+
+export function scrubSentryEvent<T extends ScrubbableEvent>(event: T, hint?: ScrubHint): T | null {
+  if (shouldDropSentryEvent(event, hint)) return null;
 
   if (event.request) {
     if (event.request.url) event.request.url = redactUrl(event.request.url);

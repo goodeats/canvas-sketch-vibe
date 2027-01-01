@@ -20,6 +20,7 @@ import { createMcpArtifactStore } from '../../../server/services/mcp-artifact-st
 import { buildRollDownloadName } from '../../../shared/rolls/export.js';
 import { capabilities } from './capabilities.js';
 import { DOCS_RESOURCES, docResourceUri, readDocMarkdown } from './docs-resources.js';
+import { McpCallerError } from './mcp-caller-error.js';
 import {
   canonicalBaseUrl,
   inlineStoreName,
@@ -342,7 +343,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
   /** Inline recipes are written unless the caller passes save=false. Unnamed ones get a stable store name. */
   const resolveRecipe = (input: { recipe?: unknown; name?: string; save: boolean }) => {
     if ((input.recipe === undefined) === (input.name === undefined)) {
-      throw new Error('pass exactly one of "recipe" (inline JSON) or "name" (a stored recipe)');
+      throw new McpCallerError('pass exactly one of "recipe" (inline JSON) or "name" (a stored recipe)');
     }
     if (input.name !== undefined) {
       const stored = db().getRevision(input.name);

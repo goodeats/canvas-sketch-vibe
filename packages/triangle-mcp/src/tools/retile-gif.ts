@@ -19,6 +19,7 @@ import {
   MCP_UPLOAD_MAX_BYTES,
   type McpArtifactStore
 } from '../../../../server/services/mcp-artifact-store.js';
+import { McpCallerError, runCallerAssert } from '../mcp-caller-error.js';
 import { createRetileAnimateMapper, type RetileAnimateEntry } from '../retile-animate.js';
 import { SafeFetchError, safeHttpsFetch } from '../safe-https-fetch.js';
 import {
@@ -103,19 +104,21 @@ export function ensureRetileLayerImages(recipe: unknown, layersToFill: readonly 
 /** Resolve `layers` vs `layer`. Defaults to `[0]`. Passing both is an error. */
 export function resolveRetileTargetLayers(input: { layer?: number; layers?: number[] }): number[] {
   if (input.layers !== undefined && input.layer !== undefined) {
-    throw new Error('triangle retile_gif: pass "layers" or "layer", not both');
+    throw new McpCallerError('triangle retile_gif: pass "layers" or "layer", not both');
   }
   if (input.layers !== undefined) {
     if (input.layers.length === 0) {
-      throw new Error('triangle retile_gif: layers must list at least one layer index');
+      throw new McpCallerError('triangle retile_gif: layers must list at least one layer index');
     }
     const seen = new Set<number>();
     for (const index of input.layers) {
       if (!Number.isInteger(index) || index < 0) {
-        throw new Error(`triangle retile_gif: layers index ${String(index)} must be a non-negative integer`);
+        throw new McpCallerError(
+          `triangle retile_gif: layers index ${String(index)} must be a non-negative integer`
+        );
       }
       if (seen.has(index)) {
-        throw new Error(`triangle retile_gif: layers contains duplicate index ${index}`);
+        throw new McpCallerError(`triangle retile_gif: layers contains duplicate index ${index}`);
       }
       seen.add(index);
     }
@@ -139,7 +142,7 @@ export function prepareRetileRecipe(
   for (const index of originalOrder) {
     if (!Number.isInteger(index) || index < 0 || index >= recipe.layers.length) {
       const last = recipe.layers.length - 1;
-      throw new Error(`triangle retile_gif: layer ${index} is outside this recipe (0..${last})`);
+      throw new McpCallerError(`triangle retile_gif: layer ${index} is outside this recipe (0..${last})`);
     }
   }
   const source = recipe.layers[originalOrder[0]!]!;
@@ -168,7 +171,7 @@ export function prepareRetileRecipe(
 
 function scaleRecipeCanvas(recipe: Recipe, width: number): Recipe {
   if (!Number.isInteger(width) || width < 64 || width > 4096) {
-    throw new Error('triangle retile_gif: width must be an integer from 64 to 4096');
+    throw new McpCallerError('triangle retile_gif: width must be an integer from 64 to 4096');
   }
   const sourceWidth = recipe.canvas.width;
   const sourceHeight = recipe.canvas.height;
@@ -190,17 +193,17 @@ async function loadGifBytes(
   signal?: AbortSignal
 ): Promise<{ bytes: Buffer; label: string }> {
   if ((input.url === undefined) === (input.uploadId === undefined)) {
-    throw new Error('triangle retile_gif: pass exactly one of "url" or "uploadId"');
+    throw new McpCallerError('triangle retile_gif: pass exactly one of "url" or "uploadId"');
   }
   if (input.uploadId !== undefined) {
     if (!artifacts) {
-      throw new Error(
+      throw new McpCallerError(
         'triangle retile_gif: uploadId requires the hosted artifact store (POST /api/mcp/uploads)'
       );
     }
     const uploaded = artifacts.consumeUpload(input.uploadId);
     if (!uploaded) {
-      throw new Error(`triangle retile_gif: unknown uploadId "${input.uploadId}"`);
+      throw new McpCallerError(`triangle retile_gif: unknown uploadId "${input.uploadId}"`);
     }
     assertGifMagic(uploaded.bytes, 'upload');
     return { bytes: uploaded.bytes, label: 'upload' };
@@ -208,7 +211,7 @@ async function loadGifBytes(
 
   const url = input.url!;
   if (/^http:\/\//i.test(url)) {
-    throw new Error('triangle retile_gif: GIF URLs must use https');
+    throw new McpCallerError('triangle retile_gif: GIF URLs must use https');
   }
   let bytes: Buffer;
   try {
@@ -222,7 +225,7 @@ async function loadGifBytes(
     });
   } catch (error) {
     if (error instanceof SafeFetchError) {
-      throw new Error(error.message.replace(/^triangle sequence:/, 'triangle retile_gif:'));
+      throw new McpCallerError(error.message.replace(/^triangle sequence:/, 'triangle retile_gif:'));
     }
     throw error;
   }
@@ -354,15 +357,16 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
       try {
         const signal = callCtx.mcpReq.signal;
         throwIfAborted(signal);
-        assertReleasedEngine(args.engineVersion);
-        if (args.fps !== undefined) {
-          assertSequenceFps(args.fps, { min: 1, max: RETILE_GIF_FPS_MAX });
+        runCallerAssert(() => assertReleasedEngine(args.engineVersion));
+        const fps = args.fps;
+        if (fps !== undefined) {
+          runCallerAssert(() => assertSequenceFps(fps, { min: 1, max: RETILE_GIF_FPS_MAX }));
         }
         if ((args.recipe === undefined) === (args.name === undefined)) {
-          throw new Error('pass exactly one of "recipe" (inline JSON) or "name" (a stored recipe)');
+          throw new McpCallerError('pass exactly one of "recipe" (inline JSON) or "name" (a stored recipe)');
         }
         if (!artifacts) {
-          throw new Error('triangle retile_gif: artifact store is not configured on this server');
+          throw new McpCallerError('triangle retile_gif: artifact store is not configured on this server');
         }
 
         const loaded = await loadGifBytes({ url: args.url, uploadId: args.uploadId }, artifacts, signal);
@@ -378,14 +382,16 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
         let remaining = HOSTED_SEQUENCE_TOTAL_MAX_BYTES;
         for (const frame of decoded.frames) {
           if (frame.png.byteLength > remaining) {
-            throw new Error(
+            throw new McpCallerError(
               `triangle retile_gif: frames exceed ${HOSTED_SEQUENCE_TOTAL_MAX_BYTES} byte total limit`
             );
           }
           remaining -= frame.png.byteLength;
         }
         if (decoded.frames.length > HOSTED_SEQUENCE_FRAME_CAP) {
-          throw new Error(`triangle retile_gif: at most ${HOSTED_SEQUENCE_FRAME_CAP} frames per hosted call`);
+          throw new McpCallerError(
+            `triangle retile_gif: at most ${HOSTED_SEQUENCE_FRAME_CAP} frames per hosted call`
+          );
         }
 
         const listed = resolveRetileTargetLayers({ layer: args.layer, layers: args.layers });
@@ -400,7 +406,7 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
         if (args.width !== undefined) working = scaleRecipeCanvas(working, args.width);
         const prepared = prepareRetileRecipe(working, listed);
         const recipe = prepared.recipe;
-        assertSequenceLayers(recipe, prepared.injectLayers);
+        runCallerAssert(() => assertSequenceLayers(recipe, prepared.injectLayers));
         const animate = args.animate as RetileAnimateEntry[] | undefined;
         const mapRecipe = createRetileAnimateMapper(recipe, animate, args.seed);
 
@@ -438,12 +444,12 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
           delaysMs,
           loop: loopCount
         });
-        assertSequenceOutputBudget(gif.length, HOSTED_SEQUENCE_OUTPUT_MAX_BYTES);
+        runCallerAssert(() => assertSequenceOutputBudget(gif.length, HOSTED_SEQUENCE_OUTPUT_MAX_BYTES));
 
         const firstPng = rendered.framePngs[0];
         const firstScene = rendered.scenes[0];
         if (!firstPng || !firstScene || !resolved.stored) {
-          throw new Error('triangle retile_gif: render produced no frames');
+          throw new McpCallerError('triangle retile_gif: render produced no frames');
         }
 
         const roll = db().addRoll({
@@ -475,7 +481,7 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
           shareUrls: { png: pngUrl, gif: gifUrl }
         });
       } catch (error) {
-        if (error instanceof GifDecodeError) throw new Error(error.message);
+        if (error instanceof GifDecodeError) throw new McpCallerError(error.message);
         throw error;
       }
     })

@@ -126,9 +126,13 @@ send no `Origin` header, such as Cursor and curl, are allowed.
 ### Tool errors
 
 Tool failures come back as a normal tool result with `isError: true` and actionable
-text (not a JSON-RPC protocol error). A thrown `RecipeError` is remapped to
-`invalid recipe:…` and still sets `isError: true` on both stdio and hosted
-`POST /mcp` (`createMcpHandler`). This table mirrors the matrix tests in
+text (not a JSON-RPC protocol error). Caller-facing failures — validation,
+not-found (`StoreError`), upstream fetch non-2xx/timeout/size caps
+(`SafeFetchError`), GIF decode mistakes, and a thrown `RecipeError` (remapped to
+`invalid recipe:…`) — use `McpCallerError` (or a recognized sibling) so Sentry
+does not treat them as unhandled exceptions; they still set `isError: true` on
+both stdio and hosted `POST /mcp` (`createMcpHandler`). Real server faults still
+report. This table mirrors the matrix tests in
 `packages/triangle-mcp/test/tool-error-matrix.test.ts` and
 `server/mcp-route.test.ts`.
 
