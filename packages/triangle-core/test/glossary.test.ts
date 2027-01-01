@@ -65,6 +65,7 @@ describe('docs/glossary.md', () => {
       'packages/triangle-mcp/src/tools/recipe.ts',
       'packages/triangle-mcp/src/tools/roll.ts',
       'packages/triangle-mcp/src/tools/sequence.ts',
+      'packages/triangle-mcp/src/tools/retile-gif.ts',
       'packages/triangle-mcp/src/tools/palette.ts'
     ];
     const tools = toolModules.flatMap((path) => matches(source(path), /registerTool\(\s*'(\w+)'/g));

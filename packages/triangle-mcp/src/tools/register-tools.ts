@@ -19,6 +19,7 @@ import {
   registerUpgradeRecipe,
   registerValidateRecipe
 } from './recipe.js';
+import { registerRetileGif } from './retile-gif.js';
 import {
   registerGetRollImage,
   registerListRolls,
@@ -48,6 +49,7 @@ export function registerTools(
   allow('generate', registerTweakRecipe);
   allow('generate', registerRoll);
   allow('generate', registerSequence);
+  allow('generate', registerRetileGif);
   allow('edit', registerSaveRecipe);
   allow('read', registerListRecipes);
   allow('read', registerGetRecipe);

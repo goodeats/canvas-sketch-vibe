@@ -33,6 +33,15 @@ export {
 } from './encode-youtube.js';
 export { fitPngBytes, pngBytesToDataUri } from './fit-png.js';
 export { FFMPEG_MISSING_MESSAGE, type FrameList, listFrames } from './frame-source.js';
+export {
+  clampGifDelayCs,
+  clampGifDelayMs,
+  delayCsToMs,
+  delayMsToCs,
+  MIN_GIF_DELAY_CS,
+  RETILE_GIF_FPS_MAX,
+  resolveGifEncodeDelaysMs
+} from './gif-timing.js';
 export { pingPongFrames, pingPongOrder } from './ping-pong.js';
 export {
   DEFAULT_LOOP_FPS,

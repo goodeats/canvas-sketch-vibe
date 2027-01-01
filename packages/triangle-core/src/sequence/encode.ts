@@ -2,7 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import gifenc from 'gifenc';
+import gifencDefault, * as gifencNs from 'gifenc';
 import { PNG } from 'pngjs';
 import {
   assertFfmpegOnPath,
@@ -17,7 +17,47 @@ import {
 import { pingPongFrames } from './ping-pong.js';
 import type { SequenceFrameRecord, SequenceManifest } from './run-sequence.js';
 
-const { GIFEncoder, quantize, applyPalette } = gifenc;
+type GifencApi = {
+  GIFEncoder: typeof gifencNs.GIFEncoder;
+  quantize: typeof gifencNs.quantize;
+  applyPalette: typeof gifencNs.applyPalette;
+};
+
+/**
+ * `gifenc` interop differs by loader:
+ * - Vitest / some tsx roots: named exports on the namespace
+ * - CLI tsx from this package: default export is the `{ GIFEncoder, quantize, … }` bag
+ */
+function resolveGifenc(): GifencApi {
+  if (
+    typeof gifencNs.GIFEncoder === 'function' &&
+    typeof gifencNs.quantize === 'function' &&
+    typeof gifencNs.applyPalette === 'function'
+  ) {
+    return {
+      GIFEncoder: gifencNs.GIFEncoder,
+      quantize: gifencNs.quantize,
+      applyPalette: gifencNs.applyPalette
+    };
+  }
+
+  const candidates: unknown[] = [gifencDefault, gifencNs.default];
+  for (const candidate of candidates) {
+    if (!candidate || typeof candidate !== 'object') continue;
+    const bag = candidate as Partial<GifencApi>;
+    if (
+      typeof bag.GIFEncoder === 'function' &&
+      typeof bag.quantize === 'function' &&
+      typeof bag.applyPalette === 'function'
+    ) {
+      return bag as GifencApi;
+    }
+  }
+
+  throw new Error('triangle encode: gifenc module did not expose GIFEncoder/quantize/applyPalette');
+}
+
+const { GIFEncoder, quantize, applyPalette } = resolveGifenc();
 
 export { FFMPEG_ENCODE_MISSING_MESSAGE };
 
@@ -77,7 +117,18 @@ export interface EncodeGifInput {
 export interface EncodeGifBytesInput {
   /** PNG frame bytes in order. */
   frames: Buffer[];
-  fps: number;
+  /**
+   * Uniform frames-per-second timing when `delaysMs` is omitted.
+   * Ignored when `delaysMs` is provided (per-frame source timing).
+   */
+  fps?: number;
+  /**
+   * Per-frame delay in milliseconds (gifenc units). Length must match `frames`.
+   * Prefer this when preserving a source GIF's timing; otherwise pass `fps`.
+   */
+  delaysMs?: number[];
+  /** Netscape loop count. `0` (default) means forever. */
+  loop?: number;
   dither?: boolean;
 }
 
@@ -189,11 +240,12 @@ export function encodeGifBytes(input: EncodeGifBytesInput): Buffer {
   if (input.frames.length === 0) {
     throw new Error('triangle encode: sequence has no frames');
   }
-  if (!Number.isFinite(input.fps) || input.fps <= 0) {
-    throw new Error('triangle encode: --fps must be a positive number');
+  const delaysMs = resolveEncodeDelaysMs(input);
+  const loop = input.loop ?? 0;
+  if (!Number.isInteger(loop) || loop < 0) {
+    throw new Error('triangle encode: loop must be an integer >= 0 (0 = forever)');
   }
 
-  const delayMs = Math.round(1000 / input.fps);
   const gif = GIFEncoder();
   let width = 0;
   let height = 0;
@@ -217,14 +269,35 @@ export function encodeGifBytes(input: EncodeGifBytesInput): Buffer {
 
     gif.writeFrame(indexBitmap, width, height, {
       palette,
-      delay: delayMs,
+      delay: delaysMs[index]!,
       // First frame carries the Netscape loop extension: 0 = forever.
-      repeat: 0
+      repeat: loop
     });
   }
 
   gif.finish();
   return Buffer.from(gif.bytes());
+}
+
+function resolveEncodeDelaysMs(input: EncodeGifBytesInput): number[] {
+  if (input.delaysMs !== undefined) {
+    if (input.delaysMs.length !== input.frames.length) {
+      throw new Error(
+        `triangle encode: delaysMs length ${input.delaysMs.length} does not match frame count ${input.frames.length}`
+      );
+    }
+    for (const [index, delayMs] of input.delaysMs.entries()) {
+      if (!Number.isFinite(delayMs) || delayMs < 0) {
+        throw new Error(`triangle encode: delaysMs[${index}] must be a non-negative number`);
+      }
+    }
+    return input.delaysMs;
+  }
+  if (input.fps === undefined || !Number.isFinite(input.fps) || input.fps <= 0) {
+    throw new Error('triangle encode: pass fps or delaysMs');
+  }
+  const delayMs = Math.round(1000 / input.fps);
+  return Array.from({ length: input.frames.length }, () => delayMs);
 }
 
 /** Encode PNG frames to an animated GIF, one frame at a time (no full-RGBA batch). */
@@ -239,6 +312,7 @@ export function encodeGif(input: EncodeGifInput): void {
     const bytes = encodeGifBytes({
       frames: input.framePaths.map((framePath) => readFileSync(framePath)),
       fps: input.fps,
+      loop: 0,
       dither: input.dither
     });
     writeFileSync(tempPath, bytes);

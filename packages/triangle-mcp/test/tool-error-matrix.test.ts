@@ -49,6 +49,7 @@ const TOOL_NAMES = [
   'tweak_recipe',
   'roll',
   'sequence',
+  'retile_gif',
   'save_recipe',
   'list_recipes',
   'get_recipe',
@@ -111,6 +112,7 @@ describe('stdio MCP tool success/isError matrix', () => {
       expect(tool.annotations?.openWorldHint, tool.name).toBe(
         tool.name === 'submit_feedback' ||
           tool.name === 'sequence' ||
+          tool.name === 'retile_gif' ||
           tool.name === 'draft_recipe' ||
           tool.name === 'tweak_recipe'
       );
@@ -175,6 +177,23 @@ describe('stdio MCP tool success/isError matrix', () => {
     });
     expect(sequenceBad.isError).toBe(true);
     expect(textOf(sequenceBad)).toMatch(/invalid recipe/);
+
+    // retile_gif — needs a tiny animated GIF as an https URL or uploadId; missing both is isError.
+    const retileBad = await call('retile_gif', {
+      recipe,
+      seed: 'matrix-retile',
+      engineVersion: ENGINE_VERSION
+    });
+    expect(retileBad.isError).toBe(true);
+    expect(textOf(retileBad)).toMatch(/url|uploadId/);
+    const retileRecipeBad = await call('retile_gif', {
+      recipe: invalidRecipe,
+      seed: 'x',
+      engineVersion: ENGINE_VERSION,
+      url: 'https://example.com/x.gif'
+    });
+    expect(retileRecipeBad.isError).toBe(true);
+    expect(textOf(retileRecipeBad)).toMatch(/invalid recipe|GIF|fetch|url|upload/i);
 
     // save_recipe
     const saved = await call('save_recipe', { recipe: tinyRecipe('matrix-saved') });

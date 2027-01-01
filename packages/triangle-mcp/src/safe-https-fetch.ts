@@ -78,9 +78,10 @@ async function resolveSafeHostname(host: string) {
 function fetchHop(
   url: URL,
   record: Awaited<ReturnType<typeof resolveSafeHostname>>,
-  signal: AbortSignal
+  signal: AbortSignal,
+  accept = 'image/png,image/jpeg,*/*'
 ): Promise<Response> {
-  const headers = { Accept: 'image/png,image/jpeg,*/*' };
+  const headers = { Accept: accept };
   // Literal IPs have no second DNS lookup.
   if (!record) return fetch(url, { redirect: 'manual', signal, headers });
   return new Promise((resolve, reject) => {
@@ -105,6 +106,7 @@ function fetchHop(
         if (res.headers.location) responseHeaders.set('location', res.headers.location);
         if (res.headers['content-length'])
           responseHeaders.set('content-length', res.headers['content-length']);
+        if (res.headers['content-type']) responseHeaders.set('content-type', res.headers['content-type']);
         const noBody = status === 204 || status === 205 || status === 304;
         if (noBody) res.destroy();
         resolve(
@@ -145,7 +147,19 @@ function abortError(signal?: AbortSignal): Error {
  */
 export async function safeHttpsFetch(
   urlString: string,
-  options: { maxBytes: number; timeoutMs?: number; label?: string; signal?: AbortSignal } = {
+  options: {
+    maxBytes: number;
+    timeoutMs?: number;
+    label?: string;
+    signal?: AbortSignal;
+    /** Override the request Accept header (sequence defaults to PNG/JPEG). */
+    accept?: string;
+    /**
+     * When set, require a matching Content-Type after redirects succeed.
+     * Missing Content-Type is allowed so CDNs that omit it still work; magic-byte checks stay with the caller.
+     */
+    assertContentType?: (contentType: string | null) => boolean;
+  } = {
     maxBytes: 0
   }
 ): Promise<Buffer> {
@@ -164,7 +178,7 @@ export async function safeHttpsFetch(
     const signal = options.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal;
     let response: Response;
     try {
-      response = await fetchHop(current, record, signal);
+      response = await fetchHop(current, record, signal, options.accept);
     } catch (error) {
       if ((error as Error).name === 'AbortError') {
         if (options.signal?.aborted) throw abortError(options.signal);
@@ -189,6 +203,16 @@ export async function safeHttpsFetch(
     if (!response.ok) {
       await response.body?.cancel();
       throw new SafeFetchError(`triangle sequence: ${label} fetch returned HTTP ${response.status}`);
+    }
+
+    if (options.assertContentType) {
+      const contentType = response.headers.get('content-type');
+      if (contentType !== null && !options.assertContentType(contentType)) {
+        await response.body?.cancel();
+        throw new SafeFetchError(
+          `triangle sequence: ${label} Content-Type must be image/gif (got ${contentType})`
+        );
+      }
     }
 
     const lengthHeader = response.headers.get('content-length');

@@ -63,6 +63,7 @@ const tools = [
   'tweak_recipe',
   'roll',
   'sequence',
+  'retile_gif',
   'save_recipe',
   'list_recipes',
   'get_recipe',
@@ -815,6 +816,7 @@ describe('hosted Streamable HTTP MCP', () => {
         tool.annotations?.openWorldHint,
         tool.name === 'submit_feedback' ||
           tool.name === 'sequence' ||
+          tool.name === 'retile_gif' ||
           tool.name === 'draft_recipe' ||
           tool.name === 'tweak_recipe',
         `${tool.name} openWorldHint`
@@ -868,6 +870,17 @@ describe('hosted Streamable HTTP MCP', () => {
     });
     assert.equal(sequenceBad.isError, true);
     assert.match(textOf(sequenceBad), /invalid recipe/);
+
+    const retileBad = await client.callTool({
+      name: 'retile_gif',
+      arguments: {
+        recipe,
+        seed: 'matrix-http-retile',
+        engineVersion: ENGINE_VERSION
+      }
+    });
+    assert.equal(retileBad.isError, true);
+    assert.match(textOf(retileBad), /url|uploadId/);
 
     const saved = await client.callTool({
       name: 'save_recipe',

@@ -16,6 +16,7 @@ import {
 } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { type AppStore, openAppStore } from '../../../server/persistence/index.js';
+import { createMcpArtifactStore } from '../../../server/services/mcp-artifact-store.js';
 import { buildRollDownloadName } from '../../../shared/rolls/export.js';
 import { capabilities } from './capabilities.js';
 import { DOCS_RESOURCES, docResourceUri, readDocMarkdown } from './docs-resources.js';
@@ -67,6 +68,8 @@ export interface CreateServerOptions {
    * back to `APP_ORIGIN` or the local dev host.
    */
   publicBaseUrl?: string;
+  /** Optional override for the GIF upload / retile artifact store (tests). */
+  artifacts?: import('../../../server/services/mcp-artifact-store.js').McpArtifactStore;
 }
 
 /** One server instance per connection; the store is opened lazily and closed with the server. */
@@ -83,6 +86,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     store ??= openAppStore(options.dbPath);
     return store;
   };
+  const artifacts = options.artifacts ?? createMcpArtifactStore(options.dbPath);
   server.server.onclose = () => store?.close();
 
   const rollLink = (rollId: string, format: 'png' | 'svg'): ResourceLink => {
@@ -359,7 +363,8 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     publicBaseUrl,
     rollLink,
     resolveBase,
-    resolveRecipe
+    resolveRecipe,
+    artifacts
   };
 
   registerTools(server, ctx, options.scopes);
