@@ -36,6 +36,10 @@ Light is warm paper: the nav is one step darker than the content well. Dark keep
 
 `Card` variants are `raised` (default), `sunken`, and `plain`. The default is a single hairline, not a ring.
 
+Pages choose a `size` on `Card`, `DialogContent`, or `SheetContent` instead of overriding padding on the container or its slots. Use `sm` (0.75rem) for dense lists, `default` (1rem) for everyday panels, and `comfortable` (1.25rem) for more breathing room. The panel gap and padded slots follow that size via `--panel-space`. Control touch targets stay unchanged.
+
+For page layout, use `p-page` (`--page-gutter`, matching the default inset), `--page-gutter-md` on wider screens, and `gap-section` (`--section-gap`).
+
 ## Grouping
 
 - `SectionHeader` — section title, optional eyebrow, description, actions.

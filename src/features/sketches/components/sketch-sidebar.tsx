@@ -30,8 +30,8 @@ function SketchList({
 }) {
   if (sketches.length === 0) {
     return (
-      <Card className="border-dashed border-border/70 bg-muted/15">
-        <CardContent className="space-y-3 px-3 py-5">
+      <Card size="sm" className="border-dashed border-border/70 bg-muted/15">
+        <CardContent className="space-y-panel">
           <p className="text-sm leading-relaxed text-muted-foreground">{emptyMessage}</p>
           {emptyAction}
         </CardContent>
@@ -82,8 +82,8 @@ export function SketchSidebar({ sketches, selectedSketchId, isLoading, onCreateN
     return (
       <div className="flex h-full min-h-0 flex-col gap-4">
         {header}
-        <Card className="border-dashed border-border/70 bg-muted/15">
-          <CardContent className="px-3 py-5 text-sm text-muted-foreground">Loading sketches…</CardContent>
+        <Card size="sm" className="border-dashed border-border/70 bg-muted/15">
+          <CardContent className="text-sm text-muted-foreground">Loading sketches…</CardContent>
         </Card>
       </div>
     );
