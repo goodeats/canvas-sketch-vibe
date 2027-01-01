@@ -179,6 +179,7 @@ test('the editor preset gallery filters and finds uncurated fixtures at phone wi
   await page.getByRole('button', { name: 'Presets', exact: true }).click();
   const gallery = page.getByRole('dialog', { name: 'Presets' });
   await expect(gallery).toBeVisible();
+ await expect(gallery.locator("[aria-current=true]")).toHaveAccessibleName("Green Field");
   await assertNoOverflow(page);
   const search = gallery.getByRole('searchbox', { name: 'Search presets' });
   await gallery.getByRole('button', { name: 'Color', exact: true }).click();
@@ -189,6 +190,8 @@ test('the editor preset gallery filters and finds uncurated fixtures at phone wi
   await expect(page).toHaveURL(/\/lab\?preset=layer-rotate-grid-17$/);
   await expect(gallery).toHaveCount(0);
   await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+ await page.getByRole("button",{name:"Presets",exact:true}).click();
+ await expect(gallery.getByText("Selected preset: Layer Rotate Grid 17")).toBeVisible();
 });
 
 test('lab opens blank at 1080×1920 and aspect chips write width and height only', async ({

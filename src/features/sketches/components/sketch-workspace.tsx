@@ -13,6 +13,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { WorkspaceModeSelect } from '@/components/layout/workspace-mode-toggle';
 import { Card, CardContent } from '@/components/ui/card';
+import { PreviewLoading } from '@/components/ui/preview-loading';
 import { SketchHistoryContext } from '@/hooks/use-sketch-history';
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
 import { ConfirmDeleteDialog } from '@/registry/radix-nova/blocks/sketch-workspace/components/confirm-delete-dialog';
@@ -31,6 +32,22 @@ export interface SketchWorkspaceProps {
 }
 
 export function SketchWorkspace({ mode, sketches, selectedSketch = null }: SketchWorkspaceProps) {
+  if (mode === 'edit' && !selectedSketch)
+    return (
+      <div className="relative flex-1">
+        <PreviewLoading label="Loading sketch…" />
+      </div>
+    );
+  return (
+    <LoadedWorkspace
+      key={selectedSketch?.id ?? mode}
+      mode={mode}
+      sketches={sketches}
+      selectedSketch={selectedSketch}
+    />
+  );
+}
+function LoadedWorkspace({ mode, sketches, selectedSketch = null }: SketchWorkspaceProps) {
   const navigate = useNavigate();
   const nextSketchCount = useMemo(() => resolveNextSketchSequence(sketches), [sketches]);
 

@@ -1,6 +1,7 @@
 import type { ScriptTriangleSpec, SketchDocument } from '@shared/sketch';
 import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { PreviewLoading } from '@/components/ui/preview-loading';
 import { resolveSketch } from '../model/resolve-sketch';
 import { resolveTriangleSpecsAsync } from '../runtime/resolve-triangle-specs';
 import { mountSketch } from '../runtime/triangle-scene';
@@ -14,6 +15,7 @@ interface SketchCanvasProps {
 }
 
 export function SketchCanvas({ sketch, debounceMs = PREVIEW_DEBOUNCE_MS }: SketchCanvasProps) {
+  const [mounted, setMounted] = useState(false);
   const frameRef = useRef<HTMLDivElement | null>(null);
   const cleanupRef = useRef<(() => void) | undefined>(undefined);
   const mountGenerationRef = useRef(0);
@@ -64,6 +66,7 @@ export function SketchCanvas({ sketch, debounceMs = PREVIEW_DEBOUNCE_MS }: Sketc
 
   useEffect(() => {
     const disposeMountedSketch = () => {
+      setMounted(false);
       cleanupRef.current?.();
       cleanupRef.current = undefined;
     };
@@ -85,7 +88,12 @@ export function SketchCanvas({ sketch, debounceMs = PREVIEW_DEBOUNCE_MS }: Sketc
         return;
       }
 
-      cleanupRef.current = mountSketch(frameRef.current, resolution.sketch, resolvedTriangles);
+      try {
+        cleanupRef.current = mountSketch(frameRef.current, resolution.sketch, resolvedTriangles);
+        setMounted(true);
+      } catch {
+        setTriangleError('Could not draw the preview. Try reloading.');
+      }
     }, delay);
 
     return () => {
@@ -133,15 +141,15 @@ export function SketchCanvas({ sketch, debounceMs = PREVIEW_DEBOUNCE_MS }: Sketc
           aspectRatio: `${canvasWidth} / ${canvasHeight}`,
           width: `min(100cqw, calc(100cqh * ${canvasWidth} / ${canvasHeight}))`,
           height: `min(100cqh, calc(100cqw * ${canvasHeight} / ${canvasWidth}))`,
-          ...backgroundStyle
+          ...(mounted ? backgroundStyle : {})
         }}
-      >
-        {resolution.error || triangleError ? (
-          <div className="absolute inset-x-4 bottom-4 rounded-xl border border-destructive/40 bg-background/90 px-4 py-3 text-sm text-destructive shadow-lg">
-            {resolution.error ?? triangleError}
-          </div>
-        ) : null}
-      </div>
+      ></div>
+      {!mounted && !resolution.error && !triangleError ? <PreviewLoading /> : null}
+      {resolution.error || triangleError ? (
+        <div className="absolute inset-x-4 bottom-4 rounded-xl border border-destructive/40 bg-background/90 px-4 py-3 text-sm text-destructive shadow-lg">
+          {resolution.error ?? triangleError}
+        </div>
+      ) : null}
     </div>
   );
 }

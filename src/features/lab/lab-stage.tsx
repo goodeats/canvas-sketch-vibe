@@ -1,7 +1,8 @@
 import { Loader2Icon } from 'lucide-react';
-import { type ReactNode, useContext } from 'react';
+import { type ReactNode, useContext, useState } from 'react';
 import { PanZoomCanvas } from '@/components/canvas/pan-zoom-canvas';
 import { AppHeaderActions, AppHeaderTitle, WideControlsContext } from '@/components/layout/app-panels';
+import { PreviewLoading } from '@/components/ui/preview-loading';
 import { PageTitle } from '@/components/ui/section-header';
 import { ShareArt } from '@/features/export/share-art';
 import { OnionSkin } from './onion-skin';
@@ -12,7 +13,7 @@ export function LabStage({
   onOpenPiece,
   svg,
   rasterSrc,
-  rasterPending,
+  pending,
   error,
   width,
   height,
@@ -27,8 +28,7 @@ export function LabStage({
   svg: string | null;
   /** Server PNG preview used above the inline SVG item ceiling. */
   rasterSrc?: string | null;
-  /** A high-density raster preview is being fetched; the last preview stays visible. */
-  rasterPending?: boolean;
+  pending?: boolean;
   error: string | null;
   width: number;
   height: number;
@@ -44,7 +44,10 @@ export function LabStage({
   const previewWidth = Number.isFinite(width) && width > 0 ? width : 1;
   const previewHeight = Number.isFinite(height) && height > 0 ? height : 1;
   const imageSrc = rasterSrc ?? (svg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` : null);
-  const showPreview = Boolean(imageSrc) && !allHidden;
+  const [loaded, setLoaded] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const imageFailed = Boolean(imageSrc && failed === imageSrc);
+  const showPreview = Boolean(imageSrc) && !imageFailed && !allHidden;
 
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -63,7 +66,11 @@ export function LabStage({
       </AppHeaderTitle>
       {action ? <AppHeaderActions>{action}</AppHeaderActions> : null}
       <div className={`relative flex min-h-0 min-w-0 flex-1 p-4 md:py-6 ${wide ? 'md:px-2' : 'md:px-6'}`}>
-        {imageSrc && !allHidden ? (
+        {!imageSrc && !error && !allHidden ? (
+          <div className="relative flex-1">
+            <PreviewLoading />
+          </div>
+        ) : imageSrc && showPreview ? (
           <PanZoomCanvas
             className="max-h-[calc(100svh-var(--app-topbar)-var(--app-tabbar)-5rem)] min-h-0 w-full flex-1 rounded-2xl border border-hairline bg-surface-sunken bg-[radial-gradient(circle,var(--hairline)_1px,transparent_1px)] [background-size:18px_18px]"
             contentPadding={96}
@@ -83,6 +90,8 @@ export function LabStage({
               <img
                 alt={`${title} preview`}
                 src={imageSrc}
+                onLoad={() => setLoaded(imageSrc)}
+                onError={() => setFailed(imageSrc)}
                 width={previewWidth}
                 height={previewHeight}
                 className="block size-full"
@@ -93,24 +102,30 @@ export function LabStage({
         ) : (
           <div className="flex flex-1 items-center justify-center rounded-2xl border border-border/70 border-dashed bg-muted/10 p-6">
             <p className="max-w-sm text-center text-muted-foreground text-sm">
-              {allHidden ? 'All layers hidden' : (error ?? 'Preparing preview…')}
+              {allHidden ? 'All layers hidden' : imageFailed ? 'Preview unavailable' : error}
             </p>
           </div>
         )}
+        {showPreview && !loaded && !error ? <PreviewLoading /> : null}
+        {showPreview && error ? (
+          <p role="alert" className="absolute bottom-7 left-7 right-7 rounded-md bg-background p-2 text-sm">
+            {error}
+          </p>
+        ) : null}
         {showPreview && onionSkinToggle ? (
           <div className="absolute top-7 left-7 md:top-9 md:left-9">{onionSkinToggle}</div>
         ) : null}
 
         <div className="absolute top-7 right-7 flex flex-col items-end gap-2 md:top-9 md:right-9">
           <div className="md:hidden">{rollAction}</div>
-          {imageSrc && showPreview && !rasterPending ? <ShareArt src={imageSrc} /> : null}
+          {imageSrc && showPreview && !error && !pending ? <ShareArt src={imageSrc} /> : null}
         </div>
-        {rasterPending && !allHidden ? (
+        {showPreview && loaded && (pending || loaded !== imageSrc) && !error ? (
           <div
             role="status"
             className="pointer-events-none absolute right-7 bottom-7 flex items-center gap-1.5 rounded-full border border-border/70 bg-background/85 px-2.5 py-1 text-muted-foreground text-xs shadow-sm backdrop-blur md:right-9 md:bottom-9"
           >
-            <Loader2Icon aria-hidden="true" className="size-3.5 animate-spin" />
+            <Loader2Icon aria-hidden="true" className="size-3.5 motion-safe:animate-spin" />
             Updating preview…
           </div>
         ) : null}

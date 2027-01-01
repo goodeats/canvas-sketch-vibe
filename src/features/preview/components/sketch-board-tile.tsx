@@ -4,10 +4,11 @@ import {
   sketchColorToCss,
   visiblePaletteColors
 } from '@shared/sketch';
-import { EyeIcon, Loader2Icon } from 'lucide-react';
+import { EyeIcon } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { PreviewLoading } from '@/components/ui/preview-loading';
 import { useSketchThumbnail } from '../hooks/use-sketch-thumbnail';
 import { resolveSketchThumbnailSize } from '../thumbnails/sketch-thumbnail-key';
 
@@ -69,10 +70,9 @@ export function SketchBoardTile({ sketch, isSelected, onSelect, onOpenInFocus }:
             />
           ) : null}
           {status === 'loading' ? (
-            <span className="relative grid size-8 place-items-center rounded-full bg-background/70 text-muted-foreground shadow-sm">
-              <Loader2Icon aria-hidden="true" className="size-4 animate-spin" />
-              <span className="sr-only">Loading preview</span>
-            </span>
+            <PreviewLoading />
+          ) : status === 'error' ? (
+            <span className="relative rounded bg-background p-2 text-xs">Preview unavailable</span>
           ) : null}
         </div>
         <div className="relative flex flex-col gap-1 p-3 pt-2">
