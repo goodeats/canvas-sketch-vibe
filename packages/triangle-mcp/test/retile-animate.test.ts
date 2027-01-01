@@ -1,0 +1,110 @@
+import { ENGINE_VERSION, generate, parseRecipe } from '@canvas-sketch-vibe/triangle-core';
+import { describe, expect, it } from 'vitest';
+import { applyRetileAnimate, createRetileAnimateMapper } from '../src/retile-animate.js';
+
+const imageUri =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+function recipe() {
+  return parseRecipe({
+    schemaVersion: 1,
+    name: 'retile-animate',
+    canvas: { width: 64, height: 64, background: '#111111' },
+    layers: [
+      {
+        opacity: 1,
+        designs: {
+          layout: { style: 'tessellate', columns: 2 },
+          size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
+          palette: ['#ffffff', '#3366ff'],
+          fill: { basis: 'pixel' },
+          image: { source: { type: 'data-uri', uri: imageUri } }
+        }
+      }
+    ]
+  });
+}
+
+describe('retile animate', () => {
+  it('ramps a numeric path from the first frame to the last', () => {
+    const animated = applyRetileAnimate(
+      recipe(),
+      [{ path: 'layers.0.opacity', from: 1, to: 0.2, easing: 'linear' }],
+      2,
+      3,
+      'seed'
+    );
+    expect(animated.layers[0]?.opacity).toBe(0.2);
+  });
+
+  it('loops listed values every N frames and ping-pongs without repeating the turn', () => {
+    const looped = applyRetileAnimate(
+      recipe(),
+      [
+        {
+          path: 'layers.0.designs.fill',
+          values: [{ basis: 'pixel' }, { basis: 'palette-random' }],
+          mode: 'loop',
+          every: 2
+        }
+      ],
+      2,
+      4,
+      'seed'
+    );
+    expect(looped.layers[0]?.designs.fill).toEqual({ basis: 'palette-random' });
+
+    const ping = applyRetileAnimate(
+      recipe(),
+      [{ path: 'layers.0.opacity', values: [1, 0.5, 0.2], mode: 'pingpong', every: 1 }],
+      3,
+      5,
+      'seed'
+    );
+    expect(ping.layers[0]?.opacity).toBe(0.5);
+  });
+
+  it('picks random values from the tool seed so the same seed repeats', () => {
+    const entry = {
+      path: 'layers.0.opacity',
+      values: [1, 0.4, 0.1],
+      mode: 'random' as const,
+      every: 1
+    };
+    const opacities = (seed: string) =>
+      [0, 1, 2, 3, 4, 5, 6, 7].map(
+        (frame) => applyRetileAnimate(recipe(), [entry], frame, 8, seed).layers[0]?.opacity
+      );
+    const first = opacities('lock-seed');
+    expect(opacities('lock-seed')).toEqual(first);
+    expect(new Set(first).size).toBeGreaterThan(1);
+    expect(first.every((value) => value === 1 || value === 0.4 || value === 0.1)).toBe(true);
+  });
+
+  it('rejects unknown paths and invalid values with the path in the error', () => {
+    expect(() =>
+      createRetileAnimateMapper(recipe(), [{ path: 'layers.0.notAField', from: 0, to: 1 }], 'seed')
+    ).toThrow(/layers\.0\.notAField/);
+    expect(() =>
+      createRetileAnimateMapper(recipe(), [{ path: 'layers.0.opacity', from: 0, to: 4 }], 'seed')
+    ).toThrow(/layers\.0\.opacity/);
+  });
+
+  it('changes generated output when fill basis steps from pixel to palette', () => {
+    const mapper = createRetileAnimateMapper(
+      recipe(),
+      [
+        {
+          path: 'layers.0.designs.fill',
+          values: [{ basis: 'pixel' }, { basis: 'palette-loop' }],
+          mode: 'loop',
+          every: 1
+        }
+      ],
+      'seed'
+    );
+    const frame0 = generate(mapper!(recipe(), 0, 2), 'seed', ENGINE_VERSION);
+    const frame1 = generate(mapper!(recipe(), 1, 2), 'seed', ENGINE_VERSION);
+    expect(frame0.items.map((item) => item.fill)).not.toEqual(frame1.items.map((item) => item.fill));
+  });
+});

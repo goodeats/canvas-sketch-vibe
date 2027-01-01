@@ -19,6 +19,7 @@ import {
   MCP_UPLOAD_MAX_BYTES,
   type McpArtifactStore
 } from '../../../../server/services/mcp-artifact-store.js';
+import { createRetileAnimateMapper, type RetileAnimateEntry } from '../retile-animate.js';
 import { SafeFetchError, safeHttpsFetch } from '../safe-https-fetch.js';
 import {
   generationRecipeInput,
@@ -244,6 +245,7 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
         `Limits: decoded source frames follow the hosted sequence caps (${HOSTED_SEQUENCE_FRAME_CAP} frames, ${HOSTED_SEQUENCE_TOTAL_MAX_BYTES} bytes total); rendered GIF output must stay under ${HOSTED_SEQUENCE_OUTPUT_MAX_BYTES} bytes; embedded source images stay within the 1024px-per-side PNG limit. Over-limit calls fail with isError.`,
         'Inline recipes may omit designs.image on injected layers: the tool fills a placeholder before validation, then injects each GIF frame. https fetches send a descriptive User-Agent so CDNs that reject empty agents still serve the GIF.',
         'Pass "layers" (e.g. [0,1,2]) to inject the current frame into several layers that stack with their own fill, rotation, opacity, and blend on the same tessellation. "layer" remains for a single target. Unlisted static-only layers are dropped for now.',
+        'Optional "animate" steps recipe paths across frames: {path, values, mode: loop|pingpong|random, every} or {path, from, to, easing}. Paths are checked against the recipe schema. random is seeded from the tool seed.',
         'Requires an exact engineVersion pin (same as sequence). Animated WebP/MP4 output is out of scope for this tool.'
       ].join(' '),
       inputSchema: z.object({
@@ -305,7 +307,27 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
         loop: z
           .union([z.boolean(), z.number().int().min(0)])
           .default(true)
-          .describe('GIF loop: true/0 = forever (default), false = play once, or an explicit repeat count')
+          .describe('GIF loop: true/0 = forever (default), false = play once, or an explicit repeat count'),
+        animate: z
+          .array(
+            z.object({
+              path: z
+                .string()
+                .min(1)
+                .describe('Dot-separated recipe path after layer filtering, e.g. layers.0.opacity'),
+              values: z.array(z.unknown()).min(1).max(48).optional(),
+              mode: z.enum(['loop', 'pingpong', 'random']).optional(),
+              every: z.number().int().min(1).max(48).optional(),
+              from: z.number().finite().optional(),
+              to: z.number().finite().optional(),
+              easing: z.enum(['linear', 'ease-in', 'ease-out', 'ease-in-out', 'smootherstep']).optional()
+            })
+          )
+          .max(16)
+          .optional()
+          .describe(
+            'Optional per-frame recipe steps. Use {path, values, mode, every} or {path, from, to, easing}. Paths must be valid recipe fields.'
+          )
       }),
       annotations: {
         readOnlyHint: false,
@@ -379,6 +401,8 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
         const prepared = prepareRetileRecipe(working, listed);
         const recipe = prepared.recipe;
         assertSequenceLayers(recipe, prepared.injectLayers);
+        const animate = args.animate as RetileAnimateEntry[] | undefined;
+        const mapRecipe = createRetileAnimateMapper(recipe, animate, args.seed);
 
         const firstDelay = decoded.frames[0]?.delayMs ?? 1000 / DEFAULT_SEQUENCE_FPS;
         const inferredFps = 1000 / Math.max(clampGifDelayMs(firstDelay), 1);
@@ -398,7 +422,8 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
           input: 'inline',
           sourceFrameCount: decoded.sourceFrameCount,
           truncated: decoded.truncated,
-          signal
+          signal,
+          ...(mapRecipe !== undefined ? { mapRecipe } : {})
         });
         throwIfAborted(signal);
 
