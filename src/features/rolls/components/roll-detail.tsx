@@ -16,6 +16,7 @@ import type { ExportTarget } from '@/features/export/build-export-request';
 import { ExportSheetTrigger } from '@/features/export/export-sheet';
 import { cn } from '@/lib/utils';
 import { RejectItem } from './reject-item';
+import { useRollAnimation } from './roll-animation';
 import { RollCreated } from './roll-art';
 import { RollShareControls } from './roll-share-controls';
 import { emptyThread, RerollButton, RollThread as RollThreadPanel } from './roll-thread';
@@ -201,6 +202,7 @@ export function RollDetailProvider({
 export function RollDetailStage() {
   const detail = useRollDetail();
   const { roll } = detail;
+  const animation = useRollAnimation(roll.id);
   return (
     <div className="relative flex min-h-[50svh] flex-1 flex-col">
       <div className="relative flex min-h-[40svh] flex-1 items-center justify-center bg-mat p-4 lg:min-h-0 lg:p-8">
@@ -223,7 +225,7 @@ export function RollDetailStage() {
             }}
           >
             <img
-              src={detail.artSrc}
+              src={animation.src ?? detail.artSrc}
               alt={`${roll.recipe}, seed ${roll.seed}`}
               width={roll.canvasWidth}
               height={roll.canvasHeight}
@@ -248,6 +250,7 @@ export function RollDetailStage() {
           </button>
         )}
       </div>
+      {animation.control}
       <div className="app-detail-title-inline min-w-0 px-4 pt-4 pb-[calc(4.5rem+var(--app-tabbar,0px))]">
         <h1 className="text-2xl font-semibold tracking-tight break-words">{roll.recipe}</h1>
         <p className="text-muted-foreground mt-2 font-mono text-xs break-all tabular-nums">

@@ -3,6 +3,8 @@
 [Rolls](/rolls) is the library: every saved roll, newest first. A roll is one
 recipe with one **seed**, one **pinned engine**, and a stored PNG.
 
+Rolls saved with `retile_gif` play on the roll page and on its shared page. Pause animation shows the first frame. Play animation restarts playback. With reduced motion enabled, playback waits until you press Play animation.
+
 ## Recent and Starred
 
 - **Recent** is the full feed, with root rolls and child rolls together.
