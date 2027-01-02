@@ -32,6 +32,11 @@ export {
 export type { LayerFrameFieldsProps } from './fields/layer-frame-fields';
 export { LayerFrameFields, layerFrameFieldDefaults } from './fields/layer-frame-fields';
 export {
+  DefinedColorField,
+  PaintRangeLayout,
+  RangeColorFields
+} from './fields/paint-color-fields';
+export {
   PaletteColorList,
   PaletteHeaderAddButton,
   paletteAddColorAction
@@ -63,3 +68,5 @@ export { SidebarPanel, SidebarPanelPopover } from './shell/sidebar-panel';
 export type { SidebarPanelBodyLayout } from './shell/sidebar-panel-body';
 export { SidebarPanelBody, SidebarPanelRow } from './shell/sidebar-panel-body';
 export { SidebarPanelStack } from './shell/sidebar-panel-stack';
+export type { VisibilityToggleProps } from './shell/visibility-toggle';
+export { VisibilityToggle } from './shell/visibility-toggle';

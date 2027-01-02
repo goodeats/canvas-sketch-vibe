@@ -1,3 +1,4 @@
+import { PaintRangeLayout } from '@/components/sidebar/fields/paint-color-fields';
 import { basisOptions, ColorField, PaletteHint, SelectField, STROKE_BASES } from './field-helpers';
 import { changePaintBasis } from './paint-skip';
 import { type PaintFieldsProps, PaintSkipFields } from './paint-skip-fields';
@@ -38,7 +39,7 @@ export function LayerStrokeFields(props: PaintFieldsProps) {
         />
       ) : null}
       {strokeBasis === 'range' ? (
-        <div className="grid min-w-0 gap-2">
+        <PaintRangeLayout>
           <ColorField
             label="Stroke from"
             path={`${prefix}.designs.stroke.from`}
@@ -69,7 +70,7 @@ export function LayerStrokeFields(props: PaintFieldsProps) {
               })
             }
           />
-        </div>
+        </PaintRangeLayout>
       ) : null}
     </>
   );

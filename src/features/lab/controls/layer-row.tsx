@@ -6,12 +6,11 @@ import {
   ClipboardPaste,
   Copy,
   Ellipsis,
-  Eye,
-  EyeOff,
   GripVertical,
   Trash2
 } from 'lucide-react';
 import type { PointerEvent } from 'react';
+import { VisibilityToggle } from '@/components/sidebar/shell/visibility-toggle';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -112,17 +111,12 @@ export function LayerRow({
         />
       ) : null}
       {count > 1 ? <ControlTooltip label="Drag to reorder">{grip}</ControlTooltip> : grip}
-      <IconButton
-        type="button"
-        variant="ghost"
-        className="min-h-11 min-w-11 px-1.5"
-        aria-pressed={!hidden}
+      <VisibilityToggle
+        visible={!hidden}
+        onVisibleChange={() => onToggleHidden()}
         label={hidden ? `Show layer ${index + 1}` : `Hide layer ${index + 1}`}
-        onClick={onToggleHidden}
-      >
-        {hidden ? <EyeOff /> : <Eye />}
-        <span className="sm:hidden">{hidden ? 'Show' : 'Hide'}</span>
-      </IconButton>
+        density="comfortable"
+      />
       <button
         type="button"
         className="flex min-h-11 min-w-0 flex-1 items-center gap-1 rounded-lg px-1.5 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"

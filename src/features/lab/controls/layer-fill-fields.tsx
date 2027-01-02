@@ -1,3 +1,4 @@
+import { PaintRangeLayout } from '@/components/sidebar/fields/paint-color-fields';
 import { basisOptions, ColorField, FILL_BASES, PaletteHint, SelectField, Swatches } from './field-helpers';
 import { changePaintBasis } from './paint-skip';
 import { type PaintFieldsProps, PaintSkipFields } from './paint-skip-fields';
@@ -39,7 +40,7 @@ export function LayerFillFields(props: PaintFieldsProps) {
         />
       ) : null}
       {fill.basis === 'range' ? (
-        <div className="grid min-w-0 gap-2">
+        <PaintRangeLayout>
           <ColorField
             label="Fill from"
             path={`${prefix}.designs.fill.from`}
@@ -62,7 +63,7 @@ export function LayerFillFields(props: PaintFieldsProps) {
               })
             }
           />
-        </div>
+        </PaintRangeLayout>
       ) : null}
       {fill.basis === 'match-stroke' ? (
         <Swatches

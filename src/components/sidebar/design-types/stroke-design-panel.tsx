@@ -1,7 +1,7 @@
 import type { StrokeBasis } from '@shared/sketch';
 import { visibleStrokeFields } from '@shared/sketch';
 import type { ReactNode } from 'react';
-import { SidebarColorField } from '../fields/sidebar-color-field';
+import { DefinedColorField } from '../fields/paint-color-fields';
 import { BasisDesignPanel, BasisSelectInline } from './basis-design-panel';
 import { STROKE_BASIS_OPTIONS } from './basis-options';
 
@@ -39,7 +39,7 @@ export function StrokeDesignPanel({
       }
       popoverContent={
         definedColor ? (
-          <SidebarColorField
+          <DefinedColorField
             id="sidebar-stroke-color"
             label="Defined color"
             value={strokeColor}
