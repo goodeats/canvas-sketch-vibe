@@ -21,6 +21,7 @@ import {
   editRecipe,
   hasLabImage,
   type LayerDraft,
+  parentRollIdForLabSave,
   parseLabDraft,
   type RecipeDraft,
   setImage
@@ -455,6 +456,12 @@ function LabSession({
     if (!recipe) return;
     const name = recipe.name?.trim() || (parentRollId ? 'Untitled Roll' : fallbackName);
     const namedRecipe = { ...recipe, name };
+    const saveParentId = parentRollIdForLabSave({
+      sourceKind: source?.kind,
+      sourceName: source?.name,
+      savedName: name,
+      parentRollId
+    });
     setPending(true);
     setSaveError(null);
     try {
@@ -471,7 +478,7 @@ function LabSession({
           recipe: namedRecipe,
           seed: nextSeed,
           engineVersion,
-          ...(parentRollId ? { parentRollId } : {}),
+          ...(saveParentId ? { parentRollId: saveParentId } : {}),
           name
         })
       });
@@ -479,6 +486,7 @@ function LabSession({
         message?: string;
         issues?: LabIssue[];
         roll?: { id: string };
+        created?: boolean;
       };
       if (!response.ok || !body.roll?.id) {
         const failure = describeSaveFailure(body);
@@ -487,6 +495,13 @@ function LabSession({
         if (failure.focus) {
           focusControl({ key: 'name', label: 'Name', path: 'name' });
         }
+        return;
+      }
+      if (body.created === false) {
+        toast.message('Nothing new was added', {
+          description: 'This frame already matches the latest saved still in the thread.'
+        });
+        setParentRollId(body.roll.id);
         return;
       }
       toastSavedArtwork('Roll', 'Rolls', `/rolls/${body.roll.id}`);
