@@ -27,7 +27,12 @@ export interface McpArtifactStore {
   putUpload(bytes: Buffer): McpUploadRecord;
   getUpload(id: string): { record: McpUploadRecord; bytes: Buffer } | undefined;
   consumeUpload(id: string): { record: McpUploadRecord; bytes: Buffer } | undefined;
-  putGif(bytes: Buffer, meta: { frameCount: number; rollId?: string }): McpGifArtifactRecord;
+  getWebp(
+    id: string
+  ):
+    | { record: Omit<McpGifArtifactRecord, 'contentType'> & { contentType: 'image/webp' }; bytes: Buffer }
+    | undefined;
+  putGif(bytes: Buffer, meta: { frameCount: number; rollId?: string; webp?: Buffer }): McpGifArtifactRecord;
   gifForRoll(rollId: string): string | undefined;
   getGif(id: string): { record: McpGifArtifactRecord; bytes: Buffer } | undefined;
   rootDir: string;
@@ -76,6 +81,7 @@ export function createMcpArtifactStore(
   function gifPaths(id: string) {
     return {
       meta: join(gifsDir, `${id}.json`),
+      webp: join(gifsDir, `${id}.webp`),
       bin: join(gifsDir, `${id}.gif`)
     };
   }
@@ -149,21 +155,33 @@ export function createMcpArtifactStore(
         createdAt: new Date().toISOString()
       };
       const paths = gifPaths(id);
+      if (meta.webp) writeAtomic(paths.webp, meta.webp);
       writeAtomic(paths.bin, bytes);
       writeAtomic(paths.meta, Buffer.from(`${JSON.stringify(record)}\n`, 'utf8'));
       if (meta.rollId) byRoll.set(meta.rollId, id);
       return record;
     },
     getGif(id) {
-      const paths = gifPaths(id);
-      if (!existsSync(paths.meta) || !existsSync(paths.bin)) return undefined;
-      try {
-        const record = JSON.parse(readFileSync(paths.meta, 'utf8')) as McpGifArtifactRecord;
-        if (record.id !== id || record.contentType !== MCP_GIF_CONTENT_TYPE) return undefined;
-        return { record, bytes: readFileSync(paths.bin) };
-      } catch {
-        return undefined;
-      }
+      return readArtifact(id, 'bin');
+    },
+    getWebp(id) {
+      const found = readArtifact(id, 'webp');
+      if (!found) return undefined;
+      return {
+        bytes: found.bytes,
+        record: { ...found.record, contentType: 'image/webp', byteLength: found.bytes.length }
+      };
     }
   };
+  function readArtifact(id: string, key: 'bin' | 'webp') {
+    const paths = gifPaths(id);
+    if (!existsSync(paths.meta) || !existsSync(paths[key])) return undefined;
+    try {
+      const record = JSON.parse(readFileSync(paths.meta, 'utf8')) as McpGifArtifactRecord;
+      if (record.id !== id || record.contentType !== MCP_GIF_CONTENT_TYPE) return undefined;
+      return { record, bytes: readFileSync(paths[key]) };
+    } catch {
+      return undefined;
+    }
+  }
 }

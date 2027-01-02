@@ -407,12 +407,14 @@ export function mountMcp(
       .set('Cache-Control', 'no-store')
       .json({ id: share ? (artifacts.gifForRoll(share.rollId) ?? null) : null });
   });
-  app.get('/api/mcp/artifacts/:id.gif', (req, res, next) => {
+  app.get('/api/mcp/artifacts/:id.:format', (req, res, next) => {
     res.set('Cache-Control', 'private, no-store');
     const id = req.params.id;
-    const found = /^gif_[a-f0-9]+$/.test(id) ? artifacts.getGif(id) : undefined;
+    const { format } = req.params;
+    if (!/^gif_[a-f0-9]+$/.test(id) || (format !== 'gif' && format !== 'webp')) return res.sendStatus(404);
+    const found = format === 'webp' ? artifacts.getWebp(id) : artifacts.getGif(id);
     if (!found) return res.sendStatus(404);
-    const send = () => res.type(MCP_GIF_CONTENT_TYPE).send(found.bytes);
+    const send = () => res.type(found.record.contentType).send(found.bytes);
     const { record } = found;
     // Legacy artifacts were published at creation.
     if (

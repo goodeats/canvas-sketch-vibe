@@ -7,6 +7,7 @@ import { ENGINE_VERSION } from '@canvas-sketch-vibe/triangle-core';
 import { encodeGifBytes } from '@canvas-sketch-vibe/triangle-core/sequence';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { PNG } from 'pngjs';
+import sharp from 'sharp';
 import { afterEach, describe, it } from 'vitest';
 import { type App, createApp } from './app.js';
 
@@ -116,7 +117,12 @@ async function serve() {
 }
 
 describe('retile_gif hosted upload + tool', () => {
-  it.each(['private', 'public'])('returns %s GIF and PNG URLs without base64', async (visibility) => {
+  it.each([
+    ['private', undefined],
+    ['public', 'gif'],
+    ['public', 'webp'],
+    ['private', 'webp']
+  ])('returns %s animation URLs for %s without base64', async (visibility, format) => {
     const { base, close } = await serve();
     try {
       const denied = await fetch(`${base}/api/mcp/uploads`, {
@@ -156,6 +162,8 @@ describe('retile_gif hosted upload + tool', () => {
         arguments: {
           uploadId,
           recipe: tinyRecipe(),
+          format,
+          loop: false,
           seed: 'retile-seed',
           engineVersion: ENGINE_VERSION,
           ...(visibility === 'public' ? { visibility } : {}),
@@ -166,12 +174,15 @@ describe('retile_gif hosted upload + tool', () => {
       const structured = result.structuredContent as {
         rollId: string;
         gifId: string;
+        animationUrl: string;
+        webpUrl?: string;
+        format: string;
         frameCount: number;
         gifUrl: string;
         pngUrl: string;
         visibility: string;
         rollUrl: string;
-        shareUrls?: { gif: string; png: string };
+        shareUrls?: { webp?: string; gif: string; png: string };
       };
       assert.equal(structured.frameCount, 2);
       assert.match(structured.rollId, /.+/);
@@ -202,6 +213,24 @@ describe('retile_gif hosted upload + tool', () => {
       const gifBytes = Buffer.from(await gifResponse.arrayBuffer());
       assert.equal(gifBytes.subarray(0, 6).toString('ascii'), 'GIF89a');
 
+      assert.equal(structured.format, format ?? 'gif');
+      if (format === 'webp') {
+        assert.equal(structured.animationUrl, structured.webpUrl);
+        assert.equal(structured.webpUrl, structured.gifUrl.replace(/\.gif$/, '.webp'));
+        if (share) assert.equal(structured.shareUrls?.webp, structured.webpUrl);
+        const response = await fetch(base + new URL(structured.animationUrl).pathname);
+        assert.equal(response.headers.get('content-type'), 'image/webp');
+        assert.match(response.headers.get('cache-control') ?? '', /no-store/);
+        const image = sharp(Buffer.from(await response.arrayBuffer()), { animated: true });
+        const meta = await image.metadata();
+        assert.equal(meta.pages, 2);
+        assert.deepEqual(meta.delay, [40, 200]);
+        assert.equal(meta.loop, 1);
+        assert.equal((await image.raw().toBuffer({ resolveWithObject: true })).info.height, 128);
+      } else {
+        assert.equal(structured.animationUrl, structured.gifUrl);
+        assert.equal(structured.webpUrl, undefined);
+      }
       await client.close();
     } finally {
       await close();

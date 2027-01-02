@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { ENGINE_VERSION, parseRecipe } from '@canvas-sketch-vibe/triangle-core';
 import { encodeGifBytes } from '@canvas-sketch-vibe/triangle-core/sequence';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
+import sharp from 'sharp';
 import { describe, expect, it, vi } from 'vitest';
 import { openAppStore } from '../../../server/persistence/index.js';
 import { decodeGifFrames } from '../../../server/services/decode-gif.js';
@@ -185,7 +186,7 @@ it('rejects extra arguments before upload use and seeds pixel skips for inline a
       ]
     };
     const remove = vi.spyOn(background, 'removeBackgroundFromPng').mockImplementation(async (png) => png);
-    const common = { engineVersion: ENGINE_VERSION, removeBackground: true };
+    const common = { engineVersion: ENGINE_VERSION, removeBackground: true, format: 'webp' };
     const uploadId = artifacts.putUpload(gif).id;
     const bad = await client.callTool({
       name: 'retile_gif',
@@ -207,6 +208,13 @@ it('rejects extra arguments before upload use and seeds pixel skips for inline a
       });
       expect(result.isError, JSON.stringify(result.content)).toBeFalsy();
       const { gifId } = result.structuredContent as { gifId: string };
+      const artifact = artifacts.getWebp(gifId);
+      if (!artifact) throw new Error('Missing WebP');
+      const webp = sharp(artifact.bytes, { animated: true });
+      expect(await webp.metadata()).toMatchObject({ pages: 2, loop: 0, delay: [40, 200] });
+      const alpha = await webp.extractChannel('alpha').raw().toBuffer();
+      expect(alpha.includes(0)).toBe(true);
+      expect(alpha.includes(255)).toBe(true);
       const decoded = await decodeGifFrames(artifacts.getGif(gifId)!.bytes, {
         maxFrames: 2,
         label: 'result'
