@@ -16,6 +16,7 @@ function args(intent: string, payload: unknown, pathname = '/prompts/p1') {
       duplicateSketch: async () => ({ id: 'x' }) as never,
       renameSketch: async () => ({ id: 'x' }) as never
     },
+    templateService: {} as HostServices['templateService'],
     sketchAssetService: {
       uploadAsset: async () => ({}) as never,
       getAsset: async () => ({ buffer: Buffer.alloc(0), mimeType: 'image/png' }),

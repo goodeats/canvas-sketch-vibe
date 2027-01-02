@@ -130,6 +130,8 @@ export default [
     ]),
     ...prefix('templates', [
       index(`${pages}/templates._index.tsx`),
+      // Static path before :templateId so "new" is never read as a template id.
+      route('new', `${pages}/templates.new.tsx`),
       route(':templateId', `${pages}/templates.$templateId.tsx`)
     ]),
     route('generate', `${pages}/generate.tsx`)

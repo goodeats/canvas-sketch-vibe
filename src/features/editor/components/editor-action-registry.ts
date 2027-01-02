@@ -1,4 +1,5 @@
 import type { SketchListItem } from '@shared/sketch';
+import type { RefObject } from 'react';
 import type { ActionMenuItem } from '@/components/ui/action-menu';
 
 export interface EditorActionHandlers {
@@ -6,6 +7,7 @@ export interface EditorActionHandlers {
   onRequestDelete: () => void;
   onRequestDuplicate: () => void;
   onRequestRename: () => void;
+  onRequestSaveAsTemplate: (opener?: RefObject<HTMLElement | null>) => void;
   onReset: () => void;
   onSave: () => void;
 }
@@ -17,8 +19,11 @@ export interface EditorActionRenderContext {
   isPersisted: boolean;
   isRenaming: boolean;
   isSaving: boolean;
+  isSavingAsTemplate: boolean;
   isSubmitDisabled: boolean;
   selectedSketch: SketchListItem | null;
+  /** Button that opened the menu. Dialogs hand focus back to it. */
+  menuTriggerRef?: RefObject<HTMLButtonElement | null>;
 }
 
 export interface EditorSecondaryActionDefinition {
@@ -63,6 +68,14 @@ export const EDITOR_SECONDARY_ACTION_REGISTRY: EditorSecondaryActionDefinition[]
     label: (ctx) => (ctx.isDuplicating ? 'Duplicating...' : 'Duplicate'),
     disabled: (ctx) => ctx.isDuplicating,
     run: (ctx) => ctx.handlers.onRequestDuplicate()
+  },
+  {
+    id: 'save-as-template',
+    order: 25,
+    visible: (ctx) => ctx.isPersisted,
+    label: (ctx) => (ctx.isSavingAsTemplate ? 'Saving template...' : 'Save as template'),
+    disabled: (ctx) => ctx.isSavingAsTemplate,
+    run: (ctx) => ctx.handlers.onRequestSaveAsTemplate(ctx.menuTriggerRef)
   },
   {
     id: 'delete',

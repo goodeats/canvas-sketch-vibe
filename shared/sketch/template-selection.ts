@@ -21,12 +21,15 @@ export function resolveTemplateExampleId(value?: string): string {
   return DEFAULT_TEMPLATE_EXAMPLE_ID;
 }
 
+/** A sketch's own `templateDocument` copy wins over the built-in named by `templateExampleId`. */
 export function resolveTemplateDocumentForSketch(
   templateExampleId: string | undefined,
-  triangleSize: number
+  triangleSize: number,
+  templateDocument?: TemplateDocument
 ): TemplateDocument {
-  const example = getTemplateExampleById(resolveTemplateExampleId(templateExampleId));
-  const base = normalizeTemplateDocument(example?.document ?? DEFAULT_TRIANGLE_TEMPLATE_DOCUMENT);
+  const source =
+    templateDocument ?? getTemplateExampleById(resolveTemplateExampleId(templateExampleId))?.document;
+  const base = normalizeTemplateDocument(source ?? DEFAULT_TRIANGLE_TEMPLATE_DOCUMENT);
 
   return scaleTemplateDocumentLayers(base, triangleSize);
 }

@@ -35,6 +35,7 @@ export function useSketchActions() {
     isCreating: busy && intent === 'create',
     isDuplicating: busy && intent === 'duplicate',
     isRenaming: busy && intent === 'rename',
+    isSavingAsTemplate: busy && intent === 'save-as-template',
     handleCreate: (draft: SketchDraft) => {
       posthog.capture('sketch_creation_submitted');
       submit(intentFormData('create', toCreateSketchInput(draft)), { method: 'post' });
@@ -54,6 +55,10 @@ export function useSketchActions() {
     handleRename: (name: string) => {
       posthog.capture('sketch_renamed');
       submit(intentFormData('rename', { name }), { method: 'post' });
+    },
+    handleSaveAsTemplate: (name: string) => {
+      posthog.capture('sketch_saved_as_template');
+      submit(intentFormData('save-as-template', { name }), { method: 'post' });
     },
     actionError: actionData?.ok === false ? actionData.message : null
   };

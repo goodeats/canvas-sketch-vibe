@@ -19,6 +19,8 @@ import { createTemplateGeometry } from './template-geometry';
 
 export { getEquilateralCircumradius } from '@shared/sketch';
 
+type SketchTemplateParams = Pick<SketchParams, 'templateExampleId' | 'templateDocument'>;
+
 export function resolveTriangleSize(triangle: ScriptTriangleSpec): number {
   if (triangle.size != null && triangle.size > 0) {
     return triangle.size;
@@ -36,9 +38,13 @@ export function createTriangleGeometry(size: number): THREE.BufferGeometry {
 
 export function createTriangleGeometryForTemplate(
   size: number,
-  templateExampleId: string | undefined
+  template: SketchTemplateParams
 ): THREE.BufferGeometry {
-  const document = resolveTemplateDocumentForSketch(templateExampleId, size);
+  const document = resolveTemplateDocumentForSketch(
+    template.templateExampleId,
+    size,
+    template.templateDocument
+  );
   return createTemplateGeometry(document);
 }
 
@@ -46,11 +52,11 @@ export function createTriangleGeometryForTemplate(
 export function createStrokeTriangleGeometry(
   size: number,
   lineWidthPx: number,
-  templateExampleId?: string
+  template: SketchTemplateParams
 ): THREE.BufferGeometry {
   const outerRadius = getEquilateralCircumradius(size) + lineWidthPx;
   const outerSize = outerRadius * Math.sqrt(3);
-  return createTriangleGeometryForTemplate(outerSize, templateExampleId);
+  return createTriangleGeometryForTemplate(outerSize, template);
 }
 
 export function randomRange(min: number, max: number, random: RandomFn = Math.random): number {

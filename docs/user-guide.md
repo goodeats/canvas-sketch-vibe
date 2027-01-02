@@ -147,6 +147,18 @@ Three related ideas control how triangles look; they live in different places on
 
 Names can overlap (e.g. a “Burst” scene preset and **Placement → Burst**). The scene preset sets starting defaults; the Layout panel is where you fine-tune arrangement on the active layer. We may rename **Scene preset** to **Sketch template** later — same idea, clearer label.
 
+### Reuse a shape with templates
+
+A **template** is a shape you can reuse in sketches. Open **Templates** from the workspace picker above the left list. **Mine** holds the templates you saved. **Starters** come with the app and never change.
+
+- **Make one:** click **New template**, name it, edit the shape, then click **Create template**.
+- **Change one:** edit it, then click **Save**. Editing a starter shows **Save a copy** instead, which adds your version to **Mine**.
+- **Copy, rename, or delete one:** use the **⋯** menu. On a starter, click **Duplicate**.
+- **Use one:** click **Start sketch**. A new sketch opens with that shape, sized to match the template.
+- **Keep a shape from a sketch:** in the sketch, open the **Sketch** menu and choose **Save as template**. Save the sketch first, because the template uses the saved version.
+
+A sketch keeps its own copy of the shape. Changing or deleting the template never changes the sketch, and changing the sketch never changes the template. To see the template's changes in a sketch, start a new one from it.
+
 ### Undo edits to what’s on disk
 
 Use **Reset** to reload the last saved version from disk and discard unsaved edits in the form (ask the project owner if you’re unsure — “reset” only affects that sketch’s editor state).

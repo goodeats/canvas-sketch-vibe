@@ -126,11 +126,7 @@ export function mountSketch(
       const rotation = new THREE.Euler(triangle.rotationX, triangle.rotationY, triangle.rotationZ);
 
       if (triangle.lineWidth && triangle.lineWidth > 0 && triangle.strokeColor) {
-        const strokeGeometry = createStrokeTriangleGeometry(
-          size,
-          triangle.lineWidth,
-          sketch.params.templateExampleId
-        );
+        const strokeGeometry = createStrokeTriangleGeometry(size, triangle.lineWidth, sketch.params);
         const strokeColor = resolveSketchColorForMaterial(triangle.strokeColor, triangle.opacity);
         const strokeMaterial = new THREE.MeshBasicMaterial({
           color: strokeColor.color,
@@ -144,7 +140,7 @@ export function mountSketch(
         group.add(strokeMesh);
       }
 
-      const geometry = createTriangleGeometryForTemplate(size, sketch.params.templateExampleId);
+      const geometry = createTriangleGeometryForTemplate(size, sketch.params);
       const fillColor = resolveSketchColorForMaterial(
         triangle.color || resolvePrimaryPaletteColor(sketch.params.palette, sketch.params.fillColor),
         triangle.opacity

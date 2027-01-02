@@ -1,3 +1,4 @@
+import type { TemplateDocument } from '../templates/index.js';
 import type {
   compassDirections,
   fillBases,
@@ -126,6 +127,8 @@ export interface SketchParams {
   bandCount: number;
   /** Template example id from /templates — controls each tile's circumcircle path. */
   templateExampleId: string;
+  /** This sketch's own copy of a template. Takes precedence over `templateExampleId`. */
+  templateDocument?: TemplateDocument;
 }
 
 export interface SketchLayer {

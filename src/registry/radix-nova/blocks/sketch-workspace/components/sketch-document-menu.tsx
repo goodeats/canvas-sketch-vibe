@@ -3,7 +3,7 @@ import {
   resolveEditorMenuItems
 } from '@features/editor/components/editor-action-registry';
 import { ChevronDownIcon } from 'lucide-react';
-import { type Ref, useRef } from 'react';
+import { type RefObject, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -16,11 +16,11 @@ import {
 interface SketchDocumentMenuProps {
   ctx: EditorActionRenderContext;
   onOpenMetadata: () => void;
-  triggerRef?: Ref<HTMLButtonElement>;
+  triggerRef?: RefObject<HTMLButtonElement | null>;
 }
 
 export function SketchDocumentMenu({ ctx, onOpenMetadata, triggerRef }: SketchDocumentMenuProps) {
-  const menuItems = resolveEditorMenuItems(ctx);
+  const menuItems = resolveEditorMenuItems({ ...ctx, menuTriggerRef: triggerRef });
   const keepFocusRef = useRef(false);
 
   return (

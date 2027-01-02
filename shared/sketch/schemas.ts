@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { templateDocumentSchema } from '../templates/index.js';
 import {
   fillBases,
   imageFits,
@@ -267,7 +268,8 @@ export const sketchParamsSchema = z.object({
     .string()
     .trim()
     .min(1)
-    .transform((value) => resolveTemplateExampleId(value))
+    .transform((value) => resolveTemplateExampleId(value)),
+  templateDocument: templateDocumentSchema.optional()
 }) satisfies z.ZodType<SketchParams>;
 
 export const partialSketchParamsSchema = sketchParamsSchema.partial();

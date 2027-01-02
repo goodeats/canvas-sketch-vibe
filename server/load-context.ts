@@ -19,6 +19,7 @@ import { createSavedDesigns } from './services/saved-design-service.js';
 import { createShares } from './services/share-service.js';
 import { sketchAssetService } from './services/sketch-asset-service.js';
 import { sketchService } from './services/sketch-service.js';
+import { templateService } from './services/template-service.js';
 
 /** Owner uses the main art DB; staging test user gets an isolated sibling file (PAT-440). */
 function artStoreForSession(app: App, session: ReturnType<typeof signedIn>): AppStore {
@@ -62,6 +63,7 @@ export function createHostServices(app: App, request: Request) {
         }
       : undefined,
     sketchService,
+    templateService,
     sketchAssetService,
     imageGenerationService,
     batches: createBatches(artStore, ownerDemo),

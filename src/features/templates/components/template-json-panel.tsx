@@ -1,5 +1,4 @@
-import type { TemplateDocument } from '@shared/templates';
-import { normalizeTemplateDocument } from '@shared/templates';
+import { parseTemplateDocument, type TemplateDocument } from '@shared/templates';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -11,60 +10,59 @@ interface TemplateJsonPanelProps {
 }
 
 export function TemplateJsonPanel({ document, onApply }: TemplateJsonPanelProps) {
-  const [draft, setDraft] = useState(() => JSON.stringify(document, null, 2));
+  const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const serialized = JSON.stringify(document, null, 2);
+  const reset = () => {
+    setDraft(null);
+    setError(null);
+  };
 
   const handleApply = () => {
+    if (draft === null) {
+      return;
+    }
     try {
-      const parsed = JSON.parse(draft) as unknown;
-      const normalized = normalizeTemplateDocument(parsed);
-
-      if (!normalized.layers.length) {
-        throw new Error('Document must include at least one layer.');
-      }
-
-      onApply(normalized);
-      setError(null);
+      onApply(parseTemplateDocument(JSON.parse(draft)));
+      reset();
     } catch (applyError) {
-      setError(applyError instanceof Error ? applyError.message : 'Invalid JSON.');
+      setError(
+        applyError instanceof SyntaxError
+          ? 'This is not valid JSON. Check for a missing comma, quote or bracket.'
+          : applyError instanceof Error
+            ? applyError.message
+            : 'This JSON does not describe a template.'
+      );
     }
   };
 
   return (
-    <div className="space-y-2 rounded-lg border border-border/60 bg-muted/10 p-3">
-      <div className="flex items-center justify-between gap-2">
-        <Label
-          htmlFor="template-json"
-          className="text-xs font-medium uppercase tracking-wide text-muted-foreground"
-        >
-          Agent JSON
-        </Label>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="h-7 text-xs"
-          onClick={() => {
-            setDraft(serialized);
-            setError(null);
-          }}
-        >
-          Sync from form
-        </Button>
-      </div>
+    <div className="grid gap-2 border-t border-hairline px-1 pt-4">
+      <Label htmlFor="template-json" className="text-label">
+        Shape JSON
+      </Label>
       <Textarea
         id="template-json"
-        value={draft}
+        value={draft ?? JSON.stringify(document, null, 2)}
         onChange={(event) => setDraft(event.target.value)}
-        className="min-h-[140px] font-mono text-[11px] leading-relaxed"
+        className="field-sizing-fixed h-40 font-mono leading-relaxed md:text-xs"
         spellCheck={false}
+        aria-invalid={error !== null}
+        aria-describedby={error ? 'template-json-error' : undefined}
       />
-      {error ? <p className="text-xs text-destructive">{error}</p> : null}
-      <Button type="button" size="sm" className="w-full" onClick={handleApply}>
-        Apply JSON to form
-      </Button>
+      {error ? (
+        <p id="template-json-error" role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      ) : null}
+      <div className="flex gap-2">
+        <Button type="button" size="sm" variant="outline" disabled={draft === null} onClick={handleApply}>
+          Apply JSON
+        </Button>
+        <Button type="button" size="sm" variant="ghost" disabled={draft === null} onClick={reset}>
+          Undo JSON edits
+        </Button>
+      </div>
     </div>
   );
 }

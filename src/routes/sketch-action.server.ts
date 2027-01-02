@@ -1,6 +1,7 @@
 import { type ActionFunctionArgs, data, redirect } from 'react-router';
 import { readIntent } from '@/lib/intent-form';
 import { type ActionResult, actionFailure } from './http-data.server';
+import { saveSketchAsTemplate } from './template-action.server';
 
 export async function handleSketchAction({ request, context }: ActionFunctionArgs, sketchId?: string) {
   const { intent, payload } = await readIntent(request);
@@ -41,6 +42,15 @@ export async function handleSketchAction({ request, context }: ActionFunctionArg
         }
         const sketch = await context.sketchService.renameSketch(sketchId, payload);
         return redirect(`/sketches/${sketch.id}`);
+      }
+      case 'save-as-template': {
+        if (!sketchId) {
+          return data({ ok: false, message: 'Create the sketch first.' } satisfies ActionResult, {
+            status: 400
+          });
+        }
+        const template = await saveSketchAsTemplate(context, sketchId, payload);
+        return redirect(`/templates/${template.id}`);
       }
       default:
         return data({ ok: false, message: `Unknown intent: ${intent}` } satisfies ActionResult, {

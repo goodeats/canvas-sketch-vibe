@@ -7,9 +7,10 @@ import { SketchSidebar } from '@features/sketches/components/sketch-sidebar';
 import { useSketchActions } from '@features/sketches/hooks/use-sketch-actions';
 import { useSketchDraft } from '@features/sketches/hooks/use-sketch-draft';
 import type { SketchWorkspaceMode } from '@features/sketches/model/sketch-workspace-mode';
+import { TemplateNameDialog } from '@features/templates/components/template-name-dialog';
 import type { SketchListItem } from '@shared/sketch';
 import { resolveNextSketchSequence } from '@shared/sketch';
-import { useMemo, useState } from 'react';
+import { type RefObject, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { WorkspaceModeSelect } from '@/components/layout/workspace-mode-toggle';
 import { Card, CardContent } from '@/components/ui/card';
@@ -57,11 +58,13 @@ function LoadedWorkspace({ mode, sketches, selectedSketch = null }: SketchWorksp
     isCreating,
     isDuplicating,
     isRenaming,
+    isSavingAsTemplate,
     handleCreate,
     handleSave,
     handleDelete,
     handleDuplicate,
     handleRename,
+    handleSaveAsTemplate,
     actionError
   } = useSketchActions();
 
@@ -75,6 +78,8 @@ function LoadedWorkspace({ mode, sketches, selectedSketch = null }: SketchWorksp
   const { dialog, submitAction } = useUnsavedChangesGuard(isDirty);
   const [isRenameOpen, setIsRenameOpen] = useState(false);
   const [isDuplicateOpen, setIsDuplicateOpen] = useState(false);
+  const [isSaveAsTemplateOpen, setIsSaveAsTemplateOpen] = useState(false);
+  const [saveAsTemplateOpener, setSaveAsTemplateOpener] = useState<RefObject<HTMLElement | null>>();
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [previewMode, setPreviewMode] = usePreviewMode();
 
@@ -150,6 +155,7 @@ function LoadedWorkspace({ mode, sketches, selectedSketch = null }: SketchWorksp
               isCreating={isCreating}
               isDuplicating={isDuplicating}
               isRenaming={isRenaming}
+              isSavingAsTemplate={isSavingAsTemplate}
               onDraftChange={setDraft}
               onSave={(values) =>
                 submitAction(() => {
@@ -161,6 +167,10 @@ function LoadedWorkspace({ mode, sketches, selectedSketch = null }: SketchWorksp
               onRequestDelete={() => setIsDeleteOpen(true)}
               onRequestDuplicate={() => setIsDuplicateOpen(true)}
               onRequestRename={() => setIsRenameOpen(true)}
+              onRequestSaveAsTemplate={(opener) => {
+                setSaveAsTemplateOpener(opener);
+                setIsSaveAsTemplateOpen(true);
+              }}
               onReset={resetDraft}
             />
           </div>
@@ -197,6 +207,19 @@ function LoadedWorkspace({ mode, sketches, selectedSketch = null }: SketchWorksp
             handleDuplicate(name.trim());
             setIsDuplicateOpen(false);
           }}
+        />
+      ) : null}
+
+      {selectedSketch ? (
+        <TemplateNameDialog
+          open={isSaveAsTemplateOpen}
+          title="Save as template"
+          description="Saves this sketch's triangle shape. Colors and layout stay with the sketch."
+          submitLabel="Save template"
+          defaultName={selectedSketch.name}
+          returnFocusRef={saveAsTemplateOpener}
+          onOpenChange={setIsSaveAsTemplateOpen}
+          onSubmit={handleSaveAsTemplate}
         />
       ) : null}
 
