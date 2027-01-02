@@ -1,4 +1,10 @@
-import { assertReleasedEngine, parseRecipe, type Recipe } from '@canvas-sketch-vibe/triangle-core';
+import {
+  assertReleasedEngine,
+  ENGINE_VERSION,
+  engineVersionAtLeast,
+  parseRecipe,
+  type Recipe
+} from '@canvas-sketch-vibe/triangle-core';
 import {
   assertSequenceFps,
   assertSequenceLayers,
@@ -130,7 +136,8 @@ export function resolveRetileTargetLayers(input: { layer?: number; layers?: numb
 
 export function prepareRetileRecipe(
   recipe: Recipe,
-  listed: readonly number[]
+  listed: readonly number[],
+  engineVersion: string = ENGINE_VERSION
 ): {
   recipe: Recipe;
   injectLayers: number[];
@@ -142,7 +149,23 @@ export function prepareRetileRecipe(
       throw new McpCallerError(`triangle retile_gif: layer ${index} is outside this recipe (0..${last})`);
     }
   }
-  return { recipe, injectLayers: originalOrder };
+  if (!engineVersionAtLeast(engineVersion, '2.16.0')) return { recipe, injectLayers: originalOrder };
+  // The engine stacks paints, so a none paint alone never masks a pixel.
+  const layers = recipe.layers.map((layer) => {
+    const { fills, layout } = layer.designs;
+    if (
+      fills?.length !== 2 ||
+      fills[0]?.basis !== 'pixel' ||
+      fills[1]?.basis !== 'none' ||
+      fills.some((paint) => paint.hidden) ||
+      layout.style === 'random' ||
+      layout.style === 'flow' ||
+      layout.skipRatio !== undefined
+    )
+      return layer;
+    return { ...layer, designs: { ...layer.designs, layout: { ...layout, skipRatio: 0.5 } } };
+  });
+  return { recipe: { ...recipe, layers }, injectLayers: originalOrder };
 }
 
 function scaleRecipeCanvas(recipe: Recipe, width: number): Recipe {
@@ -209,6 +232,89 @@ async function loadGifBytes(
   return { bytes, label: 'GIF' };
 }
 
+const retileInput = z.strictObject({
+  visibility: z.enum(['private', 'public']).default('private'),
+  url: z
+    .string()
+    .url()
+    .optional()
+    .describe('https URL of a GIF fetched server-side (SSRF-safe; size and timeout limited)'),
+  uploadId: z.string().min(1).optional().describe('Id returned by POST /api/mcp/uploads for a GIF body'),
+  recipe: generationRecipeInput.optional(),
+  name: storedName.optional(),
+  seed: z.string().min(1).describe('Seed locked across every frame'),
+  engineVersion: z
+    .string()
+    .min(1)
+    .describe('Exact retained engine SemVer. Required; no fallback to the latest engine'),
+  layer: z
+    .number()
+    .int()
+    .min(0)
+    .optional()
+    .describe('Single layer whose designs.image receives each frame (default 0). Prefer "layers" for stacks'),
+  layers: z
+    .array(z.number().int().min(0))
+    .min(1)
+    .max(8)
+    .optional()
+    .describe(
+      'Layer indexes that each receive the current frame and stack. Indexes refer to the original recipe'
+    ),
+  fps: z
+    .number()
+    .min(1)
+    .max(RETILE_GIF_FPS_MAX)
+    .optional()
+    .describe(
+      `When set, resample every frame to 1/fps seconds instead of preserving source delays (1–${RETILE_GIF_FPS_MAX})`
+    ),
+  maxFrames: z
+    .number()
+    .int()
+    .min(1)
+    .max(HOSTED_SEQUENCE_FRAME_CAP)
+    .optional()
+    .describe(`Keep at most this many source frames (1–${HOSTED_SEQUENCE_FRAME_CAP})`),
+  width: z
+    .number()
+    .int()
+    .min(64)
+    .max(4096)
+    .optional()
+    .describe('Optional output canvas width in pixels; height scales to preserve aspect'),
+  loop: z
+    .union([z.boolean(), z.number().int().min(0)])
+    .default(true)
+    .describe('GIF loop: true/0 = forever (default), false = play once, or an explicit repeat count'),
+  removeBackground: z
+    .boolean()
+    .optional()
+    .describe(
+      'When true, cut the subject out of each GIF frame with on-server U²-NetP before tiling (alpha mask; no paid API)'
+    ),
+  animate: z
+    .array(
+      z.object({
+        path: z
+          .string()
+          .min(1)
+          .describe('Dot-separated recipe path in the original recipe, e.g. layers.0.opacity'),
+        values: z.array(z.unknown()).min(1).max(48).optional(),
+        mode: z.enum(['loop', 'pingpong', 'random']).optional(),
+        every: z.number().int().min(1).max(48).optional(),
+        from: z.number().finite().optional(),
+        to: z.number().finite().optional(),
+        easing: z.enum(['linear', 'ease-in', 'ease-out', 'ease-in-out', 'smootherstep']).optional()
+      })
+    )
+    .max(16)
+    .optional()
+    .describe(
+      'Optional per-frame recipe steps. Use {path, values, mode, every} or {path, from, to, easing}. Paths must be valid recipe fields.'
+    )
+});
+
 export const registerRetileGif: RegisterTools = (server, ctx) => {
   const { db, publicBaseUrl, resolveRecipe, artifacts } = ctx;
 
@@ -228,94 +334,8 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
         'Optional "removeBackground" runs free on-server U²-NetP (Apache-2.0) per frame before tiling, writing an alpha mask so background tiles follow existing alpha placement/fill rules. Expect roughly +1–2s per frame on the shared CPU VM after the first-use model load (~4.6 MiB).',
         'Requires an exact engineVersion pin (same as sequence). Animated WebP/MP4 output is out of scope for this tool.'
       ].join(' '),
-      inputSchema: z.object({
-        visibility: z.enum(['private', 'public']).default('private'),
-        url: z
-          .string()
-          .url()
-          .optional()
-          .describe('https URL of a GIF fetched server-side (SSRF-safe; size and timeout limited)'),
-        uploadId: z
-          .string()
-          .min(1)
-          .optional()
-          .describe('Id returned by POST /api/mcp/uploads for a GIF body'),
-        recipe: generationRecipeInput.optional(),
-        name: storedName.optional(),
-        seed: z.string().min(1).describe('Seed locked across every frame'),
-        engineVersion: z
-          .string()
-          .min(1)
-          .describe('Exact retained engine SemVer. Required; no fallback to the latest engine'),
-        layer: z
-          .number()
-          .int()
-          .min(0)
-          .optional()
-          .describe(
-            'Single layer whose designs.image receives each frame (default 0). Prefer "layers" for stacks'
-          ),
-        layers: z
-          .array(z.number().int().min(0))
-          .min(1)
-          .max(8)
-          .optional()
-          .describe(
-            'Layer indexes that each receive the current frame and stack. Indexes refer to the original recipe'
-          ),
-        fps: z
-          .number()
-          .min(1)
-          .max(RETILE_GIF_FPS_MAX)
-          .optional()
-          .describe(
-            `When set, resample every frame to 1/fps seconds instead of preserving source delays (1–${RETILE_GIF_FPS_MAX})`
-          ),
-        maxFrames: z
-          .number()
-          .int()
-          .min(1)
-          .max(HOSTED_SEQUENCE_FRAME_CAP)
-          .optional()
-          .describe(`Keep at most this many source frames (1–${HOSTED_SEQUENCE_FRAME_CAP})`),
-        width: z
-          .number()
-          .int()
-          .min(64)
-          .max(4096)
-          .optional()
-          .describe('Optional output canvas width in pixels; height scales to preserve aspect'),
-        loop: z
-          .union([z.boolean(), z.number().int().min(0)])
-          .default(true)
-          .describe('GIF loop: true/0 = forever (default), false = play once, or an explicit repeat count'),
-        removeBackground: z
-          .boolean()
-          .optional()
-          .describe(
-            'When true, cut the subject out of each GIF frame with on-server U²-NetP before tiling (alpha mask; no paid API)'
-          ),
-        animate: z
-          .array(
-            z.object({
-              path: z
-                .string()
-                .min(1)
-                .describe('Dot-separated recipe path in the original recipe, e.g. layers.0.opacity'),
-              values: z.array(z.unknown()).min(1).max(48).optional(),
-              mode: z.enum(['loop', 'pingpong', 'random']).optional(),
-              every: z.number().int().min(1).max(48).optional(),
-              from: z.number().finite().optional(),
-              to: z.number().finite().optional(),
-              easing: z.enum(['linear', 'ease-in', 'ease-out', 'ease-in-out', 'smootherstep']).optional()
-            })
-          )
-          .max(16)
-          .optional()
-          .describe(
-            'Optional per-frame recipe steps. Use {path, values, mode, every} or {path, from, to, easing}. Paths must be valid recipe fields.'
-          )
-      }),
+      // Preserve extra keys through SDK parsing so the handler can report a caller error.
+      inputSchema: retileInput.loose().meta({ additionalProperties: false }),
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -343,6 +363,9 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
     },
     withRecipeErrors(async (args, callCtx) => {
       try {
+        const unknownKeys = Object.keys(args).filter((key) => !Object.hasOwn(retileInput.shape, key));
+        if (unknownKeys.length)
+          throw new McpCallerError(`triangle retile_gif: unknown arguments: ${unknownKeys.join(', ')}`);
         const signal = callCtx.mcpReq.signal;
         throwIfAborted(signal);
         runCallerAssert(() => assertReleasedEngine(args.engineVersion));
@@ -418,7 +441,7 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
         });
         let working = parseRecipe(ensureRetileLayerImages(resolved.recipe, listed));
         if (args.width !== undefined) working = scaleRecipeCanvas(working, args.width);
-        const prepared = prepareRetileRecipe(working, listed);
+        const prepared = prepareRetileRecipe(working, listed, args.engineVersion);
         const recipe = prepared.recipe;
         runCallerAssert(() => assertSequenceLayers(recipe, prepared.injectLayers));
         const animate = args.animate as RetileAnimateEntry[] | undefined;

@@ -283,6 +283,12 @@ server so image bytes never enter the agent context.
   multipart, not base64 JSON). https fetches send
   `User-Agent: traingles-retile/1.0 (+https://traingles.com)` so CDNs that
   reject empty agents still serve the GIF.
+- Unknown top-level arguments return a caller error naming the fields before
+  the tool reads an upload or fetches a URL.
+- On engine 2.16.0 and later, two visible `fills` entries in order, `pixel` then
+  `none`, default to a 50% cell skip on grid, tessellate and sierpinski layouts.
+  Each layer uses the same mask across frames. Changing `seed` changes the mask
+  unless the layout supplies its own `skipSeed`. An explicit `skipRatio` wins.
 - Requires `seed`, an exact `engineVersion`, and either an inline `recipe` or a
   stored `name`. Optional `fps` (1–50), `maxFrames`, `width`, `loop`, `layer`
   (default 0), and `layers` (for example `[0,1,2]`). Pass `layer` or `layers`,
