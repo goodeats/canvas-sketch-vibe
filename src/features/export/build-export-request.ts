@@ -14,6 +14,8 @@ export type ExportTarget =
       seed: string;
       canvasWidth: number;
       canvasHeight: number;
+      /** Optional flipbook caption, e.g. "Frame 4 of 7". */
+      frameLabel?: string;
     }
   | {
       kind: 'lab';
@@ -23,6 +25,7 @@ export type ExportTarget =
       title: string;
       canvasWidth: number;
       canvasHeight: number;
+      frameLabel?: string;
     };
 
 export function resolveExportPixels(

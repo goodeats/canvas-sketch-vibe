@@ -74,7 +74,7 @@ export function LabControls({
   pending: boolean;
   canSave: boolean;
   canExport: boolean;
-  exportTarget: Extract<ExportTarget, { kind: 'lab' }> | null;
+  exportTarget: ExportTarget | null;
   layerKeys: string[];
   hidden: boolean[];
   swatchHidden: LayerSwatchHidden[];
@@ -100,6 +100,8 @@ export function LabControls({
   const wide = useContext(WideControlsContext);
   const [layerPane, setLayerPane] = useState<HTMLDivElement | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
+  // Freeze the target when Export opens so flipbook playback cannot change it (PAT-510).
+  const [exportCapture, setExportCapture] = useState<ExportTarget | null>(null);
   const saveHelpId = useId();
   const phone = useAppPanelsPhoneLayout();
   const editing = recipe !== null;
@@ -164,13 +166,19 @@ export function LabControls({
         label="Export"
         aria-haspopup="dialog"
         disabled={!exportTarget || !canExport}
-        onClick={() => setExportOpen(true)}
+        onClick={() => {
+          if (!exportTarget) return;
+          setExportCapture(exportTarget);
+          setExportOpen(true);
+        }}
       >
         <Download aria-hidden="true" />
         <span className="lab-inspector-action-label min-w-0 truncate">{EXPORT_LABEL}</span>
       </IconButton>
     </div>
   );
+
+  const sheetTarget = exportCapture ?? exportTarget;
 
   return (
     <Tabs
@@ -199,8 +207,15 @@ export function LabControls({
           ) : null}
         </div>
       ) : null}
-      {exportTarget ? (
-        <ExportSheet open={exportOpen} onOpenChange={setExportOpen} target={exportTarget} />
+      {sheetTarget ? (
+        <ExportSheet
+          open={exportOpen}
+          onOpenChange={(open) => {
+            setExportOpen(open);
+            if (!open) setExportCapture(null);
+          }}
+          target={sheetTarget}
+        />
       ) : null}
       {wide && recipe && (
         <div className="flex min-h-0 flex-col border-r border-hairline text-sm">
