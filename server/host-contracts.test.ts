@@ -234,7 +234,10 @@ describe('host contracts (PAT-106)', () => {
     assert.ok(login.headers.get('content-security-policy'));
     const html = await login.text();
     assert.match(html, /Sign in with GitHub/);
-    assert.match(html, /Owner sign-in only/);
+    assert.match(html, /personal studio/);
+    assert.match(html, /Browse the gallery/);
+    assert.match(html, /Sign in with GitHub/);
+    assert.doesNotMatch(html, /[Rr]equest access/);
     assert.doesNotMatch(html, /Canvas Sketch Vibe listening/);
   });
 

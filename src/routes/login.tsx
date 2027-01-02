@@ -1,5 +1,5 @@
 import { LoginView } from '@features/auth/components/login-view';
-import { APP_NAME } from '@shared/auth/constants';
+import { APP_BRAND } from '@shared/brand';
 import { type LoaderFunctionArgs, type MetaFunction, redirect, useLoaderData } from 'react-router';
 import { pageMeta } from '@/lib/page-meta';
 
@@ -21,7 +21,7 @@ export function loader({ request, context }: LoaderFunctionArgs) {
   const message = locked
     ? 'Too many sign-in attempts. Try again later.'
     : (url.searchParams.get('message') ?? undefined);
-  return { next, message, locked, appName: APP_NAME };
+  return { next, message, locked, appName: APP_BRAND };
 }
 
 export function LoginRoute() {
