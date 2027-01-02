@@ -649,6 +649,13 @@ export function createRollFeed(store: RecipeStore): RollFeedApi {
           engineVersion: input.engineVersion
         });
         const png = renderPng(renderSvg(scene));
+        // Within a thread, skip a frame that matches the tip's rendered PNG (PAT-508).
+        if (input.parentRollId) {
+          const tip = store.getRollPng(input.parentRollId);
+          if (tip.png.equals(png)) {
+            return json({ roll: feedItem(store, tip.roll.id), created: false }, 200);
+          }
+        }
         const roll = store.addRoll({
           revisionId: saved.revision.revisionId,
           seed: input.seed,
@@ -659,7 +666,7 @@ export function createRollFeed(store: RecipeStore): RollFeedApi {
           scene,
           parentRollId: input.parentRollId
         });
-        return json({ roll: feedItem(store, roll.id) }, 201);
+        return json({ roll: feedItem(store, roll.id), created: true }, 201);
       } catch (error) {
         return failure(error, 'Could not save that roll.');
       }

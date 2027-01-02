@@ -346,6 +346,7 @@ describe('roll feed service', () => {
       assert.equal(same.kind, 'json');
       if (same.kind !== 'json') return;
       assert.equal(same.status, 201);
+      assert.equal((same.body as { created?: boolean }).created, true);
       assert.equal(store.getRevision('feed-export').revision, revisionBefore);
       const saved = (same.body as { roll: { id: string; parentRollId: string | null; seed: string } }).roll;
       assert.equal(saved.seed, 'seed-b');
@@ -364,6 +365,7 @@ describe('roll feed service', () => {
       assert.equal(child.kind, 'json');
       if (child.kind !== 'json') return;
       assert.equal(child.status, 201);
+      assert.equal((child.body as { created?: boolean }).created, true);
       const childRoll = (child.body as { roll: { id: string; parentRollId: string | null } }).roll;
       assert.equal(childRoll.parentRollId, roll.id);
       assert.equal(store.getRevision('feed-export').revision, revisionBefore + 1);
@@ -462,6 +464,58 @@ describe('roll feed service', () => {
       const bare = feed.openLab(new URL('http://127.0.0.1/lab'));
       assert.equal(bare.source, null);
       assert.equal(bare.error, null);
+    } finally {
+      store.close();
+    }
+  });
+
+  it('skips a duplicate tip frame and still appends a changed child (PAT-508)', () => {
+    const { store, roll, feed } = feedWithRoll();
+    try {
+      const rollsBefore = store.listRolls().length;
+      const duplicate = feed.createJson({
+        recipe,
+        seed: 'seed-a',
+        engineVersion: ENGINE_VERSION,
+        parentRollId: roll.id
+      });
+      assert.equal(duplicate.kind, 'json');
+      if (duplicate.kind !== 'json') return;
+      assert.equal(duplicate.status, 200);
+      assert.equal((duplicate.body as { created?: boolean }).created, false);
+      assert.equal((duplicate.body as { roll: { id: string } }).roll.id, roll.id);
+      assert.equal(store.listRolls().length, rollsBefore);
+
+      const changed = {
+        ...recipe,
+        canvas: { ...recipe.canvas, background: '#00ff00' }
+      };
+      const child = feed.createJson({
+        recipe: changed,
+        seed: 'seed-a',
+        engineVersion: ENGINE_VERSION,
+        parentRollId: roll.id
+      });
+      assert.equal(child.kind, 'json');
+      if (child.kind !== 'json') return;
+      assert.equal(child.status, 201);
+      assert.equal((child.body as { created?: boolean }).created, true);
+      const childId = (child.body as { roll: { id: string; parentRollId: string | null } }).roll.id;
+      assert.notEqual(childId, roll.id);
+      assert.equal((child.body as { roll: { parentRollId: string | null } }).roll.parentRollId, roll.id);
+
+      // Returning to an earlier look is allowed when it differs from the tip.
+      const returnToTipLook = feed.createJson({
+        recipe,
+        seed: 'seed-a',
+        engineVersion: ENGINE_VERSION,
+        parentRollId: childId
+      });
+      assert.equal(returnToTipLook.kind, 'json');
+      if (returnToTipLook.kind !== 'json') return;
+      assert.equal(returnToTipLook.status, 201);
+      assert.equal((returnToTipLook.body as { created?: boolean }).created, true);
+      assert.notEqual((returnToTipLook.body as { roll: { id: string } }).roll.id, childId);
     } finally {
       store.close();
     }

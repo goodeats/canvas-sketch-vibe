@@ -12,6 +12,7 @@ import {
   frameDraft,
   frameMode,
   MAX_IMAGE_DECODED_BYTES,
+  parentRollIdForLabSave,
   parseRecipeJson,
   pngFileError,
   removeImage,
@@ -383,5 +384,43 @@ describe('lab recipe JSON parse', () => {
 
     assert.equal(parsed.ok, true);
     if (parsed.ok) assert.throws(() => parseRecipe(parsed.draft));
+  });
+});
+
+describe('parentRollIdForLabSave (PAT-508)', () => {
+  it('starts a new thread when a renamed copy is saved', () => {
+    assert.equal(
+      parentRollIdForLabSave({
+        sourceKind: 'roll',
+        sourceName: 'Original',
+        savedName: 'Renamed copy',
+        parentRollId: 'tip-id'
+      }),
+      null
+    );
+  });
+
+  it('keeps parenting when the saved name matches the opened roll', () => {
+    assert.equal(
+      parentRollIdForLabSave({
+        sourceKind: 'roll',
+        sourceName: 'Original',
+        savedName: 'Original',
+        parentRollId: 'tip-id'
+      }),
+      'tip-id'
+    );
+  });
+
+  it('does not clear parenting for preset or recipe opens', () => {
+    assert.equal(
+      parentRollIdForLabSave({
+        sourceKind: 'preset',
+        sourceName: 'green-field',
+        savedName: 'My piece',
+        parentRollId: null
+      }),
+      null
+    );
   });
 });

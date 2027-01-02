@@ -388,6 +388,24 @@ export function parseNumeric(raw: string): number | string {
   return Number.isFinite(value) ? value : raw;
 }
 
+/**
+ * Lab save parent tip (PAT-508). A renamed copy of an opened roll starts a new
+ * thread: omit parenting when the saved name differs from the opened piece name.
+ */
+export function parentRollIdForLabSave(options: {
+  sourceKind: string | undefined;
+  sourceName: string | undefined;
+  savedName: string;
+  parentRollId: string | null;
+}): string | null {
+  const saved = options.savedName.trim();
+  const origin = options.sourceName?.trim() ?? '';
+  if (options.sourceKind === 'roll' && origin !== '' && saved !== origin) {
+    return null;
+  }
+  return options.parentRollId;
+}
+
 export type RecipeJsonResult = { ok: true; draft: RecipeDraft } | { ok: false; message: string };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
