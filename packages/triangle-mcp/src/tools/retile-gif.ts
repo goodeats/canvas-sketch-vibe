@@ -3,8 +3,10 @@ import {
   ENGINE_VERSION,
   engineVersionAtLeast,
   parseRecipe,
-  type Recipe
+  type Recipe,
+  renderSvg
 } from '@canvas-sketch-vibe/triangle-core';
+import { renderPng } from '@canvas-sketch-vibe/triangle-core/png';
 import {
   assertSequenceFps,
   assertSequenceLayers,
@@ -21,6 +23,7 @@ import {
 } from '@canvas-sketch-vibe/triangle-core/sequence';
 import { z } from 'zod';
 import { assertGifMagic, decodeGifFrames, GifDecodeError } from '../../../../server/services/decode-gif.js';
+import { encodeAnimatedWebp } from '../../../../server/services/encode-webp.js';
 import {
   MCP_UPLOAD_MAX_BYTES,
   type McpArtifactStore
@@ -233,6 +236,7 @@ async function loadGifBytes(
 }
 
 const retileInput = z.strictObject({
+  format: z.enum(['gif', 'webp']).default('gif'),
   visibility: z.enum(['private', 'public']).default('private'),
   url: z
     .string()
@@ -286,7 +290,7 @@ const retileInput = z.strictObject({
   loop: z
     .union([z.boolean(), z.number().int().min(0)])
     .default(true)
-    .describe('GIF loop: true/0 = forever (default), false = play once, or an explicit repeat count'),
+    .describe('Animation loop: true/0 = forever (default), false = play once, or an explicit repeat count'),
   removeBackground: z
     .boolean()
     .optional()
@@ -327,12 +331,12 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
         'Image bytes never return inline: the tool stores the GIF and the first frame roll, then returns ids and owner URLs by default. Set visibility to public to publish a revocable share.',
         `Pass exactly one of "url" (https, SSRF-safe fetch) or "uploadId" from POST /api/mcp/uploads (same Bearer auth / generate scope as this tool). Inline base64 is refused because it hits the hosted ${MCP_HTTP_MAX_REQUEST_BODY_BYTES}-byte (4 MiB) MCP body cap.`,
         `Timing: source frame delays are preserved by default (clamped to >= 2 centiseconds). Pass "fps" (1–${RETILE_GIF_FPS_MAX}) to resample uniformly. Optional "maxFrames" truncates the source (hosted cap ${HOSTED_SEQUENCE_FRAME_CAP}).`,
-        `Limits: decoded source frames follow the hosted sequence caps (${HOSTED_SEQUENCE_FRAME_CAP} frames, ${HOSTED_SEQUENCE_TOTAL_MAX_BYTES} bytes total); rendered GIF output must stay under ${HOSTED_SEQUENCE_OUTPUT_MAX_BYTES} bytes; embedded source images stay within the 1024px-per-side PNG limit. Over-limit calls fail with isError.`,
+        `Limits: decoded source frames follow the hosted sequence caps (${HOSTED_SEQUENCE_FRAME_CAP} frames, ${HOSTED_SEQUENCE_TOTAL_MAX_BYTES} bytes total); combined animation output must stay under ${HOSTED_SEQUENCE_OUTPUT_MAX_BYTES} bytes; embedded source images stay within the 1024px-per-side PNG limit. Over-limit calls fail with isError.`,
         'Inline recipes may omit designs.image on injected layers: the tool fills a placeholder before validation, then injects each GIF frame. https fetches send a descriptive User-Agent so CDNs that reject empty agents still serve the GIF.',
         'Pass "layers" (e.g. [0,1,2]) to inject the current frame into several layers without changing any layer layout or dropping unselected layers.',
         'Optional "animate" steps recipe paths across frames: {path, values, mode: loop|pingpong|random, every} or {path, from, to, easing}. Paths are checked against the recipe schema. random is seeded from the tool seed.',
         'Optional "removeBackground" runs free on-server U²-NetP (Apache-2.0) per frame before tiling, writing an alpha mask so background tiles follow existing alpha placement/fill rules. Expect roughly +1–2s per frame on the shared CPU VM after the first-use model load (~4.6 MiB).',
-        'Requires an exact engineVersion pin (same as sequence). Animated WebP/MP4 output is out of scope for this tool.'
+        'Requires an exact engineVersion pin (same as sequence). format defaults to gif. Set format to webp for an additional animated WebP. animationUrl points to the selected format.'
       ].join(' '),
       // Preserve extra keys through SDK parsing so the handler can report a caller error.
       inputSchema: retileInput.loose().meta({ additionalProperties: false }),
@@ -351,12 +355,17 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
         fps: z.number().nullable(),
         pngUrl: z.url(),
         gifUrl: z.url(),
+        format: z.enum(['gif', 'webp']),
+        animationUrl: z.url(),
+        webpUrl: z.url().optional(),
+        webpId: z.string().optional(),
         visibility: z.enum(['private', 'public']),
         rollUrl: z.url(),
         shareUrls: z
           .object({
             png: z.url(),
-            gif: z.url()
+            gif: z.url(),
+            webp: z.url().optional()
           })
           .optional()
       })
@@ -366,6 +375,8 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
         const unknownKeys = Object.keys(args).filter((key) => !Object.hasOwn(retileInput.shape, key));
         if (unknownKeys.length)
           throw new McpCallerError(`triangle retile_gif: unknown arguments: ${unknownKeys.join(', ')}`);
+        if (args.format === 'webp' && typeof args.loop === 'number' && args.loop > 65535)
+          throw new McpCallerError('triangle retile_gif: WebP loop must be at most 65535');
         const signal = callCtx.mcpReq.signal;
         throwIfAborted(signal);
         runCallerAssert(() => assertReleasedEngine(args.engineVersion));
@@ -483,6 +494,28 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
         });
         runCallerAssert(() => assertSequenceOutputBudget(gif.length, HOSTED_SEQUENCE_OUTPUT_MAX_BYTES));
 
+        const webp =
+          args.format === 'webp'
+            ? await encodeAnimatedWebp(
+                rendered.framePngs,
+                delaysMs,
+                loopCount,
+                (bytes) =>
+                  runCallerAssert(() =>
+                    assertSequenceOutputBudget(gif.length + bytes, HOSTED_SEQUENCE_OUTPUT_MAX_BYTES)
+                  ),
+                signal,
+                args.removeBackground
+                  ? (index) => {
+                      const scene = rendered.scenes[index]!;
+                      return renderPng(
+                        renderSvg({ ...scene, canvas: { ...scene.canvas, background: 'none' } })
+                      );
+                    }
+                  : undefined
+              )
+            : undefined;
+        throwIfAborted(signal);
         const firstPng = rendered.framePngs[0];
         const firstScene = rendered.scenes[0];
         if (!firstPng || !firstScene || !resolved.stored) {
@@ -500,6 +533,7 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
         });
 
         const artifact = artifacts.putGif(gif, {
+          webp,
           frameCount: rendered.framePngs.length,
           rollId: roll.id
         });
@@ -508,7 +542,11 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
         const rollUrl = publicBaseUrl + (share ? `/s/${share.slug}` : `/rolls/${roll.id}`);
         const pngUrl = share ? `${rollUrl}/image.png` : rollAssetUrl(publicBaseUrl, roll.id, 'png');
         const gifUrl = `${publicBaseUrl}/api/mcp/artifacts/${encodeURIComponent(artifact.id)}.gif`;
+        const webpUrl = webp ? gifUrl.replace(/\.gif$/, '.webp') : undefined;
         return result({
+          format: args.format,
+          animationUrl: webpUrl ?? gifUrl,
+          ...(webpUrl ? { webpUrl, webpId: artifact.id } : {}),
           rollId: roll.id,
           gifId: artifact.id,
           frameCount: rendered.framePngs.length,
@@ -519,7 +557,7 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
           gifUrl,
           visibility: args.visibility,
           rollUrl,
-          ...(share ? { shareUrls: { png: pngUrl, gif: gifUrl } } : {})
+          ...(share ? { shareUrls: { png: pngUrl, gif: gifUrl, ...(webpUrl ? { webp: webpUrl } : {}) } } : {})
         });
       } catch (error) {
         if (error instanceof GifDecodeError) throw new McpCallerError(error.message);
