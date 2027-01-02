@@ -150,7 +150,9 @@ test('a root with no replies shows the empty thread, and unknown api paths stay 
   const epsilon = await rollBySeed(page, 'epsilon-seed');
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/rolls/${epsilon.id}`);
-  await expect(page.getByText('No replies yet. Re-roll to start a thread from this roll.')).toBeVisible();
+  await expect(
+    page.getByText('One frame so far. Save & re-roll to add more frames for the flipbook.')
+  ).toBeVisible();
 
   const unknown = await page.request.get('/api/rolls/does-not-exist/nope', { headers: { accept: 'text/html' } });
   expect(unknown.status()).toBe(404);

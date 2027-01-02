@@ -607,7 +607,7 @@ test('a roll thread plays as a looping flipbook of its stored stills', async ({ 
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/rolls/${roll.id}`);
-  await page.getByRole('link', { name: 'Play thread' }).click();
+  await page.getByRole('link', { name: 'Flipbook' }).click();
   await expect(page).toHaveURL(new RegExp(`rollId=${roll.id}.*flipbook=1`));
 
   const player = page.locator('[data-thread-flipbook]');
@@ -654,7 +654,7 @@ test('a roll thread plays as a looping flipbook of its stored stills', async ({ 
   await expect(page.locator('[data-lab-preview] img')).toBeVisible();
 });
 
-test('Escape closes the flipbook and restores focus to Play thread (PAT-511)', async ({
+test('Escape closes the flipbook and restores focus to Flipbook (PAT-511)', async ({
   page,
   request
 }) => {
@@ -663,7 +663,7 @@ test('Escape closes the flipbook and restores focus to Play thread (PAT-511)', a
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/lab?rollId=${roll.id}`);
-  const play = page.getByRole('button', { name: 'Play thread' });
+  const play = page.getByRole('button', { name: 'Flipbook' });
   await play.click();
   const player = page.locator('[data-thread-flipbook]');
   await expect(player).toBeVisible();
@@ -816,7 +816,7 @@ test('onion skin follows the focused roll and scrubbed frame without changing ex
   expect(overlaidPng.equals(cleanPng)).toBe(true);
   expect([overlaidPng.readUInt32BE(16), overlaidPng.readUInt32BE(20)]).toEqual([120, 80]);
 
-  await page.getByRole('button', { name: 'Play thread' }).click();
+  await page.getByRole('button', { name: 'Flipbook' }).click();
   await page.getByRole('button', { name: 'Pause' }).click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('slider', { name: 'Frame' }).focus();
@@ -841,11 +841,17 @@ test('onion skin follows the focused roll and scrubbed frame without changing ex
   expect(await listRolls(request)).toEqual(before);
 });
 
-test('a one-roll thread shows a still and disables playback', async ({ page, request }) => {
+test('a one-roll flipbook shows a still, Add frame, and disables playback (PAT-506)', async ({
+  page,
+  request
+}) => {
   const roll = (await listRolls(request)).find((item) => item.seed === 'epsilon-seed');
   if (!roll) throw new Error('seeded roll was not listed');
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`/lab?rollId=${roll.id}&flipbook=1`);
+  await page.goto(`/lab?rollId=${roll.id}`);
+  await expect(page.locator('[data-lab-flipbook]')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'More Lab actions' })).toBeVisible();
+  await page.locator('[data-lab-flipbook]').click();
 
   const player = page.locator('[data-thread-flipbook]');
   await expect(player).toBeVisible();
@@ -855,9 +861,32 @@ test('a one-roll thread shows a still and disables playback', async ({ page, req
   const pingPong = player.getByLabel('Ping-pong');
   await expect(pingPong).toBeDisabled();
   await expect(pingPong).not.toBeChecked();
-  await expect(player.getByText(/Re-roll it to add a second frame/)).toBeVisible();
+  await expect(player.getByText(/One frame so far/)).toBeVisible();
+  await expect(player.getByRole('button', { name: 'Add frame' })).toBeVisible();
   await expect(player.locator('[data-frame-counter]')).toContainText('1 / 1');
   await expect(page.getByRole('button', { name: 'Onion skin' })).toHaveCount(0);
+
+  const before = idsOf(await listRolls(request));
+  await player.getByRole('button', { name: 'Add frame' }).click();
+  await expect.poll(async () => (await listRolls(request)).length).toBeGreaterThan(before.length);
+  await expect(page).toHaveURL(/flipbook=1/);
+  await expect(player.getByRole('button', { name: 'Play' })).toBeEnabled();
+});
+
+test('Smooth motion explains seed-only threads and stays on stored frames (PAT-506)', async ({
+  page,
+  request
+}) => {
+  const roll = (await listRolls(request)).find((item) => item.seed === 'thread-5');
+  if (!roll) throw new Error('seeded thread roll was not listed');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/lab?rollId=${roll.id}&flipbook=1`);
+  const player = page.locator('[data-thread-flipbook]');
+  await expect(player).toBeVisible();
+  await player.getByRole('button', { name: 'Pause' }).click();
+  await player.getByLabel('Smooth motion').check();
+  await expect(player.locator('[data-smooth-motion-reason]')).toContainText(/only differ by seed/i);
+  await expect(player.locator('[data-thread-frame]')).toHaveAttribute('src', /\/api\/rolls\/.+\.png/);
 });
 
 test('lab saves a named palette from the current layer colors', async ({ page, request }) => {

@@ -17,7 +17,7 @@ Open [Lab](/lab) and choose how to start:
   pixels) in a new canvas. The first layer samples its colors using pixel fill
   and the latest engine.
 - **Animation** opens the [MCP sequence walkthrough](/docs/mcp#sequences-over-mcp).
-  To play saved stills in Lab, open a roll from a thread and choose **Play thread**.
+  To play saved frames in Lab, open a roll from a thread and choose **Flipbook**.
 - **Open a saved recipe** lets you continue from a recipe in your library.
 
 Choose **New** in the editor to return to the start screen. If you started
@@ -53,9 +53,10 @@ screen.
 ## Compare frames in a thread
 
 Open a roll from a thread and turn on **Onion skin** in the preview to see the
-stored still before and after that roll. Choose **Play thread** to step or scrub
-through the stills. The toggle carries over between the preview and flipbook,
-where the overlays follow the frame on screen.
+stored still before and after that roll. Choose **Flipbook** to step or scrub
+through the frames. The toggle carries over between the preview and flipbook,
+where the overlays follow the frame on screen. On a phone, **Flipbook** sits in
+the top bar next to More — not only inside the menu.
 
 The previous still is slightly stronger than the next. At either end of the
 thread, you see only the adjacent still, even with playback looping. Onion skin
@@ -66,7 +67,11 @@ In the flipbook, **Ping-pong** plays forward then backward so the loop has no
 hard jump back to the first frame. A six-frame thread plays
 0,1,2,3,4,5,4,3,2,1 and repeats. The endpoints are not repeated. Manual step and
 scrub still move through the real thread frames, and the option is disabled for
-threads with two or fewer stills.
+threads with two or fewer stills. **Add frame** saves a new variation into the
+thread (Save & re-roll). **Smooth motion** interpolates compatible numeric
+recipe changes between adjacent frames at a stable seed; when frames are not
+compatible it stays on the stored stills and says why. Reduced-motion
+preferences keep the player from autoplaying.
 
 ## Preview, seed, and engine
 
