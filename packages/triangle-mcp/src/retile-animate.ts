@@ -85,26 +85,44 @@ function readPath(recipe: unknown, segments: PathSegment[], path: string): unkno
   return cursor;
 }
 
+/**
+ * Shallow-merge plain objects so a partial `{ columns: 30 }` at a layout path
+ * keeps style/angle/jitter siblings instead of replacing the whole object.
+ * Scalar writes (opacity, columns, …) replace as before.
+ */
+function mergeAssignedValue(existing: unknown, value: unknown): unknown {
+  if (isObject(existing) && isObject(value)) {
+    return { ...existing, ...value };
+  }
+  return value;
+}
+
 function setPath(recipe: JsonObject, segments: PathSegment[], path: string, value: unknown): void {
   let cursor: unknown = recipe;
-  for (const segment of segments.slice(0, -1)) {
+  // Copy-on-write parents so nested writes never mutate a shared recipe object
+  // that still backs another layer or frame (sibling fields stay on the clone).
+  for (let index = 0; index < segments.length - 1; index++) {
+    const segment = segments[index]!;
     if (Array.isArray(cursor)) {
       if (typeof segment !== 'number' || segment >= cursor.length) {
         throw new McpCallerError(
           `triangle retile_gif: animate path "${path}" does not exist (array index ${String(segment)})`
         );
       }
-      cursor = cursor[segment];
+      const child = cursor[segment];
+      const nextChild = Array.isArray(child) ? child.slice() : isObject(child) ? { ...child } : {};
+      cursor[segment] = nextChild;
+      cursor = nextChild;
       continue;
     }
     if (!isObject(cursor)) {
       throw new McpCallerError(`triangle retile_gif: animate path "${path}" cannot be written`);
     }
     const key = String(segment);
-    if (!Object.hasOwn(cursor, key) || cursor[key] === undefined) {
-      cursor[key] = {};
-    }
-    cursor = cursor[key];
+    const child = Object.hasOwn(cursor, key) ? cursor[key] : undefined;
+    const nextChild = Array.isArray(child) ? child.slice() : isObject(child) ? { ...child } : {};
+    cursor[key] = nextChild;
+    cursor = nextChild;
   }
   const last = segments.at(-1);
   if (last === undefined) {
@@ -116,13 +134,14 @@ function setPath(recipe: JsonObject, segments: PathSegment[], path: string, valu
         `triangle retile_gif: animate path "${path}" does not exist (array index ${String(last)})`
       );
     }
-    cursor[last] = value;
+    cursor[last] = mergeAssignedValue(cursor[last], value);
     return;
   }
   if (!isObject(cursor)) {
     throw new McpCallerError(`triangle retile_gif: animate path "${path}" cannot be written`);
   }
-  cursor[String(last)] = value;
+  const key = String(last);
+  cursor[key] = mergeAssignedValue(cursor[key], value);
 }
 
 function ease(name: RetileAnimateEasing, t: number): number {
@@ -160,7 +179,13 @@ function valueAt(entry: RetileAnimateEntry, frameIndex: number, frameCount: numb
   if (frameIndex >= frameCount - 1) return entry.to;
   const easing = entry.easing ?? 'linear';
   const t = frameIndex / (frameCount - 1);
-  return entry.from + (entry.to - entry.from) * ease(easing, t);
+  const raw = entry.from + (entry.to - entry.from) * ease(easing, t);
+  // Integer endpoints (e.g. tessellate columns) stay integers mid-ramp so
+  // parseRecipe accepts the value; float endpoints (opacity) keep fractions.
+  if (Number.isInteger(entry.from) && Number.isInteger(entry.to)) {
+    return Math.round(raw);
+  }
+  return raw;
 }
 
 function assertEntryShape(entry: RetileAnimateEntry, index: number): void {

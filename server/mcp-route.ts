@@ -19,6 +19,7 @@ import { mountToken } from './oauth-routes.js';
 import { oauthStore } from './oauth-store.js';
 import { personalTokens } from './personal-tokens.js';
 import { assertGifMagic, GifDecodeError } from './services/decode-gif.js';
+import { resolveArtifactSigningSecret, verifyArtifactAccess } from './services/mcp-artifact-access.js';
 import {
   createMcpArtifactStore,
   MCP_GIF_CONTENT_TYPE,
@@ -249,6 +250,7 @@ export function mountMcp(
   const oauth = auth && oauthStore(tokenPath, auth);
   if (oauth) mountToken(app, oauth);
   const grants = auth ? personalTokens(tokenPath, auth) : undefined;
+  const artifactSignSecret = resolveArtifactSigningSecret(process.env, auth?.sessionSecret);
   const handlers = new Map<string, ReturnType<typeof createHttpHandler>>();
   function forScopes(scopes?: Scope[]) {
     const key = scopes?.slice().sort().join(',') ?? 'operator';
@@ -258,6 +260,7 @@ export function mountMcp(
       dbPath,
       scopes,
       artifacts,
+      artifactSignSecret,
       batchRetryAfter: () => {
         const check = batchCheck.getStore();
         if (!check) throw new Error('Missing HTTP context');
@@ -414,12 +417,25 @@ export function mountMcp(
     if (!found) return res.sendStatus(404);
     const send = () => res.type(MCP_GIF_CONTENT_TYPE).send(found.bytes);
     const { record } = found;
-    // Legacy artifacts were published at creation.
+    // Legacy artifacts were published at creation; explicit shares stay public.
     if (
       record.access === undefined ||
       (record.rollId && (app as App).store.shares.findForRoll(record.rollId))
     )
       return send();
+
+    const expRaw = typeof req.query.exp === 'string' ? Number(req.query.exp) : Number.NaN;
+    const sig = typeof req.query.sig === 'string' ? req.query.sig : undefined;
+    if (
+      artifactSignSecret &&
+      sig !== undefined &&
+      Number.isInteger(expRaw) &&
+      verifyArtifactAccess(artifactSignSecret, { id, exp: expRaw, sig })
+    ) {
+      return send();
+    }
+
+    // Signed-in owner session can fetch private artifacts in the browser.
     owner(req, res, (error) => (error ? next(error) : send()));
   });
 

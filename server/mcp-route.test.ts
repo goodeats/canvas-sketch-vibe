@@ -760,11 +760,23 @@ describe('hosted Streamable HTTP MCP', () => {
       });
       assert.ok(!result.isError, JSON.stringify(result.content));
       const { rollId, rollUrl, pngUrl, gifUrl } = result.structuredContent as Record<string, string>;
-      const read = (url: string) => fetch(base + new URL(url).pathname, { redirect: 'manual' });
+      const read = (url: string) => {
+        const parsed = new URL(url);
+        return fetch(`${base}${parsed.pathname}${parsed.search}`, { redirect: 'manual' });
+      };
+      const unsignedGif = `${base}${new URL(gifUrl).pathname}`;
       if (visibility === 'private') {
         assert.equal((await read(rollUrl)).status, 303);
         assert.equal((await read(pngUrl)).status, 401);
-        assert.equal((await read(gifUrl)).status, 401);
+        assert.equal((await fetch(unsignedGif, { redirect: 'manual' })).status, 401);
+        assert.match(gifUrl, /[?&]sig=/);
+        assert.equal((await read(gifUrl)).status, 200);
+        const expired = new URL(gifUrl);
+        expired.searchParams.set('exp', '1');
+        assert.equal(
+          (await fetch(`${base}${expired.pathname}${expired.search}`, { redirect: 'manual' })).status,
+          401
+        );
       } else {
         assert.equal((await read(gifUrl)).status, 200);
         assert.ok(app?.store.shares.revoke(rollId));

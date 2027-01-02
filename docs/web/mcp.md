@@ -313,8 +313,17 @@ server so image bytes never enter the agent context.
   pixel/placement alpha rules. Expect roughly +1–2 seconds per frame on the
   shared CPU VM after the model is loaded; a 33-frame retile that already takes
   ~20s will grow accordingly. No paid API and no new secrets.
-- `visibility` defaults to `private`. The owner can open `rollUrl`, `pngUrl` and `gifUrl` while signed in. Set `visibility: "public"` to publish an image-only share and receive `shareUrls`. Revoking the share also removes public GIF access. The same 8 MiB rendered-output budget, 48-frame cap, and 1024px
-  source-image limit as `sequence` apply.
+- `visibility` defaults to `private`. Private `gifUrl` is a short-lived signed
+  link (HMAC, 24h) that MCP clients can fetch without a browser session; the
+  signed-in owner can also open the unsigned artifact path. Set
+  `visibility: "public"` to publish an image-only share and receive `shareUrls`.
+  Revoking the share also removes public GIF access. Estimated work is capped
+  (~1M triangle-frames; triangles × frames, ×2 with `removeBackground`) so heavy
+  calls fail with guidance instead of hanging until an MCP timeout. Per-frame
+  progress notifications are sent when the client provides a `progressToken`.
+  The same 8 MiB rendered-output budget, 48-frame cap, and 1024px source-image
+  limit as `sequence` apply. Nested `animate` paths such as
+  `layers.N.designs.layout.columns` merge into the existing layout object.
 
 ## Related
 

@@ -22,12 +22,17 @@ import {
 import { z } from 'zod';
 import { assertGifMagic, decodeGifFrames, GifDecodeError } from '../../../../server/services/decode-gif.js';
 import {
+  MCP_ARTIFACT_SIGNED_TTL_SECONDS,
+  signedArtifactGifUrl
+} from '../../../../server/services/mcp-artifact-access.js';
+import {
   MCP_UPLOAD_MAX_BYTES,
   type McpArtifactStore
 } from '../../../../server/services/mcp-artifact-store.js';
 import { removeBackgroundFromPng } from '../../../../server/services/remove-background.js';
 import { McpCallerError, runCallerAssert } from '../mcp-caller-error.js';
 import { createRetileAnimateMapper, type RetileAnimateEntry } from '../retile-animate.js';
+import { assertRetileCostBudget, RETILE_GIF_MAX_TRIANGLE_FRAMES } from '../retile-cost.js';
 import { SafeFetchError, safeHttpsFetch } from '../safe-https-fetch.js';
 import {
   generationRecipeInput,
@@ -315,8 +320,36 @@ const retileInput = z.strictObject({
     )
 });
 
+async function sendRetileProgress(
+  callCtx: {
+    mcpReq: {
+      _meta?: { progressToken?: string | number };
+      notify: (notification: { method: string; params?: Record<string, unknown> }) => Promise<void>;
+    };
+  },
+  completed: number,
+  total: number,
+  message: string
+): Promise<void> {
+  const progressToken = callCtx.mcpReq._meta?.progressToken;
+  if (typeof progressToken !== 'string' && typeof progressToken !== 'number') return;
+  try {
+    await callCtx.mcpReq.notify({
+      method: 'notifications/progress',
+      params: {
+        progressToken,
+        progress: completed,
+        total,
+        message
+      }
+    });
+  } catch {
+    // Transport may not support mid-call notifications; rendering continues.
+  }
+}
+
 export const registerRetileGif: RegisterTools = (server, ctx) => {
-  const { db, publicBaseUrl, resolveRecipe, artifacts } = ctx;
+  const { db, publicBaseUrl, resolveRecipe, artifacts, artifactSignSecret } = ctx;
 
   server.registerTool(
     'retile_gif',
@@ -324,14 +357,15 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
       title: 'Retile a GIF through a recipe',
       description: [
         'Decode an animated GIF, render every frame through one recipe + seed (source-image path), and re-encode a GIF.',
-        'Image bytes never return inline: the tool stores the GIF and the first frame roll, then returns ids and owner URLs by default. Set visibility to public to publish a revocable share.',
+        'Image bytes never return inline: the tool stores the GIF and the first frame roll, then returns ids and URLs. visibility defaults to private; private gifUrl is a short-lived signed link (and the signed-in owner can open the unsigned path). Set visibility to public to publish a revocable share.',
         `Pass exactly one of "url" (https, SSRF-safe fetch) or "uploadId" from POST /api/mcp/uploads (same Bearer auth / generate scope as this tool). Inline base64 is refused because it hits the hosted ${MCP_HTTP_MAX_REQUEST_BODY_BYTES}-byte (4 MiB) MCP body cap.`,
         `Timing: source frame delays are preserved by default (clamped to >= 2 centiseconds). Pass "fps" (1–${RETILE_GIF_FPS_MAX}) to resample uniformly. Optional "maxFrames" truncates the source (hosted cap ${HOSTED_SEQUENCE_FRAME_CAP}).`,
-        `Limits: decoded source frames follow the hosted sequence caps (${HOSTED_SEQUENCE_FRAME_CAP} frames, ${HOSTED_SEQUENCE_TOTAL_MAX_BYTES} bytes total); rendered GIF output must stay under ${HOSTED_SEQUENCE_OUTPUT_MAX_BYTES} bytes; embedded source images stay within the 1024px-per-side PNG limit. Over-limit calls fail with isError.`,
+        `Limits: decoded source frames follow the hosted sequence caps (${HOSTED_SEQUENCE_FRAME_CAP} frames, ${HOSTED_SEQUENCE_TOTAL_MAX_BYTES} bytes total); rendered GIF output must stay under ${HOSTED_SEQUENCE_OUTPUT_MAX_BYTES} bytes; estimated work must stay under ${RETILE_GIF_MAX_TRIANGLE_FRAMES} triangle-frames (triangles × frames, ×2 with removeBackground). Over-limit calls fail with isError and guidance to use fewer frames or columns.`,
         'Inline recipes may omit designs.image on injected layers: the tool fills a placeholder before validation, then injects each GIF frame. https fetches send a descriptive User-Agent so CDNs that reject empty agents still serve the GIF.',
         'Pass "layers" (e.g. [0,1,2]) to inject the current frame into several layers without changing any layer layout or dropping unselected layers.',
-        'Optional "animate" steps recipe paths across frames: {path, values, mode: loop|pingpong|random, every} or {path, from, to, easing}. Paths are checked against the recipe schema. random is seeded from the tool seed.',
+        'Optional "animate" steps recipe paths across frames: {path, values, mode: loop|pingpong|random, every} or {path, from, to, easing}. Nested numeric paths (e.g. layers.N.designs.layout.columns) merge into the existing object. random is seeded from the tool seed.',
         'Optional "removeBackground" runs free on-server U²-NetP (Apache-2.0) per frame before tiling, writing an alpha mask so background tiles follow existing alpha placement/fill rules. Expect roughly +1–2s per frame on the shared CPU VM after the first-use model load (~4.6 MiB).',
+        'Sends MCP progress notifications per frame when the client provides a progressToken, so long jobs do not idle-timeout.',
         'Requires an exact engineVersion pin (same as sequence). Animated WebP/MP4 output is out of scope for this tool.'
       ].join(' '),
       // Preserve extra keys through SDK parsing so the handler can report a caller error.
@@ -353,6 +387,8 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
         gifUrl: z.url(),
         visibility: z.enum(['private', 'public']),
         rollUrl: z.url(),
+        gifUrlExpiresAt: z.string().optional(),
+        gifUrlTtlSeconds: z.number().int().positive().optional(),
         shareUrls: z
           .object({
             png: z.url(),
@@ -446,6 +482,12 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
         runCallerAssert(() => assertSequenceLayers(recipe, prepared.injectLayers));
         const animate = args.animate as RetileAnimateEntry[] | undefined;
         const mapRecipe = createRetileAnimateMapper(recipe, animate, args.seed);
+        assertRetileCostBudget({
+          recipe,
+          frameCount: framePngs.length,
+          removeBackground: args.removeBackground === true,
+          animate
+        });
 
         const firstDelay = decoded.frames[0]?.delayMs ?? 1000 / DEFAULT_SEQUENCE_FPS;
         const inferredFps = 1000 / Math.max(clampGifDelayMs(firstDelay), 1);
@@ -466,7 +508,15 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
           sourceFrameCount: decoded.sourceFrameCount,
           truncated: decoded.truncated,
           signal,
-          ...(mapRecipe !== undefined ? { mapRecipe } : {})
+          ...(mapRecipe !== undefined ? { mapRecipe } : {}),
+          onProgress: (completed, total) => {
+            void sendRetileProgress(
+              callCtx as Parameters<typeof sendRetileProgress>[0],
+              completed,
+              total,
+              `retile_gif frame ${completed}/${total}`
+            );
+          }
         });
         throwIfAborted(signal);
 
@@ -507,7 +557,19 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
         const share = args.visibility === 'public' ? db().shares.publish(roll.id, false) : null;
         const rollUrl = publicBaseUrl + (share ? `/s/${share.slug}` : `/rolls/${roll.id}`);
         const pngUrl = share ? `${rollUrl}/image.png` : rollAssetUrl(publicBaseUrl, roll.id, 'png');
-        const gifUrl = `${publicBaseUrl}/api/mcp/artifacts/${encodeURIComponent(artifact.id)}.gif`;
+        const unsignedGifUrl = `${publicBaseUrl}/api/mcp/artifacts/${encodeURIComponent(artifact.id)}.gif`;
+        let gifUrl = unsignedGifUrl;
+        let gifUrlExpiresAt: string | undefined;
+        if (args.visibility === 'private') {
+          if (!artifactSignSecret) {
+            throw new McpCallerError(
+              'triangle retile_gif: private GIF URLs require SESSION_SECRET (or MCP_BEARER_TOKEN) so the server can mint a short-lived signed link'
+            );
+          }
+          const signed = signedArtifactGifUrl(publicBaseUrl, artifactSignSecret, artifact.id);
+          gifUrl = signed.url;
+          gifUrlExpiresAt = new Date(signed.exp * 1000).toISOString();
+        }
         return result({
           rollId: roll.id,
           gifId: artifact.id,
@@ -519,7 +581,10 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
           gifUrl,
           visibility: args.visibility,
           rollUrl,
-          ...(share ? { shareUrls: { png: pngUrl, gif: gifUrl } } : {})
+          ...(gifUrlExpiresAt !== undefined
+            ? { gifUrlExpiresAt, gifUrlTtlSeconds: MCP_ARTIFACT_SIGNED_TTL_SECONDS }
+            : {}),
+          ...(share ? { shareUrls: { png: pngUrl, gif: unsignedGifUrl } } : {})
         });
       } catch (error) {
         if (error instanceof GifDecodeError) throw new McpCallerError(error.message);

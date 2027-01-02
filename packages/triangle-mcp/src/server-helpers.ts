@@ -229,6 +229,11 @@ export type ToolContext = {
   resolveRecipe: (input: { recipe?: unknown; name?: string; save: boolean }) => ResolvedRecipe;
   /** Hosted GIF upload / retile artifact store (PAT-485). */
   artifacts?: import('../../../server/services/mcp-artifact-store.js').McpArtifactStore;
+  /**
+   * HMAC secret for short-lived private GIF URLs (SESSION_SECRET, else MCP_BEARER_TOKEN).
+   * When unset, private `gifUrl` stays owner-session-only.
+   */
+  artifactSignSecret?: string;
 };
 
 export type RegisterTools = (server: McpServer, ctx: ToolContext) => void;
