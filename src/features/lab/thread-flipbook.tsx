@@ -7,7 +7,12 @@ import { IconButton } from '@/components/ui/icon-button';
 import { Slider } from '@/components/ui/slider';
 import { RollViewerButton } from '@/features/rolls/components/roll-viewer';
 import { OnionSkin } from './onion-skin';
-import { frameImageSrc, frameNeighbours } from './thread-frames';
+import {
+  advanceFlipbookPlayback,
+  flipbookFrameIntervalMs,
+  frameImageSrc,
+  frameNeighbours
+} from './thread-frames';
 
 const FPS_OPTIONS = [4, 8, 12, 24] as const;
 const DEFAULT_FPS = 8;
@@ -82,32 +87,12 @@ export function ThreadFlipbook({
 
   useEffect(() => {
     if (!playing || !canPlay || !frame) return;
-    const timer = window.setTimeout(
-      () => {
-        if (order) {
-          const nextPosition = position + 1;
-          const nextIndex = order[nextPosition];
-          if (nextPosition < order.length && nextIndex !== undefined) {
-            setPosition(nextPosition);
-            setIndex(nextIndex);
-          } else if (loop) {
-            setPosition(0);
-            setIndex(order[0] ?? 0);
-          } else {
-            setPlaying(false);
-          }
-          return;
-        }
-        if (index + 1 < count) {
-          setIndex(index + 1);
-        } else if (loop) {
-          setIndex(0);
-        } else {
-          setPlaying(false);
-        }
-      },
-      Math.max(16, Math.round(1000 / fps))
-    );
+    const timer = window.setTimeout(() => {
+      const next = advanceFlipbookPlayback({ index, position, playing: true }, { count, loop, order });
+      setIndex(next.index);
+      setPosition(next.position);
+      setPlaying(next.playing);
+    }, flipbookFrameIntervalMs(fps));
     return () => window.clearTimeout(timer);
   }, [canPlay, count, fps, frame, index, loop, order, playing, position]);
 
