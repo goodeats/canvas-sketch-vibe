@@ -134,6 +134,11 @@ export interface RunSequenceFromFramesInput {
    * and before `parseRecipe`. Used by `retile_gif` `animate`.
    */
   mapRecipe?: (recipe: Recipe, frameIndex: number, frameCount: number) => Recipe;
+  /**
+   * Optional progress hook after each frame is rendered (1-based completed count).
+   * Hosted MCP uses this for `notifications/progress` so clients can reset timeouts.
+   */
+  onProgress?: (completed: number, total: number) => void;
 }
 
 export function assertSequenceRecipe(recipe: Recipe, layer: number): void {
@@ -292,6 +297,7 @@ export function runSequenceFromFrames(input: RunSequenceFromFramesInput): RunSeq
       sourceFrameHash,
       file
     });
+    input.onProgress?.(frames.length, input.frames.length);
   }
 
   const manifest: SequenceManifest = {

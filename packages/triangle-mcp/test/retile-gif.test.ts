@@ -96,7 +96,11 @@ it.each(['private', 'public'])(
     const dbPath = join(root, 'art.sqlite');
     const artifacts = createMcpArtifactStore(dbPath);
     const store = openAppStore(dbPath);
-    const server = createServer({ dbPath, artifacts });
+    const server = createServer({
+      dbPath,
+      artifacts,
+      artifactSignSecret: 'retile-test-sign-secret'
+    });
     const client = new Client({ name: 'retile-test', version: '1.0.0' });
     try {
       const [a, b] = InMemoryTransport.createLinkedPair();
@@ -127,12 +131,21 @@ it.each(['private', 'public'])(
       const data = result.structuredContent as {
         rollId: string;
         gifId: string;
+        gifUrl: string;
         visibility: string;
+        gifUrlExpiresAt?: string;
         shareUrls?: unknown;
       };
       expect(data.visibility).toBe(visibility);
       expect(Boolean(data.shareUrls)).toBe(visibility === 'public');
       expect(Boolean(store.shares.findForRoll(data.rollId))).toBe(visibility === 'public');
+      if (visibility === 'private') {
+        expect(data.gifUrl).toMatch(/[?&]exp=\d+/);
+        expect(data.gifUrl).toMatch(/[?&]sig=/);
+        expect(data.gifUrlExpiresAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+      } else {
+        expect(data.gifUrl).not.toMatch(/[?&]sig=/);
+      }
       const reopened = createMcpArtifactStore(dbPath);
       expect(reopened.gifForRoll(data.rollId)).toBe(data.gifId);
       const decoded = await decodeGifFrames(reopened.getGif(data.gifId)!.bytes, {

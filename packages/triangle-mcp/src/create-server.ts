@@ -16,6 +16,7 @@ import {
 } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { type AppStore, openAppStore } from '../../../server/persistence/index.js';
+import { resolveArtifactSigningSecret } from '../../../server/services/mcp-artifact-access.js';
 import { createMcpArtifactStore } from '../../../server/services/mcp-artifact-store.js';
 import { buildRollDownloadName } from '../../../shared/rolls/export.js';
 import { capabilities } from './capabilities.js';
@@ -71,6 +72,8 @@ export interface CreateServerOptions {
   publicBaseUrl?: string;
   /** Optional override for the GIF upload / retile artifact store (tests). */
   artifacts?: import('../../../server/services/mcp-artifact-store.js').McpArtifactStore;
+  /** HMAC secret for private retile GIF URLs (usually SESSION_SECRET). */
+  artifactSignSecret?: string;
 }
 
 /** One server instance per connection; the store is opened lazily and closed with the server. */
@@ -365,7 +368,8 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     rollLink,
     resolveBase,
     resolveRecipe,
-    artifacts
+    artifacts,
+    artifactSignSecret: options.artifactSignSecret ?? resolveArtifactSigningSecret()
   };
 
   registerTools(server, ctx, options.scopes);

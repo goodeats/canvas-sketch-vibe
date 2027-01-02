@@ -176,7 +176,7 @@ describe('retile_gif hosted upload + tool', () => {
       assert.equal(structured.frameCount, 2);
       assert.match(structured.rollId, /.+/);
       assert.match(structured.gifId, /^gif_/);
-      assert.match(structured.gifUrl, /\/api\/mcp\/artifacts\/gif_[a-f0-9]+\.gif$/);
+      assert.match(structured.gifUrl, /\/api\/mcp\/artifacts\/gif_[a-f0-9]+\.gif(?:\?|$)/);
       assert.equal(structured.visibility, visibility);
       const share = app!.store.shares.findForRoll(structured.rollId);
       if (visibility === 'public') {
@@ -184,10 +184,12 @@ describe('retile_gif hosted upload + tool', () => {
         assert.equal(structured.shareUrls?.gif, structured.gifUrl);
         assert.equal(structured.pngUrl, `${structured.rollUrl}/image.png`);
         assert.ok(structured.rollUrl.endsWith(`/s/${share.slug}`));
+        assert.doesNotMatch(structured.gifUrl, /[?&]sig=/);
       } else {
         assert.equal(share, null);
         assert.equal(structured.shareUrls, undefined);
         assert.ok(structured.pngUrl.endsWith(`/api/rolls/${structured.rollId}.png`));
+        assert.match(structured.gifUrl, /[?&]sig=/);
       }
       const lookup = share ? `/s/${share.slug}/animation` : `/api/mcp/animation/${structured.rollId}`;
       assert.deepEqual(await (await fetch(base + lookup)).json(), { id: structured.gifId });
@@ -244,7 +246,7 @@ describe('retile_gif hosted upload + tool', () => {
       assert.ok(!result.isError, JSON.stringify(result.content));
       const structured = result.structuredContent as { frameCount: number; gifUrl: string };
       assert.equal(structured.frameCount, 2);
-      assert.match(structured.gifUrl, /\/api\/mcp\/artifacts\/gif_[a-f0-9]+\.gif$/);
+      assert.match(structured.gifUrl, /\/api\/mcp\/artifacts\/gif_[a-f0-9]+\.gif(?:\?|$)/);
       await client.close();
     } finally {
       await close();
@@ -348,7 +350,7 @@ describe('retile_gif hosted upload + tool', () => {
       assert.ok(!result.isError, JSON.stringify(result.content));
       const structured = result.structuredContent as { frameCount: number; gifUrl: string };
       assert.equal(structured.frameCount, 2);
-      assert.match(structured.gifUrl, /\/api\/mcp\/artifacts\/gif_[a-f0-9]+\.gif$/);
+      assert.match(structured.gifUrl, /\/api\/mcp\/artifacts\/gif_[a-f0-9]+\.gif(?:\?|$)/);
       const body = JSON.stringify(result);
       assert.equal(body.includes('"type":"image"'), false);
       await client.close();
@@ -421,7 +423,7 @@ describe('retile_gif hosted upload + tool', () => {
       assert.ok(!ok.isError, JSON.stringify(ok.content));
       const structured = ok.structuredContent as { frameCount: number; gifUrl: string };
       assert.equal(structured.frameCount, 2);
-      assert.match(structured.gifUrl, /\/api\/mcp\/artifacts\/gif_[a-f0-9]+\.gif$/);
+      assert.match(structured.gifUrl, /\/api\/mcp\/artifacts\/gif_[a-f0-9]+\.gif(?:\?|$)/);
       await client.close();
     } finally {
       await close();

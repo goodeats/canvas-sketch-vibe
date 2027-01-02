@@ -107,4 +107,88 @@ describe('retile animate', () => {
     const frame1 = generate(mapper!(recipe(), 1, 2), 'seed', ENGINE_VERSION);
     expect(frame0.items.map((item) => item.fill)).not.toEqual(frame1.items.map((item) => item.fill));
   });
+
+  it('merges nested layout.columns into the existing tessellate object like animating the whole layout', () => {
+    const imageUri =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    const stacked = parseRecipe({
+      schemaVersion: 1,
+      name: 'columns-merge',
+      canvas: { width: 128, height: 128, background: '#111111' },
+      layers: [9, 27, 81].map((columns, index) => ({
+        designs: {
+          layout: { style: 'tessellate' as const, columns, angle: 45, jitter: 0.1 },
+          size: { min: 10, max: 10, format: 'percent' as const, basis: 'canvas-width' as const },
+          palette: ['#ffffff', '#ff6600'],
+          fill: index === 0 ? { basis: 'palette-random' as const } : { basis: 'none' as const },
+          stroke: index === 0 ? { basis: 'none' as const } : { basis: 'palette-random' as const },
+          line: { width: 1, format: 'pixel' as const, basis: 'size' as const },
+          image: { source: { type: 'data-uri' as const, uri: imageUri } }
+        }
+      }))
+    });
+
+    const byColumns = applyRetileAnimate(
+      stacked,
+      [{ path: 'layers.1.designs.layout.columns', values: [27, 30, 33], mode: 'loop' }],
+      1,
+      3,
+      'seed'
+    );
+    const byLayout = applyRetileAnimate(
+      stacked,
+      [
+        {
+          path: 'layers.1.designs.layout',
+          values: [
+            { style: 'tessellate', columns: 27, angle: 45, jitter: 0.1 },
+            { style: 'tessellate', columns: 30, angle: 45, jitter: 0.1 },
+            { style: 'tessellate', columns: 33, angle: 45, jitter: 0.1 }
+          ],
+          mode: 'loop'
+        }
+      ],
+      1,
+      3,
+      'seed'
+    );
+
+    expect(byColumns.layers[1]?.designs.layout).toEqual({
+      style: 'tessellate',
+      columns: 30,
+      angle: 45,
+      jitter: 0.1
+    });
+    expect(byColumns.layers[1]?.designs.layout).toEqual(byLayout.layers[1]?.designs.layout);
+    expect(byColumns.layers[0]?.designs.layout).toEqual(stacked.layers[0]?.designs.layout);
+    expect(byColumns.layers[2]?.designs.layout).toEqual(stacked.layers[2]?.designs.layout);
+
+    const sceneColumns = generate(byColumns, 'seed', ENGINE_VERSION);
+    const sceneLayout = generate(byLayout, 'seed', ENGINE_VERSION);
+    expect(sceneColumns.items.map((item) => [item.x, item.y, item.size, item.layer])).toEqual(
+      sceneLayout.items.map((item) => [item.x, item.y, item.size, item.layer])
+    );
+  });
+
+  it('merges a partial layout object at the layout path instead of dropping siblings', () => {
+    const animated = applyRetileAnimate(
+      recipe(),
+      [{ path: 'layers.0.designs.layout', values: [{ columns: 4 }], mode: 'loop' }],
+      0,
+      1,
+      'seed'
+    );
+    expect(animated.layers[0]?.designs.layout).toEqual({ style: 'tessellate', columns: 4 });
+  });
+
+  it('rounds ramp floats onto integer columns so mid-frames stay valid', () => {
+    const animated = applyRetileAnimate(
+      recipe(),
+      [{ path: 'layers.0.designs.layout.columns', from: 2, to: 6, easing: 'linear' }],
+      1,
+      3,
+      'seed'
+    );
+    expect(animated.layers[0]?.designs.layout).toEqual({ style: 'tessellate', columns: 4 });
+  });
 });
