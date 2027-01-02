@@ -6,6 +6,10 @@ import type { StoreDb } from './store-db.js';
 const now = () => new Date().toISOString();
 
 export const GITHUB_PROVIDER = 'github';
+/** Seeded staging tester (PAT-440). Not a GitHub connection. */
+export const STAGING_TEST_PROVIDER = 'staging-test';
+export const STAGING_TEST_PROVIDER_ID = 'staging-tester';
+export const STAGING_TEST_USERNAME = 'staging-tester';
 export const OAUTH_ATTEMPT_TTL_MS = 10 * 60 * 1000;
 
 export type OAuthAttempt = {
@@ -31,6 +35,7 @@ export type AuthSession = {
 };
 
 export type GitHubProfileInput = {
+  providerName?: string;
   providerId: string;
   username: string;
   name: string | null;
@@ -64,7 +69,7 @@ export class AuthStore {
       tx.insert(connections)
         .values({
           id: randomUUID(),
-          providerName: GITHUB_PROVIDER,
+          providerName: profile.providerName ?? GITHUB_PROVIDER,
           providerId: profile.providerId,
           userId,
           createdAt: timestamp,
@@ -73,6 +78,23 @@ export class AuthStore {
         .run();
     });
     return toUser(user);
+  }
+
+  /** Idempotent seed for the staging-only test login (PAT-440). */
+  ensureStagingTestUser(): AuthUser {
+    const existing = this.findConnection(STAGING_TEST_PROVIDER, STAGING_TEST_PROVIDER_ID);
+    if (existing) {
+      const row = this.db.select().from(users).where(eq(users.id, existing.userId)).get();
+      if (!row) throw new Error(`staging test user missing for id "${existing.userId}"`);
+      return toUser(row);
+    }
+    return this.createUserWithConnection({
+      providerName: STAGING_TEST_PROVIDER,
+      providerId: STAGING_TEST_PROVIDER_ID,
+      username: STAGING_TEST_USERNAME,
+      name: 'Staging Tester',
+      email: null
+    });
   }
 
   updateUserProfile(userId: string, profile: Omit<GitHubProfileInput, 'providerId'>): AuthUser {

@@ -141,6 +141,13 @@ export function authGate(options: { store: AppStore; config: AuthConfig; secureC
   router.get('/auth/github/callback', authLimiter, (_request, _response, next) => {
     next('router');
   });
+  // Staging-only seeded login (PAT-440). Same limiter as OAuth; React Router returns 404 when disabled.
+  router.get('/auth/staging-test-login', authLimiter, (_request, _response, next) => {
+    next('router');
+  });
+  router.post('/auth/staging-test-login', authLimiter, (_request, _response, next) => {
+    next('router');
+  });
 
   router.use((request, _response, next) => {
     if (

@@ -34,7 +34,10 @@ export {
   GITHUB_PROVIDER,
   type GitHubProfileInput,
   OAUTH_ATTEMPT_TTL_MS,
-  type OAuthAttempt
+  type OAuthAttempt,
+  STAGING_TEST_PROVIDER,
+  STAGING_TEST_PROVIDER_ID,
+  STAGING_TEST_USERNAME
 } from './auth-store.js';
 export {
   type ArtworkPublicationRow,

@@ -2,7 +2,14 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { type AppStore, GITHUB_PROVIDER, openAppStore } from './index.js';
+import {
+  type AppStore,
+  GITHUB_PROVIDER,
+  openAppStore,
+  STAGING_TEST_PROVIDER,
+  STAGING_TEST_PROVIDER_ID,
+  STAGING_TEST_USERNAME
+} from './index.js';
 
 describe('AuthStore', () => {
   let store: AppStore | undefined;
@@ -55,6 +62,17 @@ describe('AuthStore', () => {
     auth.deleteSessionsForUser(user.id);
     expect(auth.getValidSession(first.id)).toBeUndefined();
     expect(auth.getValidSession(second.id)).toBeUndefined();
+    expect(auth.countUsers()).toBe(1);
+  });
+
+  it('seeds the staging test user once and reuses the same connection', () => {
+    const auth = open().auth;
+    const first = auth.ensureStagingTestUser();
+    const second = auth.ensureStagingTestUser();
+    expect(first).toMatchObject({ id: second.id, username: STAGING_TEST_USERNAME });
+    expect(auth.findConnection(STAGING_TEST_PROVIDER, STAGING_TEST_PROVIDER_ID)).toMatchObject({
+      userId: first.id
+    });
     expect(auth.countUsers()).toBe(1);
   });
 

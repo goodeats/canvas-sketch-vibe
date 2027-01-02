@@ -13,11 +13,21 @@ import {
   startGithubOAuth
 } from './flow.js';
 import { logAuth } from './log.js';
+import {
+  completeStagingTestLogin,
+  type StagingTestLoginResult,
+  stagingTestLoginEnabled
+} from './staging-test-login.js';
 
 export type AuthApi = {
   config: AuthConfig;
   isSignedIn(): boolean;
   safeNext(value: unknown): string;
+  stagingTestLoginEnabled(): boolean;
+  completeStagingTestLogin(input: {
+    authorizationHeader: string | null | undefined;
+    next?: unknown;
+  }): StagingTestLoginResult;
   startGithub(input: {
     next: unknown;
     form: FormData | URLSearchParams | Record<string, unknown>;
@@ -44,6 +54,26 @@ export function createAuthApi(options: {
       return Boolean(signedIn(store, getSession()));
     },
     safeNext,
+    stagingTestLoginEnabled() {
+      return stagingTestLoginEnabled(process.env);
+    },
+    completeStagingTestLogin({ authorizationHeader, next }) {
+      let session = getSession();
+      if (!session) {
+        setSession({});
+        session = getSession() ?? {};
+      }
+      return completeStagingTestLogin({
+        store,
+        config,
+        env: process.env,
+        authorizationHeader,
+        session,
+        setSession,
+        next,
+        meta: meta()
+      });
+    },
     startGithub({ next, form }) {
       let session = getSession();
       if (!session) {
