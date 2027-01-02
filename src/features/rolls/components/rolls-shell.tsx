@@ -16,6 +16,8 @@ const STUDIO_SECTIONS = new Set<RollsSection>([
   'campaigns'
 ]);
 
+const EDITOR_SECTIONS = new Set<RollsSection>(['lab', 'sketches', 'prompts', 'templates']);
+
 export function RollsShell({
   section,
   starred,
@@ -50,6 +52,7 @@ export function RollsShell({
   const rightOpen = root?.panelRightOpen ?? defaultRightOpen;
   const onFeed = section === 'feed' || section === 'detail';
   const onStudio = STUDIO_SECTIONS.has(section);
+  const onEditor = EDITOR_SECTIONS.has(section);
   const tabs: AppPanelTab[] = [
     {
       id: 'rolls',
@@ -89,7 +92,7 @@ export function RollsShell({
           to="/"
           className="flex min-w-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {section === 'lab' ? (
+          {onEditor ? (
             <>
               <TriangleMark className="text-brand md:hidden" />
               <Wordmark className="hidden text-foreground md:inline" />

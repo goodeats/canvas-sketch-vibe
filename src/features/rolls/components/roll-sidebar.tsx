@@ -3,6 +3,7 @@ import { ROLLS_PATH, STARRED_ROLLS_PATH } from '@shared/rolls/feed';
 import { SAVED_DESIGNS_PATH } from '@shared/saved-designs';
 import {
   BookOpen,
+  FilePen,
   FlaskConical,
   GraduationCap,
   Grid2X2,
@@ -44,6 +45,9 @@ export type RollsSection =
   | 'feed'
   | 'detail'
   | 'lab'
+  | 'sketches'
+  | 'prompts'
+  | 'templates'
   | 'mcp'
   | 'docs'
   | 'guides'
@@ -197,6 +201,45 @@ export function RollSidebarBody({
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'sketches'}
+                  tooltip="Sketch editor"
+                  className={itemClass}
+                >
+                  <Link to="/new" aria-current={section === 'sketches' ? 'page' : undefined}>
+                    <FilePen />
+                    <span>Sketch editor</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'prompts'}
+                  tooltip="Prompts"
+                  className={itemClass}
+                >
+                  <Link to="/prompts" aria-current={section === 'prompts' ? 'page' : undefined}>
+                    <Sparkles />
+                    <span>Prompts</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'templates'}
+                  tooltip="Templates"
+                  className={itemClass}
+                >
+                  <Link to="/templates" aria-current={section === 'templates' ? 'page' : undefined}>
+                    <LayoutTemplate />
+                    <span>Templates</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -333,72 +376,120 @@ export function RollSidebarBody({
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton asChild tooltip="Sketch editor" className={itemClass}>
-                  <Link to="/new">
-                    <PenTool />
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'sketches'}
+                  tooltip="Sketch editor"
+                  className={itemClass}
+                >
+                  <Link to="/new" aria-current={section === 'sketches' ? 'page' : undefined}>
+                    <FilePen />
                     <span>Sketch editor</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                <SidebarMenuButton asChild tooltip="Prompts" className={itemClass}>
-                  <Link to="/prompts">
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'prompts'}
+                  tooltip="Prompts"
+                  className={itemClass}
+                >
+                  <Link to="/prompts" aria-current={section === 'prompts' ? 'page' : undefined}>
                     <Sparkles />
                     <span>Prompts</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                <SidebarMenuButton asChild tooltip="Templates" className={itemClass}>
-                  <Link to="/templates">
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'templates'}
+                  tooltip="Templates"
+                  className={itemClass}
+                >
+                  <Link to="/templates" aria-current={section === 'templates' ? 'page' : undefined}>
                     <LayoutTemplate />
                     <span>Templates</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                <SidebarMenuButton asChild tooltip="Artworks" className={itemClass}>
-                  <Link to="/artworks">
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'artworks'}
+                  tooltip="Artworks"
+                  className={itemClass}
+                >
+                  <Link to="/artworks" aria-current={section === 'artworks' ? 'page' : undefined}>
                     <Palette />
                     <span>Artworks</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                <SidebarMenuButton asChild tooltip="Collections" className={itemClass}>
-                  <Link to="/collections">
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'collections'}
+                  tooltip="Collections"
+                  className={itemClass}
+                >
+                  <Link to="/collections" aria-current={section === 'collections' ? 'page' : undefined}>
                     <Layers />
                     <span>Collections</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                <SidebarMenuButton asChild tooltip="Offers" className={itemClass}>
-                  <Link to="/offers">
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'offers'}
+                  tooltip="Offers"
+                  className={itemClass}
+                >
+                  <Link to="/offers" aria-current={section === 'offers' ? 'page' : undefined}>
                     <Package />
                     <span>Offers</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                <SidebarMenuButton asChild tooltip="Publications" className={itemClass}>
-                  <Link to="/publications">
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'publications'}
+                  tooltip="Publications"
+                  className={itemClass}
+                >
+                  <Link to="/publications" aria-current={section === 'publications' ? 'page' : undefined}>
                     <Megaphone />
                     <span>Publications</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                <SidebarMenuButton asChild tooltip="Campaigns" className={itemClass}>
-                  <Link to="/campaigns">
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'campaigns'}
+                  tooltip="Campaigns"
+                  className={itemClass}
+                >
+                  <Link to="/campaigns" aria-current={section === 'campaigns' ? 'page' : undefined}>
                     <FlaskConical />
                     <span>Campaigns</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                <SidebarMenuButton asChild tooltip="Saved designs" className={itemClass}>
-                  <Link to={SAVED_DESIGNS_PATH}>
+                <SidebarMenuButton
+                  asChild
+                  isActive={section === 'saved-designs'}
+                  tooltip="Saved designs"
+                  className={itemClass}
+                >
+                  <Link
+                    to={SAVED_DESIGNS_PATH}
+                    aria-current={section === 'saved-designs' ? 'page' : undefined}
+                  >
                     <SwatchBook />
                     <span>Saved designs</span>
                   </Link>

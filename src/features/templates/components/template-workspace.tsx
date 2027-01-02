@@ -13,10 +13,11 @@ import {
 } from '@shared/templates';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { WorkspaceModeSelect } from '@/components/layout/workspace-mode-toggle';
+import { EditorLayout } from '@/components/layout/editor-layout';
+import { WorkspaceControls } from '@/components/layout/workspace-controls';
 import { Button } from '@/components/ui/button';
+import { PageTitle } from '@/components/ui/section-header';
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
-import { SketchSidebarPanel } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-sidebar-panel';
 import { SketchWorkspaceShell } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-workspace-shell';
 import { ConfirmDeleteTemplateDialog } from './confirm-delete-template-dialog';
 import { TemplateDetailsFields } from './template-details-fields';
@@ -32,6 +33,7 @@ type OpenDialog = 'duplicate' | 'rename' | 'delete' | null;
 export interface TemplateWorkspaceProps {
   mode: TemplateWorkspaceMode;
   templates: TemplateRecord[];
+  staging: boolean;
   /** Required when `mode` is `detail`. */
   selectedTemplate?: TemplateRecord | null;
   /** Starting shape when `mode` is `new`. */
@@ -41,44 +43,37 @@ export interface TemplateWorkspaceProps {
 export function TemplateWorkspace(props: TemplateWorkspaceProps) {
   if (props.mode === 'list') {
     return (
-      <SketchWorkspaceShell
-        variant="simple"
-        headerTitle="Templates"
-        headerActions={
+      <EditorLayout
+        section="templates"
+        staging={props.staging}
+        title={<PageTitle>Templates</PageTitle>}
+        actions={
           <Button asChild>
             <Link to="/templates/new">New template</Link>
           </Button>
         }
-        sidebar={<WorkspaceSidebar templates={props.templates} />}
-        preview={<TemplateGallery templates={props.templates} />}
-      />
+        right={
+          <WorkspaceControls>
+            <TemplateSidebar templates={props.templates} />
+          </WorkspaceControls>
+        }
+      >
+        <SketchWorkspaceShell
+          embedded
+          variant="simple"
+          headerTitle="Templates"
+          preview={<TemplateGallery templates={props.templates} />}
+        />
+      </EditorLayout>
     );
   }
 
   return <TemplateEditor key={props.selectedTemplate?.id ?? props.mode} {...props} />;
 }
 
-function WorkspaceSidebar({
-  templates,
-  selectedTemplateId
-}: {
-  templates: TemplateRecord[];
-  selectedTemplateId?: string;
-}) {
-  return (
-    <SketchSidebarPanel>
-      <div className="flex h-full min-h-0 flex-col gap-5">
-        <WorkspaceModeSelect />
-        <div className="min-h-0 flex-1 overflow-y-auto border-t border-border/50 pt-4">
-          <TemplateSidebar templates={templates} selectedTemplateId={selectedTemplateId} />
-        </div>
-      </div>
-    </SketchSidebarPanel>
-  );
-}
-
 function TemplateEditor({
   templates,
+  staging,
   selectedTemplate = null,
   blankDocument = DEFAULT_TRIANGLE_TEMPLATE_DOCUMENT
 }: TemplateWorkspaceProps) {
@@ -105,12 +100,11 @@ function TemplateEditor({
   return (
     <>
       {unsavedChangesDialog}
-      <SketchWorkspaceShell
-        variant="simple"
-        headerTitle={title}
-        previewColumnPercent={previewWidthPercent}
-        stackHeaderActions={selectedTemplate !== null}
-        headerActions={
+      <EditorLayout
+        section="templates"
+        staging={staging}
+        title={<PageTitle>{title}</PageTitle>}
+        actions={
           <TemplateToolbar
             kind={selectedTemplate?.category ?? 'new'}
             isDirty={isDirty}
@@ -133,41 +127,52 @@ function TemplateEditor({
             onRequestDelete={() => setOpenDialog('delete')}
           />
         }
-        sidebar={<WorkspaceSidebar templates={templates} selectedTemplateId={selectedTemplate?.id} />}
-        preview={
-          <TemplatePreviewPanel
-            previewWidthPercent={previewWidthPercent}
-            onPreviewWidthPercentChange={setPreviewWidthPercent}
-          >
-            <TemplatePreviewCanvas
-              document={draft.document}
-              label={`${title} template preview`}
-              highlightedStepIndex={highlightedStepIndex}
-            />
-          </TemplatePreviewPanel>
+        right={
+          <WorkspaceControls>
+            <TemplateSidebar templates={templates} selectedTemplateId={selectedTemplate?.id} />
+          </WorkspaceControls>
         }
-        inspector={
-          <div className="space-y-4 pb-3">
-            {actionError ? (
-              <p role="alert" className="px-1 text-sm text-destructive">
-                {actionError}
-              </p>
-            ) : null}
-            <TemplateDetailsFields
-              draft={draft}
-              isExample={selectedTemplate?.category === 'example'}
-              onChange={updateDraft}
-            />
-            <TemplateDocumentPanel
-              document={draft.document}
-              onChange={handleDocumentChange}
-              highlightedStepIndex={highlightedStepIndex}
-              onHighlightedStepIndexChange={setHighlightedStepIndex}
-            />
-            <TemplateJsonPanel document={draft.document} onApply={handleDocumentChange} />
-          </div>
-        }
-      />
+      >
+        <SketchWorkspaceShell
+          embedded
+          variant="simple"
+          headerTitle={title}
+          previewColumnPercent={previewWidthPercent}
+          preview={
+            <TemplatePreviewPanel
+              previewWidthPercent={previewWidthPercent}
+              onPreviewWidthPercentChange={setPreviewWidthPercent}
+            >
+              <TemplatePreviewCanvas
+                document={draft.document}
+                label={`${title} template preview`}
+                highlightedStepIndex={highlightedStepIndex}
+              />
+            </TemplatePreviewPanel>
+          }
+          inspector={
+            <div className="space-y-4 pb-3">
+              {actionError ? (
+                <p role="alert" className="px-1 text-sm text-destructive">
+                  {actionError}
+                </p>
+              ) : null}
+              <TemplateDetailsFields
+                draft={draft}
+                isExample={selectedTemplate?.category === 'example'}
+                onChange={updateDraft}
+              />
+              <TemplateDocumentPanel
+                document={draft.document}
+                onChange={handleDocumentChange}
+                highlightedStepIndex={highlightedStepIndex}
+                onHighlightedStepIndexChange={setHighlightedStepIndex}
+              />
+              <TemplateJsonPanel document={draft.document} onApply={handleDocumentChange} />
+            </div>
+          }
+        />
+      </EditorLayout>
 
       {selectedTemplate ? (
         <>

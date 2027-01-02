@@ -60,9 +60,9 @@ For page layout, use `p-page` (`--page-gutter`, matching the default inset), `--
 | Primitive | Routes |
 | --------- | ------ |
 | `LibraryLayout` | `/`, `/rolls`, `/rolls/starred`, `/dashboard` |
-| `EditorLayout` | `/lab` |
+| `EditorLayout` | `/lab`, `/new`, `/sketches/:id`, `/prompts`, `/prompts/:id`, `/templates`, `/templates/:id` |
 | `AppShell` / `RollsShell` | Every signed-in page. `lab-sidebar` is the older registry name for this shell |
 
-`LibraryLayout` does not render a right column unless you pass `right`. Do not pass an empty inspector. `EditorLayout` is the one controls edge for Lab. Docs and Guides keep their contents list and "On this page" TOC inside the same shell; they do not get a separate `docs-layout` item.
+`LibraryLayout` does not render a right column unless you pass `right`. Do not pass an empty inspector. `EditorLayout` is the one controls edge for Lab and for the sketch, prompt, and template workspaces (`section` defaults to `lab`). Those workspaces put the document list and `WorkspaceModeSelect` in the right controls panel and keep preview plus inspector in the main stage. Create destinations (Sketch editor, Prompts, Templates) sit in the desktop Create group and under More on phones. Docs and Guides keep their contents list and "On this page" TOC inside the same shell; they do not get a separate `docs-layout` item.
 
 Real paths only. Never `?view=`.

@@ -12,7 +12,7 @@ import { handleSketchAction } from './sketch-action.server';
 export const meta: MetaFunction<typeof loader> = ({ data: loaded }) =>
   pageMeta(loaded?.sketch.name ?? 'Sketch');
 
-export async function loader({ context, params }: LoaderFunctionArgs) {
+export async function loader({ context, params, request }: LoaderFunctionArgs) {
   const sketchId = params.sketchId;
   if (!sketchId) {
     notFound('Sketch not found.');
@@ -27,7 +27,7 @@ export async function loader({ context, params }: LoaderFunctionArgs) {
     notFound('Sketch not found.');
   }
 
-  return { sketches, sketch };
+  return { sketches, sketch, staging: new URL(request.url).hostname === 'staging.traingles.com' };
 }
 
 export function action(args: ActionFunctionArgs) {
@@ -35,8 +35,8 @@ export function action(args: ActionFunctionArgs) {
 }
 
 export function SketchDetailRoute() {
-  const { sketches, sketch } = useLoaderData<typeof loader>();
-  return <SketchWorkspace mode="edit" sketches={sketches} selectedSketch={sketch} />;
+  const { sketches, sketch, staging } = useLoaderData<typeof loader>();
+  return <SketchWorkspace mode="edit" sketches={sketches} selectedSketch={sketch} staging={staging} />;
 }
 
 export default SketchDetailRoute;

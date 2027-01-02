@@ -18,24 +18,29 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { WorkspaceModeSelect } from '@/components/layout/workspace-mode-toggle';
+import { EditorLayout } from '@/components/layout/editor-layout';
+import { WorkspaceControls } from '@/components/layout/workspace-controls';
+import { PageTitle } from '@/components/ui/section-header';
 import type { PromptGenerateStatus } from '@/registry/radix-nova/blocks/sketch-workspace/components/prompt-generate-cluster';
 import {
   PromptInspectorHeader,
   PromptPreviewPanel
 } from '@/registry/radix-nova/blocks/sketch-workspace/components/prompt-workspace-chrome';
-import { SketchSidebarPanel } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-sidebar-panel';
+import { PromptWorkspaceDetailsMenu } from '@/registry/radix-nova/blocks/sketch-workspace/components/prompt-workspace-details-menu';
 import { SketchWorkspaceShell } from '@/registry/radix-nova/blocks/sketch-workspace/components/sketch-workspace-shell';
+import { WorkspaceHeaderActionsMount } from '@/registry/radix-nova/blocks/sketch-workspace/components/workspace-header-actions-mount';
+import { WorkspaceToolbarActionsProvider } from '@/registry/radix-nova/blocks/sketch-workspace/components/workspace-toolbar-context';
 
 export interface PromptWorkspaceProps {
   mode: PromptWorkspaceMode;
   catalog: ImageGenerationCatalogResponse;
   items: PromptLibraryItem[];
+  staging: boolean;
   /** Required when `mode` is `detail`. */
   promptId?: string;
 }
 
-export function PromptWorkspace({ mode, promptId, catalog, items }: PromptWorkspaceProps) {
+export function PromptWorkspace({ mode, promptId, catalog, items, staging }: PromptWorkspaceProps) {
   const posthog = usePostHog();
   const navigate = useNavigate();
   const selectedPromptId = mode === 'detail' ? promptId : undefined;
@@ -132,79 +137,93 @@ export function PromptWorkspace({ mode, promptId, catalog, items }: PromptWorksp
       : 'Choose a model and enter a prompt';
 
   return (
-    <>
-      <SketchWorkspaceShell
-        variant="prompt"
-        documentTitle={documentTitle}
-        promptText={selectedItem?.prompt ?? (prompt.trim() || undefined)}
-        modelLabel={selectedItem?.modelId ?? selectedModel?.label}
-        providerLabel={selectedItem?.providerId ?? selectedModel?.providerId}
-        filename={selectedItem?.filename}
-        dimensions={selectedItem ? `${selectedItem.width}×${selectedItem.height}` : undefined}
-        sidebar={
-          <SketchSidebarPanel>
-            <div className="flex h-full min-h-0 flex-col gap-5">
-              <WorkspaceModeSelect />
-              <div className="min-h-0 flex-1 overflow-y-auto border-t border-border/50 pt-4">
-                {showLibrary ? (
-                  <PromptLibrarySidebar
-                    items={items}
-                    selectedPromptId={selectedPromptId}
-                    isLoading={false}
-                    onToggleStar={handleToggleStar}
-                    onRename={handleRename}
-                    onDelete={handleDelete}
-                    isUpdating={isUpdating}
-                  />
-                ) : null}
-              </div>
-            </div>
-          </SketchSidebarPanel>
+    <WorkspaceToolbarActionsProvider>
+      <EditorLayout
+        section="prompts"
+        staging={staging}
+        title={<PageTitle>{documentTitle}</PageTitle>}
+        actions={
+          <>
+            <WorkspaceHeaderActionsMount className="hidden md:flex" />
+            <PromptWorkspaceDetailsMenu
+              promptText={selectedItem?.prompt ?? (prompt.trim() || undefined)}
+              modelLabel={selectedItem?.modelId ?? selectedModel?.label}
+              providerLabel={selectedItem?.providerId ?? selectedModel?.providerId}
+              filename={selectedItem?.filename}
+              dimensions={selectedItem ? `${selectedItem.width}×${selectedItem.height}` : undefined}
+            />
+          </>
         }
-        preview={
-          <PromptPreviewPanel description={previewDescription}>
-            {!isProviderReady ? <GenerationUnavailable /> : null}
-            {mode === 'detail' ? (
-              <PromptLibraryPreview item={selectedItem} />
-            ) : showLibrary ? (
-              <PromptLibraryGrid items={items} selectedPromptId={selectedPromptId} />
+        right={
+          <WorkspaceControls>
+            {showLibrary ? (
+              <PromptLibrarySidebar
+                items={items}
+                selectedPromptId={selectedPromptId}
+                isLoading={false}
+                onToggleStar={handleToggleStar}
+                onRename={handleRename}
+                onDelete={handleDelete}
+                isUpdating={isUpdating}
+              />
             ) : null}
-          </PromptPreviewPanel>
+          </WorkspaceControls>
         }
-        inspector={
-          <div className="space-y-4">
-            <PromptInspectorHeader summary={inspectorSummary} filename={selectedItem?.filename} />
-            <PromptWorkspaceActions
-              status={generateStatus}
-              canGenerate={canGenerate}
-              isGenerating={isGenerating}
-              onGenerate={() => void handleGenerate()}
-              hasSelection={Boolean(selectedItem)}
-              isStarred={selectedItem?.starred}
-              isUpdating={isUpdating}
-              onToggleStar={() => selectedItem && handleToggleStar(selectedItem)}
-              onRename={() => setIsRenameOpen(true)}
-              onDelete={() => selectedItem && handleDelete(selectedItem)}
-            />
-            <PromptGenerationPanel
-              prompt={prompt}
-              onPromptChange={setPrompt}
-              modelId={modelId}
-              onModelIdChange={setModelId}
-              models={models}
-              isCatalogLoading={false}
-              isProviderReady={isProviderReady}
-              isGenerating={isGenerating}
-              credits={creditsQuery.data}
-              isCreditsLoading={creditsQuery.isLoading}
-              onGenerate={() => void handleGenerate()}
-              showAvailability={false}
-              showHeader={false}
-              showGenerateButton={false}
-            />
-          </div>
-        }
-      />
+      >
+        <SketchWorkspaceShell
+          embedded
+          variant="prompt"
+          documentTitle={documentTitle}
+          promptText={selectedItem?.prompt ?? (prompt.trim() || undefined)}
+          modelLabel={selectedItem?.modelId ?? selectedModel?.label}
+          providerLabel={selectedItem?.providerId ?? selectedModel?.providerId}
+          filename={selectedItem?.filename}
+          dimensions={selectedItem ? `${selectedItem.width}×${selectedItem.height}` : undefined}
+          preview={
+            <PromptPreviewPanel description={previewDescription}>
+              {!isProviderReady ? <GenerationUnavailable /> : null}
+              {mode === 'detail' ? (
+                <PromptLibraryPreview item={selectedItem} />
+              ) : showLibrary ? (
+                <PromptLibraryGrid items={items} selectedPromptId={selectedPromptId} />
+              ) : null}
+            </PromptPreviewPanel>
+          }
+          inspector={
+            <div className="space-y-4">
+              <PromptInspectorHeader summary={inspectorSummary} filename={selectedItem?.filename} />
+              <PromptWorkspaceActions
+                status={generateStatus}
+                canGenerate={canGenerate}
+                isGenerating={isGenerating}
+                onGenerate={() => void handleGenerate()}
+                hasSelection={Boolean(selectedItem)}
+                isStarred={selectedItem?.starred}
+                isUpdating={isUpdating}
+                onToggleStar={() => selectedItem && handleToggleStar(selectedItem)}
+                onRename={() => setIsRenameOpen(true)}
+                onDelete={() => selectedItem && handleDelete(selectedItem)}
+              />
+              <PromptGenerationPanel
+                prompt={prompt}
+                onPromptChange={setPrompt}
+                modelId={modelId}
+                onModelIdChange={setModelId}
+                models={models}
+                isCatalogLoading={false}
+                isProviderReady={isProviderReady}
+                isGenerating={isGenerating}
+                credits={creditsQuery.data}
+                isCreditsLoading={creditsQuery.isLoading}
+                onGenerate={() => void handleGenerate()}
+                showAvailability={false}
+                showHeader={false}
+                showGenerateButton={false}
+              />
+            </div>
+          }
+        />
+      </EditorLayout>
 
       {selectedItem ? (
         <RenamePromptDialog
@@ -215,6 +234,6 @@ export function PromptWorkspace({ mode, promptId, catalog, items }: PromptWorksp
           onSubmit={(name) => handleRename(selectedItem, name)}
         />
       ) : null}
-    </>
+    </WorkspaceToolbarActionsProvider>
   );
 }

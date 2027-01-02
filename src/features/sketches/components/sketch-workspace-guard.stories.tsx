@@ -10,6 +10,7 @@ import {
   useNavigate
 } from 'react-router-dom';
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
+import { StoryDataRouter } from '@/features/rolls/stories/story-data-router';
 import { readIntent } from '@/lib/intent-form';
 import { buildPreviewSketch, createEmptyDraft } from '../model/sketch-draft';
 import { SketchWorkspace } from './sketch-workspace';
@@ -24,7 +25,12 @@ function Page() {
       <button type="button" onClick={() => navigate(-1)}>
         Back
       </button>
-      <SketchWorkspace mode="edit" selectedSketch={selectedSketch} sketches={[selectedSketch]} />
+      <SketchWorkspace
+        mode="edit"
+        selectedSketch={selectedSketch}
+        sketches={[selectedSketch]}
+        staging={false}
+      />
     </>
   );
 }
@@ -38,26 +44,34 @@ function Fixture() {
     };
     return createMemoryRouter(
       [
-        { path: '/away', element: <p>Destination</p> },
         {
-          path: '/new',
-          element: <SketchWorkspace mode="new" sketches={[]} />,
-          action: () => redirect('/sketches/preview')
-        },
-        {
-          path: '/sketches/preview',
-          Component: Page,
-          loader: () => ({ ...sketch }),
-          action: async ({ request }) => {
-            const { script } = (await readIntent(request)).payload as SketchListItem;
-            if (script === 'fail') return { ok: false, message: 'Save failed' };
-            if (script === 'pending')
-              await new Promise<void>((resolve) =>
-                window.addEventListener('finish-save', () => resolve(), { once: true })
-              );
-            sketch = { ...sketch, script: script.toLowerCase() };
-            return { ok: true };
-          }
+          id: 'root',
+          path: '/',
+          loader: () => ({ sidebarOpen: true, panelRightOpen: true }),
+          HydrateFallback: () => null,
+          children: [
+            { path: 'away', element: <p>Destination</p> },
+            {
+              path: 'new',
+              element: <SketchWorkspace mode="new" sketches={[]} staging={false} />,
+              action: () => redirect('/sketches/preview')
+            },
+            {
+              path: 'sketches/preview',
+              Component: Page,
+              loader: () => ({ ...sketch }),
+              action: async ({ request }) => {
+                const { script } = (await readIntent(request)).payload as SketchListItem;
+                if (script === 'fail') return { ok: false, message: 'Save failed' };
+                if (script === 'pending')
+                  await new Promise<void>((resolve) =>
+                    window.addEventListener('finish-save', () => resolve(), { once: true })
+                  );
+                sketch = { ...sketch, script: script.toLowerCase() };
+                return { ok: true };
+              }
+            }
+          ]
         }
       ],
       { initialEntries: ['/away', '/sketches/preview'] }
@@ -147,9 +161,11 @@ export const Create: StoryObj<typeof Fixture> = {
 
 export const LoadingSavedSketch: StoryObj<typeof Fixture> = {
   render: () => (
-    <div className="relative h-80">
-      <SketchWorkspace mode="edit" sketches={[]} />
-    </div>
+    <StoryDataRouter>
+      <div className="relative h-80">
+        <SketchWorkspace mode="edit" sketches={[]} staging={false} />
+      </div>
+    </StoryDataRouter>
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

@@ -24,12 +24,20 @@ export const libraryDecorator: Decorator = (Story) => {
     createMemoryRouter(
       [
         {
-          path: '*',
-          element: <Story />,
-          action: async ({ request }) => {
-            submittedIntent(await readIntent(request));
-            return { ok: true };
-          }
+          id: 'root',
+          path: '/',
+          loader: () => ({ sidebarOpen: true, panelRightOpen: null }),
+          HydrateFallback: () => null,
+          children: [
+            {
+              path: '*',
+              element: <Story />,
+              action: async ({ request }) => {
+                submittedIntent(await readIntent(request));
+                return { ok: true };
+              }
+            }
+          ]
         }
       ],
       {

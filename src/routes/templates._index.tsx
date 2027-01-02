@@ -7,8 +7,11 @@ export function meta() {
   return pageMeta('Templates');
 }
 
-export async function loader({ context }: LoaderFunctionArgs) {
-  return { templates: await context.templateService.listTemplates() };
+export async function loader({ context, request }: LoaderFunctionArgs) {
+  return {
+    templates: await context.templateService.listTemplates(),
+    staging: new URL(request.url).hostname === 'staging.traingles.com'
+  };
 }
 
 export function action(args: ActionFunctionArgs) {
@@ -16,8 +19,8 @@ export function action(args: ActionFunctionArgs) {
 }
 
 export function TemplatesIndexRoute() {
-  const { templates } = useLoaderData<typeof loader>();
-  return <TemplateWorkspace mode="list" templates={templates} />;
+  const { templates, staging } = useLoaderData<typeof loader>();
+  return <TemplateWorkspace mode="list" templates={templates} staging={staging} />;
 }
 
 export default TemplatesIndexRoute;

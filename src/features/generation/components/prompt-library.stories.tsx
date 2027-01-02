@@ -151,7 +151,9 @@ export const Unsaved: Story = {
 };
 export const Unavailable: Story = { render: () => <GenerationUnavailable /> };
 export const Workspace: Story = {
-  render: () => <PromptWorkspace mode="list" catalog={mockGenerationCatalogConfigured} items={items} />
+  render: () => (
+    <PromptWorkspace mode="list" catalog={mockGenerationCatalogConfigured} items={items} staging={false} />
+  )
 };
 export const Detail: Story = {
   globals: light,
@@ -161,6 +163,7 @@ export const Detail: Story = {
       promptId="lake"
       catalog={mockGenerationCatalogUnconfigured}
       items={items}
+      staging={false}
     />
   ),
   play: async ({ canvas }) => {
