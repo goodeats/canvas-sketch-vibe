@@ -36,7 +36,7 @@ export async function action({
         context.campaigns.delete(parseCampaignId(form.get('campaignId')));
         return {
           ok: true,
-          message: 'Campaign deleted. Its offer, artworks, and publications stay.'
+          message: 'Campaign deleted. Its offer, artworks, and posting log entries stay.'
         };
       }
       default:

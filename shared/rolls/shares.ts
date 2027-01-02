@@ -15,6 +15,11 @@ export function sharePath(slug: string): string {
   return `/s/${slug}`;
 }
 
+/** The full link people copy. Takes the origin so the server render and the browser agree. */
+export function absoluteShareUrl(slug: string, origin: string): string {
+  return new URL(sharePath(slug), origin).href;
+}
+
 export function shareImagePath(slug: string): string {
   return `${sharePath(slug)}/image.png`;
 }

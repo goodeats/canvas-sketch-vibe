@@ -1,19 +1,19 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('studio dashboard', () => {
-  test('shows rollups from seeded publication fields on desktop', async ({ page }) => {
+  test('shows rollups from seeded posting log entries on desktop', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/dashboard');
     await expect(page.getByRole('heading', { name: 'Studio', level: 1 })).toBeVisible();
     await expect(page.getByText('In progress', { exact: true })).toHaveCount(0);
-    await expect(page.getByText('No publications yet')).toHaveCount(0);
+    await expect(page.getByText('No posting log entries yet')).toHaveCount(0);
 
     await expect(page.getByText('Net revenue · all time')).toBeVisible();
     await expect(page.getByText('$11.19').first()).toBeVisible();
     await expect(page.getByText('Paid orders')).toBeVisible();
-    await expect(page.getByText('Live publications')).toBeVisible();
+    await expect(page.getByText('Live entries')).toBeVisible();
 
-    await expect(page.getByRole('heading', { name: 'Conversion per publication', level: 2 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Conversion per entry', level: 2 })).toBeVisible();
     await expect(page.getByRole('link', { name: 'gumroad-nursery' })).toBeVisible();
     await expect(page.getByText(/1 \/ 40/)).toBeVisible();
     await expect(page.getByRole('link', { name: 'x-nursery-promo' })).toBeVisible();
@@ -28,7 +28,7 @@ test.describe('studio dashboard', () => {
     await expect(page.getByRole('heading', { name: 'Orders by referral tag', level: 2 })).toBeVisible();
     await expect(page.getByText('utm_campaign=nursery')).toBeVisible();
     await expect(page.getByText('utm_source=x')).toBeVisible();
-    await expect(page.getByText('No referral tags entered on publications yet.')).toHaveCount(0);
+    await expect(page.getByText('No referral tags entered on posting log entries yet.')).toHaveCount(0);
 
     await expect(page.getByText(/selling tables/i)).toHaveCount(0);
     const hrefs = await page.getByRole('main').locator('a').evaluateAll((links) =>

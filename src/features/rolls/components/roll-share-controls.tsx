@@ -1,7 +1,7 @@
 import { usePostHog } from '@posthog/react';
-import { type ShareListItem, sharePath } from '@shared/rolls/shares';
+import { absoluteShareUrl, type ShareListItem, sharePath } from '@shared/rolls/shares';
 import { ExternalLink, Link2, Link2Off } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ShareArt } from '@/features/export/share-art';
 
@@ -10,18 +10,21 @@ async function readError(response: Response): Promise<string> {
   return typeof payload?.message === 'string' ? payload.message : 'Request failed.';
 }
 
-function absoluteShareUrl(slug: string): string {
-  const path = sharePath(slug);
-  return typeof window === 'undefined' ? path : `${window.location.origin}${path}`;
-}
-
-/** Publish, copy, opt the recipe/seed in, or revoke one roll's unlisted link. */
+/**
+ * The one share control: create, copy, open, or unpublish a roll's unlisted link, or share its image.
+ * Borderless and without a heading so the roll panel and the Shared dialog can each frame it.
+ */
 export function RollShareControls({
   rollId,
-  initialShare = null
+  origin,
+  initialShare = null,
+  onShareChange
 }: {
   rollId: string;
+  /** Site origin for the full link, such as `https://traingles.com`. */
+  origin: string;
   initialShare?: ShareListItem | null;
+  onShareChange?: (share: ShareListItem | null) => void;
 }) {
   const posthog = usePostHog();
   const [share, setShare] = useState<ShareListItem | null>(initialShare);
@@ -29,7 +32,17 @@ export function RollShareControls({
   const [pending, setPending] = useState(false);
   const [status, setStatus] = useState('');
   const [error, setError] = useState(false);
+  const copyButton = useRef<HTMLButtonElement>(null);
+  const createButton = useRef<HTMLButtonElement>(null);
+  const moveFocus = useRef(false);
   const checkboxId = `share-include-recipe-${rollId}`;
+
+  // Creating and unpublishing replace the pressed button, so focus moves to the next step.
+  useEffect(() => {
+    if (pending || !moveFocus.current) return;
+    moveFocus.current = false;
+    (share ? copyButton : createButton).current?.focus();
+  }, [pending, share]);
 
   async function publish(nextIncludeRecipe = includeRecipe) {
     const previousIncludeRecipe = share?.includeRecipe ?? false;
@@ -43,8 +56,10 @@ export function RollShareControls({
       });
       if (!response.ok) throw new Error(await readError(response));
       const payload = (await response.json()) as { share?: ShareListItem };
-      if (!payload.share) throw new Error('Publish did not return a share link.');
+      if (!payload.share) throw new Error('The server did not return a share link.');
+      moveFocus.current = !share;
       setShare(payload.share);
+      onShareChange?.(payload.share);
       setIncludeRecipe(payload.share.includeRecipe);
       posthog.capture('roll_share_published', { include_recipe: payload.share.includeRecipe });
       setStatus(
@@ -55,7 +70,7 @@ export function RollShareControls({
     } catch (publishError) {
       setIncludeRecipe(previousIncludeRecipe);
       setError(true);
-      setStatus(publishError instanceof Error ? publishError.message : 'Could not publish that roll.');
+      setStatus(publishError instanceof Error ? publishError.message : 'Could not create the share link.');
     } finally {
       setPending(false);
     }
@@ -69,7 +84,7 @@ export function RollShareControls({
   async function copy() {
     if (!share) return;
     try {
-      await navigator.clipboard.writeText(absoluteShareUrl(share.slug));
+      await navigator.clipboard.writeText(absoluteShareUrl(share.slug, origin));
       posthog.capture('roll_share_link_copied', { include_recipe: share.includeRecipe });
       setError(false);
       setStatus('Copied the share link.');
@@ -89,7 +104,9 @@ export function RollShareControls({
         headers: { accept: 'application/json' }
       });
       if (!response.ok) throw new Error(await readError(response));
+      moveFocus.current = true;
       setShare(null);
+      onShareChange?.(null);
       setIncludeRecipe(false);
       posthog.capture('roll_share_revoked');
       setStatus('Unpublished. The old link now returns 404.');
@@ -101,27 +118,32 @@ export function RollShareControls({
     }
   }
 
+  const shareUrl = share ? absoluteShareUrl(share.slug, origin) : undefined;
+  const shareImage = (
+    <ShareArt
+      src={`/api/rolls/${rollId}.png`}
+      publicUrl={shareUrl}
+      label="Share image…"
+      variant={share ? 'outline' : 'ghost'}
+    />
+  );
+
   return (
-    <section className="flex flex-col gap-3 rounded-lg border bg-card p-4" aria-label="Share">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-sm font-medium">Share</h2>
-        <ShareArt
-          src={`/api/rolls/${rollId}.png`}
-          publicUrl={share ? absoluteShareUrl(share.slug) : undefined}
-        />
-        <p className="text-muted-foreground text-sm leading-6">
-          An unlisted link to the stored PNG. Anyone with it can view the roll without signing in.
-        </p>
-      </div>
+    <div className="flex min-w-0 flex-col gap-3">
+      <p className="text-muted-foreground text-sm leading-6">
+        {share
+          ? 'Anyone with this link can view the roll without signing in. It is not listed anywhere.'
+          : 'Create a link to this roll’s image. Anyone with the link can view it without signing in. It is not listed anywhere.'}
+      </p>
       {share ? (
         <>
           <code className="bg-muted/60 block rounded-md px-2 py-1 font-mono text-xs break-all">
-            {sharePath(share.slug)}
+            {shareUrl}
           </code>
           <div className="flex flex-wrap gap-2">
             <Button
+              ref={copyButton}
               type="button"
-              variant="outline"
               className="min-h-11"
               disabled={pending}
               onClick={() => void copy()}
@@ -135,6 +157,7 @@ export function RollShareControls({
                 Open
               </a>
             </Button>
+            {shareImage}
           </div>
         </>
       ) : null}
@@ -161,15 +184,19 @@ export function RollShareControls({
           Unpublish
         </Button>
       ) : (
-        <Button
-          type="button"
-          className="min-h-11 self-start"
-          disabled={pending}
-          onClick={() => void publish()}
-        >
-          <Link2 />
-          Publish share link
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            ref={createButton}
+            type="button"
+            className="min-h-11"
+            disabled={pending}
+            onClick={() => void publish()}
+          >
+            <Link2 />
+            Create share link
+          </Button>
+          {shareImage}
+        </div>
       )}
       <p
         role="status"
@@ -178,6 +205,6 @@ export function RollShareControls({
       >
         {status}
       </p>
-    </section>
+    </div>
   );
 }

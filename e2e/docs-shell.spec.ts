@@ -317,7 +317,7 @@ test.describe('docs shell', () => {
   test('dashboard shows Studio rollups and the shared chrome', async ({ page }) => {
     await page.goto('/dashboard');
     await expect(page.getByRole('heading', { name: 'Studio', level: 1 })).toBeVisible();
-    await expect(page.getByText(/Hand-entered publication metrics/)).toBeVisible();
+    await expect(page.getByText(/Numbers you type in the posting log/)).toBeVisible();
     await expect(page.getByText('In progress', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('complementary', { name: 'Navigation' })).toBeVisible();
     await expect(page.getByText(/selling tables/i)).toHaveCount(0);

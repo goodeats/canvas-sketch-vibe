@@ -297,25 +297,25 @@ export function OfferDetailView({
       </section>
 
       <section
-        aria-labelledby="offer-publications-heading"
+        aria-labelledby="offer-posting-log-heading"
         className="flex min-w-0 flex-col gap-3 border-t pt-6"
       >
         <div className="flex flex-col gap-1">
-          <h2 id="offer-publications-heading" className="text-sm font-medium">
-            Publications
+          <h2 id="offer-posting-log-heading" className="text-sm font-medium">
+            Posting log
           </h2>
           <p className="text-muted-foreground text-sm leading-6">
-            Channel listings that publish this offer, and promos that send traffic to it.
+            Where you posted this offer, and promos that send traffic to it. Kept by hand.
           </p>
         </div>
         {offer.publications.length === 0 ? (
           <p className="text-muted-foreground text-sm leading-6">
-            Not on any channel yet. Create a listing or promo in{' '}
+            No entries for this offer yet. Add one in{' '}
             <Link
-              to="/publications"
+              to="/posting-log"
               className="underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
             >
-              Publications
+              Posting log
             </Link>
             .
           </p>

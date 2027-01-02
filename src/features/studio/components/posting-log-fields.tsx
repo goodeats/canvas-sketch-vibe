@@ -18,7 +18,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { ArtworkPicker } from './artwork-picker';
 
-export function PublicationFields({
+export function PostingLogFields({
   offers,
   artworks,
   publication
@@ -58,7 +58,7 @@ export function PublicationFields({
         </select>
       </div>
       <div className="flex min-w-0 flex-col gap-1.5">
-        <Label htmlFor="publication-subject">Published item</Label>
+        <Label htmlFor="publication-subject">Item</Label>
         <select
           id="publication-subject"
           name="subject"
@@ -133,6 +133,7 @@ export function PublicationFields({
         <Label htmlFor="publication-status">Status</Label>
         <select
           id="publication-status"
+          aria-describedby="publication-status-hint"
           name="status"
           defaultValue={publication?.status ?? 'draft'}
           className="border-input bg-background min-h-11 w-full min-w-0 rounded-lg border px-2 text-base"
@@ -143,6 +144,9 @@ export function PublicationFields({
             </option>
           ))}
         </select>
+        <p id="publication-status-hint" className="text-muted-foreground text-xs">
+          Live does not publish anything. It only lets links on your landing pages open this URL.
+        </p>
       </div>
       <div className="flex min-w-0 flex-col gap-1.5">
         <Label htmlFor="publication-url">URL</Label>
@@ -156,7 +160,7 @@ export function PublicationFields({
         />
       </div>
       <div className="flex min-w-0 flex-col gap-1.5">
-        <Label htmlFor="publication-published-at">Published date</Label>
+        <Label htmlFor="publication-published-at">Posted date</Label>
         <Input
           id="publication-published-at"
           name="publishedAt"

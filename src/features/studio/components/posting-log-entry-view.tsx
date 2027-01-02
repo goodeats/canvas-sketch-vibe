@@ -18,9 +18,9 @@ import { ArrowLeft, Trash2 } from 'lucide-react';
 import { Form, Link, useNavigation } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { PublicationFields } from './publication-fields';
+import { PostingLogFields } from './posting-log-fields';
 
-export function PublicationDetailView({
+export function PostingLogEntryView({
   publication,
   offers,
   artworks,
@@ -40,7 +40,7 @@ export function PublicationDetailView({
         <Button asChild variant="ghost" size="sm" className="-ml-2 min-h-11">
           <Link to={PUBLICATIONS_PATH}>
             <ArrowLeft aria-hidden="true" />
-            Publications
+            Posting log
           </Link>
         </Button>
       </div>
@@ -52,11 +52,11 @@ export function PublicationDetailView({
           <Badge variant="outline">{PUBLICATION_STATUS_LABELS[publication.status]}</Badge>
         </div>
         <p className="text-muted-foreground text-sm leading-6">
-          Manual tracking for a channel listing or promo. Edit the fields below. Deleting this publication
-          never deletes the linked offer or artwork.
+          A manual record of one listing or promo. Saving it does not change the listing, publish anything, or
+          create a share link.
         </p>
         <p className="text-muted-foreground text-sm">
-          Published item:{' '}
+          Item:{' '}
           {publication.offerId ? (
             <Link
               to={offerPath(publication.offerId)}
@@ -102,10 +102,10 @@ export function PublicationDetailView({
         </p>
       ) : null}
 
-      <section aria-labelledby="publication-details-heading" className="flex min-w-0 flex-col gap-3">
+      <section aria-labelledby="entry-details-heading" className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-col gap-1">
-          <h2 id="publication-details-heading" className="text-sm font-medium">
-            Publication details
+          <h2 id="entry-details-heading" className="text-sm font-medium">
+            Entry details
           </h2>
           <p className="text-muted-foreground text-sm leading-6">
             Price, fees, and net are notes you type in. {PUBLICATION_FEE_HELP}
@@ -113,25 +113,25 @@ export function PublicationDetailView({
         </div>
         <Form method="post" className="flex min-w-0 flex-col gap-3">
           <input type="hidden" name="intent" value="save" />
-          <PublicationFields offers={offers} artworks={artworks} publication={publication} />
+          <PostingLogFields offers={offers} artworks={artworks} publication={publication} />
           <div>
             <Button type="submit" className="min-h-11" disabled={busy}>
-              Save publication
+              Save entry
             </Button>
           </div>
         </Form>
       </section>
 
       <section
-        aria-labelledby="publication-campaigns-heading"
+        aria-labelledby="entry-campaigns-heading"
         className="flex min-w-0 flex-col gap-3 border-t pt-6"
       >
         <div className="flex flex-col gap-1">
-          <h2 id="publication-campaigns-heading" className="text-sm font-medium">
+          <h2 id="entry-campaigns-heading" className="text-sm font-medium">
             Campaigns
           </h2>
           <p className="text-muted-foreground text-sm leading-6">
-            Creative variants that link this publication for reference numbers only.
+            Creative variants that link this entry for reference numbers only.
           </p>
         </div>
         {publication.campaigns.length === 0 ? (
@@ -169,15 +169,12 @@ export function PublicationDetailView({
         )}
       </section>
 
-      <section
-        aria-labelledby="delete-publication-heading"
-        className="flex min-w-0 flex-col gap-2 border-t pt-6"
-      >
-        <h2 id="delete-publication-heading" className="text-sm font-medium">
-          Delete publication
+      <section aria-labelledby="delete-entry-heading" className="flex min-w-0 flex-col gap-2 border-t pt-6">
+        <h2 id="delete-entry-heading" className="text-sm font-medium">
+          Delete entry
         </h2>
         <p className="text-muted-foreground text-sm leading-6">
-          This removes the channel listing record only. The linked offer and artwork stay in Studio.
+          This removes the record only. The listing itself, the linked offer, and the artwork all stay.
         </p>
         <Form method="post">
           <input type="hidden" name="intent" value="delete" />
@@ -189,7 +186,7 @@ export function PublicationDetailView({
             onClick={(event) => {
               if (
                 !window.confirm(
-                  `Delete the “${publication.channel}” publication? The linked offer or artwork stays.`
+                  `Delete the “${publication.channel}” entry? The linked offer or artwork stays.`
                 )
               ) {
                 event.preventDefault();
@@ -197,7 +194,7 @@ export function PublicationDetailView({
             }}
           >
             <Trash2 aria-hidden="true" />
-            Delete this publication
+            Delete this entry
           </Button>
         </Form>
       </section>

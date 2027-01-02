@@ -50,7 +50,7 @@ function CampaignCard({ campaign }: { campaign: CampaignSummary }) {
             onClick={(event) => {
               if (
                 !window.confirm(
-                  `Delete the “${campaign.name}” campaign? Its offer, artworks, and publications stay.`
+                  `Delete the “${campaign.name}” campaign? Its offer, artworks, and posting log entries stay.`
                 )
               ) {
                 event.preventDefault();
@@ -209,8 +209,8 @@ export function CampaignsList({
             No campaigns yet
           </h2>
           <p className="text-muted-foreground mt-1 text-sm leading-6">
-            Create one with an offer and a metric. Deleting a campaign never deletes offers, rolls, or
-            publications.
+            Create one with an offer and a metric. Deleting a campaign never deletes offers, rolls, or posting
+            log entries.
           </p>
           <div className="mt-3">{create.emptyButton}</div>
         </div>

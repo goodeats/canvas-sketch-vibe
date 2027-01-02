@@ -66,6 +66,11 @@ export default [
       index(`${pages}/offers._index.tsx`),
       route(':offerId', `${pages}/offers.$offerId.tsx`)
     ]),
+    ...prefix('posting-log', [
+      index(`${pages}/posting-log._index.tsx`),
+      route(':publicationId', `${pages}/posting-log.$publicationId.tsx`)
+    ]),
+    // Old Posting log addresses. Loader-only redirects.
     ...prefix('publications', [
       index(`${pages}/publications._index.tsx`),
       route(':publicationId', `${pages}/publications.$publicationId.tsx`)

@@ -188,6 +188,6 @@ describe('labels', () => {
     expect(publicationStatusLabel('paused')).toBe('Paused');
     expect(publicationCardMeta({ channel: 'Etsy', type: 'sale', status: 'live' })).toBe('Etsy · sale · Live');
     expect(parsePublicationId(' pub-1 ')).toBe('pub-1');
-    expect(() => parsePublicationId('')).toThrow(/publication/);
+    expect(() => parsePublicationId('')).toThrow(/posting log entry/);
   });
 });
