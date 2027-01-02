@@ -612,6 +612,7 @@ test('a roll thread plays as a looping flipbook of its stored stills', async ({ 
 
   const player = page.locator('[data-thread-flipbook]');
   await expect(player).toBeVisible();
+  await expect(player.getByRole('heading', { name: /flipbook$/i })).toBeVisible();
   const frame = player.locator('[data-thread-frame]');
   await expect(frame).toBeVisible();
   await expect(player.locator('[data-frame-counter]')).toContainText(`/ ${frameCount}`);
@@ -624,6 +625,10 @@ test('a roll thread plays as a looping flipbook of its stored stills', async ({ 
   await player.getByRole('button', { name: 'Previous frame' }).click();
   await expect(frame).toHaveAttribute('data-frame-index', String(index));
 
+  await expect(player.getByLabel('Frames per second')).toHaveValue('4');
+  for (const option of ['2', '4', '6', '8', '12', '24']) {
+    await expect(player.getByLabel('Frames per second').locator(`option[value="${option}"]`)).toHaveCount(1);
+  }
   await player.getByLabel('Frames per second').selectOption('12');
   await expect(player.getByLabel('Frames per second')).toHaveValue('12');
   await expect(player.getByLabel('Loop')).toBeChecked();
@@ -647,6 +652,26 @@ test('a roll thread plays as a looping flipbook of its stored stills', async ({ 
   await expect(player).not.toBeVisible();
   await expect(page).not.toHaveURL(/flipbook=1/);
   await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+});
+
+test('Escape closes the flipbook and restores focus to Play thread (PAT-511)', async ({
+  page,
+  request
+}) => {
+  const roll = (await listRolls(request)).find((item) => item.seed === 'thread-5');
+  if (!roll) throw new Error('seeded thread roll was not listed');
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/lab?rollId=${roll.id}`);
+  const play = page.getByRole('button', { name: 'Play thread' });
+  await play.click();
+  const player = page.locator('[data-thread-flipbook]');
+  await expect(player).toBeVisible();
+  await expect(player.getByRole('heading', { name: /flipbook$/i })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(player).not.toBeVisible();
+  await expect(page).not.toHaveURL(/flipbook=1/);
+  await expect(play).toBeFocused();
 });
 
 test('ping-pong plays the thread back down after the last frame', async ({ page, request }) => {

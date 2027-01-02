@@ -162,6 +162,7 @@ function LabSession({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [exportReady, setExportReady] = useState<ReadyExport | null>(null);
+  const flipbookReturnFocus = useRef<HTMLElement | null>(null);
   const [forcedIssues, setForcedIssues] = useState<LabIssue[] | null>(null);
   const [forcedError, setForcedError] = useState<string | null>(null);
   const [, bumpHistory] = useReducer((value: number) => value + 1, 0);
@@ -660,6 +661,8 @@ function LabSession({
   );
 
   function openFlipbook() {
+    flipbookReturnFocus.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const next = new URLSearchParams(searchParams);
     next.set('flipbook', '1');
     guard.submitAction(() => setSearchParams(next));
@@ -669,7 +672,12 @@ function LabSession({
     if (!searchParams.has('flipbook')) return;
     const next = new URLSearchParams(searchParams);
     next.delete('flipbook');
-    guard.submitAction(() => setSearchParams(next, { replace: true }));
+    const returnFocus = flipbookReturnFocus.current;
+    flipbookReturnFocus.current = null;
+    guard.submitAction(() => {
+      setSearchParams(next, { replace: true });
+      queueMicrotask(() => returnFocus?.focus());
+    });
   }
 
   return (
