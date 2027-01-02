@@ -72,7 +72,7 @@
     "heic-decode": "^2.1.0",
     "isbot": "^5",
     "lucide-react": "^1.96.0",
-    "onnxruntime-node": "^1.22.0",
+    "onnxruntime-node": "^1.31.1",
     "posthog-js": "^1.467.13",
     "posthog-node": "^5.74.0",
     "radix-ui": "^1.9.1",
