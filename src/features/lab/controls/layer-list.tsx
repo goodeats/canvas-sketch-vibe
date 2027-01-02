@@ -239,12 +239,13 @@ export function LayerList({
           <Button
             type="button"
             variant="outline"
-            className="h-auto min-h-11 shrink-0 justify-start whitespace-normal text-left"
+            className="min-h-11 shrink-0 justify-start text-left"
             onClick={jumpToList}
-            title="Jump to layers"
+            title={`Editing: ${title}`}
+            aria-label={`Editing: ${title}. Jump to layers`}
           >
             <ArrowUp />
-            <span className="min-w-0 wrap-anywhere">Editing: {title}</span>
+            <span className="min-w-0 truncate">Editing: {title}</span>
           </Button>,
           chipHost
         )}
