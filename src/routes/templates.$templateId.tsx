@@ -41,12 +41,7 @@ export function action(args: ActionFunctionArgs) {
 export function TemplateDetailRoute() {
   const { templates, template, staging } = useLoaderData<typeof loader>();
   return (
-    <TemplateWorkspace
-      mode="detail"
-      templates={templates}
-      selectedTemplate={template}
-      staging={staging}
-    />
+    <TemplateWorkspace mode="detail" templates={templates} selectedTemplate={template} staging={staging} />
   );
 }
 

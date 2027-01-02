@@ -24,12 +24,7 @@ export function action(args: ActionFunctionArgs) {
 export function NewTemplateRoute() {
   const { templates, blankDocument, staging } = useLoaderData<typeof loader>();
   return (
-    <TemplateWorkspace
-      mode="new"
-      templates={templates}
-      blankDocument={blankDocument}
-      staging={staging}
-    />
+    <TemplateWorkspace mode="new" templates={templates} blankDocument={blankDocument} staging={staging} />
   );
 }
 

@@ -70,8 +70,7 @@ function WorkspaceBody({
     <div
       className={cn(
         'grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-hidden p-3 lg:p-4 xl:gap-4',
-        hasInspector &&
-          'lg:[grid-template-columns:var(--preview-split,minmax(0,1fr)_minmax(240px,280px))]',
+        hasInspector && 'lg:[grid-template-columns:var(--preview-split,minmax(0,1fr)_minmax(240px,280px))]',
         collapsible && 'grid-rows-[minmax(0,1fr)_auto] lg:grid-rows-1',
         className
       )}
