@@ -46,6 +46,8 @@ For page layout, use `p-page` (`--page-gutter`, matching the default inset), `--
 - `PageTitle` — the `h1` in the unified header. A docs article keeps its own `h1`; the header label there is a `span.page-title`.
 - `FieldRow` — label and control. `stack` in popovers and narrow inspectors, `split` when there is width.
 - `ControlGroup` — one hairline around an input plus icon buttons (the Lab seed row).
+- `HistoryControls` / `SaveActionCluster` (`src/components/workspace/`) — shared Lab and sketch header undo/redo and save status chrome.
+- `VisibilityToggle`, `DefinedColorField`, `PaintRangeLayout` (`src/components/sidebar/`) — shared layer visibility and fill/stroke color field bodies.
 - `.surface-group` — a list or link group with one hairline and dividers.
 - `.empty-state` — dashed well for an empty library section.
 - Lab **design stack rows** (`DesignStackList` / `DesignStackRow`) — grip, eye,

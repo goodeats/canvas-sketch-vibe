@@ -1,6 +1,5 @@
 import { useFormatForAria, useFormatForDisplay } from '@tanstack/react-hotkeys';
-import { Redo2, Undo2 } from 'lucide-react';
-import { IconButton } from '@/components/ui/icon-button';
+import { HistoryControls } from '@/components/workspace/history-controls';
 import { appHotkeys } from './lab-hotkeys';
 
 /** Header Undo/Redo (≥44px) with platform-correct shortcut hints (PAT-303). */
@@ -23,35 +22,17 @@ export function LabHistoryControls({
   const redoShortcut = redoHotkey ? String(formatForDisplay(redoHotkey)) : undefined;
 
   return (
-    <>
-      <IconButton
-        type="button"
-        variant="outline"
-        className="min-h-11 min-w-11 shrink-0"
-        label="Undo"
-        tooltip="Undo"
-        shortcut={undoShortcut}
-        disabled={!canUndo}
-        aria-keyshortcuts={undoHotkey ? formatForAria(undoHotkey) : undefined}
-        data-lab-undo=""
-        onClick={onUndo}
-      >
-        <Undo2 />
-      </IconButton>
-      <IconButton
-        type="button"
-        variant="outline"
-        className="min-h-11 min-w-11 shrink-0"
-        label="Redo"
-        tooltip="Redo"
-        shortcut={redoShortcut}
-        disabled={!canRedo}
-        aria-keyshortcuts={redoHotkey ? formatForAria(redoHotkey) : undefined}
-        data-lab-redo=""
-        onClick={onRedo}
-      >
-        <Redo2 />
-      </IconButton>
-    </>
+    <HistoryControls
+      canUndo={canUndo}
+      canRedo={canRedo}
+      onUndo={onUndo}
+      onRedo={onRedo}
+      variant="outline"
+      labMarkers
+      undoShortcut={undoShortcut}
+      redoShortcut={redoShortcut}
+      undoAriaKeyshortcuts={undoHotkey ? formatForAria(undoHotkey) : undefined}
+      redoAriaKeyshortcuts={redoHotkey ? formatForAria(redoHotkey) : undefined}
+    />
   );
 }

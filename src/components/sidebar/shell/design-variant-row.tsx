@@ -1,4 +1,4 @@
-import { ChevronDownIcon, ChevronUpIcon, EyeIcon, EyeOffIcon, Trash2Icon } from 'lucide-react';
+import { ChevronDownIcon, ChevronUpIcon, Trash2Icon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -12,6 +12,7 @@ import {
   inspectorRowPillClass,
   inspectorRowReorderClass
 } from '../inspector-row-surface';
+import { VisibilityToggle } from './visibility-toggle';
 
 export interface DesignVariantRowReorderProps {
   canMoveUp?: boolean;
@@ -108,16 +109,12 @@ export function DesignVariantRow({
           {showVariantActions ? (
             <>
               {onVisibleChange ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className={inspectorRowActionClass}
-                  aria-label={visible ? 'Hide variant' : 'Show variant'}
-                  onClick={() => onVisibleChange(!visible)}
-                >
-                  {visible ? <EyeIcon className="size-3.5" /> : <EyeOffIcon className="size-3.5" />}
-                </Button>
+                <VisibilityToggle
+                  visible={visible}
+                  onVisibleChange={onVisibleChange}
+                  label={visible ? 'Hide variant' : 'Show variant'}
+                  density="compact"
+                />
               ) : null}
               {onDelete ? (
                 <Button
