@@ -1,7 +1,7 @@
 import { DEFAULT_CANVAS_DIMENSIONS } from './constants.js';
 import { seedSketchDesignRows } from './design-rows.js';
 import { DEFAULT_EXPORT_SETTINGS } from './export.js';
-import { createSketchLayer } from './layers.js';
+import { createSketchLayer, DEFAULT_NEW_SKETCH_LAYER_ID } from './layers.js';
 import { normalizePalette } from './palette.js';
 import { DEFAULT_TEMPLATE_EXAMPLE_ID } from './template-selection.js';
 import type {
@@ -322,7 +322,8 @@ export function buildSketchTypeState(
   type: SketchType
 ): Pick<SketchDraft, 'type' | 'script' | 'params' | 'designRows' | 'layers' | 'activeLayerId'> {
   const params = getDefaultSketchParams(type);
-  const layer = createSketchLayer('Layer 1', type);
+  // Stable id so `/new` SSR and client hydrate with the same layer DOM ids (PAT-448).
+  const layer = createSketchLayer('Layer 1', type, { id: DEFAULT_NEW_SKETCH_LAYER_ID });
 
   return {
     type,

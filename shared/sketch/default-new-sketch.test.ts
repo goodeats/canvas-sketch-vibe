@@ -4,10 +4,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'vitest';
 import { buildSketchDraft } from './defaults.js';
+import { DEFAULT_NEW_SKETCH_LAYER_ID } from './layers.js';
 import { parsePersistedSketchDocument } from './schemas.js';
 
 const REF_DATE = new Date('2026-05-30T12:00:00.000Z');
-const STABLE_LAYER_ID = 'layer-default-new-sketch';
 const EXAMPLE_PATH = join(
   dirname(fileURLToPath(import.meta.url)),
   '../../sketches/examples/default-new-sketch.json'
@@ -17,14 +17,7 @@ const SYNC_HINT =
   'Golden /new example is stale. Run: npm run sync:default-new-sketch — then commit sketches/examples/default-new-sketch.json';
 
 function expectedNewSketchDraft() {
-  const draft = buildSketchDraft('triangleField', { sketchCount: 1, date: REF_DATE });
-  const layer = draft.layers[0];
-  if (layer) {
-    layer.id = STABLE_LAYER_ID;
-    draft.activeLayerId = STABLE_LAYER_ID;
-  }
-
-  return draft;
+  return buildSketchDraft('triangleField', { sketchCount: 1, date: REF_DATE });
 }
 
 test('default-new-sketch.json matches buildSketchDraft triangleField defaults', () => {
@@ -38,7 +31,10 @@ test('default-new-sketch.json matches buildSketchDraft triangleField defaults', 
     assert.equal(parsed.script, expected.script, SYNC_HINT);
     assert.deepEqual(parsed.params, expected.params, SYNC_HINT);
     assert.deepEqual(parsed.designRows, expected.designRows, SYNC_HINT);
-    assert.equal(parsed.activeLayerId, STABLE_LAYER_ID, SYNC_HINT);
+    assert.equal(parsed.activeLayerId, DEFAULT_NEW_SKETCH_LAYER_ID, SYNC_HINT);
+    assert.equal(parsed.layers?.[0]?.id, DEFAULT_NEW_SKETCH_LAYER_ID, SYNC_HINT);
+    assert.equal(expected.activeLayerId, DEFAULT_NEW_SKETCH_LAYER_ID, SYNC_HINT);
+    assert.equal(expected.layers[0]?.id, DEFAULT_NEW_SKETCH_LAYER_ID, SYNC_HINT);
     assert.ok(parsed.layers, SYNC_HINT);
     assert.equal(parsed.layers.length, 1, SYNC_HINT);
     assert.deepEqual(parsed.layers[0]?.params, expected.layers[0]?.params, SYNC_HINT);

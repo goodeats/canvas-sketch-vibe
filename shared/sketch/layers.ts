@@ -31,11 +31,18 @@ export const LAYER_SCOPED_FIELDS = [
   'tone'
 ] as const satisfies readonly (keyof SketchLayer)[];
 
+/** Stable id for the single layer on `/new` and type-reset drafts (SSR/client hydration). */
+export const DEFAULT_NEW_SKETCH_LAYER_ID = 'layer-default-new-sketch';
+
+/** Stable id when a legacy sketch has no layers array (matches resolveVisibleLayers). */
+export const LEGACY_SKETCH_LAYER_ID = 'legacy-layer';
+
 export function createLayerId(): string {
   return `layer-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
 export interface CreateSketchLayerOptions {
+  id?: string;
   params?: Partial<SketchParams>;
   overrides?: LayerOverrides;
   designRows?: SketchDesignRowsByGroup;
@@ -50,7 +57,7 @@ export function createSketchLayer(
   const params = stripNonOverriddenParams(options.params ?? {}, overrides);
 
   return {
-    id: createLayerId(),
+    id: options.id ?? createLayerId(),
     name,
     visible: true,
     overrides,
@@ -97,7 +104,7 @@ export function normalizeSketchLayers(
     };
   }
 
-  const layer = createSketchLayer('Layer 1', type);
+  const layer = createSketchLayer('Layer 1', type, { id: LEGACY_SKETCH_LAYER_ID });
   return {
     layers: [layer],
     activeLayerId: layer.id,
@@ -116,7 +123,7 @@ export function resolveVisibleLayers(
 
   return [
     {
-      id: 'legacy-layer',
+      id: LEGACY_SKETCH_LAYER_ID,
       name: 'Layer 1',
       visible: true,
       overrides: createDefaultLayerOverrides(false),

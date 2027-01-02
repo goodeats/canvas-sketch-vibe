@@ -178,7 +178,7 @@ Living record of technical choices for canvas-sketch-vibe, mainly the headless r
 
 ### T-18 Node 24 LTS (was S-03)
 - **Decision:** `.nvmrc` = `24`, `"engines": { "node": ">=24" }`. npm 11 blocks dependency install scripts by default, so `package.json` `allowScripts` names the two that need them (`esbuild`, `msw`). Native modules (`@resvg/resvg-js`, later `better-sqlite3`) use prebuilt binaries and need no scripts.
-- **Note:** Cloud Agent VMs still put Node 22 first on `PATH`; see S-06.
+- **Note:** Cloud Agent VMs still put Node 22 first on `PATH`; see S-06. Local fresh-Linux workaround when a prebuild miss still triggers a `node-gyp`/`make` rebuild: `npm ci --ignore-scripts` then `npm run postinstall` (same shape as the Docker image). Vite keeps `@resvg/resvg-js` out of browser `optimizeDeps` (PAT-448); do not patch `node_modules`.
 
 ### T-19 Biome 2 for lint + format (was S-04)
 - **Decision:** `@biomejs/biome` 2.5 (pinned exact, as Biome recommends). `npm run lint` = `biome ci .` and is part of `verify`; `npm run lint:fix` = `biome check --write .`. Style matches the existing code: 2 spaces, single quotes, semicolons, no trailing commas, line width 110 (the width with the least churn when measured against 80/100/120/140).

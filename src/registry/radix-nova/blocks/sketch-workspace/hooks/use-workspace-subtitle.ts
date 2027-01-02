@@ -3,10 +3,6 @@ import { useEffect, useState } from 'react';
 const STORAGE_KEY = 'canvas-sketch-vibe:workspace-subtitle-seen';
 
 function readHasSeenSubtitle(): boolean {
-  if (typeof window === 'undefined') {
-    return false;
-  }
-
   try {
     return window.localStorage.getItem(STORAGE_KEY) === '1';
   } catch {
@@ -14,21 +10,25 @@ function readHasSeenSubtitle(): boolean {
   }
 }
 
-/** Subtitle shows on the first visit, then stays hidden on return visits. */
+/**
+ * Subtitle shows on the first visit, then stays hidden on return visits.
+ * SSR and the first client paint hide it; after mount we reveal it only when
+ * localStorage has not marked it as seen — avoids a hydration mismatch.
+ */
 export function useWorkspaceSubtitle(): boolean {
-  const [showSubtitle] = useState(() => !readHasSeenSubtitle());
+  const [showSubtitle, setShowSubtitle] = useState(false);
 
   useEffect(() => {
-    if (!showSubtitle) {
+    if (readHasSeenSubtitle()) {
       return;
     }
-
+    setShowSubtitle(true);
     try {
       window.localStorage.setItem(STORAGE_KEY, '1');
     } catch {
       // Storage may be unavailable — subtitle still shows this session.
     }
-  }, [showSubtitle]);
+  }, []);
 
   return showSubtitle;
 }

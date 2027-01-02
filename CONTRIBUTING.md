@@ -25,6 +25,12 @@ npm run dev
 
 The app listens at [http://localhost:5173](http://localhost:5173). Express hosts Vite (HMR), the React Router UI, and the API.
 
+### Fresh Linux install notes
+
+- Native modules (`@resvg/resvg-js`, `better-sqlite3`) ship **prebuilt** binaries (see `docs/tech-decisions.md` T-18). Prefer Node 24 matching your CPU/libc so npm does not try to compile them.
+- If `npm ci` still tries to rebuild `better-sqlite3` and fails looking for `make` / build tools, use the same approach as the Docker image: `npm ci --ignore-scripts`, then run the repo `postinstall` (`npm run postinstall`) and allow only the scripts named in `package.json` `allowScripts` (`esbuild`, `msw`). Do not patch `node_modules`.
+- A PostHog project token is optional locally. Leave `VITE_PUBLIC_POSTHOG_PROJECT_TOKEN` empty to disable browser analytics; the client warns and hydrates without throwing.
+
 ### Useful local routes
 
 These paths are real (no `?view=` query params):

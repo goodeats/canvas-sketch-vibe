@@ -18,6 +18,7 @@ test('normalizeSketchLayers creates a default layer from legacy params', () => {
 
   assert.equal(normalized.layers.length, 1);
   assert.equal(normalized.layers[0]?.name, 'Layer 1');
+  assert.equal(normalized.layers[0]?.id, 'legacy-layer');
   assert.equal(normalized.activeLayerId, normalized.layers[0]?.id);
   assert.equal(normalized.params.triangleCount, params.triangleCount);
 });

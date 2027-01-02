@@ -1,4 +1,5 @@
 import './instrument.js';
+import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { config as loadEnv } from 'dotenv';
@@ -31,13 +32,19 @@ async function listen() {
   const beforeAuth: RequestHandler[] = [];
   const afterRoutes: RequestHandler[] = [];
   let closeVite: (() => Promise<void>) | undefined;
+  // Create the HTTP server first so Vite HMR can share it in middleware mode
+  // (avoids a separate websocket on port 24678 that CSP would have to allow).
+  const server = http.createServer();
 
   if (isDevelopment) {
     const { createServer } = await import('vite');
     const { createRequestHandler } = await import('@react-router/express');
     const vite = await createServer({
       root: projectRoot,
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        ws: { server }
+      },
       appType: 'custom'
     });
     closeVite = () => vite.close();
@@ -65,7 +72,8 @@ async function listen() {
   }
 
   app = createApp({ beforeAuth, afterRoutes });
-  const server = app.listen(port, () => {
+  server.on('request', app);
+  server.listen(port, () => {
     console.log(`Canvas Sketch Vibe listening on http://localhost:${port}`);
     logPostHog('info', 'server_listening', { mode: isDevelopment ? 'development' : 'production' });
   });

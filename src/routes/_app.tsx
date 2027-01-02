@@ -12,7 +12,7 @@ export function AppLayout() {
   const identifiedUserId = useRef<string | undefined>(undefined);
 
   useEffect(() => {
-    if (!currentUser || identifiedUserId.current === currentUser.id) return;
+    if (!posthog || !currentUser || identifiedUserId.current === currentUser.id) return;
     if (identifiedUserId.current) posthog.reset();
 
     posthog.identify(currentUser.id, {
