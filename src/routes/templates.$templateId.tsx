@@ -12,7 +12,7 @@ import { handleTemplateAction } from './template-action.server';
 export const meta: MetaFunction<typeof loader> = ({ data: loaded }) =>
   pageMeta(loaded?.template.name ?? 'Template');
 
-export async function loader({ context, params }: LoaderFunctionArgs) {
+export async function loader({ context, params, request }: LoaderFunctionArgs) {
   const templateId = params.templateId;
   if (!templateId) {
     notFound('Template not found.');
@@ -27,7 +27,11 @@ export async function loader({ context, params }: LoaderFunctionArgs) {
     notFound('Template not found.');
   }
 
-  return { templates, template };
+  return {
+    templates,
+    template,
+    staging: new URL(request.url).hostname === 'staging.traingles.com'
+  };
 }
 
 export function action(args: ActionFunctionArgs) {
@@ -35,8 +39,10 @@ export function action(args: ActionFunctionArgs) {
 }
 
 export function TemplateDetailRoute() {
-  const { templates, template } = useLoaderData<typeof loader>();
-  return <TemplateWorkspace mode="detail" templates={templates} selectedTemplate={template} />;
+  const { templates, template, staging } = useLoaderData<typeof loader>();
+  return (
+    <TemplateWorkspace mode="detail" templates={templates} selectedTemplate={template} staging={staging} />
+  );
 }
 
 export default TemplateDetailRoute;

@@ -7,8 +7,11 @@ export function meta() {
   return pageMeta('New sketch');
 }
 
-export async function loader({ context }: LoaderFunctionArgs) {
-  return { sketches: await context.sketchService.listSketches() };
+export async function loader({ context, request }: LoaderFunctionArgs) {
+  return {
+    sketches: await context.sketchService.listSketches(),
+    staging: new URL(request.url).hostname === 'staging.traingles.com'
+  };
 }
 
 export function action(args: ActionFunctionArgs) {
@@ -16,8 +19,8 @@ export function action(args: ActionFunctionArgs) {
 }
 
 export function NewSketchRoute() {
-  const { sketches } = useLoaderData<typeof loader>();
-  return <SketchWorkspace mode="new" sketches={sketches} />;
+  const { sketches, staging } = useLoaderData<typeof loader>();
+  return <SketchWorkspace mode="new" sketches={sketches} staging={staging} />;
 }
 
 export default NewSketchRoute;

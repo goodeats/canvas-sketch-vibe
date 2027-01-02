@@ -12,7 +12,7 @@ import { handlePromptAction } from './prompt-action.server';
 export const meta: MetaFunction<typeof loader> = ({ data: loaded }) =>
   pageMeta(loaded?.item.name ?? 'Prompt');
 
-export async function loader({ context, params }: LoaderFunctionArgs) {
+export async function loader({ context, params, request }: LoaderFunctionArgs) {
   const promptId = params.promptId;
   if (!promptId) {
     notFound('Prompt not found.');
@@ -25,7 +25,12 @@ export async function loader({ context, params }: LoaderFunctionArgs) {
     notFound('Prompt not found.');
   }
 
-  return { catalog, items: library.items, item };
+  return {
+    catalog,
+    items: library.items,
+    item,
+    staging: new URL(request.url).hostname === 'staging.traingles.com'
+  };
 }
 
 export function action(args: ActionFunctionArgs) {
@@ -33,8 +38,10 @@ export function action(args: ActionFunctionArgs) {
 }
 
 export function PromptDetailRoute() {
-  const { catalog, items, item } = useLoaderData<typeof loader>();
-  return <PromptWorkspace mode="detail" promptId={item.id} catalog={catalog} items={items} />;
+  const { catalog, items, item, staging } = useLoaderData<typeof loader>();
+  return (
+    <PromptWorkspace mode="detail" promptId={item.id} catalog={catalog} items={items} staging={staging} />
+  );
 }
 
 export default PromptDetailRoute;

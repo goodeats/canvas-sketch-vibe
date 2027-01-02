@@ -59,12 +59,17 @@ test.describe('responsive shell', () => {
         '/saved-designs',
         savedDesignHref,
         '/lab',
+        '/new',
+        '/prompts',
+        '/templates',
         '/docs',
         '/guides',
         '/dashboard'
       ]) {
         await page.goto(url);
         await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+        await expect(page.locator('[data-app-header="unified"]')).toBeVisible();
+        await expect(page.locator('[data-panel-toggle="left"]')).toBeVisible();
         await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
         await assertNoOverflow(page);
       }
@@ -253,6 +258,21 @@ test.describe('responsive shell', () => {
     await expect(page.locator('#app-details-docked')).toBeVisible();
     await expect(page.locator('[data-app-header="unified"]')).toHaveCount(1);
     await expect(page.locator('.app-topbar')).toHaveCount(1);
+
+    await page.goto('/new');
+    await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+    await expect(page.locator('[data-app-header="unified"]')).toHaveCount(1);
+    await expect(page.locator('.app-topbar')).toHaveCount(1);
+    await expect(page.locator('#app-nav-docked').getByRole('link', { name: 'Sketch editor' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    await expect(page.locator('#app-nav-docked').getByRole('link', { name: 'Lab' })).not.toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    await expect(page.locator('#app-details-docked')).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Workspace' })).toBeVisible();
     // Closing the inspector removes the dock; no empty collapsed rail / Expand button.
     await page.locator('[data-panel-toggle="right"]').click();
     await expect(page.locator('#app-details-docked')).toHaveCount(0);

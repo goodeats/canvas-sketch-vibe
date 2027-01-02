@@ -22,10 +22,15 @@ const workspaceSidebarStyle = {
 } as CSSProperties;
 
 interface SketchWorkspaceShellBaseProps {
-  sidebar: ReactNode;
+  sidebar?: ReactNode;
   preview: ReactNode;
   /** Omit for a page with nothing to edit. The preview then fills the width. */
   inspector?: ReactNode;
+  /**
+   * Host inside `EditorLayout`: preview + inspector only. The shared shell
+   * owns nav, header, and the controls edge. Stories keep the default chrome.
+   */
+  embedded?: boolean;
 }
 
 type SketchWorkspaceShellProps = SketchWorkspaceShellBaseProps &
@@ -44,12 +49,96 @@ type SketchWorkspaceShellProps = SketchWorkspaceShellBaseProps &
       }
   );
 
-export function SketchWorkspaceShell(props: SketchWorkspaceShellProps) {
-  const { sidebar, preview, inspector } = props;
+function WorkspaceBody({
+  preview,
+  inspector,
+  collapsible,
+  previewColumnPercent,
+  className
+}: {
+  preview: ReactNode;
+  inspector?: ReactNode;
+  collapsible: boolean;
+  previewColumnPercent?: number;
+  className?: string;
+}) {
   const [expanded, setExpanded] = useState(false);
   const inspectorId = useId();
   const hasInspector = inspector != null;
+
+  return (
+    <div
+      className={cn(
+        'grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-hidden p-3 lg:p-4 xl:gap-4',
+        hasInspector && 'lg:[grid-template-columns:var(--preview-split,minmax(0,1fr)_minmax(240px,280px))]',
+        collapsible && 'grid-rows-[minmax(0,1fr)_auto] lg:grid-rows-1',
+        className
+      )}
+      style={
+        previewColumnPercent != null
+          ? ({
+              '--preview-split': `${previewColumnPercent}% minmax(0, 1fr)`
+            } as CSSProperties)
+          : undefined
+      }
+    >
+      <section className="flex min-h-0 min-w-0 flex-col overflow-hidden">{preview}</section>
+      {hasInspector ? (
+        <section
+          className={cn(
+            'min-h-0 min-w-0',
+            collapsible
+              ? 'flex flex-col rounded-xl border bg-background pb-[env(safe-area-inset-bottom)] lg:rounded-none lg:border-0 lg:bg-transparent lg:pb-0'
+              : 'overflow-y-auto',
+            collapsible && expanded && 'h-[40dvh] lg:h-auto'
+          )}
+        >
+          {collapsible && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-11 shrink-0 lg:hidden"
+              aria-controls={inspectorId}
+              aria-expanded={expanded}
+              onClick={() => setExpanded(!expanded)}
+            >
+              <ChevronUp className={expanded ? 'rotate-180' : undefined} />
+              {expanded ? 'Collapse inspector' : 'Open inspector'}
+            </Button>
+          )}
+          <div
+            id={inspectorId}
+            className={cn(
+              collapsible && 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 lg:px-0',
+              collapsible && !expanded && 'hidden lg:block'
+            )}
+          >
+            {inspector}
+          </div>
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+export function SketchWorkspaceShell(props: SketchWorkspaceShellProps) {
+  const { sidebar, preview, inspector, embedded = false } = props;
+  const hasInspector = inspector != null;
   const collapsible = hasInspector && props.variant !== 'prompt';
+  const previewColumnPercent = props.variant === 'simple' ? props.previewColumnPercent : undefined;
+
+  const body = (
+    <WorkspaceBody
+      preview={preview}
+      inspector={inspector}
+      collapsible={collapsible}
+      previewColumnPercent={previewColumnPercent}
+    />
+  );
+
+  if (embedded) {
+    return <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">{body}</div>;
+  }
 
   return (
     <WorkspaceToolbarActionsProvider>
@@ -90,57 +179,7 @@ export function SketchWorkspaceShell(props: SketchWorkspaceShellProps) {
           ) : (
             <SketchWorkspaceToolbar {...props} />
           )}
-          <div
-            className={cn(
-              'grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-hidden p-3 lg:p-4 xl:gap-4',
-              hasInspector &&
-                'lg:[grid-template-columns:var(--preview-split,minmax(0,1fr)_minmax(240px,280px))]',
-              collapsible && 'grid-rows-[minmax(0,1fr)_auto] lg:grid-rows-1'
-            )}
-            style={
-              props.variant === 'simple' && props.previewColumnPercent != null
-                ? ({
-                    '--preview-split': `${props.previewColumnPercent}% minmax(0, 1fr)`
-                  } as CSSProperties)
-                : undefined
-            }
-          >
-            <section className="flex min-h-0 min-w-0 flex-col overflow-hidden">{preview}</section>
-            {hasInspector ? (
-              <section
-                className={cn(
-                  'min-h-0 min-w-0',
-                  collapsible
-                    ? 'flex flex-col rounded-xl border bg-background pb-[env(safe-area-inset-bottom)] lg:rounded-none lg:border-0 lg:bg-transparent lg:pb-0'
-                    : 'overflow-y-auto',
-                  collapsible && expanded && 'h-[40dvh] lg:h-auto'
-                )}
-              >
-                {collapsible && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="h-11 shrink-0 lg:hidden"
-                    aria-controls={inspectorId}
-                    aria-expanded={expanded}
-                    onClick={() => setExpanded(!expanded)}
-                  >
-                    <ChevronUp className={expanded ? 'rotate-180' : undefined} />
-                    {expanded ? 'Collapse inspector' : 'Open inspector'}
-                  </Button>
-                )}
-                <div
-                  id={inspectorId}
-                  className={cn(
-                    collapsible && 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 lg:px-0',
-                    collapsible && !expanded && 'hidden lg:block'
-                  )}
-                >
-                  {inspector}
-                </div>
-              </section>
-            ) : null}
-          </div>
+          {body}
         </SidebarInset>
       </SidebarProvider>
     </WorkspaceToolbarActionsProvider>

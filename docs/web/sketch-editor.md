@@ -8,26 +8,28 @@ library, and do not have a pinned engine.
 New work happens in [Lab](/lab). The sketch editor is still available for
 existing sketches:
 
-- On a phone, open **More → Sketch editor**.
+- On a phone, open **More → Sketch editor**. On desktop, use **Sketch editor** in the Create group.
 - [`/new`](/new) creates a sketch.
 - `/sketches/<sketchId>` edits an existing one.
 
-## What you're looking at
+The sketch editor uses the same app shell as Lab. Lab stays a separate route.
 
-The editor has three columns:
+## What you're looking at
 
 | Area | What it's for |
 | ---- | ------------- |
-| **Left** | The list of sketches. Choose one to open it. |
-| **Middle** | The preview. Use the **Focus / Board** toggle at the top. **Focus** shows the selected sketch large with scroll-to-zoom, drag-to-pan, and double-click to fit. **Board** lays every saved sketch on a pan/zoom canvas; drag to pan, scroll to zoom, choose a tile to select it, or hover and use the eye icon to jump into Focus. |
-| **Right** | The inspector: compact design panels for layers, image, layout, size, fill, stroke, line, rotate, and background. Name, description, scene type, and **editor mode** live in the gear metadata popover at the top. |
+| **App navigation** | Shared left nav on desktop, bottom tabs plus **More** on a phone. This is how you leave the editor for Rolls, Lab, or Studio. |
+| **Preview** | The live sketch. Use the **Focus / Board** toggle at the top. **Focus** shows the selected sketch large with scroll-to-zoom, drag-to-pan, and double-click to fit. **Board** lays every saved sketch on a pan/zoom canvas; drag to pan, scroll to zoom, choose a tile to select it, or hover and use the eye icon to jump into Focus. |
+| **Inspector** | Compact design panels for layers, image, layout, size, fill, stroke, line, rotate, and background. Name, description, scene type, and **editor mode** live in the gear metadata popover at the top. On a phone, open **Open inspector** under the preview. |
+| **Controls** | The sketch list and the **Workspace** switcher (Sketches, Prompts, Templates). On desktop this is the right panel. On a phone, open **Controls** in the header. |
 
-The panel button at the top shows or hides the left list. On a keyboard,
-**Ctrl+B** (Windows/Linux) or **⌘B** (Mac) does the same.
+The panel button at the top shows or hides the app navigation. On a keyboard,
+**Ctrl+B** (Windows/Linux) or **⌘B** (Mac) does the same. **Ctrl+.** / **⌘.**
+opens or closes Controls.
 
 ## Create a sketch
 
-1. Choose **New Sketch** on the left.
+1. Open **Controls** and choose **New Sketch**.
 2. A live preview appears immediately with scatter triangles on a 1080×1920
    frame (9:16 iPhone portrait). The **Frame** panel has 9:16, 1:1, 4:5, and
    16:9 chips; choosing one sets width and height.
@@ -37,7 +39,7 @@ The panel button at the top shows or hides the left list. On a keyboard,
 
 ## Pick and edit a sketch
 
-Choose a sketch in the left list. The middle updates right away, and edits go to
+Open **Controls** and choose a sketch in the list. The preview updates right away, and edits go to
 that sketch only.
 
 The gear icon also holds the scene type and editor mode. Changing **Scene

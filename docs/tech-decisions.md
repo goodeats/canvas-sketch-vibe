@@ -335,7 +335,7 @@ PAT-233. The private registry grows from the live shell, and the signed-in UI sh
 - Density: `--control-height` (2.5rem), `--control-height-compact` (1.75rem), `--control-height-touch` (2.75rem / 44px). `Button` sizes `comfortable` and `compact`; `Input` uses a `density` prop (`comfortable`, `compact`, `touch`) so the native `size` attribute still works; `Select` `size` adds the same steps; `TabsList` has `density`; `Badge` adds `muted` plus sizes; `Card` variants are `raised`, `sunken`, `plain`.
 - Grouping: `SectionHeader`, `PageTitle`, `FieldRow`, `ControlGroup`, `.library-page`, `.surface-group`, `.empty-state`.
 - Registry: `app-header`, `app-shell`, `library-layout`, `editor-layout`, plus the grouping components. `lab-sidebar` remains installable and is documented as the older name for `app-shell`. Docs/Guides stay on the same shell without a `docs-layout` item.
-- Pages: `LibraryLayout` on `/`, `/rolls`, `/rolls/starred`, and `/dashboard` (no empty right column). `EditorLayout` on `/lab`.
+- Pages: `LibraryLayout` on `/`, `/rolls`, `/rolls/starred`, and `/dashboard` (no empty right column). `EditorLayout` on `/lab` and on the sketch, prompt, and template workspaces.
 
 **Why:** Pat asked for spacing, shadcn variants, and groupings that read as one system across the signed-in app, and for agents to install that shell from `@traingles` instead of inventing headers. **Alternatives:** a new visual theme unrelated to the warm paper palette; retiring the `lab-sidebar` name in the same change. **Revisit when:** a second product surface needs a different palette, or phone tap targets can shrink below 44px.
 

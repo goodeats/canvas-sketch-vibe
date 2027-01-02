@@ -7,10 +7,14 @@ export function meta() {
   return pageMeta('Prompts');
 }
 
-export async function loader({ context }: LoaderFunctionArgs) {
+export async function loader({ context, request }: LoaderFunctionArgs) {
   const catalog = context.imageGenerationService.getCatalog();
   const library = await context.imageGenerationService.listLibrary();
-  return { catalog, items: library.items };
+  return {
+    catalog,
+    items: library.items,
+    staging: new URL(request.url).hostname === 'staging.traingles.com'
+  };
 }
 
 export function action(args: ActionFunctionArgs) {
@@ -18,8 +22,8 @@ export function action(args: ActionFunctionArgs) {
 }
 
 export function PromptsIndexRoute() {
-  const { catalog, items } = useLoaderData<typeof loader>();
-  return <PromptWorkspace mode="list" catalog={catalog} items={items} />;
+  const { catalog, items, staging } = useLoaderData<typeof loader>();
+  return <PromptWorkspace mode="list" catalog={catalog} items={items} staging={staging} />;
 }
 
 export default PromptsIndexRoute;

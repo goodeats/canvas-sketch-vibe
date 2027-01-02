@@ -94,6 +94,30 @@ export const EditorDesktop: Story = {
   globals: { theme: 'dark' }
 };
 
+export const SketchEditorDesktop: Story = {
+  render: () => (
+    <EditorLayout
+      section="sketches"
+      staging={false}
+      layout="desktop"
+      defaultOpen={false}
+      defaultRightOpen
+      title={<PageTitle>Untitled Sketch</PageTitle>}
+      right={
+        <section className="flex flex-col gap-2 p-4">
+          <h2 className="text-sm font-medium">Sketches</h2>
+          <p className="text-sm text-muted-foreground">
+            Workspace list and mode switch live on the controls edge.
+          </p>
+        </section>
+      }
+    >
+      <p className="p-6 text-sm">Preview and inspector</p>
+    </EditorLayout>
+  ),
+  globals: { theme: 'light' }
+};
+
 export const EditorPhone: Story = {
   render: () => (
     <EditorLayout
