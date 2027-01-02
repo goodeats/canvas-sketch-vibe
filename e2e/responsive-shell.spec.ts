@@ -12,6 +12,7 @@ async function assertNoOverflow(page: Page) {
 
 test.describe('responsive shell', () => {
   test('signed-in pages do not overflow at 360 and 390', async ({ page }) => {
+    test.slow();
     const listed = await page.request.get('/api/rolls');
     const body = (await listed.json()) as { rolls: { id: string }[] };
     const rollId = body.rolls[0]?.id;
@@ -29,11 +30,11 @@ test.describe('responsive shell', () => {
       .getAttribute('href');
     if (!offerHref) throw new Error('seeded offer was not listed');
 
-    await page.goto('/publications');
-    const publicationHref = await page
+    await page.goto('/posting-log');
+    const entryHref = await page
       .getByRole('link', { name: 'gumroad-nursery', exact: true })
       .getAttribute('href');
-    if (!publicationHref) throw new Error('seeded publication was not listed');
+    if (!entryHref) throw new Error('seeded posting log entry was not listed');
 
     await page.goto('/saved-designs');
     const savedDesignHref = await page
@@ -47,14 +48,15 @@ test.describe('responsive shell', () => {
         '/',
         '/rolls',
         `/rolls/${rollId}`,
+        '/shares',
         '/artworks',
         `/artworks/${rollId}`,
         '/collections',
         collectionHref,
         '/offers',
         offerHref,
-        '/publications',
-        publicationHref,
+        '/posting-log',
+        entryHref,
         '/campaigns',
         '/saved-designs',
         savedDesignHref,

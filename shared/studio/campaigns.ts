@@ -355,7 +355,7 @@ export function parseVariantId(value: unknown): string {
 
 export function parsePublicationLinkId(value: unknown): string {
   if (typeof value !== 'string' || value.trim() === '') {
-    throw new CampaignInputError('Choose a publication.');
+    throw new CampaignInputError('Choose a posting log entry.');
   }
   return value.trim();
 }

@@ -12,7 +12,7 @@ node --import tsx scripts/studio-smoke.ts
 
 Add `--list` to the last command to check selection without starting servers. Expect two app tests in Chromium. Recheck both titles after renaming tests because a grep can still match one.
 
-- Publications creates a record, edits manual fields and verifies saved values after reload.
+- Posting log creates an entry, edits manual fields and verifies saved values after reload.
 - Campaigns creates a campaign, adds a variant, declares a winner and reloads.
 
 The runner gives the seed script and both servers a fresh temporary directory and removes it after Playwright exits. It disables server reuse so an occupied port fails safely. One worker runs without retries under a 120-second Playwright limit. The terminal shows failures and elapsed time including startup, excluding build and browser installation. Check the exit code and both test results. Playwright writes failure artifacts when available under `test-results/studio-smoke/`.

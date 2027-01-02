@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { expect } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 import { fieldRoll, thumbnail } from '../stories/fixtures';
 import { StoryDataRouter } from '../stories/story-data-router';
 import { RollDetail } from './roll-detail';
@@ -27,11 +27,39 @@ export const Ready: Story = {
   globals: { theme: 'light' },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('button', { name: 'Re-roll' })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'Share' })).toBeVisible();
-    await expect(canvas.queryByRole('heading', { name: 'Share' })).toBeNull();
+    const share = within(canvas.getByRole('region', { name: 'Share' }));
+    await expect(share.getByRole('button', { name: 'Create share link' })).toBeVisible();
+    await expect(share.getByRole('button', { name: 'Share image…' })).toBeVisible();
+    await expect(share.queryByRole('button', { name: 'Unpublish' })).toBeNull();
   }
 };
 export const ReadyDark: Story = { ...Ready, globals: { theme: 'dark' } };
+
+export const Shared: Story = {
+  globals: { theme: 'light' },
+  args: {
+    share: {
+      slug: '9l2y9YK9vQ6O3lUNvOb5MQ',
+      rollId: fieldRoll.id,
+      recipe: fieldRoll.recipe,
+      revision: fieldRoll.revision,
+      seed: fieldRoll.seed,
+      includeRecipe: false,
+      createdAt: fieldRoll.createdAt,
+      updatedAt: fieldRoll.createdAt,
+      pngWidth: fieldRoll.pngWidth,
+      canvasWidth: fieldRoll.canvasWidth,
+      canvasHeight: fieldRoll.canvasHeight
+    }
+  },
+  play: async ({ canvas }) => {
+    const share = within(canvas.getByRole('region', { name: 'Share' }));
+    await expect(share.getByText('https://traingles.com/s/9l2y9YK9vQ6O3lUNvOb5MQ')).toBeVisible();
+    await expect(share.getByRole('button', { name: 'Unpublish' })).toBeVisible();
+    await expect(share.queryByRole('button', { name: 'Create share link' })).toBeNull();
+  }
+};
+export const SharedDark: Story = { ...Shared, globals: { theme: 'dark' } };
 
 export const Starred: Story = {
   globals: { theme: 'light' },

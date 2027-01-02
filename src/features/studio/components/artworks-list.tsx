@@ -46,7 +46,7 @@ export function ArtworksList({ artworks }: { artworks: ArtworkSummary[] }) {
         <h1 className="text-2xl font-semibold tracking-tight">Artworks</h1>
         <p className="text-muted-foreground max-w-2xl text-sm leading-6">
           The sell-side catalog. Every roll is an artwork; open one to see its provenance, add curation notes
-          and file variants, and place it in collections, offers, and publications.
+          and file variants, and place it in collections, offers, and the posting log.
         </p>
       </header>
       {artworks.length === 0 ? (

@@ -36,13 +36,17 @@ async function renderPng(src: string, framed: boolean) {
   return new File([blob], framed ? 'traingles-card.png' : 'artwork.png', { type: 'image/png' });
 }
 
-export function ShareArt(props: Artwork) {
+export function ShareArt({
+  label = 'Share',
+  variant = 'outline',
+  ...props
+}: Artwork & { label?: string; variant?: 'outline' | 'ghost' }) {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button type="button" variant="outline" className="min-h-11">
+        <Button type="button" variant={variant} className="min-h-11">
           <Share2 />
-          Share
+          {label}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[90dvh] overflow-y-auto" aria-describedby={undefined}>

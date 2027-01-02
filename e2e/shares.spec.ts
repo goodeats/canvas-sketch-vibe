@@ -120,7 +120,7 @@ test('publishes, serves signed out, opts the recipe in, and revokes', async ({ r
   expect((await request.get(`/s/${share.slug}/image.png`)).status()).toBe(404);
 });
 
-test('lists a published link on phone and desktop', async ({ page, request }) => {
+test('lists the full link on phone and desktop', async ({ page, request }) => {
   const listed = await request.get('/api/rolls?q=beta-seed&limit=1');
   const body = (await listed.json()) as { rolls: ListedRoll[] };
   const roll = body.rolls[0];
@@ -133,7 +133,8 @@ test('lists a published link on phone and desktop', async ({ page, request }) =>
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/shares');
     await expect(page.getByRole('heading', { name: 'Shared', level: 1 })).toBeVisible();
-    await expect(page.getByText(`/s/${share.slug}`).first()).toBeVisible();
+    const fullUrl = new URL(`/s/${share.slug}`, page.url()).href;
+    await expect(page.getByText(fullUrl, { exact: true })).toBeVisible();
     const noOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
     expect(noOverflow).toBe(true);
   }
@@ -168,5 +169,52 @@ test('fits square and portrait artwork with the gallery as the only CTA', async 
     }
   } finally {
     await request.delete(path);
+  }
+});
+
+test('creates, copies, and unpublishes a link from Shared', async ({ page, request, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { rolls } = (await (await request.get('/api/rolls?q=delta-seed&limit=1')).json()) as {
+    rolls: ListedRoll[];
+  };
+  const sharePath = `/api/rolls/${rolls[0].id}/share`;
+  await request.delete(sharePath);
+
+  try {
+    await page.goto('/shares');
+    await expect(page.locator('[data-panels-ready="true"]')).toBeVisible();
+    const trigger = page.getByRole('button', { name: 'New share link' }).first();
+    await trigger.click();
+    const dialog = page.getByRole('dialog', { name: 'New share link' });
+    await dialog.getByLabel('Roll', { exact: true }).fill('delta-seed');
+    await dialog.getByRole('radio', { name: /delta-seed/ }).check();
+    await dialog.getByRole('button', { name: 'Create share link' }).click();
+
+    await expect(dialog.getByRole('button', { name: 'Copy link' })).toBeFocused();
+    const href = await dialog.getByRole('link', { name: 'Open' }).getAttribute('href');
+    const fullUrl = new URL(href ?? 'missing', page.url()).href;
+    await expect(dialog.getByText(fullUrl, { exact: true })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Copy link' }).click();
+    await expect(dialog.getByText('Copied the share link.')).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(fullUrl);
+    expect((await request.get(fullUrl)).status()).toBe(200);
+
+    await dialog.getByRole('button', { name: 'Done' }).click();
+    await expect(page.getByRole('button', { name: 'New share link' }).first()).toBeFocused();
+    const card = page.getByRole('main').getByRole('listitem').filter({ hasText: fullUrl });
+    await expect(card).toBeVisible();
+
+    page.once('dialog', (confirm) => confirm.dismiss());
+    await card.getByRole('button', { name: 'Unpublish' }).click();
+    await expect(card).toBeVisible();
+    expect((await request.get(fullUrl)).status()).toBe(200);
+
+    page.once('dialog', (confirm) => confirm.accept());
+    await card.getByRole('button', { name: 'Unpublish' }).click();
+    await expect(card).toHaveCount(0);
+    expect((await request.get(fullUrl)).status()).toBe(404);
+  } finally {
+    await request.delete(sharePath);
   }
 });

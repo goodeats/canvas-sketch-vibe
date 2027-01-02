@@ -16,7 +16,7 @@ import { pageMeta } from '@/lib/page-meta';
 export const meta: MetaFunction<typeof loader> = ({ data: loaded }) =>
   pageMeta(loaded?.roll.recipe ?? 'Roll');
 
-export function loader({ params, context }: LoaderFunctionArgs) {
+export function loader({ request, params, context }: LoaderFunctionArgs) {
   const rollId = params.rollId;
   if (!rollId) throw data({ message: 'That roll is not in the library.' }, { status: 404 });
   const roll = context.rollFeed.find(rollId);
@@ -29,12 +29,13 @@ export function loader({ params, context }: LoaderFunctionArgs) {
     roll,
     thread: thread.body as RollThread,
     currentEngine: context.rollFeed.currentEngine,
+    origin: new URL(request.url).origin,
     share: context.shares.findForRoll(rollId)
   };
 }
 
 export function RollDetailRoute() {
-  const { roll, thread, currentEngine, share } = useLoaderData<typeof loader>();
+  const { roll, thread, currentEngine, origin, share } = useLoaderData<typeof loader>();
   const { staging } = useOutletContext<{ staging: boolean }>();
   const [params] = useSearchParams();
   const backHref = rollsReturnPath(params.get('from'));
@@ -45,7 +46,7 @@ export function RollDetailRoute() {
         starred={isStarredFeedHref(backHref)}
         staging={staging}
         defaultRightOpen
-        right={<RollDetailPanel share={share} />}
+        right={<RollDetailPanel share={share} origin={origin} />}
       >
         <RollDetailStage />
       </RollsShell>

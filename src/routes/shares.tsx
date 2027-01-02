@@ -1,12 +1,17 @@
 import { RollsShell } from '@features/rolls/components/rolls-shell';
 import { SharesList } from '@features/rolls/components/shares-list';
+import type { ArtworkSummary } from '@shared/studio/artworks';
 import type { LoaderFunctionArgs, MetaFunction } from 'react-router';
 import { useLoaderData } from 'react-router';
 import { pageMeta } from '@/lib/page-meta';
 
 export function loader({ request, context }: LoaderFunctionArgs) {
+  const url = new URL(request.url);
+  const artworks: ArtworkSummary[] = context.artworks.list();
   return {
-    staging: new URL(request.url).hostname === 'staging.traingles.com',
+    staging: url.hostname === 'staging.traingles.com',
+    origin: url.origin,
+    rolls: artworks.map(({ id, recipe, seed }) => ({ id, recipe, seed })),
     shares: context.shares.list()
   };
 }
@@ -14,7 +19,7 @@ export function loader({ request, context }: LoaderFunctionArgs) {
 export const meta: MetaFunction = () => pageMeta('Shared');
 
 export function SharesRoute() {
-  const { staging, shares } = useLoaderData<typeof loader>();
+  const { staging, origin, rolls, shares } = useLoaderData<typeof loader>();
   return (
     <RollsShell
       section="shares"
@@ -22,15 +27,15 @@ export function SharesRoute() {
       staging={staging}
       right={
         <section className="flex flex-col gap-2 p-4">
-          <h2 className="text-sm font-medium">Unlisted links</h2>
+          <h2 className="text-sm font-medium">Who can view a link</h2>
           <p className="text-muted-foreground text-sm leading-6">
-            A share is a capability: anyone with the slug can read the stored PNG. The recipe and seed stay
-            hidden unless you turn them on for that roll.
+            Anyone who has the link can see the image, without signing in. The seed and recipe stay hidden
+            unless you include them for that roll.
           </p>
         </section>
       }
     >
-      <SharesList initialShares={shares} />
+      <SharesList initialShares={shares} rolls={rolls} origin={origin} />
     </RollsShell>
   );
 }

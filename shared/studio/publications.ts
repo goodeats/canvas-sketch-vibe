@@ -2,8 +2,11 @@ import { z } from 'zod';
 import type { CampaignIncomingLink } from './campaigns.js';
 import type { DashboardMetrics } from './dashboard-metrics.js';
 
-/** Studio publications (PAT-185): one offer or roll on one channel. All figures are typed by hand. */
-export const PUBLICATIONS_PATH = '/publications';
+/**
+ * Studio publications (PAT-185), shown in the app as the Posting log (PAT-483): one offer or roll on
+ * one channel. All figures are typed by hand, and saving an entry never posts anything.
+ */
+export const PUBLICATIONS_PATH = '/posting-log';
 
 export const PUBLICATION_CHANNEL_MAX = 80;
 export const PUBLICATION_URL_MAX = 2000;
@@ -218,24 +221,24 @@ export function parsePublicationSubject(input: Record<string, unknown>): {
   const rollId = parseOptionalId(input.rollId);
 
   if (subjectRaw === 'offer' || (!subjectRaw && offerId && !rollId)) {
-    if (!offerId) throw new PublicationInputError('Choose an offer to publish.');
+    if (!offerId) throw new PublicationInputError('Choose an offer for this entry.');
     return { rollId: null, offerId };
   }
   if (subjectRaw === 'artwork' || (!subjectRaw && rollId && !offerId)) {
-    if (!rollId) throw new PublicationInputError('Choose an artwork to publish.');
+    if (!rollId) throw new PublicationInputError('Choose an artwork for this entry.');
     return { rollId, offerId: null };
   }
   if (offerId && rollId) {
-    throw new PublicationInputError('Publish exactly one of an offer or an artwork, not both.');
+    throw new PublicationInputError('Choose either an offer or an artwork, not both.');
   }
   if (!offerId && !rollId) {
-    throw new PublicationInputError('Choose an offer or an artwork to publish.');
+    throw new PublicationInputError('Choose an offer or an artwork for this entry.');
   }
   // Ambiguous subject with one id already handled; fall through for unknown subject labels.
   if (!(PUBLICATION_SUBJECTS as readonly string[]).includes(subjectRaw)) {
-    throw new PublicationInputError('Choose whether you are publishing an offer or an artwork.');
+    throw new PublicationInputError('Choose whether this entry is for an offer or an artwork.');
   }
-  throw new PublicationInputError('Choose an offer or an artwork to publish.');
+  throw new PublicationInputError('Choose an offer or an artwork for this entry.');
 }
 
 /** Parse the create/edit form. Missing channel or subject is a clear message. */
@@ -264,7 +267,7 @@ export function parsePublicationInput(input: Record<string, unknown>): Publicati
     channel: channel.data,
     url: parseOptionalText(input.url, PUBLICATION_URL_MAX, 'URL'),
     status: status.data,
-    publishedAt: parsePublicationDate(input.publishedAt, 'Published date'),
+    publishedAt: parsePublicationDate(input.publishedAt, 'Posted date'),
     priceCents: parsePublicationCents(input.price, 'Price'),
     feesCents: parsePublicationCents(input.fees, 'Fees'),
     netCents: parsePublicationCents(input.net, 'Net'),
@@ -284,7 +287,7 @@ export function parsePublicationInput(input: Record<string, unknown>): Publicati
 /** A required publication id from a form field. */
 export function parsePublicationId(value: unknown): string {
   if (typeof value !== 'string' || value.trim() === '') {
-    throw new PublicationInputError('Choose a publication.');
+    throw new PublicationInputError('Choose a posting log entry.');
   }
   return value.trim();
 }

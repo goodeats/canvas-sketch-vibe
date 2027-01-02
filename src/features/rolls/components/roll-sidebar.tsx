@@ -56,7 +56,7 @@ export type RollsSection =
   | 'shares'
   | 'collections'
   | 'offers'
-  | 'publications'
+  | 'posting-log'
   | 'campaigns'
   | 'saved-designs';
 
@@ -302,13 +302,13 @@ export function RollSidebarBody({
               <SidebarMenuItem>
                 <SidebarMenuButton
                   asChild
-                  isActive={section === 'publications'}
-                  tooltip="Publications"
+                  isActive={section === 'posting-log'}
+                  tooltip="Posting log"
                   className={itemClass}
                 >
-                  <Link to="/publications" aria-current={section === 'publications' ? 'page' : undefined}>
+                  <Link to="/posting-log" aria-current={section === 'posting-log' ? 'page' : undefined}>
                     <Megaphone />
-                    <span>Publications</span>
+                    <span>Posting log</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -456,13 +456,13 @@ export function RollSidebarBody({
               <SidebarMenuItem>
                 <SidebarMenuButton
                   asChild
-                  isActive={section === 'publications'}
-                  tooltip="Publications"
+                  isActive={section === 'posting-log'}
+                  tooltip="Posting log"
                   className={itemClass}
                 >
-                  <Link to="/publications" aria-current={section === 'publications' ? 'page' : undefined}>
+                  <Link to="/posting-log" aria-current={section === 'posting-log' ? 'page' : undefined}>
                     <Megaphone />
-                    <span>Publications</span>
+                    <span>Posting log</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

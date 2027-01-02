@@ -72,8 +72,8 @@ const studioLinks: HomeLink[] = [
     icon: Package
   },
   {
-    to: '/publications',
-    label: 'Publications',
+    to: '/posting-log',
+    label: 'Posting log',
     icon: Megaphone
   },
   {

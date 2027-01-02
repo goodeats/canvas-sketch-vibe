@@ -13,7 +13,7 @@ const STUDIO_SECTIONS = new Set<RollsSection>([
   'artworks',
   'collections',
   'offers',
-  'publications',
+  'posting-log',
   'campaigns'
 ]);
 

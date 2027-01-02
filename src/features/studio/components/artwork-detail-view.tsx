@@ -16,6 +16,7 @@ import {
 } from '@shared/studio/campaigns';
 import { type CollectionSummary, collectionPath } from '@shared/studio/collections';
 import { formatOfferPrice, type OfferSummary, offerPath } from '@shared/studio/offers';
+import { PUBLICATIONS_PATH, publicationPath } from '@shared/studio/publications';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { Form, Link, useNavigation } from 'react-router';
@@ -447,18 +448,18 @@ export function ArtworkDetailView({
             </p>
           )}
         </section>
-        <section aria-labelledby="publications-heading" className="flex min-w-0 flex-col gap-2">
-          <h2 id="publications-heading" className="text-sm font-medium">
-            Publications
+        <section aria-labelledby="posting-log-heading" className="flex min-w-0 flex-col gap-2">
+          <h2 id="posting-log-heading" className="text-sm font-medium">
+            Posting log
           </h2>
           {artwork.publications.length === 0 ? (
             <EmptyNote>
-              Not on any channel yet. Create a listing or promo in{' '}
+              No entries for this artwork yet. Add one in{' '}
               <Link
-                to="/publications"
+                to={PUBLICATIONS_PATH}
                 className="underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
               >
-                Publications
+                Posting log
               </Link>
               .
             </EmptyNote>
@@ -467,7 +468,7 @@ export function ArtworkDetailView({
               {artwork.publications.map((publication) => (
                 <li key={publication.id} className="break-words">
                   <Link
-                    to={`/publications/${encodeURIComponent(publication.id)}`}
+                    to={publicationPath(publication.id)}
                     className="underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
                   >
                     {publication.channel}

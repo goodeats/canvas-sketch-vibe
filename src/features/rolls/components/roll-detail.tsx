@@ -307,7 +307,7 @@ export function RollDetailStage() {
   );
 }
 
-export function RollDetailPanel({ share = null }: { share?: ShareListItem | null }) {
+export function RollDetailPanel({ share = null, origin }: { share?: ShareListItem | null; origin: string }) {
   const detail = useRollDetail();
   const { roll } = detail;
   return (
@@ -355,9 +355,15 @@ export function RollDetailPanel({ share = null }: { share?: ShareListItem | null
           </Link>
         </Button>
       </div>
-      <div className="[&>section>div:first-child>h2]:hidden">
-        <RollShareControls rollId={roll.id} initialShare={share} />
-      </div>
+      <section
+        className="flex flex-col gap-2 rounded-lg border bg-card p-4"
+        aria-labelledby="roll-share-heading"
+      >
+        <h2 id="roll-share-heading" className="text-sm font-medium">
+          Share
+        </h2>
+        <RollShareControls key={roll.id} rollId={roll.id} origin={origin} initialShare={share} />
+      </section>
       <div className="rounded-lg border bg-card p-4">
         <RollThreadPanel
           thread={detail.thread}
@@ -408,7 +414,8 @@ export function RollDetail({
   thread,
   artSrc,
   defaultFullscreen = false,
-  currentEngine = '2.0.0'
+  currentEngine = '2.0.0',
+  share
 }: {
   roll: RollFeedItem;
   backHref: string;
@@ -416,6 +423,7 @@ export function RollDetail({
   artSrc?: string;
   defaultFullscreen?: boolean;
   currentEngine?: string;
+  share?: ShareListItem;
 }) {
   return (
     <RollDetailProvider
@@ -429,7 +437,7 @@ export function RollDetail({
       <div className="app-panels flex min-h-svh flex-col lg:flex-row" data-layout="auto">
         <RollDetailStage />
         <div className="w-full min-w-0 lg:w-[360px] lg:shrink-0 lg:border-l">
-          <RollDetailPanel />
+          <RollDetailPanel share={share} origin="https://traingles.com" />
         </div>
       </div>
     </RollDetailProvider>

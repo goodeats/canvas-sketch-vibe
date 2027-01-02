@@ -73,13 +73,13 @@ export async function action({
         const variantId = parseVariantId(form.get('variantId'));
         const publicationId = parsePublicationLinkId(form.get('publicationId'));
         context.campaigns.linkPublication(campaignId, variantId, publicationId);
-        return { ok: true, message: 'Publication linked.' };
+        return { ok: true, message: 'Entry linked.' };
       }
       case 'unlink-publication': {
         const variantId = parseVariantId(form.get('variantId'));
         const publicationId = parsePublicationLinkId(form.get('publicationId'));
         context.campaigns.unlinkPublication(campaignId, variantId, publicationId);
-        return { ok: true, message: 'Publication unlinked.' };
+        return { ok: true, message: 'Entry unlinked.' };
       }
       case 'set-winner': {
         const variantId = parseWinnerVariantId(form.get('variantId'));

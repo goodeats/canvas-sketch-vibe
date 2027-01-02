@@ -110,12 +110,12 @@ function VariantRow({
       <CampaignVariantEditor campaign={campaign} variant={variant} />
 
       <div className="flex min-w-0 flex-col gap-2 border-t pt-3">
-        <p className="text-sm font-medium">Linked publications</p>
+        <p className="text-sm font-medium">Linked posting log entries</p>
         <p className="text-muted-foreground text-xs leading-5">
-          Publication numbers are reference only — the variant metric stays manual.
+          Posting log numbers are reference only — the variant metric stays manual.
         </p>
         {variant.publications.length === 0 ? (
-          <p className="text-muted-foreground text-sm">No publications linked.</p>
+          <p className="text-muted-foreground text-sm">No entries linked.</p>
         ) : (
           <ul className="flex min-w-0 list-none flex-col gap-2">
             {variant.publications.map((publication) => (
@@ -147,7 +147,7 @@ function VariantRow({
             <input type="hidden" name="intent" value="link-publication" />
             <input type="hidden" name="variantId" value={variant.id} />
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-              <Label htmlFor={`pub-${variant.id}`}>Link a publication</Label>
+              <Label htmlFor={`pub-${variant.id}`}>Link a posting log entry</Label>
               <select
                 id={`pub-${variant.id}`}
                 name="publicationId"
@@ -407,7 +407,7 @@ export function CampaignDetailView({
                   <th className="px-3 py-2 font-medium">Channel</th>
                   <th className="px-3 py-2 font-medium">{campaign.metricLabel}</th>
                   <th className="px-3 py-2 font-medium">Result</th>
-                  <th className="px-3 py-2 font-medium">Pubs</th>
+                  <th className="px-3 py-2 font-medium">Entries</th>
                   <th className="px-3 py-2 font-medium">Slug</th>
                 </tr>
               </thead>
@@ -545,7 +545,7 @@ export function CampaignDetailView({
           Delete campaign
         </h2>
         <p className="text-muted-foreground text-sm leading-6">
-          This removes the campaign and its variants. The offer, artworks, and publications stay.
+          This removes the campaign and its variants. The offer, artworks, and posting log entries stay.
         </p>
         <Form method="post">
           <input type="hidden" name="intent" value="delete" />
@@ -557,7 +557,7 @@ export function CampaignDetailView({
             onClick={(event) => {
               if (
                 !window.confirm(
-                  `Delete the “${campaign.name}” campaign? Its offer, artworks, and publications stay.`
+                  `Delete the “${campaign.name}” campaign? Its offer, artworks, and posting log entries stay.`
                 )
               ) {
                 event.preventDefault();

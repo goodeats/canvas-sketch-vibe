@@ -48,7 +48,7 @@ export function DashboardView({ staging, metrics }: { staging: boolean; metrics:
         <section className="flex flex-col gap-3 p-4">
           <SectionHeader
             title="Studio dashboard"
-            description="Totals come from the numbers you type on each publication. Nothing is charged or synced from a storefront."
+            description="Totals come from the numbers you type on each posting log entry. Nothing is charged or synced from a storefront."
           />
           <div className="flex flex-col gap-2">
             <FieldRow label="Live" layout="split">
@@ -65,19 +65,19 @@ export function DashboardView({ staging, metrics }: { staging: boolean; metrics:
     >
       <main className="library-page">
         <p className="max-w-xl text-sm leading-6 text-muted-foreground">
-          Hand-entered publication metrics for the selling side of your art. Open a publication to update
+          Numbers you type in the posting log for the selling side of your art. Open an entry to update
           visits, orders, fees, and net — the dashboard only adds those up.
         </p>
 
         {metrics.empty ? (
           <section className="empty-state">
-            <SectionHeader title="No publications yet" />
+            <SectionHeader title="No posting log entries yet" />
             <EmptyBlock>
-              When you track a Gumroad, Etsy, or promo listing under Publications, net revenue, orders, and
+              When you track a Gumroad, Etsy, or promo listing in the posting log, net revenue, orders, and
               conversion show up here. Until then every total stays blank — nothing is invented.
             </EmptyBlock>
             <Button asChild variant="outline" size="comfortable" className="mt-1 w-fit">
-              <Link to="/publications">Open Publications</Link>
+              <Link to="/posting-log">Open Posting log</Link>
             </Button>
           </section>
         ) : (
@@ -86,12 +86,12 @@ export function DashboardView({ staging, metrics }: { staging: boolean; metrics:
               <MetricCard
                 label="Net revenue · 30 days"
                 value={formatDashboardMoney(metrics.netRevenueLast30DaysCents)}
-                hint="Sum of entered net on publications with a published date in the last 30 days."
+                hint="Sum of entered net on posting log entries with a posted date in the last 30 days."
               />
               <MetricCard
                 label="Net revenue · all time"
                 value={formatDashboardMoney(metrics.netRevenueAllTimeCents)}
-                hint="Sum of entered net across every publication. — means no net was entered."
+                hint="Sum of entered net across every entry. — means no net was entered."
               />
               <MetricCard
                 label="Paid orders"
@@ -99,15 +99,15 @@ export function DashboardView({ staging, metrics }: { staging: boolean; metrics:
                 hint="Sum of entered orders."
               />
               <MetricCard
-                label="Live publications"
+                label="Live entries"
                 value={String(metrics.livePublicationCount)}
-                hint="Publications with status live."
+                hint="Posting log entries you marked Live."
               />
             </section>
 
             <section className="flex min-w-0 flex-col gap-3">
               <SectionHeader
-                title="Conversion per publication"
+                title="Conversion per entry"
                 description="Orders ÷ visits. Empty when visits are 0."
               />
               <ul className="surface-group divide-y divide-hairline">
@@ -139,10 +139,10 @@ export function DashboardView({ staging, metrics }: { staging: boolean; metrics:
             <section className="flex min-w-0 flex-col gap-3">
               <SectionHeader
                 title="By offer"
-                description="Net revenue and orders per visit for publications linked to an offer (or a promo’s target offer)."
+                description="Net revenue and orders per visit for entries linked to an offer (or a promo’s target offer)."
               />
               {metrics.byOffer.length === 0 ? (
-                <EmptyBlock>No publications are linked to an offer yet.</EmptyBlock>
+                <EmptyBlock>No entries are linked to an offer yet.</EmptyBlock>
               ) : (
                 <ul className="surface-group divide-y divide-hairline">
                   {metrics.byOffer.map((row) => (
@@ -170,10 +170,10 @@ export function DashboardView({ staging, metrics }: { staging: boolean; metrics:
             <section className="flex min-w-0 flex-col gap-3">
               <SectionHeader
                 title="By collection"
-                description="Revenue and conversion for publications whose artwork sits in the collection."
+                description="Revenue and conversion for entries whose artwork sits in the collection."
               />
               {metrics.byCollection.length === 0 ? (
-                <EmptyBlock>No collections yet. Create one to attribute publication metrics.</EmptyBlock>
+                <EmptyBlock>No collections yet. Create one to attribute posting log numbers.</EmptyBlock>
               ) : (
                 <ul className="surface-group divide-y divide-hairline">
                   {metrics.byCollection.map((row) => (
@@ -200,10 +200,10 @@ export function DashboardView({ staging, metrics }: { staging: boolean; metrics:
             <section className="flex min-w-0 flex-col gap-3">
               <SectionHeader
                 title="Orders by referral tag"
-                description="From sale and promo publications that carry a referral or UTM tag."
+                description="From sale and promo entries that carry a referral or UTM tag."
               />
               {metrics.byReferral.length === 0 ? (
-                <EmptyBlock>No referral tags entered on publications yet.</EmptyBlock>
+                <EmptyBlock>No referral tags entered on posting log entries yet.</EmptyBlock>
               ) : (
                 <ul className="surface-group divide-y divide-hairline">
                   {metrics.byReferral.map((row) => (
@@ -211,7 +211,8 @@ export function DashboardView({ staging, metrics }: { staging: boolean; metrics:
                       <p className="min-w-0 truncate font-mono text-sm">{row.tag}</p>
                       <p className="text-muted-foreground shrink-0 text-sm">
                         <span className="font-mono tabular-nums">{row.orders}</span> orders ·{' '}
-                        <span className="font-mono tabular-nums">{row.publicationCount}</span> pubs
+                        <span className="font-mono tabular-nums">{row.publicationCount}</span>{' '}
+                        {row.publicationCount === 1 ? 'entry' : 'entries'}
                       </p>
                     </li>
                   ))}
@@ -232,7 +233,7 @@ export function DashboardView({ staging, metrics }: { staging: boolean; metrics:
             <Link to="/offers">Offers</Link>
           </Button>
           <Button asChild variant="outline" size="comfortable">
-            <Link to="/publications">Publications</Link>
+            <Link to="/posting-log">Posting log</Link>
           </Button>
           <Button asChild variant="outline" size="comfortable">
             <Link to="/campaigns">Campaigns</Link>

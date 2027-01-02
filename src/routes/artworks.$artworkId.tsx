@@ -98,7 +98,7 @@ export function ArtworkDetailRoute() {
           <h2 className="text-sm font-medium">Sell-side view</h2>
           <p className="text-muted-foreground text-sm leading-6">
             Provenance stays on the roll. Add curation notes, file variants, and collection or offer
-            assignments here. Linked publications show up once you create them.
+            assignments here. Linked posting log entries show up once you add them.
           </p>
           <p className="text-muted-foreground mt-2 text-xs">
             {artwork.variants.length} {artwork.variants.length === 1 ? 'file variant' : 'file variants'} ·{' '}

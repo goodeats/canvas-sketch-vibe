@@ -14,9 +14,9 @@ import { Form, Link } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useCreateItemDialog } from '@/components/ui/create-item-dialog';
-import { PublicationFields } from './publication-fields';
+import { PostingLogFields } from './posting-log-fields';
 
-function PublicationCard({ publication }: { publication: PublicationSummary }) {
+function EntryCard({ publication }: { publication: PublicationSummary }) {
   return (
     <li className="bg-card flex min-w-0 flex-col gap-3 rounded-xl p-4 ring-1 ring-foreground/10">
       <div className="flex min-w-0 items-start justify-between gap-2">
@@ -42,11 +42,11 @@ function PublicationCard({ publication }: { publication: PublicationSummary }) {
             variant="ghost"
             size="icon-lg"
             className="text-muted-foreground hover:text-destructive size-11 shrink-0"
-            aria-label={`Delete ${publication.channel} publication`}
+            aria-label={`Delete ${publication.channel} entry`}
             onClick={(event) => {
               if (
                 !window.confirm(
-                  `Delete the “${publication.channel}” publication? The linked offer or artwork stays.`
+                  `Delete the “${publication.channel}” entry? The linked offer or artwork stays.`
                 )
               ) {
                 event.preventDefault();
@@ -75,7 +75,7 @@ function PublicationCard({ publication }: { publication: PublicationSummary }) {
   );
 }
 
-export function PublicationsList({
+export function PostingLogList({
   publications,
   offers,
   artworks,
@@ -87,24 +87,24 @@ export function PublicationsList({
   result?: PublicationActionResult | null;
 }) {
   const create = useCreateItemDialog({
-    item: 'publication',
+    item: 'entry',
     description:
-      'Publish exactly one offer or artwork on a channel. A promo also needs the offer it sends traffic to.',
+      'Record one offer or artwork you posted on a channel. Nothing is published from here. A promo also needs the offer it sends traffic to.',
     disabled: offers.length === 0 && artworks.length === 0,
-    fields: <PublicationFields offers={offers} artworks={artworks} publication={null} />
+    fields: <PostingLogFields offers={offers} artworks={artworks} publication={null} />
   });
 
   return (
     <main className="flex min-w-0 flex-col gap-6 p-4 md:p-6">
       <header className="flex min-w-0 flex-col gap-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">Publications</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Posting log</h1>
           {create.headerButton}
           {create.dialog}
         </div>
         <p className="text-muted-foreground max-w-2xl text-sm leading-6">
-          Channel listings and promos for one offer or one artwork. Enter price, fees, net, and metrics by
-          hand — there is no storefront sync or checkout here.
+          A record you keep by hand of where you posted each offer or artwork. Adding an entry or marking it
+          Live does not publish anything or create a share link.
         </p>
       </header>
 
@@ -125,29 +125,29 @@ export function PublicationsList({
         <div className="rounded-lg border border-dashed p-4 md:p-6">
           <h2 className="flex items-center gap-2 text-sm font-medium">
             <Megaphone className="size-4" aria-hidden="true" />
-            No publications yet
+            No entries yet
           </h2>
           <p className="text-muted-foreground mt-1 text-sm leading-6">
-            Create one for a Gumroad listing, Etsy shop, X promo, or print shop. Deleting a publication never
-            deletes the offer or roll.
+            Add one after you post to Gumroad, Etsy, X, or a print shop. Deleting an entry never deletes the
+            offer or roll.
           </p>
           <div className="mt-3">{create.emptyButton}</div>
         </div>
       ) : (
-        <section aria-labelledby="publications-heading" className="flex min-w-0 flex-col gap-3">
-          <h2 id="publications-heading" className="text-sm font-medium">
-            All publications
+        <section aria-labelledby="posting-log-heading" className="flex min-w-0 flex-col gap-3">
+          <h2 id="posting-log-heading" className="text-sm font-medium">
+            All entries
           </h2>
           <ul className="grid min-w-0 list-none grid-cols-1 gap-4 lg:grid-cols-2">
             {publications.map((publication) => (
-              <PublicationCard key={publication.id} publication={publication} />
+              <EntryCard key={publication.id} publication={publication} />
             ))}
           </ul>
         </section>
       )}
 
       <p className="text-muted-foreground text-xs">
-        {publications.length} {publications.length === 1 ? 'publication' : 'publications'}, newest first.
+        {publications.length} {publications.length === 1 ? 'entry' : 'entries'}, newest first.
       </p>
     </main>
   );

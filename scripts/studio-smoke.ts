@@ -16,7 +16,7 @@ try {
       ...(process.argv.includes('--list') ? ['--list'] : []),
       'e2e/(publications|campaigns)\\.spec\\.ts$',
       '--project=app',
-      '--grep=create a publication with manual fields|create a campaign, add a variant',
+      '--grep=create a posting log entry with manual fields|create a campaign, add a variant',
       '--workers=1',
       '--retries=0',
       '--global-timeout=120000',
