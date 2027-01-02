@@ -3,6 +3,8 @@ import type { ServerBuild } from 'react-router';
 import type { App } from './app.js';
 import { createAuthApi } from './auth/create-auth-api.js';
 import { authRequestMeta, type CookieSessionBag, signedIn } from './auth/flow.js';
+import { isOwnerUser, isStagingTestUser } from './auth/staging-test-login.js';
+import type { AppStore } from './persistence/index.js';
 import { createArtworks } from './services/artwork-service.js';
 import { downloadBackup } from './services/backup-service.js';
 import { createBatches } from './services/batch-service.js';
@@ -17,6 +19,14 @@ import { createSavedDesigns } from './services/saved-design-service.js';
 import { createShares } from './services/share-service.js';
 import { sketchAssetService } from './services/sketch-asset-service.js';
 import { sketchService } from './services/sketch-service.js';
+
+/** Owner uses the main art DB; staging test user gets an isolated sibling file (PAT-440). */
+function artStoreForSession(app: App, session: ReturnType<typeof signedIn>): AppStore {
+  if (!session || !app.authConfig || !app.stagingTestStore) return app.store;
+  if (isOwnerUser(app.store, app.authConfig, session.userId)) return app.store;
+  if (isStagingTestUser(app.store, session.userId)) return app.stagingTestStore;
+  return app.store;
+}
 
 /**
  * React Router compares action `Origin` to `request.url`. Behind Fly the Host can
@@ -37,8 +47,12 @@ export function withAllowedActionOrigins(build: ServerBuild, app: App): ServerBu
 export function createHostServices(app: App, request: Request) {
   const sessionBag = request.session as CookieSessionBag | undefined;
   const session = app.authConfig ? signedIn(app.store, sessionBag) : undefined;
+  const artStore = artStoreForSession(app, session);
+  const ownerDemo =
+    Boolean(session && app.authConfig && isOwnerUser(app.store, app.authConfig, session.userId)) &&
+    request.get('X-HF-Demo') === 'true';
   const services = {
-    downloadBackup: session ? () => downloadBackup(app.store) : undefined,
+    downloadBackup: session ? () => downloadBackup(artStore) : undefined,
     currentUser: session
       ? {
           id: session.user.id,
@@ -50,25 +64,16 @@ export function createHostServices(app: App, request: Request) {
     sketchService,
     sketchAssetService,
     imageGenerationService,
-    batches: createBatches(
-      app.store,
-      Boolean(
-        session &&
-          app.authConfig &&
-          request.get('X-HF-Demo') === 'true' &&
-          app.store.auth.findConnection('github', app.authConfig.allowedGitHubUserId)?.userId ===
-            session.user.id
-      )
-    ),
-    rollFeed: createRollFeed(app.store),
-    artworks: createArtworks(app.store),
-    shares: createShares(app.store),
-    collections: createCollections(app.store),
-    offers: createOffers(app.store),
-    publications: createPublications(app.store),
-    campaigns: createCampaigns(app.store),
-    landings: createLandings(app.store),
-    savedDesigns: createSavedDesigns(app.store),
+    batches: createBatches(artStore, ownerDemo),
+    rollFeed: createRollFeed(artStore),
+    artworks: createArtworks(artStore),
+    shares: createShares(artStore),
+    collections: createCollections(artStore),
+    offers: createOffers(artStore),
+    publications: createPublications(artStore),
+    campaigns: createCampaigns(artStore),
+    landings: createLandings(artStore),
+    savedDesigns: createSavedDesigns(artStore),
     auth: undefined as ReturnType<typeof createAuthApi> | undefined
   };
 

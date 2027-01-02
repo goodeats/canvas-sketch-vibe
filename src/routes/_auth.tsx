@@ -3,7 +3,7 @@ import { type HeadersArgs, Outlet } from 'react-router';
 import { GeneralErrorBoundary } from '@/components/error-boundary';
 
 /**
- * Pathless login shell for `/login`, `/auth/github`, and `/logout` (PAT-109).
+ * Pathless login shell for `/login`, `/auth/*`, and `/logout` (PAT-109 / PAT-440).
  */
 export function headers({ actionHeaders, loaderHeaders }: HeadersArgs) {
   return {

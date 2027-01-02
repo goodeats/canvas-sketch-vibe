@@ -14,6 +14,7 @@ export default [
     route('login', `${pages}/login.tsx`),
     route('auth/github', `${pages}/auth.github.tsx`),
     route('auth/github/callback', `${pages}/auth.github.callback.tsx`),
+    route('auth/staging-test-login', `${pages}/auth.staging-test-login.tsx`),
     route('logout', `${pages}/logout.tsx`),
     route('logout-everywhere', `${pages}/logout-everywhere.tsx`)
   ]),

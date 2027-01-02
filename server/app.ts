@@ -4,6 +4,7 @@ import express, { type ErrorRequestHandler, type RequestHandler } from 'express'
 import { type AuthConfig, readAuthConfig } from './auth/config.js';
 import { signedIn } from './auth/flow.js';
 import { readOriginConfig } from './auth/origins.js';
+import { stagingTestArtDbPath, stagingTestLoginEnabled } from './auth/staging-test-login.js';
 import { AppError, getErrorMessage, getErrorStatus } from './errors.js';
 import { mountMcp } from './mcp-route.js';
 import { authGate } from './middleware/auth-gate.js';
@@ -22,6 +23,8 @@ export type App = express.Express & {
   closeMcp: () => Promise<void>;
   closeStore: () => void;
   store: AppStore;
+  /** Isolated art DB for the staging test user when that login is enabled (PAT-440). */
+  stagingTestStore?: AppStore;
   authConfig: AuthConfig | undefined;
   fetchImpl: typeof fetch;
 };
@@ -98,6 +101,9 @@ export function createApp(options: CreateAppOptions = {}): App {
   // Remote MCP is Bearer-auth'd, not the browser session. Mount before the gate so /mcp never redirects.
   const auth = readAuthConfig(process.env, isProduction);
   const store = openAppStore();
+  const stagingTestStore = stagingTestLoginEnabled(process.env)
+    ? openAppStore(stagingTestArtDbPath(process.env))
+    : undefined;
   const origins = readOriginConfig(process.env, isProduction);
   mountOAuthDiscovery(app, origins.appOrigin);
   const batches = workLimit();
@@ -183,11 +189,13 @@ export function createApp(options: CreateAppOptions = {}): App {
 
   return Object.assign(app, {
     store,
+    stagingTestStore,
     authConfig: auth,
     fetchImpl,
     closeMcp: () => mcp.close(),
     closeStore: () => {
       store.close();
+      stagingTestStore?.close();
     }
   });
 }

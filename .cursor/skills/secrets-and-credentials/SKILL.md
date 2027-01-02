@@ -17,6 +17,8 @@ description: >-
      encryption key (KEK).
    - Observability and alerts use `SENTRY_DSN`, `SENTRY_WEBHOOK_SECRET`,
      `POSTHOG_API_KEY`, and `SLACK_ALERTS_WEBHOOK_URL`.
+   - Staging-only probe tokens (`SENTRY_PROBE_TOKEN`, `STAGING_TEST_LOGIN_TOKEN`)
+     stay on the staging Fly app only; never set them on production.
    - Keep `DEEPSEEK_API_KEY` and `HF_TOKEN` here for our own tools. Revisit
      user-supplied keys only when multi-user bring-your-own-key (BYOK) ships.
 
