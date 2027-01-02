@@ -7,9 +7,12 @@ import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web';
 import { DEFAULT_DB_PATH } from '@canvas-sketch-vibe/triangle-core/store';
 import { MCP_HTTP_MAX_REQUEST_BODY_BYTES } from '@canvas-sketch-vibe/triangle-mcp';
 import { createHttpHandler } from '@canvas-sketch-vibe/triangle-mcp/http';
-import type { Express, Request, Response } from 'express';
+import type { Express, Request, RequestHandler, Response } from 'express';
 import type { Scope } from '../shared/mcp-grants.js';
+import type { App } from './app.js';
 import type { AuthConfig } from './auth/config.js';
+import { signedIn } from './auth/flow.js';
+import { authGate } from './middleware/auth-gate.js';
 import { workLimit } from './middleware/rate-limit.js';
 import { resourceMetadataPath } from './oauth-discovery.js';
 import { mountToken } from './oauth-routes.js';
@@ -241,7 +244,7 @@ export function mountMcp(
   const limit = workLimit(120, 240);
   const expected = process.env.MCP_BEARER_TOKEN;
   const dbPath = process.env.ART_DB_PATH ?? DEFAULT_DB_PATH;
-  const tokenPath = dbPath === ':memory:' ? dbPath : dbPath + '.mcp.sqlite';
+  const tokenPath = dbPath === ':memory:' ? dbPath : `${dbPath}.mcp.sqlite`;
   const artifacts = createMcpArtifactStore(dbPath);
   const oauth = auth && oauthStore(tokenPath, auth);
   if (oauth) mountToken(app, oauth);
@@ -379,26 +382,45 @@ export function mountMcp(
     }
   });
 
-  /** Public shareable GIF produced by `retile_gif` (no Bearer; id is unguessable). */
-  app.get('/api/mcp/artifacts/:id.gif', (request, response) => {
-    const id = request.params.id;
-    if (typeof id !== 'string' || !/^gif_[a-f0-9]+$/.test(id)) {
-      response.status(404).json({ error: 'Not found' });
-      return;
-    }
-    const found = artifacts.getGif(id);
-    if (!found) {
-      response.status(404).json({ error: 'Not found' });
-      return;
-    }
-    response
-      .status(200)
-      .set({
-        'Content-Type': MCP_GIF_CONTENT_TYPE,
-        'Cache-Control': 'public, max-age=31536000, immutable',
-        'Content-Length': String(found.bytes.byteLength)
-      })
-      .end(found.bytes);
+  // createApp attaches the shared store before it starts accepting requests.
+  let gate: ReturnType<typeof authGate> | undefined;
+  const owner: RequestHandler = (req, res, next) => {
+    if (!auth) return next();
+    const { store } = app as App;
+    gate ??= authGate({ store, config: auth, secureCookies: process.env.NODE_ENV === 'production' });
+    gate(req, res, (error) => {
+      if (error) return next(error);
+      const connection = store.auth.findConnection('github', auth.allowedGitHubUserId);
+      if (!connection || signedIn(store, req.session)?.userId !== connection.userId)
+        return res.sendStatus(403);
+      next();
+    });
+  };
+  app.get('/api/mcp/animation/:rollId', owner, (req, res) => {
+    res
+      .set('Cache-Control', 'private, no-store')
+      .json({ id: artifacts.gifForRoll(String(req.params.rollId)) ?? null });
+  });
+  app.get('/s/:slug/animation', (req, res) => {
+    const share = (app as App).store.shares.getBySlug(req.params.slug);
+    res
+      .set('Cache-Control', 'no-store')
+      .json({ id: share ? (artifacts.gifForRoll(share.rollId) ?? null) : null });
+  });
+  app.get('/api/mcp/artifacts/:id.gif', (req, res, next) => {
+    res.set('Cache-Control', 'private, no-store');
+    const id = req.params.id;
+    const found = /^gif_[a-f0-9]+$/.test(id) ? artifacts.getGif(id) : undefined;
+    if (!found) return res.sendStatus(404);
+    const send = () => res.type(MCP_GIF_CONTENT_TYPE).send(found.bytes);
+    const { record } = found;
+    // Legacy artifacts were published at creation.
+    if (
+      record.access === undefined ||
+      (record.rollId && (app as App).store.shares.findForRoll(record.rollId))
+    )
+      return send();
+    owner(req, res, (error) => (error ? next(error) : send()));
   });
 
   const listen = app.listen.bind(app);

@@ -1,4 +1,5 @@
 import { PublicImageSaveButton } from '@features/export/public-image-save-button';
+import { useRollAnimation } from '@features/rolls/components/roll-animation';
 import { RollViewer, RollViewerButton } from '@features/rolls/components/roll-viewer';
 import { ARTIST_NAME } from '@shared/brand';
 import { buildRollDownloadName } from '@shared/rolls/feed';
@@ -64,6 +65,7 @@ export const meta: MetaFunction<typeof loader> = ({ data: loaded }) => {
 
 export function PublicShareRoute() {
   const { share, publicUrl } = useLoaderData<typeof loader>();
+  const animation = useRollAnimation(share.slug, true);
   const [viewing, setViewing] = useState<string | null>(null);
   const roll = {
     id: share.slug,
@@ -97,12 +99,13 @@ export function PublicShareRoute() {
           <RollViewerButton roll={roll} onOpen={setViewing} className="shrink-0 md:inline-flex" />
         </header>
         <img
-          src={share.imagePath}
+          src={animation.src ?? share.imagePath}
           alt={label}
           width={share.pngWidth}
           height={imageHeight}
           className="mx-auto h-auto max-h-[60svh] w-auto max-w-full object-contain"
         />
+        {animation.control}
         <RollViewer rolls={[roll]} openId={viewing} onOpenChange={setViewing} />
         <div className="flex flex-wrap items-center justify-center gap-2 [&_button]:min-h-11 [&_button]:min-w-11">
           {share.offerSlug && (

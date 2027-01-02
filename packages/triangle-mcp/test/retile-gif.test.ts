@@ -1,5 +1,14 @@
-import { parseRecipe } from '@canvas-sketch-vibe/triangle-core';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ENGINE_VERSION, parseRecipe } from '@canvas-sketch-vibe/triangle-core';
+import { encodeGifBytes } from '@canvas-sketch-vibe/triangle-core/sequence';
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { describe, expect, it } from 'vitest';
+import { openAppStore } from '../../../server/persistence/index.js';
+import { decodeGifFrames } from '../../../server/services/decode-gif.js';
+import { createMcpArtifactStore } from '../../../server/services/mcp-artifact-store.js';
+import { createServer } from '../src/create-server.js';
 import {
   ensureRetileLayerImage,
   prepareRetileRecipe,
@@ -22,46 +31,19 @@ const pixelRecipeWithoutImage = {
   ]
 };
 
-function stackedPixelRecipe() {
+function stackedRecipe() {
   return parseRecipe({
-    schemaVersion: 1,
-    name: 'retile-stack',
-    canvas: { width: 64, height: 64, background: '#111111' },
-    layers: [
-      {
-        opacity: 1,
-        designs: {
-          layout: { style: 'tessellate', columns: 4 },
-          size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
-          palette: ['#ffffff'],
-          fill: { basis: 'pixel' },
-          image: {
-            source: {
-              type: 'data-uri',
-              uri: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
-            }
-          }
-        }
-      },
-      {
-        opacity: 0.5,
-        blend: 'multiply',
-        designs: {
-          layout: { style: 'grid', columns: 2, rows: 2 },
-          size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
-          palette: ['#ff00aa'],
-          fill: { basis: 'palette-random' }
-        }
-      },
-      {
-        designs: {
-          layout: { style: 'random', count: 3 },
-          size: { min: 20, max: 20, format: 'percent', basis: 'canvas-width' },
-          palette: ['#00ffaa'],
-          fill: { basis: 'defined', color: '#00ffaa' }
-        }
+    ...pixelRecipeWithoutImage,
+    layers: [9, 27, 81].map((columns, i) => ({
+      designs: {
+        ...pixelRecipeWithoutImage.layers[0]!.designs,
+        line: { width: 10, format: 'percent', basis: 'size' },
+        palette: [i === 2 ? '#000000' : '#ffffff'],
+        layout: { style: 'tessellate', columns, angle: 45 },
+        fill: { basis: i ? 'none' : 'palette-random' },
+        stroke: { basis: i ? 'palette-random' : 'none' }
       }
-    ]
+    }))
   });
 }
 
@@ -96,20 +78,75 @@ describe('resolveRetileTargetLayers', () => {
 });
 
 describe('prepareRetileRecipe', () => {
-  it('drops unlisted layers and copies tessellation onto listed ones', () => {
-    const prepared = prepareRetileRecipe(stackedPixelRecipe(), [0, 1]);
-    expect(prepared.recipe.layers).toHaveLength(2);
-    expect(prepared.injectLayers).toEqual([0, 1]);
-    expect(prepared.recipe.layers[0]?.designs.layout).toEqual({
-      style: 'tessellate',
-      columns: 4
-    });
-    expect(prepared.recipe.layers[1]?.designs.layout).toEqual({
-      style: 'tessellate',
-      columns: 4
-    });
-    expect(prepared.recipe.layers[1]?.opacity).toBe(0.5);
-    expect(prepared.recipe.layers[1]?.blend).toBe('multiply');
-    expect(prepared.recipe.layers[1]?.designs.fill).toEqual({ basis: 'palette-random' });
-  });
+  it.each([{ targets: [0, 1, 2] }, { targets: [2, 0] }])(
+    'keeps the complete stack for $targets',
+    ({ targets }) => {
+      const prepared = prepareRetileRecipe(stackedRecipe(), targets);
+      expect(prepared.recipe.layers).toEqual(stackedRecipe().layers);
+      expect(prepared.injectLayers).toEqual(targets.length === 2 ? [0, 2] : [0, 1, 2]);
+    }
+  );
 });
+
+it.each(['private', 'public'])(
+  'persists a %s animation and resolves its original layer indexes',
+  async (visibility) => {
+    const root = mkdtempSync(join(tmpdir(), 'retile-'));
+    const dbPath = join(root, 'art.sqlite');
+    const artifacts = createMcpArtifactStore(dbPath);
+    const store = openAppStore(dbPath);
+    const server = createServer({ dbPath, artifacts });
+    const client = new Client({ name: 'retile-test', version: '1.0.0' });
+    try {
+      const [a, b] = InMemoryTransport.createLinkedPair();
+      await server.connect(a);
+      await client.connect(b);
+      const input = await decodeGifFrames(
+        Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', 'base64'),
+        { maxFrames: 1, label: 'fixture' }
+      );
+      const frame = input.frames[0]!.png;
+      const upload = artifacts.putUpload(
+        encodeGifBytes({ frames: [frame, frame], delaysMs: [40, 200], loop: 0 })
+      );
+      const recipe = stackedRecipe();
+      const result = await client.callTool({
+        name: 'retile_gif',
+        arguments: {
+          uploadId: upload.id,
+          engineVersion: ENGINE_VERSION,
+          seed: 'stack',
+          recipe: { ...recipe, layers: recipe.layers.map((layer) => ({ ...layer, opacity: 1 })) },
+          layers: [2],
+          animate: [{ path: 'layers.2.opacity', values: [0.5, 0], mode: 'loop' }],
+          ...(visibility === 'public' ? { visibility } : {})
+        }
+      });
+      expect(result.isError, JSON.stringify(result.content)).toBeFalsy();
+      const data = result.structuredContent as {
+        rollId: string;
+        gifId: string;
+        visibility: string;
+        shareUrls?: unknown;
+      };
+      expect(data.visibility).toBe(visibility);
+      expect(Boolean(data.shareUrls)).toBe(visibility === 'public');
+      expect(Boolean(store.shares.findForRoll(data.rollId))).toBe(visibility === 'public');
+      const reopened = createMcpArtifactStore(dbPath);
+      expect(reopened.gifForRoll(data.rollId)).toBe(data.gifId);
+      const decoded = await decodeGifFrames(reopened.getGif(data.gifId)!.bytes, {
+        maxFrames: 2,
+        label: 'result'
+      });
+      expect(decoded.frames.map((frame) => frame.delayMs)).toEqual([40, 200]);
+      expect(decoded.frames[0]?.png).not.toEqual(decoded.frames[1]?.png);
+      const scene = store.getRollScene(data.rollId);
+      expect(scene?.layers?.map((layer) => layer.opacity)).toEqual([1, 1, 0.5]);
+    } finally {
+      await client.close();
+      await server.close();
+      store.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+);

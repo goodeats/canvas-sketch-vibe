@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { DEFAULT_DB_PATH } from '@canvas-sketch-vibe/triangle-core/store';
 
@@ -17,6 +17,7 @@ export interface McpGifArtifactRecord {
   id: string;
   contentType: typeof MCP_GIF_CONTENT_TYPE;
   byteLength: number;
+  access?: 'roll';
   frameCount: number;
   rollId?: string;
   createdAt: string;
@@ -27,6 +28,7 @@ export interface McpArtifactStore {
   getUpload(id: string): { record: McpUploadRecord; bytes: Buffer } | undefined;
   consumeUpload(id: string): { record: McpUploadRecord; bytes: Buffer } | undefined;
   putGif(bytes: Buffer, meta: { frameCount: number; rollId?: string }): McpGifArtifactRecord;
+  gifForRoll(rollId: string): string | undefined;
   getGif(id: string): { record: McpGifArtifactRecord; bytes: Buffer } | undefined;
   rootDir: string;
 }
@@ -91,7 +93,20 @@ export function createMcpArtifactStore(
     }
   }
 
+  // Include artifacts written before the roll index existed.
+  const byRoll = new Map<string, string>();
+  for (const file of readdirSync(gifsDir)) {
+    if (!/^gif_[a-f0-9]+\.json$/.test(file)) continue;
+    try {
+      const record = JSON.parse(readFileSync(join(gifsDir, file), 'utf8')) as McpGifArtifactRecord;
+      if (record.rollId && file === `${record.id}.json` && existsSync(gifPaths(record.id).bin))
+        byRoll.set(record.rollId, record.id);
+    } catch {
+      /* Ignore incomplete metadata. */
+    }
+  }
   return {
+    gifForRoll: (rollId) => byRoll.get(rollId),
     rootDir,
     putUpload(bytes) {
       if (bytes.byteLength === 0) throw new Error('triangle retile_gif: upload is empty');
@@ -128,6 +143,7 @@ export function createMcpArtifactStore(
         id,
         contentType: MCP_GIF_CONTENT_TYPE,
         byteLength: bytes.byteLength,
+        access: 'roll',
         frameCount: meta.frameCount,
         rollId: meta.rollId,
         createdAt: new Date().toISOString()
@@ -135,6 +151,7 @@ export function createMcpArtifactStore(
       const paths = gifPaths(id);
       writeAtomic(paths.bin, bytes);
       writeAtomic(paths.meta, Buffer.from(`${JSON.stringify(record)}\n`, 'utf8'));
+      if (meta.rollId) byRoll.set(meta.rollId, id);
       return record;
     },
     getGif(id) {

@@ -116,7 +116,7 @@ async function serve() {
 }
 
 describe('retile_gif hosted upload + tool', () => {
-  it('accepts an authenticated GIF upload and returns share URLs without base64', async () => {
+  it.each(['private', 'public'])('returns %s GIF and PNG URLs without base64', async (visibility) => {
     const { base, close } = await serve();
     try {
       const denied = await fetch(`${base}/api/mcp/uploads`, {
@@ -158,6 +158,7 @@ describe('retile_gif hosted upload + tool', () => {
           recipe: tinyRecipe(),
           seed: 'retile-seed',
           engineVersion: ENGINE_VERSION,
+          ...(visibility === 'public' ? { visibility } : {}),
           maxFrames: 2
         }
       });
@@ -168,18 +169,34 @@ describe('retile_gif hosted upload + tool', () => {
         frameCount: number;
         gifUrl: string;
         pngUrl: string;
-        shareUrls: { gif: string; png: string };
+        visibility: string;
+        rollUrl: string;
+        shareUrls?: { gif: string; png: string };
       };
       assert.equal(structured.frameCount, 2);
       assert.match(structured.rollId, /.+/);
       assert.match(structured.gifId, /^gif_/);
       assert.match(structured.gifUrl, /\/api\/mcp\/artifacts\/gif_[a-f0-9]+\.gif$/);
-      assert.equal(structured.shareUrls.gif, structured.gifUrl);
+      assert.equal(structured.visibility, visibility);
+      const share = app!.store.shares.findForRoll(structured.rollId);
+      if (visibility === 'public') {
+        assert.ok(share);
+        assert.equal(structured.shareUrls?.gif, structured.gifUrl);
+        assert.equal(structured.pngUrl, `${structured.rollUrl}/image.png`);
+        assert.ok(structured.rollUrl.endsWith(`/s/${share.slug}`));
+      } else {
+        assert.equal(share, null);
+        assert.equal(structured.shareUrls, undefined);
+        assert.ok(structured.pngUrl.endsWith(`/api/rolls/${structured.rollId}.png`));
+      }
+      const lookup = share ? `/s/${share.slug}/animation` : `/api/mcp/animation/${structured.rollId}`;
+      assert.deepEqual(await (await fetch(base + lookup)).json(), { id: structured.gifId });
       const body = JSON.stringify(result);
       assert.equal(body.includes('"type":"image"'), false);
       assert.equal(/[A-Za-z0-9+/]{200,}={0,2}/.test(body), false);
 
       const gifResponse = await fetch(structured.gifUrl.replace('https://staging.traingles.com', base));
+      assert.match(gifResponse.headers.get('cache-control') ?? '', /no-store/);
       assert.equal(gifResponse.status, 200);
       assert.equal(gifResponse.headers.get('content-type'), 'image/gif');
       const gifBytes = Buffer.from(await gifResponse.arrayBuffer());
@@ -234,7 +251,7 @@ describe('retile_gif hosted upload + tool', () => {
     }
   });
 
-  it('stacks listed layers, drops unlisted ones, and rejects layer plus layers', async () => {
+  it('stacks listed layers, preserves unlisted ones, and rejects layer plus layers', async () => {
     const { base, close } = await serve();
     try {
       const uploaded = await fetch(`${base}/api/mcp/uploads`, {

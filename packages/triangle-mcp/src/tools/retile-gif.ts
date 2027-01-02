@@ -128,10 +128,6 @@ export function resolveRetileTargetLayers(input: { layer?: number; layers?: numb
   return [input.layer ?? 0];
 }
 
-/**
- * Keep only listed layers (original order), copy tessellation layout/frame from
- * the first listed layer onto the rest, and inject placeholders as needed.
- */
 export function prepareRetileRecipe(
   recipe: Recipe,
   listed: readonly number[]
@@ -146,28 +142,7 @@ export function prepareRetileRecipe(
       throw new McpCallerError(`triangle retile_gif: layer ${index} is outside this recipe (0..${last})`);
     }
   }
-  const source = recipe.layers[originalOrder[0]!]!;
-  const filtered = originalOrder.map((index) => {
-    const layer = recipe.layers[index]!;
-    const restDesigns = { ...layer.designs };
-    delete restDesigns.layouts;
-    const nextLayer = { ...layer };
-    delete nextLayer.frame;
-    return {
-      ...nextLayer,
-      ...(source.frame !== undefined ? { frame: source.frame } : {}),
-      designs: {
-        ...restDesigns,
-        layout: source.designs.layout,
-        ...(source.designs.layouts !== undefined ? { layouts: source.designs.layouts } : {})
-      }
-    };
-  });
-  const next: Recipe = { ...recipe, layers: filtered };
-  return {
-    recipe: next,
-    injectLayers: filtered.map((_, index) => index)
-  };
+  return { recipe, injectLayers: originalOrder };
 }
 
 function scaleRecipeCanvas(recipe: Recipe, width: number): Recipe {
@@ -243,17 +218,18 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
       title: 'Retile a GIF through a recipe',
       description: [
         'Decode an animated GIF, render every frame through one recipe + seed (source-image path), and re-encode a GIF.',
-        'Image bytes never return inline: the tool stores the GIF and the first frame roll, then returns ids and shareable URLs only.',
+        'Image bytes never return inline: the tool stores the GIF and the first frame roll, then returns ids and owner URLs by default. Set visibility to public to publish a revocable share.',
         `Pass exactly one of "url" (https, SSRF-safe fetch) or "uploadId" from POST /api/mcp/uploads (same Bearer auth / generate scope as this tool). Inline base64 is refused because it hits the hosted ${MCP_HTTP_MAX_REQUEST_BODY_BYTES}-byte (4 MiB) MCP body cap.`,
         `Timing: source frame delays are preserved by default (clamped to >= 2 centiseconds). Pass "fps" (1–${RETILE_GIF_FPS_MAX}) to resample uniformly. Optional "maxFrames" truncates the source (hosted cap ${HOSTED_SEQUENCE_FRAME_CAP}).`,
         `Limits: decoded source frames follow the hosted sequence caps (${HOSTED_SEQUENCE_FRAME_CAP} frames, ${HOSTED_SEQUENCE_TOTAL_MAX_BYTES} bytes total); rendered GIF output must stay under ${HOSTED_SEQUENCE_OUTPUT_MAX_BYTES} bytes; embedded source images stay within the 1024px-per-side PNG limit. Over-limit calls fail with isError.`,
         'Inline recipes may omit designs.image on injected layers: the tool fills a placeholder before validation, then injects each GIF frame. https fetches send a descriptive User-Agent so CDNs that reject empty agents still serve the GIF.',
-        'Pass "layers" (e.g. [0,1,2]) to inject the current frame into several layers that stack with their own fill, rotation, opacity, and blend on the same tessellation. "layer" remains for a single target. Unlisted static-only layers are dropped for now.',
+        'Pass "layers" (e.g. [0,1,2]) to inject the current frame into several layers without changing any layer layout or dropping unselected layers.',
         'Optional "animate" steps recipe paths across frames: {path, values, mode: loop|pingpong|random, every} or {path, from, to, easing}. Paths are checked against the recipe schema. random is seeded from the tool seed.',
         'Optional "removeBackground" runs free on-server U²-NetP (Apache-2.0) per frame before tiling, writing an alpha mask so background tiles follow existing alpha placement/fill rules. Expect roughly +1–2s per frame on the shared CPU VM after the first-use model load (~4.6 MiB).',
         'Requires an exact engineVersion pin (same as sequence). Animated WebP/MP4 output is out of scope for this tool.'
       ].join(' '),
       inputSchema: z.object({
+        visibility: z.enum(['private', 'public']).default('private'),
         url: z
           .string()
           .url()
@@ -285,7 +261,7 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
           .max(8)
           .optional()
           .describe(
-            'Layer indexes that each receive the current frame and stack. Unlisted layers are dropped. Same tessellation as the first listed layer'
+            'Layer indexes that each receive the current frame and stack. Indexes refer to the original recipe'
           ),
         fps: z
           .number()
@@ -325,7 +301,7 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
               path: z
                 .string()
                 .min(1)
-                .describe('Dot-separated recipe path after layer filtering, e.g. layers.0.opacity'),
+                .describe('Dot-separated recipe path in the original recipe, e.g. layers.0.opacity'),
               values: z.array(z.unknown()).min(1).max(48).optional(),
               mode: z.enum(['loop', 'pingpong', 'random']).optional(),
               every: z.number().int().min(1).max(48).optional(),
@@ -355,10 +331,14 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
         fps: z.number().nullable(),
         pngUrl: z.url(),
         gifUrl: z.url(),
-        shareUrls: z.object({
-          png: z.url(),
-          gif: z.url()
-        })
+        visibility: z.enum(['private', 'public']),
+        rollUrl: z.url(),
+        shareUrls: z
+          .object({
+            png: z.url(),
+            gif: z.url()
+          })
+          .optional()
       })
     },
     withRecipeErrors(async (args, callCtx) => {
@@ -501,7 +481,9 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
           rollId: roll.id
         });
 
-        const pngUrl = rollAssetUrl(publicBaseUrl, roll.id, 'png');
+        const share = args.visibility === 'public' ? db().shares.publish(roll.id, false) : null;
+        const rollUrl = publicBaseUrl + (share ? `/s/${share.slug}` : `/rolls/${roll.id}`);
+        const pngUrl = share ? `${rollUrl}/image.png` : rollAssetUrl(publicBaseUrl, roll.id, 'png');
         const gifUrl = `${publicBaseUrl}/api/mcp/artifacts/${encodeURIComponent(artifact.id)}.gif`;
         return result({
           rollId: roll.id,
@@ -512,7 +494,9 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
           fps: args.fps ?? null,
           pngUrl,
           gifUrl,
-          shareUrls: { png: pngUrl, gif: gifUrl }
+          visibility: args.visibility,
+          rollUrl,
+          ...(share ? { shareUrls: { png: pngUrl, gif: gifUrl } } : {})
         });
       } catch (error) {
         if (error instanceof GifDecodeError) throw new McpCallerError(error.message);

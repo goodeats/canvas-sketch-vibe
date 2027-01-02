@@ -6,6 +6,7 @@ import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui
 import { ShareArt } from '@/features/export/share-art';
 import { redirectIfSignedOut } from '@/lib/sign-in';
 import { cn } from '@/lib/utils';
+import { useRollAnimation } from './roll-animation';
 
 export type ViewableRoll = {
   id: string;
@@ -136,6 +137,7 @@ export function RollViewer({
   const recipeId = useId();
   const index = rolls.findIndex((roll) => roll.id === openId);
   const roll = rolls[index];
+  const animation = useRollAnimation(roll?.id, Boolean(roll?.publicUrl));
   const opener = useRef<HTMLElement | null>(null);
   const [showJson, setShowJson] = useState(false);
   const [failedArt, setFailedArt] = useState<string>();
@@ -176,6 +178,7 @@ export function RollViewer({
       >
         <div className="flex shrink-0 items-center gap-2 bg-background px-3 py-2">
           <DialogTitle className="min-w-0 flex-1 truncate">{label}</DialogTitle>
+          {animation.control}
           {artSrc && failedArt !== artSrc ? (
             <ShareArt key={roll?.id} src={artSrc} publicUrl={roll?.publicUrl} />
           ) : null}
@@ -201,7 +204,7 @@ export function RollViewer({
           {artSrc && failedArt !== artSrc ? (
             <img
               key={artSrc}
-              src={artSrc}
+              src={animation.src ?? artSrc}
               alt={`${label}, fullscreen`}
               className="absolute inset-0 size-full object-contain"
               onError={() => setFailedArt(artSrc)}

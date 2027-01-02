@@ -739,6 +739,40 @@ describe('hosted Streamable HTTP MCP', () => {
     ]
   });
 
+  it('limits private retile URLs to the owner and honors share revocation', async () => {
+    const base = await serve(githubEnv);
+    const client = await connect(base, token, 'modern');
+    for (const visibility of ['private', 'public']) {
+      const upload = await fetch(`${base}/api/mcp/uploads`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'image/gif' },
+        body: Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', 'base64')
+      });
+      const result = await client.callTool({
+        name: 'retile_gif',
+        arguments: {
+          uploadId: ((await upload.json()) as { uploadId: string }).uploadId,
+          recipe: tinyRecipe('access'),
+          seed: 'test',
+          engineVersion: ENGINE_VERSION,
+          ...(visibility === 'public' ? { visibility } : {})
+        }
+      });
+      assert.ok(!result.isError, JSON.stringify(result.content));
+      const { rollId, rollUrl, pngUrl, gifUrl } = result.structuredContent as Record<string, string>;
+      const read = (url: string) => fetch(base + new URL(url).pathname, { redirect: 'manual' });
+      if (visibility === 'private') {
+        assert.equal((await read(rollUrl)).status, 303);
+        assert.equal((await read(pngUrl)).status, 401);
+        assert.equal((await read(gifUrl)).status, 401);
+      } else {
+        assert.equal((await read(gifUrl)).status, 200);
+        assert.ok(app?.store.shares.revoke(rollId));
+        assert.equal((await read(gifUrl)).status, 401);
+      }
+    }
+  });
+
   it('stores a grid in one compact text response and exposes only ids and diffs on request', async () => {
     const client = await connect(await serve(), token, 'modern');
     const spec = {
