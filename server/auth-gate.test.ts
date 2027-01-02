@@ -345,8 +345,11 @@ describe('hosted GitHub OAuth gate', () => {
     const denied = await completeOAuth(base, started);
     assert.equal(denied.status, 403);
     const html = await denied.text();
-    assert.match(html, /Access denied/);
-    assert.match(html, /No account was created/);
+    assert.match(html, /personal studio/);
+    assert.match(html, /Browse the gallery/);
+    assert.match(html, /href="\/o"/);
+    assert.doesNotMatch(html, /[Rr]equest access/);
+    assert.doesNotMatch(html, /No account was created/);
 
     const sqlite = new Database(dbPath, { readonly: true });
     assert.equal((sqlite.prepare('SELECT count(*) AS n FROM users').get() as { n: number }).n, 0);
