@@ -1,4 +1,5 @@
 import type { PreviewMode } from '@features/preview/hooks/use-preview-mode';
+import { APP_BRAND } from '@shared/brand';
 import {
   ChevronDownIcon,
   FocusIcon,
@@ -174,7 +175,7 @@ export function ToolbarExplorationBaseline({ ctx }: { ctx: ToolbarExplorationCon
         <SidebarTrigger />
         <PanelsTopLeftIcon className="hidden size-4 shrink-0 text-muted-foreground sm:block" aria-hidden />
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold leading-none">Canvas Sketch Vibe</p>
+          <p className="truncate text-sm font-semibold leading-none">{APP_BRAND}</p>
         </div>
       </div>
       <Separator orientation="vertical" className="hidden h-8 md:block" />
@@ -209,7 +210,7 @@ export function ToolbarExplorationWT001({ ctx }: { ctx: ToolbarExplorationContex
     <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border/50 bg-background/40 px-3 py-2 backdrop-blur lg:flex-nowrap lg:gap-3 lg:px-4">
       <div className="flex min-w-0 items-center gap-2 lg:shrink-0">
         <SidebarTrigger />
-        <p className="hidden truncate text-xs font-semibold sm:block">Canvas Sketch Vibe</p>
+        <p className="hidden truncate text-xs font-semibold sm:block">{APP_BRAND}</p>
       </div>
       <Separator orientation="vertical" className="hidden h-8 lg:block" />
       <div className="flex min-w-0 flex-1 items-center gap-2">

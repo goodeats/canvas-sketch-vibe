@@ -1,6 +1,6 @@
 # Getting started
 
-Canvas Sketch Vibe turns a **recipe** into triangle art. You **roll** the recipe
+trAIngles turns a **recipe** into triangle art. You **roll** the recipe
 with a random **seed**, look at the result, and keep the ones you like. This page
 follows the hosted app. You do not need to clone the repository or install
 anything on a computer.
