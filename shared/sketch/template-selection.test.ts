@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TRIANGLE_TEMPLATE_EXAMPLES } from '../templates/index.js';
+import { getTemplateExampleById, TRIANGLE_TEMPLATE_EXAMPLES } from '../templates/index.js';
 import {
   DEFAULT_TEMPLATE_EXAMPLE_ID,
   isTemplateExampleId,
@@ -65,6 +65,29 @@ describe('template-selection', () => {
 
       // The first layer should be scaled to 80
       expect(result.layers[0].size).toBeCloseTo(80);
+    });
+
+    it("draws the sketch's own shape instead of the named starter", () => {
+      const own = structuredClone(getTemplateExampleById('five-point-star')!.document);
+      const result = resolveTemplateDocumentForSketch('hexagon', 50, own);
+
+      expect(result.layers[0].steps).toEqual(own.layers[0].steps);
+      expect(result.layers[0].size).toBeCloseTo(50);
+    });
+
+    it('scales every size variant, so editing one later does not jump to the old size', () => {
+      const own = structuredClone(getTemplateExampleById('hexagon')!.document);
+      const original = own.layers[0].size;
+      own.layers[0].fieldRows = {
+        size: [
+          { id: 'a', value: original, visible: true },
+          { id: 'b', value: original * 2, visible: false }
+        ]
+      };
+
+      const [layer] = resolveTemplateDocumentForSketch('hexagon', 50, own).layers;
+      expect(layer.fieldRows?.size?.map((entry) => Math.round(entry.value))).toEqual([50, 100]);
+      expect(own.layers[0].fieldRows.size?.[0].value).toBe(original);
     });
 
     it('should return fresh objects when called multiple times with same arguments', () => {

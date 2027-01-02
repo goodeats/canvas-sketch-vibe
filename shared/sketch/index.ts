@@ -28,6 +28,7 @@ export * from './sketch-asset-filename.js';
 export * from './source-images.js';
 export * from './storage.js';
 export * from './stroke-color.js';
+export * from './template-conversion.js';
 export * from './template-selection.js';
 export * from './tone.js';
 export * from './triangle.js';

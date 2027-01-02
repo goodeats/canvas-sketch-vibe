@@ -80,3 +80,28 @@ export interface TemplateExample {
   description: string;
   document: TemplateDocument;
 }
+
+/** On-disk shape of a user template (`templates/my/<id>.json`). */
+export interface TemplateFile extends TemplateExample {
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** `example` templates ship with the app and are read-only; `user` templates are saved files. */
+export type TemplateCategory = 'example' | 'user';
+
+export interface TemplateRecord extends TemplateFile {
+  category: TemplateCategory;
+}
+
+export interface CreateTemplateInput {
+  name: string;
+  description: string;
+  document: TemplateDocument;
+}
+
+export type UpdateTemplateInput = CreateTemplateInput;
+
+export interface TemplateNameInput {
+  name: string;
+}

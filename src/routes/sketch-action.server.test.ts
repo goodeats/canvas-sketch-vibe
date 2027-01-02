@@ -19,6 +19,7 @@ function args(intent: string, payload?: unknown, sketchId?: string) {
       duplicateSketch: async () => ({ id: 'copy' }) as never,
       renameSketch: async () => ({ id: 'renamed' }) as never
     },
+    templateService: {} as HostServices['templateService'],
     sketchAssetService: {
       uploadAsset: async () => ({}) as never,
       getAsset: async () => ({ buffer: Buffer.alloc(0), mimeType: 'image/png' }),

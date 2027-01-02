@@ -12,13 +12,13 @@ import type { Input } from '@/components/ui/input';
 import type { ParamsPath } from './use-param-binding';
 
 type NumericParamKey = {
-  [K in keyof SketchParams]: SketchParams[K] extends number ? K : never;
+  [K in keyof SketchParams]-?: SketchParams[K] extends number ? K : never;
 }[keyof SketchParams];
 
 type ColorParamKey = 'backgroundTop' | 'backgroundBottom' | 'accentColor' | 'fillColor' | 'strokeColor';
 
 type SelectParamKey = {
-  [K in keyof SketchParams]: SketchParams[K] extends string ? K : never;
+  [K in keyof SketchParams]-?: SketchParams[K] extends string ? K : never;
 }[keyof SketchParams];
 
 export type { ParamsPath };

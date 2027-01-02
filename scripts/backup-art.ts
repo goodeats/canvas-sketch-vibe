@@ -15,6 +15,7 @@ const dest = join(backupRoot, new Date().toISOString().replace(/[:.]/g, '-'));
 const assetsDir = join(root, 'sketches', 'assets');
 const legacyDirs = [
   join(root, 'sketches', 'my'),
+  join(root, 'templates', 'my'),
   ...(existsSync(assetsDir)
     ? readdirSync(assetsDir, { withFileTypes: true })
         .filter((entry) => entry.isDirectory() && !entry.name.startsWith('example-'))
@@ -24,7 +25,7 @@ const legacyDirs = [
 
 if (!existsSync(dbPath) && legacyDirs.length === 0) {
   console.error(
-    `backup: nothing to back up (no ${relative(root, dbPath)}, no sketches/my, no uploaded assets)`
+    `backup: nothing to back up (no ${relative(root, dbPath)}, no sketches/my, no templates/my, no uploaded assets)`
   );
   process.exit(1);
 }

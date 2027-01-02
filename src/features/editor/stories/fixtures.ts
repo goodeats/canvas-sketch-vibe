@@ -7,6 +7,7 @@ export const noopHandlers: EditorActionHandlers = {
   onRequestDelete: () => undefined,
   onRequestDuplicate: () => undefined,
   onRequestRename: () => undefined,
+  onRequestSaveAsTemplate: () => undefined,
   onReset: () => undefined,
   onSave: () => undefined
 };
@@ -35,5 +36,6 @@ export const toolbarDefaults = {
   isDuplicating: false,
   isRenaming: false,
   isSaving: false,
+  isSavingAsTemplate: false,
   isSubmitDisabled: false
 } as const;

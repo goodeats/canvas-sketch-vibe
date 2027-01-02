@@ -15,6 +15,7 @@ import type { CollectionsApi } from '@shared/studio/collections';
 import type { LandingsApi } from '@shared/studio/landings';
 import type { OffersApi } from '@shared/studio/offers';
 import type { PublicationsApi } from '@shared/studio/publications';
+import type { TemplateRecord } from '@shared/templates';
 import type { AuthApi } from '../server/auth/create-auth-api.js';
 
 export type AuthenticatedUser = {
@@ -35,6 +36,15 @@ export type HostServices = {
     deleteSketch(id: string): Promise<void>;
     duplicateSketch(id: string, input: unknown): Promise<SketchListItem>;
     renameSketch(id: string, input: unknown): Promise<SketchListItem>;
+  };
+  templateService: {
+    listTemplates(): Promise<TemplateRecord[]>;
+    getTemplate(id: string): Promise<TemplateRecord | null>;
+    createTemplate(input: unknown): Promise<TemplateRecord>;
+    updateTemplate(id: string, input: unknown): Promise<TemplateRecord>;
+    duplicateTemplate(id: string, input: unknown): Promise<TemplateRecord>;
+    renameTemplate(id: string, input: unknown): Promise<TemplateRecord>;
+    deleteTemplate(id: string): Promise<void>;
   };
   sketchAssetService: {
     uploadAsset(sketchId: string, request: Request): Promise<SketchAssetUploadResult>;

@@ -12,9 +12,9 @@ interface UseSketchDraftOptions {
   sketchCount: number;
 }
 
-export function reconcileSave(saved: SketchDraft, submitted: SketchDraft, current: SketchDraft) {
+export function reconcileSave<T extends object>(saved: T, submitted: T, current: T): T {
   const result = { ...saved };
-  for (const key of Object.keys(current) as (keyof SketchDraft)[]) {
+  for (const key of Object.keys(current) as (keyof T)[]) {
     if (JSON.stringify(current[key]) !== JSON.stringify(submitted[key])) {
       Object.assign(result, { [key]: current[key] });
     }

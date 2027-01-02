@@ -2,11 +2,11 @@ import type { PlacementMode, SketchDraft, SketchEditorMode, SketchParams, Sketch
 import { buildDefaultScript, buildSketchTypeState, normalizePalette } from '@shared/sketch';
 
 type NumericParamKey = {
-  [Key in keyof SketchParams]: SketchParams[Key] extends number ? Key : never;
+  [Key in keyof SketchParams]-?: SketchParams[Key] extends number ? Key : never;
 }[keyof SketchParams];
 
 type StringParamKey = {
-  [Key in keyof SketchParams]: SketchParams[Key] extends string ? Key : never;
+  [Key in keyof SketchParams]-?: SketchParams[Key] extends string ? Key : never;
 }[keyof SketchParams];
 
 export function updateType(draft: SketchDraft, type: SketchType): SketchDraft {

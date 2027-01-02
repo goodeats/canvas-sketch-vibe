@@ -7,13 +7,16 @@ import {
   type ResolvedExportSize,
   resolveExportPixelSize,
   type SketchDocument,
-  type SketchExportSettings
+  type SketchExportSettings,
+  type SketchParams
 } from '@shared/sketch';
 import { resolveTemplateDocumentForSketch } from '@shared/sketch/template-selection';
 import { getVisibleTemplateLayers, templateLayerDrawParams } from '@shared/templates/layers';
 import { traceTemplatePathPoints } from '@shared/templates/trace-path';
 import { resolveTriangleSpecsAsync } from '../runtime/resolve-triangle-specs';
 import { resolveTriangleSize } from '../runtime/triangle-generation';
+
+type SketchTemplateParams = Pick<SketchParams, 'templateExampleId' | 'templateDocument'>;
 
 interface ExportTransform {
   offsetX: number;
@@ -51,12 +54,16 @@ function resolveExportTransform(
 
 function drawTemplateFilledShape(
   context: CanvasRenderingContext2D,
-  templateExampleId: string,
+  template: SketchTemplateParams,
   size: number,
   fillStyle: string,
   opacity: number
 ): void {
-  const document = resolveTemplateDocumentForSketch(templateExampleId, size);
+  const document = resolveTemplateDocumentForSketch(
+    template.templateExampleId,
+    size,
+    template.templateDocument
+  );
 
   for (const layer of getVisibleTemplateLayers(document)) {
     const points = traceTemplatePathPoints(templateLayerDrawParams(layer));
@@ -80,7 +87,7 @@ function drawTemplateFilledShape(
 function drawTriangle(
   context: CanvasRenderingContext2D,
   triangle: ScriptTriangleSpec,
-  templateExampleId: string
+  template: SketchTemplateParams
 ): void {
   const size = resolveTriangleSize(triangle);
 
@@ -91,10 +98,10 @@ function drawTriangle(
   if (triangle.strokeColor && triangle.lineWidth && triangle.lineWidth > 0) {
     const outerRadius = getEquilateralCircumradius(size) + triangle.lineWidth;
     const outerSize = outerRadius * Math.sqrt(3);
-    drawTemplateFilledShape(context, templateExampleId, outerSize, triangle.strokeColor, triangle.opacity);
+    drawTemplateFilledShape(context, template, outerSize, triangle.strokeColor, triangle.opacity);
   }
 
-  drawTemplateFilledShape(context, templateExampleId, size, triangle.color, triangle.opacity);
+  drawTemplateFilledShape(context, template, size, triangle.color, triangle.opacity);
   context.restore();
 }
 
@@ -139,7 +146,7 @@ export async function renderSketchToCanvas(
   // Match the preview camera’s Y-up coordinates for positions, rotations and template paths.
   context.scale(1, -1);
   for (const triangle of triangles) {
-    drawTriangle(context, triangle, sketch.params.templateExampleId);
+    drawTriangle(context, triangle, sketch.params);
   }
 
   context.restore();

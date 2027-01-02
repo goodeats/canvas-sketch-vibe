@@ -1,1 +1,1 @@
-export type TemplateWorkspaceMode = 'list' | 'detail';
+export type TemplateWorkspaceMode = 'list' | 'detail' | 'new';

@@ -213,6 +213,14 @@ export function scaleTemplateDocumentLayers(
     layers: document.layers.map((layer) => ({
       ...layer,
       size: layer.size * scale,
+      ...(layer.fieldRows?.size
+        ? {
+            fieldRows: {
+              ...layer.fieldRows,
+              size: layer.fieldRows.size.map((entry) => ({ ...entry, value: entry.value * scale }))
+            }
+          }
+        : {}),
       steps: layer.steps.map((step) => ({ ...step }))
     }))
   };

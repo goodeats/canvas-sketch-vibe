@@ -18,7 +18,8 @@ export function listTemplateFieldEntries(
     return rows.map((entry) => ({ ...entry }));
   }
 
-  return [{ id: createTemplateFieldEntryId(`${layer.id}-${field}`), value: layer[field], visible: true }];
+  // Stable across renders, so the input keeps its focus and server markup matches the client.
+  return [{ id: `${layer.id}-${field}`, value: layer[field], visible: true }];
 }
 
 function resolveScalarFromEntries(entries: TemplateScalarFieldEntry[], fallback: number): number {

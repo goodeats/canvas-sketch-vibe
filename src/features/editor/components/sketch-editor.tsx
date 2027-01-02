@@ -25,12 +25,14 @@ interface SketchEditorProps {
   isCreating: boolean;
   isDuplicating: boolean;
   isRenaming: boolean;
+  isSavingAsTemplate: boolean;
   onDraftChange: (draft: SketchDraft, name?: string) => void;
   onSave: (draft: SketchDraft) => void;
   onCreate: (draft: SketchDraft) => void;
   onRequestDelete: () => void;
   onRequestDuplicate: () => void;
   onRequestRename: () => void;
+  onRequestSaveAsTemplate: EditorActionHandlers['onRequestSaveAsTemplate'];
   onReset: () => void;
 }
 
@@ -43,12 +45,14 @@ export function SketchEditor({
   isCreating,
   isDuplicating,
   isRenaming,
+  isSavingAsTemplate,
   onDraftChange,
   onSave,
   onCreate,
   onRequestDelete,
   onRequestDuplicate,
   onRequestRename,
+  onRequestSaveAsTemplate,
   onReset
 }: SketchEditorProps) {
   const [nameMount, setNameMount] = useState<HTMLElement | null>(null);
@@ -108,12 +112,22 @@ export function SketchEditor({
     () => ({
       onReset,
       onRequestRename,
+      onRequestSaveAsTemplate,
       onRequestDuplicate,
       onRequestDelete,
       onSave: submitDraft(onSave),
       onCreate: submitDraft(onCreate)
     }),
-    [onCreate, onRequestDelete, onRequestDuplicate, onRequestRename, onReset, onSave, submitDraft]
+    [
+      onCreate,
+      onRequestDelete,
+      onRequestDuplicate,
+      onRequestRename,
+      onRequestSaveAsTemplate,
+      onReset,
+      onSave,
+      submitDraft
+    ]
   );
 
   useEffect(() => {
@@ -183,6 +197,7 @@ export function SketchEditor({
             isPersisted={isPersisted}
             isRenaming={isRenaming}
             isSaving={isSaving}
+            isSavingAsTemplate={isSavingAsTemplate}
             isSubmitDisabled={isSubmitDisabled}
             selectedSketch={selectedSketch}
           />

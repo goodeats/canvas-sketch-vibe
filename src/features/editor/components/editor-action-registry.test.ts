@@ -13,6 +13,7 @@ const handlers: EditorActionHandlers = {
   onRequestDelete: () => {},
   onRequestDuplicate: () => {},
   onRequestRename: () => {},
+  onRequestSaveAsTemplate: () => {},
   onReset: () => {},
   onSave: () => {}
 };
@@ -25,6 +26,7 @@ function buildContext(overrides: Partial<EditorActionRenderContext> = {}): Edito
     isPersisted: false,
     isRenaming: false,
     isSaving: false,
+    isSavingAsTemplate: false,
     isSubmitDisabled: false,
     selectedSketch: null,
     ...overrides
@@ -44,7 +46,7 @@ describe('editorActionRegistry', () => {
 
     assert.deepEqual(
       items.map((item: ActionMenuItem) => item.id),
-      ['reset', 'rename', 'duplicate', 'delete']
+      ['reset', 'rename', 'duplicate', 'save-as-template', 'delete']
     );
     assert.equal(items.at(-1)?.separatorBefore, true);
     assert.equal(items.at(-1)?.variant, 'destructive');

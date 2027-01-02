@@ -24,7 +24,8 @@ const workspaceSidebarStyle = {
 interface SketchWorkspaceShellBaseProps {
   sidebar: ReactNode;
   preview: ReactNode;
-  inspector: ReactNode;
+  /** Omit for a page with nothing to edit. The preview then fills the width. */
+  inspector?: ReactNode;
 }
 
 type SketchWorkspaceShellProps = SketchWorkspaceShellBaseProps &
@@ -35,6 +36,9 @@ type SketchWorkspaceShellProps = SketchWorkspaceShellBaseProps &
         variant: 'simple';
         headerTitle: string;
         headerSubtitle?: string;
+        headerActions?: ReactNode;
+        /** Give the actions their own row on phones, when they would squeeze the title. */
+        stackHeaderActions?: boolean;
         /** Preview column width percent (35–75). Inspector takes the remainder. */
         previewColumnPercent?: number;
       }
@@ -44,7 +48,8 @@ export function SketchWorkspaceShell(props: SketchWorkspaceShellProps) {
   const { sidebar, preview, inspector } = props;
   const [expanded, setExpanded] = useState(false);
   const inspectorId = useId();
-  const collapsible = props.variant !== 'prompt';
+  const hasInspector = inspector != null;
+  const collapsible = hasInspector && props.variant !== 'prompt';
 
   return (
     <WorkspaceToolbarActionsProvider>
@@ -59,14 +64,27 @@ export function SketchWorkspaceShell(props: SketchWorkspaceShellProps) {
           {props.variant === 'prompt' ? (
             <PromptWorkspaceToolbar {...props} />
           ) : props.variant === 'simple' ? (
-            <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border/50 bg-background/80 px-4 backdrop-blur">
+            <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-3 border-b border-border/50 bg-background/80 px-4 backdrop-blur">
               <SidebarTrigger />
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium leading-none">{props.headerTitle}</p>
+                <h1 className="truncate text-sm font-medium leading-normal" title={props.headerTitle}>
+                  {props.headerTitle}
+                </h1>
                 {props.headerSubtitle ? (
                   <p className="truncate text-xs text-muted-foreground">{props.headerSubtitle}</p>
                 ) : null}
               </div>
+              {props.headerActions ? (
+                <div
+                  className={cn(
+                    'flex items-center gap-2',
+                    props.stackHeaderActions &&
+                      'max-md:order-last max-md:basis-full max-md:flex-wrap max-md:pb-2'
+                  )}
+                >
+                  {props.headerActions}
+                </div>
+              ) : null}
               <ModeToggle />
             </header>
           ) : (
@@ -74,7 +92,9 @@ export function SketchWorkspaceShell(props: SketchWorkspaceShellProps) {
           )}
           <div
             className={cn(
-              'grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-hidden p-3 lg:[grid-template-columns:var(--preview-split,minmax(0,1fr)_minmax(240px,280px))] lg:p-4 xl:gap-4',
+              'grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-hidden p-3 lg:p-4 xl:gap-4',
+              hasInspector &&
+                'lg:[grid-template-columns:var(--preview-split,minmax(0,1fr)_minmax(240px,280px))]',
               collapsible && 'grid-rows-[minmax(0,1fr)_auto] lg:grid-rows-1'
             )}
             style={
@@ -86,38 +106,40 @@ export function SketchWorkspaceShell(props: SketchWorkspaceShellProps) {
             }
           >
             <section className="flex min-h-0 min-w-0 flex-col overflow-hidden">{preview}</section>
-            <section
-              className={cn(
-                'min-h-0 min-w-0',
-                collapsible
-                  ? 'flex flex-col rounded-xl border bg-background pb-[env(safe-area-inset-bottom)] lg:rounded-none lg:border-0 lg:bg-transparent lg:pb-0'
-                  : 'overflow-y-auto',
-                collapsible && expanded && 'h-[40dvh] lg:h-auto'
-              )}
-            >
-              {collapsible && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="h-11 shrink-0 lg:hidden"
-                  aria-controls={inspectorId}
-                  aria-expanded={expanded}
-                  onClick={() => setExpanded(!expanded)}
-                >
-                  <ChevronUp className={expanded ? 'rotate-180' : undefined} />
-                  {expanded ? 'Collapse inspector' : 'Open inspector'}
-                </Button>
-              )}
-              <div
-                id={inspectorId}
+            {hasInspector ? (
+              <section
                 className={cn(
-                  collapsible && 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 lg:px-0',
-                  collapsible && !expanded && 'hidden lg:block'
+                  'min-h-0 min-w-0',
+                  collapsible
+                    ? 'flex flex-col rounded-xl border bg-background pb-[env(safe-area-inset-bottom)] lg:rounded-none lg:border-0 lg:bg-transparent lg:pb-0'
+                    : 'overflow-y-auto',
+                  collapsible && expanded && 'h-[40dvh] lg:h-auto'
                 )}
               >
-                {inspector}
-              </div>
-            </section>
+                {collapsible && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="h-11 shrink-0 lg:hidden"
+                    aria-controls={inspectorId}
+                    aria-expanded={expanded}
+                    onClick={() => setExpanded(!expanded)}
+                  >
+                    <ChevronUp className={expanded ? 'rotate-180' : undefined} />
+                    {expanded ? 'Collapse inspector' : 'Open inspector'}
+                  </Button>
+                )}
+                <div
+                  id={inspectorId}
+                  className={cn(
+                    collapsible && 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 lg:px-0',
+                    collapsible && !expanded && 'hidden lg:block'
+                  )}
+                >
+                  {inspector}
+                </div>
+              </section>
+            ) : null}
           </div>
         </SidebarInset>
       </SidebarProvider>

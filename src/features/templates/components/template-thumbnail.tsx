@@ -5,41 +5,40 @@ import { cn } from '@/lib/utils';
 
 interface TemplateThumbnailProps {
   document: TemplateDocument;
+  /** Sets the displayed size. The shape always fills the tile, whatever its own size. */
   className?: string;
-  size?: number;
 }
 
-export function TemplateThumbnail({ document, className, size = 40 }: TemplateThumbnailProps) {
+const THUMBNAIL_PIXELS = 320;
+/** View width as a multiple of the largest layer. Leaves room for star points and the stroke. */
+const THUMBNAIL_MARGIN = 1.8;
+
+export function TemplateThumbnail({ document, className }: TemplateThumbnailProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) {
+    const context = canvas?.getContext('2d');
+    if (!canvas || !context) {
       return;
     }
 
-    const context = canvas.getContext('2d');
-    if (!context) {
-      return;
-    }
-
-    const pixelRatio = window.devicePixelRatio || 1;
-    canvas.width = size * pixelRatio;
-    canvas.height = size * pixelRatio;
-    canvas.style.width = `${size}px`;
-    canvas.style.height = `${size}px`;
-    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-
+    canvas.width = THUMBNAIL_PIXELS;
+    canvas.height = THUMBNAIL_PIXELS;
+    const largestLayer = Math.max(...document.layers.map((layer) => layer.size));
+    const view = Math.max(1, largestLayer) * THUMBNAIL_MARGIN;
+    const scale = THUMBNAIL_PIXELS / view;
+    context.setTransform(scale, 0, 0, scale, 0, 0);
     context.fillStyle = '#ffffff';
-    context.fillRect(0, 0, size, size);
-    executeTemplateDrawSteps(context, document, size / 2, size / 2);
-  }, [document, size]);
+    context.fillRect(0, 0, view, view);
+    executeTemplateDrawSteps(context, document, view / 2, view / 2);
+  }, [document]);
 
   return (
     <canvas
       ref={canvasRef}
       aria-hidden
-      className={cn('shrink-0 rounded-md border border-border/60 bg-white', className)}
+      className={cn('shrink-0 rounded-md border border-hairline bg-white', className)}
     />
   );
 }

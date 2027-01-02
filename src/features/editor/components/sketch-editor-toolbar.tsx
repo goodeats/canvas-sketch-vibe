@@ -17,6 +17,7 @@ interface SketchEditorToolbarProps {
   isPersisted: boolean;
   isRenaming: boolean;
   isSaving: boolean;
+  isSavingAsTemplate: boolean;
   isSubmitDisabled: boolean;
   selectedSketch: SketchListItem | null;
 }
@@ -29,6 +30,7 @@ export function SketchEditorToolbar({
   isPersisted,
   isRenaming,
   isSaving,
+  isSavingAsTemplate,
   isSubmitDisabled,
   selectedSketch
 }: SketchEditorToolbarProps) {
@@ -49,10 +51,21 @@ export function SketchEditorToolbar({
       isPersisted,
       isRenaming,
       isSaving,
+      isSavingAsTemplate,
       isSubmitDisabled,
       selectedSketch
     }),
-    [handlers, isCreating, isDuplicating, isPersisted, isRenaming, isSaving, isSubmitDisabled, selectedSketch]
+    [
+      handlers,
+      isCreating,
+      isDuplicating,
+      isPersisted,
+      isRenaming,
+      isSaving,
+      isSavingAsTemplate,
+      isSubmitDisabled,
+      selectedSketch
+    ]
   );
 
   const headerActions = (

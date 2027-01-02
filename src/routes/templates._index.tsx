@@ -1,17 +1,23 @@
 import { TemplateWorkspace } from '@features/templates/components/template-workspace';
-import { TRIANGLE_TEMPLATE_EXAMPLES } from '@shared/templates';
+import { type ActionFunctionArgs, type LoaderFunctionArgs, useLoaderData } from 'react-router';
 import { pageMeta } from '@/lib/page-meta';
+import { handleTemplateAction } from './template-action.server';
 
 export function meta() {
   return pageMeta('Templates');
 }
 
-export function loader() {
-  return { examples: TRIANGLE_TEMPLATE_EXAMPLES };
+export async function loader({ context }: LoaderFunctionArgs) {
+  return { templates: await context.templateService.listTemplates() };
+}
+
+export function action(args: ActionFunctionArgs) {
+  return handleTemplateAction(args);
 }
 
 export function TemplatesIndexRoute() {
-  return <TemplateWorkspace mode="list" />;
+  const { templates } = useLoaderData<typeof loader>();
+  return <TemplateWorkspace mode="list" templates={templates} />;
 }
 
 export default TemplatesIndexRoute;
