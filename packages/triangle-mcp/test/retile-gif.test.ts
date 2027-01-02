@@ -169,7 +169,11 @@ it('rejects extra arguments before upload use and seeds pixel skips for inline a
   const root = mkdtempSync(join(tmpdir(), 'retile-seed-'));
   const dbPath = join(root, 'art.sqlite');
   const artifacts = createMcpArtifactStore(dbPath);
-  const server = createServer({ dbPath, artifacts });
+  const server = createServer({
+    dbPath,
+    artifacts,
+    artifactSignSecret: 'retile-test-sign-secret'
+  });
   const client = new Client({ name: 'retile-test', version: '1.0.0' });
   try {
     const [a, b] = InMemoryTransport.createLinkedPair();
