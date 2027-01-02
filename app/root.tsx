@@ -124,9 +124,11 @@ export default function App() {
             <RegisterPwa enabled={data?.pwa ?? false} />
             <Toaster
               richColors
-              position="bottom-center"
+              position="bottom-right"
               offset="calc(var(--app-tabbar, 0px) + 1rem)"
-              mobileOffset="calc(var(--app-tabbar, 0px) + 1rem)"
+              mobileOffset={{
+                bottom: 'calc(var(--app-tabbar, 0px) + 1rem)'
+              }}
             />
           </HotkeysProvider>
         </TooltipProvider>

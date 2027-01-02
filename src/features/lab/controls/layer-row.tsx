@@ -134,8 +134,12 @@ export function LayerRow({
           className={cn('size-4 shrink-0 transition-transform', expanded ? undefined : '-rotate-90')}
         />
         <span className="min-w-0">
-          <span className="block wrap-anywhere font-medium text-sm">{title}</span>
-          <span className="block wrap-anywhere text-muted-foreground text-xs">{subtitle}</span>
+          <span className="block truncate font-medium text-sm" title={title}>
+            {title}
+          </span>
+          <span className="block truncate text-muted-foreground text-xs" title={subtitle}>
+            {subtitle}
+          </span>
         </span>
       </button>
       <DropdownMenu>

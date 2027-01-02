@@ -125,18 +125,18 @@ export function LabControls({
     }
   };
   const actions = (
-    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,0.9fr)] gap-1.5">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,0.9fr)] gap-[var(--panel-space,0.5rem)]">
       <Input
         aria-label="Roll name"
         placeholder="Roll name"
         autoComplete="off"
-        className="col-span-full min-h-11 text-base"
+        className="col-span-full min-h-11 min-w-0 text-base"
         {...nameProps}
       />
 
       <IconButton
         variant="default"
-        className="lab-inspector-action w-full px-2"
+        className="lab-inspector-action min-w-0 w-full px-2"
         label={SAVE_ROLL_LABEL}
         tooltip={SAVE_ROLL_TOOLTIP}
         aria-describedby={saveHelpId}
@@ -144,11 +144,11 @@ export function LabControls({
         onClick={onSave}
       >
         <Save aria-hidden="true" />
-        <span className="lab-inspector-action-label">{SAVE_ROLL_LABEL}</span>
+        <span className="lab-inspector-action-label min-w-0 truncate">{SAVE_ROLL_LABEL}</span>
       </IconButton>
       <IconButton
         variant="outline"
-        className="lab-inspector-action w-full px-2"
+        className="lab-inspector-action min-w-0 w-full px-2"
         label={REROLL_LABEL}
         tooltip={REROLL_TOOLTIP}
         aria-describedby={saveHelpId}
@@ -156,18 +156,18 @@ export function LabControls({
         onClick={onReroll}
       >
         <Repeat2 aria-hidden="true" />
-        <span className="lab-inspector-action-label">{REROLL_LABEL}</span>
+        <span className="lab-inspector-action-label min-w-0 truncate">{REROLL_LABEL}</span>
       </IconButton>
       <IconButton
         variant="outline"
-        className="lab-inspector-action w-full px-2"
+        className="lab-inspector-action min-w-0 w-full px-2"
         label="Export"
         aria-haspopup="dialog"
         disabled={!exportTarget || !canExport}
         onClick={() => setExportOpen(true)}
       >
         <Download aria-hidden="true" />
-        <span className="lab-inspector-action-label">{EXPORT_LABEL}</span>
+        <span className="lab-inspector-action-label min-w-0 truncate">{EXPORT_LABEL}</span>
       </IconButton>
     </div>
   );
@@ -185,7 +185,7 @@ export function LabControls({
       {editing ? (
         <div
           data-inspector-header
-          className="shrink-0 max-h-[40dvh] [&>*]:shrink-0 overflow-y-auto flex flex-col gap-1.5 border-b border-hairline bg-surface-raised/95 px-3 py-2 backdrop-blur-md"
+          className="flex max-h-[40dvh] shrink-0 flex-col gap-[var(--panel-space,0.5rem)] overflow-y-auto border-b border-hairline bg-surface-raised/95 px-3 py-2 backdrop-blur-md [&>*]:shrink-0"
         >
           {phone ? null : actions}
           <p id={saveHelpId} className="sr-only">

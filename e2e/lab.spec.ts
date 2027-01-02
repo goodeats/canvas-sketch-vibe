@@ -1786,9 +1786,11 @@ test('Lab previews and applies a connected background cutout on a phone', async 
   expect(pixels[(90 * 240 + 120) * 4 + 3]).toBe(255);
 });
 
-for (const width of [375, 820, 1440]) {
-  test(`Lab wraps layer names and keeps actions clear of controls at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 812 });
+for (const width of [375, 820, 1440, 1920]) {
+  test(`Lab truncates layer names and keeps actions clear of controls at ${width}px`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width, height: width === 1920 ? 1072 : 812 });
     await page.goto('/lab?preset=layered-stroke');
     await expect(page.locator('[data-lab-preview] img')).toBeVisible();
     await openControls(page);
@@ -1796,17 +1798,40 @@ for (const width of [375, 820, 1440]) {
     const body = panel.locator('.lab-inspector-body');
     const header = panel.locator('[data-inspector-header]');
     const save = panel.getByRole('button', { name: 'Save roll', exact: true });
+    const piece = panel.getByRole('tab', { name: /^Piece\b/ });
     const initialY = await save.evaluate((el) => el.getBoundingClientRect().top);
     const name = 'UnbrokenLayerName'.repeat(4);
     await panel.getByLabel('Layer name', { exact: true }).fill(name);
     const title = panel.locator('button[aria-expanded=true]').getByText(name, { exact: true });
     await title.scrollIntoViewIfNeeded();
-    expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth &&
-      el.clientHeight > Number.parseFloat(getComputedStyle(el).lineHeight))).toBe(true);
+    expect(
+      await title.evaluate((el) => {
+        const lineHeight = Number.parseFloat(getComputedStyle(el).lineHeight);
+        return (
+          el.scrollWidth > el.clientWidth &&
+          el.clientHeight <= lineHeight * 1.5 &&
+          el.getAttribute('title') === el.textContent
+        );
+      })
+    ).toBe(true);
     await assertNoOverflow(page);
-    await panel.getByRole('tab', { name: 'Piece' }).click();
+    await piece.click();
+    const saveBox = await save.boundingBox();
+    const pieceBox = await piece.boundingBox();
+    expect(saveBox && pieceBox).toBeTruthy();
+    if (saveBox && pieceBox) {
+      const overlapX =
+        Math.min(saveBox.x + saveBox.width, pieceBox.x + pieceBox.width) -
+        Math.max(saveBox.x, pieceBox.x);
+      const overlapY =
+        Math.min(saveBox.y + saveBox.height, pieceBox.y + pieceBox.height) -
+        Math.max(saveBox.y, pieceBox.y);
+      expect(overlapX <= 0 || overlapY <= 0).toBe(true);
+    }
     const field = panel.getByLabel('Canvas height', { exact: true });
-    await body.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await body.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
     await field.focus();
     await expect(field).toBeInViewport();
     expect(await save.evaluate((el) => el.getBoundingClientRect().top)).toBe(initialY);
@@ -1817,3 +1842,37 @@ for (const width of [375, 820, 1440]) {
     await expect(title).toBeInViewport();
   });
 }
+
+test('Roll saved toast stays clear of Find a control at 1920×1072 (PAT-512)', async ({
+  page,
+  request
+}) => {
+  const before = await listRolls(request);
+  await page.setViewportSize({ width: 1920, height: 1072 });
+  await page.goto('/lab?preset=grid-minimal');
+  await expect(page.locator('[data-lab-preview] img')).toBeVisible();
+  await openControls(page);
+  const panel = shown(page);
+  await panel.getByRole('tab', { name: /^Piece\b/ }).click();
+  await panel.getByLabel('Roll name', { exact: true }).fill(`toast-clear-${Date.now()}`);
+  await panel.getByRole('button', { name: 'Save roll', exact: true }).click();
+  const toast = page.getByText('Roll saved', { exact: true });
+  await expect(toast).toBeVisible();
+  const find = page.getByRole('button', { name: 'Find a control' });
+  await expect(find).toBeVisible();
+  const toastBox = await toast.boundingBox();
+  const findBox = await find.boundingBox();
+  expect(toastBox && findBox).toBeTruthy();
+  if (toastBox && findBox) {
+    const overlapX =
+      Math.min(toastBox.x + toastBox.width, findBox.x + findBox.width) -
+      Math.max(toastBox.x, findBox.x);
+    const overlapY =
+      Math.min(toastBox.y + toastBox.height, findBox.y + findBox.height) -
+      Math.max(toastBox.y, findBox.y);
+    expect(overlapX <= 0 || overlapY <= 0).toBe(true);
+  }
+  await find.click();
+  await expect(page.getByRole('combobox', { name: 'Find a control' })).toBeVisible();
+  expect(idsOf(await listRolls(request)).length).toBeGreaterThan(idsOf(before).length);
+});
