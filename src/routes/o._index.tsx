@@ -1,12 +1,12 @@
-import { ARTIST_NAME } from '@shared/brand';
-import { LANDING_BRAND, type LandingsApi } from '@shared/studio/landings';
+import { ARTIST_NAME, pageTitle } from '@shared/brand';
+import type { LandingsApi } from '@shared/studio/landings';
 import { type LoaderFunctionArgs, useLoaderData } from 'react-router';
 
 export function loader({ context }: LoaderFunctionArgs): ReturnType<LandingsApi['gallery']> {
   return context.landings.gallery();
 }
 export function meta() {
-  return [{ title: `Gallery · ${LANDING_BRAND}` }];
+  return [{ title: pageTitle('Gallery') }];
 }
 export default function Gallery() {
   const offers = useLoaderData<typeof loader>();

@@ -1,6 +1,6 @@
 # Tech stack
 
-Canvas Sketch Vibe is one web app plus a shared engine. The browser renders the
+trAIngles is one web app plus a shared engine. The browser renders the
 editor and the library, the Express server owns auth, storage, uploads, and MCP,
 and a workspace package turns a recipe into a scene and an image. The hosted
 build runs on two domains: [traingles.com](https://traingles.com) for production

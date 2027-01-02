@@ -1,4 +1,8 @@
-/** Product name used in browser titles, the manifest, and the Home Screen label. */
+/**
+ * Public product brand for titles, OG tags, headers, login, and share pages.
+ * Keep `public/manifest.webmanifest` and `public/offline.html` in sync with
+ * this value and `APP_DESCRIPTION`. Repo / package ids stay canvas-sketch-vibe.
+ */
 export const APP_BRAND = 'trAIngles';
 
 /** Default page description; matches `public/manifest.webmanifest`. */

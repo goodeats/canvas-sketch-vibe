@@ -1,6 +1,6 @@
 # Docs
 
-Canvas Sketch Vibe makes generative triangle art. You start from a **recipe**
+trAIngles makes generative triangle art. You start from a **recipe**
 (the rules for a piece), roll it with a random **seed**, and keep the rolls you
 like. Everything here happens in the hosted app: no clone, no terminal.
 

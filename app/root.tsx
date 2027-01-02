@@ -1,3 +1,4 @@
+import { APP_BRAND } from '@shared/brand';
 import { triangleFaviconDataUri } from '@shared/favicon';
 import { isInstallableHost } from '@shared/pwa/install-host';
 import { pwaThemeColors } from '@shared/pwa/theme-colors';
@@ -94,7 +95,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <meta name="mobile-web-app-capable" content="yes" />
             <meta name="apple-mobile-web-app-capable" content="yes" />
             <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-            <meta name="apple-mobile-web-app-title" content="trAIngles" />
+            <meta name="apple-mobile-web-app-title" content={APP_BRAND} />
             <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
           </>
         ) : null}

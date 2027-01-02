@@ -1,3 +1,4 @@
+import { APP_BRAND } from '@shared/brand';
 import { ROLLS_PATH } from '@shared/rolls/feed';
 import { Images, LayoutDashboard, PenTool } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -96,7 +97,7 @@ export function RollsShell({
             <>
               <TriangleMark className="text-brand md:hidden" />
               <Wordmark className="hidden text-foreground md:inline" />
-              <span className="sr-only md:hidden">trAIngles home</span>
+              <span className="sr-only md:hidden">{`${APP_BRAND} home`}</span>
               <span className="sr-only hidden md:inline"> home</span>
             </>
           ) : (

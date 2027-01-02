@@ -1,6 +1,6 @@
 # Glossary
 
-The words Canvas Sketch Vibe uses, each meaning one thing across the app, the
+The words trAIngles uses, each meaning one thing across the app, the
 CLI, and MCP. The one-minute version explains the whole system; the tables are a
 lookup.
 

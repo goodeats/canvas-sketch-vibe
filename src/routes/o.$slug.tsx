@@ -1,7 +1,7 @@
 import { PublicImageSaveButton } from '@features/export/public-image-save-button';
-import { ARTIST_NAME } from '@shared/brand';
+import { APP_BRAND, ARTIST_NAME, pageTitle } from '@shared/brand';
 import { buildRollDownloadName } from '@shared/rolls/feed';
-import { LANDING_BRAND, type PublicLanding, SOCIAL_SIZE } from '@shared/studio/landings';
+import { type PublicLanding, SOCIAL_SIZE } from '@shared/studio/landings';
 import { formatOfferPrice } from '@shared/studio/offers';
 import {
   data,
@@ -34,24 +34,25 @@ function landingDescription(landing: PublicLanding): string {
 }
 
 export const meta: MetaFunction<typeof loader> = ({ data: loaded }) => {
-  if (!loaded) return [{ title: `${LANDING_BRAND}` }];
+  if (!loaded) return [{ title: pageTitle() }];
   const { landing, imageUrl } = loaded;
+  const title = pageTitle(landing.headline);
 
   const description = landingDescription(landing);
   const robots = landing.live ? 'index, follow' : 'noindex, nofollow';
   return [
-    { title: `${landing.headline} · ${LANDING_BRAND}` },
+    { title },
     { name: 'robots', content: robots },
     { name: 'description', content: description },
     { property: 'og:type', content: 'website' },
     { property: 'og:url', content: loaded.publicUrl },
-    { property: 'og:title', content: landing.headline },
+    { property: 'og:title', content: title },
     { property: 'og:description', content: description },
     { property: 'og:image', content: imageUrl },
     { property: 'og:image:width', content: String(SOCIAL_SIZE.width) },
     { property: 'og:image:height', content: String(SOCIAL_SIZE.height) },
     { name: 'twitter:card', content: 'summary_large_image' },
-    { name: 'twitter:title', content: landing.headline },
+    { name: 'twitter:title', content: title },
     { name: 'twitter:description', content: description },
     { name: 'twitter:image', content: imageUrl }
   ];
@@ -91,7 +92,7 @@ export function PublicLandingRoute() {
   return (
     <div className="bg-mat text-foreground flex min-h-svh flex-col">
       <header className="border-border/60 flex h-12 shrink-0 items-center border-b px-4 md:px-6">
-        <p className="text-brand text-base font-semibold tracking-tight">{LANDING_BRAND}</p>
+        <p className="text-brand text-base font-semibold tracking-tight">{APP_BRAND}</p>
       </header>
 
       {!landing.live ? (
@@ -169,7 +170,7 @@ export function PublicLandingErrorBoundary() {
   return (
     <main className="bg-mat flex min-h-svh flex-col">
       <header className="border-border/60 flex h-12 shrink-0 items-center border-b px-4 md:px-6">
-        <p className="text-brand text-base font-semibold tracking-tight">{LANDING_BRAND}</p>
+        <p className="text-brand text-base font-semibold tracking-tight">{APP_BRAND}</p>
       </header>
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-2 px-4 py-16">
         <p className="text-brand font-mono text-xs tabular-nums">{status}</p>

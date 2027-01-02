@@ -1,7 +1,7 @@
 import { PublicImageSaveButton } from '@features/export/public-image-save-button';
 import { useRollAnimation } from '@features/rolls/components/roll-animation';
 import { RollViewer, RollViewerButton } from '@features/rolls/components/roll-viewer';
-import { ARTIST_NAME } from '@shared/brand';
+import { ARTIST_NAME, pageTitle } from '@shared/brand';
 import { buildRollDownloadName } from '@shared/rolls/feed';
 import type { PublicShare } from '@shared/rolls/shares';
 import { isShareSlug } from '@shared/rolls/shares';
@@ -38,26 +38,27 @@ function shareDescription(share: PublicShare): string {
 }
 
 export const meta: MetaFunction<typeof loader> = ({ data: loaded }) => {
-  if (!loaded) return [{ title: 'Shared roll · Canvas Sketch Vibe' }];
+  if (!loaded) return [{ title: pageTitle('Shared roll') }];
   const { share, imageUrl } = loaded;
+  const title = pageTitle(share.recipe);
   const imageHeight = Math.max(
     1,
     Math.round((share.pngWidth * share.canvasHeight) / Math.max(1, share.canvasWidth))
   );
   const description = shareDescription(share);
   return [
-    { title: `${share.recipe} · Canvas Sketch Vibe` },
+    { title },
     { name: 'robots', content: 'noindex, nofollow' },
     { name: 'description', content: description },
     { property: 'og:type', content: 'article' },
     { property: 'og:url', content: loaded.publicUrl },
-    { property: 'og:title', content: share.recipe },
+    { property: 'og:title', content: title },
     { property: 'og:description', content: description },
     { property: 'og:image', content: imageUrl },
     { property: 'og:image:width', content: String(share.pngWidth) },
     { property: 'og:image:height', content: String(imageHeight) },
     { name: 'twitter:card', content: 'summary_large_image' },
-    { name: 'twitter:title', content: share.recipe },
+    { name: 'twitter:title', content: title },
     { name: 'twitter:description', content: description },
     { name: 'twitter:image', content: imageUrl }
   ];

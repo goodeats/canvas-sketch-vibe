@@ -1,6 +1,6 @@
 import { GithubRedirectView } from '@features/auth/components/github-redirect-view';
 import { LoginView } from '@features/auth/components/login-view';
-import { APP_NAME } from '@shared/auth/constants';
+import { APP_BRAND } from '@shared/brand';
 import { type ActionFunctionArgs, data, type MetaFunction, redirect, useActionData } from 'react-router';
 import { pageMeta } from '@/lib/page-meta';
 
@@ -24,7 +24,7 @@ export async function action({ request, context }: ActionFunctionArgs) {
         kind: 'honeypot' as const,
         next: result.next,
         message: 'Sign-in could not be verified. Try again.',
-        appName: APP_NAME
+        appName: APP_BRAND
       },
       { status: 403 }
     );

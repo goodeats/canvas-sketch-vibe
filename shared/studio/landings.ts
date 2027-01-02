@@ -1,9 +1,11 @@
+import { APP_BRAND } from '../brand.js';
 import type { RollHttpResult } from '../rolls/feed.js';
 import { CAMPAIGN_LANDING_SLUG_MAX } from './campaigns.js';
 
 /** Public offer-angle landings (PAT-231). Real path `/o/:slug`, outside the signed-in shell. */
 export const SOCIAL_SIZE = { width: 1200, height: 630 };
-export const LANDING_BRAND = 'trAIngles';
+/** @deprecated Use `APP_BRAND` from `@shared/brand`. Kept as an alias for landings call sites. */
+export const LANDING_BRAND = APP_BRAND;
 
 /** Human-readable marketing slug: lowercase letters, digits, hyphens. */
 const landingSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
