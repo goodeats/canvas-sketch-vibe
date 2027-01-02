@@ -297,7 +297,7 @@ export function RollDetailStage() {
             <DropdownMenuItem asChild className="min-h-11">
               <Link to={`/lab?rollId=${encodeURIComponent(roll.id)}&flipbook=1`}>
                 <Play />
-                Play thread
+                Flipbook
               </Link>
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -351,7 +351,7 @@ export function RollDetailPanel({ share = null }: { share?: ShareListItem | null
         <Button asChild variant="outline" className="min-h-11">
           <Link to={`/lab?rollId=${encodeURIComponent(roll.id)}&flipbook=1`}>
             <Play />
-            Play thread
+            Flipbook
           </Link>
         </Button>
       </div>

@@ -1,6 +1,6 @@
 import { pingPongOrder } from '@canvas-sketch-vibe/triangle-core';
 import type { LabThreadFrame } from '@shared/rolls/lab';
-import { ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pause, Play, Plus, X } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
@@ -19,10 +19,12 @@ import {
   frameImageSrc,
   frameNeighbours
 } from './thread-frames';
+import { useSmoothMotionFrames } from './use-smooth-motion-frames';
 
 /**
- * Loops the stored PNGs on a roll lineage in thread order. It only reads the
- * roll endpoints: playback never re-rolls, re-renders, or writes a roll.
+ * Plays a roll lineage in thread order. Stored PNGs are the source frames;
+ * optional Smooth motion draws in-between stills in the player only and does
+ * not write rolls.
  */
 export function ThreadFlipbook({
   frames,
@@ -30,6 +32,8 @@ export function ThreadFlipbook({
   onClose,
   onExpand,
   onFrameChange,
+  onAddFrame,
+  addFramePending = false,
   autoPlay = true,
   continuousMotion = false,
   onionSkin = false,
@@ -40,8 +44,11 @@ export function ThreadFlipbook({
   title: string;
   onClose: () => void;
   onExpand?: (id: string) => void;
-  /** Reports the on-screen frame for still Export (PAT-510 part 1). */
+  /** Reports the on-screen stored frame for still Export (PAT-510 part 1). */
   onFrameChange?: (frame: LabThreadFrame, index: number) => void;
+  /** Saves a new variation into the thread (PAT-506). */
+  onAddFrame?: () => void;
+  addFramePending?: boolean;
   autoPlay?: boolean;
   /** When true, start at the continuous-motion default fps (PAT-511 / PAT-506). */
   continuousMotion?: boolean;
@@ -50,24 +57,37 @@ export function ThreadFlipbook({
   /** Tests can swap in a data URI; the real app reads the stored roll PNG. */
   imageSrc?: (frame: LabThreadFrame) => string;
 }) {
-  const count = frames.length;
-  const canPlay = count > 1;
   const sliderId = useId();
   const heading = `${title} flipbook`;
   const [index, setIndex] = useState(0);
   // Start paused on SSR/first paint so Pause is not clickable until hydration
   // attaches React handlers (Playwright was clicking inert SSR markup).
   const [playing, setPlaying] = useState(false);
+  const [smoothMotion, setSmoothMotion] = useState(false);
+  const [preferReducedMotion, setPreferReducedMotion] = useState(false);
   // Session-local speed: user changes stick until the player unmounts (PAT-511).
   const [fps, setFps] = useState<FlipbookFps>(() => defaultFlipbookFps(continuousMotion));
+  const [fpsTouched, setFpsTouched] = useState(false);
   const [loop, setLoop] = useState(true);
   const [pingPong, setPingPong] = useState(false);
   // Playback cursor into `order`; only meaningful while ping-pong is on.
   const [position, setPosition] = useState(0);
+
+  const {
+    displayFrames,
+    compatibility: smoothCompatibility,
+    pending: smoothPending,
+    resolveSrc
+  } = useSmoothMotionFrames(frames, smoothMotion && frames.length > 1);
+
+  const playbackFrames = displayFrames;
+  const count = playbackFrames.length;
+  const storedCount = frames.length;
+  const canPlay = count > 1;
   const order = useMemo(() => (pingPong ? pingPongOrder(count) : null), [pingPong, count]);
 
-  const currentIndex = Math.min(index, count - 1);
-  const frame = frames[currentIndex];
+  const currentIndex = Math.min(index, Math.max(0, count - 1));
+  const frame = playbackFrames[currentIndex];
 
   // Manual Previous/Next, the scrubber, and Play-after-end work on the real
   // frame index. Resume playback from the first order position for that frame.
@@ -79,20 +99,35 @@ export function ThreadFlipbook({
   }
 
   useEffect(() => {
-    if (!frame || !onFrameChange) return;
-    onFrameChange(frame, currentIndex);
-  }, [currentIndex, frame, onFrameChange]);
-
-  useEffect(() => {
-    if (autoPlay && canPlay) setPlaying(true);
-  }, [autoPlay, canPlay]);
-
-  useEffect(() => {
-    for (const item of frames) {
-      const image = new Image();
-      image.src = imageSrc(item);
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    function sync() {
+      setPreferReducedMotion(motion.matches);
     }
-  }, [frames, imageSrc]);
+    sync();
+    motion.addEventListener('change', sync);
+    return () => motion.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => {
+    if (!frame || !onFrameChange) return;
+    // Export still targets a stored roll; skip virtual Smooth motion steps.
+    if ('virtual' in frame && frame.virtual) return;
+    const storedIndex = frames.findIndex((item) => item.id === frame.id);
+    if (storedIndex < 0) return;
+    onFrameChange(frame, storedIndex);
+  }, [frame, frames, onFrameChange]);
+
+  useEffect(() => {
+    if (autoPlay && canPlay && !preferReducedMotion) setPlaying(true);
+    if (preferReducedMotion) setPlaying(false);
+  }, [autoPlay, canPlay, preferReducedMotion]);
+
+  useEffect(() => {
+    for (const item of playbackFrames) {
+      const image = new Image();
+      image.src = item.src ? resolveSrc(item) : imageSrc(item);
+    }
+  }, [imageSrc, playbackFrames, resolveSrc]);
 
   useEffect(() => {
     if (index < count) return;
@@ -122,6 +157,8 @@ export function ThreadFlipbook({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
+
+  const frameSrc = frame ? (frame.src ? resolveSrc(frame) : imageSrc(frame)) : null;
 
   const controls = (
     <div
@@ -211,7 +248,10 @@ export function ThreadFlipbook({
             value={fps}
             disabled={!canPlay}
             aria-label="Frames per second"
-            onChange={(event) => setFps(Number(event.target.value) as FlipbookFps)}
+            onChange={(event) => {
+              setFpsTouched(true);
+              setFps(Number(event.target.value) as FlipbookFps);
+            }}
           >
             {FLIPBOOK_FPS_OPTIONS.map((option) => (
               <option key={option} value={option}>
@@ -248,6 +288,24 @@ export function ThreadFlipbook({
           />
           Ping-pong
         </label>
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="size-5 rounded border border-input"
+            checked={smoothMotion}
+            disabled={storedCount < 2}
+            aria-label="Smooth motion"
+            onChange={(event) => {
+              const checked = event.target.checked;
+              setSmoothMotion(checked);
+              if (!fpsTouched) setFps(defaultFlipbookFps(checked));
+              setIndex(0);
+              setPosition(0);
+              setPlaying(false);
+            }}
+          />
+          Smooth motion
+        </label>
         {canPlay ? onionSkinToggle : null}
         {frame ? (
           <p
@@ -258,10 +316,41 @@ export function ThreadFlipbook({
           </p>
         ) : null}
       </div>
-      {!canPlay ? (
-        <p className="text-muted-foreground text-sm">
-          This roll starts a thread. Re-roll it to add a second frame before playing.
+      {smoothMotion && smoothPending ? (
+        <p className="text-muted-foreground text-sm">Preparing Smooth motion…</p>
+      ) : null}
+      {smoothMotion && smoothCompatibility && !smoothCompatibility.ok ? (
+        <p className="text-muted-foreground text-sm" data-smooth-motion-reason="">
+          {smoothCompatibility.reason} Playing stored frames instead.
         </p>
+      ) : null}
+      {!canPlay ? (
+        <div className="flex flex-col items-start gap-3">
+          <p className="text-muted-foreground text-sm">One frame so far. Add a frame to play the flipbook.</p>
+          {onAddFrame ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              disabled={addFramePending}
+              onClick={onAddFrame}
+            >
+              <Plus />
+              Add frame
+            </Button>
+          ) : null}
+        </div>
+      ) : onAddFrame ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11 self-start"
+          disabled={addFramePending}
+          onClick={onAddFrame}
+        >
+          <Plus />
+          Add frame
+        </Button>
       ) : null}
     </div>
   );
@@ -276,11 +365,13 @@ export function ThreadFlipbook({
             Back to preview
           </Button>
         </div>
-        <p className="text-muted-foreground p-4 text-sm">This thread has no stored stills to play.</p>
+        <p className="text-muted-foreground p-4 text-sm">This flipbook has no stored frames to play.</p>
         {controls}
       </main>
     );
   }
+
+  const neighbours = frameNeighbours(playbackFrames, currentIndex);
 
   return (
     <main data-thread-flipbook className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -294,7 +385,7 @@ export function ThreadFlipbook({
       <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:flex-row">
         <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden p-4 md:p-6">
           <div className="relative max-w-full">
-            {onExpand ? (
+            {onExpand && !frame.virtual ? (
               <RollViewerButton
                 roll={frame}
                 className="absolute right-2 bottom-2 z-10 bg-background/90"
@@ -309,14 +400,14 @@ export function ThreadFlipbook({
               data-frame-id={frame.id}
               data-frame-index={currentIndex}
               alt={`${title}, seed ${frame.seed}, frame ${currentIndex + 1} of ${count}`}
-              src={imageSrc(frame)}
+              src={frameSrc ?? undefined}
               width={frame.canvasWidth}
               height={frame.canvasHeight}
               className="h-auto max-h-[calc(100svh-var(--app-topbar)-var(--app-tabbar)-16rem)] w-auto max-w-full object-contain lg:max-h-[calc(100svh-var(--app-topbar)-8rem)]"
               style={{ aspectRatio: `${frame.canvasWidth} / ${frame.canvasHeight}` }}
             />
             {onionSkin && canPlay ? (
-              <OnionSkin neighbours={frameNeighbours(frames, currentIndex)} imageSrc={imageSrc} />
+              <OnionSkin neighbours={neighbours} imageSrc={(item) => resolveSrc(item)} />
             ) : null}
           </div>
         </div>

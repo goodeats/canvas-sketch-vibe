@@ -512,7 +512,8 @@ function LabSession({
       toastSavedArtwork('Roll', 'Rolls', `/rolls/${body.roll.id}`);
       setParentRollId(body.roll.id);
       preserveLabHistoryAcrossNavigation();
-      const target = `/lab?rollId=${body.roll.id}`;
+      const keepFlipbook = searchParams.get('flipbook') === '1';
+      const target = `/lab?rollId=${body.roll.id}${keepFlipbook ? '&flipbook=1' : ''}`;
       guard.submitAction(() => navigate(target));
     } catch (caught) {
       if (caught instanceof TypeError || caught instanceof SyntaxError)
@@ -710,6 +711,8 @@ function LabSession({
               }}
               onExpand={setViewingRoll}
               onFrameChange={(frame, index) => setFlipbookFrame({ frame, index })}
+              onAddFrame={() => saveRoll(true)}
+              addFramePending={pending}
               onionSkin={onionSkin}
               onionSkinToggle={onionSkinToggle}
             />

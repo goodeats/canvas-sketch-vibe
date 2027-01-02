@@ -7,7 +7,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
 import { IconButton } from '@/components/ui/icon-button';
@@ -79,14 +78,28 @@ export function LabHeaderActions({
             type="button"
             variant="outline"
             className="min-h-11 min-w-11 shrink-0"
-            label="Play thread"
+            label="Flipbook"
             onClick={onPlayThread}
           >
             <Play />
-            <span className="sr-only sm:not-sr-only">Play thread</span>
+            <span className="sr-only sm:not-sr-only">Flipbook</span>
           </IconButton>
         ) : null}
       </div>
+
+      {hasThread ? (
+        <IconButton
+          type="button"
+          variant="outline"
+          className="min-h-11 min-w-11 shrink-0 md:hidden"
+          label="Flipbook"
+          data-lab-flipbook=""
+          onClick={onPlayThread}
+        >
+          <Play />
+          <span className="sr-only">Flipbook</span>
+        </IconButton>
+      ) : null}
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -128,15 +141,6 @@ export function LabHeaderActions({
               Help
             </Link>
           </DropdownMenuItem>
-          {hasThread ? (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem className="min-h-11" onSelect={onPlayThread}>
-                <Play />
-                Play thread
-              </DropdownMenuItem>
-            </>
-          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
 

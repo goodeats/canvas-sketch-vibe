@@ -79,5 +79,19 @@ export const PhoneWidth: Story = {
     await expect(canvas.getByRole('heading', { name: 'Tess layers flipbook' })).toBeVisible();
     await expect(canvas.getByRole('button', { name: 'Play' })).toBeVisible();
     await expect(canvas.getByLabelText('Frames per second')).toBeVisible();
+    await expect(canvas.getByLabelText('Smooth motion')).toBeVisible();
+  }
+};
+
+export const OneFrameAddFrame: Story = {
+  args: {
+    frames: frames.slice(0, 1),
+    onAddFrame: fn()
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(/One frame so far/)).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Add frame' }));
+    await expect(args.onAddFrame).toHaveBeenCalled();
   }
 };

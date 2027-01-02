@@ -130,7 +130,7 @@ export function RollThread({
       {empty ? (
         <div className="mt-3 flex flex-col items-start gap-3">
           <p className="text-muted-foreground text-[13px]">
-            No replies yet. Re-roll to start a thread from this roll.
+            One frame so far. Save & re-roll to add more frames for the flipbook.
           </p>
         </div>
       ) : (
