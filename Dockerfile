@@ -8,13 +8,14 @@ FROM node:${NODE_VERSION}-bookworm-slim AS base
 WORKDIR /app
 
 FROM base AS deps
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json .npmrc ./
 COPY packages/triangle-core/package.json packages/triangle-core/
 COPY packages/triangle-mcp/package.json packages/triangle-mcp/
 COPY scripts/patch-radix-ui-exports.ts scripts/
 # Full install for the build stage (Vite, React Router, types). Runtime prunes most of this (see prod-deps).
 # As root, npm runs install scripts that `allowScripts` blocks elsewhere (better-sqlite3's node-gyp
 # fallback); skip them so the image matches CI and native modules load their bundled prebuilds.
+# .npmrc sets onnxruntime-node-install=skip so the CPU package does not try to fetch CUDA binaries.
 RUN --mount=type=cache,target=/root/.npm \
   npm ci --ignore-scripts && npm run postinstall
 
@@ -36,6 +37,8 @@ RUN TOKEN="${VITE_PUBLIC_POSTHOG_PROJECT_TOKEN:-$POSTHOG_API_KEY}"; \
     VITE_PUBLIC_POSTHOG_HOST="$HOST" \
     POSTHOG_API_KEY="${POSTHOG_API_KEY:-$TOKEN}"; \
   npm run build
+# Prefetch U²-NetP weights into the image (checksum-pinned; see models/README.md). Avoids first-request download on Fly.
+RUN node --import tsx ./scripts/prefetch-u2netp-model.ts
 
 # Drop Playwright, Storybook, Vitest, Biome, Vite, etc. Keep tsx so Express / MCP / CLI run TypeScript (T-02).
 FROM deps AS prod-deps
@@ -75,6 +78,9 @@ COPY --from=build /app/sketches/examples ./sketches/examples
 COPY --from=build /app/sketches/assets ./sketches/assets
 COPY --from=build /app/scripts/start-fly.sh ./scripts/start-fly.sh
 COPY --from=build /app/litestream.yml ./litestream.yml
+COPY --from=build /app/models/u2netp.onnx ./models/u2netp.onnx
+COPY --from=build /app/models/README.md ./models/README.md
+COPY --from=prod-deps /app/.npmrc ./.npmrc
 
 # Writable legacy-editor paths point at the volume; committed example assets are re-seeded on boot.
 RUN mv sketches/assets sketches/assets-seed \
@@ -92,6 +98,7 @@ ENV NODE_ENV=production \
   PORT=8080 \
   DATA_DIR=/data \
   ART_DB_PATH=/data/art.sqlite \
+  U2NETP_MODEL_PATH=/app/models/u2netp.onnx \
   COMMIT_SHA=${COMMIT_SHA} \
   VITE_PUBLIC_POSTHOG_PROJECT_TOKEN=${VITE_PUBLIC_POSTHOG_PROJECT_TOKEN} \
   POSTHOG_API_KEY=${POSTHOG_API_KEY} \

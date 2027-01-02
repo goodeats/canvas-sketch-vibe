@@ -19,6 +19,7 @@ import {
   MCP_UPLOAD_MAX_BYTES,
   type McpArtifactStore
 } from '../../../../server/services/mcp-artifact-store.js';
+import { removeBackgroundFromPng } from '../../../../server/services/remove-background.js';
 import { McpCallerError, runCallerAssert } from '../mcp-caller-error.js';
 import { createRetileAnimateMapper, type RetileAnimateEntry } from '../retile-animate.js';
 import { SafeFetchError, safeHttpsFetch } from '../safe-https-fetch.js';
@@ -249,6 +250,7 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
         'Inline recipes may omit designs.image on injected layers: the tool fills a placeholder before validation, then injects each GIF frame. https fetches send a descriptive User-Agent so CDNs that reject empty agents still serve the GIF.',
         'Pass "layers" (e.g. [0,1,2]) to inject the current frame into several layers that stack with their own fill, rotation, opacity, and blend on the same tessellation. "layer" remains for a single target. Unlisted static-only layers are dropped for now.',
         'Optional "animate" steps recipe paths across frames: {path, values, mode: loop|pingpong|random, every} or {path, from, to, easing}. Paths are checked against the recipe schema. random is seeded from the tool seed.',
+        'Optional "removeBackground" runs free on-server U²-NetP (Apache-2.0) per frame before tiling, writing an alpha mask so background tiles follow existing alpha placement/fill rules. Expect roughly +1–2s per frame on the shared CPU VM after the first-use model load (~4.6 MiB).',
         'Requires an exact engineVersion pin (same as sequence). Animated WebP/MP4 output is out of scope for this tool.'
       ].join(' '),
       inputSchema: z.object({
@@ -311,6 +313,12 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
           .union([z.boolean(), z.number().int().min(0)])
           .default(true)
           .describe('GIF loop: true/0 = forever (default), false = play once, or an explicit repeat count'),
+        removeBackground: z
+          .boolean()
+          .optional()
+          .describe(
+            'When true, cut the subject out of each GIF frame with on-server U²-NetP before tiling (alpha mask; no paid API)'
+          ),
         animate: z
           .array(
             z.object({
@@ -394,6 +402,32 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
           );
         }
 
+        let framePngs = decoded.frames.map((frame) => frame.png);
+        if (args.removeBackground === true) {
+          const cutouts: Buffer[] = [];
+          for (let index = 0; index < framePngs.length; index++) {
+            throwIfAborted(signal);
+            try {
+              cutouts.push(await removeBackgroundFromPng(framePngs[index]!));
+            } catch (error) {
+              if (error instanceof McpCallerError) throw error;
+              throw new McpCallerError(
+                `triangle retile_gif: removeBackground failed on ${loaded.label} frame ${index}: ${(error as Error).message}`
+              );
+            }
+          }
+          framePngs = cutouts;
+          remaining = HOSTED_SEQUENCE_TOTAL_MAX_BYTES;
+          for (const png of framePngs) {
+            if (png.byteLength > remaining) {
+              throw new McpCallerError(
+                `triangle retile_gif: frames exceed ${HOSTED_SEQUENCE_TOTAL_MAX_BYTES} byte total limit after removeBackground`
+              );
+            }
+            remaining -= png.byteLength;
+          }
+        }
+
         const listed = resolveRetileTargetLayers({ layer: args.layer, layers: args.layers });
         const recipeInput =
           args.recipe !== undefined ? ensureRetileLayerImages(args.recipe, listed) : undefined;
@@ -415,8 +449,8 @@ export const registerRetileGif: RegisterTools = (server, ctx) => {
         const renderFps = args.fps ?? Math.min(Math.max(inferredFps, 1), RETILE_GIF_FPS_MAX);
 
         const rendered = runSequenceFromFrames({
-          frames: decoded.frames.map((frame, index) => ({
-            bytes: frame.png,
+          frames: framePngs.map((png, index) => ({
+            bytes: png,
             label: `${loaded.label} frame ${index}`
           })),
           recipe,

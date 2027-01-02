@@ -22,6 +22,7 @@ canonical lists live in that file (`ALLOWED_EXTENSIONS`, `PATH_ALLOWLIST`,
 | SQL migrations | `.sql` | Drizzle migrations only |
 | Assets / goldens | `.svg`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.heic`, `.heif`, `.ico` | Fixtures and guide images (HEIC/HEIF for photo-normalize tests) |
 | Golden digests | `.sha256` | Hash sidecars for non-text goldens |
+| ONNX weights | `.onnx` | Downloaded / Docker-baked model files under `models/` (gitignored; see `models/README.md`) |
 | PR-guard fixtures | `.diff` | Checked-in unified diffs under `scripts/fixtures/` |
 | PWA | `.html`, `.webmanifest` | `public/offline.html`, `public/manifest.webmanifest` |
 | Tooling pins | `.nvmrc`, `.gitignore`, `.dockerignore`, `.git-blame-ignore-revs` | Root tooling files |
@@ -33,6 +34,7 @@ adding a new allowlist entry and a reason.
 
 | Path | Why |
 | ---- | --- |
+| `.npmrc` | Pins `onnxruntime-node-install=skip` so CI/Docker skip CUDA postinstall downloads |
 | `public/sw.js` | Browsers load the service worker as a static JavaScript URL; `public/` has no TypeScript build step |
 | `scripts/agent-loop.sh` | Actions entrypoint that wraps `agent-loop.ts` |
 | `scripts/agent-bench.sh` | Actions entrypoint that wraps `agent-bench.ts` |

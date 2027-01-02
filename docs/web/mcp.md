@@ -105,7 +105,7 @@ send no `Origin` header, such as Cursor and curl, are allowed.
 | `validate_recipe` | Returns `{ ok, schemaVersion, name, warnings }`. Warnings flag footguns the schema allows, such as a `contain` image that letterboxes under `placement`. |
 | `roll` | Rolls a recipe. It saves the revision and the rolls unless `save` is false. Accepts an inline recipe, a stored name, or `recipe.base: { rollId, lock, ids? }` to start from a saved roll's scene. Pass `responseFormat: "url"` to get only a roll ID and PNG URL for each saved roll. |
 | `sequence` | Rotoscopes frames through one layer at one seed and an exact `engineVersion`. Frames are ephemeral and are not saved as rolls. |
-| `retile_gif` | Decodes a GIF (`url` or `uploadId` from `POST /api/mcp/uploads`), renders each frame through one recipe + seed, and returns shareable GIF/PNG URLs only (never base64). Same `generate` scope as `roll` / `sequence`. Optional `layers` injects the frame into several stacked layers. Optional `animate` steps recipe paths across frames. |
+| `retile_gif` | Decodes a GIF (`url` or `uploadId` from `POST /api/mcp/uploads`), renders each frame through one recipe + seed, and returns shareable GIF/PNG URLs only (never base64). Same `generate` scope as `roll` / `sequence`. Optional `layers` injects the frame into several stacked layers. Optional `animate` steps recipe paths across frames. Optional `removeBackground` cuts the subject out of each frame with on-server U²-NetP before tiling. |
 | `save_recipe` | Saves or updates a recipe by name. Identical JSON adds no revision. |
 | `list_recipes` | Lists stored recipes, newest first. |
 | `get_recipe` | Returns a stored recipe and its pin. |
@@ -303,10 +303,16 @@ server so image bytes never enter the agent context.
   whole `fill` object.
 - Source frame delays are preserved by default and clamped to at least 2
   centiseconds. Pass `fps` to resample uniformly.
+- Optional `removeBackground: true` runs free on-server U²-NetP (Apache-2.0,
+  ~4.6 MiB weights) on each decoded frame before tiling. The alpha mask drops
+  background tiles to transparent (or the canvas background) under the usual
+  pixel/placement alpha rules. Expect roughly +1–2 seconds per frame on the
+  shared CPU VM after the model is loaded; a 33-frame retile that already takes
+  ~20s will grow accordingly. No paid API and no new secrets.
 - The response is ids and URLs only: `rollId`, `gifId`, `pngUrl`, `gifUrl`, and
   `shareUrls`. Fetch `gifUrl` at `/api/mcp/artifacts/:id.gif` (public, unguessable
-  id). The same 8 MiB rendered-output budget and 1024px source-image limit as
-  `sequence` apply.
+  id). The same 8 MiB rendered-output budget, 48-frame cap, and 1024px
+  source-image limit as `sequence` apply.
 
 ## Related
 

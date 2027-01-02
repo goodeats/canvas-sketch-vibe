@@ -37,4 +37,5 @@ timeout = "5s"
 
 [[vm]]
 size = "shared-cpu-1x"
-memory = "1gb"
+# 2gb: baseline RSS was already ~860 MiB on 1gb; onnxruntime-node + U²-NetP (PAT-489) needs headroom.
+memory = "2gb"

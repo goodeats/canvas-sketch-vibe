@@ -34,3 +34,4 @@ test-results/
 *storybook.log
 storybook-static
 .storybook/storybook.lock
+models/*.onnx
