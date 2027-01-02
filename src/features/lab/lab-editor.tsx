@@ -59,7 +59,7 @@ import {
 } from './lab-swatches';
 import { OnionSkinToggle } from './onion-skin';
 import { ThreadFlipbook } from './thread-flipbook';
-import { frameNeighbours } from './thread-frames';
+import { flipbookStillExportTarget, frameNeighbours } from './thread-frames';
 import {
   insertPastedLayer,
   pasteLabClipboard,
@@ -154,6 +154,10 @@ function LabSession({
     recipe !== initial.recipe || seed !== initial.seed || engineVersion !== initial.engineVersion
   );
   const flipbook = searchParams.get('flipbook') === '1' && threadFrames.length > 0;
+  const [flipbookFrame, setFlipbookFrame] = useState<{
+    frame: (typeof threadFrames)[number];
+    index: number;
+  } | null>(() => (flipbook && threadFrames[0] ? { frame: threadFrames[0], index: 0 } : null));
   const [onionSkin, setOnionSkin] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -530,6 +534,16 @@ function LabSession({
           canvasHeight: height
         }
       : null;
+  const pieceTitle = recipe?.name || source?.name || 'Lab';
+  const flipbookExportTarget =
+    flipbook && flipbookFrame
+      ? flipbookStillExportTarget(flipbookFrame.frame, {
+          index: flipbookFrame.index,
+          count: threadFrames.length,
+          title: pieceTitle
+        })
+      : null;
+  const exportTarget = flipbookExportTarget ?? labExportTarget;
 
   function saveRoll(reroll = false) {
     if (!labExportTarget || pending) return;
@@ -554,7 +568,7 @@ function LabSession({
     selectedLayerKey: selectedLayerKey === OVERALL ? null : selectedLayerKey,
     layerKeys,
     selectedLayerIndex,
-    exportTarget: labExportTarget,
+    exportTarget,
     exportPending: pending,
     onExportReady: setExportReady,
     onDuplicateLayer: duplicateLayerAt,
@@ -574,8 +588,8 @@ function LabSession({
       saveError={saveError}
       pending={pending}
       canSave={fullValid && seed !== '' && !pending}
-      canExport={Boolean(labExportTarget) && !pending}
-      exportTarget={labExportTarget}
+      canExport={Boolean(exportTarget) && !pending}
+      exportTarget={exportTarget}
       layerKeys={layerKeys}
       hidden={hidden}
       swatchHidden={swatchHidden}
@@ -629,7 +643,7 @@ function LabSession({
     />
   );
 
-  const title = recipe?.name || source?.name || 'Lab';
+  const title = pieceTitle;
   const focusedIndex = threadFrames.findIndex((frame) => frame.id === source?.parentRollId);
   const neighbours = frameNeighbours(threadFrames, focusedIndex);
   const savedRoll =
@@ -682,8 +696,12 @@ function LabSession({
             <ThreadFlipbook
               frames={threadFrames}
               title={title}
-              onClose={closeFlipbook}
+              onClose={() => {
+                setFlipbookFrame(null);
+                closeFlipbook();
+              }}
               onExpand={setViewingRoll}
+              onFrameChange={(frame, index) => setFlipbookFrame({ frame, index })}
               onionSkin={onionSkin}
               onionSkinToggle={onionSkinToggle}
             />

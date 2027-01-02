@@ -687,6 +687,54 @@ test('ping-pong plays the thread back down after the last frame', async ({ page,
   await expect(frame).toHaveAttribute('data-frame-index', '0');
 });
 
+test('flipbook Export uses the scrubbed frame, not the opened tip (PAT-510)', async ({
+  page,
+  request
+}) => {
+  const before = await listRolls(request);
+  const thread = Array.from({ length: 6 }, (_, index) => {
+    const roll = before.find((item) => item.seed === `thread-${index}`);
+    if (!roll) throw new Error(`thread-${index} was not listed`);
+    return roll;
+  });
+  // Open on the tip (frame 6 / index 5), then scrub to frame 4 (index 3).
+  const opened = thread[5];
+  const displayed = thread[3];
+  if (!opened || !displayed) throw new Error('seeded thread frames missing');
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/lab?rollId=${opened.id}&flipbook=1`);
+
+  const player = page.locator('[data-thread-flipbook]');
+  const frame = player.locator('[data-thread-frame]');
+  await expect(frame).toBeVisible();
+  await player.getByRole('button', { name: 'Pause' }).click();
+  await player.getByRole('slider', { name: 'Frame' }).focus();
+  await page.keyboard.press('Home');
+  for (let step = 0; step < 3; step += 1) {
+    await player.getByRole('button', { name: 'Next frame' }).click();
+  }
+  await expect(frame).toHaveAttribute('data-frame-index', '3');
+  await expect(frame).toHaveAttribute('data-frame-id', displayed.id);
+
+  await openControls(page);
+  await shown(page).getByRole('button', { name: 'Export' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Export' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByTestId('export-frame-label')).toHaveText('Exporting Frame 4 of 6');
+
+  const exportResponse = page.waitForResponse(
+    (response) =>
+      response.url().includes(`/api/rolls/${displayed.id}.`) &&
+      response.request().method() === 'GET' &&
+      response.url().includes('download=1')
+  );
+  await dialog.getByRole('button', { name: 'Download' }).click();
+  expect((await exportResponse).url()).toContain(`/api/rolls/${displayed.id}.`);
+  expect((await exportResponse).url()).not.toContain(`/api/rolls/${opened.id}.`);
+  expect(idsOf(await listRolls(request))).toEqual(idsOf(before));
+});
+
 test('onion skin follows the focused roll and scrubbed frame without changing export', async ({
   page,
   request

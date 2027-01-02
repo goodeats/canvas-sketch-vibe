@@ -63,6 +63,11 @@ function ExportSheetFields({
         <p className="font-mono text-sm break-all" data-testid="export-filename-preview">
           {preview.filename}
         </p>
+        {target.frameLabel ? (
+          <p className="text-muted-foreground mt-1 text-sm" data-testid="export-frame-label">
+            Exporting {target.frameLabel}
+          </p>
+        ) : null}
         {preview.error ? (
           <p className="text-destructive mt-1 text-sm" role="alert">
             {preview.error}

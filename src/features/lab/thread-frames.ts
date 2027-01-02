@@ -4,6 +4,23 @@ export function frameImageSrc(frame: LabThreadFrame): string {
   return `/api/rolls/${frame.id}.png`;
 }
 
+/** Still-image Export target for the flipbook frame currently on screen (PAT-510 part 1). */
+export function flipbookStillExportTarget(
+  frame: LabThreadFrame,
+  options: { index: number; count: number; title: string }
+) {
+  const frameNumber = options.index + 1;
+  return {
+    kind: 'roll' as const,
+    rollId: frame.id,
+    title: options.title,
+    seed: frame.seed,
+    canvasWidth: frame.canvasWidth,
+    canvasHeight: frame.canvasHeight,
+    frameLabel: `Frame ${frameNumber} of ${options.count}`
+  };
+}
+
 export interface FrameNeighbours {
   previous?: LabThreadFrame;
   next?: LabThreadFrame;

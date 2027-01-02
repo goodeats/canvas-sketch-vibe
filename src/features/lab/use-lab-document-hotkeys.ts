@@ -1,6 +1,7 @@
 import { useHotkey, useHotkeys } from '@tanstack/react-hotkeys';
 import { useEffect } from 'react';
 import { toast } from 'sonner';
+import type { ExportTarget } from '@/features/export/build-export-request';
 import { downloadExport, toastExportSuccess } from '@/features/export/download-export';
 import type { ReadyExport } from '@/features/export/share-export';
 import { loadExportPreset } from '@/features/export/use-export-preset';
@@ -16,15 +17,7 @@ import { appHotkeys } from './lab-hotkeys';
 import { insertAt, MAX_LAYERS } from './lab-layers';
 import { remapLayers } from './lab-shared';
 
-export type LabExportTarget = {
-  kind: 'lab';
-  recipe: RecipeDraft;
-  seed: string;
-  engineVersion: string;
-  title: string;
-  canvasWidth: number;
-  canvasHeight: number;
-};
+export type LabExportTarget = Extract<ExportTarget, { kind: 'lab' }>;
 
 export type LabDocumentHotkeyHandlers = {
   onSaveRoll: (reroll: boolean) => void;
@@ -42,7 +35,7 @@ export type LabDocumentHotkeyHandlers = {
   selectedLayerKey: string | null;
   layerKeys: string[];
   selectedLayerIndex: number;
-  exportTarget: LabExportTarget | null;
+  exportTarget: ExportTarget | null;
   exportPending: boolean;
   onExportReady?: (ready: ReadyExport) => void;
   onDuplicateLayer: (index: number) => boolean;

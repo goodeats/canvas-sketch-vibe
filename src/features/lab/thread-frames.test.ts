@@ -4,6 +4,7 @@ import {
   advanceFlipbookPlayback,
   type FlipbookPlaybackState,
   flipbookFrameIntervalMs,
+  flipbookStillExportTarget,
   frameNeighbours
 } from './thread-frames';
 
@@ -13,6 +14,50 @@ const frames = ['first', 'middle', 'last'].map((id) => ({
   canvasWidth: 120,
   canvasHeight: 80
 }));
+
+describe('flipbookStillExportTarget (PAT-510 part 1)', () => {
+  it('exports the displayed frame id and labels its number', () => {
+    const frame = frames[1];
+    expect(flipbookStillExportTarget(frame, { index: 1, count: 3, title: 'Tess layers' })).toEqual({
+      kind: 'roll',
+      rollId: 'middle',
+      title: 'Tess layers',
+      seed: 'middle',
+      canvasWidth: 120,
+      canvasHeight: 80,
+      frameLabel: 'Frame 2 of 3'
+    });
+  });
+
+  it('targets the scrubbed frame, not the roll that opened the flipbook', () => {
+    // Opened on frame 7 (index 6); scrubbed/played to frame 4 (index 3).
+    const thread = Array.from({ length: 7 }, (_, index) => ({
+      id: `frame-${index + 1}`,
+      seed: `seed-${index + 1}`,
+      canvasWidth: 100 + index,
+      canvasHeight: 80
+    }));
+    const opened = thread[6];
+    const displayed = thread[3];
+    expect(opened).toBeDefined();
+    expect(displayed).toBeDefined();
+    if (!opened || !displayed) return;
+    expect(opened.id).toBe('frame-7');
+    expect(
+      flipbookStillExportTarget(displayed, {
+        index: 3,
+        count: thread.length,
+        title: 'Opened on tip'
+      })
+    ).toMatchObject({
+      kind: 'roll',
+      rollId: 'frame-4',
+      seed: 'seed-4',
+      frameLabel: 'Frame 4 of 7'
+    });
+    expect(displayed.id).not.toBe(opened.id);
+  });
+});
 
 describe('frameNeighbours', () => {
   it('shows only the next frame at the start', () => {

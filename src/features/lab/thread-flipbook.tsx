@@ -26,6 +26,7 @@ export function ThreadFlipbook({
   title,
   onClose,
   onExpand,
+  onFrameChange,
   autoPlay = true,
   onionSkin = false,
   onionSkinToggle,
@@ -35,6 +36,8 @@ export function ThreadFlipbook({
   title: string;
   onClose: () => void;
   onExpand?: (id: string) => void;
+  /** Reports the on-screen frame for still Export (PAT-510 part 1). */
+  onFrameChange?: (frame: LabThreadFrame, index: number) => void;
   autoPlay?: boolean;
   onionSkin?: boolean;
   onionSkinToggle?: ReactNode;
@@ -66,6 +69,11 @@ export function ThreadFlipbook({
     const nextPosition = order.indexOf(nextIndex);
     setPosition(Math.max(nextPosition, 0));
   }
+
+  useEffect(() => {
+    if (!frame || !onFrameChange) return;
+    onFrameChange(frame, currentIndex);
+  }, [currentIndex, frame, onFrameChange]);
 
   useEffect(() => {
     if (autoPlay && canPlay) setPlaying(true);
