@@ -1,6 +1,12 @@
 import type { RequestHandler } from 'express';
 
-const policy = [
+/**
+ * Default app CSP for HTML responses that did not set their own (T-65).
+ * Production and development share this exact policy. Dev HMR attaches to the
+ * same HTTP server as Express (`server/index.ts`), so `connect-src 'self'` covers
+ * the Vite websocket without opening port 24678.
+ */
+export const PRODUCTION_CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",
@@ -23,7 +29,8 @@ export const securityHeaders: RequestHandler = (request, response, next) => {
     message?: string | Parameters<typeof writeHead>[1],
     headers?: Parameters<typeof writeHead>[1]
   ) => {
-    if (!response.hasHeader('Content-Security-Policy')) response.setHeader('Content-Security-Policy', policy);
+    if (!response.hasHeader('Content-Security-Policy'))
+      response.setHeader('Content-Security-Policy', PRODUCTION_CONTENT_SECURITY_POLICY);
     return typeof message === 'string' || message === undefined
       ? writeHead(status, message, headers)
       : writeHead(status, message);

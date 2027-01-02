@@ -3,9 +3,9 @@ import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildSketchDraft } from '../shared/sketch/defaults.js';
+import { DEFAULT_NEW_SKETCH_LAYER_ID } from '../shared/sketch/layers.js';
 
 const REF_DATE = new Date('2026-05-30T12:00:00.000Z');
-const STABLE_LAYER_ID = 'layer-default-new-sketch';
 const OUTPUT_PATH = join(
   dirname(fileURLToPath(import.meta.url)),
   '../sketches/examples/default-new-sketch.json'
@@ -16,8 +16,11 @@ const layer = draft.layers[0];
 if (!layer) {
   throw new Error('buildSketchDraft did not create a default layer');
 }
-
-layer.id = STABLE_LAYER_ID;
+if (layer.id !== DEFAULT_NEW_SKETCH_LAYER_ID || draft.activeLayerId !== DEFAULT_NEW_SKETCH_LAYER_ID) {
+  throw new Error(
+    `buildSketchDraft must use stable layer id ${DEFAULT_NEW_SKETCH_LAYER_ID} for /new hydration`
+  );
+}
 
 const document = {
   id: 'default-new-sketch',
@@ -30,7 +33,7 @@ const document = {
   params: draft.params,
   designRows: draft.designRows,
   layers: draft.layers,
-  activeLayerId: STABLE_LAYER_ID,
+  activeLayerId: DEFAULT_NEW_SKETCH_LAYER_ID,
   export: draft.export,
   createdAt: REF_DATE.toISOString(),
   updatedAt: REF_DATE.toISOString()

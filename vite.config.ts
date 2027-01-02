@@ -35,6 +35,28 @@ function browserPngStub(): Plugin {
   };
 }
 
+const NATIVE_NODE_MODULES = ['@resvg/resvg-js', 'better-sqlite3', 'onnxruntime-node'] as const;
+
+/**
+ * Keep Node native addons out of the browser graph. Without this, Vite's dep
+ * optimizer tries `@resvg/resvg-js-linux-x64-gnu` and logs UNLOADABLE_DEPENDENCY
+ * (and can 504 on a fresh Linux install). SSR keeps the real packages.
+ */
+function nativeNodeModuleStub(): Plugin {
+  const stub = path.resolve(dirname, 'src/lib/native-node-module-stub.ts');
+  return {
+    name: 'native-node-module-stub',
+    enforce: 'pre',
+    resolveId(source, _importer, options) {
+      if (options?.ssr || this.environment?.name === 'ssr') return null;
+      if (isVitest && !isStorybook) return null;
+      const matched = NATIVE_NODE_MODULES.some((name) => source === name || source.startsWith(`${name}/`));
+      if (!matched) return null;
+      return stub;
+    }
+  };
+}
+
 function pwaPrecache(): Plugin {
   let fonts: string[] = [];
   return {
@@ -63,7 +85,13 @@ function pwaPrecache(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [browserPngStub(), tailwindcss(), pwaPrecache(), useReactRouterPlugin ? reactRouter() : react()],
+  plugins: [
+    nativeNodeModuleStub(),
+    browserPngStub(),
+    tailwindcss(),
+    pwaPrecache(),
+    useReactRouterPlugin ? reactRouter() : react()
+  ],
   resolve: {
     alias: {
       '@': path.resolve(dirname, './src'),
@@ -72,9 +100,14 @@ export default defineConfig({
       '@shared': path.resolve(dirname, './shared')
     }
   },
+  optimizeDeps: {
+    // Native `.node` binaries cannot be prebundled for the browser (PAT-448).
+    exclude: [...NATIVE_NODE_MODULES]
+  },
   ssr: {
     // Combined-server SSR must not bundle the Node SDK; Express already inits it via instrument.ts.
-    external: ['@sentry/node']
+    // Keep native addons external so SSR uses Node's require of the real packages.
+    external: ['@sentry/node', ...NATIVE_NODE_MODULES]
   },
   test: {
     projects: [

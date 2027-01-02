@@ -1,4 +1,5 @@
 import { PostHogErrorBoundary, PostHogProvider } from '@posthog/react';
+import { resolveBrowserPostHogBoot } from '@shared/posthog/client-boot';
 import { resolvePostHogClientConfig } from '@shared/posthog/environment';
 import { pageviewAttributionFromSearchParams } from '@shared/posthog/funnel';
 import posthog from 'posthog-js';
@@ -16,27 +17,24 @@ const posthogConfig = resolvePostHogClientConfig(
   typeof window === 'undefined' ? undefined : { hostname: window.location.hostname }
 );
 
-if (!posthogConfig.ok) {
-  const message =
-    'VITE_PUBLIC_POSTHOG_PROJECT_TOKEN (or POSTHOG_API_KEY at build time) variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once the project token is configured';
-  if (import.meta.env.DEV) {
-    throw new Error(message);
-  }
-  console.warn(message);
+const posthogBoot = resolveBrowserPostHogBoot(posthogConfig);
+if (!posthogBoot.init) {
+  // Missing token: warn and continue. Never throw — local `npm run dev` must hydrate.
+  console.warn(posthogBoot.message);
 } else {
   const pageviewAttribution =
     typeof window === 'undefined'
       ? {}
       : pageviewAttributionFromSearchParams(new URLSearchParams(window.location.search));
   // Register environment + campaign query props before the first autocaptured `$pageview`.
-  posthog.init(posthogConfig.token, {
-    api_host: posthogConfig.host,
+  posthog.init(posthogBoot.token, {
+    api_host: posthogBoot.host,
     defaults: '2026-08-30',
     loaded: (client) => {
-      client.register({ environment: posthogConfig.environment, ...pageviewAttribution });
+      client.register({ environment: posthogBoot.environment, ...pageviewAttribution });
     }
   });
-  posthog.register({ environment: posthogConfig.environment, ...pageviewAttribution });
+  posthog.register({ environment: posthogBoot.environment, ...pageviewAttribution });
 }
 
 async function hydrate() {

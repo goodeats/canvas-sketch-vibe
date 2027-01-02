@@ -6,9 +6,6 @@ const STORAGE_KEY = 'canvas-sketch-vibe:preview-mode';
 const DEFAULT_MODE: PreviewMode = 'focus';
 
 function readStoredMode(): PreviewMode {
-  if (typeof window === 'undefined') {
-    return DEFAULT_MODE;
-  }
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
     return stored === 'focus' || stored === 'board' ? stored : DEFAULT_MODE;
@@ -17,13 +14,18 @@ function readStoredMode(): PreviewMode {
   }
 }
 
+/**
+ * Focus/Board toggle. SSR and the first client paint always use `focus`;
+ * localStorage is applied after mount so hydration matches (same pattern as roll feed).
+ */
 export function usePreviewMode(): [PreviewMode, (mode: PreviewMode) => void] {
-  const [mode, setModeState] = useState<PreviewMode>(readStoredMode);
+  const [mode, setModeState] = useState<PreviewMode>(DEFAULT_MODE);
 
   useEffect(() => {
-    if (typeof window === 'undefined') {
-      return;
-    }
+    setModeState(readStoredMode());
+  }, []);
+
+  useEffect(() => {
     try {
       window.localStorage.setItem(STORAGE_KEY, mode);
     } catch {
